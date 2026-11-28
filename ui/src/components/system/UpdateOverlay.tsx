@@ -71,7 +71,7 @@ function ActiveOverlay() {
   // The store already knows the running version for an update (the pill
   // offered it), so it is set before the first request goes out.
   const baselineRef = useRef<Baseline>({
-    mountedAt: Date.now(),
+    mountedAt: 0, // set by the first effect, which runs before the WebSocket one
     boot: null,
     version: useWebSocket.getState().updateAvailable?.current ?? null,
   });
@@ -79,6 +79,7 @@ function ActiveOverlay() {
   // Record the baseline, then poll until another process answers.
   useEffect(() => {
     let cancelled = false;
+    baselineRef.current.mountedAt = Date.now();
     const check = async () => {
       const sentAt = Date.now();
       try {
