@@ -14,7 +14,8 @@
 // used all day and refreshed in the evening goes straight to the app.
 //
 // The installed app is the exception (#1340): it shows the splash on every
-// launch, whatever the absence, and skips it only on a refresh. A return from
+// launch, whatever the absence, and skips it on a refresh, a back/forward
+// load or a return from an OAuth provider. A return from
 // the background does not reload the page, so it never reaches this script.
 // Under the 8-hour rule alone, someone who opens the app several times a day
 // never saw the splash again.
@@ -66,16 +67,23 @@
   } catch (e) {
     standalone = false;
   }
-  var reload = false;
+  // Not a launch: a refresh, a back/forward load, or the way back from an
+  // OAuth provider (the callback lands on /settings/integrations?oauth_…).
+  var notLaunch = false;
   try {
     var nav = performance.getEntriesByType("navigation")[0];
-    reload = !!nav && nav.type === "reload";
+    notLaunch = !!nav && (nav.type === "reload" || nav.type === "back_forward");
   } catch (e) {
-    reload = false;
+    notLaunch = false;
+  }
+  try {
+    if (/[?&]oauth_/.test(window.location.search)) notLaunch = true;
+  } catch (e) {
+    // no location: judged by the navigation type alone
   }
   var recent = last !== null && now - last >= 0 && now - last < ABSENCE_MS;
 
-  if (standalone ? reload : recent) {
+  if (standalone ? notLaunch : recent) {
     root.classList.add("no-splash");
   } else {
     // main.tsx counts the splash's minimum from here, the first paint.

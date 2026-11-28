@@ -44,7 +44,9 @@ interface RunOptions {
   /** iOS Safari's own flag for the home-screen app. */
   iosStandalone?: boolean;
   /** Navigation Timing type of this load; null when the API is missing. */
-  navigation?: "navigate" | "reload" | null;
+  navigation?: "navigate" | "reload" | "back_forward" | null;
+  /** location.search of this load. */
+  search?: string;
 }
 
 function run(
@@ -55,6 +57,7 @@ function run(
     standalone = false,
     iosStandalone = false,
     navigation = "navigate",
+    search = "",
   }: RunOptions = {},
 ) {
   const fakeWindow = {
@@ -63,6 +66,7 @@ function run(
       matches: query.includes("display-mode") ? standalone : prefersDark,
     }),
     navigator: { standalone: iosStandalone },
+    location: { search },
   };
   const fakePerformance = {
     getEntriesByType: () => {
@@ -175,6 +179,20 @@ describe("splash gate, installed app (#1340)", () => {
 
   it("skips the splash on a refresh of the installed app", () => {
     expect(run(makeStorage(), { standalone: true, navigation: "reload" }).shown).toBe(false);
+  });
+
+  it("skips the splash on a refresh long after the last use", () => {
+    const storage = makeStorage({ [KEY]: String(NOW - 9 * HOUR) });
+    expect(run(storage, { standalone: true, navigation: "reload" }).shown).toBe(false);
+  });
+
+  it("skips the splash on a back/forward load", () => {
+    expect(run(makeStorage(), { standalone: true, navigation: "back_forward" }).shown).toBe(false);
+  });
+
+  it("skips the splash on the way back from an OAuth provider", () => {
+    const back = run(makeStorage(), { standalone: true, search: "?oauth_success=1&plugin=x" });
+    expect(back.shown).toBe(false);
   });
 
   it("shows the splash when Navigation Timing is missing", () => {
