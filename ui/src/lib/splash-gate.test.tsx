@@ -36,18 +36,52 @@ const throwingStorage = new Proxy({} as Storage, {
   },
 });
 
-function run(storage: Storage, { clock = { now: NOW }, prefersDark = false } = {}) {
+interface RunOptions {
+  clock?: { now: number };
+  prefersDark?: boolean;
+  /** The home-screen app, as the manifest's display mode reports it. */
+  standalone?: boolean;
+  /** iOS Safari's own flag for the home-screen app. */
+  iosStandalone?: boolean;
+  /** Navigation Timing type of this load; null when the API is missing. */
+  navigation?: "navigate" | "reload" | "back_forward" | null;
+  /** location.search of this load. */
+  search?: string;
+}
+
+function run(
+  storage: Storage,
+  {
+    clock = { now: NOW },
+    prefersDark = false,
+    standalone = false,
+    iosStandalone = false,
+    navigation = "navigate",
+    search = "",
+  }: RunOptions = {},
+) {
   const fakeWindow = {
     addEventListener: () => {},
-    matchMedia: () => ({ matches: prefersDark }),
+    matchMedia: (query: string) => ({
+      matches: query.includes("display-mode") ? standalone : prefersDark,
+    }),
+    navigator: { standalone: iosStandalone },
+    location: { search },
   };
-  new Function("document", "window", "localStorage", "Date", source)(
+  const fakePerformance = {
+    getEntriesByType: () => {
+      if (navigation === null) throw new Error("not supported");
+      return [{ type: navigation }];
+    },
+  };
+  new Function("document", "window", "localStorage", "Date", "performance", source)(
     document,
     fakeWindow,
     storage,
     {
       now: () => clock.now,
     },
+    fakePerformance,
   );
   const splash = document.getElementById("splash")!;
   const style = getComputedStyle(splash);
@@ -114,5 +148,58 @@ describe("splash gate (#976)", () => {
   it("follows an explicit light setting over a dark OS preference", () => {
     const result = run(makeStorage({ sowel_theme: "light" }), { prefersDark: true });
     expect(result.background).toBe("rgb(236, 242, 247)"); // light --n-50, #ECF2F7
+  });
+});
+
+/**
+ * #1340: the 8-hour rule hid the splash for good on the phone, where the app is
+ * opened several times a day. The installed app shows it on every launch and
+ * skips it only on a refresh; a browser tab keeps the rule above.
+ */
+describe("splash gate, installed app (#1340)", () => {
+  const recentVisit = () => makeStorage({ [KEY]: String(NOW - 5 * 60 * 1000) });
+
+  beforeEach(() => {
+    document.documentElement.className = "";
+    delete document.documentElement.dataset.splashTs;
+    document.head.innerHTML = html.match(/<head>([\s\S]*)<\/head>/)![1];
+    document.body.innerHTML = html.match(/<body>([\s\S]*)<\/body>/)![1];
+  });
+
+  it("shows the splash on a launch minutes after the last use", () => {
+    expect(run(recentVisit(), { standalone: true })).toMatchObject({
+      shown: true,
+      splashTs: String(NOW),
+    });
+  });
+
+  it("recognises the iOS home-screen app by Safari's flag", () => {
+    expect(run(recentVisit(), { iosStandalone: true }).shown).toBe(true);
+  });
+
+  it("skips the splash on a refresh of the installed app", () => {
+    expect(run(makeStorage(), { standalone: true, navigation: "reload" }).shown).toBe(false);
+  });
+
+  it("skips the splash on a refresh long after the last use", () => {
+    const storage = makeStorage({ [KEY]: String(NOW - 9 * HOUR) });
+    expect(run(storage, { standalone: true, navigation: "reload" }).shown).toBe(false);
+  });
+
+  it("skips the splash on a back/forward load", () => {
+    expect(run(makeStorage(), { standalone: true, navigation: "back_forward" }).shown).toBe(false);
+  });
+
+  it("skips the splash on the way back from an OAuth provider", () => {
+    const back = run(makeStorage(), { standalone: true, search: "?oauth_success=1&plugin=x" });
+    expect(back.shown).toBe(false);
+  });
+
+  it("shows the splash when Navigation Timing is missing", () => {
+    expect(run(recentVisit(), { standalone: true, navigation: null }).shown).toBe(true);
+  });
+
+  it("leaves a browser tab under the 8-hour rule", () => {
+    expect(run(recentVisit(), { navigation: "navigate" }).shown).toBe(false);
   });
 });
