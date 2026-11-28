@@ -536,8 +536,8 @@ Sowel peut se mettre à jour depuis l'UI quand il tourne sous `docker compose`. 
    - Cmd : `sh -c "sleep 5 && docker compose pull <service> && docker compose up -d <service>"`
    - `AutoRemove: true`
 5. **Retour immédiat de l'API**, le helper survit à la mort de Sowel
-6. **L'UI affiche un overlay** ("Updating...") pendant le swap, poll `/system/version` toutes les 3 s
-7. **Au changement de version** → `window.location.reload()`
+6. **L'UI affiche un overlay** ("Updating...") pendant le swap, pour tous les rôles, et interroge `/health` toutes les 3 s (et à chaque reconnexion WebSocket)
+7. **Quand un autre processus répond** → `window.location.reload()`. Un autre processus, c'est un démarrage plus récent (estimé depuis `uptime`, avec les heures d'envoi et de réception de la requête pour qu'une réponse lente ne passe pas pour un redémarrage) ou une autre version (`ui/src/lib/update-swap.ts`). Une reconnexion au même processus ne recharge jamais
 
 Pourquoi un helper ? Appeler `dockerode.stop()` sur le conteneur en cours depuis le processus en cours tue le runtime Node via SIGTERM avant que la séquence remove/create/start puisse s'exécuter. Le helper est un processus séparé dans un conteneur séparé qui survit au swap.
 
@@ -685,7 +685,7 @@ Node met le TZ en cache à la première utilisation. Si l'utilisateur change `ho
 2. L'UI reçoit l'événement via WebSocket et affiche `RestartToast` avec un bouton "Redémarrer maintenant"
 3. Cliquer sur le bouton appelle `POST /api/v1/system/restart` qui spawne un container helper `docker:25-cli` (même pattern que la spec 060 self-update) qui exécute `docker compose up -d sowel`
 4. Le helper survit à la mort de Sowel et recrée le conteneur, qui prend la nouvelle env et ré-exécute `detectTimezone()` avec les nouvelles coordonnées
-5. L'`UpdateOverlay` existant recharge l'UI à la reconnexion WS
+5. L'`UpdateOverlay` existant recharge l'UI dès que le processus recréé répond à `/health` : la version ne change pas, l'heure de démarrage si
 
 ### Exposition du TZ dans l'UI
 

@@ -659,8 +659,8 @@ Sowel can update itself from the UI when running under `docker compose`. The des
    - Cmd: `sh -c "sleep 5 && docker compose pull <service> && docker compose up -d <service>"`
    - `AutoRemove: false`, deliberately, so `docker logs sowel-updater` survives the run
 5. **Return from API immediately** — the helper survives sowel's death
-6. **UI shows overlay** ("Updating...") during the swap, polls `/system/version` every 3s
-7. **On version change** → `window.location.reload()`
+6. **UI shows overlay** ("Updating...") during the swap, for every role, and polls `/health` every 3s (and on each WebSocket reconnect)
+7. **When another process answers** → `window.location.reload()`. Another process is a newer boot (estimated from `uptime`, with the request's send and receive times so a slow answer cannot pass for one) or a different version (`ui/src/lib/update-swap.ts`). A reconnect to the same process never reloads
 
 Why a helper? Calling `dockerode.stop()` on the current container from within the current process kills the Node runtime via SIGTERM before the remove/create/start sequence can run. The helper is a separate process in a separate container that survives the swap.
 
@@ -808,7 +808,7 @@ Node caches the TZ on first use. If the user changes `home.latitude` / `home.lon
 2. The UI receives the event via WebSocket and displays `RestartToast` with a "Restart now" button
 3. Clicking the button calls `POST /api/v1/system/restart` which spawns a `docker:25-cli` helper container (same pattern as spec 060 self-update) that runs `docker compose up -d --force-recreate sowel` (without `--force-recreate` compose sees no diff and silently does nothing)
 4. The helper survives Sowel's death and recreates the container, which picks up the new env and re-runs `detectTimezone()` with the new coordinates
-5. The existing `UpdateOverlay` reloads the UI on WS reconnect
+5. The existing `UpdateOverlay` reloads the UI once the recreated process answers `/health`: the version is unchanged, the boot time is not
 
 ### Exposing the TZ in the UI
 

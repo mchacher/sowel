@@ -2,14 +2,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, render, screen, userEvent, waitFor } from "../../test-utils";
 import i18n from "../../i18n";
 import { UpdateOverlay } from "./UpdateOverlay";
-import { getSystemVersion, type SystemVersionInfo } from "../../api";
+import { getHealth } from "../../api";
 import { useWebSocket } from "../../store/useWebSocket";
 import { useAuth } from "../../store/useAuth";
 import type { User } from "../../types";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
-  getSystemVersion: vi.fn().mockResolvedValue({ current: "1.65.0" }),
+  getHealth: vi.fn().mockResolvedValue({ status: "ok", uptime: { ms: 1000, human: "1s" } }),
 }));
 
 function user(role: User["role"]): User {
@@ -120,15 +120,32 @@ describe("UpdateOverlay", () => {
  */
 describe("UpdateOverlay reload", () => {
   const reload = vi.fn();
-  const version = vi.mocked(getSystemVersion);
-  const info = (current: string) => ({ current }) as SystemVersionInfo;
+  const health = vi.mocked(getHealth);
+  const DAY = 24 * 60 * 60 * 1000;
+  // The process that was running when the overlay opened, up for three days.
+  const oldProcess = (version?: string) => ({
+    status: "ok",
+    uptime: { ms: 3 * DAY, human: "3d" },
+    ...(version ? { version } : {}),
+  });
+  // The one that replaced it, a few seconds old.
+  const newProcess = (version?: string) => ({
+    status: "ok",
+    uptime: { ms: 4000, human: "4s" },
+    ...(version ? { version } : {}),
+  });
   // A macrotask runs after every pending microtask, so each answered call has
   // reached its reload check by then, however many awaits it goes through.
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  // Two renders, as on a real reconnect: one setState pair would batch.
+  const reconnect = () => {
+    act(() => useWebSocket.setState({ status: "disconnected" }));
+    act(() => useWebSocket.setState({ status: "connected" }));
+  };
 
   beforeEach(() => {
     reload.mockReset();
-    version.mockReset();
+    health.mockReset();
     vi.stubGlobal("location", { ...window.location, reload });
     useAuth.setState({ user: user("admin") });
     useWebSocket.setState({
@@ -143,39 +160,51 @@ describe("UpdateOverlay reload", () => {
     vi.unstubAllGlobals();
   });
 
-  it("does not reload when the reconnect answer beats the first capture", async () => {
-    // The mount capture never answers; the WebSocket effect's call does, with
-    // the version still running. That used to reload on the spot.
-    version.mockReturnValueOnce(new Promise(() => {})).mockResolvedValue(info("1.65.0"));
+  // #1337: the reconnect answer beating the mount call reloaded on the spot.
+  it("does not reload when the reconnect answer beats the first call", async () => {
+    health.mockReturnValueOnce(new Promise(() => {})).mockResolvedValue(oldProcess("1.65.0"));
     render(<UpdateOverlay />);
 
-    await waitFor(() => expect(version).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(health).toHaveBeenCalledTimes(2));
     await settle();
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByText("Update in progress")).toBeTruthy();
   });
 
-  it("does not reload on a reconnect while the starting version is unknown", async () => {
-    useWebSocket.setState({ updateAvailable: null });
-    version.mockReturnValueOnce(new Promise(() => {})).mockResolvedValue(info("1.65.0"));
+  // A phone waking up reconnects its WebSocket to the same Sowel.
+  it("does not reload on a reconnect to the same process", async () => {
+    health.mockResolvedValue(oldProcess("1.65.0"));
     render(<UpdateOverlay />);
+    await waitFor(() => expect(health).toHaveBeenCalledTimes(2));
 
-    await waitFor(() => expect(version).toHaveBeenCalledTimes(2));
+    reconnect();
+    await waitFor(() => expect(health).toHaveBeenCalledTimes(3));
     await settle();
     expect(reload).not.toHaveBeenCalled();
   });
 
   it("reloads once the reconnected Sowel runs the new version", async () => {
-    version.mockResolvedValue(info("1.65.0"));
+    health.mockResolvedValue(oldProcess("1.65.0"));
     render(<UpdateOverlay />);
-    await waitFor(() => expect(version).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(health).toHaveBeenCalledTimes(2));
+
+    health.mockResolvedValue(newProcess("1.66.0"));
+    reconnect();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  // #1338: a restart keeps the version, and a standard user's /health carries
+  // none at all. Only the new boot tells the swap happened.
+  it("reloads after a restart that keeps the version, for a standard user", async () => {
+    useAuth.setState({ user: user("standard") });
+    useWebSocket.setState({ updateAvailable: null });
+    health.mockResolvedValue(oldProcess());
+    render(<UpdateOverlay />);
+    await waitFor(() => expect(health).toHaveBeenCalledTimes(2));
     expect(reload).not.toHaveBeenCalled();
 
-    version.mockResolvedValue(info("1.66.0"));
-    // Two renders, as on a real reconnect: one setState pair would batch.
-    act(() => useWebSocket.setState({ status: "disconnected" }));
-    act(() => useWebSocket.setState({ status: "connected" }));
-
+    health.mockResolvedValue(newProcess());
+    reconnect();
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 });
