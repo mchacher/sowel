@@ -1,14 +1,15 @@
 // The update overlay's test for "Sowel has been replaced" (#1337, #1338).
 
-/**
- * Two processes started this far apart are two boots. The boot time is
- * estimated as "now minus uptime" on the client, so request latency moves it
- * by a second or two; a restart moves it by the old process's whole uptime.
- */
-const BOOT_TOLERANCE_MS = 10_000;
+/** Slack for millisecond rounding between the two clocks' readings. */
+const BOOT_TOLERANCE_MS = 2000;
 
 export interface Baseline {
-  /** Estimated start of the process answering when the overlay opened. */
+  /** When the overlay opened: the process it waits on started before. */
+  mountedAt: number;
+  /**
+   * Latest possible start of the process answering when the overlay opened,
+   * or null until it has answered.
+   */
   boot: number | null;
   /** The version Sowel ran before the swap, when known. */
   version: string | null;
@@ -16,31 +17,44 @@ export interface Baseline {
 
 /**
  * Whether this answer comes from the Sowel that replaced the one running when
- * the overlay opened. The first answer only records the baseline: while the
- * baseline is unknown nothing reloads, or two answers racing at mount, or a
- * phone's WebSocket reconnecting on wake, would reload the page before the
- * update had even started (#1337).
+ * the overlay opened.
  *
- * The boot time is what tells a restart, whose version does not change, from
- * a reconnect to the same process (#1338). It comes from `/health`, which
- * every role can read; `/system/version` is admin-only, so a standard user's
- * overlay never ended on its own. The version stays a second signal, for an
- * update whose first answer already came from the new process.
+ * A boot time is only known within a window: the process started between
+ * `sentAt - uptime` and `receivedAt - uptime`. The baseline keeps the latest
+ * possible start of the old process, an answer counts by the earliest possible
+ * start of its own, so a slow answer or a phone asleep mid-request can delay
+ * the reload but never cause one. While nothing is known, nothing reloads:
+ * two answers racing at mount, or a WebSocket reconnecting to the same
+ * process, used to reload before the update had started (#1337).
+ *
+ * The boot is what tells a restart, whose version does not change, from a
+ * reconnect to the same process (#1338). It comes from `/health`, which every
+ * role can read; `/system/version` is admin-only. The version stays a second
+ * signal, seeded from the store for an update.
  */
 export function isSwapDone(
   baseline: Baseline,
   health: { uptime: { ms: number }; version?: string },
-  now: number,
+  sentAt: number,
+  receivedAt: number,
 ): boolean {
-  const boot = now - health.uptime.ms;
+  const earliest = sentAt - health.uptime.ms;
+  const latest = receivedAt - health.uptime.ms;
   const newVersion =
     baseline.version !== null &&
     health.version !== undefined &&
     health.version !== baseline.version;
+  if (newVersion) return true;
+
   if (baseline.boot === null) {
-    baseline.boot = boot;
-    if (!newVersion) baseline.version ??= health.version ?? null;
-    return newVersion;
+    // Started after the overlay opened: the old process was already gone.
+    if (earliest > baseline.mountedAt + BOOT_TOLERANCE_MS) return true;
+    baseline.boot = latest;
+    baseline.version ??= health.version ?? null;
+    return false;
   }
-  return newVersion || boot - baseline.boot > BOOT_TOLERANCE_MS;
+  if (earliest > baseline.boot + BOOT_TOLERANCE_MS) return true;
+  // The same process again: tighten the window with this answer.
+  baseline.boot = Math.min(baseline.boot, latest);
+  return false;
 }

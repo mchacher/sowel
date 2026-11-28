@@ -71,6 +71,7 @@ function ActiveOverlay() {
   // The store already knows the running version for an update (the pill
   // offered it), so it is set before the first request goes out.
   const baselineRef = useRef<Baseline>({
+    mountedAt: Date.now(),
     boot: null,
     version: useWebSocket.getState().updateAvailable?.current ?? null,
   });
@@ -79,10 +80,11 @@ function ActiveOverlay() {
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
+      const sentAt = Date.now();
       try {
         const health = await getHealth();
         if (cancelled) return;
-        if (isSwapDone(baselineRef.current, health, Date.now())) window.location.reload();
+        if (isSwapDone(baselineRef.current, health, sentAt, Date.now())) window.location.reload();
       } catch {
         // Sowel is restarting — keep polling
       }
@@ -110,10 +112,11 @@ function ActiveOverlay() {
   useEffect(() => {
     if (wsStatus !== "connected") return;
     let cancelled = false;
+    const sentAt = Date.now();
     getHealth()
       .then((health) => {
         if (cancelled) return;
-        if (isSwapDone(baselineRef.current, health, Date.now())) window.location.reload();
+        if (isSwapDone(baselineRef.current, health, sentAt, Date.now())) window.location.reload();
       })
       .catch(() => {
         /* ignore */
