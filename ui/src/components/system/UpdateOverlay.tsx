@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { useWebSocket, type UpdateFailure } from "../../store/useWebSocket";
 import { useAuth } from "../../store/useAuth";
-import { getSystemVersion } from "../../api";
+import { getHealth } from "../../api";
+import { isSwapDone, type Baseline } from "../../lib/update-swap";
 
 /**
  * Full-screen overlay shown during a self-update.
@@ -63,51 +64,32 @@ function FailedOverlay({ failure, showReason }: { failure: UpdateFailure; showRe
   );
 }
 
-/** Only a known starting version, and a different one, means the swap is done. */
-function isNewVersion(original: string | null, current: string): boolean {
-  return original !== null && current !== original;
-}
-
 function ActiveOverlay() {
   const { t } = useTranslation();
   const wsStatus = useWebSocket((s) => s.status);
   const [showFallback, setShowFallback] = useState(false);
-  // The version Sowel runs before the swap. The store already knows it for an
-  // update (the pill offered it), so it is set before the first request goes
-  // out; a restart has no pending update and learns it from the first answer.
-  // While it is unknown nothing reloads: two answers racing at mount, or a
-  // phone's WebSocket reconnecting on wake, used to reload the page before
-  // the update had even started, and the overlay was gone for good (#1337).
-  const originalVersionRef = useRef<string | null>(
-    useWebSocket.getState().updateAvailable?.current ?? null,
-  );
+  // The store already knows the running version for an update (the pill
+  // offered it), so it is set before the first request goes out.
+  const baselineRef = useRef<Baseline>({
+    boot: null,
+    version: useWebSocket.getState().updateAvailable?.current ?? null,
+  });
 
-  // Capture original version + poll for change
+  // Record the baseline, then poll until another process answers.
   useEffect(() => {
     let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
-
-    const captureAndPoll = async () => {
+    const check = async () => {
       try {
-        const info = await getSystemVersion();
+        const health = await getHealth();
         if (cancelled) return;
-        originalVersionRef.current ??= info.current;
+        if (isSwapDone(baselineRef.current, health, Date.now())) window.location.reload();
       } catch {
-        // Sowel may already be down: keep polling, the first answer sets it
+        // Sowel is restarting — keep polling
       }
-
-      intervalId = setInterval(async () => {
-        try {
-          const info = await getSystemVersion();
-          if (cancelled) return;
-          if (isNewVersion(originalVersionRef.current, info.current)) window.location.reload();
-        } catch {
-          // Sowel is restarting — keep polling
-        }
-      }, 3000);
     };
 
-    captureAndPoll();
+    void check();
+    const intervalId = setInterval(check, 3000);
 
     // Show fallback "Reload manually" after 3 min — async via setTimeout, not in body
     const fallbackTimer = setTimeout(
@@ -119,20 +101,19 @@ function ActiveOverlay() {
 
     return () => {
       cancelled = true;
-      if (intervalId) clearInterval(intervalId);
+      clearInterval(intervalId);
       clearTimeout(fallbackTimer);
     };
   }, []);
 
-  // Belt + suspenders: reload when WS reconnects after the swap
+  // Belt + suspenders: check again as soon as the WebSocket reconnects
   useEffect(() => {
     if (wsStatus !== "connected") return;
     let cancelled = false;
-    getSystemVersion()
-      .then((info) => {
+    getHealth()
+      .then((health) => {
         if (cancelled) return;
-        if (isNewVersion(originalVersionRef.current, info.current)) window.location.reload();
-        else originalVersionRef.current ??= info.current;
+        if (isSwapDone(baselineRef.current, health, Date.now())) window.location.reload();
       })
       .catch(() => {
         /* ignore */
