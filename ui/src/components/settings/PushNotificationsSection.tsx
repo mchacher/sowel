@@ -26,7 +26,8 @@ export function PushNotificationsSection() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  // The publishers page links to `/settings?tab=account#notifications`.
+  // An old link to `/settings?tab=account#notifications` opens the Notifications
+  // tab (spec 220) and still scrolls here.
   useEffect(() => {
     if (window.location.hash === `#${NOTIFICATIONS_SECTION_ID}`) {
       sectionRef.current?.scrollIntoView?.({ block: "start" });

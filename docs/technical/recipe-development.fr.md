@@ -415,7 +415,7 @@ Les packages de recettes accèdent aux utilitaires partagés via `ctx.helpers` (
 
 ### `getTariff()` — heures creuses, lecture seule
 
-`getTariff(): { configured, offPeakToday, isOffPeakNow }` retourne le planning HP/HC configuré dans **Réglages → Administration → Tarif énergie**, pour qu'une recette de délestage (chauffe-eau, pompe de piscine, recharge VE) n'ait pas à redemander des heures que l'instance connaît déjà.
+`getTariff(): { configured, offPeakToday, isOffPeakNow }` retourne le planning HP/HC configuré dans **Administration → Contrat**, pour qu'une recette de délestage (chauffe-eau, pompe de piscine, recharge VE) n'ait pas à redemander des heures que l'instance connaît déjà.
 
 ```typescript
 const tariff = ctx.helpers.getTariff();

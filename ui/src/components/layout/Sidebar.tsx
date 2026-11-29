@@ -1,6 +1,6 @@
 import { useLocation } from "react-router-dom";
 import {
-  Settings,
+  CircleUser,
   Shield,
   Home,
   ChevronLeft,
@@ -28,7 +28,7 @@ import { useAuth } from "../../store/useAuth";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
-import { ADMIN_NAV_ITEMS } from "./admin-nav-items";
+import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
 import { getSectionForPath, type SidebarSection } from "./sidebar-section";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
 import { useEquipments } from "../../store/useEquipments";
@@ -87,6 +87,16 @@ export function Sidebar() {
     !collapsed && expandedSection === "analyse" && location.pathname.startsWith("/analyse/");
   const energySubActive = !collapsed && expandedSection === "energy" && energyActive;
   const adminSubActive = !collapsed && expandedSection === "admin" && adminActive;
+  // Spec 220 — the update dot sits on Administration, where both updates are
+  // made (Version, Plugins); the section is admin-only, so is the dot.
+  const adminIcon = (
+    <span className="relative">
+      <Shield size={ICON_SIZE} strokeWidth={1.5} />
+      {(updateAvailable || pluginUpdateCount > 0) && (
+        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
+      )}
+    </span>
+  );
 
   return (
     <aside
@@ -261,9 +271,9 @@ export function Sidebar() {
         <div className="border-t border-border-light py-2 px-2">
           {collapsed ? (
             <SidebarSectionHeader
-              to="/devices"
+              to="/house"
               label={t("nav.administration")}
-              icon={<Shield size={ICON_SIZE} strokeWidth={1.5} />}
+              icon={adminIcon}
               collapsed
               active={adminActive}
               title={t("nav.administration")}
@@ -272,7 +282,7 @@ export function Sidebar() {
             <>
               <SidebarSectionHeader
                 label={t("nav.administration")}
-                icon={<Shield size={ICON_SIZE} strokeWidth={1.5} />}
+                icon={adminIcon}
                 active={adminActive}
                 subActive={adminSubActive}
                 expanded={expandedSection === "admin"}
@@ -280,32 +290,42 @@ export function Sidebar() {
               />
               {expandedSection === "admin" && (
                 <nav className="space-y-0.5 pl-2 mt-1">
-                  {ADMIN_NAV_ITEMS.map((item) => {
-                    const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
-                    const Icon = item.icon;
-                    return (
-                      <SidebarItem
-                        key={item.to}
-                        to={item.to}
-                        label={t(item.labelKey)}
-                        icon={
-                          <span className="relative">
-                            <Icon size={ICON_SIZE} strokeWidth={1.5} />
-                            {showBadge && (
-                              <span className="absolute -top-1 -right-1 w-2 h-2 bg-error rounded-full" />
-                            )}
-                          </span>
-                        }
-                        badge={
-                          showBadge ? (
-                            <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                              {pluginUpdateCount}
-                            </span>
-                          ) : undefined
-                        }
-                      />
-                    );
-                  })}
+                  {groupAdminNavItems().map((group) => (
+                    <div key={group.id}>
+                      {/* Spec 220 — a small caption per group keeps fifteen
+                          entries readable. */}
+                      <div className="px-3 pt-2 pb-0.5 text-micro font-semibold text-text-tertiary">
+                        {t(group.labelKey)}
+                      </div>
+                      {group.items.map((item) => {
+                        const pluginBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                        const showDot = pluginBadge || (item.to === "/version" && updateAvailable);
+                        const Icon = item.icon;
+                        return (
+                          <SidebarItem
+                            key={item.to}
+                            to={item.to}
+                            label={t(item.labelKey)}
+                            icon={
+                              <span className="relative">
+                                <Icon size={ICON_SIZE} strokeWidth={1.5} />
+                                {showDot && (
+                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-error rounded-full" />
+                                )}
+                              </span>
+                            }
+                            badge={
+                              pluginBadge ? (
+                                <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
+                                  {pluginUpdateCount}
+                                </span>
+                              ) : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
                 </nav>
               )}
             </>
@@ -313,19 +333,12 @@ export function Sidebar() {
         </div>
       )}
 
-      {/* Réglages — all users */}
+      {/* Mon compte — all users (spec 220) */}
       <div className="border-t border-border-light py-2 px-2">
         <SidebarSectionHeader
           to="/settings"
           label={t("nav.settings")}
-          icon={
-            <span className="relative">
-              <Settings size={ICON_SIZE} strokeWidth={1.5} />
-              {updateAvailable && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
-              )}
-            </span>
-          }
+          icon={<CircleUser size={ICON_SIZE} strokeWidth={1.5} />}
           collapsed={collapsed}
           title={collapsed ? t("nav.settings") : undefined}
         />

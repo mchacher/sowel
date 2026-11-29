@@ -14,7 +14,7 @@ in its behaviour changes. Only an **admin** can manage accesses.
 
 ## Turning it on
 
-1. Go to **Settings** and open the **Shared access** section.
+1. Go to **Administration > Users** and open the **Shared access** section.
 2. Switch it on.
 3. Fill in the **public address** the invitations will point to, for example
    `https://access.example.org`, and the **path** of the page (`/access/` by default).

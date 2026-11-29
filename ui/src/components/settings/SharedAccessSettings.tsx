@@ -8,6 +8,8 @@ import { SharedAccessAppSettings } from "./SharedAccessAppSettings";
 import { InfoTooltip } from "../InfoTooltip";
 
 const BASE_URL = "sharedAccess.publicBaseUrl";
+/** Anchor of this card on the Users page (spec 220). */
+export const SECTION_ID = "shared-access";
 const PATH = "sharedAccess.publicPath";
 const DEFAULT_PATH = "/access/";
 
@@ -41,6 +43,17 @@ export function SharedAccessSettings() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false));
   }, []);
+
+  // Spec 220 — links point to `/users#shared-access`. The card sits under the
+  // user list and both load asynchronously, so scroll once this card has its
+  // content and the list above has had a frame to settle.
+  useEffect(() => {
+    if (loading || window.location.hash !== `#${SECTION_ID}`) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(SECTION_ID)?.scrollIntoView?.({ block: "start" });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   const toggle = async (next: boolean) => {
     setBusy(true);
@@ -79,7 +92,7 @@ export function SharedAccessSettings() {
   };
 
   return (
-    <section className="card p-5">
+    <section id={SECTION_ID} className="card p-5 scroll-mt-4">
       <div className="flex items-center gap-2 mb-1">
         <KeyRound size={16} strokeWidth={1.5} className="text-text-tertiary" />
         <h2 className="text-body font-semibold text-text">{t("sharedAccess.title")}</h2>

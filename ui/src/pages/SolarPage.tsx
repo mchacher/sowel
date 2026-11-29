@@ -1,0 +1,20 @@
+import { useTranslation } from "react-i18next";
+import { SolarInstallationSettings } from "../components/settings/SolarInstallationSettings";
+import { ArbiterSettings } from "../components/settings/ArbiterSettings";
+import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+
+/** Administration > Solar installation (spec 220, from spec 206): the installation, then the surplus arbiter. */
+export function SolarPage() {
+  const { t } = useTranslation();
+  return (
+    <div className="p-4 sm:p-6">
+      <div className="mb-3 lg:mb-5">
+        <h1 className={TOP_LEVEL_H1}>{t("nav.solar")}</h1>
+      </div>
+      <div className="max-w-[720px] space-y-6">
+        <SolarInstallationSettings />
+        <ArbiterSettings />
+      </div>
+    </div>
+  );
+}

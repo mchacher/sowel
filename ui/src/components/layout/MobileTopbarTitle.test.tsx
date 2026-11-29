@@ -24,7 +24,7 @@ describe("MobileTopbarTitle", () => {
     renderAt("/settings", null);
     expect(screen.getByTestId("home-name-skeleton")).toBeTruthy();
     expect(screen.queryByText("Maison")).toBeNull();
-    expect(screen.getByText("Réglages")).toBeTruthy();
+    expect(screen.getByText("Mon compte")).toBeTruthy();
   });
 
   it("shows the home name once loaded", () => {

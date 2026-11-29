@@ -34,7 +34,7 @@ Three touchpoints, in increasing order of "you will probably never need this":
 
 ![The per-equipment energy profile](../screenshots/arbiter-energy-profile-en.png)
 
-**2. Order your priorities.** In Settings › Solar, drag your loads into the order that matches your life. The top load gets the surplus first; the bottom one is shed first. This list is the single most important decision you make, and it is yours, not an algorithm's:
+**2. Order your priorities.** In Administration › Solar installation, drag your loads into the order that matches your life. The top load gets the surplus first; the bottom one is shed first. This list is the single most important decision you make, and it is yours, not an algorithm's:
 
 ![The arbiter settings: priority order and advanced thresholds](../screenshots/arbiter-settings-en.png)
 
@@ -80,7 +80,7 @@ Every meter tick, the arbiter:
 
 **Loads that can follow a budget** (spec 185) — an EV charger can draw anywhere between 6 and 16 A. Its recipe declares that range instead of one power: it starts at the minimum, then the arbiter raises its budget when more surplus has held for a minute and lowers it at once when the surplus drops, and the recipe sets the charging current to match. Its _tolerated import_ only helps it start and stay at its minimum through a cloud; above the minimum it takes the real surplus, never the grid. On a deficit such a load is turned down before anything is switched off, and a load ranked above it can take what it holds above its minimum.
 
-Priority is strict and yours: the list in Settings, top first for grants, bottom first for sheds. Two load classes refine what a grant means: a **deferrable** load (pool pump, water heater) is switched on and off outright; a **comfort** load (a heat pump already running for the household) is never switched off by the arbiter: a grant only _boosts_ it, and a revoke returns it to its normal setpoint.
+Priority is strict and yours: the list on the Solar installation page, top first for grants, bottom first for sheds. Two load classes refine what a grant means: a **deferrable** load (pool pump, water heater) is switched on and off outright; a **comfort** load (a heat pump already running for the household) is never switched off by the arbiter: a grant only _boosts_ it, and a revoke returns it to its normal setpoint.
 
 ### Every setting, documented
 
@@ -95,7 +95,7 @@ Priority is strict and yours: the list in Settings, top first for grants, bottom
 | Min rest (min)       | 0       | Once revoked, the load rests at least this long before the next grant.                                                                                                                                                     |
 | Shutdown delay (min) | global  | How long the load keeps drawing after a revoke before it actually stops, e.g. a thermodynamic water heater's 30-minute tail. The arbiter keeps budgeting that power instead of double-allocating it.                       |
 
-**Global** (Settings › Solar › Surplus arbiter › Advanced thresholds):
+**Global** (Administration › Solar installation › Surplus arbiter › Advanced thresholds):
 
 | Setting                 | Default | What it does                                                                                                            |
 | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |

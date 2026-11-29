@@ -172,7 +172,7 @@ son utilisateur. Chacun le fait pour lui-même, admin ou non :
 1. Ouvrez Sowel en HTTPS (l'adresse distante ci-dessus). Sur iPhone, ajoutez d'abord Sowel à
    l'écran d'accueil (« Partager » puis « Sur l'écran d'accueil ») et ouvrez-le depuis là : Safari
    n'autorise le push que pour une app installée.
-2. Allez dans **Réglages → Compte → Notifications**, touchez **Activer** sur la ligne
+2. Allez dans **Mon compte → Notifications**, touchez **Activer** sur la ligne
    **Cet appareil**, puis acceptez la demande du navigateur.
 
 Le navigateur ne demande l'autorisation qu'après un geste de l'utilisateur : Sowel ne peut donc pas
@@ -210,5 +210,5 @@ Assurez-vous d'utiliser un mot de passe fort pour votre compte admin Sowel. Tout
 - Tout le trafic distant est chiffré (HTTPS via Cloudflare)
 - L'authentification JWT intégrée à Sowel protège tous les endpoints d'API
 - Envisagez d'ajouter des politiques [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) pour une couche d'authentification supplémentaire (par ex. codes uniques par email)
-- Des tokens d'API peuvent être créés depuis les Réglages pour des intégrations externes nécessitant un accès programmatique
+- Des tokens d'API peuvent être créés depuis **Mon compte → Sécurité** pour des intégrations externes nécessitant un accès programmatique
 - Si vous exposez la page visiteur des [Accès partagés](shared-access.md) (`/access/`), mettez un quota de requêtes devant elle au reverse proxy (rate limit Caddy, CrowdSec) : voir [Un quota de requêtes au reverse proxy](shared-access.md#reverse-proxy-quota)

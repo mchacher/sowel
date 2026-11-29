@@ -1,67 +1,82 @@
 /**
- * Spec 206 — « Énergie » holds the grid side (the tariff card alone), « Solaire »
- * the solar side: the installation, then the arbiter.
+ * Spec 220 — My account holds what concerns the person, in three tabs, for
+ * every role; an old admin `?tab=` link is sent to the page the tab moved to.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import i18n from "../i18n";
 import { render, screen, within } from "../test-utils";
 import { SettingsPage } from "./SettingsPage";
 import { useAuth } from "../store/useAuth";
-import type { User } from "../types";
+import type { User, UserRole } from "../types";
 
-vi.mock("../api", async (orig) => ({
-  ...(await orig<typeof import("../api")>()),
-  getSystemVersion: vi.fn(() => new Promise(() => {})),
-}));
-
-vi.mock("../components/settings/TariffSettings", () => ({
-  TariffSettings: () => <section data-testid="card">tariff</section>,
-}));
-vi.mock("../components/settings/ArbiterSettings", () => ({
-  ArbiterSettings: () => <section data-testid="card">arbiter</section>,
-}));
-vi.mock("../components/settings/SolarInstallationSettings", () => ({
-  SolarInstallationSettings: () => <section data-testid="card">solar-installation</section>,
+vi.mock("../components/settings/PushNotificationsSection", () => ({
+  PushNotificationsSection: () => <section data-testid="card">push</section>,
 }));
 
-function renderAt(tab: string) {
+function renderAt(search: string) {
   return render(
-    <MemoryRouter initialEntries={[`/settings?tab=${tab}`]}>
-      <SettingsPage />
+    <MemoryRouter initialEntries={[`/settings${search}`]}>
+      <Routes>
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/contract" element={<p>contract page</p>} />
+        <Route path="/users" element={<p>users page</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
 
-function cards(): string[] {
-  return screen.getAllByTestId("card").map((el) => el.textContent ?? "");
+function setRole(role: UserRole) {
+  useAuth.setState({
+    user: { id: "u1", username: "a", role, preferences: {} } as unknown as User,
+  });
 }
 
-describe("SettingsPage tabs (spec 206)", () => {
+function tabLabels(): (string | null)[] {
+  return within(screen.getByRole("tablist"))
+    .getAllByRole("tab")
+    .map((el) => el.textContent);
+}
+
+describe("My account (spec 220)", () => {
   beforeEach(() => {
     void i18n.changeLanguage("en");
-    useAuth.setState({
-      user: { id: "u1", username: "a", role: "admin", preferences: {} } as unknown as User,
-    });
   });
 
-  it("puts the solar tab between Energy and Administration", () => {
-    renderAt("energy");
-    const labels = within(screen.getByRole("tablist"))
-      .getAllByRole("tab")
-      .map((el) => el.textContent);
-    expect(labels).toEqual(["General", "Account", "Energy", "Solar", "Administration"]);
+  it("shows the same three tabs to an admin and a standard user", () => {
+    setRole("admin");
+    const { unmount } = renderAt("");
+    expect(tabLabels()).toEqual(["Profile", "Notifications", "Security"]);
+    unmount();
+    setRole("standard");
+    renderAt("");
+    expect(tabLabels()).toEqual(["Profile", "Notifications", "Security"]);
   });
 
-  it("shows the tariff card alone on Energy", () => {
-    renderAt("energy");
-    expect(screen.getByRole("tab", { name: "Energy" }).getAttribute("aria-selected")).toBe("true");
-    expect(cards()).toEqual(["tariff"]);
+  it("opens the tab the link names", () => {
+    setRole("standard");
+    renderAt("?tab=notifications");
+    expect(screen.getByRole("tab", { name: "Notifications" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByTestId("card").textContent).toBe("push");
   });
 
-  it("shows the installation then the arbiter on Solar", () => {
-    renderAt("solar");
-    expect(screen.getByRole("tab", { name: "Solar" }).getAttribute("aria-selected")).toBe("true");
-    expect(cards()).toEqual(["solar-installation", "arbiter"]);
+  it("sends an admin's old Energy link to the Contract page", () => {
+    setRole("admin");
+    renderAt("?tab=energy");
+    expect(screen.getByText("contract page")).toBeTruthy();
+  });
+
+  it("sends an admin's old Administration link to the Users page", () => {
+    setRole("admin");
+    renderAt("?tab=admin");
+    expect(screen.getByText("users page")).toBeTruthy();
+  });
+
+  it("keeps a standard user on Profile for an old admin link", () => {
+    setRole("standard");
+    renderAt("?tab=energy");
+    expect(screen.getByRole("tab", { name: "Profile" }).getAttribute("aria-selected")).toBe("true");
   });
 });

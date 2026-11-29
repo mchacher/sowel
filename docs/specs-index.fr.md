@@ -345,6 +345,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 217 | Modes fil pilote sur le radiateur électrique                          | 🟡     | `heater` couvre relais et modules fil pilote (NodOn) : contrat `pilot_wire_mode`, six modes, sélecteur ; le plugin zigbee2mqtt traduit les valeurs ; complète 027. Livrée en v1.90.0.                                                                                         |
 | 218 | Radiateurs dans les ordres de zone                                    | 🟡     | Ordre de zone `allHeatersMode` : tous les radiateurs d'une zone dans un mode (relais : confort/éco seulement), menu flamme dans la vue Maison et le widget Chauffage, action de bouton ; suite de 217. Livrée en v1.91.0.                                                     |
 | 219 | Groupes de modes : des modes qui s'excluent                           | 🟡     | Un mode peut porter un `group` ; l'activer désactive les autres modes du groupe (page, calendrier, boutons, API) ; cartes à boutons radio sur la page Modes ; complète 010. Livrée en v1.91.0.                                                                                |
+| 220 | Administration et Mon compte séparés                                  | 🟡     | Réglages scindés (#1345) : logement, tarif, solaire, utilisateurs et version deviennent des pages d'Administration groupées ; Réglages devient « Mon compte » (Profil, Notifications, Sécurité) ; anciens liens `?tab=` redirigés ; amende 163 et 206. Unreleased.            |
 
 ---
 

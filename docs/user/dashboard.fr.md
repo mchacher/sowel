@@ -141,6 +141,6 @@ L'Accueil est personnel : chaque utilisateur a sa propre disposition de widgets.
 
 ![L'Accueil sur un téléphone : tuiles compactes, deux par ligne](../screenshots/dashboard-mobile-fr.png)
 
-L'Accueil suit le thème choisi dans **Réglages → Thème** : Clair, Sombre ou Système (celui de votre appareil).
+L'Accueil suit le thème choisi dans **Mon compte → Profil** : Clair, Sombre ou Système (celui de votre appareil).
 
 ![L'Accueil en thème sombre](../screenshots/dashboard-dark-fr.png)

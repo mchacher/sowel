@@ -31,4 +31,11 @@ describe("sidebar section", () => {
     expect(getSectionForPath("/energy/live")).toBe("energy");
     expect(getSectionForPath("/dashboard")).toBeNull();
   });
+
+  it("opens Administration on the pages that left Settings (spec 220)", () => {
+    for (const path of ["/house", "/contract", "/solar", "/users", "/version"]) {
+      expect(getSectionForPath(path), path).toBe("admin");
+    }
+    expect(getSectionForPath("/settings")).toBeNull();
+  });
 });

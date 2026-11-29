@@ -47,7 +47,7 @@ Everything above comes from two things you declare once.
 - a **production meter** on the solar side;
 - **submeters** for the loads you want to follow individually. A cheap clamp that only reports watts is enough: Sowel integrates the power signal into an energy stream locally, and the state survives restarts.
 
-**2. Your tariff.** In Settings, Energy: your peak and off-peak time slots, drawn on a 24 h timeline, and the two prices. That single declaration colors the consumption bars, prices the euro view, and feeds every cost figure in the app.
+**2. Your tariff.** In Administration, Contract: your peak and off-peak time slots, drawn on a 24 h timeline, and the two prices. That single declaration colors the consumption bars, prices the euro view, and feeds every cost figure in the app.
 
 ![The tariff declaration: time slots and prices](../screenshots/energy-tour-tariff-en.png)
 

@@ -141,6 +141,6 @@ The dashboard is personal -- each user has their own widget layout. Admin and re
 
 ![Dashboard on a phone: compact tiles, two per row](../screenshots/dashboard-mobile-en.png)
 
-The dashboard follows the theme chosen in **Settings → Theme**: Light, Dark, or System (the one your device uses).
+The dashboard follows the theme chosen in **My account → Profile**: Light, Dark, or System (the one your device uses).
 
 ![Dashboard in the dark theme](../screenshots/dashboard-dark-en.png)
