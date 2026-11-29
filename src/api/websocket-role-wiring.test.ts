@@ -63,6 +63,7 @@ const authService = {
     if (!role) throw new Error("invalid token");
     return { userId: "u-" + role, role };
   },
+  onSessionsRevoked: () => () => {},
 } as unknown as AuthService;
 
 /** A real fan-out, so the log-stream gate can actually be driven. */

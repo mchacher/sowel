@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import i18n from "../i18n";
 import type { BatteryAlert, EngineEvent } from "../types";
-import { getBatteryAlerts, getHealth, getPvHealthAlerts, type PvHealthAlert } from "../api";
+import {
+  getBatteryAlerts,
+  getHealth,
+  getPvHealthAlerts,
+  recoverSession,
+  type PvHealthAlert,
+} from "../api";
 import { dayParam, ORDER_OUTCOME_ALARM_SOURCE, type AlarmWording } from "../lib/alarm-message";
 import { useDevices } from "./useDevices";
 import { useZones } from "./useZones";
@@ -255,7 +261,24 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempts = 0;
 let currentTopics: WsTopic[] = ["system"];
 let foregroundHooksInstalled = false;
+/** False between disconnect() and the next connect(): no reconnect may fire then. */
+let wanted = false;
 const MAX_RECONNECT_DELAY = 30_000;
+
+/**
+ * The server refused the token at the handshake (`src/api/websocket.ts`). A
+ * blind reconnect would present the same token again, so the session is
+ * recovered first, as for an HTTP 401 (issue #1307).
+ */
+const WS_CLOSE_TOKEN_REFUSED = 4001;
+
+function scheduleReconnect(): void {
+  if (!wanted) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectAttempts++;
+    useWebSocket.getState().connect();
+  }, getReconnectDelay());
+}
 
 /**
  * Re-sync the two surfaces that are fed only by live events after their mount
@@ -516,17 +539,18 @@ export const useWebSocket = create<WebSocketState>((set) => ({
 
   connect: () => {
     installForegroundReconnect();
+    wanted = true;
     if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) {
       return;
     }
 
     set({ status: "connecting" });
     const subprotocol = getWsSubprotocol();
-    ws = subprotocol ? new WebSocket(getWsUrl(), subprotocol) : new WebSocket(getWsUrl());
+    const socket = subprotocol ? new WebSocket(getWsUrl(), subprotocol) : new WebSocket(getWsUrl());
+    ws = socket;
 
     ws.onopen = () => {
       set({ status: "connected" });
-      reconnectAttempts = 0;
 
       // Re-send current subscriptions after (re)connect
       sendSubscribe(currentTopics);
@@ -604,6 +628,10 @@ export const useWebSocket = create<WebSocketState>((set) => ({
         // Backend sends batched arrays
         const events = Array.isArray(data) ? data : [data];
         for (const event of events) {
+          // The greeting comes after the server accepted the token. `onopen`
+          // is too early to reset the backoff: a refused socket opens first,
+          // then closes, and would retry every second (issue #1307).
+          if ((event as { type: string }).type === "connected") reconnectAttempts = 0;
           handleEvent(event);
         }
       } catch {
@@ -611,14 +639,21 @@ export const useWebSocket = create<WebSocketState>((set) => ({
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev?: CloseEvent) => {
+      // A socket already replaced or dropped by disconnect() has no say.
+      if (ws !== socket) return;
       set({ status: "disconnected" });
       ws = null;
-      // Auto-reconnect
-      reconnectTimer = setTimeout(() => {
-        reconnectAttempts++;
-        useWebSocket.getState().connect();
-      }, getReconnectDelay());
+      // Refused token: refresh first, or the auth store logs out and the
+      // socket stays down. A revoked session (1008) reconnects as any drop
+      // does, with its token, and the server applies the account as it is now.
+      if (ev?.code === WS_CLOSE_TOKEN_REFUSED) {
+        void recoverSession().then((ok) => {
+          if (ok) scheduleReconnect();
+        });
+        return;
+      }
+      scheduleReconnect();
     };
 
     ws.onerror = () => {
@@ -627,6 +662,7 @@ export const useWebSocket = create<WebSocketState>((set) => ({
   },
 
   disconnect: () => {
+    wanted = false;
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
