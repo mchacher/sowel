@@ -193,6 +193,8 @@ Sowel redémarre, les migrations s'exécutent automatiquement, les plugins sont 
 
 Les backups capturent SQLite, les données InfluxDB et tous les fichiers `data/*` dynamiques dans un seul ZIP.
 
+Les sessions ne sont pas sauvegardées : après une restauration, tout le monde se reconnecte. Une restauration ne peut ainsi pas rouvrir une session fermée depuis le backup par un changement de mot de passe, une désactivation ou un changement de rôle (issue #1309).
+
 ### Backup manuel (export)
 
 **Depuis l'UI** : Admin → Backup → "Télécharger un backup". Le navigateur télécharge un fichier `sowel-backup-<date>.zip`.

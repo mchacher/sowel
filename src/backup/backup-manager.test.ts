@@ -428,6 +428,63 @@ describe("BackupManager", () => {
     });
   });
 
+  // #1309 — a session revoked after a backup (#1305: password change, disable,
+  // role change, MFA reset) must not come back when that backup is restored.
+  describe("sessions are not part of a backup (#1309)", () => {
+    function seedSession(id: string): void {
+      db.prepare(
+        `INSERT OR IGNORE INTO users (id, username, display_name, password_hash)
+         VALUES ('u1', 'alice', 'Alice', 'hash')`,
+      ).run();
+      db.prepare(
+        `INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at)
+         VALUES (?, 'u1', ?, datetime('now', '+30 days'))`,
+      ).run(id, `hash-${id}`);
+    }
+
+    it("exports no refresh token", async () => {
+      expect(BACKUP_TABLES).not.toContain("refresh_tokens");
+      seedSession("rt1");
+      const result = await manager.exportToFile("sessions.zip");
+
+      const payload = JSON.parse(new AdmZip(result.path).readAsText("sowel-backup.json")) as {
+        tables: Record<string, unknown[]>;
+      };
+      expect(payload.tables).not.toHaveProperty("refresh_tokens");
+      expect(payload.tables.users).toHaveLength(1);
+    });
+
+    it("restores an older archive that carries refresh tokens without inserting them", async () => {
+      const tables: Record<string, unknown[]> = Object.fromEntries(
+        BACKUP_TABLES.map((t) => [t, [] as unknown[]]),
+      );
+      tables.users = [{ id: "u1", username: "alice", display_name: "Alice", password_hash: "h" }];
+      tables.refresh_tokens = [
+        { id: "old", user_id: "u1", token_hash: "revoked", expires_at: "2099-01-01 00:00:00" },
+      ];
+      const zip = new AdmZip();
+      zip.addFile(
+        "sowel-backup.json",
+        Buffer.from(JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), tables })),
+      );
+
+      const result = await manager.restoreFromBuffer(zip.toBuffer());
+      expect(result.success).toBe(true);
+      expect(result.columnsSkipped).toEqual([]);
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM users`).get()).toEqual({ n: 1 });
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM refresh_tokens`).get()).toEqual({ n: 0 });
+    });
+
+    it("ends the sessions open at restore time", async () => {
+      seedSession("before");
+      await manager.exportToFile("sessions.zip");
+      seedSession("after");
+
+      await manager.restoreFromFile("sessions.zip");
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM refresh_tokens`).get()).toEqual({ n: 0 });
+    });
+  });
+
   describe("restoreFromBuffer — ragged tables (#939)", () => {
     function buildZip(tables: Record<string, unknown[]>): Buffer {
       const zip = new AdmZip();

@@ -605,6 +605,8 @@ A backup ZIP contains:
 
 The SQLite JSON export covers a curated list of tables (`BACKUP_TABLES` constant in `backup-manager.ts`) in dependency order (parents first for restore).
 
+Sessions (`refresh_tokens`) are left out of that list and the restore empties the table, so everyone signs in again after a restore and a session revoked since the backup stays revoked (issue #1309). An archive taken before that change still carries the table: the restore accepts it and inserts none of its rows.
+
 The `.instance-id` marker is excluded on purpose, in both directions: it describes the deployment currently running, and an archive that carried it would hand a restoring instance the identity of the machine the data came from, disarming the #401 restored-data guardrail. See the "Restoring a backup from another deployment" section of [deployment.md](deployment.md).
 
 On restore, `data/` entries face an extension whitelist (spec 089 C2): anything that is not a known data or image extension is refused, so an archive cannot smuggle a script or a native module into the data directory. A leading-dot filename counts as its own extension, which is how `.jwt-secret` and `.influx-token` are named in that whitelist and how any other dotfile is refused. A name with no extension at all is refused too (issue #829).
