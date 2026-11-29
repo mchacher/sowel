@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ArrowUpCircle, ExternalLink, RefreshCw } from "lucide-react";
 import { useWebSocket } from "../../store/useWebSocket";
@@ -9,6 +9,9 @@ import type { SystemVersionInfo } from "../../api";
 // Version Badge (the version, a check, the update)
 // ============================================================
 
+/** How long "Up to date" stays under the header row after a check (#1344). */
+const UP_TO_DATE_VISIBLE_MS = 5000;
+
 function VersionBadge() {
   const { t } = useTranslation();
   const [info, setInfo] = useState<SystemVersionInfo | null>(null);
@@ -17,6 +20,12 @@ function VersionBadge() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  // #1344 — what the last manual check found, under the header row: "Up to date"
+  // for ~5 s when nothing newer exists, or the server's text when it was refused.
+  const [checkNotice, setCheckNotice] = useState<
+    { kind: "upToDate" } | { kind: "error"; text: string } | null
+  >(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setUpdateInProgress = useWebSocket((s) => s.setUpdateInProgress);
 
   useEffect(() => {
@@ -33,6 +42,13 @@ function VersionBadge() {
     };
   }, []);
 
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
+
   // Spec 220 — the badge is now the whole page: say it is loading, or why it
   // could not, instead of leaving an empty card.
   if (!info) {
@@ -48,13 +64,25 @@ function VersionBadge() {
   }
 
   const handleCheckNow = async () => {
-    setError("");
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = null;
+    setCheckNotice(null);
     setChecking(true);
     try {
       const updated = await checkSystemVersion();
       setInfo(updated);
+      if (!updated.updateAvailable) {
+        setCheckNotice({ kind: "upToDate" });
+        noticeTimer.current = setTimeout(() => {
+          noticeTimer.current = null;
+          setCheckNotice(null);
+        }, UP_TO_DATE_VISIBLE_MS);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
+      setCheckNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : t("common.error"),
+      });
     } finally {
       setChecking(false);
     }
@@ -129,6 +157,15 @@ function VersionBadge() {
           </>
         )}
       </div>
+
+      {checkNotice && (
+        <p
+          role="status"
+          className={`mt-2 text-caption ${checkNotice.kind === "error" ? "text-error" : "text-text-secondary"}`}
+        >
+          {checkNotice.kind === "error" ? checkNotice.text : t("version.card.upToDate")}
+        </p>
+      )}
 
       {/* Confirm update modal */}
       {confirmOpen && info.latest && (
