@@ -96,6 +96,14 @@ const VALID_TOPICS = new Set<WsTopic>([
 const BATCH_INTERVAL_MS = 200;
 
 /**
+ * Issue #1307 — close code for a socket whose user's sessions were revoked
+ * (password change, disable, role change, admin MFA reset). RFC 6455 "policy
+ * violation": the client reconnects, and the handshake decides again with the
+ * account as it is now (new role, or 4001 when the token is refused).
+ */
+export const WS_CLOSE_SESSION_REVOKED = 1008;
+
+/**
  * Topics that carry admin-only data — a non-admin client may neither subscribe
  * to them nor receive their events. `mqtt-publishers` events carry broker
  * passwords; `logs` streams the full server log. Both are admin-only over REST,
@@ -119,6 +127,8 @@ const ADMIN_ONLY_EVENT_PREFIXES = new Set<string>(["notification-publisher", "sh
 
 interface ClientState {
   socket: WebSocket;
+  /** Issue #1307 — whose sockets to close when that user's sessions are revoked. */
+  userId: string;
   role: UserRole;
   topics: Set<WsTopic>;
   pending: EngineEvent[];
@@ -395,7 +405,13 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
     const role: UserRole = verified.payload.role;
 
     // Default subscription: system events only
-    const state: ClientState = { socket, role, topics: new Set(["system"]), pending: [] };
+    const state: ClientState = {
+      socket,
+      userId: verified.payload.userId,
+      role,
+      topics: new Set(["system"]),
+      pending: [],
+    };
     clients.set(socket, state);
     logger.info({ clients: clients.size }, "WebSocket client connected");
 
@@ -446,8 +462,29 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
     );
   });
 
+  // Issue #1307 — a socket is authenticated once, at the handshake. When the
+  // user's sessions are revoked, its role may be stale, so it is closed and the
+  // client re-authenticates. Dropped from `clients` first, so not one more
+  // event is queued for it under the old role.
+  const stopRevocationWatch = authService.onSessionsRevoked((userId) => {
+    let closed = 0;
+    for (const [socket, state] of clients) {
+      if (state.userId !== userId) continue;
+      unsubscribeFromLogs(state);
+      clients.delete(socket);
+      try {
+        socket.close(WS_CLOSE_SESSION_REVOKED, "Session revoked");
+      } catch (err) {
+        logger.warn({ err, userId }, "Failed to close a revoked WebSocket");
+      }
+      closed++;
+    }
+    if (closed > 0) logger.info({ userId, closed }, "Closed WebSockets of a revoked user");
+  });
+
   // Cleanup on server close
   app.addHook("onClose", () => {
     clearInterval(batchTimer);
+    stopRevocationWatch();
   });
 }

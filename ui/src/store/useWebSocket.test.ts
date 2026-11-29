@@ -55,6 +55,8 @@ const api = vi.hoisted(() => ({
   // Issue #926 — the integration map is behind authentication now, so the
   // banner restore goes through the api client instead of a bare fetch.
   getHealth: vi.fn(async () => ({}) as Record<string, unknown>),
+  // Issue #1307 — the 401 path (refresh, or log out) a refused socket goes through.
+  recoverSession: vi.fn(async () => true),
 }));
 vi.mock("../api", () => api);
 
@@ -72,7 +74,7 @@ class FakeWebSocket {
   sent: string[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((ev?: { code: number }) => void) | null = null;
   onerror: (() => void) | null = null;
 
   constructor(url: string, protocol?: string) {
@@ -95,9 +97,9 @@ class FakeWebSocket {
   simulateMessage(data: unknown) {
     this.onmessage?.({ data: typeof data === "string" ? data : JSON.stringify(data) });
   }
-  simulateClose() {
+  simulateClose(code?: number) {
     this.readyState = FakeWebSocket.CLOSED;
-    this.onclose?.();
+    this.onclose?.(code === undefined ? undefined : { code });
   }
 }
 
@@ -732,6 +734,66 @@ describe("reconnect backoff", () => {
     vi.runOnlyPendingTimers();
     latestWs().simulateClose(); // attempt #3
     expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 4000);
+  });
+});
+
+describe("session revoked or token refused (issue #1307)", () => {
+  it("a revoked session (1008) reconnects with the stored token, no refresh needed", () => {
+    vi.useFakeTimers();
+    const ws1 = connect();
+    ws1.simulateOpen();
+    ws1.simulateClose(1008);
+    vi.runOnlyPendingTimers();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(api.recoverSession).not.toHaveBeenCalled();
+  });
+
+  it("a refused token (4001) recovers the session first, then reconnects", async () => {
+    vi.useFakeTimers();
+    const ws1 = connect();
+    ws1.simulateOpen();
+    ws1.simulateClose(4001);
+    expect(api.recoverSession).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    vi.runOnlyPendingTimers();
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it("a refused token with no session to recover stays down: no reconnect loop", async () => {
+    vi.useFakeTimers();
+    api.recoverSession.mockResolvedValueOnce(false);
+    const ws1 = connect();
+    ws1.simulateOpen();
+    ws1.simulateClose(4001);
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.runAllTimers();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it("a socket that opens and is refused does not reset the backoff", () => {
+    vi.useFakeTimers();
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+    const ws1 = connect();
+    ws1.simulateOpen();
+    ws1.simulateMessage({ type: "connected" });
+    ws1.simulateClose();
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 1000);
+    vi.runOnlyPendingTimers();
+    // Opened, then closed before the server's greeting: still backing off.
+    latestWs().simulateOpen();
+    latestWs().simulateClose();
+    expect(setTimeoutSpy).toHaveBeenLastCalledWith(expect.any(Function), 2000);
+  });
+
+  it("a close that lands after disconnect() does not bring the socket back", () => {
+    vi.useFakeTimers();
+    const ws1 = connect();
+    ws1.simulateOpen();
+    useWebSocket.getState().disconnect();
+    ws1.simulateClose(1008);
+    vi.runAllTimers();
+    expect(FakeWebSocket.instances).toHaveLength(1);
   });
 });
 

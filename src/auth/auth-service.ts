@@ -59,6 +59,7 @@ export class AuthService {
   private config: AuthConfig;
   private logger: Logger;
   private stmts: ReturnType<typeof this.prepareStatements>;
+  private revocationListeners = new Set<(userId: string) => void>();
 
   constructor(
     db: Database.Database,
@@ -215,7 +216,28 @@ export class AuthService {
     if (result.changes > 0) {
       this.logger.info({ userId, revoked: result.changes }, "User sessions revoked");
     }
+    // Issue #1307 — told even when no refresh token was left: a socket opened
+    // with an API token, or one whose refresh token already expired, still
+    // carries the role it connected with.
+    for (const listener of this.revocationListeners) {
+      try {
+        listener(userId);
+      } catch (err) {
+        this.logger.error({ err, userId }, "Session revocation listener failed");
+      }
+    }
     return result.changes;
+  }
+
+  /**
+   * Issue #1307 — be told when a user's sessions are revoked, so a connection
+   * authenticated once (the WebSocket) can end itself. Returns the unsubscribe.
+   */
+  onSessionsRevoked(listener: (userId: string) => void): () => void {
+    this.revocationListeners.add(listener);
+    return () => {
+      this.revocationListeners.delete(listener);
+    };
   }
 
   /**

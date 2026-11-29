@@ -4,7 +4,7 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 
 **Base URL**: `http://<host>:3000`
 
-**Authentication**: Pass a JWT access token as `Authorization: Bearer <token>` header, or an API token as `Authorization: Bearer swl_<token>`. Both are checked against the account on every HTTP request: a disabled or deleted account is refused, and the role applied is the one currently stored. A WebSocket is checked once, when it connects.
+**Authentication**: Pass a JWT access token as `Authorization: Bearer <token>` header, or an API token as `Authorization: Bearer swl_<token>`. Both are checked against the account on every HTTP request: a disabled or deleted account is refused, and the role applied is the one currently stored. A WebSocket is checked once, when it connects; a password change, disable, role change or admin MFA reset closes the user's open sockets with code 1008, and the client should reconnect (4001 means the token is now refused).
 
 ---
 
