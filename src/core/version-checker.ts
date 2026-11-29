@@ -22,6 +22,14 @@ export interface VersionInfo {
  * Polls GitHub releases API to check for new Sowel versions.
  * Emits system.update.available event when a newer version is found.
  */
+/** A manual version check that got no answer from GitHub (#1344). */
+export class VersionCheckFailedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "VersionCheckFailedError";
+  }
+}
+
 export class VersionChecker {
   private logger: Logger;
   private eventBus: EventBus;
@@ -86,11 +94,14 @@ export class VersionChecker {
    * Used by the manual "Check for updates" button.
    */
   async checkNow(): Promise<VersionInfo> {
-    await this.check();
+    const failure = await this.check();
+    // #1344 — a manual check that never reached GitHub must not read as "Up to date".
+    if (failure) throw new VersionCheckFailedError(failure);
     return this.getVersionInfo();
   }
 
-  private async check(): Promise<void> {
+  /** Polls GitHub; never throws. Returns why it failed, or null when it got an answer. */
+  private async check(): Promise<string | null> {
     try {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
         headers: { Accept: "application/vnd.github+json" },
@@ -98,7 +109,7 @@ export class VersionChecker {
 
       if (!res.ok) {
         this.logger.debug({ status: res.status }, "GitHub releases API returned non-OK");
-        return;
+        return `GitHub answered HTTP ${res.status}`;
       }
 
       const release = (await res.json()) as { tag_name: string; html_url: string };
@@ -120,8 +131,10 @@ export class VersionChecker {
           this.logger.debug({ current: this.currentVersion, latest }, "Version is up to date");
         }
       }
+      return null;
     } catch (err) {
       this.logger.debug({ err }, "Version check failed");
+      return `GitHub unreachable: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
 

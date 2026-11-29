@@ -17,6 +17,22 @@ export function setOnUnauthorized(handler: () => Promise<boolean>): void {
   _onUnauthorized = handler;
 }
 
+/**
+ * Run the 401 handler (refresh the session, or log out when it cannot be), one
+ * call at a time however many callers hit a 401 together. Resolves true when a
+ * fresh token is stored. Also used by the WebSocket when its handshake is
+ * refused (issue #1307), so a socket and a request recover the same way.
+ */
+export function recoverSession(): Promise<boolean> {
+  if (!_onUnauthorized) return Promise.resolve(false);
+  if (!_refreshing) {
+    _refreshing = _onUnauthorized().finally(() => {
+      _refreshing = null;
+    });
+  }
+  return _refreshing;
+}
+
 /** Current access token — for endpoints that build their own request (media proxy, downloads). */
 export function getAccessToken(): string | null {
   return _accessToken;
@@ -109,13 +125,7 @@ export async function fetchJSON<T>(
   }
 
   if (response.status === 401 && _onUnauthorized && !isRetry) {
-    // Deduplicate concurrent refresh attempts
-    if (!_refreshing) {
-      _refreshing = _onUnauthorized().finally(() => {
-        _refreshing = null;
-      });
-    }
-    const success = await _refreshing;
+    const success = await recoverSession();
     if (success) {
       // Retry with new token
       return fetchJSON<T>(url, options, true);

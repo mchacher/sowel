@@ -4,7 +4,7 @@ Sowel expose une API REST sous `/api/v1/` et un endpoint WebSocket à `/ws`. Tou
 
 **Base URL** : `http://<host>:3000`
 
-**Authentification** : passez un token d'accès JWT en header `Authorization: Bearer <token>`, ou un token d'API en `Authorization: Bearer swl_<token>`. Les deux sont vérifiés contre le compte à chaque requête HTTP : un compte désactivé ou supprimé est refusé, et le rôle appliqué est celui enregistré actuellement. Un WebSocket est vérifié une seule fois, à la connexion.
+**Authentification** : passez un token d'accès JWT en header `Authorization: Bearer <token>`, ou un token d'API en `Authorization: Bearer swl_<token>`. Les deux sont vérifiés contre le compte à chaque requête HTTP : un compte désactivé ou supprimé est refusé, et le rôle appliqué est celui enregistré actuellement. Un WebSocket est vérifié une seule fois, à la connexion ; un changement de mot de passe, une désactivation, un changement de rôle ou une réinitialisation MFA par un admin ferme les sockets ouverts de l'utilisateur avec le code 1008, et le client doit se reconnecter (4001 signifie que le token est désormais refusé).
 
 ---
 
@@ -119,8 +119,8 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/users`         | Liste tous les utilisateurs.                                                                                                                                                                                                                                                                                |
 | `POST`   | `/api/v1/users`         | Crée un utilisateur. Body : `{ username, password, displayName, role }`.                                                                                                                                                                                                                                    |
-| `PUT`    | `/api/v1/users/:id`     | Met à jour un utilisateur. Body : `{ displayName?, role?, enabled? }`. Un changement de rôle ou une désactivation ferme toutes les sessions de l'utilisateur.                                                                                                                                               |
-| `DELETE` | `/api/v1/users/:id`     | Supprime un utilisateur. Impossible de se supprimer ou de supprimer le dernier admin. Retourne 204.                                                                                                                                                                                                         |
+| `PUT`    | `/api/v1/users/:id`     | Met à jour un utilisateur. Body : `{ displayName?, role?, enabled? }`. Un changement de rôle ou une désactivation ferme toutes les sessions de l'utilisateur. Retourne 400 si la requête désactive son propre compte, ou rétrograde ou désactive le dernier admin actif.                                    |
+| `DELETE` | `/api/v1/users/:id`     | Supprime un utilisateur. Impossible de se supprimer ou de supprimer le dernier admin actif (un admin désactivé ne compte pas). Retourne 204.                                                                                                                                                                |
 | `DELETE` | `/api/v1/users/:id/mfa` | Désactive de force la MFA d'un autre utilisateur (spec 151 FR6), chemin de récupération quand il a perdu son appareil TOTP et ses codes de secours. Aucune vérification demandée à l'admin. Ferme aussi toutes les sessions de l'utilisateur, l'appareil perdu pouvant encore en détenir une. Retourne 204. |
 
 ---

@@ -4,6 +4,7 @@ import { createLogger } from "../../core/logger.js";
 import { registerSystemRoutes, type TzInfo } from "./system.js";
 import type { SunlightManager, SunlightData } from "../../zones/sunlight-manager.js";
 import type { UserRole } from "../../shared/types.js";
+import { VersionCheckFailedError, type VersionChecker } from "../../core/version-checker.js";
 
 const logger = createLogger("silent").logger;
 
@@ -15,6 +16,7 @@ interface BuildOpts {
   takeoverPending?: boolean;
   confirmTakeover?: () => void;
   requestRestart?: () => void;
+  versionChecker?: Partial<VersionChecker>;
 }
 
 async function buildApp(opts: BuildOpts = {}) {
@@ -37,7 +39,7 @@ async function buildApp(opts: BuildOpts = {}) {
   }
 
   registerSystemRoutes(app, {
-    versionChecker: {} as never,
+    versionChecker: (opts.versionChecker ?? {}) as VersionChecker,
     updateManager: {} as never,
     tzInfo,
     sunlightManager,
@@ -166,5 +168,39 @@ describe("POST /api/v1/system/takeover", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true, restarting: true });
     expect(calls).toEqual(["confirm", "restart"]);
+  });
+});
+
+describe("POST /api/v1/system/version/check (#1344)", () => {
+  let openApp: ReturnType<typeof Fastify> | null = null;
+
+  afterEach(async () => {
+    if (openApp) await openApp.close();
+    openApp = null;
+  });
+
+  it("answers 503 with the reason when GitHub gave no answer", async () => {
+    openApp = await buildApp({
+      authed: true,
+      versionChecker: {
+        checkNow: async () => {
+          throw new VersionCheckFailedError("GitHub answered HTTP 403");
+        },
+      },
+    });
+    const res = await openApp.inject({ method: "POST", url: "/api/v1/system/version/check" });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ error: "GitHub answered HTTP 403" });
+  });
+
+  it("returns the version info when the check got an answer", async () => {
+    const info = { current: "1.91.0", latest: "1.91.0", updateAvailable: false };
+    openApp = await buildApp({
+      authed: true,
+      versionChecker: { checkNow: async () => info as never },
+    });
+    const res = await openApp.inject({ method: "POST", url: "/api/v1/system/version/check" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(info);
   });
 });

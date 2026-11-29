@@ -169,3 +169,118 @@ describe("PUT /api/v1/users/:id ends the user's sessions (issue #1305)", () => {
     expect(revoked).toEqual(["u-1"]);
   });
 });
+
+// Issue #1308 — at least one enabled admin must remain, whatever the route.
+describe("last enabled admin and self-disable guards (issue #1308)", () => {
+  type U = { id: string; username: string; displayName: string; role: string; enabled: boolean };
+  let app: ReturnType<typeof Fastify>;
+  let users: U[];
+  let updates: string[];
+  let deletes: string[];
+
+  function buildGuardApp(callerId: string) {
+    updates = [];
+    deletes = [];
+    const deps = {
+      authService: { revokeUserSessions: () => 0 },
+      userManager: {
+        getAll: () => users,
+        getById: (id: string) => users.find((u) => u.id === id) ?? null,
+        getByUsername: () => null,
+        updateUser: (id: string) => {
+          updates.push(id);
+          return users.find((u) => u.id === id);
+        },
+        deleteUser: (id: string) => deletes.push(id),
+      },
+      mfaService: { disable: () => undefined },
+      auditLogger: { log: () => undefined },
+      logger: createLogger("silent").logger,
+    } as unknown as Parameters<typeof registerUserRoutes>[1];
+    const a = Fastify({ logger: false, ajv: validationAjvOptions });
+    installValidationErrorHandler(a);
+    a.addHook("onRequest", async (request) => {
+      (request as unknown as { auth: unknown }).auth = { userId: callerId, role: "admin" };
+    });
+    registerUserRoutes(a, deps);
+    return a;
+  }
+
+  const user = (id: string, role: string, enabled = true): U => ({
+    id,
+    username: id,
+    displayName: id,
+    role,
+    enabled,
+  });
+  const put = (id: string, body: unknown) =>
+    app.inject({ method: "PUT", url: `/api/v1/users/${id}`, payload: body });
+  const del = (id: string) => app.inject({ method: "DELETE", url: `/api/v1/users/${id}` });
+
+  afterEach(async () => await app.close());
+
+  it("400 when enabled: false targets the last enabled admin", async () => {
+    // The caller is a second admin, already disabled: it does not count.
+    users = [user("a-1", "admin"), user("a-2", "admin", false), user("s-1", "standard")];
+    app = buildGuardApp("other");
+    await app.ready();
+    const res = await put("a-1", { enabled: false });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Cannot disable the last admin" });
+    expect(updates).toEqual([]);
+  });
+
+  it("400 when an admin disables their own account, even with other admins left", async () => {
+    users = [user("a-1", "admin"), user("a-2", "admin")];
+    app = buildGuardApp("a-1");
+    await app.ready();
+    const res = await put("a-1", { enabled: false });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Cannot disable your own account" });
+    expect(updates).toEqual([]);
+  });
+
+  it("400 on a role change plus disable of the last enabled admin in one request", async () => {
+    users = [user("a-1", "admin"), user("s-1", "standard")];
+    app = buildGuardApp("other");
+    await app.ready();
+    const res = await put("a-1", { role: "standard", enabled: false });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Cannot remove the last admin" });
+    expect(updates).toEqual([]);
+  });
+
+  it("allows disabling an admin while another enabled admin remains", async () => {
+    users = [user("a-1", "admin"), user("a-2", "admin")];
+    app = buildGuardApp("a-2");
+    await app.ready();
+    expect((await put("a-1", { enabled: false })).statusCode).toBe(200);
+    expect(updates).toEqual(["a-1"]);
+  });
+
+  it("allows an admin to touch their own account without disabling it", async () => {
+    users = [user("a-1", "admin"), user("a-2", "admin")];
+    app = buildGuardApp("a-1");
+    await app.ready();
+    expect((await put("a-1", { displayName: "Me", enabled: true })).statusCode).toBe(200);
+  });
+
+  it("a disabled admin is not the last admin: it can be demoted or deleted", async () => {
+    users = [user("a-1", "admin"), user("a-2", "admin", false)];
+    app = buildGuardApp("a-1");
+    await app.ready();
+    expect((await put("a-2", { role: "standard" })).statusCode).toBe(200);
+    expect((await del("a-2")).statusCode).toBe(204);
+    expect(deletes).toEqual(["a-2"]);
+  });
+
+  it("400 when deleting the last enabled admin", async () => {
+    users = [user("a-1", "admin"), user("a-2", "admin", false)];
+    app = buildGuardApp("a-2");
+    await app.ready();
+    const res = await del("a-1");
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "Cannot delete the last admin" });
+    expect(deletes).toEqual([]);
+  });
+});

@@ -4,7 +4,7 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 
 **Base URL**: `http://<host>:3000`
 
-**Authentication**: Pass a JWT access token as `Authorization: Bearer <token>` header, or an API token as `Authorization: Bearer swl_<token>`. Both are checked against the account on every HTTP request: a disabled or deleted account is refused, and the role applied is the one currently stored. A WebSocket is checked once, when it connects.
+**Authentication**: Pass a JWT access token as `Authorization: Bearer <token>` header, or an API token as `Authorization: Bearer swl_<token>`. Both are checked against the account on every HTTP request: a disabled or deleted account is refused, and the role applied is the one currently stored. A WebSocket is checked once, when it connects; a password change, disable, role change or admin MFA reset closes the user's open sockets with code 1008, and the client should reconnect (4001 means the token is now refused).
 
 ---
 
@@ -151,8 +151,8 @@ All user management routes require admin role.
 | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/users`         | List all users.                                                                                                                                                                                                                                   |
 | `POST`   | `/api/v1/users`         | Create user. Body: `{ username, password, displayName, role }`.                                                                                                                                                                                   |
-| `PUT`    | `/api/v1/users/:id`     | Update user. Body: `{ displayName?, role?, enabled? }`. A role change or a disable ends all of that user's sessions.                                                                                                                              |
-| `DELETE` | `/api/v1/users/:id`     | Delete user. Cannot delete self or last admin. Returns 204.                                                                                                                                                                                       |
+| `PUT`    | `/api/v1/users/:id`     | Update user. Body: `{ displayName?, role?, enabled? }`. A role change or a disable ends all of that user's sessions. Returns 400 when it would disable your own account, or demote or disable the last enabled admin.                             |
+| `DELETE` | `/api/v1/users/:id`     | Delete user. Cannot delete self or the last enabled admin (a disabled admin does not count). Returns 204.                                                                                                                                         |
 | `DELETE` | `/api/v1/users/:id/mfa` | Force-disable another user's MFA (spec 151 FR6): recovery path when they lost both their TOTP device and backup codes. No challenge from the admin. Also ends all of that user's sessions, since the lost device may still hold one. Returns 204. |
 
 ---

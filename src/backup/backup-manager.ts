@@ -118,7 +118,6 @@ export const BACKUP_TABLES = [
   "order_bindings",
   "users",
   "api_tokens",
-  "refresh_tokens",
   "recipe_instances",
   "recipe_state",
   "modes",
@@ -164,8 +163,16 @@ export const BACKUP_TABLES = [
   "tariff_versions",
 ] as const;
 
+// Sessions are not part of a backup (#1309). A refresh token restored from an
+// archive taken before a revocation (#1305: password change, disable, role
+// change, MFA reset) would bring the revoked session back, so the export
+// leaves them out and the restore clears the table: everyone signs in again.
+// Archives taken before the fix still carry the key; the restore accepts it
+// and inserts nothing from it.
+const SESSION_TABLES = ["refresh_tokens"] as const;
+
 // Reverse order for deletion (children first) + tables not exported but must be cleared
-const DELETE_ORDER = ["recipe_log", ...[...BACKUP_TABLES].reverse()];
+const DELETE_ORDER = ["recipe_log", ...SESSION_TABLES, ...[...BACKUP_TABLES].reverse()];
 
 // Exclude these files from data/ backup (managed separately or transient).
 //
@@ -603,7 +610,10 @@ export class BackupManager {
 
     // Validate table names
     for (const tableName of Object.keys(payload.tables)) {
-      if (!(BACKUP_TABLES as readonly string[]).includes(tableName)) {
+      if (
+        !(BACKUP_TABLES as readonly string[]).includes(tableName) &&
+        !(SESSION_TABLES as readonly string[]).includes(tableName)
+      ) {
         throw new Error(`Unknown table: ${tableName}`);
       }
       if (!Array.isArray(payload.tables[tableName])) {
@@ -650,12 +660,17 @@ export class BackupManager {
       restore();
       this.db.pragma("foreign_keys = ON");
 
-      const totalRestoredRows = Object.values(payload.tables).reduce(
-        (sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0),
+      const restoredTables = BACKUP_TABLES.filter((t) => t in payload.tables);
+      const totalRestoredRows = restoredTables.reduce(
+        (sum, t) => sum + payload.tables[t].length,
+        0,
+      );
+      const sessionsDropped = SESSION_TABLES.reduce(
+        (sum, t) => sum + (payload.tables[t]?.length ?? 0),
         0,
       );
       this.logger.info(
-        { tables: Object.keys(payload.tables).length, totalRows: totalRestoredRows },
+        { tables: restoredTables.length, totalRows: totalRestoredRows, sessionsDropped },
         "SQLite data restored",
       );
     } catch (err) {

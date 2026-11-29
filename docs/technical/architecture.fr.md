@@ -370,7 +370,7 @@ Chaque changement est enregistré en entier ; un tick de 30 s ferme les tranches
 - **Middleware d'auth** : tente d'abord le décodage JWT, puis le lookup de token d'API.
 - **Rôles** : `admin` > `standard` > `viewer` (permissions hiérarchiques).
 - **Setup au premier démarrage** : `POST /api/v1/auth/setup` crée le premier utilisateur admin.
-- **Révocation des sessions** (issue #1305) : `verifyAccessToken` relit le compte à chaque requête HTTP, donc un compte désactivé ou supprimé est refusé et c'est le rôle enregistré qui s'applique, pas celui signé dans le token. Un changement de mot de passe supprime tous les refresh tokens du compte, incrémente `users.token_version`, porté par chaque token d'accès dans le claim `tv`, pour que les tokens d'accès émis avant soient refusés, et remet une nouvelle paire à l'appelant. Un changement de rôle, une désactivation ou une réinitialisation MFA par un admin supprime les refresh tokens de l'utilisateur. Les WebSockets ne sont vérifiés qu'à la connexion.
+- **Révocation des sessions** (issue #1305) : `verifyAccessToken` relit le compte à chaque requête HTTP, donc un compte désactivé ou supprimé est refusé et c'est le rôle enregistré qui s'applique, pas celui signé dans le token. Un changement de mot de passe supprime tous les refresh tokens du compte, incrémente `users.token_version`, porté par chaque token d'accès dans le claim `tv`, pour que les tokens d'accès émis avant soient refusés, et remet une nouvelle paire à l'appelant. Un changement de rôle, une désactivation ou une réinitialisation MFA par un admin supprime les refresh tokens de l'utilisateur. Un WebSocket n'est authentifié qu'à la connexion, donc chaque révocation ferme aussi les sockets ouverts de l'utilisateur avec le code 1008 (issue #1307), token JWT comme token d'API ; le client se reconnecte et retrouve le compte tel qu'il est, ou reçoit 4001 si son token est refusé.
 
 ---
 
@@ -482,6 +482,8 @@ Un ZIP de backup contient :
 
 L'export JSON SQLite couvre une liste sélectionnée de tables (constante `BACKUP_TABLES` dans `backup-manager.ts`) dans l'ordre des dépendances (parents d'abord pour la restauration).
 
+Les sessions (`refresh_tokens`) sont hors de cette liste et la restauration vide la table : tout le monde se reconnecte après une restauration, et une session révoquée depuis le backup le reste (issue #1309). Une archive antérieure à ce changement porte encore la table : la restauration l'accepte et n'en insère aucune ligne.
+
 Le marqueur `.instance-id` est exclu volontairement, dans les deux sens : il décrit le déploiement en cours d'exécution, et une archive qui l'embarquerait donnerait à l'instance qui restaure l'identité de la machine d'où viennent les données, désarmant le garde-fou de restauration de l'issue #401. Voir la section « Restaurer un backup d'un autre déploiement » de [deployment.fr.md](deployment.fr.md).
 
 À la restauration, les entrées `data/` passent par une liste blanche d'extensions (spec 089 C2) : tout ce qui n'est pas une extension de données ou d'image connue est refusé, pour qu'une archive ne puisse pas glisser un script ou un module natif dans le répertoire de données. Un nom de fichier commençant par un point compte comme sa propre extension, c'est ainsi que `.jwt-secret` et `.influx-token` figurent dans cette liste et que tout autre fichier caché est refusé. Un nom sans aucune extension est refusé également (issue #829).
@@ -519,7 +521,7 @@ Sowel peut se mettre à jour depuis l'UI quand il tourne sous `docker compose`. 
 
 ### Détection
 
-`VersionChecker` dans `src/core/version-checker.ts` interroge `https://api.github.com/repos/mchacher/sowel/releases/latest` toutes les heures (et aussi à T+10s après le boot). Quand un semver plus récent est trouvé, il émet `system.update.available` sur l'EventBus, qui est diffusé aux clients UI via WebSocket. L'UI affiche un badge en temps réel. Un bouton manuel "Check now" appelle `POST /api/v1/system/version/check` qui force un poll immédiat.
+`VersionChecker` dans `src/core/version-checker.ts` interroge `https://api.github.com/repos/mchacher/sowel/releases/latest` toutes les heures (et aussi à T+10s après le boot). Quand un semver plus récent est trouvé, il émet `system.update.available` sur l'EventBus, qui est diffusé aux clients UI via WebSocket. L'UI affiche un badge en temps réel. Un bouton manuel "Check now" appelle `POST /api/v1/system/version/check` qui force un poll immédiat. Il répond 429 s'il est rappelé dans les 10 s, et 503 avec la raison quand GitHub n'a pas répondu, pour que l'UI ne prenne jamais une vérification ratée pour "À jour".
 
 `GET /api/v1/system/version` retourne `{ current, latest, updateAvailable, releaseUrl, dockerAvailable, composeManaged }`. `composeManaged` est dérivé des labels du conteneur en cours (`com.docker.compose.*`) ; s'ils sont absents, l'auto-update est désactivé avec un tooltip.
 
