@@ -33,6 +33,9 @@ function offenders(test: (value: string) => boolean): string[] {
 const SAME_AS_EN = new Set<string>([
   "app.name",
   "nav.administration",
+  // Spec 220 — the same word in both languages.
+  "nav.version",
+  "account.tabs.notifications",
   "nav.modes",
   "common.type",
   "updates.sheet.versions",
@@ -152,7 +155,6 @@ const SAME_AS_EN = new Set<string>([
   "plugins.personal.modal.version",
   "plugins.sources.placeholder",
   "plugins.version",
-  "settings.tabs.admin",
   "settings.version.title",
   "activity.templates.order.executed",
   "activity.templates.order.executed.multi",

@@ -419,7 +419,7 @@ Recipe packages reach shared utilities through `ctx.helpers` (the `RecipeHelpers
 
 ### `getTariff()` — off-peak hours, read-only
 
-`getTariff(): { configured, offPeakToday, isOffPeakNow }` returns the HP/HC schedule the user configured under **Settings → Administration → Energy tariff**, so a load-shifting recipe (water heater, pool pump, EV charger) does not have to ask for hours the instance already knows.
+`getTariff(): { configured, offPeakToday, isOffPeakNow }` returns the HP/HC schedule the user configured under **Administration → Contract**, so a load-shifting recipe (water heater, pool pump, EV charger) does not have to ask for hours the instance already knows.
 
 ```typescript
 const tariff = ctx.helpers.getTariff();

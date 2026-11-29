@@ -24,7 +24,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Settings,
+  CircleUser,
   User,
   Zap,
   X,
@@ -55,7 +55,7 @@ import { UpdatesSheet } from "./UpdatesSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
-import { ADMIN_NAV_ITEMS, visibleAdminNavItems } from "./admin-nav-items";
+import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
 import { InstallPrompt } from "./InstallPrompt";
 import { UpdateOverlay } from "../system/UpdateOverlay";
 import { HomeSetupWizard } from "../setup/HomeSetupWizard";
@@ -233,7 +233,7 @@ export function AppLayout() {
                     icon={<Power size={14} strokeWidth={1.5} />}
                     tone="info"
                     title={t("restart.pill.title")}
-                    href="/settings"
+                    href="/house"
                   />
                 )}
                 {/* User — desktop only; phones have it in the « Plus » drawer. */}
@@ -539,6 +539,11 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   if (pathname.startsWith("/logs")) return [t("nav.logs")];
   if (pathname.startsWith("/backup")) return [t("nav.backup")];
   if (pathname.startsWith("/settings")) return [t("nav.settings")];
+  if (pathname.startsWith("/house")) return [t("nav.house")];
+  if (pathname.startsWith("/contract")) return [t("nav.contract")];
+  if (pathname.startsWith("/solar")) return [t("nav.solar")];
+  if (pathname.startsWith("/users")) return [t("nav.users")];
+  if (pathname.startsWith("/version")) return [t("nav.version")];
   if (pathname.startsWith("/devices")) return [t("nav.devices")];
   if (pathname.startsWith("/equipments")) return [t("nav.equipments")];
   if (pathname.startsWith("/zones")) return [t("nav.zones")];
@@ -594,6 +599,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   const isAdmin = user?.role === "admin";
   const logout = useAuth((s) => s.logout);
   const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  const sowelUpdateAvailable = useUpdateAvailable();
   const sharedAccessEnabled = useSharedAccess((s) => s.enabled === true);
 
   const go = (to: string) => {
@@ -623,9 +629,9 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-3 pb-4 space-y-1">
-          {/* Settings */}
+          {/* My account (spec 220) */}
           <DrawerLink
-            icon={<Settings size={18} strokeWidth={1.5} />}
+            icon={<CircleUser size={18} strokeWidth={1.5} />}
             label={t("nav.settings")}
             onClick={() => go("/settings")}
           />
@@ -669,25 +675,37 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                   {t("nav.administration")}
                 </span>
               </div>
-              {ADMIN_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
-                return (
-                  <DrawerLink
-                    key={item.to}
-                    icon={<Icon size={18} strokeWidth={1.5} />}
-                    label={t(item.labelKey)}
-                    badge={
-                      showBadge ? (
-                        <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                          {pluginUpdateCount}
-                        </span>
-                      ) : undefined
-                    }
-                    onClick={() => go(item.to)}
-                  />
-                );
-              })}
+              {groupAdminNavItems().map((group) => (
+                <div key={group.id}>
+                  <div className="pt-2 pb-0.5 px-2">
+                    <span className="text-micro font-semibold text-text-tertiary">
+                      {t(group.labelKey)}
+                    </span>
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                    const showDot = item.to === "/version" && sowelUpdateAvailable;
+                    return (
+                      <DrawerLink
+                        key={item.to}
+                        icon={<Icon size={18} strokeWidth={1.5} />}
+                        label={t(item.labelKey)}
+                        badge={
+                          showBadge ? (
+                            <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
+                              {pluginUpdateCount}
+                            </span>
+                          ) : showDot ? (
+                            <span className="block w-2 h-2 bg-error rounded-full" />
+                          ) : undefined
+                        }
+                        onClick={() => go(item.to)}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
             </>
           )}
 

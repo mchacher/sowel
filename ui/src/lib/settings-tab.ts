@@ -1,24 +1,39 @@
-export type SettingsTab = "general" | "account" | "energy" | "solar" | "admin";
+/** The tabs of My account (spec 220): every role sees the three. */
+export type AccountTab = "profile" | "notifications" | "security";
+
+const ACCOUNT_TABS: readonly AccountTab[] = ["profile", "notifications", "security"];
 
 /**
- * Which tab a fresh Settings page opens on (spec 163).
+ * Which tab a fresh My account page opens on (spec 163, then 220).
  *
  * `?tab=` is an entry point, not synced state: it decides the initial tab and
- * is never written back on click. A tab the role cannot see (everything but
- * "account" is admin-only) falls back to the role's default rather than
- * rendering an empty pane.
+ * is never written back on click. The old `?tab=account#notifications` link
+ * (before spec 220) still lands on Notifications.
  */
-export function initialSettingsTab(param: string | null, isAdmin: boolean): SettingsTab {
-  if (
-    param === "general" ||
-    param === "account" ||
-    param === "energy" ||
-    param === "solar" ||
-    param === "admin"
-  ) {
-    if (param === "account" || isAdmin) return param;
+export function initialAccountTab(param: string | null, hash = ""): AccountTab {
+  if (param !== null && (ACCOUNT_TABS as readonly string[]).includes(param)) {
+    return param as AccountTab;
   }
-  return isAdmin ? "general" : "account";
+  if (hash === "#notifications") return "notifications";
+  return "profile";
+}
+
+/** Where each old admin tab of Settings went (spec 220). */
+const LEGACY_ADMIN_TABS: Record<string, string> = {
+  general: "/house",
+  energy: "/contract",
+  solar: "/solar",
+  admin: "/users",
+};
+
+/**
+ * The page an old `/settings?tab=` link must open now, or `null` to stay on My
+ * account. A standard user never saw those tabs (they fell back to Account),
+ * so a bookmark of theirs stays here instead of bouncing off an admin route.
+ */
+export function legacySettingsTarget(param: string | null, isAdmin: boolean): string | null {
+  if (!isAdmin || param === null) return null;
+  return LEGACY_ADMIN_TABS[param] ?? null;
 }
 
 /**

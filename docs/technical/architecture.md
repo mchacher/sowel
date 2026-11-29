@@ -476,7 +476,7 @@ Every change is saved whole; a 30 s tick closes due windows, prices those whose 
 
 ### Two-factor authentication (spec 151)
 
-Optional per-user TOTP (RFC 6238, `otplib`) second factor, opt-in from Settings → Account. `MfaService` (`src/auth/mfa-service.ts`) owns enrollment, verification, single-use backup codes (10, SHA-256 hashed, regenerable), and trusted devices.
+Optional per-user TOTP (RFC 6238, `otplib`) second factor, opt-in from My account → Security. `MfaService` (`src/auth/mfa-service.ts`) owns enrollment, verification, single-use backup codes (10, SHA-256 hashed, regenerable), and trusted devices.
 
 - **Login flow**: `AuthService.login()` returns an `MfaChallenge` (`{ mfaRequired: true, mfaToken }`) instead of full tokens when the account has confirmed MFA and no valid trusted-device token was presented. `POST /auth/mfa/verify` (public) exchanges a TOTP/backup code for full tokens.
 - **Token purpose isolation**: `JwtPayload` carries `purpose: "access" | "mfa_pending"`. `AuthService.verifyAccessToken()` — used by the global auth hook on every protected route — rejects any `mfa_pending` token outright, so a replayed `mfaToken` can never grant partial API access before the second factor is checked.
@@ -795,14 +795,14 @@ Sowel backend logic depends heavily on local time: calendar cron slots (`croner`
 At startup, `src/core/timezone.ts` determines the timezone with this priority:
 
 1. **`TZ` env var** — if set in `docker-compose.yml` or the host env, Sowel respects it (explicit override wins)
-2. **`home.latitude` / `home.longitude`** — if configured in Settings, Sowel passes them to `tz-lookup` to derive the IANA timezone name (e.g. `Europe/Paris`)
+2. **`home.latitude` / `home.longitude`** — if configured in Administration → Property, Sowel passes them to `tz-lookup` to derive the IANA timezone name (e.g. `Europe/Paris`)
 3. **Fallback to UTC** — with a loud WARN log inviting the user to configure a home location
 
 `process.env.TZ` is set **before `createLogger()`** in `src/index.ts`. This is critical — pino's first `new Date()` call caches the TZ in V8, and `process.env.TZ` changes after that have no effect on already-loaded `Date.prototype` methods. See the boot sequence in `src/index.ts`.
 
 ### Restart required after location change
 
-Node caches the TZ on first use. If the user changes `home.latitude` / `home.longitude` in Settings at runtime:
+Node caches the TZ on first use. If the user changes `home.latitude` / `home.longitude` in Administration → Property at runtime:
 
 1. The settings route logs a warn and emits `system.restart_required` on the EventBus
 2. The UI receives the event via WebSocket and displays `RestartToast` with a "Restart now" button
@@ -814,7 +814,7 @@ Node caches the TZ on first use. If the user changes `home.latitude` / `home.lon
 
 - `GET /api/v1/system/timezone` returns `{ tz, source, offsetHours }` to any authenticated user
 - `ui/src/store/useTimezone.ts` caches the result in a Zustand store, fetched once at app mount from `AppLayout.tsx`
-- The Settings → Home section displays the TZ read-only with its source label (auto / env / fallback)
+- The Administration → Property page displays the TZ read-only with its source label (auto / env / fallback)
 - The `CurrentTimePill` in the header banner displays the **home** time (not the browser local time), computed via `Intl.DateTimeFormat(undefined, { timeZone: tz, ... })` — useful when accessing Sowel from a device in a different timezone
 
 See spec 061 at [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).

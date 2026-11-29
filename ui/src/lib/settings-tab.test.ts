@@ -1,27 +1,44 @@
 import { describe, it, expect } from "vitest";
-import { initialSettingsTab, revealScrollLeft } from "./settings-tab";
+import { initialAccountTab, legacySettingsTarget, revealScrollLeft } from "./settings-tab";
 
-describe("initialSettingsTab", () => {
-  it("lands an admin on the tab the link names", () => {
-    expect(initialSettingsTab("energy", true)).toBe("energy");
-    expect(initialSettingsTab("solar", true)).toBe("solar");
-    expect(initialSettingsTab("admin", true)).toBe("admin");
-    expect(initialSettingsTab("account", true)).toBe("account");
+describe("initialAccountTab (spec 220)", () => {
+  it("opens the tab the link names", () => {
+    expect(initialAccountTab("profile")).toBe("profile");
+    expect(initialAccountTab("notifications")).toBe("notifications");
+    expect(initialAccountTab("security")).toBe("security");
   });
 
-  it("falls a non-admin back to account instead of an empty pane", () => {
-    // Every tab but "account" is admin-only; landing there would render
-    // nothing at all.
-    expect(initialSettingsTab("energy", false)).toBe("account");
-    expect(initialSettingsTab("solar", false)).toBe("account");
-    expect(initialSettingsTab("general", false)).toBe("account");
-    expect(initialSettingsTab("account", false)).toBe("account");
+  it("keeps the old notifications anchor working", () => {
+    expect(initialAccountTab("account", "#notifications")).toBe("notifications");
+    expect(initialAccountTab(null, "#notifications")).toBe("notifications");
   });
 
-  it("ignores an unknown or absent param", () => {
-    expect(initialSettingsTab("nonsense", true)).toBe("general");
-    expect(initialSettingsTab(null, true)).toBe("general");
-    expect(initialSettingsTab(null, false)).toBe("account");
+  it("falls back to profile for an unknown, old or absent param", () => {
+    expect(initialAccountTab("account")).toBe("profile");
+    expect(initialAccountTab("energy")).toBe("profile");
+    expect(initialAccountTab("nonsense")).toBe("profile");
+    expect(initialAccountTab(null)).toBe("profile");
+  });
+});
+
+describe("legacySettingsTarget (spec 220)", () => {
+  it("sends an admin to the page each old tab moved to", () => {
+    expect(legacySettingsTarget("general", true)).toBe("/house");
+    expect(legacySettingsTarget("energy", true)).toBe("/contract");
+    expect(legacySettingsTarget("solar", true)).toBe("/solar");
+    expect(legacySettingsTarget("admin", true)).toBe("/users");
+  });
+
+  it("keeps a standard user on My account rather than on an admin route", () => {
+    expect(legacySettingsTarget("energy", false)).toBeNull();
+    expect(legacySettingsTarget("general", false)).toBeNull();
+  });
+
+  it("stays put for the account tabs, an unknown or an absent param", () => {
+    expect(legacySettingsTarget("account", true)).toBeNull();
+    expect(legacySettingsTarget("security", true)).toBeNull();
+    expect(legacySettingsTarget("nonsense", true)).toBeNull();
+    expect(legacySettingsTarget(null, true)).toBeNull();
   });
 });
 

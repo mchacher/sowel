@@ -54,7 +54,7 @@ export function SharedAccessPage() {
       {enabled === false ? (
         <p className="text-small text-text-secondary">
           {t("sharedAccess.off")}{" "}
-          <Link to="/settings?tab=general" className="text-primary hover:underline">
+          <Link to="/users#shared-access" className="text-primary hover:underline">
             {t("sharedAccess.openSettings")}
           </Link>
         </p>
@@ -307,7 +307,7 @@ function HeaderLine({ state }: { state: SharedAccessState }) {
         ) : (
           <span className="text-warning-ink">
             {t("sharedAccess.header.noPublicUrl")}{" "}
-            <Link to="/settings?tab=general" className="text-primary hover:underline">
+            <Link to="/users#shared-access" className="text-primary hover:underline">
               {t("sharedAccess.header.setIt")}
             </Link>
           </span>

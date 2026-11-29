@@ -76,14 +76,14 @@ Remplissez :
 2. Un **nom affiché** dans l'UI
 3. Un **mot de passe**, confirmé deux fois
 
-Cela crée le premier compte administrateur. Vous pourrez ajouter d'autres utilisateurs plus tard depuis les Réglages.
+Cela crée le premier compte administrateur. Vous pourrez ajouter d'autres utilisateurs plus tard depuis **Administration > Utilisateurs**.
 
 !!! warning
 Il n'existe aucun mécanisme de récupération de mot de passe. Assurez-vous de bien retenir vos identifiants admin.
 
-Changer votre mot de passe depuis **Réglages → Compte** déconnecte tous les autres navigateurs connectés à votre compte par mot de passe. L'appareil depuis lequel vous faites le changement reste connecté. Si vous pensez que quelqu'un d'autre connaît votre mot de passe, changez-le, puis vérifiez les tokens d'API listés dans **Réglages → Compte** : un token reste valide après un changement de mot de passe, supprimez donc ceux que vous ne reconnaissez pas.
+Changer votre mot de passe depuis **Mon compte → Sécurité** déconnecte tous les autres navigateurs connectés à votre compte par mot de passe. L'appareil depuis lequel vous faites le changement reste connecté. Si vous pensez que quelqu'un d'autre connaît votre mot de passe, changez-le, puis vérifiez les tokens d'API listés dans **Mon compte → Sécurité** : un token reste valide après un changement de mot de passe, supprimez donc ceux que vous ne reconnaissez pas.
 
-Une fois connecté, vous pouvez activer l'**authentification à deux facteurs** (code d'une application d'authentification, plus des codes de secours à usage unique) depuis **Réglages → Compte → Authentification à deux facteurs**. Elle est optionnelle et désactivée par défaut. Comme pour le mot de passe ci-dessus, il n'y a pas de récupération par email : si vous perdez à la fois votre application d'authentification et vos codes de secours, un autre admin peut réinitialiser votre authentification à deux facteurs depuis Réglages → Administration → Utilisateurs, ou — si vous êtes le seul admin — depuis l'hôte via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
+Une fois connecté, vous pouvez activer l'**authentification à deux facteurs** (code d'une application d'authentification, plus des codes de secours à usage unique) depuis **Mon compte → Sécurité → Authentification à deux facteurs**. Elle est optionnelle et désactivée par défaut. Comme pour le mot de passe ci-dessus, il n'y a pas de récupération par email : si vous perdez à la fois votre application d'authentification et vos codes de secours, un autre admin peut réinitialiser votre authentification à deux facteurs depuis Administration → Utilisateurs, ou — si vous êtes le seul admin — depuis l'hôte via `docker exec sowel node scripts/auth/reset-mfa.mjs <username>`.
 
 Une fois le premier compte créé, l'**écran de connexion** classique vous accueille à chaque visite suivante :
 
@@ -111,7 +111,7 @@ Cliquez sur **Continuer**. Sowel enregistre les réglages, déduit le fuseau hor
 !!! warning "Pourquoi c'est obligatoire"
 Sans latitude/longitude configurées, Sowel tourne en UTC. La planification de modes par calendrier, les volets au coucher du soleil, et la classification tarifaire HP/HC sur la page Énergie ne fonctionneront pas correctement tant que la localisation de la maison n'est pas définie.
 
-Vous pourrez ajuster plus tard les décalages de lever et coucher depuis les **Réglages** : les valeurs par défaut (30 / 45 minutes) conviennent à la plupart des installations.
+Vous pourrez ajuster plus tard les décalages de lever et coucher depuis **Administration > Logement** : les valeurs par défaut (30 / 45 minutes) conviennent à la plupart des installations.
 
 ### Étape 2 : Installer et configurer les intégrations
 

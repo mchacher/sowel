@@ -47,7 +47,7 @@ Tout ce qui précède découle de deux choses que vous déclarez une fois.
 - un **compteur de production** côté solaire ;
 - des **sous-compteurs** pour les charges que vous voulez suivre individuellement. Une simple pince qui ne remonte que des watts suffit : Sowel intègre le signal de puissance en énergie localement, et l'état survit aux redémarrages.
 
-**2. Votre tarif.** Dans Réglages, Énergie : vos créneaux d'heures pleines et creuses, dessinés sur une frise de 24 h, et les deux prix. Cette seule déclaration colore les barres de consommation, chiffre la vue en euros, et alimente chaque montant affiché dans l'application.
+**2. Votre tarif.** Dans Administration, Contrat : vos créneaux d'heures pleines et creuses, dessinés sur une frise de 24 h, et les deux prix. Cette seule déclaration colore les barres de consommation, chiffre la vue en euros, et alimente chaque montant affiché dans l'application.
 
 ![La déclaration du tarif : créneaux et prix](../screenshots/energy-tour-tariff-fr.png)
 

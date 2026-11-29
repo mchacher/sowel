@@ -157,7 +157,7 @@ Sowel prend en charge **deux chemins** : auto-update depuis l'UI (facile) et mis
 ### Chemin 1 : auto-update depuis l'UI (préféré)
 
 1. Connectez-vous en admin
-2. Ouvrez les réglages / le badge de version. Si une mise à jour est disponible, un badge affiche "vX.Y.Z"
+2. Ouvrez **Administration > Version**. Si une mise à jour est disponible, un badge affiche "vX.Y.Z"
 3. Cliquez sur le badge → confirmez dans la modale
 4. Sowel crée un backup automatique, puis spawne un container helper qui fait le swap
 5. L'UI affiche un overlay "Update in progress"

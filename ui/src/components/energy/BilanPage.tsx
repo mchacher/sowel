@@ -140,7 +140,7 @@ export function BilanPage() {
       ) : !data.tariffConfigured ? (
         <div className="card p-6 flex flex-col gap-2 text-small text-text-secondary">
           <p>{t("energy.bilan.noTariff")}</p>
-          <Link to="/settings?tab=energy" className="text-primary hover:underline self-start">
+          <Link to="/contract" className="text-primary hover:underline self-start">
             {t("energy.bilan.noTariffLink")}
           </Link>
         </div>
@@ -239,7 +239,7 @@ function BillCard({
                   {fee.missing && (
                     <>
                       {" "}
-                      <Link to="/settings?tab=energy" className="text-primary hover:underline">
+                      <Link to="/contract" className="text-primary hover:underline">
                         {t("energy.bilan.method.tariffLink")}
                       </Link>
                     </>
@@ -578,7 +578,7 @@ function MethodText({ data, locale }: { data: EnergyBilanResponse; locale: strin
     <>
       <p>
         {prices.intro}{" "}
-        <Link to="/settings?tab=energy" className="text-primary hover:underline">
+        <Link to="/contract" className="text-primary hover:underline">
           {t("energy.bilan.method.tariffLink")}
         </Link>
       </p>

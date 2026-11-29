@@ -172,7 +172,7 @@ does it for themselves, admin or not:
 1. Open Sowel over HTTPS (the remote address above). On an iPhone, add Sowel to the home screen
    first ("Share" then "Add to Home Screen") and open it from there: Safari only allows push for an
    installed app.
-2. Go to **Settings → Account → Notifications** and tap **Enable** on the **This device** row, then
+2. Go to **My account → Notifications** and tap **Enable** on the **This device** row, then
    accept the browser's prompt.
 
 The browser only asks for the permission after a tap, so Sowel cannot turn push on by itself at
@@ -206,5 +206,5 @@ Make sure you use strong passwords for your Sowel admin account. Anyone with the
 - All remote traffic is encrypted (HTTPS via Cloudflare)
 - Sowel's built-in JWT authentication protects all API endpoints
 - Consider adding [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) policies for an additional layer of authentication (e.g., email-based one-time codes)
-- API tokens can be created from Settings for external integrations that need programmatic access
+- API tokens can be created from **My account → Security** for external integrations that need programmatic access
 - If you expose the [Shared access](shared-access.md) visitor page (`/access/`), put a request quota in front of it at your reverse proxy (Caddy rate limit, CrowdSec): see [A request quota at the reverse proxy](shared-access.md#reverse-proxy-quota)

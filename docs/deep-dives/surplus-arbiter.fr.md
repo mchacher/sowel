@@ -34,7 +34,7 @@ Trois points de contact, par ordre croissant de « vous n'en aurez probablement 
 
 ![Le profil énergie par équipement](../screenshots/arbiter-energy-profile-fr.png)
 
-**2. Ordonner vos priorités.** Dans Réglages › Solaire, classez vos charges dans l'ordre qui correspond à votre vie. La charge du haut reçoit le surplus en premier ; celle du bas s'éteint en premier. Cette liste est la décision la plus importante que vous prenez, et elle est à vous, pas à un algorithme :
+**2. Ordonner vos priorités.** Dans Administration › Installation solaire, classez vos charges dans l'ordre qui correspond à votre vie. La charge du haut reçoit le surplus en premier ; celle du bas s'éteint en premier. Cette liste est la décision la plus importante que vous prenez, et elle est à vous, pas à un algorithme :
 
 ![Les réglages de l'arbitre : ordre de priorité et seuils avancés](../screenshots/arbiter-settings-fr.png)
 
@@ -80,7 +80,7 @@ Le surplus de l'arbitre est **l'échange réseau signé mesuré au compteur prin
 
 **Les charges qui suivent un budget** (spec 185) : une borne de recharge peut tirer n'importe quel courant entre 6 et 16 A. Sa recette déclare cette plage plutôt qu'une puissance : elle démarre au minimum, puis l'arbitre monte son budget quand un surplus supplémentaire a tenu une minute et le baisse aussitôt que le surplus chute, et la recette règle le courant de charge en conséquence. Son _import toléré_ ne sert qu'à démarrer et à tenir à son minimum au passage d'un nuage ; au-delà du minimum, elle ne prend que le vrai surplus, jamais le réseau. En cas de déficit, une telle charge est baissée avant que quoi que ce soit ne soit éteint, et une charge placée au-dessus d'elle peut prendre ce qu'elle tient au-delà de son minimum.
 
-La priorité est stricte et vôtre : la liste des Réglages, le haut d'abord pour les octrois, le bas d'abord pour les délestages. Deux classes de charge précisent ce qu'un octroi veut dire : une charge **reportable** (pompe de piscine, chauffe-eau) est allumée et éteinte franchement ; une charge **confort** (une PAC qui tourne déjà pour le foyer) n'est jamais éteinte par l'arbitre : un octroi ne fait que la _booster_, et un retrait la ramène à sa consigne normale.
+La priorité est stricte et vôtre : la liste de la page Installation solaire, le haut d'abord pour les octrois, le bas d'abord pour les délestages. Deux classes de charge précisent ce qu'un octroi veut dire : une charge **reportable** (pompe de piscine, chauffe-eau) est allumée et éteinte franchement ; une charge **confort** (une PAC qui tourne déjà pour le foyer) n'est jamais éteinte par l'arbitre : un octroi ne fait que la _booster_, et un retrait la ramène à sa consigne normale.
 
 ### Chaque réglage, documenté
 
@@ -95,7 +95,7 @@ La priorité est stricte et vôtre : la liste des Réglages, le haut d'abord pou
 | Arrêt mini (min)         | 0      | Une fois retirée, la charge se repose au moins cette durée avant le prochain octroi.                                                                                                                                                             |
 | Délai d'extinction (min) | global | Le temps que la charge met à réellement s'arrêter après un retrait, par exemple la tempo de 30 minutes d'un chauffe-eau thermodynamique. L'arbitre continue de budgéter cette puissance au lieu de l'allouer deux fois.                          |
 
-**Globaux** (Réglages › Solaire › Arbitre de surplus › Seuils avancés) :
+**Globaux** (Administration › Installation solaire › Arbitre de surplus › Seuils avancés) :
 
 | Réglage                       | Défaut | Ce qu'il fait                                                                                                                                     |
 | ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |

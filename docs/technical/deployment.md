@@ -163,7 +163,7 @@ Sowel supports **two paths**: self-update from the UI (easy) and manual update v
 ### Path 1 — Self-update from UI (preferred)
 
 1. Sign in as admin
-2. Open the settings / version badge — if an update is available, a badge shows "vX.Y.Z"
+2. Open **Administration > Version**: if an update is available, a badge shows "vX.Y.Z"
 3. Click the badge → confirm in the modal
 4. Sowel creates an automatic backup, then spawns a helper container that does the swap
 5. The UI shows an "Update in progress" overlay

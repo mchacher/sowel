@@ -15,7 +15,7 @@ rien ne change dans son comportement. Seul un **administrateur** gère les accè
 
 ## L'activer
 
-1. Allez dans **Réglages**, section **Accès partagés**.
+1. Allez dans **Administration > Utilisateurs**, section **Accès partagés**.
 2. Activez-la.
 3. Renseignez l'**adresse publique** vers laquelle pointeront les invitations, par exemple
    `https://acces.exemple.fr`, et le **chemin** de la page (`/access/` par défaut).

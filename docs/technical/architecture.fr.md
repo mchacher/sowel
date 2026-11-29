@@ -672,14 +672,14 @@ La logique backend de Sowel dépend fortement de l'heure locale : créneaux cron
 Au démarrage, `src/core/timezone.ts` détermine le fuseau horaire avec cette priorité :
 
 1. **Variable d'env `TZ`** : si elle est définie dans `docker-compose.yml` ou dans l'env de l'hôte, Sowel la respecte (l'override explicite l'emporte)
-2. **`home.latitude` / `home.longitude`** : si elles sont configurées dans les Réglages, Sowel les passe à `tz-lookup` pour dériver le nom IANA du fuseau (par ex. `Europe/Paris`)
+2. **`home.latitude` / `home.longitude`** : si elles sont configurées dans Administration → Logement, Sowel les passe à `tz-lookup` pour dériver le nom IANA du fuseau (par ex. `Europe/Paris`)
 3. **Fallback UTC** : avec un log WARN bruyant invitant l'utilisateur à configurer une localisation maison
 
 `process.env.TZ` est défini **avant `createLogger()`** dans `src/index.ts`. C'est crucial : le premier appel `new Date()` de pino met en cache le TZ dans V8, et les changements de `process.env.TZ` après ça n'ont aucun effet sur les méthodes `Date.prototype` déjà chargées. Voir la séquence de boot dans `src/index.ts`.
 
 ### Redémarrage requis après changement de localisation
 
-Node met le TZ en cache à la première utilisation. Si l'utilisateur change `home.latitude` / `home.longitude` dans les Réglages au runtime :
+Node met le TZ en cache à la première utilisation. Si l'utilisateur change `home.latitude` / `home.longitude` dans Administration → Logement au runtime :
 
 1. La route des réglages logge un warn et émet `system.restart_required` sur l'EventBus
 2. L'UI reçoit l'événement via WebSocket et affiche `RestartToast` avec un bouton "Redémarrer maintenant"
@@ -691,7 +691,7 @@ Node met le TZ en cache à la première utilisation. Si l'utilisateur change `ho
 
 - `GET /api/v1/system/timezone` retourne `{ tz, source, offsetHours }` à tout utilisateur authentifié
 - `ui/src/store/useTimezone.ts` met le résultat en cache dans un store Zustand, fetché une fois au montage de l'app depuis `AppLayout.tsx`
-- La section Réglages → Maison affiche le TZ en lecture seule avec son label de source (auto / env / fallback)
+- La page Administration → Logement affiche le TZ en lecture seule avec son label de source (auto / env / fallback)
 - La `CurrentTimePill` dans le bandeau d'en-tête affiche l'heure de la **maison** (pas l'heure locale du navigateur), calculée via `Intl.DateTimeFormat(undefined, { timeZone: tz, ... })`, utile quand on accède à Sowel depuis un appareil dans un autre fuseau
 
 Voir la spec 061 sur [github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location](https://github.com/mchacher/sowel/tree/main/specs/061-timezone-from-home-location).

@@ -28,6 +28,11 @@ const ModeDetailPage = lazyPage(() => import("./pages/ModeDetailPage"), "ModeDet
 const CalendarPage = lazyPage(() => import("./pages/CalendarPage"), "CalendarPage");
 const LogsPage = lazyPage(() => import("./pages/LogsPage"), "LogsPage");
 const BackupPage = lazyPage(() => import("./pages/BackupPage"), "BackupPage");
+const HousePage = lazyPage(() => import("./pages/HousePage"), "HousePage");
+const ContractPage = lazyPage(() => import("./pages/ContractPage"), "ContractPage");
+const SolarPage = lazyPage(() => import("./pages/SolarPage"), "SolarPage");
+const UsersPage = lazyPage(() => import("./pages/UsersPage"), "UsersPage");
+const VersionPage = lazyPage(() => import("./pages/VersionPage"), "VersionPage");
 const AnalysePage = lazyPage(() => import("./pages/AnalysePage"), "AnalysePage");
 const MqttPublishersPage = lazyPage(
   () => import("./pages/MqttPublishersPage"),
@@ -169,6 +174,48 @@ export default function App() {
               element={
                 <AdminRoute>
                   <BackupPage />
+                </AdminRoute>
+              }
+            />
+
+            {/* The home's configuration, out of Settings (spec 220) */}
+            <Route
+              path="/house"
+              element={
+                <AdminRoute>
+                  <HousePage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/contract"
+              element={
+                <AdminRoute>
+                  <ContractPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/solar"
+              element={
+                <AdminRoute>
+                  <SolarPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <AdminRoute>
+                  <UsersPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/version"
+              element={
+                <AdminRoute>
+                  <VersionPage />
                 </AdminRoute>
               }
             />

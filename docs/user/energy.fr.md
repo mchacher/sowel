@@ -59,7 +59,7 @@ Si vous avez une production locale (panneaux solaires en général), créez un �
 
 ### Étape 4 : (facultatif) configurer votre contrat, vos prix et vos heures creuses
 
-Allez dans **Réglages > Énergie**, carte **Tarifs énergie** :
+Allez dans **Administration > Contrat**, carte **Tarifs énergie** :
 
 ![Configuration tarifaire](../screenshots/energy-tariff-settings-fr.png)
 
@@ -134,10 +134,10 @@ en retard sur une tension ou un index d'énergie ne déclenche rien ici.
 
 ### Vue Bilan
 
-La page Bilan répond en euros, avec les kilowattheures à côté, pour un **Jour**, un **Mois** ou une **Année** (les flèches changent de date, et la période et la date sont les mêmes que sur la page Consommation). Elle a besoin d'un tarif : sans tarif, elle invite à le renseigner dans **Réglages > Tarif**.
+La page Bilan répond en euros, avec les kilowattheures à côté, pour un **Jour**, un **Mois** ou une **Année** (les flèches changent de date, et la période et la date sont les mêmes que sur la page Consommation). Elle a besoin d'un tarif : sans tarif, elle invite à le renseigner dans **Administration > Contrat**.
 
 - **La facture.** Le grand chiffre est ce que le réseau a coûté sur la période. C'est le même total que la vue € de la page Consommation. Une barre le répartit entre heures pleines et heures creuses, chacune avec son montant, puis vient le **prix moyen payé** : la facture divisée par les kWh achetés, et avec l'abonnement quand chaque jour compté en a un (« Prix moyen payé : 0,194 €/kWh, 0,223 €/kWh avec l'abonnement. »). En dessous, une comparaison : pour un jour, la moyenne des 7 jours précédents ; pour le mois en cours, ce que coûtera le mois à ce rythme, et le même mois un an plus tôt ; pour une année, les mois qui ont des relevés presque tous les jours les deux années (« De mai à octobre : 474 €, contre 939 € en 2025 (−50 %) »).
-- **Abonnement.** En vue Mois et Année, quand vos prix portent un abonnement annuel, une ligne sous la facture donne ce qu'il a coûté sur la période (« Abonnement 9 kVA », « Part fixe au prorata, 31 jours »), puis le **Total avec l'abonnement**. Chaque jour compte le montant annuel des prix en vigueur ce jour-là divisé par le nombre de jours de son année, jusqu'à aujourd'hui pour une période en cours. Le grand chiffre reste la consommation, et la comparaison en dessous ne compare que la consommation. Les jours dont les prix n'ont pas d'abonnement sont signalés dans la légende, avec un lien vers **Réglages > Tarif**. La vue Jour n'affiche pas d'abonnement.
+- **Abonnement.** En vue Mois et Année, quand vos prix portent un abonnement annuel, une ligne sous la facture donne ce qu'il a coûté sur la période (« Abonnement 9 kVA », « Part fixe au prorata, 31 jours »), puis le **Total avec l'abonnement**. Chaque jour compte le montant annuel des prix en vigueur ce jour-là divisé par le nombre de jours de son année, jusqu'à aujourd'hui pour une période en cours. Le grand chiffre reste la consommation, et la comparaison en dessous ne compare que la consommation. Les jours dont les prix n'ont pas d'abonnement sont signalés dans la légende, avec un lien vers **Administration > Contrat**. La vue Jour n'affiche pas d'abonnement.
 - **Électricité consommée.** À côté de la facture (en dessous sur un téléphone), la même période en kilowattheures : ce que la maison a consommé, réseau et solaire ensemble, puis une barre aux couleurs du graphique découpée en heures pleines et heures creuses achetées au réseau et solaire consommé sur place, chacune avec ses kWh (« 706 kWh achetés au réseau, 214 kWh produits et consommés sur place (23 %). »). Sans compteur de production, la barre a les deux parts du réseau et le chiffre est celui des kWh achetés. En dessous, la comparaison de la facture, en kWh achetés au réseau (« Octobre 2025 : 1 036 kWh achetés (−32 %). » ; le rythme du mois en cours, la moyenne des 7 jours, les mois comparables de l'année), pour qu'un changement de prix ne cache pas un changement de consommation ; l'écart en pourcentage n'apparaît que si les deux mois ont des relevés presque tous les jours. Sur un ordinateur, les deux colonnes se répondent : chiffre, barre, montants, phrase et comparaison sont à la même hauteur des deux côtés.
 - **Économie solaire** et **Gain de l'arbitre.** Deux tuiles donnent ce que le solaire a évité, les kilowattheures solaires consommés sur place au prix qu'ils auraient coûté à ce moment-là (« Sans panneaux, la facture aurait été de … »), et la part de l'arbitre (voir [Ce que rapporte l'arbitre](#ce-que-rapporte-larbitre)). La tuile de l'arbitre apparaît lorsque l'arbitre est activé, ou lorsque la période contient un gain mesuré pendant qu'il l'était.
 - **Coût par heure, par jour ou par mois.** Des barres empilées : payé en heures pleines, payé en heures creuses, et évité par le solaire au-dessus. En vue Année, un trait pointillé marque la facture de l'année précédente pour le même mois. Quand de nouveaux prix commencent pendant la période, une ligne verticale en pointillé, **Nouveaux prix**, marque le jour (vue Mois) ou le mois (vue Année) où ils commencent.
@@ -166,7 +166,7 @@ Le total compte tout ce que la maison a consommé, réseau et soleil ; la part a
 
 #### Bascule Wh / €
 
-Un sélecteur segmenté **Wh / €** est placé à côté du sélecteur de période en haut de la page. En mode **€**, chaque valeur en kWh du graphique (axe Y, hauteur de barre, tooltip) et de l'en-tête est remplacée par le coût correspondant en euros, calculé à partir des prix saisis dans **Réglages > Tarifs énergie**. La bascule est désactivée — avec une tooltip qui renvoie vers les réglages — tant qu'au moins un des prix HP / HC n'est pas non nul.
+Un sélecteur segmenté **Wh / €** est placé à côté du sélecteur de période en haut de la page. En mode **€**, chaque valeur en kWh du graphique (axe Y, hauteur de barre, tooltip) et de l'en-tête est remplacée par le coût correspondant en euros, calculé à partir des prix saisis dans **Administration > Contrat**. La bascule est désactivée — avec une tooltip qui renvoie vers les réglages — tant qu'au moins un des prix HP / HC n'est pas non nul.
 
 La valorisation est appliquée au moment de l'affichage, chaque consommation au prix en vigueur à sa date ([historique des prix](#etape-4-facultatif-configurer-votre-contrat-vos-prix-et-vos-heures-creuses)) : un changement de prix s'applique à partir de sa date de début, et corriger un prix passé ne revalorise que la consommation de cette période. Dans les vues mois et année, la première heure ou les deux premières heures de la nuit d'un changement restent valorisées à l'ancien prix. L'autoconsommation n'a pas de coût facturé, elle est donc masquée du graphique en mode € et laissée hors du total en € : l'en-tête donne alors la facture, répartie en heures pleines et heures creuses, la part autoconsommée restant un pourcentage d'énergie.
 
@@ -229,7 +229,7 @@ La page Production regroupe tout ce qui concerne vos panneaux. Sa carte s'ouvre 
 Depuis la v1.57.0 elle porte aussi deux panneaux, tous deux nourris par votre propre installation plutôt que par un modèle générique :
 
 - **Prévision**, une courbe horaire de production attendue jusqu'à cinq jours (« Attendu » en pointillé gris, la production mesurée « Réalisé » en trait plein vert, le vert des barres au-dessus), apprise sur votre historique. Elle réclame le plugin `weather-forecast` en 2.3.0 ou plus, et environ six semaines de production avant que le modèle ne se stabilise. En attendant, Sowel affiche une estimation ciel clair provisoire et le dit.
-- **Santé**, qui signale quand les panneaux cessent de produire ce que votre propre historique laisse attendre. Déclarer un nouveau pan de toiture dans **Réglages > Solaire**, ou changer la puissance crête, ré-estime le gain sur les jours qui suivent au lieu d'attendre que la fenêtre glisse.
+- **Santé**, qui signale quand les panneaux cessent de produire ce que votre propre historique laisse attendre. Déclarer un nouveau pan de toiture dans **Administration > Installation solaire**, ou changer la puissance crête, ré-estime le gain sur les jours qui suivent au lieu d'attendre que la fenêtre glisse.
 
 Les deux sont détaillés dans [Suivre sa production solaire](../deep-dives/pv-health.md).
 
@@ -266,7 +266,7 @@ Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arb
 
 ### Activer l'arbitre et définir la priorité
 
-Allez dans **Réglages > Solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
+Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
 
 ### La lire sur la page En direct
 
@@ -337,11 +337,11 @@ L'agrégateur garde aussi en mémoire les cumuls (heure, jour, mois, année) que
 1. Vérifiez que l'intégration qui fournit votre device de compteur est connectée (indicateur vert dans **Administration > Intégrations**)
 2. Vérifiez que l'équipement existe (Compteur principal et/ou Compteur de production) et qu'il est lié à un device qui émet réellement la donnée `energy`
 3. Attendez au moins un cycle de remontée ; la fréquence exacte dépend du plugin, mais c'est typiquement quelques minutes au maximum
-4. Consultez **Réglages > Système > Logs** pour les messages des modules `history-writer` ou `energy-aggregator`
+4. Consultez **Administration > Logs** pour les messages des modules `history-writer` ou `energy-aggregator`
 
 ### La répartition HP / HC affiche tout en HP
 
-Cela signifie qu'aucune grille tarifaire n'est configurée. Allez dans **Réglages > Énergie** et définissez vos créneaux.
+Cela signifie qu'aucune grille tarifaire n'est configurée. Allez dans **Administration > Contrat** et définissez vos créneaux.
 
 ### Les anciennes données sont manquantes
 

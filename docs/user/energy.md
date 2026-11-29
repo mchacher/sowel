@@ -59,7 +59,7 @@ If you have local production (solar panels typically), create an equipment of ty
 
 ### Step 4: (Optional) Configure your contract, prices and off-peak hours
 
-Go to **Settings > Energy**, card **Energy tariffs**:
+Go to **Administration > Contract**, card **Energy tariffs**:
 
 ![Tariff configuration](../screenshots/energy-tariff-settings-en.png)
 
@@ -132,10 +132,10 @@ or energy reading raises nothing here.
 
 ### Costs view
 
-The Costs page answers in euros, with the kilowatt-hours beside them, for a **Day**, a **Month** or a **Year** (the arrows move through dates, and the period and date are the same as on the Consumption page). It needs a tariff: without one, it asks you to set it in **Settings > Tariff**.
+The Costs page answers in euros, with the kilowatt-hours beside them, for a **Day**, a **Month** or a **Year** (the arrows move through dates, and the period and date are the same as on the Consumption page). It needs a tariff: without one, it asks you to set it in **Administration > Contract**.
 
 - **The bill.** The large figure is what the grid cost over the period. It is the same total as the € view of the Consumption page. A bar splits it into peak and off-peak hours, each with its amount, then the **average price paid**: the bill over the kWh bought, and with the subscription when every day counted has one ("Average price paid: €0.194/kWh, €0.223/kWh with the subscription."). Under it, one comparison: for a day, the average of the 7 days before; for the current month, what the month will cost at this pace, and the same month a year earlier; for a year, the months that have readings almost every day in both years ("May to October: 474 €, against 939 € in 2025 (−50 %)").
-- **Subscription.** In the month and year views, when your prices carry a yearly subscription, a line under the bill gives what it cost over the period ("Subscription 9 kVA", "Fixed part, prorated, 31 days"), then the **Total with subscription**. Each day counts the yearly amount of the prices in force that day over the days of its year, up to today for a period still running. The large figure stays the consumption, and the comparison under it compares consumption only. Days whose prices have no subscription are named in the caption, with a link to **Settings > Tariff**. The day view shows no subscription.
+- **Subscription.** In the month and year views, when your prices carry a yearly subscription, a line under the bill gives what it cost over the period ("Subscription 9 kVA", "Fixed part, prorated, 31 days"), then the **Total with subscription**. Each day counts the yearly amount of the prices in force that day over the days of its year, up to today for a period still running. The large figure stays the consumption, and the comparison under it compares consumption only. Days whose prices have no subscription are named in the caption, with a link to **Administration > Contract**. The day view shows no subscription.
 - **Electricity used.** Beside the bill (under it on a phone), the same period in kilowatt-hours: what the house used, grid and solar together, then a bar in the chart colours split into peak and off-peak bought from the grid and solar used on site, each with its kWh ("706 kWh bought from the grid, 214 kWh produced and used on site (23%)."). Without a production meter the bar has the two grid parts and the figure is the kWh bought. Under it, the comparison of the bill, in kWh bought from the grid ("October 2025: 1,036 kWh bought (−32%)."; the pace of the current month, the 7-day average, the comparable months of the year), so a change of prices does not hide a change of consumption; the change in percent shows only when both months have readings almost every day. On a computer the two columns mirror each other: figure, bar, amounts, sentence and comparison sit at the same height on both sides.
 - **Solar savings** and **Arbiter gain.** Two tiles give what solar avoided, the self-consumed solar kilowatt-hours priced at what they would have cost at that moment ("Without panels, the bill would have been …"), and the arbiter's share of it (see [What the arbiter earns](#what-the-arbiter-earns)). The arbiter tile shows when the arbiter is enabled, or when the period holds a gain measured while it was.
 - **Cost per hour, day or month.** Stacked bars: paid at peak, paid off-peak, and avoided by solar on top. In the year view a dashed tick marks the previous year's bill for the same month. When new prices start inside the period, a dashed vertical line labelled **New prices** marks the day (month view) or the month (year view) they start.
@@ -164,7 +164,7 @@ The total counts everything the house used, grid and sun; the self-consumed shar
 
 #### Wh / € unit toggle
 
-A **Wh / €** segmented toggle sits next to the period selector at the top of the page. In **€** mode, every kWh figure on the bar chart (Y axis, bar height, tooltip) and in the headline is replaced by the corresponding cost in euros, computed from the prices you entered in **Settings > Energy tariffs**. The toggle is disabled — with a tooltip pointing back to the tariff settings — until you set at least one of the HP / HC prices to a non-zero value.
+A **Wh / €** segmented toggle sits next to the period selector at the top of the page. In **€** mode, every kWh figure on the bar chart (Y axis, bar height, tooltip) and in the headline is replaced by the corresponding cost in euros, computed from the prices you entered in **Administration > Contract**. The toggle is disabled — with a tooltip pointing back to the tariff settings — until you set at least one of the HP / HC prices to a non-zero value.
 
 Pricing is applied at read time, each consumption at the price in force on its date ([price history](#step-4-optional-configure-your-contract-prices-and-off-peak-hours)): a price change applies from its start date, and correcting a past price re-values the consumption of that period only. In the month and year views, the first hour or two of the night of a price change are still priced at the previous price. Autoconsumption has no billed cost and is therefore hidden from the chart in € mode, and left out of the € total: the headline then reads the bill, split into peak and off-peak, with the self-consumed share still given as a percentage of energy.
 
@@ -227,7 +227,7 @@ The Production page is the home of everything about your panels. Its card opens 
 Since v1.57.0 it also carries two panels, both driven by your own installation rather than by a generic model:
 
 - **Forecast**, an hourly expected-production curve out to five days (« Expected » as a dashed grey line, the measured production « Actual » as a solid green line, the green of the bars above), learned from your history. It needs the `weather-forecast` plugin at 2.3.0 or later, and about six weeks of production before the model settles. Before that, Sowel shows a provisional clear-sky estimate and says so.
-- **Health**, which tells you when the panels stop performing against what your own history says they should. Declaring a new array in **Settings > Solar**, or changing the peak power, re-estimates the gain from the days that follow rather than waiting for the window to drift.
+- **Health**, which tells you when the panels stop performing against what your own history says they should. Declaring a new array in **Administration > Solar installation**, or changing the peak power, re-estimates the gain from the days that follow rather than waiting for the window to drift.
 
 Both are described at length in [Following your solar production](../deep-dives/pv-health.md).
 
@@ -265,7 +265,7 @@ Enabling this only _declares_ the load. Nothing acts on it until the arbiter its
 
 ### Enabling the arbiter and setting priority
 
-Go to **Settings > Solar**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
+Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
 
 ### Reading it on the Live page
 
@@ -336,11 +336,11 @@ The aggregator also keeps in-memory cumuls (hour, day, month, year) that the Liv
 1. Check that the integration providing your energy meter device is connected (green indicator in **Administration > Integrations**)
 2. Verify the equipment exists (Main Energy Meter and/or Energy Production Meter) and is bound to a device that actually emits `energy` data
 3. Wait for at least one polling / push cycle — exact frequency depends on the plugin, but typically a few minutes at most
-4. Check **Settings > System > Logs** for messages from the `history-writer` or `energy-aggregator` modules
+4. Check **Administration > Logs** for messages from the `history-writer` or `energy-aggregator` modules
 
 ### Peak / off-peak shows everything as peak
 
-This means no tariff schedule is configured. Go to **Settings > Energy** and define your slots.
+This means no tariff schedule is configured. Go to **Administration > Contract** and define your slots.
 
 ### Old data is missing
 

@@ -29,6 +29,12 @@ const REMOVED_KEYS = [
   "qrLogin.goToLogin",
   "qrLogin.error",
   "settings.tabs.system",
+  // Spec 220 — the tabs of the old Settings page.
+  "settings.tabs.general",
+  "settings.tabs.account",
+  "settings.tabs.energy",
+  "settings.tabs.solar",
+  "settings.tabs.admin",
 ];
 
 // Token-management keys that must survive the move to the Account tab.
@@ -37,7 +43,8 @@ const KEPT_KEYS = [
   "settings.createToken",
   "settings.tokenName",
   "settings.revokeToken",
-  "settings.tabs.account",
+  // Spec 220 — the tokens now sit under My account > Security.
+  "account.tabs.security",
 ];
 
 describe("settings token relocation (#501)", () => {
