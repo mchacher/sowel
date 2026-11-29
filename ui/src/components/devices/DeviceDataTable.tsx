@@ -87,7 +87,7 @@ function DataValueCell({ value, unit, type }: { value: unknown; unit?: string; t
   const { t } = useTranslation();
 
   if (value === null || value === undefined) {
-    return <span className="text-small text-text-tertiary">—</span>;
+    return <span className="text-small text-text-tertiary">–</span>;
   }
 
   // Boolean states get colored badges

@@ -76,10 +76,10 @@ export function ElectricalMeteringPanel({
       key: "power",
       labelKey: "category.power",
       icon: <Zap size={16} strokeWidth={1.5} />,
-      value: outdated ? "—" : (power?.value ?? null),
+      value: outdated ? "–" : (power?.value ?? null),
       unit: outdated ? "" : (power?.unit ?? "W"),
       sublabel: outdated
-        ? `${t("reading.outdated")} · ${t("reading.ago", { age: formatRelative(liveReading.since, t) })}`
+        ? `${t("reading.outdated")}, ${t("reading.ago", { age: formatRelative(liveReading.since, t) })}`
         : null,
     },
     {
@@ -87,7 +87,7 @@ export function ElectricalMeteringPanel({
       labelKey: "category.voltage",
       icon: <PlugZap size={16} strokeWidth={1.5} />,
       value: voltageAged
-        ? "—"
+        ? "–"
         : voltageV !== null
           ? formatNumber(voltageV, { maxDecimals: unitDecimals("V", voltageV) })
           : null,
@@ -99,7 +99,7 @@ export function ElectricalMeteringPanel({
       labelKey: "category.current",
       icon: <Activity size={16} strokeWidth={1.5} />,
       value: currentAged
-        ? "—"
+        ? "–"
         : currentA !== null
           ? formatNumber(currentA, { maxDecimals: unitDecimals("A", currentA) })
           : null,
@@ -111,7 +111,7 @@ export function ElectricalMeteringPanel({
       labelKey: "energy.powerFactor",
       icon: <Percent size={16} strokeWidth={1.5} />,
       value: pfAged
-        ? "—"
+        ? "–"
         : powerFactor !== null
           ? formatNumber(powerFactor, { decimals: 2 })
           : null,

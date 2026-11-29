@@ -92,7 +92,7 @@ describe("Live consumption breakdown — stale parts (#744)", () => {
     render(<LiveEnergyPage />, { wrapper: MemoryRouter });
 
     const stale = row("Chauffe-eau");
-    expect(within(stale).getByText("—")).toBeTruthy();
+    expect(within(stale).getByText("–")).toBeTruthy();
     expect(within(stale).getByText(/reading outdated/)).toBeTruthy();
     expect(stale.textContent).not.toMatch(/\b0 W\b/);
 

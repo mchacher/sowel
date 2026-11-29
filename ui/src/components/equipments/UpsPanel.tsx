@@ -123,7 +123,7 @@ export function UpsPanel({ dataBindings }: UpsPanelProps) {
           ? formatNumber(r.loadW, { decimals: 0 })
           : r.loadPct !== null
             ? formatNumber(r.loadPct, { decimals: 0 })
-            : "—",
+            : "–",
       unit: r.loadW !== null ? "W" : r.loadPct !== null ? "%" : undefined,
       ...(loadBar ? { bar: loadBar } : {}),
       icon: <Server className="w-11 h-11 @lg:w-14 @lg:h-14" strokeWidth={1.5} />,
@@ -137,7 +137,7 @@ export function UpsPanel({ dataBindings }: UpsPanelProps) {
         ? t("equipments.ups.absent")
         : r.inputV !== null
           ? formatNumber(r.inputV, { decimals: 0 })
-          : "—",
+          : "–",
       unit: onBattery || r.inputV === null ? undefined : "V",
       icon: <GridPylonIcon className="w-9 h-9 @lg:w-10 @lg:h-10" />,
     },
@@ -148,7 +148,7 @@ export function UpsPanel({ dataBindings }: UpsPanelProps) {
       // On mains with a full battery there is nothing happening here, so the
       // node steps back the way the grid node does when it is not drawing.
       dimmed: !onBattery && !r.charging,
-      value: r.chargePct !== null ? String(Math.round(r.chargePct)) : "—",
+      value: r.chargePct !== null ? String(Math.round(r.chargePct)) : "–",
       unit: r.chargePct !== null ? "%" : undefined,
       // The runtime is the headline's figure (spec 197): not repeated here.
       // « en charge » moved here from a pill on the charge route (FR-E7).
@@ -205,7 +205,7 @@ export function UpsPanel({ dataBindings }: UpsPanelProps) {
       ? t("equipments.ups.headline.battery", { charge: batteryText })
       : null,
   ].filter((x): x is string => x !== null);
-  const sentence = sentenceParts.join(" · ");
+  const sentence = sentenceParts.join(" – ");
   const headline: FlowHeadline = {
     dotColor: tagColor,
     label: statusText,
@@ -329,7 +329,7 @@ export function UpsPanel({ dataBindings }: UpsPanelProps) {
                     r.runtimeLowS !== null ? formatRuntime(r.runtimeLowS) : null,
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(" – ")}
                 >
                   <span className="text-caption text-text-tertiary">
                     {t("equipments.ups.margins.shutdownHelp")}
@@ -394,8 +394,8 @@ function batteryIcon(pct: number | null) {
 }
 
 function formatSheetValue(value: unknown, unit?: string): string {
-  if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "✓" : "—";
+  if (value === null || value === undefined || value === "") return "–";
+  if (typeof value === "boolean") return value ? "✓" : "–";
   return unit ? `${String(value)} ${unit}` : String(value);
 }
 

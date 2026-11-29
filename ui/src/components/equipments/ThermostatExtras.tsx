@@ -104,7 +104,7 @@ export function ThermostatExtras({
   const label = (alias: string) =>
     t(`thermostat.extras.${alias}`, { defaultValue: humanizeAlias(alias) });
   const valueLabel = (alias: string, value: unknown, unit?: string): string => {
-    if (value === null || value === undefined) return "—";
+    if (value === null || value === undefined) return "–";
     if (typeof value === "boolean") return value ? t("common.on") : t("common.off");
     if (typeof value === "number") return formatWithUnit(value, unit);
     const s = String(value);

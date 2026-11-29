@@ -129,7 +129,7 @@ export function SetpointStepper({
   };
 
   const buttonClass = `${BUTTON[size]} flex items-center justify-center transition-colors cursor-pointer active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed`;
-  const text = shown === null ? "—" : formatWithUnit(shown, unit, { style: valueStyle });
+  const text = shown === null ? "–" : formatWithUnit(shown, unit, { style: valueStyle });
 
   return (
     <div className={`flex flex-col items-center ${className}`}>

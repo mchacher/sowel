@@ -91,10 +91,10 @@ describe("AccessEditor", () => {
     expect(within(dialog).getByDisplayValue("2026-10-03")).toBeTruthy();
     expect(within(dialog).getByDisplayValue("2026-10-07")).toBeTruthy();
     // 14:20Z is 16:20 in Paris.
-    const startHour = screen.getByRole("combobox", { name: "From — hour" }) as HTMLSelectElement;
+    const startHour = screen.getByRole("combobox", { name: "From, hour" }) as HTMLSelectElement;
     expect(startHour.value).toBe("16");
     // The end's day is later: no hour is disabled on it.
-    const endHour = screen.getByRole("combobox", { name: "To — hour" }) as HTMLSelectElement;
+    const endHour = screen.getByRole("combobox", { name: "To, hour" }) as HTMLSelectElement;
     expect([...endHour.options].some((o) => o.disabled)).toBe(false);
     // A native time input: on a phone it opens the OS wheel instead of a numeric keypad with no ":".
     expect((within(dialog).getByDisplayValue("08:00") as HTMLInputElement).type).toBe("time");
@@ -103,20 +103,20 @@ describe("AccessEditor", () => {
 
   it("disables the end's hours before the start when both fall on the same day", async () => {
     renderEditor({ kind: "edit", access: withPeriod });
-    fireEvent.change(screen.getByLabelText("To — day"), { target: { value: "2026-10-03" } });
+    fireEvent.change(screen.getByLabelText("To, day"), { target: { value: "2026-10-03" } });
 
-    const endHour = screen.getByRole("combobox", { name: "To — hour" }) as HTMLSelectElement;
+    const endHour = screen.getByRole("combobox", { name: "To, hour" }) as HTMLSelectElement;
     const disabled = [...endHour.options].filter((o) => o.disabled).map((o) => Number(o.value));
     expect(disabled).toEqual(Array.from({ length: 16 }, (_, h) => h));
     // Snapped to the first slot after the start.
     expect(endHour.value).toBe("16");
-    const endMinute = screen.getByRole("combobox", { name: "To — minutes" }) as HTMLSelectElement;
+    const endMinute = screen.getByRole("combobox", { name: "To, minutes" }) as HTMLSelectElement;
     expect(endMinute.value).toBe("25");
   });
 
   it("refuses aloud a day typed before the start", () => {
     renderEditor({ kind: "edit", access: withPeriod });
-    fireEvent.change(screen.getByLabelText("To — day"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("To, day"), { target: { value: "2026-10-01" } });
     expect(screen.getByRole("alert").textContent).toMatch(/before the start/);
     expect(screen.getByDisplayValue("2026-10-07")).toBeTruthy();
   });
@@ -124,9 +124,9 @@ describe("AccessEditor", () => {
   it("carries the end along when the start moves past it, keeping the length", () => {
     renderEditor({ kind: "edit", access: withPeriod });
     // 3 Oct 16:20 → 7 Oct 11:00; the start moves to 10 Oct.
-    fireEvent.change(screen.getByLabelText("From — day"), { target: { value: "2026-10-10" } });
+    fireEvent.change(screen.getByLabelText("From, day"), { target: { value: "2026-10-10" } });
     expect(screen.getByDisplayValue("2026-10-14")).toBeTruthy();
-    expect((screen.getByRole("combobox", { name: "To — hour" }) as HTMLSelectElement).value).toBe(
+    expect((screen.getByRole("combobox", { name: "To, hour" }) as HTMLSelectElement).value).toBe(
       "11",
     );
   });
@@ -149,7 +149,7 @@ describe("AccessEditor", () => {
       renderEditor({ kind: "edit", access: fromOnly });
       // The end is said to be missing, not filled in.
       expect(screen.getByText("no end date")).toBeTruthy();
-      expect(screen.queryByLabelText("To — day")).toBeNull();
+      expect(screen.queryByLabelText("To, day")).toBeNull();
       expect(screen.getByDisplayValue("2026-10-03")).toBeTruthy();
 
       const body = await renameAndSave();
@@ -162,7 +162,7 @@ describe("AccessEditor", () => {
       vi.mocked(api.updateSharedAccess).mockResolvedValueOnce(untilOnly);
       renderEditor({ kind: "edit", access: untilOnly });
       expect(screen.getByText("no start date")).toBeTruthy();
-      expect(screen.queryByLabelText("From — day")).toBeNull();
+      expect(screen.queryByLabelText("From, day")).toBeNull();
 
       const body = await renameAndSave();
       expect(body).not.toHaveProperty("validFrom");
@@ -185,7 +185,7 @@ describe("AccessEditor", () => {
     it("sends only the bound changed on an access with both dates", async () => {
       vi.mocked(api.updateSharedAccess).mockResolvedValueOnce(withPeriod);
       renderEditor({ kind: "edit", access: withPeriod });
-      fireEvent.change(screen.getByLabelText("To — day"), { target: { value: "2026-10-09" } });
+      fireEvent.change(screen.getByLabelText("To, day"), { target: { value: "2026-10-09" } });
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(api.updateSharedAccess).toHaveBeenCalled());
       const body = vi.mocked(api.updateSharedAccess).mock.calls[0][1];
@@ -198,8 +198,8 @@ describe("AccessEditor", () => {
       renderEditor({ kind: "create", gateIds: ["entree"] });
       await userEvent.type(screen.getByLabelText("Name"), "Léa");
       await userEvent.click(screen.getByRole("button", { name: "From … to …" }));
-      expect(screen.getByLabelText("From — day")).toBeTruthy();
-      expect(screen.getByLabelText("To — day")).toBeTruthy();
+      expect(screen.getByLabelText("From, day")).toBeTruthy();
+      expect(screen.getByLabelText("To, day")).toBeTruthy();
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(api.createSharedAccess).toHaveBeenCalled());
       const body = vi.mocked(api.createSharedAccess).mock.calls[0][0];

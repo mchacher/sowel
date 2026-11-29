@@ -329,7 +329,7 @@ export class UpdateManager {
 
       this.emitProgress(
         "spawned",
-        `Helper started — Sowel will restart shortly as v${targetVersion}`,
+        `Helper started. Sowel will restart shortly as v${targetVersion}`,
       );
       this.logger.info({ targetVersion }, "Update helper spawned — Sowel will restart");
     } catch (err) {
@@ -608,7 +608,7 @@ export class UpdateManager {
       if (!this.updating) return;
 
       const tail = await this.readHelperTail(helper);
-      const error = tail ? `${outcome} — ${tail}` : outcome;
+      const error = tail ? `${outcome}: ${tail}` : outcome;
       this.updating = false;
       this.logger.error(
         { helper: name, operation, tail },
@@ -702,7 +702,7 @@ export class UpdateManager {
         },
         logMessage: "Restart helper container started",
       });
-      this.emitProgress("spawned", "Restart helper started — Sowel will restart shortly");
+      this.emitProgress("spawned", "Restart helper started. Sowel will restart shortly");
       this.logger.info("Restart helper spawned — Sowel will restart");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

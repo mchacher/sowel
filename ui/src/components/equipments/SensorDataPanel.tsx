@@ -216,7 +216,7 @@ function BatteryRow({ level, deviceName }: { level: number | null; deviceName?: 
       </div>
       <div className="flex items-baseline gap-1 flex-shrink-0">
         <span className={`text-title font-semibold tabular-nums leading-none ${color}`}>
-          {level !== null ? level : "\u2014"}
+          {level !== null ? level : "\u2013"}
         </span>
         <span className="text-small text-text-tertiary">%</span>
       </div>

@@ -120,7 +120,7 @@ export class WebPushChannel implements NotificationChannel {
     // (mirrors how the Telegram channel sends a test message). Validating the
     // VAPID keys alone delivered nothing, so the test button looked broken.
     if (this.subscriptions.listAll().length === 0) {
-      throw new Error("No push subscriptions yet — enable push on a device first");
+      throw new Error("No push subscriptions yet: enable push on a device first");
     }
     await this.send(config, { title: "Test notification" });
   }

@@ -6,7 +6,7 @@ import App from "./App";
 import { useAuth } from "./store/useAuth";
 import { applyTheme } from "./theme";
 
-console.log("Sowel — Founded by Marc Chachereau — AGPL-3.0");
+console.log("Sowel, founded by Marc Chachereau, AGPL-3.0");
 
 // Lock orientation to portrait (works in installed PWA / fullscreen on Android)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -85,7 +85,7 @@ export function seriesMetricLabel(s: SeriesLabelInput, t: TFunction): string {
  *  Humidité » instead of the equipment's id (spec 196). */
 export function seriesFullLabel(s: SeriesLabelInput, t: TFunction): string {
   const metric = seriesMetricLabel(s, t);
-  if (s.deleted) return `${t("analyse.series.deleted")} · ${metric}`;
+  if (s.deleted) return `${t("analyse.series.deleted")}, ${metric}`;
   return s.zoneName
     ? `${s.zoneName} / ${s.equipmentName} / ${metric}`
     : `${s.equipmentName} / ${metric}`;

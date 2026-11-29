@@ -36,7 +36,7 @@ export const MINUS = "\u2212";
 /** The dash between the two ends of a range. */
 export const RANGE_DASH = "\u2013";
 /** What a missing value reads as. */
-export const EMPTY = "—";
+export const EMPTY = "–";
 
 /** A number and its unit, apart, for layouts that style them differently. */
 export interface QuantityParts {
@@ -497,7 +497,7 @@ export function formatBytes(
  * Format a timestamp as hh:mm:ss (24h local time).
  */
 export function formatTime(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "–";
   // SQLite timestamps lack timezone suffix — treat as UTC
   const normalized = iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`;
   const date = new Date(normalized);

@@ -268,7 +268,7 @@ function ModeCard({
           {summary ?? t("modes.noImpacts")}
           {nextSlot && (
             <span className="ml-1.5">
-              · <Clock size={10} strokeWidth={1.5} className="inline -mt-0.5" /> {nextSlot.time}
+              <Clock size={10} strokeWidth={1.5} className="inline -mt-0.5" /> {nextSlot.time}
             </span>
           )}
         </div>

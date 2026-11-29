@@ -13,9 +13,9 @@ export const ORDER_OUTCOME_ALARM_MESSAGES: Record<MessageLanguage, Record<string
   en: {
     "alarms.orderOutcome.unconfirmed": "{{equipment}}: order not confirmed by its state",
     "alarms.orderOutcome.unconfirmedNoMovement":
-      "{{equipment}}: no movement after the command — lost or gate blocked",
+      "{{equipment}}: no movement after the command, lost or gate blocked",
     "alarms.orderOutcome.unconfirmedStillOpen":
-      "{{equipment}}: still open after the command — lost or stopped on the way",
+      "{{equipment}}: still open after the command, lost or stopped on the way",
     "alarms.orderOutcome.fault": "{{equipment}}: fault",
     "alarms.orderOutcome.faultBottom": "{{equipment}}: fault (bottom contact)",
     "alarms.orderOutcome.faultWiring": "{{equipment}}: fault (wiring)",
@@ -36,9 +36,9 @@ export const ORDER_OUTCOME_ALARM_MESSAGES: Record<MessageLanguage, Record<string
   fr: {
     "alarms.orderOutcome.unconfirmed": "{{equipment}}\u202f: commande non confirmée par son état",
     "alarms.orderOutcome.unconfirmedNoMovement":
-      "{{equipment}}\u202f: pas de mouvement après la commande — perdue ou portail bloqué",
+      "{{equipment}}\u202f: pas de mouvement après la commande, perdue ou portail bloqué",
     "alarms.orderOutcome.unconfirmedStillOpen":
-      "{{equipment}}\u202f: toujours ouvert après la commande — perdue ou arrêtée en route",
+      "{{equipment}}\u202f: toujours ouvert après la commande, perdue ou arrêtée en route",
     "alarms.orderOutcome.fault": "{{equipment}}\u202f: défaut",
     "alarms.orderOutcome.faultBottom": "{{equipment}}\u202f: défaut (contact bas)",
     "alarms.orderOutcome.faultWiring": "{{equipment}}\u202f: défaut (câblage)",

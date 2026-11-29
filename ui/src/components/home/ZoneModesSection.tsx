@@ -219,7 +219,7 @@ function ModeRow({
             {actionCount > 0
               ? t("modes.actionCount", { count: actionCount })
               : t("modes.noImpacts")}
-            {mode.active && <span className="ml-1.5">· {t("modes.globallyActive")}</span>}
+            {mode.active && <span>, {t("modes.globallyActive")}</span>}
           </div>
         </div>
 

@@ -53,7 +53,7 @@ export function solarWidgetState(
   }
 
   if (reading.verdict === "stale") {
-    return { producing: false, lines: ["—"], outdatedSince: reading.since };
+    return { producing: false, lines: ["–"], outdatedSince: reading.since };
   }
 
   const powerW = reading.watts;

@@ -68,7 +68,7 @@ describe("UpsPanel on mains", () => {
     expect(headline.textContent).toContain("On mains");
     expect(within(headline).getByText("59").parentElement?.className).toContain("text-value");
     expect(within(headline).getByText("min")).toBeTruthy();
-    expect(headline.textContent).toMatch(/Battery runtime · load 21\sW · battery 100\s?%/);
+    expect(headline.textContent).toMatch(/Battery runtime – load 21\sW – battery 100\s?%/);
     expect(screen.getByTestId("flow-headline-dot").style.background).toBe(
       "var(--color-energy-grid)",
     );
@@ -96,7 +96,7 @@ describe("UpsPanel on mains", () => {
       (b) => !["estimated_power", "load", "battery_runtime"].includes(b.alias),
     );
     render(<UpsPanel dataBindings={none} />);
-    expect(within(screen.getByTestId("flow-headline")).getByText("—")).toBeTruthy();
+    expect(within(screen.getByTestId("flow-headline")).getByText("–")).toBeTruthy();
   });
 
   it("speeds the mains wave up with the load, at the same ribbon width", () => {
@@ -191,7 +191,7 @@ describe("UpsPanel during an outage", () => {
     expect(headline.textContent).toContain("Battery low");
     expect(within(headline).getByText("6").parentElement?.className).toContain("text-value");
     expect(within(headline).getByText("min")).toBeTruthy();
-    expect(headline.textContent).toMatch(/Battery 14\s?% · load 21\sW$/);
+    expect(headline.textContent).toMatch(/Battery 14\s?% – load 21\sW$/);
     expect(screen.getByTestId("flow-headline-dot").style.background).toBe("var(--color-error)");
   });
 
@@ -212,7 +212,7 @@ describe("UpsPanel margins", () => {
     render(<UpsPanel dataBindings={bindings()} />);
     expect(screen.getByText("145 – 295 V")).toBeTruthy();
     expect(screen.getByText("520 W")).toBeTruthy();
-    expect(screen.getByText(/^10\s?% · 2 min$/)).toBeTruthy();
+    expect(screen.getByText(/^10\s?% – 2 min$/)).toBeTruthy();
   });
 
   it("summarises a healthy unit as comfortable", () => {

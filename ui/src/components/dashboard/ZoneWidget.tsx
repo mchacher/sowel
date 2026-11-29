@@ -356,7 +356,7 @@ function ZoneShutterWidget({
         <ShutterWidgetIcon level={level} />
         <div className="pl-2">
           {avgPosition === null ? (
-            <span className="text-lead text-text-tertiary">{"\u2014"}</span>
+            <span className="text-lead text-text-tertiary">{"\u2013"}</span>
           ) : avgPosition === 100 ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
               {t("controls.opened")}
@@ -458,7 +458,7 @@ function ZoneAwningWidget({
         <AwningWidgetIcon deployed={deployedCount > 0} />
         <div className="pl-2">
           {total === 0 ? (
-            <span className="text-lead text-text-tertiary">{"—"}</span>
+            <span className="text-lead text-text-tertiary">{"–"}</span>
           ) : deployedCount === total ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
               {t("controls.deployed")}
@@ -612,7 +612,7 @@ function ZoneHeatingWidget({
               </span>
             </div>
           ) : (
-            <span className="text-title text-text-tertiary">{"\u2014"}</span>
+            <span className="text-title text-text-tertiary">{"\u2013"}</span>
           )}
           {heaters.modes.length > 0 && (
             <span className="text-caption text-text-secondary leading-none">
@@ -739,7 +739,7 @@ function ZoneSensorsWidget({
             </div>
           )}
           {aggregates.avgTemp === null && aggregates.avgHumidity === null && (
-            <span className="text-title text-text-tertiary">{"\u2014"}</span>
+            <span className="text-title text-text-tertiary">{"\u2013"}</span>
           )}
         </div>
       </div>

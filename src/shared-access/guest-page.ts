@@ -518,7 +518,7 @@ export const GUEST_JS = `(function () {
       var d = document.createElement("span"); d.className = "d";
       var l = document.createElement("span");
       var label = p.result === "sent" ? pressLabel(p) : (T.reasons[p.result] || T.refused);
-      l.textContent = label + (many && p.gateName ? " · " + p.gateName : "");
+      l.textContent = label + (many && p.gateName ? ", " + p.gateName : "");
       var t = document.createElement("span"); t.className = "t"; t.textContent = when(p.at);
       row.appendChild(d); row.appendChild(l); row.appendChild(t);
       rows.appendChild(row);
@@ -531,7 +531,7 @@ export const GUEST_JS = `(function () {
   function pressLabel(p) {
     if (p.outcome === "confirmed" && T.confirmed[p.expected]) return T.confirmed[p.expected];
     var asked = p.expected === "close" ? T.askedClose : T.asked;
-    if (p.outcome === "unconfirmed") return asked + " · " + T.noConfirm.toLowerCase();
+    if (p.outcome === "unconfirmed") return asked + ", " + T.noConfirm.toLowerCase();
     return asked;
   }
 

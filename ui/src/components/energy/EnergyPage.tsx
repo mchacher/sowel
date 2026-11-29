@@ -141,7 +141,7 @@ export function EnergyPage() {
           }),
       ]
         .filter(Boolean)
-        .join("\u00a0· ")
+        .join("\u00a0– ")
     : "";
 
   // Spec 197 (FR-E6.4) — the shared segmented control, beside the headline.
@@ -239,7 +239,7 @@ export function EnergyPage() {
                 </>
               ) : (
                 <div className="flex items-center justify-center h-[350px] text-text-tertiary text-small">
-                  —
+                  –
                 </div>
               )
             ) : (

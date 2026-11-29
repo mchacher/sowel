@@ -449,13 +449,11 @@ function ButtonTriggersSection({
               <div className="flex-1 min-w-0">
                 <div className="text-small font-medium text-text">
                   {eqName}
-                  {zoneName && (
-                    <span className="text-text-tertiary font-normal"> · {zoneName}</span>
-                  )}
+                  {zoneName && <span className="text-text-tertiary font-normal">, {zoneName}</span>}
                 </div>
                 <div className="text-micro text-text-tertiary">
                   {actionLabel}
-                  {effectLabel && <span> · {effectLabel}</span>}
+                  {effectLabel && <span>, {effectLabel}</span>}
                 </div>
               </div>
             </Link>

@@ -84,7 +84,7 @@ describe("MeteringParentPanel", () => {
     render(
       <MeteringParentPanel equipment={solar} equipments={[...ALL, solar]} onUpdated={() => {}} />,
     );
-    expect(screen.getByText("· ConsommationGite · local production")).toBeTruthy();
+    expect(screen.getByText("ConsommationGite, local production")).toBeTruthy();
   });
 
   it("keeps showing a declared parent that stopped being a meter", () => {

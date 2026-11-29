@@ -27,7 +27,7 @@ const METRIC_ORDER: { category: DataCategory; labelKey: string }[] = [
 ];
 
 function formatMetric(category: DataCategory, value: unknown, unit?: string): string {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  if (typeof value !== "number" || !Number.isFinite(value)) return "–";
   if (category === "power") return formatPower(value);
   if (category === "energy") return formatEnergy(value / 1000, { unit: "auto" });
   if (category === "temperature_device") return formatTemperature(value);

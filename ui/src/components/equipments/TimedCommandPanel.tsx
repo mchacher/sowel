@@ -165,7 +165,7 @@ export function TimedCommandPanel({
 
   // Spec 196 — the row's one-line summary: off, or which command for how long.
   const summary = configured
-    ? `${orderLabel(configured.alias)} · ${t("equipments.timed.minutes", { count: Math.round(configured.durationMs / 60_000) })}`
+    ? `${orderLabel(configured.alias)}, ${t("equipments.timed.minutes", { count: Math.round(configured.durationMs / 60_000) })}`
     : t("equipments.summary.disabledF");
 
   return (

@@ -238,7 +238,7 @@ export function isContactOpen(bindings: DataBindingWithValue[]): boolean {
 
 /** Format a sensor value for compact display (rows, tiles): « 16,5° », « 1 021 mbar ». */
 export function formatSensorValue(value: unknown, unit?: string, t?: TFunction): string {
-  if (value === null || value === undefined) return "\u2014";
+  if (value === null || value === undefined) return "\u2013";
   if (typeof value === "boolean")
     return t ? (value ? t("common.yes") : t("common.no")) : value ? "Oui" : "Non";
   if (typeof value === "number") return formatWithUnit(value, unit, { style: "compact" });

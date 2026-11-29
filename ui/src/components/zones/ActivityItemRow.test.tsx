@@ -32,14 +32,14 @@ describe("ActivityItemRow — alarms", () => {
       <ActivityItemRow
         item={alarm({
           source: "order-confirmation",
-          message: "Portail: still open after the command — lost or stopped on the way",
+          message: "Portail: still open after the command, lost or stopped on the way",
           messageKey: "alarms.orderOutcome.unconfirmedStillOpen",
           messageParams: { equipment: "Portail" },
         })}
       />,
     );
     expect(
-      screen.getByText(/Portail : toujours ouvert après la commande — perdue ou arrêtée en route/),
+      screen.getByText(/Portail : toujours ouvert après la commande, perdue ou arrêtée en route/),
     ).toBeTruthy();
   });
 

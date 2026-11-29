@@ -206,17 +206,15 @@ export function JournalDialog({
                   <span className={e.kind === "refused" ? "text-error" : "text-text"}>
                     {t(`sharedAccess.journal.kind.${e.kind}`, { defaultValue: e.kind })}
                   </span>
-                  {gate && <span className="text-text-secondary"> · {gate}</span>}
+                  {gate && <span className="text-text-secondary">, {gate}</span>}
                   {e.phoneTag && (
                     <span className="text-text-secondary">
-                      {" "}
-                      · {t("sharedAccess.phones.tagOnly", { tag: e.phoneTag })}
+                      , {t("sharedAccess.phones.tagOnly", { tag: e.phoneTag })}
                     </span>
                   )}
                   {e.reason && (
                     <span className="text-text-secondary">
-                      {" "}
-                      —{" "}
+                      {t("common.colon")}
                       {t(`sharedAccess.journal.reason.${e.reason}`, {
                         defaultValue: t(`sharedAccess.refusal.${e.reason}`, {
                           defaultValue: e.reason,
@@ -235,11 +233,10 @@ export function JournalDialog({
                             : "text-text-secondary"
                       }
                     >
-                      {" "}
-                      — {t(outcomeKey)}
+                      , {t(outcomeKey)}
                     </span>
                   )}
-                  {e.actor && <span className="text-text-tertiary"> · {e.actor}</span>}
+                  {e.actor && <span className="text-text-tertiary">, {e.actor}</span>}
                 </span>
               </li>
             );
@@ -325,10 +322,10 @@ export function PhonesDialog({
               <div className="min-w-0 flex-1">
                 <div className="text-small font-medium text-text">
                   {t(`sharedAccess.phones.platform.${p.platform}`)}{" "}
-                  <span className="font-mono tracking-[0.06em]">· {p.tag}</span>
+                  <span className="font-mono tracking-[0.06em]">{p.tag}</span>
                 </div>
                 <div className="text-caption text-text-secondary">
-                  {t("sharedAccess.phones.since", { date: fmt.dateTime(p.firstSeenAt) })} ·{" "}
+                  {t("sharedAccess.phones.since", { date: fmt.dateTime(p.firstSeenAt) })},{" "}
                   {t("sharedAccess.phones.seen", { age: formatRelative(p.lastSeenAt, t) })}
                 </div>
               </div>

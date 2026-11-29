@@ -269,8 +269,7 @@ export function EnergyByUsageChart({ data, period, date, height = 300, unit = "w
                               leave the reader to find the difference. */}
                           {s.netOfChildren && (
                             <span className="text-text-tertiary">
-                              {" "}
-                              · {t("energy.byUsage.netOfChildren")}
+                              , {t("energy.byUsage.netOfChildren")}
                             </span>
                           )}
                         </span>

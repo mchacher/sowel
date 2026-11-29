@@ -160,7 +160,7 @@ export function CameraPanel({
           <span className="font-medium text-text">{String(detectionBinding.value)}</span>
           {detectionBinding.lastUpdated && (
             <>
-              {" · "}
+              {", "}
               <RelativeTime iso={detectionBinding.lastUpdated} />
             </>
           )}

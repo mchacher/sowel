@@ -126,13 +126,13 @@ describe("setpointStateLine (mobile card)", () => {
     expect(setpointStateLine(21, 20, false, "Off")).toBe("21.0° → 20.0°");
   });
   it("says the thermostat is off rather than a setpoint it does not follow", () => {
-    expect(setpointStateLine(21, 20, true, "Off")).toBe("21.0° · off");
+    expect(setpointStateLine(21, 20, true, "Off")).toBe("21.0° – off");
   });
   it("shows the temperature alone without a setpoint", () => {
     expect(setpointStateLine(21, null, false, "Off")).toBe("21.0°");
   });
   it("shows a dash for a temperature not reported yet", () => {
-    expect(setpointStateLine(null, 20, false, "Off")).toBe("\u2014 → 20.0°");
+    expect(setpointStateLine(null, 20, false, "Off")).toBe("\u2013 → 20.0°");
   });
   it("takes off only from a reported run state", () => {
     expect(setpointOwnerIsOff(eq({ data: [{ alias: "state", value: false }] }))).toBe(true);

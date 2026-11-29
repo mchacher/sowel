@@ -52,7 +52,7 @@ export function SolarControl({ equipment, onExecuteOrder, compact }: SolarContro
     }
   };
 
-  const title = `${t("controls.solar")} · ${isOn ? t("controls.turnOff") : t("controls.turnOn")}`;
+  const title = `${t("controls.solar")}, ${isOn ? t("controls.turnOff") : t("controls.turnOn")}`;
 
   if (compact) {
     return (
@@ -92,7 +92,7 @@ export function SolarControl({ equipment, onExecuteOrder, compact }: SolarContro
     >
       <Sun size={16} strokeWidth={1.5} />
       {t("controls.solar")}
-      {" · "}
+      {", "}
       {executing ? "..." : isOn ? t("common.on") : t("common.off")}
     </button>
   );

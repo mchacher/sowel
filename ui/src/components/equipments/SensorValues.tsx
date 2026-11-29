@@ -68,7 +68,7 @@ export function SensorValues({
     .join("\n");
 
   const batteryTitle = batteryAlert
-    ? `${batteryAlert.deviceName} — ${t("sensors.battery")}${shownLevel !== null ? ` : ${formatPercent(shownLevel)}` : ""}`
+    ? `${batteryAlert.deviceName}, ${t("sensors.battery")}${shownLevel !== null ? ` : ${formatPercent(shownLevel)}` : ""}`
     : batteryBindings.length > 1
       ? batteryTooltip
       : `${t("sensors.battery")} : ${formatPercent(shownLevel)}`;

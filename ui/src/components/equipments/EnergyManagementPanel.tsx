@@ -176,7 +176,7 @@ export function EnergyManagementPanel({
   if (!canEnable) return null;
 
   const summary = profile
-    ? `${t("energyProfile.enable")} · ${formatPower(profile.nominalPowerW)}`
+    ? `${t("energyProfile.enable")} – ${formatPower(profile.nominalPowerW)}`
     : t("equipments.summary.disabled");
 
   return (

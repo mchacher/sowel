@@ -90,7 +90,7 @@ describe("ZoneAggregationPills — offline equipments", () => {
   it("keeps a greyed lights pill in a zone whose lights are all offline", () => {
     render(<ZoneAggregationPills data={offlineLights(0)} zoneId="zone-piscine" />);
     const pill = screen.getByTitle(/^Hors ligne\s: Guirlande, Spot Piscine$/);
-    expect(pill.textContent).toContain("—");
+    expect(pill.textContent).toContain("–");
     expect(pill.querySelector(".text-text-tertiary")).not.toBeNull();
   });
 
@@ -105,7 +105,7 @@ describe("ZoneAggregationPills — offline equipments", () => {
         zoneId="zone-bureau"
       />,
     );
-    expect(screen.getByTitle(/^Hors ligne\s: Volet bureau$/).textContent).toContain("—");
+    expect(screen.getByTitle(/^Hors ligne\s: Volet bureau$/).textContent).toContain("–");
   });
 
   // #1140 — a `title` never shows on a touch screen: at 390 px, a tap on the

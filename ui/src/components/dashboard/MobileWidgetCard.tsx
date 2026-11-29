@@ -145,7 +145,7 @@ export function MobileWidgetCard({
       {/* State summary */}
       {stateLines.length > 0 && (
         <span className="text-micro text-text-secondary truncate max-w-full">
-          {stateLines.join(" · ")}
+          {stateLines.join(" – ")}
         </span>
       )}
 
@@ -416,7 +416,7 @@ function useMobileState(
         singleColumn(indoor, "weather.indoorShort", indoorExtremes)
       ) : (
         <div className="flex flex-col items-center gap-1 leading-none whitespace-nowrap">
-          <span className="font-semibold text-value text-text tabular-nums">—</span>
+          <span className="font-semibold text-value text-text tabular-nums">–</span>
         </div>
       ),
       stateLines: [],
@@ -527,7 +527,7 @@ function useMobileState(
       stateLines: outdatedSince
         ? [
             ...lines,
-            `${t("reading.outdated")} · ${t("reading.ago", { age: formatRelative(outdatedSince, t) })}`,
+            `${t("reading.outdated")}, ${t("reading.ago", { age: formatRelative(outdatedSince, t) })}`,
           ]
         : lines,
     };
@@ -583,7 +583,7 @@ function useMobileState(
     const detail = isOnBattery(status)
       ? [charge !== null && charge !== undefined ? formatPercent(Number(charge)) : null, runtime]
           .filter(Boolean)
-          .join("  ·  ")
+          .join(" – ")
       : charge !== null && charge !== undefined
         ? formatPercent(Number(charge))
         : "";
@@ -628,7 +628,7 @@ function useMobileState(
           </span>
           {detail.length > 0 && (
             <span className="text-micro text-text-secondary truncate max-w-full">
-              {detail.join(" · ")}
+              {detail.join(" – ")}
             </span>
           )}
         </>
@@ -655,7 +655,7 @@ function useMobileState(
         s.vehicle
           ? t(evVehicleKey(s.vehicle))
           : s.on === null
-            ? "—"
+            ? "–"
             : s.on
               ? t("controls.on")
               : t("controls.off"),
@@ -739,7 +739,7 @@ function useMobileState(
     } else if (demandReading.verdict === "stale") {
       // The cumulative figure above is still valid; only the instantaneous
       // power is unknown, and it says so rather than going missing (#839).
-      lines.push(`— ${formatRelative(demandReading.since, t)}`);
+      lines.push(`– ${formatRelative(demandReading.since, t)}`);
     }
     return { icon: <EnergyMeterIcon />, stateLines: lines };
   }

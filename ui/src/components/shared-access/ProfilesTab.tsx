@@ -111,8 +111,8 @@ export function ProfilesTab({ state }: { state: SharedAccessState }) {
                 <div className="text-caption text-text-secondary mt-1">
                   {p.gates.length
                     ? p.gates.map((g) => g.name).join(", ")
-                    : t("sharedAccess.profiles.opensNothing")}{" "}
-                  · {fmt.period(p.validFrom, p.validUntil)} · {fmt.hours(p.timeWindows)} ·{" "}
+                    : t("sharedAccess.profiles.opensNothing")}
+                  , {fmt.period(p.validFrom, p.validUntil)}, {fmt.hours(p.timeWindows)},{" "}
                   {p.withCode
                     ? t("sharedAccess.profiles.withCodeShort")
                     : t("sharedAccess.line.linkOnly")}

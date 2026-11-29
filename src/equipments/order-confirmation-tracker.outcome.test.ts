@@ -924,7 +924,7 @@ describe("OrderConfirmationTracker — spec 188 outcomes", () => {
       order("command", "pulse");
       vi.advanceTimersByTime(GATE_CLOSE_WINDOW_MS);
       expect(alarmsRaised()[0]).toMatchObject({
-        message: "Portail: still open after the command — lost or stopped on the way",
+        message: "Portail: still open after the command, lost or stopped on the way",
         messageParams: { equipment: "Portail" },
       });
       equipmentData("closed", true);

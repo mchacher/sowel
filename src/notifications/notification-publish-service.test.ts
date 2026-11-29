@@ -297,17 +297,17 @@ describe("system alarm broadcast (spec 143)", () => {
       alarmId: "order-unconfirmed:eq-1:command",
       level: "warning",
       source: "order-confirmation",
-      message: "Portail: still open after the command — lost or stopped on the way",
+      message: "Portail: still open after the command, lost or stopped on the way",
       messageKey: "alarms.orderOutcome.unconfirmedStillOpen",
       messageParams: { equipment: "Portail" },
     });
     expect(webPushSend.mock.calls[0][1]).toEqual({
       title:
-        "⚠️ order-confirmation : Portail: still open after the command — lost or stopped on the way",
+        "⚠️ order-confirmation : Portail: still open after the command, lost or stopped on the way",
       localized: {
-        en: { title: "⚠️ Portail: still open after the command — lost or stopped on the way" },
+        en: { title: "⚠️ Portail: still open after the command, lost or stopped on the way" },
         fr: {
-          title: "⚠️ Portail\u202f: toujours ouvert après la commande — perdue ou arrêtée en route",
+          title: "⚠️ Portail\u202f: toujours ouvert après la commande, perdue ou arrêtée en route",
         },
       },
     });

@@ -9,7 +9,7 @@ import {
 } from "./zone-path";
 import type { ZoneWithChildren } from "../types";
 
-/** Minimal zone node — only the fields the flattener reads. */
+/** Minimal zone node, only the fields the flattener reads. */
 function zone(id: string, name: string, children: ZoneWithChildren[] = []): ZoneWithChildren {
   return {
     id,
@@ -169,9 +169,9 @@ describe("equipmentLabelMap", () => {
       ],
       chains,
     );
-    expect(labels.get("v1")).toBe("VMC — Salle de bain");
-    expect(labels.get("v2")).toBe("VMC — Étage");
-    expect(labels.get("v3")).toBe("VMC — Grenier");
+    expect(labels.get("v1")).toBe("VMC, Salle de bain");
+    expect(labels.get("v2")).toBe("VMC, Étage");
+    expect(labels.get("v3")).toBe("VMC, Grenier");
   });
 
   it("walks up only for the candidates that need it", () => {
@@ -182,8 +182,8 @@ describe("equipmentLabelMap", () => {
       ],
       chains,
     );
-    expect(labels.get("t1")).toBe("Température — Maison › Salle de bain");
-    expect(labels.get("t2")).toBe("Température — RDC › Salle de bain");
+    expect(labels.get("t1")).toBe("Température, Maison › Salle de bain");
+    expect(labels.get("t2")).toBe("Température, RDC › Salle de bain");
   });
 
   it("falls back to the bare name when the zone is gone", () => {
@@ -195,7 +195,7 @@ describe("equipmentLabelMap", () => {
       chains,
     );
     expect(labels.get("o1")).toBe("VMC");
-    expect(labels.get("o2")).toBe("VMC — Maison");
+    expect(labels.get("o2")).toBe("VMC, Maison");
   });
 
   it("cannot separate two equipments sharing a name and a zone", () => {
@@ -206,8 +206,8 @@ describe("equipmentLabelMap", () => {
       ],
       chains,
     );
-    expect(labels.get("c1")).toBe("VMC — Maison");
-    expect(labels.get("c2")).toBe("VMC — Maison");
+    expect(labels.get("c1")).toBe("VMC, Maison");
+    expect(labels.get("c2")).toBe("VMC, Maison");
   });
 });
 

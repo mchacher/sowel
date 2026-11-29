@@ -67,7 +67,7 @@ export function EvCurrentSessionCard({
   const [error, setError] = useState<string | null>(null);
 
   const live = liveState(session, liveInputs(charger, vehicle));
-  const eur = (v: number | null) => (v === null ? "—" : formatEur(v, locale));
+  const eur = (v: number | null) => (v === null ? "–" : formatEur(v, locale));
   const time = (iso: string) => timeLabel(iso, locale);
   // A start or a pause from an earlier day carries its day (#1203).
   const today = new Date().toISOString();
@@ -207,7 +207,7 @@ export function EvCurrentSessionCard({
           <span className="text-small text-text-secondary">
             {t(`equipments.evSessions.current.reason.${live.reason}`, {
               name: vehicle.name,
-              battery: live.battery ?? "—",
+              battery: live.battery ?? "–",
             })}
           </span>
         </div>

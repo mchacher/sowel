@@ -105,7 +105,7 @@ export function ElectricVehicleControl({ equipment, onExecuteOrder }: ElectricVe
             <span className="text-small text-text-secondary">
               {s.rangeKm !== null && formatWithUnit(s.rangeKm, "km")}
               {s.chargeLimit !== null &&
-                ` · ${t("equipments.electricVehicle.limit", { value: Math.round(s.chargeLimit) })}`}
+                `, ${t("equipments.electricVehicle.limit", { value: Math.round(s.chargeLimit) })}`}
             </span>
           </div>
           <EvBatteryBar level={s.batteryLevel} limit={s.chargeLimit} />

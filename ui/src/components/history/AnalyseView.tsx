@@ -825,7 +825,7 @@ export function AnalyseView() {
               {s.deleted ? (
                 <>
                   <span className="text-text">{t("analyse.series.deleted")}</span>
-                  <span className="text-text-secondary">· {seriesMetricLabel(s, t)}</span>
+                  <span className="text-text-secondary">{seriesMetricLabel(s, t)}</span>
                   <button
                     type="button"
                     onClick={() => removeSeries(s.id)}

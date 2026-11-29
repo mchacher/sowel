@@ -215,7 +215,7 @@ export function RecipeTile({
                 mode: only ? cycleOptionLabel(recipe, only, cycle.next, lang, t) : "",
               }),
               subtitle:
-                [title, typeof summary === "string" ? summary : ""].filter(Boolean).join(" · ") ||
+                [title, typeof summary === "string" ? summary : ""].filter(Boolean).join(", ") ||
                 undefined,
               slideLabel: t("dashboard.recipeTile.slideToConfirm"),
               confirmLabel: t("common.confirm"),

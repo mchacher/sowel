@@ -161,7 +161,7 @@ describe("SharedAccessPage", () => {
     // The Garage tab lists the external access with its source, and the gate is disarmed.
     expect(screen.getByText("Martin")).toBeTruthy();
     expect(screen.queryByText("Léa")).toBeNull();
-    expect(screen.getByText("guestFlow · profile Par défaut")).toBeTruthy();
+    expect(screen.getByText("guestFlow, profile Par défaut")).toBeTruthy();
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
     // No public address: said in the header.
     expect(screen.getAllByText(/Public address not set/).length).toBeGreaterThan(0);

@@ -580,7 +580,7 @@ function WaterHeaterEquipmentWidget({
           )}
           {powerReading.verdict === "stale" && (
             <>
-              <span className="text-caption text-text-tertiary tabular-nums">—</span>
+              <span className="text-caption text-text-tertiary tabular-nums">–</span>
               <span className="text-micro text-text-tertiary leading-tight">
                 {t("reading.ago", { age: formatRelative(powerReading.since, t) })}
               </span>
@@ -769,7 +769,7 @@ function ShutterEquipmentWidget({
               {t(doorPill.key)}
             </span>
           ) : position === null ? (
-            <span className="text-lead text-text-tertiary">{"\u2014"}</span>
+            <span className="text-lead text-text-tertiary">{"\u2013"}</span>
           ) : position === 100 ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
               {pillAtHundred}
@@ -902,7 +902,7 @@ function ThermostatEquipmentWidget({
               </span>
             </div>
           ) : (
-            <span className="text-title text-text-tertiary">{"\u2014"}</span>
+            <span className="text-title text-text-tertiary">{"\u2013"}</span>
           )}
           {hasPowerOrder && equipment.enabled && (
             <button
@@ -1310,7 +1310,7 @@ function WeatherStationWidget({
             extremes={indoorExtremes}
           />
         ) : (
-          <WeatherTempColumn label={null} value="—" />
+          <WeatherTempColumn label={null} value="–" />
         )}
       </div>
     </WidgetCard>
@@ -1418,7 +1418,7 @@ function EnergyMeterEquipmentWidget({
         {demandReading.verdict === "stale" && (
           <div className="flex flex-col items-center">
             <span className="text-small font-medium text-text-tertiary tabular-nums leading-none">
-              —
+              –
             </span>
             <span className="text-micro text-text-tertiary">
               {formatRelative(demandReading.since, t)}
@@ -1477,14 +1477,13 @@ function SolarPanelEquipmentWidget({
           <span
             className={`text-lead font-semibold tabular-nums ${producing ? "text-text" : "text-text-tertiary"}`}
           >
-            {lines.join("  ·  ")}
+            {lines.join(" – ")}
           </span>
           {/* Without this the blank tile reads as night, not as an inverter
               that stopped reporting (#839). */}
           {outdatedSince && (
             <span className="text-micro text-text-tertiary mt-1">
-              {t("reading.outdated")} ·{" "}
-              {t("reading.ago", { age: formatRelative(outdatedSince, t) })}
+              {t("reading.outdated")}, {t("reading.ago", { age: formatRelative(outdatedSince, t) })}
             </span>
           )}
         </div>
@@ -1543,7 +1542,7 @@ function ElectricVehicleEquipmentWidget({
                 : "text-text"
           }`}
         >
-          {s.batteryLevel !== null ? Math.round(s.batteryLevel) : "—"}
+          {s.batteryLevel !== null ? Math.round(s.batteryLevel) : "–"}
           {s.batteryLevel !== null && (
             <span className="text-caption text-text-tertiary font-normal ml-0.5">%</span>
           )}
@@ -1554,7 +1553,7 @@ function ElectricVehicleEquipmentWidget({
             s.chargingState ? t(evChargingStateKey(s.chargingState)) : null,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(" – ")}
         </span>
         {s.reportStale && s.reportedAt && (
           <span className="text-micro text-text-tertiary">
@@ -1956,7 +1955,7 @@ function PoolCoverEquipmentWidget({
         </div>
         <div className="pl-2">
           {position === null ? (
-            <span className="text-lead text-text-tertiary">{"\u2014"}</span>
+            <span className="text-lead text-text-tertiary">{"\u2013"}</span>
           ) : position === 100 ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
               {t("controls.opened")}

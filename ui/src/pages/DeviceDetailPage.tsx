@@ -133,7 +133,7 @@ export function DeviceDetailPage() {
               {device.manufacturer && (
                 <span className="text-caption text-text-tertiary">
                   {device.manufacturer}
-                  {device.model ? ` · ${device.model}` : ""}
+                  {device.model ? `, ${device.model}` : ""}
                 </span>
               )}
             </div>
@@ -292,7 +292,7 @@ function OrdersTable({ orders }: { orders: DeviceOrder[] }) {
               <OrderRange order={order} />
             </td>
             <td className="py-2.5 px-3">
-              <span className="text-micro text-text-tertiary">{order.category ?? "—"}</span>
+              <span className="text-micro text-text-tertiary">{order.category ?? "–"}</span>
             </td>
           </tr>
         ))}
@@ -320,11 +320,11 @@ function OrderRange({ order }: { order: DeviceOrder }) {
   if (order.min !== undefined || order.max !== undefined) {
     return (
       <span className="tabular-nums text-caption text-text-secondary">
-        {order.min ?? "—"} … {order.max ?? "—"}
+        {order.min ?? "–"} … {order.max ?? "–"}
         {order.unit ? ` ${order.unit}` : ""}
       </span>
     );
   }
 
-  return <span className="text-caption text-text-tertiary">—</span>;
+  return <span className="text-caption text-text-tertiary">–</span>;
 }

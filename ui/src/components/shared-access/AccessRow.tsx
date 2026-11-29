@@ -79,7 +79,7 @@ export function AccessRow({
               </span>
             )}
           </div>
-          <div className="text-caption text-text-secondary mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+          <div className="text-caption text-text-secondary mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             {access.code ? (
               <span className="inline-flex items-center gap-0.5">
                 <span className="font-mono tracking-[0.06em] text-text">{access.code}</span>
@@ -88,10 +88,9 @@ export function AccessRow({
             ) : (
               <span className="text-text-tertiary">{t("sharedAccess.line.linkOnly")}</span>
             )}
-            <span>· {fmt.period(access.validFrom, access.validUntil)}</span>
-            <span>· {fmt.hours(access.timeWindows)}</span>
+            <span>{fmt.period(access.validFrom, access.validUntil)}</span>
+            <span>{fmt.hours(access.timeWindows)}</span>
             <span>
-              ·{" "}
               {access.phones > 0 ? (
                 <button
                   type="button"
@@ -105,7 +104,6 @@ export function AccessRow({
               )}
             </span>
             <span>
-              ·{" "}
               {access.lastUsedAt ? (
                 <>
                   {t("sharedAccess.line.lastUse")}{" "}
@@ -117,7 +115,6 @@ export function AccessRow({
             </span>
             {showGates && (
               <span>
-                ·{" "}
                 {access.gates.length
                   ? access.gates.map((g) => g.name).join(", ")
                   : t("sharedAccess.status.no_gate")}

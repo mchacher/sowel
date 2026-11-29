@@ -123,7 +123,7 @@ describe("gateConfirmTexts", () => {
       });
       expect(gatePrompt(withState("closed"), null, t, "Entrée")).toMatchObject({
         title: "Ouvrir Portail\u202f?",
-        subtitle: "Entrée · Fermé",
+        subtitle: "Entrée, Fermé",
         slideLabel: "Glisser pour ouvrir",
         confirmLabel: "Ouvrir",
       });

@@ -617,7 +617,7 @@ export class PackageManager {
     const currentManifest = JSON.parse(row.manifest) as PluginManifest;
     const repo = currentManifest.repo ?? this.getRepoFromRegistry(packageId);
     if (!repo) {
-      throw new Error(`Package "${packageId}" has no repo in manifest or registry — cannot update`);
+      throw new Error(`Package "${packageId}" has no repo in manifest or registry: cannot update`);
     }
 
     this.logger.info({ packageId, from: row.version, repo }, "Updating package");
@@ -781,7 +781,7 @@ export class PackageManager {
     const manifest = JSON.parse(row.manifest) as PluginManifest;
     const repo = manifest.repo;
     if (!repo) {
-      throw new Error(`Package "${packageId}" has no repo in manifest — cannot update`);
+      throw new Error(`Package "${packageId}" has no repo in manifest: cannot update`);
     }
     if (!this.sources.has(repo)) {
       throw new Error(

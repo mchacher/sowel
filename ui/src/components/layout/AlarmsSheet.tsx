@@ -120,7 +120,7 @@ function IssueRow({
             {sourceLabel}
             {zone && (
               <>
-                <span className="font-normal text-text-tertiary">{" · "}</span>
+                <span className="font-normal text-text-tertiary">{", "}</span>
                 <Link
                   to={`/home/${zone.id}`}
                   onClick={onNavigate}

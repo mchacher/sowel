@@ -158,7 +158,7 @@ export function MissingBindingsModal({
                         )}
                       </div>
                       <div className="text-micro text-text-tertiary truncate">
-                        {item.deviceName} · {item.key}
+                        {item.deviceName}, {item.key}
                       </div>
                     </div>
                     {item.historized && (

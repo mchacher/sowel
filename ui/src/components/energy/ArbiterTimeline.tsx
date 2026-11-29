@@ -322,7 +322,7 @@ export function ArbiterTimeline() {
   const uid = `arbtl-${pageOffset}`;
   // The live window ends at the end of the quarter under way: say now.
   const rangeEnd = live ? Math.min(geom.end, now) : geom.end;
-  const rangeLabel = `${dayLabel(start, t)} · ${formatRange(hhmm(start), hhmm(rangeEnd))}`;
+  const rangeLabel = `${dayLabel(start, t)}, ${formatRange(hhmm(start), hhmm(rangeEnd))}`;
   const legend = legendStates(data.loads);
   const colLeft = (f: number) => `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX}px) * ${f})`;
 
@@ -716,7 +716,7 @@ export function ArbiterTimeline() {
                         : null,
                       t,
                     )}
-                    {reasonLabel ? ` · ${reasonLabel}` : ""}
+                    {reasonLabel ? `, ${reasonLabel}` : ""}
                   </span>
                 </div>
               );

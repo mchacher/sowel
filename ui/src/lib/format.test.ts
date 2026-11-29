@@ -48,10 +48,10 @@ describe("formatNumber", () => {
     ["fixed decimals kept", () => formatNumber(4, { ...fr, decimals: 1 }), "4,0"],
     ["signed positive", () => formatNumber(4.3, { ...fr, signed: true }), "+4,3"],
     ["signed zero has no sign", () => formatNumber(0, { ...fr, signed: true }), "0"],
-    ["null", () => formatNumber(null, fr), "—"],
-    ["undefined", () => formatNumber(undefined, fr), "—"],
-    ["NaN", () => formatNumber(NaN, fr), "—"],
-    ["Infinity", () => formatNumber(Infinity, fr), "—"],
+    ["null", () => formatNumber(null, fr), "–"],
+    ["undefined", () => formatNumber(undefined, fr), "–"],
+    ["NaN", () => formatNumber(NaN, fr), "–"],
+    ["Infinity", () => formatNumber(Infinity, fr), "–"],
   ]);
 
   it("rounds half away from zero on the decimal digits, like Intl", () => {
@@ -90,12 +90,12 @@ describe("formatPower — whole W below 1 000 W, then kW with one decimal", () =
     ["en forced W", () => formatPower(1850, { ...en, unit: "W" }), "1,850·W"],
     ["step 5", () => formatPower(268, { ...fr, step: 5 }), "270␣W"],
     ["step 5 at the boundary", () => formatPower(998, { ...fr, step: 5 }), "1␣kW"],
-    ["null", () => formatPower(null, fr), "—"],
+    ["null", () => formatPower(null, fr), "–"],
   ]);
 
   it("returns value and unit apart", () => {
     expect(formatPowerParts(1234, fr)).toEqual({ value: "1,2", unit: "kW" });
-    expect(formatPowerParts(null, fr)).toEqual({ value: "—", unit: "W" });
+    expect(formatPowerParts(null, fr)).toEqual({ value: "–", unit: "W" });
   });
 
   it("displayedWatts is what the label says, in watts", () => {
@@ -122,7 +122,7 @@ describe("formatEnergy — three significant digits, at most two decimals", () =
     ["auto: Wh below 1 kWh", () => formatEnergy(0.674, { ...fr, unit: "auto" }), "674␣Wh"],
     ["auto: 999.6 Wh becomes kWh", () => formatEnergy(0.9996, { ...fr, unit: "auto" }), "1␣kWh"],
     ["auto: 0 Wh", () => formatEnergy(0, { ...fr, unit: "auto" }), "0␣Wh"],
-    ["null", () => formatEnergy(null, fr), "—"],
+    ["null", () => formatEnergy(null, fr), "–"],
   ]);
 
   it("returns value and unit apart", () => {
@@ -138,7 +138,7 @@ describe("formatTemperature — one fixed decimal", () => {
     ["full by default", () => formatTemperature(8.6, fr), "8,6␣°C"],
     ["below zero", () => formatTemperature(-3.2, { ...fr, style: "compact" }), "−3,2°"],
     ["en full", () => formatTemperature(20.5, en), "20.5·°C"],
-    ["null", () => formatTemperature(null, fr), "—"],
+    ["null", () => formatTemperature(null, fr), "–"],
   ]);
 });
 
@@ -150,7 +150,7 @@ describe("formatPercent", () => {
     ["signed negative", () => formatPercent(-68, { ...fr, signed: true }), "−68␣%"],
     ["signed positive", () => formatPercent(12, { ...fr, signed: true }), "+12␣%"],
     ["one decimal", () => formatPercent(5.64, { ...fr, decimals: 1 }), "5,6␣%"],
-    ["null", () => formatPercent(null, fr), "—"],
+    ["null", () => formatPercent(null, fr), "–"],
   ]);
 });
 
@@ -160,7 +160,7 @@ describe("formatCurrency", () => {
     ["fr thousands", () => formatCurrency(1234.5, fr), "1␣234,50␣€"],
     ["fr negative", () => formatCurrency(-1.5, fr), "−1,50␣€"],
     ["en", () => formatCurrency(2.72, en), "€2.72"],
-    ["null", () => formatCurrency(null, fr), "—"],
+    ["null", () => formatCurrency(null, fr), "–"],
   ]);
 });
 
@@ -175,7 +175,7 @@ describe("formatWithUnit — the rule follows the unit", () => {
     ["A above 1, one decimal", () => formatWithUnit(6.54, "A", fr), "6,5␣A"],
     ["A below 1, two decimals", () => formatWithUnit(0.074, "A", fr), "0,07␣A"],
     ["A below 1 drops zeros", () => formatWithUnit(0.5, "A", fr), "0,5␣A"],
-    ["A null", () => formatWithUnit(null, "A", fr), "—"],
+    ["A null", () => formatWithUnit(null, "A", fr), "–"],
     ["m/s one decimal", () => formatWithUnit(3.46, "m/s", fr), "3,5␣m/s"],
     ["m/s drops the zero", () => formatWithUnit(4, "m/s", fr), "4␣m/s"],
     ["mbar", () => formatWithUnit(1021.7, "mbar", fr), "1␣022␣mbar"],
@@ -200,7 +200,7 @@ describe("formatWithUnit — the rule follows the unit", () => {
     ["unknown unit kept verbatim", () => formatWithUnit(3.24, "xyz", fr), "3,2␣xyz"],
     ["unknown unit in English", () => formatWithUnit(3.24, "Xyz/s", en), "3.2·Xyz/s"],
     ["no unit", () => formatWithUnit(3.24, undefined, fr), "3,2"],
-    ["null with a unit", () => formatWithUnit(null, "lx", fr), "—"],
+    ["null with a unit", () => formatWithUnit(null, "lx", fr), "–"],
   ]);
 });
 
@@ -223,7 +223,7 @@ describe("formatDuration", () => {
     ["en 132 s", () => formatDuration(132, en), "2·min·12·s"],
     ["clock m:ss", () => formatDuration(754, { ...fr, style: "clock" }), "12:34"],
     ["clock h:mm:ss", () => formatDuration(3723, { ...fr, style: "clock" }), "1:02:03"],
-    ["null", () => formatDuration(null, fr), "—"],
+    ["null", () => formatDuration(null, fr), "–"],
   ]);
 });
 
@@ -258,7 +258,7 @@ describe("formatBytes — French units", () => {
     ["5,9 Mo", () => formatBytes(5.9 * 1024 * 1024, fr), "5,9␣Mo"],
     ["en MB", () => formatBytes(5.9 * 1024 * 1024, en), "5.9·MB"],
     ["1 023,96 ko reads 1 Mo", () => formatBytes(1024 * 1024 - 40, fr), "1␣Mo"],
-    ["null", () => formatBytes(null, fr), "—"],
+    ["null", () => formatBytes(null, fr), "–"],
   ]);
 });
 
@@ -276,7 +276,7 @@ describe("formatDataValue — numbers by their unit's rule", () => {
   });
 
   it("is a dash when missing", () => {
-    expect(formatDataValue(null)).toBe("—");
+    expect(formatDataValue(null)).toBe("–");
   });
 });
 
@@ -308,7 +308,7 @@ describe("formatRelativeTime — Sowel's language", () => {
   });
 
   it("is a dash without a timestamp", () => {
-    expect(formatRelativeTime(null)).toBe("—");
+    expect(formatRelativeTime(null)).toBe("–");
   });
 });
 
@@ -338,7 +338,7 @@ describe("formatDay — a local day as a short date", () => {
   });
 
   it("reads a missing or broken day as a dash", () => {
-    expect(formatDay(null)).toBe("—");
-    expect(formatDay("not-a-date")).toBe("—");
+    expect(formatDay(null)).toBe("–");
+    expect(formatDay("not-a-date")).toBe("–");
   });
 });

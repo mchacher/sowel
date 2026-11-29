@@ -42,12 +42,12 @@ function buildTooltip(
     lines.push(
       t("equipment.status.tooltip.offlineDevices", { count: reason.offlineDevices.length }),
     );
-    for (const name of reason.offlineDevices) lines.push(`  · ${name}`);
+    for (const name of reason.offlineDevices) lines.push(`  - ${name}`);
   }
   if (reason.staleBindings.length > 0) {
     lines.push("");
     lines.push(t("equipment.status.tooltip.staleBindings", { count: reason.staleBindings.length }));
-    for (const alias of reason.staleBindings) lines.push(`  · ${alias}`);
+    for (const alias of reason.staleBindings) lines.push(`  - ${alias}`);
   }
   if (reason.offlineSince) {
     lines.push("");
@@ -78,7 +78,7 @@ export function EquipmentStatusBadge({
     <span
       className={`inline-flex items-center rounded-full whitespace-nowrap ${SIZE_CLASSES[size]} ${colorClasses} ${className}`}
       role="status"
-      aria-label={`${t(labelKey)}${reason?.offlineSince ? ` — ${formatRelative(reason.offlineSince)}` : ""}`}
+      aria-label={`${t(labelKey)}${reason?.offlineSince ? `, ${formatRelative(reason.offlineSince)}` : ""}`}
       title={tooltip}
     >
       <Icon size={ICON_SIZE[size]} strokeWidth={1.75} />
