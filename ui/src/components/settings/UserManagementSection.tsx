@@ -88,7 +88,7 @@ export function UserManagementSection({ currentUserId }: { currentUserId: string
   // Spec 151 FR6 — admin-assisted MFA reset for a locked-out user.
   const handleResetMfa = async (u: User) => {
     if (!confirm(t("settings.mfa.adminResetConfirm", { name: u.displayName }))) return;
-    await adminResetUserMfa(u.id);
+    await runRowAction(() => adminResetUserMfa(u.id));
   };
 
   return (

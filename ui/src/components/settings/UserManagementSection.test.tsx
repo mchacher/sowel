@@ -28,6 +28,7 @@ describe("UserManagementSection (issue #1308)", () => {
     vi.mocked(updateUser).mockReset();
   });
 
+  // Guards behaviour that predates #1308: the own-row toggle stays out of reach.
   it("keeps the enable toggle of one's own row disabled", async () => {
     render(<UserManagementSection currentUserId="me" />);
     await screen.findByText("Ann");
