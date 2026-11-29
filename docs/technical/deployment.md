@@ -199,6 +199,8 @@ Sowel restarts, migrations run automatically, plugins are auto-downloaded if mis
 
 Backups capture SQLite, InfluxDB data, and all dynamic `data/*` files into a single ZIP.
 
+Sessions are not saved: after a restore, everyone signs in again. This keeps a restore from bringing back a session ended since the backup by a password change, a disable or a role change (issue #1309).
+
 ### Manual backup (export)
 
 **From the UI**: Admin → Backup → "Download a backup". The browser downloads a `sowel-backup-<date>.zip` file.
