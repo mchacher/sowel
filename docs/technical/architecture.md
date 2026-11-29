@@ -488,7 +488,7 @@ See `specs/151-mfa-totp/` for the full design.
 
 ### WebSocket authentication (spec 105)
 
-The `/ws` endpoint requires authentication. Browser clients pass the token via the `Sec-WebSocket-Protocol: bearer.<token>` subprotocol (the WebSocket API does not allow custom headers). Non-browser clients (scripts, integrations) may use `Authorization: Bearer <token>` instead. Anonymous connections are refused with close code 4001. Connections with an `Origin` header not in the CORS whitelist are refused with 4003.
+The `/ws` endpoint requires authentication. Browser clients pass the token via the `Sec-WebSocket-Protocol: bearer.<token>` subprotocol (the WebSocket API does not allow custom headers). Non-browser clients (scripts, integrations) may use `Authorization: Bearer <token>` instead. Anonymous connections are refused with close code 4001. Connections with an `Origin` header not in the CORS whitelist are refused with 4003. A socket whose user's sessions are revoked is closed with 1008.
 
 ### Security headers (spec 105)
 
