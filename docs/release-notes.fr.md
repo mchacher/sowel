@@ -11,6 +11,29 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.92.x : Administration et Mon compte
+
+### v1.92.0 — 2026-11-29 { #v1-92-0 }
+
+Les Réglages sont coupés en deux. Ce qui décrit la maison (son nom et sa position, le contrat d'électricité, l'installation solaire, les utilisateurs, la version) se trouve désormais dans Administration, en quatre groupes. Ce qui vous concerne (profil, notifications, sécurité) est dans Mon compte. Cette version ferme aussi plusieurs failles autour des sessions et retire les points médians et les tirets cadratins de l'interface.
+
+**Après la mise à jour :**
+
+- **Où sont passés vos réglages** (administrateurs) : Réglages > Général devient Administration > Logement (nom, position, décalages de lever et coucher du soleil) et Administration > Utilisateurs (l'activation des accès partagés) ; Réglages > Énergie devient Administration > Contrat ; Réglages > Solaire devient Administration > Installation solaire ; Réglages > Administration devient Administration > Utilisateurs ; la version et sa mise à jour sont sur Administration > Version. Les anciens liens et favoris ouvrent toujours la bonne page.
+- **Restaurer une sauvegarde déconnecte désormais tout le monde**, administrateur compris : les sessions ne sont plus enregistrées dans une sauvegarde. Cela revient sur le choix de la v1.0.2, qui gardait les utilisateurs connectés après une restauration. Un jeton d'accès déjà émis reste valable jusqu'à 15 minutes.
+- **Un rôle, un mot de passe changé ou un compte désactivé s'appliquent aussi aux pages déjà ouvertes** : leur connexion en direct se ferme et se rétablit avec les droits actuels.
+
+- Nouveauté (ui) : **pages d'Administration et Mon compte** (spec 220, #1345, #1346). Le bloc Administration est rangé sous Logement, Énergie, Connexions et Système, avec cinq nouvelles pages : Logement (`/house`), Contrat (`/contract`), Installation solaire (`/solar`), Utilisateurs (`/users`) et Version (`/version`). Les Réglages deviennent « Mon compte » avec les onglets Profil, Notifications et Sécurité pour tous les rôles. La pastille de mise à jour passe sur Administration. Les anciens liens `/settings?tab=` redirigent. Voir [Énergie](user/energy.md).
+- Correction (sauvegarde) : **les sessions sortent des sauvegardes** (#1309, #1350). L'export ne les contient plus et une restauration les laisse vides : une session révoquée après la sauvegarde ne peut plus revenir. Une archive plus ancienne se restaure toujours ; ses sessions sont ignorées. Un jeton API supprimé après une sauvegarde revient encore avec elle.
+- Correction (ws) : **les connexions ouvertes d'un utilisateur se ferment quand ses sessions sont révoquées** (#1307, #1348) : changement de mot de passe, désactivation, changement de rôle ou réinitialisation MFA par un administrateur. La page se reconnecte avec le rôle actuel, ou se déconnecte quand le compte ne peut plus se connecter.
+- Correction (auth) : **on ne peut plus désactiver le dernier administrateur actif, ni son propre compte** (#1308, #1349), y compris par un changement de rôle dans la même requête. Un administrateur désactivé peut maintenant être rétrogradé ou supprimé. Les erreurs des actions de la liste des utilisateurs s'affichent.
+- Correction (ui) : **« À jour » après une vérification de version qui ne trouve rien** (#1344, #1347), et la raison du serveur quand une vérification est refusée. `POST /api/v1/system/version/check` répond maintenant 503 avec la raison quand GitHub est injoignable, au lieu de 200 avec la réponse en cache.
+- Correction (ui) : **plus de point médian ni de tiret cadratin dans l'interface** (#1343, #1351). Les séparateurs deviennent des virgules, ou « – » entre des valeurs décimales ; une valeur vide s'affiche « – ». Une règle de lint et un test des traductions les tiennent à l'écart.
+- Correction (ui) : **l'écran de mise à jour reste affiché jusqu'à ce que la nouvelle version réponde** (#1337, #1339) et se termine sur un nouveau démarrage, pour les redémarrages et tous les rôles (#1338, #1342).
+- Correction (ui) : **l'écran d'accueil s'affiche à chaque lancement de l'application installée** (#1340, #1341), pas seulement après 8 heures d'absence.
+
+---
+
 ## 1.91.x : Groupes de modes, et radiateurs dans les ordres de zone
 
 ### v1.91.0 — 2026-11-28 { #v1-91-0 }

@@ -11,6 +11,29 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.92.x: Administration and My account
+
+### v1.92.0 — 2026-11-29 { #v1-92-0 }
+
+Settings is split in two. What describes the home (its name and location, the electricity contract, the solar installation, the users, the version) now lives in Administration, in four groups. What concerns you (profile, notifications, security) is under My account. This release also closes several gaps around sessions and removes the middle dots and em dashes from the interface.
+
+**After the update:**
+
+- **Where your settings went** (administrators): Settings > General is now Administration > Property (name, location, sunrise and sunset offsets) and Administration > Users (the shared access switch); Settings > Energy is Administration > Contract; Settings > Solar is Administration > Solar installation; Settings > Administration is Administration > Users; the version and its update are on Administration > Version. Old links and bookmarks still open the right page.
+- **Restoring a backup now signs everyone out**, the administrator included: sessions are no longer saved in a backup. This reverses the v1.0.2 choice that kept users signed in after a restore. An access token already issued stays valid for up to 15 minutes.
+- **A changed role, password or disabled account now applies to pages already open**: their live connection closes and reconnects with the current rights.
+
+- Feat (ui): **Administration pages and My account** (spec 220, #1345, #1346). The Administration block is grouped under Property, Energy, Connections and System, with five new pages: Property (`/house`), Contract (`/contract`), Solar installation (`/solar`), Users (`/users`) and Version (`/version`). Settings becomes « My account » with Profile, Notifications and Security tabs for every role. The update dot moves to Administration. Old `/settings?tab=` links redirect. See [Energy](user/energy.md).
+- Fix (backup): **sessions are left out of backups** (#1309, #1350). The export no longer contains them, and a restore leaves them empty, so a session revoked after the backup cannot come back. An older archive still restores; its sessions are ignored. An API token deleted after a backup still comes back with it.
+- Fix (ws): **a user's open connections close when their sessions are revoked** (#1307, #1348): password change, disable, role change or administrator MFA reset. The page reconnects with the current role, or signs out when the account can no longer connect.
+- Fix (auth): **the last enabled administrator, or your own account, cannot be disabled** (#1308, #1349), including through a role change in the same request. A disabled administrator can now be demoted or deleted. Errors of the user list actions are shown.
+- Fix (ui): **« Up to date » after a version check that finds nothing** (#1344, #1347), and the server's reason when a check is refused. `POST /api/v1/system/version/check` now answers 503 with the reason when GitHub cannot be reached, instead of 200 with the cached answer.
+- Fix (ui): **no middle dot or em dash in the interface** (#1343, #1351). Separators became commas, or « – » between decimal values; an empty value shows « – ». A lint rule and a locale test keep them out.
+- Fix (ui): **the update overlay stays until the new version answers** (#1337, #1339) and ends on a new boot, for restarts and every role (#1338, #1342).
+- Fix (ui): **the splash shows on every launch of the installed app** (#1340, #1341), not only after 8 hours away.
+
+---
+
 ## 1.91.x: Mode groups, and heaters in zone orders
 
 ### v1.91.0 — 2026-11-28 { #v1-91-0 }
