@@ -135,4 +135,16 @@ describe("VersionCard check feedback (#1344)", () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("starts no timer when the page is left while the check runs", async () => {
+    let resolveCheck: (v: VersionInfo) => void = () => {};
+    mockedCheck.mockReturnValue(new Promise((r) => (resolveCheck = r)));
+    const { unmount } = render(<VersionCard />);
+    await clickCheck();
+    unmount();
+    await act(async () => {
+      resolveCheck(upToDate);
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

@@ -26,6 +26,7 @@ function VersionBadge() {
     { kind: "upToDate" } | { kind: "error"; text: string } | null
   >(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
   const setUpdateInProgress = useWebSocket((s) => s.setUpdateInProgress);
 
   useEffect(() => {
@@ -42,12 +43,13 @@ function VersionBadge() {
     };
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Spec 220 — the badge is now the whole page: say it is loading, or why it
   // could not, instead of leaving an empty card.
@@ -70,6 +72,8 @@ function VersionBadge() {
     setChecking(true);
     try {
       const updated = await checkSystemVersion();
+      // The page was left while the check ran: no timer to leave behind.
+      if (!mounted.current) return;
       setInfo(updated);
       if (!updated.updateAvailable) {
         setCheckNotice({ kind: "upToDate" });
@@ -158,14 +162,16 @@ function VersionBadge() {
         )}
       </div>
 
-      {checkNotice && (
-        <p
-          role="status"
-          className={`mt-2 text-caption ${checkNotice.kind === "error" ? "text-error" : "text-text-secondary"}`}
-        >
-          {checkNotice.kind === "error" ? checkNotice.text : t("version.card.upToDate")}
-        </p>
-      )}
+      {/* Always mounted, so screen readers announce the text when it appears. */}
+      <div role="status">
+        {checkNotice && (
+          <p
+            className={`mt-2 text-caption ${checkNotice.kind === "error" ? "text-error" : "text-text-secondary"}`}
+          >
+            {checkNotice.kind === "error" ? checkNotice.text : t("version.card.upToDate")}
+          </p>
+        )}
+      </div>
 
       {/* Confirm update modal */}
       {confirmOpen && info.latest && (

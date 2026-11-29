@@ -519,7 +519,7 @@ Sowel peut se mettre à jour depuis l'UI quand il tourne sous `docker compose`. 
 
 ### Détection
 
-`VersionChecker` dans `src/core/version-checker.ts` interroge `https://api.github.com/repos/mchacher/sowel/releases/latest` toutes les heures (et aussi à T+10s après le boot). Quand un semver plus récent est trouvé, il émet `system.update.available` sur l'EventBus, qui est diffusé aux clients UI via WebSocket. L'UI affiche un badge en temps réel. Un bouton manuel "Check now" appelle `POST /api/v1/system/version/check` qui force un poll immédiat.
+`VersionChecker` dans `src/core/version-checker.ts` interroge `https://api.github.com/repos/mchacher/sowel/releases/latest` toutes les heures (et aussi à T+10s après le boot). Quand un semver plus récent est trouvé, il émet `system.update.available` sur l'EventBus, qui est diffusé aux clients UI via WebSocket. L'UI affiche un badge en temps réel. Un bouton manuel "Check now" appelle `POST /api/v1/system/version/check` qui force un poll immédiat. Il répond 429 s'il est rappelé dans les 10 s, et 503 avec la raison quand GitHub n'a pas répondu, pour que l'UI ne prenne jamais une vérification ratée pour "À jour".
 
 `GET /api/v1/system/version` retourne `{ current, latest, updateAvailable, releaseUrl, dockerAvailable, composeManaged }`. `composeManaged` est dérivé des labels du conteneur en cours (`com.docker.compose.*`) ; s'ils sont absents, l'auto-update est désactivé avec un tooltip.
 
