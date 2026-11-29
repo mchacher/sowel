@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { VersionChecker } from "./version-checker.js";
+import { VersionChecker, VersionCheckFailedError } from "./version-checker.js";
 import { EventBus } from "./event-bus.js";
 import { createLogger } from "./logger.js";
 import type { UpdateManager } from "./update-manager.js";
@@ -105,19 +105,20 @@ describe("VersionChecker", () => {
     expect(info.updateAvailable).toBe(false);
   });
 
-  it("ignores a non-OK GitHub response without throwing", async () => {
+  it("reports a non-OK GitHub response to a manual check (#1344)", async () => {
     const { checker } = makeChecker();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ghResponse("v99.0.0", false)),
     );
 
-    const info = await checker.checkNow();
-    expect(info.latest).toBeNull();
-    expect(info.updateAvailable).toBe(false);
+    await expect(checker.checkNow()).rejects.toThrow(VersionCheckFailedError);
+    await expect(checker.checkNow()).rejects.toThrow("GitHub answered HTTP 404");
+    expect(checker.getVersionInfo().latest).toBeNull();
+    expect(checker.getVersionInfo().updateAvailable).toBe(false);
   });
 
-  it("swallows a fetch/network error", async () => {
+  it("reports a fetch/network error to a manual check (#1344)", async () => {
     const { checker } = makeChecker();
     vi.stubGlobal(
       "fetch",
@@ -126,8 +127,8 @@ describe("VersionChecker", () => {
       }),
     );
 
-    const info = await checker.checkNow();
-    expect(info.latest).toBeNull();
+    await expect(checker.checkNow()).rejects.toThrow("GitHub unreachable: network down");
+    expect(checker.getVersionInfo().latest).toBeNull();
   });
 
   it("reflects the compose-managed flag from the UpdateManager", () => {

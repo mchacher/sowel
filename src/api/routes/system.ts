@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Logger } from "../../core/logger.js";
-import type { VersionChecker } from "../../core/version-checker.js";
+import { VersionCheckFailedError, type VersionChecker } from "../../core/version-checker.js";
 import type { UpdateManager } from "../../core/update-manager.js";
 import type { SunlightManager } from "../../zones/sunlight-manager.js";
 
@@ -72,6 +72,10 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemDeps): vo
       const info = await versionChecker.checkNow();
       return info;
     } catch (err) {
+      if (err instanceof VersionCheckFailedError) {
+        logger.warn({ err }, "Manual version check got no answer from GitHub");
+        return reply.code(503).send({ error: err.message });
+      }
       logger.error({ err }, "Manual version check failed");
       return reply.code(500).send({
         error: err instanceof Error ? err.message : "Version check failed",

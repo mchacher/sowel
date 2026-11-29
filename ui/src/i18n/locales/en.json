@@ -25,6 +25,7 @@
   "version.card.title": "Sowel version",
   "version.card.hint": "The version this home runs, and the update when there is one.",
   "version.card.loadFailed": "Could not read the version: {{error}}",
+  "version.card.upToDate": "Up to date",
   "nav.more": "More",
   "nav.main": "Main navigation",
   "nav.mqttPublishers": "MQTT Publishers",

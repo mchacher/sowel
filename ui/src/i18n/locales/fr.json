@@ -25,6 +25,7 @@
   "version.card.title": "Version de Sowel",
   "version.card.hint": "La version que fait tourner ce logement, et la mise à jour quand il y en a une.",
   "version.card.loadFailed": "Impossible de lire la version : {{error}}",
+  "version.card.upToDate": "À jour",
   "nav.more": "Plus",
   "nav.main": "Navigation principale",
   "nav.mqttPublishers": "Publications MQTT",
