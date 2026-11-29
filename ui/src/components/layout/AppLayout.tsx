@@ -228,7 +228,9 @@ export function AppLayout() {
                     onClick={() => setUpdatesOpen(true)}
                   />
                 )}
-                {restartRequired && (
+                {/* Spec 220 — the restart is made from Administration > Property,
+                    admin-only; a standard user cannot act on it. */}
+                {restartRequired && user?.role === "admin" && (
                   <HeaderPill
                     icon={<Power size={14} strokeWidth={1.5} />}
                     tone="info"
@@ -599,7 +601,9 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   const isAdmin = user?.role === "admin";
   const logout = useAuth((s) => s.logout);
   const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
-  const sowelUpdateAvailable = useUpdateAvailable();
+  // AppLayout already runs useUpdateAvailable(); read its result rather than
+  // asking the server again each time the drawer opens.
+  const sowelUpdateAvailable = useWebSocket((s) => s.updateAvailable !== null);
   const sharedAccessEnabled = useSharedAccess((s) => s.enabled === true);
 
   const go = (to: string) => {
@@ -670,10 +674,13 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
           {/* Admin section — same items as the desktop sidebar */}
           {isAdmin && (
             <>
-              <div className="pt-3 pb-1 px-2">
+              <div className="pt-3 pb-1 px-2 flex items-center gap-1.5">
                 <span className="text-caption font-semibold text-text-secondary">
                   {t("nav.administration")}
                 </span>
+                {(sowelUpdateAvailable || pluginUpdateCount > 0) && (
+                  <span className="w-2 h-2 bg-error rounded-full" />
+                )}
               </div>
               {groupAdminNavItems().map((group) => (
                 <div key={group.id}>

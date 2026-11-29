@@ -6,7 +6,7 @@ import { getSystemVersion, checkSystemVersion, triggerSystemUpdate } from "../..
 import type { SystemVersionInfo } from "../../api";
 
 // ============================================================
-// Version Badge (compact, in header)
+// Version Badge (the version, a check, the update)
 // ============================================================
 
 function VersionBadge() {
@@ -16,6 +16,7 @@ function VersionBadge() {
   const [updating, setUpdating] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const setUpdateInProgress = useWebSocket((s) => s.setUpdateInProgress);
 
   useEffect(() => {
@@ -24,13 +25,27 @@ function VersionBadge() {
       .then((data) => {
         if (!cancelled) setInfo(data);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err));
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (!info) return null;
+  // Spec 220 — the badge is now the whole page: say it is loading, or why it
+  // could not, instead of leaving an empty card.
+  if (!info) {
+    return loadError ? (
+      <p className="text-small text-error">{t("version.card.loadFailed", { error: loadError })}</p>
+    ) : (
+      <Loader2
+        size={16}
+        className="animate-spin text-text-tertiary"
+        aria-label={t("common.loading")}
+      />
+    );
+  }
 
   const handleCheckNow = async () => {
     setError("");
