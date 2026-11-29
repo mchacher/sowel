@@ -20,6 +20,7 @@ export function UserManagementSection({ currentUserId }: { currentUserId: string
   const [newRole, setNewRole] = useState<UserRole>("standard");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const [rowError, setRowError] = useState("");
 
   const load = async () => {
     try {
@@ -60,21 +61,28 @@ export function UserManagementSection({ currentUserId }: { currentUserId: string
     }
   };
 
-  const handleToggleEnabled = async (u: User) => {
-    await updateUser(u.id, { enabled: !u.enabled });
+  // Issue #1308 — the server refuses some row changes (the last enabled admin,
+  // one's own account). Its reason is shown above the list, never swallowed.
+  const runRowAction = async (action: () => Promise<unknown>) => {
+    setRowError("");
+    try {
+      await action();
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : t("common.error"));
+    }
     await load();
   };
 
-  const handleChangeRole = async (u: User, role: UserRole) => {
-    await updateUser(u.id, { role });
-    await load();
-  };
+  const handleToggleEnabled = (u: User) =>
+    runRowAction(() => updateUser(u.id, { enabled: !u.enabled }));
+
+  const handleChangeRole = (u: User, role: UserRole) =>
+    runRowAction(() => updateUser(u.id, { role }));
 
   const handleDelete = async (u: User) => {
     if (u.id === currentUserId) return;
     if (!confirm(t("settings.deleteUserConfirm", { name: u.displayName }))) return;
-    await deleteUser(u.id);
-    await load();
+    await runRowAction(() => deleteUser(u.id));
   };
 
   // Spec 151 FR6 — admin-assisted MFA reset for a locked-out user.
@@ -155,6 +163,12 @@ export function UserManagementSection({ currentUserId }: { currentUserId: string
             </button>
           </div>
         </div>
+      )}
+
+      {rowError && (
+        <p role="alert" className="mb-3 text-small text-error">
+          {rowError}
+        </p>
       )}
 
       {loading ? (
