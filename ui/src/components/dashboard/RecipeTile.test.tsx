@@ -371,7 +371,7 @@ describe("RecipeTile — the whole card acts (spec 171)", () => {
 
       // The sheet names the position the tap is about to switch to.
       expect(screen.getByText("Switch to “Livreur”?")).toBeTruthy();
-      expect(screen.getByText("Delivery Gate · Prêt")).toBeTruthy();
+      expect(screen.getByText("Delivery Gate, Prêt")).toBeTruthy();
       expect(sendAction).not.toHaveBeenCalled();
 
       slide();

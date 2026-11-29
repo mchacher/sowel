@@ -376,7 +376,7 @@ export function PvForecastPanel({ equipmentId, onLoaded }: PvForecastPanelProps)
                   samples: data.model.samples,
                   date: new Date(data.model.fittedAt).toLocaleDateString(locale),
                 })}
-            {stale && ` — ${t("equipments.pv.stale", { hours: staleHours })}`}
+            {stale && `, ${t("equipments.pv.stale", { hours: staleHours })}`}
           </p>
         </>
       )}

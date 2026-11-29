@@ -108,12 +108,12 @@ export function buildHelperScript(opts: {
     `RUNNING_CONTAINER=$(docker compose ps -q ${serviceName})`,
     `RUNNING_ID=$(docker inspect "$RUNNING_CONTAINER" --format '{{.Image}}')`,
     `if [ "$TARGET_ID" != "$RUNNING_ID" ]; then`,
-    `  echo "[sowel-updater] FAILED — running image $RUNNING_ID does not match target $TARGET_ID"`,
+    `  echo "[sowel-updater] FAILED: running image $RUNNING_ID does not match target $TARGET_ID"`,
     "  exit 1",
     "fi",
     `echo "[sowel-updater] pruning old Sowel images..."`,
     pruneCmd,
-    `echo "[sowel-updater] done — Sowel updated to v${targetVersion}"`,
+    `echo "[sowel-updater] done: Sowel updated to v${targetVersion}"`,
   ].join("\n");
 }
 
@@ -329,7 +329,7 @@ export class UpdateManager {
 
       this.emitProgress(
         "spawned",
-        `Helper started — Sowel will restart shortly as v${targetVersion}`,
+        `Helper started. Sowel will restart shortly as v${targetVersion}`,
       );
       this.logger.info({ targetVersion }, "Update helper spawned — Sowel will restart");
     } catch (err) {
@@ -608,7 +608,7 @@ export class UpdateManager {
       if (!this.updating) return;
 
       const tail = await this.readHelperTail(helper);
-      const error = tail ? `${outcome} — ${tail}` : outcome;
+      const error = tail ? `${outcome}: ${tail}` : outcome;
       this.updating = false;
       this.logger.error(
         { helper: name, operation, tail },
@@ -702,7 +702,7 @@ export class UpdateManager {
         },
         logMessage: "Restart helper container started",
       });
-      this.emitProgress("spawned", "Restart helper started — Sowel will restart shortly");
+      this.emitProgress("spawned", "Restart helper started. Sowel will restart shortly");
       this.logger.info("Restart helper spawned — Sowel will restart");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

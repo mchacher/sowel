@@ -37,8 +37,8 @@ describe("alarmText", () => {
     await i18n.changeLanguage("fr");
     // Order dispatch failures embed a raw driver error and have no structured
     // form to compose from, so the engine's English is all there is.
-    expect(alarmText(t, { message: "Order dispatch failed: Volet salon open — ETIMEDOUT" })).toBe(
-      "Order dispatch failed: Volet salon open — ETIMEDOUT",
+    expect(alarmText(t, { message: "Order dispatch failed: Volet salon open (ETIMEDOUT)" })).toBe(
+      "Order dispatch failed: Volet salon open (ETIMEDOUT)",
     );
   });
 

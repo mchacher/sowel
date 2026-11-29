@@ -518,7 +518,7 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
               </td>
               {solar && (
                 <td className="py-2.5 text-right text-solar-ink">
-                  {u.avoided > 0.004 ? formatEur(u.avoided, locale) : "—"}
+                  {u.avoided > 0.004 ? formatEur(u.avoided, locale) : "–"}
                 </td>
               )}
               <td className="py-2.5 pl-8">

@@ -70,7 +70,7 @@ export function useSaFormat() {
   const hours = (windows: SharedAccessTimeWindow[]): string =>
     windows.length === 0
       ? t("sharedAccess.validity.allDay")
-      : windows.map((w) => `${shortDays(w)}${w.from}–${w.to}`).join(" · ");
+      : windows.map((w) => `${shortDays(w)}${w.from}–${w.to}`).join(", ");
 
   return { tz, dateTime, period, hours, dayName, daysSentence };
 }

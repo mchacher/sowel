@@ -320,7 +320,7 @@ function HeaderLine({ state }: { state: SharedAccessState }) {
             g.armed ? "bg-success/10 text-success" : "bg-error/10 text-error"
           }`}
         >
-          {g.name} · {g.armed ? t("sharedAccess.armed") : t("sharedAccess.disarmed")}
+          {g.name}, {g.armed ? t("sharedAccess.armed") : t("sharedAccess.disarmed")}
         </span>
       ))}
     </div>

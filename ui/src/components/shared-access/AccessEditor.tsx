@@ -170,8 +170,8 @@ export function AccessEditor({
           {t("sharedAccess.editor.created", { label: created.label })}
         </p>
         <p className="text-caption text-text-secondary mt-1">
-          {created.gates.map((g) => g.name).join(", ")} ·{" "}
-          {fmt.period(created.validFrom, created.validUntil)} · {fmt.hours(created.timeWindows)}
+          {created.gates.map((g) => g.name).join(", ")},{" "}
+          {fmt.period(created.validFrom, created.validUntil)}, {fmt.hours(created.timeWindows)}
         </p>
         <Invitation link={created.invitationUrl} code={created.code} />
         <div className="flex justify-end mt-5">
@@ -329,7 +329,7 @@ export function AccessEditor({
                 {free.map((g) => (
                   <option key={g.equipmentId} value={g.equipmentId} disabled={!g.hasCommand}>
                     {g.name}
-                    {g.hasCommand ? "" : ` — ${t("sharedAccess.editor.noCommand")}`}
+                    {g.hasCommand ? "" : `, ${t("sharedAccess.editor.noCommand")}`}
                   </option>
                 ))}
               </select>

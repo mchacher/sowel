@@ -158,7 +158,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
       <div className="text-caption text-text-secondary">{label}</div>
       <div className="font-semibold text-title text-text tabular-nums leading-tight">
         {value}
-        {value !== "—" && value !== "…" && (
+        {value !== "–" && value !== "…" && (
           <span className="text-text-tertiary font-normal text-caption ml-1">mm</span>
         )}
       </div>
@@ -239,7 +239,7 @@ export function RainDetailContent({ equipment }: { equipment: EquipmentWithDetai
     [history, live.today, live.todayAt, timeZone],
   );
 
-  const pending = history.status === "loading" ? "…" : "—";
+  const pending = history.status === "loading" ? "…" : "–";
   const partial = (measured: number, days: number) =>
     summary && measured > 0 && measured < days
       ? t("weather.rainPartial", { count: measured })
@@ -248,12 +248,12 @@ export function RainDetailContent({ equipment }: { equipment: EquipmentWithDetai
   const today = summary ? summary.today : live.today;
 
   let lastRainText: string;
-  let lastRainValue = "—";
+  let lastRainValue = "–";
   if (!summary) {
     lastRainText = pending;
   } else if (!summary.lastRain) {
     lastRainText = summary.empty
-      ? "—"
+      ? "–"
       : summary.since
         ? t("weather.rainNoneSince", {
             date: summary.since.toLocaleDateString(locale, { day: "numeric", month: "short" }),
@@ -262,7 +262,7 @@ export function RainDetailContent({ equipment }: { equipment: EquipmentWithDetai
   } else {
     const { date, daysAgo, mm } = summary.lastRain;
     lastRainText = dayLabel(date, daysAgo, locale, t);
-    if (daysAgo >= 2) lastRainText += ` · ${t("weather.rainDaysAgo", { count: daysAgo })}`;
+    if (daysAgo >= 2) lastRainText += `, ${t("weather.rainDaysAgo", { count: daysAgo })}`;
     lastRainValue = formatMm(mm, locale);
   }
 
@@ -297,7 +297,7 @@ export function RainDetailContent({ equipment }: { equipment: EquipmentWithDetai
         </div>
         <div className="font-semibold text-title text-text tabular-nums whitespace-nowrap">
           {lastRainValue}
-          {lastRainValue !== "—" && (
+          {lastRainValue !== "–" && (
             <span className="text-text-tertiary font-normal text-caption ml-1">mm</span>
           )}
         </div>

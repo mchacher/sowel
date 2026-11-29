@@ -279,7 +279,7 @@ function WeatherDeviceCard({
             {KEY_LABELS[primaryBinding.key]
               ? t(KEY_LABELS[primaryBinding.key])
               : primaryBinding.key}
-            {kind === "wind" && windAngle !== null && <> · {angleToCompass(windAngle)}</>}
+            {kind === "wind" && windAngle !== null && <>, {angleToCompass(windAngle)}</>}
           </div>
         </div>
       )}

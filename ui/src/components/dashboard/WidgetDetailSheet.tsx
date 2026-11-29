@@ -816,7 +816,7 @@ function ZoneShuttersDetail({
 
       <div className="text-center text-body font-medium text-text">
         {avgPosition === null
-          ? "\u2014"
+          ? "\u2013"
           : avgPosition === 100
             ? t("controls.opened")
             : avgPosition === 0
@@ -1023,7 +1023,7 @@ function ZoneHeatingDetail({
               {formatTemperature(avgTemp)}
             </span>
           ) : (
-            <span className="text-value text-text-tertiary">{"\u2014"}</span>
+            <span className="text-value text-text-tertiary">{"\u2013"}</span>
           )}
         </div>
       </div>
@@ -1139,7 +1139,7 @@ function ZoneSensorsDetail({ equipments }: { equipments: EquipmentWithDetails[] 
           </div>
         )}
         {aggregates.avgTemp === null && aggregates.avgHumidity === null && (
-          <span className="text-title text-text-tertiary">{"\u2014"}</span>
+          <span className="text-title text-text-tertiary">{"\u2013"}</span>
         )}
       </div>
     </div>
@@ -1494,7 +1494,7 @@ function ThermostatDetailContent({
               {formatTemperature(insideTemp)}
             </span>
           ) : (
-            <span className="text-value text-text-tertiary">{"\u2014"}</span>
+            <span className="text-value text-text-tertiary">{"\u2013"}</span>
           )}
         </div>
       </div>

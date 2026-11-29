@@ -326,8 +326,8 @@ export function EquipmentDetailPage() {
             </div>
             <p className="text-small text-text-secondary wrap-anywhere">
               {t(TYPE_LABELS[equipment.type])}
-              {room && ` · ${room.name}`}
-              {equipment.description && ` · ${equipment.description}`}
+              {room && `, ${room.name}`}
+              {equipment.description && `, ${equipment.description}`}
               {!equipment.enabled && (
                 <span className="text-warning-ink ml-2">{t("common.disabled")}</span>
               )}
@@ -342,7 +342,7 @@ export function EquipmentDetailPage() {
                 </span>
                 {actionBinding.lastUpdated && (
                   <span>
-                    · <RelativeTime iso={actionBinding.lastUpdated} />
+                    <RelativeTime iso={actionBinding.lastUpdated} />
                   </span>
                 )}
               </div>
@@ -764,12 +764,12 @@ export function EquipmentDetailPage() {
                           </span>
                           <span className="text-text-tertiary">({binding.category})</span>
                           <span className="text-text-tertiary">
-                            · {binding.deviceName} · {binding.key}
+                            {binding.deviceName}, {binding.key}
                           </span>
                           <span className="ml-auto tabular-nums text-text">
                             {binding.value !== null && binding.value !== undefined
                               ? String(binding.value)
-                              : "—"}
+                              : "–"}
                             {binding.unit && (
                               <span className="text-text-tertiary ml-0.5">{binding.unit}</span>
                             )}
@@ -811,7 +811,7 @@ export function EquipmentDetailPage() {
                               ? typeof cd.value === "number"
                                 ? formatNumber(cd.value, { maxDecimals: 1 })
                                 : String(cd.value)
-                              : "—"}
+                              : "–"}
                             {cd.unit && (
                               <span className="text-text-tertiary ml-0.5">{cd.unit}</span>
                             )}
@@ -851,7 +851,7 @@ export function EquipmentDetailPage() {
                           </span>
                           <span className="text-text-tertiary">({binding.type})</span>
                           <span className="text-text-tertiary">
-                            · {binding.deviceName} · {binding.key}
+                            {binding.deviceName}, {binding.key}
                           </span>
                           <button
                             onClick={() => removeOrderBinding(equipment.id, binding.id)}
@@ -1183,7 +1183,7 @@ function DevicesSection({
                     <span className="text-micro text-text-tertiary flex-shrink-0">
                       {dev.dataKeys.length > 0 &&
                         t("equipments.dataCount", { count: dev.dataKeys.length })}
-                      {dev.dataKeys.length > 0 && dev.orderKeys.length > 0 && " · "}
+                      {dev.dataKeys.length > 0 && dev.orderKeys.length > 0 && ", "}
                       {dev.orderKeys.length > 0 &&
                         t("equipments.orderCount", { count: dev.orderKeys.length })}
                     </span>

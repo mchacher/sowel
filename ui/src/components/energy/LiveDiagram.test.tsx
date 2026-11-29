@@ -324,7 +324,7 @@ describe("Live energy headline — sentence", () => {
     render(<LiveEnergyPage />, { wrapper: MemoryRouter });
     const age = within(screen.getByTestId("flow-headline")).getByText(/read 12\smin ago/);
     expect(age.className).toContain("text-warning-ink");
-    expect(age.textContent).toMatch(/^ · /);
+    expect(age.textContent).toMatch(/^, /);
     // The figure stays.
     expect(within(screen.getByTestId("flow-headline")).getByText("1.5")).toBeTruthy();
   });

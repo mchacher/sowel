@@ -173,7 +173,6 @@ const SAME_AS_EN = new Set<string>([
   "equipments.solar.cardinal.S",
   "equipments.pv.accuracyValue",
   "equipments.pv.accuracyValueNoPct",
-  "sharedAccess.journal.title",
   "sharedAccess.phones.platform.iphone",
   "sharedAccess.phones.platform.ipad",
   "sharedAccess.phones.platform.android",

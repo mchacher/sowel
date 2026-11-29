@@ -18,7 +18,7 @@ export function MediaPlayerPanel({ equipment, onExecuteOrder }: MediaPlayerPanel
   const pictureModeBinding = equipment.dataBindings.find((b) => b.alias === "picture_mode");
 
   const isOn = powerBinding?.value === true;
-  const currentSource = typeof sourceBinding?.value === "string" ? sourceBinding.value : "—";
+  const currentSource = typeof sourceBinding?.value === "string" ? sourceBinding.value : "–";
   const pictureMode =
     typeof pictureModeBinding?.value === "string" ? pictureModeBinding.value : null;
 

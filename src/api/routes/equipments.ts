@@ -451,7 +451,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
         if (resultingFlag && NON_SUBMETER_TYPES.has(resultingType)) {
           return reply.status(400).send({
             error: "SeparateSupplyNotApplicable",
-            message: `${current.name} is the house total or a production meter — the reconciliation reference cannot be outside itself`,
+            message: `${current.name} is the house total or a production meter: the reconciliation reference cannot be outside itself`,
           });
         }
       }
@@ -477,8 +477,8 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           return reply.status(400).send({
             error: "LocalProductionNotApplicable",
             message: resultingSeparate
-              ? `${current.name} is fed by a separate supply — its production never reaches the house`
-              : `${current.name} is the house total or a production meter — it cannot also carry local production`,
+              ? `${current.name} is fed by a separate supply: its production never reaches the house`
+              : `${current.name} is the house total or a production meter: it cannot also carry local production`,
           });
         }
         // Only a meter whose energy Sowel derives from power can be split by
@@ -489,7 +489,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           if (!details || !derivesEnergyFromPower(resultingType, details.dataBindings)) {
             return reply.status(400).send({
               error: "LocalProductionNotPowerOnly",
-              message: `${current.name} reports its own energy counter — local production applies to a meter that reports power only`,
+              message: `${current.name} reports its own energy counter: local production applies to a meter that reports power only`,
             });
           }
         }
@@ -507,7 +507,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
         if (resultingType !== "switch") {
           return reply.status(400).send({
             error: "FamilyNotApplicable",
-            message: `${current.name} is a ${resultingType} — only a switch can be given a family`,
+            message: `${current.name} is a ${resultingType}: only a switch can be given a family`,
           });
         }
       }

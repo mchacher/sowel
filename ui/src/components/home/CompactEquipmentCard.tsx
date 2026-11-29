@@ -338,7 +338,7 @@ export function CompactEquipmentCard({
             {/* The age inline says the number is gone on purpose (#839). */}
             {switchPowerStale && (
               <span className="flex items-baseline gap-1">
-                <span className="text-small font-medium text-text-tertiary tabular-nums">—</span>
+                <span className="text-small font-medium text-text-tertiary tabular-nums">–</span>
                 <span className="text-micro text-text-tertiary">
                   {formatRelative(switchPowerStale, t)}
                 </span>
@@ -607,7 +607,7 @@ function CompactEnergyValues({ equipment }: { equipment: EquipmentWithDetails })
     ),
     liveReading.verdict === "stale" && (
       <span key="stale" className="text-small font-medium text-text-tertiary tabular-nums">
-        —<span className="text-micro font-normal ml-1">{formatRelative(liveReading.since, t)}</span>
+        –<span className="text-micro font-normal ml-1">{formatRelative(liveReading.since, t)}</span>
       </span>
     ),
     dayWh !== null && (
@@ -820,7 +820,7 @@ function CompactAppliance({ equipment }: { equipment: EquipmentWithDetails }) {
         isRunning ? "bg-active-bg text-active-ink" : "bg-border-light text-text-tertiary"
       }`}
     >
-      {stateLabelKey ? t(stateLabelKey) : (state ?? "—")}
+      {stateLabelKey ? t(stateLabelKey) : (state ?? "–")}
     </span>,
     isRunning && remainingStr && (
       <span

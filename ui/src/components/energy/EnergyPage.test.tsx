@@ -78,7 +78,7 @@ describe("EnergyPage headline (spec 197)", () => {
         (_, el) =>
           el?.tagName === "P" &&
           norm(el.textContent) ===
-            "7,08 kWh en heures pleines · 1,97 kWh en heures creuses · 1 % autoconsommé",
+            "7,08 kWh en heures pleines – 1,97 kWh en heures creuses – 1 % autoconsommé",
       ),
     ).toBeTruthy();
   });
@@ -92,7 +92,7 @@ describe("EnergyPage headline (spec 197)", () => {
         (_, el) =>
           el?.tagName === "P" &&
           norm(el.textContent) ===
-            "1,47 € en heures pleines · 0,31 € en heures creuses · 1 % autoconsommé",
+            "1,47 € en heures pleines – 0,31 € en heures creuses – 1 % autoconsommé",
       ),
     ).toBeTruthy();
   });

@@ -82,7 +82,7 @@ export function EvChargerSessionsSection({
     [equipments],
   );
   const todo = sessions.filter((s) => s.attribution === "unattributed").length;
-  const eur = (v: number | null) => (v === null ? "—" : formatEur(v, locale));
+  const eur = (v: number | null) => (v === null ? "–" : formatEur(v, locale));
 
   return (
     <div className="card p-4 mb-6 flex flex-col gap-3">

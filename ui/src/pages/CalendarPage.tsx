@@ -240,17 +240,15 @@ function SlotRow({
         <div className="text-micro text-text-tertiary sm:truncate">
           {daysStr}
           {onModes.length > 0 && (
-            <span className="text-success">
-              {" "}
-              &middot; {t("calendar.modeOn")}
+            <span className="text-success ml-2">
+              {t("calendar.modeOn")}
               {t("common.colon")}
               {onModes.join(", ")}
             </span>
           )}
           {offModes.length > 0 && (
-            <span className="text-error">
-              {" "}
-              &middot; {t("calendar.modeOff")}
+            <span className="text-error ml-2">
+              {t("calendar.modeOff")}
               {t("common.colon")}
               {offModes.join(", ")}
             </span>

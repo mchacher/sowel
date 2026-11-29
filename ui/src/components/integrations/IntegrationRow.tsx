@@ -72,7 +72,6 @@ export function IntegrationRow({ integration, onOpen, onRefresh }: IntegrationRo
           <span>{t("integrations.deviceCount", { count: integration.deviceCount })}</span>
           {isConnected && integration.polling && (
             <>
-              <span aria-hidden="true">·</span>
               <PollCountdown polling={integration.polling} onExpired={onRefresh} />
             </>
           )}

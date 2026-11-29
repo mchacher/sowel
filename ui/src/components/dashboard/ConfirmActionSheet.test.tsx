@@ -85,7 +85,7 @@ describe("ConfirmActionSheet", () => {
     render(
       <ConfirmActionSheet
         title="Switch to “Livreur”?"
-        subtitle="Portail livreur · Prêt"
+        subtitle="Portail livreur, Prêt"
         slideLabel="Slide to confirm"
         confirmedLabel="Sent"
         onConfirm={onConfirm}
@@ -93,7 +93,7 @@ describe("ConfirmActionSheet", () => {
       />,
     );
 
-    expect(screen.getByText("Portail livreur · Prêt")).toBeTruthy();
+    expect(screen.getByText("Portail livreur, Prêt")).toBeTruthy();
 
     const knob = screen.getByRole("button", { name: "Slide to confirm" });
     fireEvent.pointerDown(knob, { pointerId: 1, clientX: 0 });
@@ -158,7 +158,7 @@ describe("ConfirmActionSheet", () => {
 
     // No binding reads as `unknown`: Sowel cannot see the gate, so it does not
     // claim it is moving (spec 196), and the tap only « operates » it.
-    expect(screen.getByText("Entrée · Unknown state")).toBeTruthy();
+    expect(screen.getByText("Entrée, Unknown state")).toBeTruthy();
     expect(screen.getByText("Operate Portail?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Slide to operate" })).toBeTruthy();
   });
@@ -201,7 +201,7 @@ describe("ConfirmActionSheet", () => {
       />,
     );
     expect(screen.getByText("Operate Portail?")).toBeTruthy();
-    expect(screen.getByText("PEDESTRIAN · Closed")).toBeTruthy();
+    expect(screen.getByText("PEDESTRIAN, Closed")).toBeTruthy();
   });
 });
 

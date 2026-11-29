@@ -39,7 +39,7 @@ export function AppliancePanel({ equipment }: AppliancePanelProps) {
     wash: "Lavage",
     rinse: "Rinçage",
     spin: "Essorage",
-    none: "—",
+    none: "–",
   };
 
   return (

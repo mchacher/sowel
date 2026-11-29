@@ -103,12 +103,12 @@ describe("AlarmsSheet wording (#720)", () => {
         alarmId: "order-fail:zigbee2mqtt",
         level: "error",
         source: "zigbee2mqtt",
-        message: "Order dispatch failed: Volet salon open — ETIMEDOUT",
+        message: "Order dispatch failed: Volet salon open (ETIMEDOUT)",
       },
     ]);
     render(<AlarmsSheet open onClose={() => {}} />);
 
-    expect(screen.getByText("Order dispatch failed: Volet salon open — ETIMEDOUT")).toBeTruthy();
+    expect(screen.getByText("Order dispatch failed: Volet salon open (ETIMEDOUT)")).toBeTruthy();
   });
 });
 

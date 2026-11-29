@@ -165,7 +165,7 @@ export function ArbiterSettings() {
                     <span className="truncate">{eq.name}</span>
                     <span className="text-micro text-text-tertiary">
                       {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
-                      {" · "}
+                      {" – "}
                       <span className="tabular-nums">
                         {formatPower(eq.energyProfile?.nominalPowerW)}
                       </span>

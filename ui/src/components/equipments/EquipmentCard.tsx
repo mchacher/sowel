@@ -76,12 +76,12 @@ export function EquipmentCard({ equipment, onExecuteOrder }: EquipmentCardProps)
         <div className="text-body font-medium text-text truncate">{equipment.name}</div>
         <div className="text-caption text-text-tertiary">
           {t(TYPE_LABELS[equipment.type])}
-          {equipment.dataBindings.length === 0 && ` · ${t("equipments.noBindings")}`}
-          {!equipment.enabled && ` · ${t("common.disabled")}`}
+          {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
+          {!equipment.enabled && `, ${t("common.disabled")}`}
           {equipment.type === "display" &&
             equipment.enabled &&
             displayBrightnessSummary(equipment, t) &&
-            ` · ${displayBrightnessSummary(equipment, t)}`}
+            `, ${displayBrightnessSummary(equipment, t)}`}
         </div>
       </Link>
 

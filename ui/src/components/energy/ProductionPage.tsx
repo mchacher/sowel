@@ -115,7 +115,7 @@ export function ProductionPage() {
                       t("energy.headline.injected", {
                         value: formatWh(history.totals.total_injection, locale),
                       }),
-                    ].join("\u00a0· ")
+                    ].join("\u00a0– ")
                   : undefined
               }
               stale={loading}

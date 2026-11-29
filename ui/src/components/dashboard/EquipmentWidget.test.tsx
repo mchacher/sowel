@@ -579,7 +579,7 @@ describe("EquipmentWidget — stale power readings (#839)", () => {
     render(<EquipmentWidget widget={makeWidget()} equipment={eq} onExecuteOrder={vi.fn()} />);
 
     expect(screen.queryByText("0")).toBeNull();
-    expect(screen.getByText("\u2014")).toBeTruthy();
+    expect(screen.getByText("\u2013")).toBeTruthy();
     expect(screen.getByText(/15 min/)).toBeTruthy();
     // The tile keeps saying the heater is on: only the measurement is unknown.
     expect(screen.getByText("On")).toBeTruthy();
@@ -770,7 +770,7 @@ describe("EquipmentWidget — pool cover tile (#1152)", () => {
     );
     expect(screen.getByText("40")).toBeTruthy();
     expect(screen.getByText("%")).toBeTruthy();
-    expect(screen.queryByText("—")).toBeNull();
+    expect(screen.queryByText("–")).toBeNull();
   });
 
   it("offers open, stop and close when a move order is bound", async () => {
@@ -798,7 +798,7 @@ describe("EquipmentWidget — pool cover tile (#1152)", () => {
         onExecuteOrder={vi.fn()}
       />,
     );
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

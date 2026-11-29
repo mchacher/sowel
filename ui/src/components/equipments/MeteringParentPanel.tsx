@@ -103,7 +103,7 @@ export function MeteringParentPanel({
   // Spec 195 — the folded row says the third declaration too.
   const summary =
     localProduction && !separate
-      ? `${base} · ${t("equipments.metering.localProduction.summary")}`
+      ? `${base}, ${t("equipments.metering.localProduction.summary")}`
       : base;
 
   return (

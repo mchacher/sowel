@@ -54,7 +54,7 @@ export interface RainLive {
 
 /** One decimal in the viewer's locale, `—` when unknown. */
 export function formatMm(value: number | null, locale: string): string {
-  if (value === null) return "—";
+  if (value === null) return "–";
   return value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 

@@ -6,6 +6,7 @@ import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import designClasses from "./eslint/design-classes.js";
 import chartColors from "./eslint/chart-colors.js";
+import displayText from "./eslint/display-text.js";
 
 export default defineConfig([
   globalIgnores(["dist", "dev-dist"]),
@@ -118,6 +119,16 @@ export default defineConfig([
       "sowel/type-scale": "error",
       "sowel/sentence-case": "error",
       "sowel/radius-scale": "error",
+    },
+  },
+  {
+    // #1343: no middle dot and no em dash in displayed text, comments aside.
+    // eslint/display-text.js.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    plugins: { "sowel-text": displayText },
+    rules: {
+      "sowel-text/no-dot-dash": "error",
     },
   },
   {

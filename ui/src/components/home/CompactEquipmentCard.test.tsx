@@ -103,7 +103,7 @@ describe("CompactEquipmentCard — stale power readings (#839)", () => {
     );
 
     expect(screen.queryByText("0 W")).toBeNull();
-    expect(screen.getByText("\u2014")).toBeTruthy();
+    expect(screen.getByText("\u2013")).toBeTruthy();
     expect(screen.getByText(/15 min/)).toBeTruthy();
   });
 
@@ -115,7 +115,7 @@ describe("CompactEquipmentCard — stale power readings (#839)", () => {
     );
 
     expect(screen.queryByText(/1[.,]2\s?kW/)).toBeNull();
-    expect(screen.getByText("\u2014")).toBeTruthy();
+    expect(screen.getByText("\u2013")).toBeTruthy();
   });
 
   it("withholds an aged meter reading while keeping the day total", () => {

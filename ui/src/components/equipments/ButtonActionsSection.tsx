@@ -168,12 +168,12 @@ export function ButtonActionsSection({
         const zoneName = eq ? zones.find((z) => z.id === eq.zoneId)?.label : undefined;
         const eqName = eq
           ? zoneName
-            ? `${zoneName} — ${eq.name}`
+            ? `${zoneName}, ${eq.name}`
             : eq.name
           : String(binding.config.equipmentId);
         const val = binding.config.value;
         const valueStr = val != null && val !== "" ? ` = ${val}` : "";
-        return `${t("buttonActions.effectType.equipment_order")} → ${eqName} · ${String(binding.config.orderAlias)}${valueStr}`;
+        return `${t("buttonActions.effectType.equipment_order")} → ${eqName}, ${String(binding.config.orderAlias)}${valueStr}`;
       }
       case "recipe_toggle": {
         const inst = instances.find((i) => i.id === binding.config.instanceId);
@@ -186,7 +186,7 @@ export function ButtonActionsSection({
         const val = binding.config.value;
         const shown = orderKey === "allHeatersMode" ? t(`controls.heater.${String(val)}`) : val;
         const valueStr = val != null && val !== "" ? ` = ${shown}` : "";
-        return `${t("buttonActions.effectType.zone_order")} → ${zone?.label ?? "?"} · ${t(`buttonActions.zoneOrder.${orderKey}`)}${valueStr}`;
+        return `${t("buttonActions.effectType.zone_order")} → ${zone?.label ?? "?"}, ${t(`buttonActions.zoneOrder.${orderKey}`)}${valueStr}`;
       }
       default:
         return binding.effectType;

@@ -104,7 +104,7 @@ describe("seriesFullLabel", () => {
       zoneName: "",
       deleted: true,
     };
-    expect(seriesFullLabel(orphan, t)).toBe("analyse.series.deleted · category.humidity");
+    expect(seriesFullLabel(orphan, t)).toBe("analyse.series.deleted, category.humidity");
   });
 });
 

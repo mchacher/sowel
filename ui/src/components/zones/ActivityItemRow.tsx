@@ -60,13 +60,13 @@ export function ActivityItemRow({ item }: Props) {
         <Message item={item} recipeLabel={recipeLabel} />
         {item.source && (
           <span className="text-text-tertiary">
-            {" · "}
+            {", "}
             {formatSource(item.source, t, recipeLabel)}
           </span>
         )}
         {alarmZone && (
           <span className="text-text-tertiary" title={alarmZone.path}>
-            {" · "}
+            {", "}
             {alarmZone.label}
           </span>
         )}

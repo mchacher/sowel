@@ -236,12 +236,12 @@ export function DeviceList({
                 </td>
                 <td className="py-2.5 px-3 hidden lg:table-cell">
                   <span className="text-caption text-text-secondary truncate block max-w-[160px]">
-                    {device.manufacturer ?? "—"}
+                    {device.manufacturer ?? "–"}
                   </span>
                 </td>
                 <td className="py-2.5 px-3 hidden md:table-cell">
                   <span className="text-caption text-text-secondary truncate block max-w-[180px]">
-                    {device.model ?? "—"}
+                    {device.model ?? "–"}
                   </span>
                 </td>
                 <td className="py-2.5 px-3 hidden md:table-cell">
@@ -325,11 +325,11 @@ function SortHeader({
 
 function BatteryCell({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
-    return <span className="text-micro text-text-tertiary">—</span>;
+    return <span className="text-micro text-text-tertiary">–</span>;
   }
 
   const level = typeof value === "number" ? value : Number(value);
-  if (isNaN(level)) return <span className="text-micro text-text-tertiary">—</span>;
+  if (isNaN(level)) return <span className="text-micro text-text-tertiary">–</span>;
 
   const Icon = level <= 15 ? BatteryLow : level <= 30 ? BatteryWarning : Battery;
   const color =
@@ -345,11 +345,11 @@ function BatteryCell({ value }: { value: unknown }) {
 
 function LqiCell({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
-    return <span className="text-micro text-text-tertiary">—</span>;
+    return <span className="text-micro text-text-tertiary">–</span>;
   }
 
   const lqi = typeof value === "number" ? value : Number(value);
-  if (isNaN(lqi)) return <span className="text-micro text-text-tertiary">—</span>;
+  if (isNaN(lqi)) return <span className="text-micro text-text-tertiary">–</span>;
 
   // Zigbee LQI range: 0–255. <75 = poor, <150 = fair, ≥150 = good
   const color = lqi < 75 ? "text-error" : lqi < 150 ? "text-warning-ink" : "text-text-secondary";
@@ -369,7 +369,7 @@ function EquipmentCell({
 }) {
   const { t } = useTranslation();
   if (!equipments || equipments.length === 0) {
-    return <span className="text-micro text-text-tertiary">—</span>;
+    return <span className="text-micro text-text-tertiary">–</span>;
   }
 
   return (

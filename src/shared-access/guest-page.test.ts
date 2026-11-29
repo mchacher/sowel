@@ -200,7 +200,7 @@ describe("guest page — the outcome of its own press (spec 188 O8)", () => {
     await page.at(100 + 18_000);
     expect(page.pill()).toBe("Sans confirmation");
     expect(page.msg()).toBe("Regardez le portail avant de réessayer : il a peut-être bougé.");
-    expect(page.journal()[0]).toContain("Ouverture demandée · sans confirmation");
+    expect(page.journal()[0]).toContain("Ouverture demandée, sans confirmation");
   });
 
   it("a late state turns unconfirmed into confirmed", async () => {
@@ -279,7 +279,7 @@ describe("guest page — the outcome of its own press (spec 188 O8)", () => {
     await page.at(100 + 64_500);
     expect(page.pill()).toBe("Sans confirmation");
     expect(page.verb()).toBe("OUVRIR");
-    expect(page.journal()[0]).toContain("Fermeture demandée · sans confirmation");
+    expect(page.journal()[0]).toContain("Fermeture demandée, sans confirmation");
     page.press();
     await page.at(100 + 65_000);
     expect(page.opens()).toBe(2);
@@ -328,5 +328,12 @@ describe("guest page — the outcome of its own press (spec 188 O8)", () => {
     expect(page.msg()).toBe(
       "Pas de réponse du portail : regardez-le avant de réessayer, il a peut-être bougé.",
     );
+  });
+});
+
+describe("guest page text (#1343)", () => {
+  it("shows no middle dot and no em dash", () => {
+    const shown = GUEST_JS.split("\n").filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
+    expect(shown.filter((line) => /[·—]/.test(line))).toEqual([]);
   });
 });

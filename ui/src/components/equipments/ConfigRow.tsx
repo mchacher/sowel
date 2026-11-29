@@ -43,7 +43,7 @@ export function ConfigRow({
           <span
             className={`min-w-0 truncate text-micro ${summaryTone === "alert" ? "text-error" : "text-text-tertiary"}`}
           >
-            · {summary}
+            {summary}
           </span>
         )}
       </button>

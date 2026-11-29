@@ -48,7 +48,7 @@ function fmtW(v: number | null): string {
  * Tolerates cell beside it explains why.
  */
 function fmtNeed(v: number | null): string {
-  return v === null ? "—" : fmtW(Math.max(0, v));
+  return v === null ? "–" : fmtW(Math.max(0, v));
 }
 
 /** `pendingReason` codes that are NOT about surplus, mapped to their word. */
@@ -157,7 +157,7 @@ function GapCell({
     case "unmanaged":
       return word("unmanaged");
     case "suspended":
-      return <span>—</span>;
+      return <span>–</span>;
     case "pending":
       if ((row.shortfallW ?? 0) > 0) {
         if (deficit) return word("deficit");

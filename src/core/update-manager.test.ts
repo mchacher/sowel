@@ -249,7 +249,7 @@ describe("buildHelperScript (spec 104)", () => {
     const recreateIdx = script.indexOf("docker compose up -d --force-recreate sowel");
     const verifyIdx = script.indexOf("TARGET_ID=");
     const failedIdx = script.indexOf("FAILED");
-    const doneIdx = script.indexOf("done — Sowel updated to v1.7.0");
+    const doneIdx = script.indexOf("done: Sowel updated to v1.7.0");
 
     expect(pullIdx).toBeGreaterThanOrEqual(0);
     expect(pullIdx).toBeLessThan(tagIdx);

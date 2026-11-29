@@ -303,7 +303,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                 </>
               ) : (
                 <>
-                  <div className="text-small font-medium text-text-tertiary">—</div>
+                  <div className="text-small font-medium text-text-tertiary">–</div>
                   <div className="text-micro text-text-tertiary">{t("integrations.realtime")}</div>
                 </>
               )}

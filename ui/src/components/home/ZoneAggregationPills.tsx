@@ -127,7 +127,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
 
   if (data.motionSensors > 0) {
     const label = data.motion ? t("aggregation.motion") : t("aggregation.calm");
-    const suffix = duration ? ` · ${duration}` : "";
+    const suffix = duration ? `, ${duration}` : "";
     counterPills.push({
       key: "motion",
       icon: <PersonStanding size={14} strokeWidth={1.5} />,
@@ -147,7 +147,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     counterPills.push({
       key: "lights",
       icon: <Lightbulb size={14} strokeWidth={1.5} />,
-      label: data.lightsTotal > 0 ? `${data.lightsOn}/${data.lightsTotal}` : "—",
+      label: data.lightsTotal > 0 ? `${data.lightsOn}/${data.lightsTotal}` : "–",
       variant: isOn ? "active" : "default",
       iconTint: "text-text-tertiary",
       valueTint: "text-text-tertiary",
@@ -159,7 +159,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     counterPills.push({
       key: "shutters",
       icon: <ShutterIcon size={14} strokeWidth={1.5} position={null} />,
-      label: "—",
+      label: "–",
       variant: "default",
       iconTint: "text-text-tertiary",
       valueTint: "text-text-tertiary",
@@ -174,7 +174,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     const shownPos = pos !== null ? Math.round(pos) : null;
     const positionSuffix =
       shownPos !== null
-        ? ` · ${shownPos === 0 ? t("controls.closed") : shownPos === 100 ? t("controls.opened") : formatPercent(shownPos)}`
+        ? `, ${shownPos === 0 ? t("controls.closed") : shownPos === 100 ? t("controls.opened") : formatPercent(shownPos)}`
         : "";
     counterPills.push({
       key: "shutters",
@@ -210,7 +210,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     const someOpen = data.waterValvesOpen > 0;
     const flowSuffix =
       someOpen && data.waterFlowTotal !== null && data.waterFlowTotal > 0
-        ? ` · ${data.waterFlowTotal} m³/h`
+        ? ` – ${data.waterFlowTotal} m³/h`
         : "";
     counterPills.push({
       key: "water-valves",
@@ -391,7 +391,7 @@ function StripPill({
   const offline = item.unavailable
     ? t("zones.aggregate.offline", { names: item.unavailable.join(", ") })
     : undefined;
-  const title = [item.name, offline].filter(Boolean).join(" · ") || undefined;
+  const title = [item.name, offline].filter(Boolean).join(", ") || undefined;
   const iconClass = v.icon || item.iconTint || "text-text-tertiary";
   const valueClass = v.value || item.valueTint || "text-text";
   const hasMobileOverride = item.mobileLabel !== undefined;

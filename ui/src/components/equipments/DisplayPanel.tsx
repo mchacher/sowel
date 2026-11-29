@@ -55,7 +55,7 @@ function iconFor(category: DataCategory) {
 }
 
 function formatValue(category: DataCategory, value: unknown): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "–";
   switch (category) {
     case "uptime":
       return typeof value === "number" ? formatDuration(value) : String(value);

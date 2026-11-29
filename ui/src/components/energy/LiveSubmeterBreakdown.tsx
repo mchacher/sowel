@@ -343,7 +343,7 @@ function LegendRow({
         {isOffline && (
           <span className="text-micro text-text-tertiary">
             {t("energy.live.breakdown.offline")}
-            {row.offlineSince && ` · ${formatRelative(row.offlineSince, t)}`}
+            {row.offlineSince && `, ${formatRelative(row.offlineSince, t)}`}
           </span>
         )}
         {/* Not "0 W": the row says the reading is old rather than presenting a
@@ -351,7 +351,7 @@ function LegendRow({
         {!isOffline && isStale && (
           <span className="text-micro text-text-tertiary">
             {t("energy.live.breakdown.stale")}
-            {row.staleSince && ` · ${formatRelative(row.staleSince, t)}`}
+            {row.staleSince && `, ${formatRelative(row.staleSince, t)}`}
           </span>
         )}
       </div>

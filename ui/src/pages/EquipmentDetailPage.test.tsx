@@ -202,7 +202,7 @@ describe("EquipmentDetailPage navigation and order", () => {
     renderAt({ pathname: "/equipments/eq-1" });
     const back = await screen.findByRole("link", { name: "Back to Salon" });
     expect(back.getAttribute("href")).toBe("/home/z-1");
-    expect(screen.getByText(/Sensor · Salon/)).toBeTruthy();
+    expect(screen.getByText(/Sensor, Salon/)).toBeTruthy();
   });
 
   it("goes back in history to the origin a link gave, under its name", async () => {

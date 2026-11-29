@@ -1514,7 +1514,7 @@ export class EquipmentManager {
         alarmId: `order-fail:${integrationId}`,
         level: "error",
         source: integrationId,
-        message: `Order dispatch failed: ${ctx.equipmentName} ${ctx.alias} — ${ctx.lastError}`,
+        message: `Order dispatch failed: ${ctx.equipmentName} ${ctx.alias} (${ctx.lastError})`,
       });
     }
   }

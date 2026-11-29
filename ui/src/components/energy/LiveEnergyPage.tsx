@@ -426,7 +426,7 @@ function buildHeadline(h: LiveHeadline, t: Translate): FlowHeadline {
           {sentence}
           {h.stale && (
             <span className="text-warning-ink">
-              {sentence !== null ? " · " : ""}
+              {sentence !== null ? ", " : ""}
               {when === ""
                 ? t("energy.live.headline.staleUnknown")
                 : h.stale.mode === "frozen"

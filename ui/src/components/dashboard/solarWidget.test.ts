@@ -84,7 +84,7 @@ describe("solarWidgetState", () => {
       NOW,
     );
 
-    expect(state.lines).toEqual(["—"]);
+    expect(state.lines).toEqual(["–"]);
     expect(state.lines.join(" ")).not.toMatch(/A|V/);
     expect(state.outdatedSince).toBe(ago(940));
     expect(state.producing).toBe(false);
@@ -143,7 +143,7 @@ describe("solarWidgetState", () => {
   it("still blanks a panel that fell silent mid-production", () => {
     const state = solarWidgetState(panel([binding("power", 1240, ago(1800))]), t, NOW);
 
-    expect(state.lines).toEqual(["—"]);
+    expect(state.lines).toEqual(["–"]);
     expect(state.outdatedSince).toBe(ago(1800));
   });
 });

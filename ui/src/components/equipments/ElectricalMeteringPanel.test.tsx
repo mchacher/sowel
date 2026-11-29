@@ -66,7 +66,7 @@ describe("ElectricalMeteringPanel — stale readings (#839)", () => {
     expect(screen.queryByText("1.2")).toBeNull();
     expect(screen.queryByText("231")).toBeNull();
     expect(screen.queryByText("5.4")).toBeNull();
-    expect(screen.getAllByText("—").length).toBe(3);
+    expect(screen.getAllByText("–").length).toBe(3);
     expect(screen.getAllByText(/reading outdated/).length).toBe(3);
   });
 

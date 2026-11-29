@@ -68,7 +68,7 @@ export function EvHomeChargingSection({
     };
   }, [equipment.id, equipment.plugInHybrid, month, rev]);
 
-  const eur = (v: number | null) => (v === null ? "—" : formatEur(v, locale));
+  const eur = (v: number | null) => (v === null ? "–" : formatEur(v, locale));
   // A session shown in its own card above is not repeated in the list (spec 192).
   const listed = sessions.filter((s) => !current.some((c) => c.id === s.id));
   const visible = showAll ? listed : listed.slice(0, VISIBLE_SESSIONS);

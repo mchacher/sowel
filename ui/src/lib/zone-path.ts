@@ -109,7 +109,7 @@ function segmentsToSeparate(chains: string[][]): number {
 }
 
 /** Separator between an equipment name and its zone qualifier. */
-export const EQUIPMENT_ZONE_SEPARATOR = " — ";
+export const EQUIPMENT_ZONE_SEPARATOR = ", ";
 
 /**
  * The zone qualifier each equipment needs to be told from its homonyms in the
