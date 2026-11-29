@@ -41,3 +41,12 @@ describe("order outcome alarm messages", () => {
     expect(wordOrderOutcomeAlarm("alarms.battery.low", {}, "fr")).toBeNull();
   });
 });
+
+describe("Order-outcome wording (#1343)", () => {
+  it("carries no middle dot and no em dash, like the UI's locales", () => {
+    const offenders = Object.values(ORDER_OUTCOME_ALARM_MESSAGES)
+      .flatMap((messages) => Object.values(messages))
+      .filter((m) => /[·—]/.test(m));
+    expect(offenders).toEqual([]);
+  });
+});

@@ -35,6 +35,7 @@ import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { formatRelative } from "../../lib/format-relative";
 import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
 import {
+  EMPTY,
   formatEnergy,
   formatNumber,
   formatPercent,
@@ -145,7 +146,7 @@ export function MobileWidgetCard({
       {/* State summary */}
       {stateLines.length > 0 && (
         <span className="text-micro text-text-secondary truncate max-w-full">
-          {stateLines.join(" – ")}
+          {joinStateLines(stateLines)}
         </span>
       )}
 
@@ -171,6 +172,16 @@ export function MobileWidgetCard({
   ) : (
     <div className={className}>{body}</div>
   );
+}
+
+/**
+ * The state lines, one after the other. The empty marker and the separator are
+ * the same en dash (#1343), so a missing value is dropped once something else
+ * is said: « 12,3 kWh – – 5 min » would read as a typo.
+ */
+function joinStateLines(lines: string[]): string {
+  const said = lines.length > 1 ? lines.filter((l) => l !== EMPTY) : lines;
+  return said.join(" – ");
 }
 
 function useMobileState(
@@ -628,7 +639,7 @@ function useMobileState(
           </span>
           {detail.length > 0 && (
             <span className="text-micro text-text-secondary truncate max-w-full">
-              {detail.join(" – ")}
+              {detail.join(", ")}
             </span>
           )}
         </>
@@ -739,7 +750,7 @@ function useMobileState(
     } else if (demandReading.verdict === "stale") {
       // The cumulative figure above is still valid; only the instantaneous
       // power is unknown, and it says so rather than going missing (#839).
-      lines.push(`– ${formatRelative(demandReading.since, t)}`);
+      lines.push(t("reading.ago", { age: formatRelative(demandReading.since, t) }));
     }
     return { icon: <EnergyMeterIcon />, stateLines: lines };
   }

@@ -1553,7 +1553,7 @@ function ElectricVehicleEquipmentWidget({
             s.chargingState ? t(evChargingStateKey(s.chargingState)) : null,
           ]
             .filter(Boolean)
-            .join(" – ")}
+            .join(", ")}
         </span>
         {s.reportStale && s.reportedAt && (
           <span className="text-micro text-text-tertiary">

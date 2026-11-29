@@ -26,7 +26,7 @@ function user(role: User["role"]): User {
 }
 
 const HELPER_FAILURE =
-  'Helper "sowel-updater" exited with code 1 without restarting Sowel — dial tcp 140.82.121.34:443: i/o timeout';
+  'Helper "sowel-updater" exited with code 1 without restarting Sowel: dial tcp 140.82.121.34:443: i/o timeout';
 
 /**
  * A self-update whose helper container dies (registry unreachable, compose

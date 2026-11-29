@@ -1,4 +1,4 @@
-// #1343 — no middle dot (U+00B7) and no em dash (U+2014) in what the interface
+// #1343: no middle dot (U+00B7) and no em dash (U+2014) in what the interface
 // shows. A separator reads as a comma, a colon, a line break or two elements;
 // an em dash in a sentence becomes a colon, a comma or a full stop. The en dash
 // with spaces (U+2013) stays allowed: it separates decimal numbers, where a
@@ -8,7 +8,7 @@
 // not nodes, so they stay free. The locale files have their own test
 // (src/i18n/display-text.test.ts).
 
-const FORBIDDEN = /[·—]/;
+const FORBIDDEN = /[\u00b7\u2014]/;
 
 const noDotDash = {
   meta: {

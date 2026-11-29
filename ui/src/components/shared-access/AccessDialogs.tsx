@@ -214,7 +214,7 @@ export function JournalDialog({
                   )}
                   {e.reason && (
                     <span className="text-text-secondary">
-                      {t("common.colon")}
+                      ,{" "}
                       {t(`sharedAccess.journal.reason.${e.reason}`, {
                         defaultValue: t(`sharedAccess.refusal.${e.reason}`, {
                           defaultValue: e.reason,

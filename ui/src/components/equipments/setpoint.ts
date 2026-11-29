@@ -79,7 +79,10 @@ export function setpointStateLine(
 ): string {
   const temp =
     temperature === null ? "\u2013" : formatTemperature(temperature, { style: "compact" });
-  if (off) return `${temp} – ${offLabel.toLocaleLowerCase(currentLocale())}`;
+  if (off) {
+    const offText = offLabel.toLocaleLowerCase(currentLocale());
+    return temperature === null ? offText : `${temp} – ${offText}`;
+  }
   if (setpoint === null) return temp;
   return `${temp} → ${formatTemperature(setpoint, { style: "compact" })}`;
 }

@@ -209,6 +209,8 @@ describe("MobileWidgetCard — stale power readings (#839)", () => {
     expect(screen.queryByText(/800 W/)).toBeNull();
     expect(screen.getByText(/1\.5 kWh/)).toBeTruthy();
     expect(screen.getByText(/1 h/)).toBeTruthy();
+    // #1343: the age replaces the power; the line never doubles the en dash.
+    expect(document.body.textContent).not.toMatch(/\u2013\s*\u2013/);
   });
 
   it("keeps a reading its source's cadence still vouches for", () => {
@@ -376,7 +378,7 @@ describe("MobileWidgetCard — vehicle report age (spec 196)", () => {
     const { container } = render(
       <MobileWidgetCard widget={{ ...widget, equipmentId: "ev-2" }} equipment={car} />,
     );
-    expect(screen.getByText(/114 km – (Débranché|Unplugged) – 2 h/)).toBeTruthy();
+    expect(screen.getByText(/114 km, (Débranché|Unplugged), 2 h/)).toBeTruthy();
     expect(container.querySelector(".absolute")).toBeNull();
   });
 });

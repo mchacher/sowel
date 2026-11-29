@@ -128,6 +128,9 @@ describe("setpointStateLine (mobile card)", () => {
   it("says the thermostat is off rather than a setpoint it does not follow", () => {
     expect(setpointStateLine(21, 20, true, "Off")).toBe("21.0° – off");
   });
+  it("says off alone when the temperature is not reported yet, never a doubled dash (#1343)", () => {
+    expect(setpointStateLine(null, 20, true, "Off")).toBe("off");
+  });
   it("shows the temperature alone without a setpoint", () => {
     expect(setpointStateLine(21, null, false, "Off")).toBe("21.0°");
   });

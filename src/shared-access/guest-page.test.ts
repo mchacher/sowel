@@ -330,3 +330,10 @@ describe("guest page — the outcome of its own press (spec 188 O8)", () => {
     );
   });
 });
+
+describe("guest page text (#1343)", () => {
+  it("shows no middle dot and no em dash", () => {
+    const shown = GUEST_JS.split("\n").filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
+    expect(shown.filter((line) => /[·—]/.test(line))).toEqual([]);
+  });
+});

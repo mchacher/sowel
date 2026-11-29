@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: "Sowel",
         short_name: "Sowel",
-        description: "Home automation — So well",
+        description: "Home automation, so well",
         theme_color: "#1A4F6E",
         // Light page colour (--n-50); a manifest has one value for both themes.
         background_color: "#ECF2F7",

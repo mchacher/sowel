@@ -108,12 +108,12 @@ export function buildHelperScript(opts: {
     `RUNNING_CONTAINER=$(docker compose ps -q ${serviceName})`,
     `RUNNING_ID=$(docker inspect "$RUNNING_CONTAINER" --format '{{.Image}}')`,
     `if [ "$TARGET_ID" != "$RUNNING_ID" ]; then`,
-    `  echo "[sowel-updater] FAILED — running image $RUNNING_ID does not match target $TARGET_ID"`,
+    `  echo "[sowel-updater] FAILED: running image $RUNNING_ID does not match target $TARGET_ID"`,
     "  exit 1",
     "fi",
     `echo "[sowel-updater] pruning old Sowel images..."`,
     pruneCmd,
-    `echo "[sowel-updater] done — Sowel updated to v${targetVersion}"`,
+    `echo "[sowel-updater] done: Sowel updated to v${targetVersion}"`,
   ].join("\n");
 }
 

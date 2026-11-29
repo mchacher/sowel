@@ -122,7 +122,7 @@ export default defineConfig([
     },
   },
   {
-    // #1343 — no middle dot and no em dash in displayed text, comments aside.
+    // #1343: no middle dot and no em dash in displayed text, comments aside.
     // eslint/display-text.js.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
