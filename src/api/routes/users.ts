@@ -51,6 +51,12 @@ interface UsersDeps {
 export function registerUserRoutes(app: FastifyInstance, deps: UsersDeps): void {
   const { userManager, authService, mfaService, auditLogger } = deps;
 
+  // "Last admin" always means the last *enabled* admin (issue #1308): a
+  // disabled admin cannot log in, so it does not keep the instance manageable.
+  const isEnabledAdmin = (u: { role: UserRole; enabled: boolean }): boolean =>
+    u.role === "admin" && u.enabled;
+  const countEnabledAdmins = (): number => userManager.getAll().filter(isEnabledAdmin).length;
+
   // All user management routes require admin role
   app.addHook("onRequest", async (request, reply) => {
     if (pathIsUnder(request, "/api/v1/users")) {
@@ -118,19 +124,32 @@ export function registerUserRoutes(app: FastifyInstance, deps: UsersDeps): void 
       const existing = userManager.getById(request.params.id)!;
       const { displayName, role, enabled } = request.body;
 
-      // Prevent removing last admin
-      if (existing.role === "admin" && role === "standard") {
-        const allUsers = userManager.getAll();
-        const adminCount = allUsers.filter((u) => u.role === "admin" && u.enabled).length;
-        if (adminCount <= 1) {
-          return reply.code(400).send({ error: "Cannot remove the last admin" });
-        }
+      const nextRole = role ?? existing.role;
+      const nextEnabled = enabled ?? existing.enabled;
+
+      // Issue #1308 — since #1305 a disable ends every session at once, so an
+      // admin disabling their own account locks themselves out on the spot.
+      if (enabled === false && request.auth?.userId === request.params.id) {
+        return reply.code(400).send({ error: "Cannot disable your own account" });
+      }
+
+      // Prevent removing the last enabled admin, by a role change, a disable,
+      // or both in one request (issue #1308).
+      if (
+        isEnabledAdmin(existing) &&
+        !(nextRole === "admin" && nextEnabled) &&
+        countEnabledAdmins() <= 1
+      ) {
+        return reply.code(400).send({
+          error:
+            nextRole !== "admin" ? "Cannot remove the last admin" : "Cannot disable the last admin",
+        });
       }
 
       const updated = userManager.updateUser(request.params.id, {
         displayName: displayName ?? existing.displayName,
-        role: role ?? existing.role,
-        enabled: enabled ?? existing.enabled,
+        role: nextRole,
+        enabled: nextEnabled,
       });
 
       // Issue #1305 — what a session may do was decided at login. A disabled
@@ -176,13 +195,10 @@ export function registerUserRoutes(app: FastifyInstance, deps: UsersDeps): void 
       return reply.code(400).send({ error: "Cannot delete your own account" });
     }
 
-    // Prevent deleting last admin
-    if (existing.role === "admin") {
-      const allUsers = userManager.getAll();
-      const adminCount = allUsers.filter((u) => u.role === "admin" && u.enabled).length;
-      if (adminCount <= 1) {
-        return reply.code(400).send({ error: "Cannot delete the last admin" });
-      }
+    // Prevent deleting the last enabled admin. A disabled admin does not
+    // count, so deleting one never leaves the instance without an admin.
+    if (isEnabledAdmin(existing) && countEnabledAdmins() <= 1) {
+      return reply.code(400).send({ error: "Cannot delete the last admin" });
     }
 
     userManager.deleteUser(request.params.id);
