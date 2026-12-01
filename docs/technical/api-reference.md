@@ -829,6 +829,10 @@ Send a JSON message to subscribe to additional topics:
 
 The `system` topic is always included regardless of subscription.
 
+### Liveness probe
+
+A client coming back from the background may hold a socket that still reads open but is dead (a half-open connection after the phone slept). It sends `{ "type": "ping" }`; the server answers `{ "type": "pong" }` to that client only. The UI drops and replaces a socket that stays silent for 5 seconds, and refetches every store when the app was hidden for 30 seconds or more.
+
 ### Event Delivery
 
 Events are batched every 200ms and sent as a JSON array. High-frequency data events are deduplicated per batch -- only the latest value per device/equipment/zone key is sent.

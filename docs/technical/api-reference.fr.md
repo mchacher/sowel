@@ -761,6 +761,10 @@ Envoyez un message JSON pour vous abonner à des topics supplémentaires :
 
 Le topic `system` est toujours inclus, indépendamment de l'abonnement.
 
+### Sonde de vie
+
+Un client qui revient de l'arrière-plan peut garder une socket qui paraît ouverte mais qui est morte (connexion semi-ouverte après la mise en veille du téléphone). Il envoie `{ "type": "ping" }` ; le serveur répond `{ "type": "pong" }` à ce seul client. L'UI abandonne et remplace une socket restée muette 5 secondes, et recharge tous les stores quand l'application est restée cachée 30 secondes ou plus.
+
 ### Livraison des événements
 
 Les événements sont batchés toutes les 200 ms et envoyés sous forme de tableau JSON. Les événements de données à haute fréquence sont dédupliqués par batch, seule la dernière valeur par device/équipement/clé de zone est envoyée.

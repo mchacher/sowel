@@ -264,6 +264,13 @@ let foregroundHooksInstalled = false;
 /** False between disconnect() and the next connect(): no reconnect may fire then. */
 let wanted = false;
 const MAX_RECONNECT_DELAY = 30_000;
+/** Backgrounded for at least this long: refetch every store on return. */
+const RESYNC_AFTER_HIDDEN_MS = 30_000;
+/** A socket silent this long after a ping is considered dead. */
+const PROBE_TIMEOUT_MS = 5_000;
+let hiddenSince: number | null = null;
+let lastMessageAt = 0;
+let probeTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * The server refused the token at the handshake (`src/api/websocket.ts`). A
@@ -294,6 +301,81 @@ function recoverLiveOnlyStores(): void {
 }
 
 /**
+ * Refetch every WS-driven store: what a reconnect needs, and what a foreground
+ * return needs too, since a socket frozen while the app was backgrounded may
+ * still read OPEN (a half-open "zombie") and has missed every event since.
+ */
+function resyncAllStores(): void {
+  // Refetch all stores to recover data missed while disconnected
+  useDevices.getState().fetchDevices();
+  useEquipments.getState().fetchEquipments();
+  useZones.getState().fetchZones();
+  useZoneAggregation.getState().fetchAggregation();
+  useRecipes.getState().fetchRecipes();
+  useRecipes.getState().fetchInstances();
+  useModes.getState().fetchModes();
+  // The arbiter (issue #589) and the activity feed are fed only by live
+  // `energy.*` / `activity.added` events after their mount fetch, so a
+  // reconnect would otherwise leave them frozen until the panel remounts.
+  recoverLiveOnlyStores();
+  // Spec 188 — a final order status sent while the socket was down is lost:
+  // no spinner may outlive the connection that should have stopped it.
+  useOrderOutcomes.getState().expireInFlight();
+
+  // Rebuild the alarm banner from server state: integration health, plus
+  // the low-battery alerts (spec 143), which outlive both a page reload and
+  // a Sowel restart. Resolved together so neither clobbers the other.
+  Promise.all([
+    // Authenticated (issue #926): the `integrations` map is served only to
+    // a caller carrying a token, so a bare `fetch` would silently restore
+    // an empty banner.
+    getHealth().catch(() => ({}) as { integrations?: Record<string, { status: string }> }),
+    fetchBatteryAlerts(),
+    // Spec 162 — standing PV health alerts. Raised exactly once and then
+    // persisted server-side, so a session opened after the raise (or after
+    // any restart, which every self-update causes) has no event to catch.
+    getPvHealthAlerts().catch(() => []),
+  ])
+    .then(([health, batteryAlerts, pvHealthAlerts]) => {
+      const statuses: Record<string, string> = {};
+      const alarms = new Map<string, SystemAlarm>();
+
+      // No alarm is restored for an integration in error: the status alone
+      // is turned into a translated issue by `useAggregatedIssues`, and a
+      // plugin that is still failing re-raises its own `poll-fail:` alarm
+      // on its next cycle. Rebuilding one here restated the same failure
+      // in hardcoded French, under the display label where the status path
+      // keys on the plugin id, so the dedup by source never caught it and
+      // the sheet listed it twice (#720).
+      for (const [id, info] of Object.entries(health.integrations ?? {})) {
+        statuses[id] = info.status;
+      }
+
+      for (const alert of batteryAlerts) {
+        alarms.set(`${BATTERY_ALARM_PREFIX}${alert.deviceDataId}`, batteryAlarm(alert));
+      }
+
+      for (const alert of pvHealthAlerts) {
+        alarms.set(`${PV_HEALTH_ALARM_PREFIX}${alert.equipmentId}`, pvHealthAlarm(alert));
+      }
+
+      // A health snapshot without `integrations` is not "no integration is
+      // failing", it is "this snapshot does not know" — the anonymous
+      // payload (issue #926), which a token expired past its 15 min TTL
+      // now yields as a plain 200. `fetchJSON` only refreshes on a 401, so
+      // there is nothing to retry here, and overwriting would wipe the
+      // statuses that `useAggregatedIssues` renders as the visible issue.
+      // Keep what we had and let the WS events correct it.
+      useWebSocket.setState(
+        health.integrations ? { integrationStatuses: statuses, alarms } : { alarms },
+      );
+    })
+    .catch(() => {
+      // Ignore — will be updated by WS events
+    });
+}
+
+/**
  * Foreground / network-back recovery. Mobile browsers freeze timers and silently
  * drop the socket while the PWA is backgrounded, and the `onclose` reconnect timer
  * is throttled until the tab is visible again. On resume:
@@ -310,7 +392,44 @@ function recoverLiveOnlyStores(): void {
 function wakeReconnect(): void {
   if (!localStorage.getItem("sowel_access_token")) return;
   useWebSocket.getState().connect();
-  if (ws?.readyState === WebSocket.OPEN) recoverLiveOnlyStores();
+  if (ws?.readyState !== WebSocket.OPEN) return; // a fresh socket resyncs in onopen
+  recoverLiveOnlyStores();
+  // A socket that still reads OPEN after a long stay in the background may be
+  // dead and has missed every event since (issue: Megane shown unplugged for
+  // hours). Refetch everything, and probe the socket so a silent one is replaced.
+  const away = hiddenSince === null ? 0 : Date.now() - hiddenSince;
+  if (away >= RESYNC_AFTER_HIDDEN_MS) resyncAllStores();
+  probeSocket();
+}
+
+/**
+ * Ask the server for a pong. Any frame received afterwards proves the socket is
+ * alive; none within PROBE_TIMEOUT_MS means a half-open socket, which is dropped
+ * and replaced (its `onclose` is ignored once `ws` moved on), and the new
+ * `onopen` resyncs every store.
+ */
+function probeSocket(): void {
+  const probed = ws;
+  if (!probed || probed.readyState !== WebSocket.OPEN) return;
+  if (probeTimer) clearTimeout(probeTimer);
+  const startedAt = Date.now();
+  try {
+    probed.send(JSON.stringify({ type: "ping" }));
+  } catch {
+    // A send that throws is a dead socket too: fall through to the timeout.
+  }
+  probeTimer = setTimeout(() => {
+    probeTimer = null;
+    if (ws !== probed || lastMessageAt >= startedAt) return;
+    ws = null;
+    try {
+      probed.close();
+    } catch {
+      // already gone
+    }
+    useWebSocket.setState({ status: "disconnected" });
+    if (wanted) useWebSocket.getState().connect();
+  }, PROBE_TIMEOUT_MS);
 }
 
 /** Installed once, on first connect. */
@@ -319,10 +438,17 @@ function installForegroundReconnect(): void {
   if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
   foregroundHooksInstalled = true;
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") wakeReconnect();
+    if (document.visibilityState === "visible") {
+      wakeReconnect();
+      hiddenSince = null;
+    } else if (hiddenSince === null) {
+      hiddenSince = Date.now();
+    }
   });
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("online", wakeReconnect);
+    // Restored from the back/forward cache (iOS PWA): no visibilitychange then.
+    window.addEventListener("pageshow", wakeReconnect);
   }
 }
 
@@ -555,74 +681,11 @@ export const useWebSocket = create<WebSocketState>((set) => ({
       // Re-send current subscriptions after (re)connect
       sendSubscribe(currentTopics);
 
-      // Refetch all stores to recover data missed while disconnected
-      useDevices.getState().fetchDevices();
-      useEquipments.getState().fetchEquipments();
-      useZones.getState().fetchZones();
-      useZoneAggregation.getState().fetchAggregation();
-      useRecipes.getState().fetchRecipes();
-      useRecipes.getState().fetchInstances();
-      useModes.getState().fetchModes();
-      // The arbiter (issue #589) and the activity feed are fed only by live
-      // `energy.*` / `activity.added` events after their mount fetch, so a
-      // reconnect would otherwise leave them frozen until the panel remounts.
-      recoverLiveOnlyStores();
-      // Spec 188 — a final order status sent while the socket was down is lost:
-      // no spinner may outlive the connection that should have stopped it.
-      useOrderOutcomes.getState().expireInFlight();
-
-      // Rebuild the alarm banner from server state: integration health, plus
-      // the low-battery alerts (spec 143), which outlive both a page reload and
-      // a Sowel restart. Resolved together so neither clobbers the other.
-      Promise.all([
-        // Authenticated (issue #926): the `integrations` map is served only to
-        // a caller carrying a token, so a bare `fetch` would silently restore
-        // an empty banner.
-        getHealth().catch(() => ({}) as { integrations?: Record<string, { status: string }> }),
-        fetchBatteryAlerts(),
-        // Spec 162 — standing PV health alerts. Raised exactly once and then
-        // persisted server-side, so a session opened after the raise (or after
-        // any restart, which every self-update causes) has no event to catch.
-        getPvHealthAlerts().catch(() => []),
-      ])
-        .then(([health, batteryAlerts, pvHealthAlerts]) => {
-          const statuses: Record<string, string> = {};
-          const alarms = new Map<string, SystemAlarm>();
-
-          // No alarm is restored for an integration in error: the status alone
-          // is turned into a translated issue by `useAggregatedIssues`, and a
-          // plugin that is still failing re-raises its own `poll-fail:` alarm
-          // on its next cycle. Rebuilding one here restated the same failure
-          // in hardcoded French, under the display label where the status path
-          // keys on the plugin id, so the dedup by source never caught it and
-          // the sheet listed it twice (#720).
-          for (const [id, info] of Object.entries(health.integrations ?? {})) {
-            statuses[id] = info.status;
-          }
-
-          for (const alert of batteryAlerts) {
-            alarms.set(`${BATTERY_ALARM_PREFIX}${alert.deviceDataId}`, batteryAlarm(alert));
-          }
-
-          for (const alert of pvHealthAlerts) {
-            alarms.set(`${PV_HEALTH_ALARM_PREFIX}${alert.equipmentId}`, pvHealthAlarm(alert));
-          }
-
-          // A health snapshot without `integrations` is not "no integration is
-          // failing", it is "this snapshot does not know" — the anonymous
-          // payload (issue #926), which a token expired past its 15 min TTL
-          // now yields as a plain 200. `fetchJSON` only refreshes on a 401, so
-          // there is nothing to retry here, and overwriting would wipe the
-          // statuses that `useAggregatedIssues` renders as the visible issue.
-          // Keep what we had and let the WS events correct it.
-          set(health.integrations ? { integrationStatuses: statuses, alarms } : { alarms });
-        })
-        .catch(() => {
-          // Ignore — will be updated by WS events
-        });
+      resyncAllStores();
     };
 
     ws.onmessage = (msg) => {
+      lastMessageAt = Date.now();
       try {
         const data = JSON.parse(msg.data as string) as EngineEvent | EngineEvent[];
         // Backend sends batched arrays
@@ -666,6 +729,10 @@ export const useWebSocket = create<WebSocketState>((set) => ({
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
+    }
+    if (probeTimer) {
+      clearTimeout(probeTimer);
+      probeTimer = null;
     }
     if (ws) {
       ws.close();
