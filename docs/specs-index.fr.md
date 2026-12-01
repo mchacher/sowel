@@ -347,6 +347,12 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 219 | Groupes de modes : des modes qui s'excluent                           | 🟡     | Un mode peut porter un `group` ; l'activer désactive les autres modes du groupe (page, calendrier, boutons, API) ; cartes à boutons radio sur la page Modes ; complète 010. Livrée en v1.91.0.                                                                                |
 | 220 | Administration et Mon compte séparés                                  | 🟡     | Réglages scindés (#1345) : logement, tarif, solaire, utilisateurs et version deviennent des pages d'Administration groupées ; Réglages devient « Mon compte » (Profil, Notifications, Sécurité) ; anciens liens `?tab=` redirigés ; amende 163 et 206. Livrée en v1.92.0.     |
 
+## Annexes Solite (brouillon)
+
+| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Non construit. Un boîtier Solite (projet ESP32 séparé, sous-ensemble de l'API de Sowel) attaché par adresse et code : il possède son annexe, Sowel reflète ses zones et équipements en lecture seule, transmet les ordres, montre ses recettes et modes. |
+
 ---
 
 ## Comment utiliser cet index après une perte de contexte
