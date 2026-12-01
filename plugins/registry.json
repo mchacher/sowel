@@ -708,7 +708,7 @@
     "icon": "Car",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-renault",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "tags": ["renault", "ev", "electric-vehicle", "car", "cloud", "energy"],
     "i18n": {
       "fr": {
@@ -718,7 +718,7 @@
     },
     "sowelVersion": ">=1.73.0",
     "owner": "mchacher",
-    "sha256": "4d52163c38f626ee24fcb2850e7291a32196518d55ed4f9d7a3deaa91d5a3d14"
+    "sha256": "b5cc0b0fee7dd9bbdd3375c619e8cd275a597d12fd773041c73a4c395acdb041"
   },
   {
     "id": "smart-socket-heating",
