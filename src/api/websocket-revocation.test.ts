@@ -241,3 +241,18 @@ describe("WebSocket session revocation end to end (issue #1307)", () => {
     expect(await closeCode(aliceSocket)).toBe(WS_CLOSE_SESSION_REVOKED);
   });
 });
+
+describe("WebSocket liveness probe", () => {
+  it("answers a ping with a pong to that client only", async () => {
+    const root = await login("root");
+    const alice = await login("alice");
+    const rootSocket = await connect(root.accessToken);
+    const aliceSocket = await connect(alice.accessToken);
+
+    rootSocket.ws.send(JSON.stringify({ type: "ping" }));
+    await until(() => rootSocket.received.some((f) => f.type === "pong"));
+
+    expect(rootSocket.received.filter((f) => f.type === "pong")).toHaveLength(1);
+    expect(aliceSocket.received.some((f) => f.type === "pong")).toBe(false);
+  });
+});

@@ -888,6 +888,84 @@ describe("foreground reconnect (issue #589)", () => {
     expect(S.activity.retry).toHaveBeenCalled();
   });
 
+  it("refetches every store when foregrounded OPEN after a long stay in the background", async () => {
+    vi.useFakeTimers();
+    await setupWithForegroundHooks();
+
+    const ws1 = connect();
+    ws1.simulateOpen();
+    docHandlers.visibilitychange(); // hidden: starts the clock
+    vi.advanceTimersByTime(60_000);
+    vi.clearAllMocks();
+
+    visibility = "visible";
+    docHandlers.visibilitychange();
+
+    expect(S.devices.fetchDevices).toHaveBeenCalled();
+    expect(S.equipments.fetchEquipments).toHaveBeenCalled();
+    expect(S.zones.fetchZones).toHaveBeenCalled();
+  });
+
+  it("does not refetch every store after a short blip in the background", async () => {
+    vi.useFakeTimers();
+    await setupWithForegroundHooks();
+
+    const ws1 = connect();
+    ws1.simulateOpen();
+    docHandlers.visibilitychange();
+    vi.advanceTimersByTime(5_000);
+    vi.clearAllMocks();
+
+    visibility = "visible";
+    docHandlers.visibilitychange();
+
+    expect(S.equipments.fetchEquipments).not.toHaveBeenCalled();
+  });
+
+  it("replaces a socket that stays silent after the foreground ping", async () => {
+    vi.useFakeTimers();
+    await setupWithForegroundHooks();
+
+    const ws1 = connect();
+    ws1.simulateOpen();
+    const before = FakeWebSocket.instances.length;
+
+    visibility = "visible";
+    docHandlers.visibilitychange();
+    expect(ws1.sent).toContain(JSON.stringify({ type: "ping" }));
+
+    vi.advanceTimersByTime(5_000); // no pong
+    expect(ws1.readyState).toBe(FakeWebSocket.CLOSED);
+    expect(FakeWebSocket.instances.length).toBe(before + 1);
+
+    // The new socket's open resyncs everything, and the dead one's late
+    // close must not schedule a second reconnect.
+    vi.clearAllMocks();
+    latestWs().simulateOpen();
+    expect(S.equipments.fetchEquipments).toHaveBeenCalled();
+    ws1.simulateClose();
+    vi.runAllTimers();
+    expect(FakeWebSocket.instances.length).toBe(before + 1);
+  });
+
+  it("keeps a socket that answers the foreground ping", async () => {
+    vi.useFakeTimers();
+    await setupWithForegroundHooks();
+
+    const ws1 = connect();
+    ws1.simulateOpen();
+    const before = FakeWebSocket.instances.length;
+
+    visibility = "visible";
+    docHandlers.visibilitychange();
+    vi.advanceTimersByTime(1_000);
+    ws1.simulateMessage({ type: "pong" });
+    vi.advanceTimersByTime(10_000);
+
+    expect(ws1.readyState).toBe(FakeWebSocket.OPEN);
+    expect(FakeWebSocket.instances.length).toBe(before);
+  });
+
   it("stays quiet when the tab has no stored access token (logged out)", async () => {
     vi.useFakeTimers();
     await setupWithForegroundHooks();

@@ -419,6 +419,12 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
     socket.on("message", (raw) => {
       try {
         const msg = JSON.parse(String(raw)) as { type?: string; topics?: string[] };
+        // Liveness probe: a client back from the background asks whether its
+        // socket still reaches us (a half-open one never answers).
+        if (msg.type === "ping") {
+          if (socket.readyState === 1) socket.send(JSON.stringify({ type: "pong" }));
+          return;
+        }
         if (msg.type === "subscribe" && Array.isArray(msg.topics)) {
           // Drops admin-only topics for non-admin clients (security audit S01).
           const newTopics = resolveSubscribedTopics(msg.topics, state.role);
