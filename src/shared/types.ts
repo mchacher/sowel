@@ -2062,6 +2062,16 @@ export type EngineEvent =
   | { type: "energy.ev_session.deleted"; sessionId: string; chargerId: string }
   // Sunlight events
   | { type: "sunlight.changed" }
+  // Annex events (spec 230), on the `system` topic
+  | { type: "annex.created"; annex: Annex }
+  | { type: "annex.updated"; annex: Annex }
+  | { type: "annex.removed"; annexId: string }
+  | {
+      type: "annex.status.changed";
+      annexId: string;
+      status: AnnexStatus;
+      statusDetail: string | null;
+    }
   // MQTT Broker events
   | { type: "mqtt-broker.created"; broker: MqttBroker }
   | { type: "mqtt-broker.updated"; broker: MqttBroker }
@@ -2328,6 +2338,32 @@ export interface SavedChart {
   config: SavedChartConfig;
   createdAt: string;
   updatedAt: string;
+}
+
+// ============================================================
+// Annexes (spec 230): a Solite box attached to this Sowel
+// ============================================================
+
+/** Where the link with an annex stands. Kept in memory, not in the table. */
+export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
+
+/** One attached Solite box. Its token is never part of this shape. */
+export interface Annex {
+  id: string;
+  /** Chosen in Sowel at the attach; the grafted zone's name (slice B). */
+  name: string;
+  /** The box's own name on the network (`solite-<6 hex>`, `solite` on a Mac): its identity. */
+  boxName: string;
+  /** `http://<private IPv4 or box name>[:port]`. */
+  address: string;
+  version: string | null;
+  parentZoneId: string;
+  /** The grafted zone; null until the first mirror (slice B). */
+  zoneId: string | null;
+  status: AnnexStatus;
+  /** Why it is not connected, in plain words; null when connected. */
+  statusDetail: string | null;
+  attachedAt: string;
 }
 
 // ============================================================

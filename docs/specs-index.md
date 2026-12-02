@@ -370,9 +370,9 @@ Specs are grouped by theme and annotated with status:
 
 ## Solite annexes (draft)
 
-| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                                          |
-| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Not built. A Solite box (a separate ESP32 project serving a subset of Sowel's API) attached by address and pairing code: the box owns its annex, Sowel mirrors its zones and equipments read-only, forwards orders, shows its recipes and modes. |
+| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                          |
+| --- | ---------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Slice A built: an admin attaches a Solite box (address and pairing code, `annexes` table, `AnnexClient` socket) and sees the link's status. Next: mirror of its zones and equipments, orders, its recipes and modes. Unreleased. |
 
 ---
 

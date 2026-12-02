@@ -1,0 +1,248 @@
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import type Database from "better-sqlite3";
+import { createLogger } from "../core/logger.js";
+import { EventBus } from "../core/event-bus.js";
+import { SettingsManager } from "../core/settings-manager.js";
+import { ZoneManager, ZoneError } from "../zones/zone-manager.js";
+import { createMigratedTestDb } from "../test-helpers/migrations.js";
+import { ROOT_ZONE_ID } from "../shared/constants.js";
+import type { EngineEvent } from "../shared/types.js";
+import { AnnexClient, type AnnexTimings } from "./annex-client.js";
+import { AnnexManager, MAX_ANNEXES, type AnnexClientFactory } from "./annex-manager.js";
+import { FakeBox } from "./test/fake-box.js";
+
+// Spec 230, slice A — the annexes' manager (FR1, FR2, FR4) against fake boxes.
+
+const silentLogger = createLogger("silent").logger;
+const FAST: Partial<AnnexTimings> = {
+  reconnectMs: 150,
+  silenceMs: 2000,
+  requestTimeoutMs: 300,
+  busyRetryMs: 50,
+};
+
+const fastClients: AnnexClientFactory = (row, hooks) =>
+  new AnnexClient({
+    annexId: row.id,
+    address: row.address,
+    token: row.token,
+    logger: silentLogger,
+    topics: ["system"],
+    timings: FAST,
+    ...hooks,
+  });
+
+async function waitFor(check: () => boolean, ms = 3000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error("timed out waiting");
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+let db: Database.Database;
+let manager: AnnexManager;
+let events: EngineEvent[];
+let zones: ZoneManager;
+let settings: SettingsManager;
+const boxes: FakeBox[] = [];
+
+async function newBox(name = "solite"): Promise<FakeBox> {
+  const box = new FakeBox({ name });
+  await box.start();
+  boxes.push(box);
+  return box;
+}
+
+function attachInput(box: FakeBox, extra: Record<string, string> = {}) {
+  return {
+    address: box.address,
+    code: box.code,
+    name: "Garage",
+    parentZoneId: ROOT_ZONE_ID,
+    ...extra,
+  };
+}
+
+beforeEach(() => {
+  db = createMigratedTestDb();
+  const bus = new EventBus(silentLogger);
+  events = [];
+  bus.on((e) => events.push(e));
+  zones = new ZoneManager(db, bus, silentLogger);
+  zones.ensureRootZone();
+  settings = new SettingsManager(db);
+  manager = new AnnexManager(db, bus, settings, zones, silentLogger, fastClients);
+  manager.start();
+});
+
+afterEach(async () => {
+  manager.stop();
+  for (const b of boxes.splice(0)) await b.stop();
+  db.close();
+});
+
+describe("AnnexManager (spec 230, slice A)", () => {
+  it("attaches a box: created, connecting, then connected; the token in no answer and no event", async () => {
+    const box = await newBox();
+    const { annex, created } = await manager.attach(attachInput(box));
+    expect(created).toBe(true);
+    expect(annex).toMatchObject({
+      name: "Garage",
+      boxName: "solite",
+      address: box.address,
+      version: "0.12.0",
+      parentZoneId: ROOT_ZONE_ID,
+      zoneId: null,
+      status: "connecting",
+    });
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    expect(box.attached).toBe(true);
+    const token = box.currentToken!;
+    expect(JSON.stringify(manager.getAll())).not.toContain(token);
+    expect(JSON.stringify(events)).not.toContain(token);
+    expect(events.map((e) => e.type)).toContain("annex.created");
+    expect(events).toContainEqual({
+      type: "annex.status.changed",
+      annexId: annex.id,
+      status: "connected",
+      statusDetail: null,
+    });
+  });
+
+  it("the same box attached again: the same annex, a new token and address, nothing else changed", async () => {
+    const box = await newBox();
+    const first = await manager.attach(attachInput(box));
+    await waitFor(() => manager.getById(first.annex.id)?.status === "connected");
+    box.detachFromBox();
+    await waitFor(() => manager.getById(first.annex.id)?.status === "detached");
+    const oldToken = (
+      db.prepare("SELECT token FROM annexes WHERE id = ?").get(first.annex.id) as { token: string }
+    ).token;
+
+    const again = await manager.attach(
+      attachInput(box, { name: "Ignored", address: box.address.replace("127.0.0.1", "localhost") }),
+    );
+    expect(again.created).toBe(false);
+    expect(again.annex.id).toBe(first.annex.id);
+    expect(again.annex.name).toBe("Garage");
+    expect(again.annex.address).toBe(box.address.replace("127.0.0.1", "localhost"));
+    expect(manager.getAll()).toHaveLength(1);
+    const newToken = (
+      db.prepare("SELECT token FROM annexes WHERE id = ?").get(first.annex.id) as { token: string }
+    ).token;
+    expect(newToken).not.toBe(oldToken);
+    await waitFor(() => manager.getById(first.annex.id)?.status === "connected");
+  });
+
+  it("two boxes with two names: two annexes, each with its own status", async () => {
+    const a = await newBox("solite-aaaaaa");
+    const b = await newBox("solite-bbbbbb");
+    const annexA = (await manager.attach(attachInput(a, { name: "Garage" }))).annex;
+    const annexB = (await manager.attach(attachInput(b, { name: "Studio" }))).annex;
+    await waitFor(
+      () =>
+        manager.getById(annexA.id)?.status === "connected" &&
+        manager.getById(annexB.id)?.status === "connected",
+    );
+    await b.stop();
+    await waitFor(() => manager.getById(annexB.id)?.status === "unreachable");
+    expect(manager.getById(annexA.id)?.status).toBe("connected");
+  });
+
+  it("removal: the box is asked to revoke the token; removed also when the box is off", async () => {
+    const on = await newBox("solite-aaaaaa");
+    const off = await newBox("solite-bbbbbb");
+    const annexOn = (await manager.attach(attachInput(on))).annex;
+    const annexOff = (await manager.attach(attachInput(off))).annex;
+
+    await manager.remove(annexOn.id);
+    expect(on.requests).toContain("DELETE /api/v1/system/sowel");
+    expect(on.attached).toBe(false);
+    expect(manager.getById(annexOn.id)).toBeNull();
+    expect(events).toContainEqual({ type: "annex.removed", annexId: annexOn.id });
+
+    await off.stop();
+    await manager.remove(annexOff.id);
+    expect(manager.getAll()).toHaveLength(0);
+  });
+
+  it(`refuses a ${MAX_ANNEXES + 1}th annex with 409, and gives the box its token back`, async () => {
+    for (let i = 0; i < MAX_ANNEXES; i++) {
+      const box = await newBox(`solite-00000${i}`);
+      await manager.attach(attachInput(box, { name: `Annex ${i}` }));
+    }
+    const ninth = await newBox("solite-ffffff");
+    await expect(manager.attach(attachInput(ninth))).rejects.toMatchObject({
+      status: 409,
+      message: `Annex limit reached (${MAX_ANNEXES})`,
+    });
+    expect(ninth.attached).toBe(false);
+    expect(manager.getAll()).toHaveLength(MAX_ANNEXES);
+  }, 20_000);
+
+  it("sends the home's name cut to 64 characters, `Sowel` when there is none, and Sowel's address when it fits", async () => {
+    const box = await newBox();
+    await manager.attach(attachInput(box));
+    expect(box.pairBodies[0]).toEqual({ code: box.code, name: "Sowel" });
+
+    const other = await newBox("solite-bbbbbb");
+    settings.set("home.name", "M".repeat(80));
+    await manager.attach({ ...attachInput(other), sowelUrl: "http://192.168.1.10:3000" });
+    expect(other.pairBodies[0]).toEqual({
+      code: other.code,
+      name: "M".repeat(64),
+      url: "http://192.168.1.10:3000",
+    });
+  });
+
+  it("refuses an unknown parent zone, and an annex's own zone, before calling the box", async () => {
+    const box = await newBox();
+    await expect(manager.attach(attachInput(box, { parentZoneId: "nope" }))).rejects.toMatchObject({
+      status: 400,
+    });
+    const { annex } = await manager.attach(attachInput(box));
+    const grafted = zones.create({ name: "Garage", parentId: ROOT_ZONE_ID });
+    db.prepare("UPDATE annexes SET zone_id = ? WHERE id = ?").run(grafted.id, annex.id);
+    const other = await newBox("solite-bbbbbb");
+    await expect(
+      manager.attach(attachInput(other, { parentZoneId: grafted.id })),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(other.pairBodies).toHaveLength(0);
+  });
+
+  it("a new address closes the old socket and tries the new one at once", async () => {
+    const box = await newBox();
+    const { annex } = await manager.attach(attachInput(box));
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    expect(box.liveSockets).toBe(1);
+    const updated = manager.update(annex.id, {
+      address: box.address.replace("127.0.0.1", "localhost"),
+    });
+    expect(updated.address).toContain("localhost");
+    await waitFor(() => box.connections === 2);
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    expect(box.liveSockets).toBe(1);
+  });
+
+  it("a parent zone with an annex under it cannot be deleted", async () => {
+    const box = await newBox();
+    const parent = zones.create({ name: "Jardin", parentId: ROOT_ZONE_ID });
+    await manager.attach(attachInput(box, { parentZoneId: parent.id }));
+    expect(() => zones.delete(parent.id)).toThrow(ZoneError);
+    expect(() => zones.delete(parent.id)).toThrow(/annex "Garage"/);
+  });
+
+  it("stop() closes every socket; start() opens them again from the table", async () => {
+    const a = await newBox("solite-aaaaaa");
+    const b = await newBox("solite-bbbbbb");
+    await manager.attach(attachInput(a));
+    await manager.attach(attachInput(b));
+    await waitFor(() => a.liveSockets === 1 && b.liveSockets === 1);
+    manager.stop();
+    await waitFor(() => a.liveSockets === 0 && b.liveSockets === 0);
+    expect(manager.getClient(manager.getAll()[0].id)).toBeUndefined();
+    manager.start();
+    await waitFor(() => a.liveSockets === 1 && b.liveSockets === 1);
+  });
+});

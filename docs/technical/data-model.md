@@ -328,6 +328,26 @@ Both route to the `energy` WebSocket topic. A session is one plug-in on an `ev_c
 - `ev_vehicle_daily_driving`: per vehicle and local day, `km_total`, `km_measured` (legs with no charge on the way) and `battery_drop`, for the cost per 100 km.
 - `ev_vehicle_leg_state`: the open driving leg of each vehicle.
 
+### Annexes (spec 230)
+
+| Event                  | Payload                         |
+| ---------------------- | ------------------------------- |
+| `annex.created`        | `annex: Annex`                  |
+| `annex.updated`        | `annex: Annex`                  |
+| `annex.removed`        | `annexId`                       |
+| `annex.status.changed` | `annexId, status, statusDetail` |
+
+All four route to the `system` WebSocket topic. `annexes` (migration 048) holds one row per
+Solite box attached to this Sowel: `id` (UUID), `name` (chosen in Sowel), `box_name` (unique, the
+box's network name: its identity, the same after a reset of the box), `address`
+(`http://<host>[:port]`), `token` (the box's token for this Sowel, never in an answer, an event or
+a log line), `version`, `parent_zone_id` (references `zones`), `zone_id` (the grafted zone, null
+until the mirror of spec 230's slice B; `ON DELETE SET NULL`), `attached_at`. At most 8 rows
+(`MAX_ANNEXES`). The status of the link (`connecting`, `connected`, `unreachable`, `detached`) and
+its detail live in memory. The table rides in the backup with the rest of the database, tokens
+included, as an integration's credentials do. A zone that is an annex's `parent_zone_id` cannot be
+deleted (409).
+
 ### MQTT / Notification publishers
 
 | Event                                         | Payload                                              |
@@ -419,6 +439,7 @@ This is a non-exhaustive index. See [API Reference](api-reference.md) for the fu
 
 | Method | Route                                 | Description                         |
 | ------ | ------------------------------------- | ----------------------------------- |
+| \*     | `/api/v1/annexes/...`                 | Attach, change, remove annexes      |
 | \*     | `/api/v1/mqtt-brokers/...`            | CRUD MQTT brokers                   |
 | \*     | `/api/v1/mqtt-publishers/...`         | CRUD MQTT publishers + mappings     |
 | \*     | `/api/v1/notification-publishers/...` | CRUD notification publishers        |

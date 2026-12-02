@@ -1047,6 +1047,15 @@ export interface ActivityItem {
 // ============================================================
 
 export type EngineEvent =
+  | { type: "annex.created"; annex: Annex }
+  | { type: "annex.updated"; annex: Annex }
+  | { type: "annex.removed"; annexId: string }
+  | {
+      type: "annex.status.changed";
+      annexId: string;
+      status: AnnexStatus;
+      statusDetail: string | null;
+    }
   | { type: "device.discovered"; device: Device }
   | { type: "device.removed"; deviceId: string; deviceName: string }
   | {
@@ -1597,6 +1606,22 @@ export interface SavedChart {
 // ============================================================
 // MQTT Brokers
 // ============================================================
+
+// Spec 230 — annexes: Solite boxes attached to this Sowel
+export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
+
+export interface Annex {
+  id: string;
+  name: string;
+  boxName: string;
+  address: string;
+  version: string | null;
+  parentZoneId: string;
+  zoneId: string | null;
+  status: AnnexStatus;
+  statusDetail: string | null;
+  attachedAt: string;
+}
 
 export interface MqttBroker {
   id: string;

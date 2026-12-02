@@ -1,0 +1,376 @@
+// Spec 230 (FR1, FR2, FR4) — the annexes: the table, the attach by pairing,
+// the same box attached again, the update, the removal with the box's detach,
+// the bound, the statuses and their events. Owns one AnnexClient per annex,
+// started at boot and stopped at shutdown.
+//
+// Slices B to D plug in here: `getClient(id)` gives the client of an annex
+// (its queued `request()`), `handleBoxEvents` receives what the box streams,
+// and `annex.status.changed` on the event bus says when the link comes and
+// goes.
+
+import { randomUUID } from "node:crypto";
+import type Database from "better-sqlite3";
+import type { Logger } from "../core/logger.js";
+import type { EventBus } from "../core/event-bus.js";
+import type { SettingsManager } from "../core/settings-manager.js";
+import type { ZoneManager } from "../zones/zone-manager.js";
+import type { Annex, AnnexStatus } from "../shared/types.js";
+import { AnnexClient } from "./annex-client.js";
+import { normalizeAnnexAddress } from "./annex-address.js";
+import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
+
+/**
+ * At most this many annexes. Each one holds a socket, a request queue and
+ * (from slice B) a mirror of its rooms and equipments; eight boxes is far past
+ * any home seen so far, and the bound keeps a mistake from opening sockets
+ * without end.
+ */
+export const MAX_ANNEXES = 8;
+
+/** The box's detach answers within this time on removal, or Sowel removes the annex all the same. */
+export const DETACH_TIMEOUT_MS = 5_000;
+
+/** The topics the client subscribes to. Slice B adds devices, zones, equipments; D recipes, modes. */
+export const ANNEX_TOPICS = ["system"];
+
+/** The longest name of an annex (the grafted zone's name). */
+export const MAX_ANNEX_NAME_CHARS = 64;
+
+export { AnnexError };
+
+function checkName(raw: string): string {
+  const name = raw.trim();
+  if (name.length === 0 || Array.from(name).length > MAX_ANNEX_NAME_CHARS) {
+    throw new AnnexError(`The name must have 1 to ${MAX_ANNEX_NAME_CHARS} characters`, 400);
+  }
+  return name;
+}
+
+interface AnnexRow {
+  id: string;
+  name: string;
+  box_name: string;
+  address: string;
+  token: string;
+  version: string | null;
+  parent_zone_id: string;
+  zone_id: string | null;
+  attached_at: string;
+}
+
+export interface AttachInput {
+  address: string;
+  code: string;
+  name: string;
+  parentZoneId: string;
+  /** Sowel's own address, as the browser that attaches reaches it (sent to the box when it fits). */
+  sowelUrl?: string;
+}
+
+export interface UpdateInput {
+  address?: string;
+  name?: string;
+  parentZoneId?: string;
+}
+
+/** The client a manager builds; a seam for the tests. */
+export type AnnexClientFactory = (
+  row: { id: string; address: string; token: string },
+  hooks: {
+    onStatus: (status: AnnexStatus, detail: string | null, version: string | null) => void;
+    onEvents: (events: Record<string, unknown>[]) => void;
+  },
+) => AnnexClient;
+
+export class AnnexManager {
+  private readonly logger: Logger;
+  private readonly clients = new Map<string, AnnexClient>();
+  private readonly statuses = new Map<string, { status: AnnexStatus; detail: string | null }>();
+  private readonly makeClient: AnnexClientFactory;
+  private started = false;
+  /** Serialises the attaches: two at once must not both pass the bound or the same box. */
+  private attaching: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly db: Database.Database,
+    private readonly eventBus: EventBus,
+    private readonly settings: Pick<SettingsManager, "get">,
+    private readonly zones: Pick<ZoneManager, "getById">,
+    logger: Logger,
+    makeClient?: AnnexClientFactory,
+  ) {
+    this.logger = logger.child({ module: "annex-manager" });
+    this.makeClient =
+      makeClient ??
+      ((row, hooks) =>
+        new AnnexClient({
+          annexId: row.id,
+          address: row.address,
+          token: row.token,
+          logger,
+          topics: ANNEX_TOPICS,
+          ...hooks,
+        }));
+  }
+
+  // ── Reads ──────────────────────────────────────────────────
+
+  getAll(): Annex[] {
+    const rows = this.db
+      .prepare("SELECT * FROM annexes ORDER BY name COLLATE NOCASE, attached_at")
+      .all() as AnnexRow[];
+    return rows.map((r) => this.toAnnex(r));
+  }
+
+  getById(id: string): Annex | null {
+    const row = this.row(id);
+    return row ? this.toAnnex(row) : null;
+  }
+
+  /** The client of an annex, for the slices that read the box (B, D) or order it (C). */
+  getClient(id: string): AnnexClient | undefined {
+    return this.clients.get(id);
+  }
+
+  // ── Lifecycle ──────────────────────────────────────────────
+
+  /** Starts one client per annex. */
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    for (const row of this.db.prepare("SELECT * FROM annexes").all() as AnnexRow[]) {
+      this.startClient(row);
+    }
+    this.logger.info({ count: this.clients.size }, "Annexes started");
+  }
+
+  /** Closes every socket and timer. */
+  stop(): void {
+    this.started = false;
+    for (const client of this.clients.values()) client.stop();
+    this.clients.clear();
+  }
+
+  // ── Attach (FR2) ───────────────────────────────────────────
+
+  /**
+   * Pairs with the box and stores the annex. `created` is false when the box
+   * was already an annex (the same `boxName`): that annex takes the new token
+   * and address, and keeps everything else.
+   */
+  attach(input: AttachInput): Promise<{ annex: Annex; created: boolean }> {
+    const run = () => this.attachNow(input);
+    const next = this.attaching.then(run, run);
+    this.attaching = next.catch(() => undefined);
+    return next;
+  }
+
+  private async attachNow(input: AttachInput): Promise<{ annex: Annex; created: boolean }> {
+    const address = normalizeAnnexAddress(input.address);
+    if (!address) throw new AnnexError("Invalid address", 400);
+    if (!/^\d{6}$/.test(input.code)) throw new AnnexError("Invalid pairing code", 400);
+    const name = checkName(input.name);
+    this.checkParentZone(input.parentZoneId);
+
+    const paired = await pairWithBox(address, {
+      code: input.code,
+      name: linkName(this.settings.get("home.name")),
+      url: linkUrl(input.sowelUrl),
+    });
+
+    const existing = this.db
+      .prepare("SELECT * FROM annexes WHERE box_name = ?")
+      .get(paired.boxName) as AnnexRow | undefined;
+    if (existing) {
+      this.db
+        .prepare("UPDATE annexes SET address = ?, token = ?, version = ? WHERE id = ?")
+        .run(address, paired.token, paired.version ?? existing.version, existing.id);
+      this.restartClient(existing.id);
+      const annex = this.getById(existing.id)!;
+      this.eventBus.emit({ type: "annex.updated", annex });
+      this.logger.info({ annexId: existing.id, boxName: paired.boxName }, "Annex attached again");
+      return { annex, created: false };
+    }
+
+    const count = (this.db.prepare("SELECT COUNT(*) AS n FROM annexes").get() as { n: number }).n;
+    if (count >= MAX_ANNEXES) {
+      // The box now holds a token for a link Sowel will not keep: give it back.
+      await this.giveBack(address, paired.token);
+      throw new AnnexError(`Annex limit reached (${MAX_ANNEXES})`, 409);
+    }
+
+    const id = randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO annexes (id, name, box_name, address, token, version, parent_zone_id, zone_id, attached_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      )
+      .run(
+        id,
+        name,
+        paired.boxName,
+        address,
+        paired.token,
+        paired.version,
+        input.parentZoneId,
+        new Date().toISOString(),
+      );
+    this.statuses.set(id, { status: "connecting", detail: null });
+    const annex = this.getById(id)!;
+    this.eventBus.emit({ type: "annex.created", annex });
+    this.logger.info({ annexId: id, boxName: paired.boxName, address }, "Annex attached");
+    if (this.started) this.startClient(this.row(id)!);
+    return { annex: this.getById(id)!, created: true };
+  }
+
+  // ── Update ─────────────────────────────────────────────────
+
+  update(id: string, input: UpdateInput): Annex {
+    const row = this.row(id);
+    if (!row) throw new AnnexError("Annex not found", 404);
+    let address = row.address;
+    if (input.address !== undefined) {
+      const normalized = normalizeAnnexAddress(input.address);
+      if (!normalized) throw new AnnexError("Invalid address", 400);
+      address = normalized;
+    }
+    if (input.parentZoneId !== undefined) this.checkParentZone(input.parentZoneId);
+    const name = input.name !== undefined ? checkName(input.name) : row.name;
+    const parentZoneId = input.parentZoneId ?? row.parent_zone_id;
+    this.db
+      .prepare("UPDATE annexes SET name = ?, address = ?, parent_zone_id = ? WHERE id = ?")
+      .run(name, address, parentZoneId, id);
+    // Slice B: a new name renames the grafted zone, a new parent moves it.
+    if (address !== row.address) this.restartClient(id);
+    const annex = this.getById(id)!;
+    this.eventBus.emit({ type: "annex.updated", annex });
+    this.logger.info({ annexId: id, addressChanged: address !== row.address }, "Annex updated");
+    return annex;
+  }
+
+  // ── Removal (FR4) ──────────────────────────────────────────
+
+  /** Removes the annex; the box is asked to revoke the token, best effort. */
+  async remove(id: string): Promise<void> {
+    const row = this.row(id);
+    if (!row) throw new AnnexError("Annex not found", 404);
+    const client = this.clients.get(id);
+    client?.stop();
+    this.clients.delete(id);
+    await this.giveBack(row.address, row.token, client);
+    // Slice B: the annex's mirror (equipments, zones, devices) goes with it.
+    this.db.prepare("DELETE FROM annexes WHERE id = ?").run(id);
+    this.statuses.delete(id);
+    this.eventBus.emit({ type: "annex.removed", annexId: id });
+    this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
+  }
+
+  // ── Internals ──────────────────────────────────────────────
+
+  private row(id: string): AnnexRow | undefined {
+    return this.db.prepare("SELECT * FROM annexes WHERE id = ?").get(id) as AnnexRow | undefined;
+  }
+
+  private toAnnex(row: AnnexRow): Annex {
+    const s = this.statuses.get(row.id) ?? { status: "connecting" as const, detail: null };
+    return {
+      id: row.id,
+      name: row.name,
+      boxName: row.box_name,
+      address: row.address,
+      version: row.version,
+      parentZoneId: row.parent_zone_id,
+      zoneId: row.zone_id,
+      status: s.status,
+      statusDetail: s.detail,
+      attachedAt: row.attached_at,
+    };
+  }
+
+  /** The parent zone exists and is not an annex's own (FR2). */
+  private checkParentZone(zoneId: string): void {
+    if (!this.zones.getById(zoneId)) throw new AnnexError("Parent zone not found", 400);
+    // Slice B extends this to every zone the mirror made (`zones.annex_id`).
+    const grafted = this.db.prepare("SELECT 1 FROM annexes WHERE zone_id = ?").get(zoneId);
+    if (grafted) throw new AnnexError("The parent zone cannot be an annex's zone", 400);
+  }
+
+  /** Asks the box to revoke a token; never throws. */
+  private async giveBack(address: string, token: string, client?: AnnexClient): Promise<void> {
+    const box =
+      client ??
+      new AnnexClient({
+        annexId: "detach",
+        address,
+        token,
+        logger: this.logger,
+        topics: [],
+        onStatus: () => undefined,
+      });
+    try {
+      const res = await box.detach(DETACH_TIMEOUT_MS);
+      this.logger.info({ address, status: res.status }, "Annex token given back to the box");
+    } catch (err) {
+      this.logger.warn({ err, address }, "The box did not answer the detach; removed all the same");
+    }
+  }
+
+  private startClient(row: AnnexRow): void {
+    const id = row.id;
+    if (!this.statuses.has(id)) this.statuses.set(id, { status: "connecting", detail: null });
+    const client = this.makeClient(
+      { id, address: row.address, token: row.token },
+      {
+        onStatus: (status, detail, version) => this.onClientStatus(id, status, detail, version),
+        onEvents: (events) => this.handleBoxEvents(id, events),
+      },
+    );
+    this.clients.set(id, client);
+    client.start();
+  }
+
+  private restartClient(id: string): void {
+    const row = this.row(id);
+    if (!row) return;
+    this.setStatus(id, "connecting", null);
+    const client = this.clients.get(id);
+    if (client) client.restart(row.address, row.token);
+    else if (this.started) this.startClient(row);
+  }
+
+  private onClientStatus(
+    id: string,
+    status: AnnexStatus,
+    detail: string | null,
+    version: string | null,
+  ): void {
+    try {
+      if (!this.clients.has(id)) return; // removed meanwhile
+      if (version) {
+        const row = this.row(id);
+        if (row && row.version !== version) {
+          this.db.prepare("UPDATE annexes SET version = ? WHERE id = ?").run(version, id);
+          const annex = this.getById(id);
+          if (annex) this.eventBus.emit({ type: "annex.updated", annex });
+        }
+      }
+      this.setStatus(id, status, detail);
+    } catch (err) {
+      this.logger.error({ err, annexId: id }, "Annex status not recorded");
+    }
+  }
+
+  private setStatus(id: string, status: AnnexStatus, detail: string | null): void {
+    const before = this.statuses.get(id);
+    if (before && before.status === status && before.detail === detail) return;
+    this.statuses.set(id, { status, detail });
+    this.eventBus.emit({ type: "annex.status.changed", annexId: id, status, statusDetail: detail });
+    const level = status === "connected" || status === "connecting" ? "info" : "warn";
+    this.logger[level]({ annexId: id, status, detail }, "Annex status changed");
+  }
+
+  /** What the box streams. Slice A subscribes to `system` only and reads none of it. */
+  private handleBoxEvents(id: string, events: Record<string, unknown>[]): void {
+    this.logger.trace({ annexId: id, count: events.length }, "Annex events received");
+  }
+}

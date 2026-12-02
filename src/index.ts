@@ -86,6 +86,7 @@ import { NotificationPublishService } from "./notifications/notification-publish
 import { PackageManager } from "./packages/package-manager.js";
 import { PluginLoader } from "./plugins/plugin-loader.js";
 import { createServer } from "./api/server.js";
+import { AnnexManager } from "./annexes/annex-manager.js";
 
 /**
  * Clean up any stale PID file from a previous run.
@@ -415,6 +416,10 @@ async function main() {
   const mqttBrokerManager = new MqttBrokerManager(db, eventBus, logger);
   const mqttPublisherManager = new MqttPublisherManager(db, eventBus, logger);
 
+  // 11c-bis. Spec 230 — annexes: one client per attached Solite box, started
+  // after the server listens (step 17a-ter), stopped at shutdown.
+  const annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger);
+
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior
   // until `energy.arbiter.enabled` is set.
@@ -670,6 +675,7 @@ async function main() {
     evSessionTracker,
     timedActionManager,
     sharedAccessManager,
+    annexManager,
     pvForecaster,
     db,
     deviceManager,
@@ -775,6 +781,9 @@ async function main() {
   // on a cold boot; spec 141 replays it when they do (issue #702).
   await runUnlessShadow("timedActionManager.start()", () => timedActionManager.start());
   await runUnlessShadow("sharedAccessManager.start()", () => sharedAccessManager.start());
+  // 17a-ter. Spec 230 — the links to the annexes. Off in shadow mode: a copy of
+  // production must not take a live seat on the boxes with production's tokens.
+  await runUnlessShadow("annexManager.start()", () => annexManager.start());
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)
   poolRuntimeTracker.start();
@@ -951,6 +960,12 @@ async function main() {
       sharedAccessManager.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping shared access manager");
+    }
+    try {
+      // Spec 230 — closes the sockets and the reconnection timers of the annexes.
+      annexManager.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex manager");
     }
     // #792 — must run before `db.close()`. destroy() does two things that both
     // matter here: it clears the 200ms debounce and the 60s tick, and it

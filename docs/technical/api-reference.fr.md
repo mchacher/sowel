@@ -27,6 +27,7 @@ Sowel expose une API REST sous `/api/v1/` et un endpoint WebSocket à `/ws`. Tou
 - [Plugins (Admin)](#plugins-admin)
 - [Settings (Admin)](#settings-admin)
 - [Shared Access](#shared-access-spec-181)
+- [Annexes](#annexes-spec-230)
 - [MQTT Brokers](#mqtt-brokers)
 - [MQTT Publishers](#mqtt-publishers)
 - [Notification Publishers](#notification-publishers)
@@ -558,6 +559,48 @@ Au-delà de 25 échecs dans la fenêtre, un `system.alarm.raised` est émis sous
 JavaScript à elle, avec `Content-Security-Policy: default-src 'none'; script-src 'self'; ...`,
 `X-Robots-Tag: noindex`, `Cache-Control: no-store`, et aucun cookie. Le lien d'invitation porte son
 jeton dans le fragment, `/access/#i=<jeton>`, qu'aucun serveur ni journal ne voit.
+
+---
+
+## Annexes (spec 230)
+
+Une annexe est un boîtier [Solite](../user/annexes.md) rattaché à ce Sowel. Lecture pour toute
+session, écriture pour les administrateurs. Le jeton que le boîtier donne à Sowel n'apparaît dans
+aucune réponse, aucun événement, aucune ligne de journal.
+
+| Method   | Path                  | Description                                                                                                                  |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/annexes`     | Liste les annexes, chacune avec le `status` de son lien et son `statusDetail`.                                               |
+| `GET`    | `/api/v1/annexes/:id` | Une annexe.                                                                                                                  |
+| `POST`   | `/api/v1/annexes`     | Rattache un boîtier. Body : `{ address, code, name, parentZoneId }`. 201 pour une nouvelle annexe, 200 si elle l'était déjà. |
+| `PUT`    | `/api/v1/annexes/:id` | La modifie. Body : `{ address?, name?, parentZoneId? }`. Une nouvelle adresse est essayée aussitôt.                          |
+| `DELETE` | `/api/v1/annexes/:id` | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
+
+La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
+statusDetail, attachedAt }`. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
+`boxName` est le nom réseau du boîtier (`solite-<6 hex>`), son identité : le même boîtier rattaché à
+nouveau garde son annexe. `zoneId` reste `null` tant que les pièces du boîtier ne sont pas reprises.
+
+`address` s'écrit `http://`, puis une adresse IPv4 privée (`10/8`, `172.16/12`, `192.168/16`,
+`127/8`), `localhost` ou le nom du boîtier (`solite-<6 hex>`, seul ou suivi de `.local`, `.lan`,
+`.home`, `.home.arpa`), puis un port facultatif. Un hôte seul vaut `http://<hôte>`. Tout le reste
+reçoit 400 `Invalid address`, sans appel au boîtier. `code` est le code à 6 chiffres du boîtier.
+
+Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de l'appelant) :
+
+| Le boîtier répond                           | Sowel répond                                           |
+| ------------------------------------------- | ------------------------------------------------------ |
+| 401 `Invalid pairing code`                  | 400 `Invalid pairing code`                             |
+| 403 `Setup required`                        | 409 `The box has no account yet`                       |
+| 409 `Already attached to Sowel`             | 409 `The box is already attached to a Sowel`           |
+| 429                                         | 429 `Too many attempts, retry in 1 minute`             |
+| 403 pour le `Host` avec lequel on l'appelle | 502 `The box refuses this address: use its IP address` |
+| Pas de réponse en 5 s, connexion refusée    | 502 `No answer from <address>`                         |
+| Autre chose                                 | 502 `No Solite box answers at <address>`               |
+
+Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :
+`annex.created`, `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`),
+`annex.status.changed` (`{ annexId, status, statusDetail }`).
 
 ---
 

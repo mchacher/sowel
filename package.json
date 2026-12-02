@@ -50,7 +50,8 @@
     "qrcode": "^1.5.4",
     "suncalc": "^2.1.4",
     "tz-lookup": "^6.1.25",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

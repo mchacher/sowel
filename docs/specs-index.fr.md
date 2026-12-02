@@ -349,9 +349,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Annexes Solite (brouillon)
 
-| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                                                   |
-| --- | ------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Non construit. Un boîtier Solite (projet ESP32 séparé, sous-ensemble de l'API de Sowel) attaché par adresse et code : il possède son annexe, Sowel reflète ses zones et équipements en lecture seule, transmet les ordres, montre ses recettes et modes. |
+| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                               |
+| --- | ------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Tranche A construite : un admin rattache un boîtier Solite (adresse et code, table `annexes`, socket `AnnexClient`) et voit l'état du lien. Ensuite : reflet de ses zones et équipements, ordres, ses recettes et modes. Unreleased. |
 
 ---
 

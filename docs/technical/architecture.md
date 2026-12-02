@@ -133,6 +133,7 @@ sowel/
 │   ├── notifications/           # Notification channels (Telegram, ntfy, web push)
 │   ├── auth/                    # JWT + API tokens, MFA, middleware, user manager, first-run setup
 │   ├── shared-access/           # Shared access (spec 181): codes and links opening a gate, public page
+│   ├── annexes/                 # Annexes (spec 230): Solite boxes attached to this Sowel
 │   ├── api/                     # Fastify server, WebSocket handler, route files
 │   │   ├── server.ts            # Server setup and route registration
 │   │   ├── websocket.ts         # WebSocket handler with topic subscriptions
@@ -525,6 +526,31 @@ surface answers like an unknown route.
 
 Details: [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared-access),
 [user guide](../user/shared-access.md), [API](api-reference.md#shared-access-spec-181).
+
+---
+
+## Annexes (spec 230)
+
+`src/annexes/` attaches Solite boxes to this Sowel. A Solite box automates an annex on its own and
+serves a subset of Sowel's API; Sowel is its client.
+
+- **`AnnexManager`** holds the `annexes` table (migration `048`) and its rules: the attach by
+  pairing (`annex-pairing.ts`, the box's refusals translated so that none is a 401), the same box
+  attached again (same `boxName`: same annex, new token), the bound of 8, the removal with the
+  box's detach, and the link status in memory with its `annex.*` events. Started after the server
+  listens, skipped in shadow mode (a copy of production must not take a live seat on the boxes),
+  stopped at shutdown.
+- **`AnnexClient`**, one per annex: the `ws` socket to the box's `/ws` (token in the
+  `Authorization` header, no `Origin`), the health with the token that confirms the link, one
+  request at a time with a 10 s timeout and one retry of a 503 `Busy`, a lost link after 45 s
+  without a frame, a new attempt every 10 s, and `detached` (no retry) on a close 4001 or a 401.
+- **The address rule** (`annex-address.ts`) is the box's own `Host` rule: a private IPv4 address,
+  `localhost` or `solite-<6 hex>`, over plain `http`.
+- Later slices of spec 230 mirror the box's rooms and equipments through the `DeviceManager`, send
+  orders through the same request queue, and read its recipes and modes.
+
+Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
+[user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
 
 ---
 

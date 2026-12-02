@@ -1,6 +1,7 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Nothing built. Five slices (A to E), each its own pull request.
+**Status**: Draft 2026-12-01. Slice A built 2026-12-03 on `feat/230-solite-annexes` (see
+`night-notes.md`), unreleased. Five slices (A to E), built on one branch.
 
 ## Context
 
@@ -355,14 +356,14 @@ of the box's memory.
 
 Slice A:
 
-- [ ] With a box's address and a fresh code, the annex is created and turns Connected; the box's
+- [x] With a box's address and a fresh code, the annex is created and turns Connected; the box's
       own page says it is attached to this Sowel.
-- [ ] A wrong code says "Invalid pairing code" and the user stays logged in.
-- [ ] The box switched off: Unreachable within 60 s. Switched on again: Connected within 60 s,
+- [x] A wrong code says "Invalid pairing code" and the user stays logged in.
+- [x] The box switched off: Unreachable within 60 s. Switched on again: Connected within 60 s,
       without a click.
-- [ ] Detached from the box: Detached, and Sowel stops trying. Attached again with a new code:
+- [x] Detached from the box: Detached, and Sowel stops trying. Attached again with a new code:
       the same annex, Connected.
-- [ ] Removed from Sowel: the box says it is no longer attached.
+- [x] Removed from Sowel: the box says it is no longer attached.
 - [ ] Two annexes at once, each with its own status (a real box and Solite's host program, or two
       real boxes: two host programs have the same name and are one box for Sowel).
 

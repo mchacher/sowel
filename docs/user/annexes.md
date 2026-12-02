@@ -1,0 +1,78 @@
+# Annexes
+
+A Solite box is a small box with a Zigbee radio that
+automates an annex on its own: a garage, a workshop, a studio at the end of the garden. Attached to
+Sowel, it becomes an **annex**: Sowel knows the box, and shows whether the link with it is up.
+
+The box stays the owner of its annex. Its devices, rooms, equipments and recipes are made and
+changed on the box, and its recipes keep running when the link drops. Sowel changes nothing on it.
+
+!!! note "What is there today"
+This version attaches a box and watches the link. Showing the box's rooms and equipments in
+Sowel, ordering them, and listing what runs on the box come in the next versions.
+
+Only an **admin** can attach, change or remove an annex.
+
+![The Annexes page with one connected annex](../screenshots/annexes-en.png)
+
+## Attaching a box
+
+1. On the box: **Settings > Link with Sowel > Attach to Sowel**. The box shows its address and a
+   code of 6 digits, valid 5 minutes.
+2. In Sowel: **Administration > Annexes > Add an annex**.
+3. Type the box's **address** (its IP address on your network, `192.168.1.42`, or its name,
+   `solite-b5a42c`), the **code**, a **name** for the annex in Sowel (`Garage`), and the **parent
+   zone** its rooms will go under.
+4. **Attach**. The annex shows **Connecting**, then **Connected** within a few seconds. On the box,
+   the link page now says it is attached to your Sowel.
+
+The address is the box's own: a private address of your network (`10.x`, `172.16.x` to
+`172.31.x`, `192.168.x`) or its name `solite-xxxxxx`, with `.local` or `.lan` if your network adds
+one. Sowel refuses any other address.
+
+If something goes wrong, the form says what:
+
+| Message                                | What to do                                                  |
+| -------------------------------------- | ----------------------------------------------------------- |
+| Invalid pairing code                   | Check the code, or ask the box for a new one (5 minutes).   |
+| The box has no account yet             | Create the box's account on the box first.                  |
+| The box is already attached to a Sowel | Detach it on the box first.                                 |
+| Too many attempts, retry in 1 minute   | Wait a minute.                                              |
+| The box refuses this address           | Use its IP address instead of a name.                       |
+| No answer from the address             | Check the address, that the box is on, and on your network. |
+| No Solite box answers at the address   | Something else answers there: check the address.            |
+
+A wrong code never logs you out of Sowel.
+
+## The state of the link
+
+| State       | Meaning                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| Connected   | Sowel and the box talk.                                                                       |
+| Connecting  | Sowel is opening the link.                                                                    |
+| Unreachable | The box does not answer: off, unplugged, or at another address. Sowel tries every 10 seconds. |
+| Detached    | The box was detached on its side, or reset. Sowel stops trying.                               |
+
+A box switched off shows **Unreachable** within a minute; switched on again, it turns
+**Connected** by itself. The box takes four live connections at once, shared with its own open
+pages: with four pages of the box open, Sowel waits for one to close.
+
+A **Detached** annex offers **Attach again**: ask the box for a new code and type it. The annex
+stays the same, with its name and its parent zone.
+
+## Changing and removing
+
+**Change** renames the annex, moves it under another zone, or gives it a new address (after a
+change of IP, say). A new address is tried at once.
+
+**Remove** takes the annex out of Sowel and asks the box to forget this Sowel. A box that does not
+answer is removed all the same; nothing changes on the box itself.
+
+A zone with an annex under it cannot be deleted: move the annex first.
+
+## Limits
+
+- Up to 8 annexes.
+- Sowel talks to the box in plain HTTP, on your local network only.
+- The annex's token rides in Sowel's backup, as an integration's credentials do. A backup restored
+  on another Sowel takes the link with it; do not run both at once.

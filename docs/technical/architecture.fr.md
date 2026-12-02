@@ -128,6 +128,7 @@ sowel/
 │   ├── ai/                      # LLM integration (Claude/OpenAI/Ollama) -- V1.0+
 │   ├── auth/                    # JWT + API tokens, middleware, first-run setup
 │   ├── shared-access/           # Accès partagés (spec 181) : codes et liens qui ouvrent un portail, page publique
+│   ├── annexes/                 # Annexes (spec 230) : boîtiers Solite rattachés à ce Sowel
 │   ├── users/                   # User CRUD, preferences
 │   ├── api/                     # Fastify server, WebSocket handler, route files
 │   │   ├── server.ts            # Server setup and route registration
@@ -402,6 +403,33 @@ comme une route inconnue.
 
 Détails : [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared-access),
 [guide utilisateur](../user/shared-access.md), [API](api-reference.md#shared-access-spec-181).
+
+---
+
+## Annexes (spec 230)
+
+`src/annexes/` rattache des boîtiers Solite à ce Sowel. Un boîtier Solite automatise seul une
+annexe et sert une partie de l'API de Sowel ; Sowel en est le client.
+
+- **`AnnexManager`** tient la table `annexes` (migration `048`) et ses règles : le rattachement par
+  code (`annex-pairing.ts`, les refus du boîtier traduits pour qu'aucun ne soit un 401), le même
+  boîtier rattaché à nouveau (même `boxName` : même annexe, nouveau jeton), la limite de 8, le
+  retrait avec le détachement côté boîtier, et l'état du lien en mémoire avec ses événements
+  `annex.*`. Démarré une fois le serveur à l'écoute, sauté en mode shadow (une copie de la
+  production ne doit pas prendre une place de connexion sur les boîtiers), arrêté à l'extinction.
+- **`AnnexClient`**, un par annexe : la socket `ws` vers le `/ws` du boîtier (jeton dans l'en-tête
+  `Authorization`, sans `Origin`), le health avec le jeton qui confirme le lien, une requête à la
+  fois avec un délai de 10 s et une seule reprise d'un 503 `Busy`, un lien perdu après 45 s sans
+  trame, une nouvelle tentative toutes les 10 s, et `detached` (sans reprise) sur une fermeture
+  4001 ou un 401.
+- **La règle d'adresse** (`annex-address.ts`) est celle du `Host` du boîtier : une adresse IPv4
+  privée, `localhost` ou `solite-<6 hex>`, en `http` simple.
+- Les tranches suivantes de la spec 230 reprennent les pièces et équipements du boîtier via le
+  `DeviceManager`, envoient les ordres par la même file de requêtes, et lisent ses recettes et
+  ses modes.
+
+Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
+[guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
 
 ---
 

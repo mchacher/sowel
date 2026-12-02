@@ -72,6 +72,7 @@ import { registerPluginRoutes } from "./routes/plugins.js";
 import { registerSystemRoutes } from "./routes/system.js";
 import { registerAuditRoutes } from "./routes/audit.js";
 import { registerSharedAccessRoutes } from "./routes/shared-access.js";
+import { registerAnnexRoutes } from "./routes/annexes.js";
 import type { AuditLogger } from "../core/audit-logger.js";
 import type { PvForecaster } from "../energy/pv/pv-forecaster.js";
 import { registerWebSocket } from "./websocket.js";
@@ -89,6 +90,8 @@ interface ServerDeps {
   timedActionManager?: import("../equipments/timed-action-manager.js").TimedActionManager;
   /** Spec 181 — absent in harnesses that do not exercise shared access. */
   sharedAccessManager?: import("../shared-access/shared-access-manager.js").SharedAccessManager;
+  /** Spec 230 — absent in harnesses that do not exercise annexes. */
+  annexManager?: import("../annexes/annex-manager.js").AnnexManager;
   recipeManager: RecipeManager;
   modeManager: ModeManager;
   calendarManager: CalendarManager;
@@ -166,6 +169,7 @@ export async function createServer(deps: ServerDeps) {
     equipmentManager,
     timedActionManager,
     sharedAccessManager,
+    annexManager,
     recipeManager,
     modeManager,
     calendarManager,
@@ -392,6 +396,7 @@ export async function createServer(deps: ServerDeps) {
   });
   registerChartRoutes(app, { chartManager });
   registerMqttBrokerRoutes(app, { mqttBrokerManager });
+  if (annexManager) registerAnnexRoutes(app, { annexManager });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {
     notificationPublisherManager,

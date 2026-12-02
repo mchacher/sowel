@@ -20,6 +20,7 @@ import { useActivity } from "./useActivity";
 import { useArbiter } from "./useArbiter";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
+import { useAnnexes } from "./useAnnexes";
 
 export type WsTopic =
   | "devices"
@@ -644,6 +645,17 @@ function handleEvent(event: EngineEvent): void {
     case "shared_access.opened":
     case "shared_access.refused":
       useSharedAccess.getState().refreshSoon();
+      break;
+    // Spec 230 — annexes, on the `system` topic.
+    case "annex.created":
+    case "annex.updated":
+      useAnnexes.getState().upsert(event.annex);
+      break;
+    case "annex.removed":
+      useAnnexes.getState().remove(event.annexId);
+      break;
+    case "annex.status.changed":
+      useAnnexes.getState().setStatus(event.annexId, event.status, event.statusDetail);
       break;
   }
 }

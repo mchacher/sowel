@@ -254,6 +254,17 @@ export class ZoneManager {
       );
     }
 
+    // Guard: no annex attached under it (spec 230). Without it the row's
+    // foreign key would refuse the delete with a raw SQLite error.
+    const annex = this.db.prepare("SELECT name FROM annexes WHERE parent_zone_id = ?").get(id) as
+      { name: string } | undefined;
+    if (annex) {
+      throw new ZoneError(
+        `The annex "${annex.name}" is attached under this zone: give it another parent zone first.`,
+        409,
+      );
+    }
+
     // Guard: no equipments
     const equipmentCount = (this.stmts.countEquipments.get(id) as { count: number }).count;
     if (equipmentCount > 0) {

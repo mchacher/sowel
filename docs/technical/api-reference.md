@@ -28,6 +28,7 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 - [Plugins (Admin)](#plugins-admin)
 - [Settings (Admin)](#settings-admin)
 - [Shared Access](#shared-access-spec-181)
+- [Annexes](#annexes-spec-230)
 - [MQTT Brokers](#mqtt-brokers)
 - [MQTT Publishers](#mqtt-publishers)
 - [Notification Publishers](#notification-publishers)
@@ -626,6 +627,49 @@ window a `system.alarm.raised` is emitted under source `shared-access`.
 JavaScript of its own, with `Content-Security-Policy: default-src 'none'; script-src 'self'; ...`,
 `X-Robots-Tag: noindex`, `Cache-Control: no-store`, and no cookie. The invitation link carries its
 token in the fragment, `/access/#i=<token>`, which no server or log sees.
+
+---
+
+## Annexes (spec 230)
+
+An annex is a [Solite](../user/annexes.md) box attached to this Sowel. Reads for any session,
+writes for the administrators. The token the box gives Sowel is never in an answer, an event or a
+log line.
+
+| Method   | Path                  | Description                                                                                                  |
+| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/v1/annexes`     | List the annexes, each with its link `status` and `statusDetail`.                                            |
+| `GET`    | `/api/v1/annexes/:id` | One annex.                                                                                                   |
+| `POST`   | `/api/v1/annexes`     | Attach a box. Body: `{ address, code, name, parentZoneId }`. 201 for a new annex, 200 for a box already one. |
+| `PUT`    | `/api/v1/annexes/:id` | Change it. Body: `{ address?, name?, parentZoneId? }`. A new address is tried at once.                       |
+| `DELETE` | `/api/v1/annexes/:id` | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
+
+The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
+attachedAt }`. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
+box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
+annex. `zoneId` stays `null` until the box's rooms are mirrored.
+
+`address` is `http://`, then a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`, `127/8`),
+`localhost` or the box's name (`solite-<6 hex>`, alone or with `.local`, `.lan`, `.home`,
+`.home.arpa`), then an optional port. A bare host is taken as `http://<host>`. Anything else is
+400 `Invalid address`, and the box is not called. `code` is the box's 6 digits.
+
+The box's refusals of the pairing are translated, never into a 401 (which would end the caller's
+session):
+
+| The box answers                       | Sowel answers                                          |
+| ------------------------------------- | ------------------------------------------------------ |
+| 401 `Invalid pairing code`            | 400 `Invalid pairing code`                             |
+| 403 `Setup required`                  | 409 `The box has no account yet`                       |
+| 409 `Already attached to Sowel`       | 409 `The box is already attached to a Sowel`           |
+| 429                                   | 429 `Too many attempts, retry in 1 minute`             |
+| 403 for the `Host` it was called with | 502 `The box refuses this address: use its IP address` |
+| No answer in 5 s, connection refused  | 502 `No answer from <address>`                         |
+| Anything else                         | 502 `No Solite box answers at <address>`               |
+
+A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
+`annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`
+(`{ annexId, status, statusDetail }`).
 
 ---
 

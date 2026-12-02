@@ -1,24 +1,25 @@
 # Implementation Plan — Spec 230
 
-Nothing is started. Each slice is one pull request, built with `/sowel-feature` from this spec,
-shown to the user, then released or not on its own. A slice checks its part of `architecture.md`
-against the code of its day before it starts.
+Slice A is built (2026-12-03). All slices go on one branch, `feat/230-solite-annexes` (the
+maintainer, 2026-12-03); each is built with `/sowel-feature` from this spec and shown to the
+user. A slice checks its part of `architecture.md` against the code of its day before it starts.
 
 ## Slices
 
 ### Slice A — Attach a box
 
-- A.1 — Migration `annexes`; the `Annex` types and the `annex.*` events in `src/shared/types.ts`
-- A.2 — `AnnexClient`: pairing, health, the live socket and its silence timer, the request
-  queue with its one retry on `Busy`, the reconnection every 10 s, the close codes
-- A.3 — `AnnexManager`: create by pairing (and the same box attached again), update, remove with
-  the box's detach, the bound, the statuses; start and stop in `src/index.ts`
-- A.4 — The routes and their schemas; the address rule; the box's refusals translated
-- A.5 — The fake box for tests (`src/annexes/test/fake-box.ts`): a Fastify and `ws` server that
-  answers with JSON recorded from Solite's host program, under a name the test chooses (so two of
-  them are two boxes)
-- A.6 — UI: mockup validated, then the Annexes page, the store, the navigation entry, both locales
-- A.7 — Docs: `docs/user/annexes.md` (EN, FR), the API reference, the data model, the architecture
+- [x] A.1 — Migration `annexes`; the `Annex` types and the `annex.*` events in `src/shared/types.ts`
+- [x] A.2 — `AnnexClient`: pairing, health, the live socket and its silence timer, the request
+      queue with its one retry on `Busy`, the reconnection every 10 s, the close codes
+- [x] A.3 — `AnnexManager`: create by pairing (and the same box attached again), update, remove with
+      the box's detach, the bound, the statuses; start and stop in `src/index.ts`
+- [x] A.4 — The routes and their schemas; the address rule; the box's refusals translated
+- [x] A.5 — The fake box for tests (`src/annexes/test/fake-box.ts`): a Fastify and `ws` server that
+      answers with JSON recorded from Solite's host program, under a name the test chooses (so two of
+      them are two boxes)
+- [x] A.6 — UI: mockup validated (waived by the maintainer for the night of 2026-12-03), then the
+      Annexes page, the store, the navigation entry, both locales
+- [x] A.7 — Docs: `docs/user/annexes.md` (EN, FR), the API reference, the data model, the architecture
 
 ### Slice B — The annex mirrored
 

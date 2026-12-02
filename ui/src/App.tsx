@@ -42,6 +42,7 @@ const NotificationPublishersPage = lazyPage(
   () => import("./pages/NotificationPublishersPage"),
   "NotificationPublishersPage",
 );
+const AnnexesPage = lazyPage(() => import("./pages/AnnexesPage"), "AnnexesPage");
 const SharedAccessPage = lazyPage(() => import("./pages/SharedAccessPage"), "SharedAccessPage");
 const EnergyPage = lazyPage(() => import("./components/energy/EnergyPage"), "EnergyPage");
 const ProductionPage = lazyPage(
@@ -142,6 +143,14 @@ export default function App() {
               element={
                 <AdminRoute>
                   <PluginsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/annexes"
+              element={
+                <AdminRoute>
+                  <AnnexesPage />
                 </AdminRoute>
               }
             />
