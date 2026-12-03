@@ -538,8 +538,8 @@ serves a subset of Sowel's API; Sowel is its client.
   pairing (`annex-pairing.ts`, the box's refusals translated so that none is a 401), the same box
   attached again (same `boxName`: same annex, new token), the bound of 8, the removal with the
   box's detach, and the link status in memory with its `annex.*` events. Started after the server
-  listens, skipped in shadow mode (a copy of production must not take a live seat on the boxes),
-  stopped at shutdown.
+  listens, skipped in shadow mode (a copy of production must not take a live seat on the boxes,
+  nor revoke production's token on a removal), stopped at shutdown.
 - **`AnnexClient`**, one per annex: the `ws` socket to the box's `/ws` (token in the
   `Authorization` header, no `Origin`), the health with the token that confirms the link, one
   request at a time with a 10 s timeout and one retry of a 503 `Busy`, a lost link after 45 s

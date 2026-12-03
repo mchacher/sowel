@@ -416,7 +416,8 @@ annexe et sert une partie de l'API de Sowel ; Sowel en est le client.
   boîtier rattaché à nouveau (même `boxName` : même annexe, nouveau jeton), la limite de 8, le
   retrait avec le détachement côté boîtier, et l'état du lien en mémoire avec ses événements
   `annex.*`. Démarré une fois le serveur à l'écoute, sauté en mode shadow (une copie de la
-  production ne doit pas prendre une place de connexion sur les boîtiers), arrêté à l'extinction.
+  production ne doit ni prendre une place de connexion sur les boîtiers, ni révoquer le jeton de la
+  production en retirant une annexe), arrêté à l'extinction.
 - **`AnnexClient`**, un par annexe : la socket `ws` vers le `/ws` du boîtier (jeton dans l'en-tête
   `Authorization`, sans `Origin`), le health avec le jeton qui confirme le lien, une requête à la
   fois avec un délai de 10 s et une seule reprise d'un 503 `Busy`, un lien perdu après 45 s sans

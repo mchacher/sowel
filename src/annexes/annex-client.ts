@@ -176,6 +176,13 @@ export class AnnexClient {
   /** The tail of the request queue: each request starts when the previous one settled. */
   private queue: Promise<unknown> = Promise.resolve();
   private readonly timings: AnnexTimings;
+  /**
+   * Bumped by every stop (and so every restart): a request, a health or a
+   * timer of an earlier link that settles late changes nothing of the
+   * current one (a timeout at the old address does not drop the socket to the
+   * new one; a 401 for the old token does not detach the new one).
+   */
+  private generation = 0;
 
   constructor(private readonly options: AnnexClientOptions) {
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
@@ -199,6 +206,7 @@ export class AnnexClient {
 
   /** Closes the socket and every timer. Requests already queued still settle. */
   stop(): void {
+    this.generation += 1;
     this.running = false;
     this.clearReconnect();
     this.clearSilence();
@@ -221,6 +229,7 @@ export class AnnexClient {
    */
   request(method: string, path: string, options: AnnexRequestOptions = {}): Promise<AnnexResponse> {
     const run = async (): Promise<AnnexResponse> => {
+      const generation = this.generation;
       let res: AnnexResponse;
       try {
         res = await annexFetch(this.address, method, path, this.token, {
@@ -229,10 +238,14 @@ export class AnnexClient {
           busyRetryMs: options.busyRetryMs ?? this.timings.busyRetryMs,
         });
       } catch (err) {
-        if (err instanceof AnnexUnreachableError) this.lost(err.message);
+        if (err instanceof AnnexUnreachableError && generation === this.generation) {
+          this.lost(err.message);
+        }
         throw err;
       }
-      if (res.status === 401 && path !== "/api/v1/health") this.markRevoked();
+      if (res.status === 401 && path !== "/api/v1/health" && generation === this.generation) {
+        this.markRevoked();
+      }
       return res;
     };
     const next = this.queue.then(run, run);
@@ -274,9 +287,13 @@ export class AnnexClient {
     }
     this.socket = socket;
     let refusedDetail: string | null = null;
+    let refusedToken = false;
 
     socket.on("unexpected-response", (_req, res) => {
       try {
+        // A 401 before the upgrade says what a close 4001 says (FR3: a 401 on
+        // any route but the health).
+        refusedToken = res.statusCode === 401;
         refusedDetail =
           res.statusCode === 503
             ? DETAIL_NO_SEAT
@@ -322,7 +339,7 @@ export class AnnexClient {
         if (this.socket !== socket) return;
         this.socket = null;
         this.clearSilence();
-        if (code === CLOSE_INVALID_TOKEN) {
+        if (code === CLOSE_INVALID_TOKEN || refusedToken) {
           this.markRevoked();
           return;
         }
@@ -342,13 +359,14 @@ export class AnnexClient {
 
   /** The socket is open: the health with the token must give a version for the link to count. */
   private async confirm(socket: WebSocket): Promise<void> {
+    const generation = this.generation;
     let version: string | null;
     try {
       version = await this.health();
     } catch {
       return; // lost() already ran
     }
-    if (this.socket !== socket || !this.running) return;
+    if (this.socket !== socket || !this.running || generation !== this.generation) return;
     if (version === null) {
       this.logger.warn("Annex health answered without a version: the token is not confirmed");
       this.dropSocket();
@@ -388,6 +406,7 @@ export class AnnexClient {
   /** The link is lost: unreachable, and one attempt scheduled in 10 s. */
   private lost(detail: string): void {
     if (!this.running || this.revoked) return;
+    this.clearSilence();
     this.dropSocket();
     this.setStatus("unreachable", detail);
     this.scheduleReconnect();

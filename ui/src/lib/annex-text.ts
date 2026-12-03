@@ -14,6 +14,9 @@ const REFUSALS: Record<string, string> = {
   "Too many attempts, retry in 1 minute": "annexes.error.tooMany",
   "The box refuses this address: use its IP address": "annexes.error.refusesAddress",
   "Annex not found": "annexes.error.notFound",
+  "The name must have 1 to 64 characters": "annexes.error.name",
+  "Parent zone not found": "annexes.error.parentZoneNotFound",
+  "The parent zone cannot be an annex's zone": "annexes.error.parentZoneAnnex",
 };
 
 const DETAILS: Record<string, string> = {

@@ -102,7 +102,8 @@ describe("AnnexClient (spec 230, FR3)", () => {
   });
 
   it("a closed socket: unreachable, then one attempt per delay, never two at once", async () => {
-    const c = await attachedClient();
+    // A long silence delay, so that no silence closes the socket during the count.
+    const c = await attachedClient({ ...FAST, silenceMs: 5000 });
     c.start();
     await waitFor(() => last() === "connected");
     box.closeAll(1001, "Going away");
@@ -188,6 +189,53 @@ describe("AnnexClient (spec 230, FR3)", () => {
     expect(last()).toBe("unreachable");
     for (const ws of seats) ws.close();
     await waitFor(() => last() === "connected");
+  });
+
+  it("a 401 before the upgrade: detached, nothing tried again", async () => {
+    box.upgradeStatus = 401;
+    const c = await attachedClient();
+    c.start();
+    await waitFor(() => last() === "detached");
+    const upgrades = box.upgradeOrigins.length;
+    await sleep(400);
+    expect(box.upgradeOrigins.length).toBe(upgrades);
+  });
+
+  it("a request lost after a restart changes nothing of the new link", async () => {
+    const c = await attachedClient({ ...FAST, requestTimeoutMs: 600, silenceMs: 5000 });
+    c.start();
+    await waitFor(() => last() === "connected");
+    box.answerDelayMs = 2000;
+    const old = c.request("GET", "/api/v1/devices"); // will time out at the "old" link
+    await sleep(50);
+    box.answerDelayMs = 0;
+    statuses = [];
+    // The same address (`localhost` may resolve to ::1 first, where the fake box does not listen).
+    c.restart(box.address, box.currentToken!);
+    // The queue is behind the hanging request; the socket of the new link opens meanwhile.
+    await expect(old).rejects.toThrow(/No answer from/);
+    await waitFor(() => last() === "connected");
+    await sleep(300);
+    // The old request's timeout never touched the new link.
+    expect(statuses.map((s) => s.status)).toEqual(["connecting", "connected"]);
+  });
+
+  it("a request timeout clears the silence timer of the lost socket", async () => {
+    // The next attempt comes after the old silence deadline would have passed.
+    const c = await attachedClient({
+      ...FAST,
+      silenceMs: 500,
+      requestTimeoutMs: 300,
+      reconnectMs: 500,
+    });
+    c.start();
+    await waitFor(() => last() === "connected");
+    statuses = [];
+    box.answerDelayMs = 1000;
+    await expect(c.request("GET", "/api/v1/devices")).rejects.toThrow(/No answer from/);
+    box.answerDelayMs = 0;
+    await waitFor(() => last() === "connected");
+    expect(statuses.some((s) => s.detail === DETAIL_SILENT)).toBe(false);
   });
 
   it("three calls made together are sent one after the other", async () => {

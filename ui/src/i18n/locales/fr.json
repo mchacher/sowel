@@ -2464,5 +2464,8 @@
   "annexes.detail.silent": "Aucun signe de vie du boîtier depuis 45 s",
   "annexes.detail.notConfirmed": "Le boîtier n'a pas confirmé le lien",
   "annexes.detail.lost": "Connexion perdue (code {{code}})",
-  "annexes.detail.refused": "Le boîtier a refusé la connexion en direct (HTTP {{status}})"
+  "annexes.detail.refused": "Le boîtier a refusé la connexion en direct (HTTP {{status}})",
+  "annexes.error.name": "Le nom doit compter de 1 à 64 caractères",
+  "annexes.error.parentZoneNotFound": "Cette zone parente n'existe plus",
+  "annexes.error.parentZoneAnnex": "La zone parente ne peut pas être une zone d'annexe"
 }

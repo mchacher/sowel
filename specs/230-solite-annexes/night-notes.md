@@ -48,6 +48,20 @@ the link`). A revoked token closes the socket with 4001 anyway, which turns `det
 15. **Address rule**: also accepts one trailing slash (`http://192.168.1.42/`, a copied address)
     and refuses the legacy IPv4 forms that `URL` rewrites (`192.168.1` would become `192.168.0.1`).
 
+16. **A removal on a shadow instance does not ask the box to revoke the token** (review finding):
+    the token is production's, and revoking it would detach production. The row is removed in the
+    shadow's database only.
+17. **Removals go through the same queue as attaches**, and the row is deleted before the box is
+    asked to revoke the token: an update or an attach-again during the box's detach cannot bring
+    a removed annex's client back (review finding).
+18. **A 401 on the `/ws` upgrade counts as revoked** (detached, no retry), as FR3 says for any route
+    but the health. The box answers 4001 after the upgrade instead; a 401 is for a proxy or a later
+    box.
+19. **The parent zone is checked again after the pairing**; if it was deleted meanwhile, or the
+    insert fails for any reason, the box's new token is given back before the refusal.
+20. **The client counts its links** (a generation bumped at every stop): a request, a health or a
+    timer of an earlier link that settles late changes nothing of the current one.
+
 ### Differences from the spec
 
 - None in behaviour. The fake box is `node:http` rather than Fastify (decision 14).

@@ -2464,5 +2464,8 @@
   "annexes.detail.silent": "No sign of life from the box for 45 s",
   "annexes.detail.notConfirmed": "The box did not confirm the link",
   "annexes.detail.lost": "Connection lost (code {{code}})",
-  "annexes.detail.refused": "The box refused the live connection (HTTP {{status}})"
+  "annexes.detail.refused": "The box refused the live connection (HTTP {{status}})",
+  "annexes.error.name": "The name must have 1 to 64 characters",
+  "annexes.error.parentZoneNotFound": "This parent zone no longer exists",
+  "annexes.error.parentZoneAnnex": "The parent zone cannot be an annex's own zone"
 }

@@ -72,7 +72,7 @@ beforeEach(() => {
   zones = new ZoneManager(db, bus, silentLogger);
   zones.ensureRootZone();
   settings = new SettingsManager(db);
-  manager = new AnnexManager(db, bus, settings, zones, silentLogger, fastClients);
+  manager = new AnnexManager(db, bus, settings, zones, silentLogger, { makeClient: fastClients });
   manager.start();
 });
 
@@ -223,6 +223,46 @@ describe("AnnexManager (spec 230, slice A)", () => {
     await waitFor(() => box.connections === 2);
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
     expect(box.liveSockets).toBe(1);
+  });
+
+  it("in shadow mode, a removal does not ask the box to revoke production's token", async () => {
+    const box = await newBox();
+    const shadowDb = db;
+    const bus = new EventBus(silentLogger);
+    const shadow = new AnnexManager(shadowDb, bus, settings, zones, silentLogger, {
+      makeClient: fastClients,
+      isShadow: () => true,
+    });
+    const { annex } = await manager.attach(attachInput(box));
+    manager.stop();
+    await shadow.remove(annex.id);
+    expect(box.requests).not.toContain("DELETE /api/v1/system/sowel");
+    expect(box.attached).toBe(true);
+  });
+
+  it("an update during a removal finds no annex, and leaves no client behind", async () => {
+    const box = await newBox();
+    const { annex } = await manager.attach(attachInput(box));
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    box.answerDelayMs = 200; // the box's detach takes a while
+    const removing = manager.remove(annex.id);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(() => manager.update(annex.id, { name: "Late" })).toThrow(/Annex not found/);
+    await removing;
+    expect(manager.getClient(annex.id)).toBeUndefined();
+    expect(manager.getAll()).toHaveLength(0);
+  });
+
+  it("the parent zone deleted during the pairing: refused, and the token given back", async () => {
+    const box = await newBox();
+    const parent = zones.create({ name: "Jardin", parentId: ROOT_ZONE_ID });
+    box.pairDelayMs = 100;
+    const attaching = manager.attach(attachInput(box, { parentZoneId: parent.id }));
+    await new Promise((r) => setTimeout(r, 30));
+    zones.delete(parent.id);
+    await expect(attaching).rejects.toMatchObject({ status: 400 });
+    expect(box.attached).toBe(false);
+    expect(manager.getAll()).toHaveLength(0);
   });
 
   it("a parent zone with an annex under it cannot be deleted", async () => {

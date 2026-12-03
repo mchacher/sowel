@@ -418,7 +418,9 @@ async function main() {
 
   // 11c-bis. Spec 230 — annexes: one client per attached Solite box, started
   // after the server listens (step 17a-ter), stopped at shutdown.
-  const annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger);
+  const annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger, {
+    isShadow: () => config.shadowMode,
+  });
 
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior

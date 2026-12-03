@@ -80,6 +80,10 @@ export class FakeBox {
   busyAnswers = 0;
   /** Delay every answer (other than the pairing) by this long. */
   answerDelayMs = 0;
+  /** Answer the `/ws` upgrade with this HTTP status instead of upgrading. */
+  upgradeStatus: number | null = null;
+  /** Delay the pairing's answer by this long. */
+  pairDelayMs = 0;
   /** Do not answer the `/ws` upgrade at all. */
   silentUpgrade = false;
   /** Do not send the `connected` message (and so no reaction from Sowel). */
@@ -193,6 +197,7 @@ export class FakeBox {
     };
 
     if (req.method === "POST" && path === "/api/v1/system/sowel/pair") {
+      if (this.pairDelayMs > 0) await new Promise((r) => setTimeout(r, this.pairDelayMs));
       return this.pair(raw, send, res);
     }
 
@@ -267,6 +272,13 @@ export class FakeBox {
   private onUpgrade(req: IncomingMessage, socket: Socket, head: Buffer): void {
     this.upgradeOrigins.push(req.headers.origin);
     if (this.silentUpgrade) return;
+    if (this.upgradeStatus !== null) {
+      const body = JSON.stringify({ error: "Invalid or expired token" });
+      socket.end(
+        `HTTP/1.1 ${this.upgradeStatus} Refused\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`,
+      );
+      return;
+    }
     if (this.sockets.size >= MAX_SEATS) {
       const body = JSON.stringify({ error: "Busy" });
       socket.end(

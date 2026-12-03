@@ -73,6 +73,17 @@ export interface UpdateInput {
   parentZoneId?: string;
 }
 
+export interface AnnexManagerOptions {
+  /** The client a manager builds; a seam for the tests. */
+  makeClient?: AnnexClientFactory;
+  /**
+   * True in shadow mode (spec 124): a copy of production must not touch the
+   * boxes with production's tokens, so a removal there does not ask the box
+   * to revoke the token production still uses.
+   */
+  isShadow?: () => boolean;
+}
+
 /** The client a manager builds; a seam for the tests. */
 export type AnnexClientFactory = (
   row: { id: string; address: string; token: string },
@@ -88,8 +99,13 @@ export class AnnexManager {
   private readonly statuses = new Map<string, { status: AnnexStatus; detail: string | null }>();
   private readonly makeClient: AnnexClientFactory;
   private started = false;
-  /** Serialises the attaches: two at once must not both pass the bound or the same box. */
-  private attaching: Promise<unknown> = Promise.resolve();
+  /**
+   * Serialises the attaches and the removals: two attaches at once must not
+   * both pass the bound or both create the same box, and an attach of the box
+   * being removed waits for the removal to end.
+   */
+  private writes: Promise<unknown> = Promise.resolve();
+  private readonly isShadow: () => boolean;
 
   constructor(
     private readonly db: Database.Database,
@@ -97,11 +113,12 @@ export class AnnexManager {
     private readonly settings: Pick<SettingsManager, "get">,
     private readonly zones: Pick<ZoneManager, "getById">,
     logger: Logger,
-    makeClient?: AnnexClientFactory,
+    options: AnnexManagerOptions = {},
   ) {
     this.logger = logger.child({ module: "annex-manager" });
+    this.isShadow = options.isShadow ?? (() => false);
     this.makeClient =
-      makeClient ??
+      options.makeClient ??
       ((row, hooks) =>
         new AnnexClient({
           annexId: row.id,
@@ -159,9 +176,12 @@ export class AnnexManager {
    * and address, and keeps everything else.
    */
   attach(input: AttachInput): Promise<{ annex: Annex; created: boolean }> {
-    const run = () => this.attachNow(input);
-    const next = this.attaching.then(run, run);
-    this.attaching = next.catch(() => undefined);
+    return this.serialised(() => this.attachNow(input));
+  }
+
+  private serialised<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.writes.then(task, task);
+    this.writes = next.catch(() => undefined);
     return next;
   }
 
@@ -200,21 +220,29 @@ export class AnnexManager {
     }
 
     const id = randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO annexes (id, name, box_name, address, token, version, parent_zone_id, zone_id, attached_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-      )
-      .run(
-        id,
-        name,
-        paired.boxName,
-        address,
-        paired.token,
-        paired.version,
-        input.parentZoneId,
-        new Date().toISOString(),
-      );
+    try {
+      // The parent zone may have been deleted during the pairing.
+      this.checkParentZone(input.parentZoneId);
+      this.db
+        .prepare(
+          `INSERT INTO annexes (id, name, box_name, address, token, version, parent_zone_id, zone_id, attached_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        )
+        .run(
+          id,
+          name,
+          paired.boxName,
+          address,
+          paired.token,
+          paired.version,
+          input.parentZoneId,
+          new Date().toISOString(),
+        );
+    } catch (err) {
+      // Never leave the box holding a token Sowel did not keep.
+      await this.giveBack(address, paired.token);
+      throw err;
+    }
     this.statuses.set(id, { status: "connecting", detail: null });
     const annex = this.getById(id)!;
     this.eventBus.emit({ type: "annex.created", annex });
@@ -251,18 +279,24 @@ export class AnnexManager {
   // ── Removal (FR4) ──────────────────────────────────────────
 
   /** Removes the annex; the box is asked to revoke the token, best effort. */
-  async remove(id: string): Promise<void> {
+  remove(id: string): Promise<void> {
+    return this.serialised(() => this.removeNow(id));
+  }
+
+  private async removeNow(id: string): Promise<void> {
     const row = this.row(id);
     if (!row) throw new AnnexError("Annex not found", 404);
     const client = this.clients.get(id);
     client?.stop();
     this.clients.delete(id);
-    await this.giveBack(row.address, row.token, client);
+    // The row goes first: nothing (an update, a status) can bring the annex
+    // back while the box is asked to revoke the token.
     // Slice B: the annex's mirror (equipments, zones, devices) goes with it.
     this.db.prepare("DELETE FROM annexes WHERE id = ?").run(id);
     this.statuses.delete(id);
     this.eventBus.emit({ type: "annex.removed", annexId: id });
     this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
+    await this.giveBack(row.address, row.token, client);
   }
 
   // ── Internals ──────────────────────────────────────────────
@@ -297,6 +331,10 @@ export class AnnexManager {
 
   /** Asks the box to revoke a token; never throws. */
   private async giveBack(address: string, token: string, client?: AnnexClient): Promise<void> {
+    if (this.isShadow()) {
+      this.logger.warn({ address }, "Shadow mode: the box is not asked to revoke the token");
+      return;
+    }
     const box =
       client ??
       new AnnexClient({

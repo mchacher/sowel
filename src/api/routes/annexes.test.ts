@@ -36,13 +36,8 @@ beforeEach(async () => {
   const bus = new EventBus(silentLogger);
   const zones = new ZoneManager(db, bus, silentLogger);
   zones.ensureRootZone();
-  manager = new AnnexManager(
-    db,
-    bus,
-    new SettingsManager(db),
-    zones,
-    silentLogger,
-    (row, hooks) =>
+  manager = new AnnexManager(db, bus, new SettingsManager(db), zones, silentLogger, {
+    makeClient: (row, hooks) =>
       new AnnexClient({
         annexId: row.id,
         address: row.address,
@@ -52,7 +47,7 @@ beforeEach(async () => {
         timings: { reconnectMs: 150, requestTimeoutMs: 300, busyRetryMs: 50 },
         ...hooks,
       }),
-  );
+  });
   manager.start();
   box = new FakeBox();
   await box.start();
