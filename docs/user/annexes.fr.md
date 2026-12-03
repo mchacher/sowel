@@ -121,6 +121,32 @@ qui applique ses propres règles, et la nouvelle valeur revient du boîtier en m
 - Les ordres vers une annexe partent un par un, dans leur ordre d'arrivée. Un ordre qui attend
   son tour plus de 10 secondes échoue sans être envoyé.
 
+## Ce qui tourne sur le boîtier { #what-runs-on-the-box }
+
+Le boîtier fait tourner ses propres recettes et a ses propres modes. Ils continuent quand le lien
+avec Sowel est coupé, et ne se règlent que sur le boîtier. Sowel les montre, en lecture seule :
+
+- **Sur une pièce de l'annexe**, le panneau **Comportements** a un groupe **Tourne sur le
+  boîtier**, sous les recettes de Sowel : chaque recette du boîtier réglée sur cette pièce, avec
+  son nom et son état : **Activée**, **Désactivée**, ou **En erreur** avec la raison donnée par le
+  boîtier. Une recette du boîtier qui ne nomme aucune pièce apparaît sur la zone de l'annexe
+  elle-même. **Régler sur le boîtier** ouvre le boîtier, où la recette se modifie ; il n'y a pas
+  d'interrupteur dans Sowel.
+- **Sur la carte de l'annexe**, dans **Administration > Annexes**, **Actif sur le boîtier : Nuit**
+  nomme les modes du boîtier qui sont actifs. Rien ne s'affiche quand aucun ne l'est.
+
+![Ce qui tourne sur le boîtier, sur une pièce de l'annexe](../screenshots/annex-runs-on-box-fr.png)
+
+Une recette ajoutée, désactivée ou supprimée sur le boîtier, ou un mode activé là-bas, apparaît
+dans Sowel en quelques secondes. Quand le lien est coupé, Sowel montre ce qu'il a lu en dernier.
+Sowel apprend qu'une recette est en erreur quand le boîtier le signale : après un redémarrage de
+Sowel, l'erreur réapparaît au prochain signalement du boîtier.
+
+Les modes du boîtier ne sont pas dans la page **Modes** de Sowel, et les modes de Sowel ne
+changent pas ceux du boîtier : un mode « Nuit » de chaque côté, ce sont deux modes. Une recette de
+Sowel peut toujours utiliser les équipements de l'annexe ; elle tourne sur Sowel, comme décrit
+plus haut.
+
 ## Modifier et retirer
 
 **Modifier** renomme l'annexe, la place sous une autre zone, ou lui donne une nouvelle adresse

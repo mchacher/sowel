@@ -330,14 +330,16 @@ Both route to the `energy` WebSocket topic. A session is one plug-in on an `ev_c
 
 ### Annexes (spec 230)
 
-| Event                  | Payload                         |
-| ---------------------- | ------------------------------- |
-| `annex.created`        | `annex: Annex`                  |
-| `annex.updated`        | `annex: Annex`                  |
-| `annex.removed`        | `annexId`                       |
-| `annex.status.changed` | `annexId, status, statusDetail` |
+| Event                       | Payload                         |
+| --------------------------- | ------------------------------- |
+| `annex.created`             | `annex: Annex`                  |
+| `annex.updated`             | `annex: Annex`                  |
+| `annex.removed`             | `annexId`                       |
+| `annex.status.changed`      | `annexId, status, statusDetail` |
+| `annex.automations.changed` | `annexId`                       |
 
-All four route to the `system` WebSocket topic. `annexes` (migration 048) holds one row per
+All five route to the `system` WebSocket topic. What runs on a box (its recipe instances and
+modes, spec 230 slice D) is held in memory per annex and has no table. `annexes` (migration 048) holds one row per
 Solite box attached to this Sowel: `id` (UUID), `name` (chosen in Sowel), `box_name` (unique, the
 box's network name: its identity, the same after a reset of the box), `address`
 (`http://<host>[:port]`), `token` (the box's token for this Sowel, never in an answer, an event or

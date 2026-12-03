@@ -2481,5 +2481,13 @@
   "annexes.order.noAnswer": "Pas de réponse du boîtier, l'ordre peut encore s'exécuter",
   "annexes.order.refused": "Refusé par le boîtier : {{reason}}",
   "annexes.card.retypedMeters_one": "« {{names}} » apparaît ici comme compteur d'énergie : le compteur principal de la maison reste celui de Sowel.",
-  "annexes.card.retypedMeters_other": "« {{names}} » apparaissent ici comme compteurs d'énergie : les compteurs principaux de la maison restent ceux de Sowel."
+  "annexes.card.retypedMeters_other": "« {{names}} » apparaissent ici comme compteurs d'énergie : les compteurs principaux de la maison restent ceux de Sowel.",
+  "annexes.automations.title": "Tourne sur le boîtier",
+  "annexes.automations.help": "Tourne sur le boîtier, même quand le lien avec Sowel est coupé. Se règle sur le boîtier.",
+  "annexes.automations.enabled": "Activée",
+  "annexes.automations.disabled": "Désactivée",
+  "annexes.automations.error": "En erreur : {{reason}}",
+  "annexes.automations.setOnBox": "Régler sur le boîtier",
+  "annexes.card.activeModes_one": "Actif sur le boîtier : {{modes}}",
+  "annexes.card.activeModes_other": "Actifs sur le boîtier : {{modes}}"
 }

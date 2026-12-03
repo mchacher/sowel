@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { AnnexManager } from "../../annexes/annex-manager.js";
 import { AnnexError } from "../../annexes/annex-manager.js";
 import { pathIsUnder, requireAdmin } from "../../auth/auth-middleware.js";
+import type { UserManager } from "../../auth/user-manager.js";
 
 // Spec 230 — annexes: Solite boxes attached to this Sowel. Reads for any
 // session, writes for the administrators (the global mutation gate already
@@ -32,10 +33,12 @@ const updateBodySchema = {
 
 interface AnnexesDeps {
   annexManager: AnnexManager;
+  /** The session user's language, for the names of what runs on a box. Absent: English. */
+  userManager?: Pick<UserManager, "getById">;
 }
 
 export function registerAnnexRoutes(app: FastifyInstance, deps: AnnexesDeps): void {
-  const { annexManager } = deps;
+  const { annexManager, userManager } = deps;
 
   app.addHook("onRequest", async (request, reply) => {
     if (pathIsUnder(request, "/api/v1/annexes") && request.method !== "GET") {
@@ -60,6 +63,32 @@ export function registerAnnexRoutes(app: FastifyInstance, deps: AnnexesDeps): vo
     if (!annex) return reply.code(404).send({ error: "Annex not found" });
     return annex;
   });
+
+  // GET /api/v1/annexes/:id/automations — what runs on the box (FR12), any
+  // session; the last known while the annex is not connected. `?lang=`: the
+  // interface's language, for the box's recipe names; else the user's
+  // preferred language; else the box's own names.
+  app.get<{ Params: { id: string }; Querystring: { lang?: string } }>(
+    "/api/v1/annexes/:id/automations",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: { lang: { type: "string", pattern: "^[a-z]{2}$" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const userId = request.auth?.userId;
+      const lang =
+        request.query.lang ||
+        (userId && userManager?.getById(userId)?.preferences?.language) ||
+        "en";
+      const automations = annexManager.getAutomations(request.params.id, lang);
+      if (!automations) return reply.code(404).send({ error: "Annex not found" });
+      return automations;
+    },
+  );
 
   // POST /api/v1/annexes — 201 for a new annex, 200 for the same box attached again.
   app.post<{ Body: { address: string; code: string; name: string; parentZoneId: string } }>(

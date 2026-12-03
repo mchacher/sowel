@@ -20,6 +20,10 @@
 //   or 404 for a bad value or alias, 502 with the radio's reason, 503
 //   `Busy`, 503 `Safe mode: the engine is stopped`). Every order is logged in
 //   `orders`.
+// - `GET /api/v1/recipes`, `/recipe-instances`, `/modes` (slice D): what
+//   `automations` holds (empty lists by default; `recordedAutomations()` is
+//   the host program's answer with two script recipes, two instances and two
+//   modes).
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -87,6 +91,34 @@ export const RECORDED_IDS = {
   plugDevice: "ad9b2371-888e-423d-babc-3f1eb2907c97",
   motionDevice: "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
   climateDevice: "eaf87ef3-bf8c-4b64-a948-43876c254061",
+} as const;
+
+/** What runs on the box (slice D): the answers of `/recipes`, `/recipe-instances`, `/modes`. */
+export interface BoxAutomations {
+  recipes: Record<string, unknown>[];
+  recipeInstances: Record<string, unknown>[];
+  modes: Record<string, unknown>[];
+}
+
+/**
+ * A fresh copy of what the host program answered (see `_source` in the file):
+ * the recipes `motion-light` and `schedule-on-off` (with their French names),
+ * a motion-light in Atelier (enabled), a schedule-on-off in Atelier
+ * (disabled), the modes Absent and Nuit (active).
+ */
+export function recordedAutomations(): BoxAutomations {
+  const raw = JSON.parse(
+    readFileSync(new URL("./recorded-automations.json", import.meta.url), "utf8"),
+  ) as BoxAutomations;
+  return { recipes: raw.recipes, recipeInstances: raw.recipeInstances, modes: raw.modes };
+}
+
+/** The recorded ids of `recordedAutomations()`. */
+export const RECORDED_AUTOMATION_IDS = {
+  motionLight: "7fa396c3-fb3b-42fe-a3c5-07e2b3ea97aa",
+  schedule: "882712e6-9650-4381-a5eb-b69bf44e785c",
+  modeAbsent: "550f9af4-e1c5-41e1-98c6-3abbfa66a0b3",
+  modeNuit: "e558884a-94f1-45a2-8632-2ad66e261b11",
 } as const;
 
 /** One order the box received (slice C). */
@@ -160,6 +192,12 @@ export class FakeBox {
     zones: RECORDED.zones.map((z) => ({ ...z, children: [] })),
     equipments: [],
   };
+  /** What `/recipes`, `/recipe-instances` and `/modes` answer (slice D). */
+  automations: BoxAutomations = { recipes: [], recipeInstances: [], modes: [] };
+  /** Paths answered 404 (a box that does not serve them). */
+  readonly notFound = new Set<string>();
+  /** Called with `METHOD path` for every request (a test's counter). */
+  onEachRequest: ((request: string) => void) | null = null;
   /** Paths answered 500 (a read that fails). */
   readonly failing = new Set<string>();
   /** The answers to the next orders, in turn; 200 `{"success":true}` when empty. */
@@ -275,6 +313,7 @@ export class FakeBox {
   private async onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = (req.url ?? "/").split("?")[0];
     this.requests.push(`${req.method} ${path}`);
+    this.onEachRequest?.(`${req.method} ${path}`);
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const raw = Buffer.concat(chunks).toString();
@@ -312,6 +351,9 @@ export class FakeBox {
         this.detachFromBox();
         return send(204);
       }
+      if (req.method === "GET" && this.notFound.has(path)) {
+        return send(404, { error: "Not found" });
+      }
       if (req.method === "GET" && this.failing.has(path)) {
         return send(500, { error: "Internal error" });
       }
@@ -331,6 +373,14 @@ export class FakeBox {
       if (req.method === "GET" && path === "/api/v1/equipments") {
         return send(200, this.snapshot.equipments);
       }
+      if (req.method === "GET" && path === "/api/v1/recipes") {
+        return send(200, this.automations.recipes);
+      }
+      if (req.method === "GET" && path === "/api/v1/recipe-instances") {
+        return send(200, this.automations.recipeInstances);
+      }
+      if (req.method === "GET" && path === "/api/v1/modes")
+        return send(200, this.automations.modes);
       return send(404, { error: "Not found" });
     } finally {
       this.inFlight -= 1;

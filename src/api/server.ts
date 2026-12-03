@@ -397,7 +397,7 @@ export async function createServer(deps: ServerDeps) {
   });
   registerChartRoutes(app, { chartManager });
   registerMqttBrokerRoutes(app, { mqttBrokerManager });
-  if (annexManager) registerAnnexRoutes(app, { annexManager });
+  if (annexManager) registerAnnexRoutes(app, { annexManager, userManager });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {
     notificationPublisherManager,

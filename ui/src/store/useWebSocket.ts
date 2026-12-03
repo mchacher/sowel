@@ -315,6 +315,10 @@ function resyncAllStores(): void {
   useRecipes.getState().fetchRecipes();
   useRecipes.getState().fetchInstances();
   useModes.getState().fetchModes();
+  // Spec 230 — the annexes and what runs on their boxes, when a page read them.
+  const annexes = useAnnexes.getState();
+  if (annexes.loaded) void annexes.refresh();
+  for (const annexId of Object.keys(annexes.automations)) void annexes.fetchAutomations(annexId);
   // The arbiter (issue #589) and the activity feed are fed only by live
   // `energy.*` / `activity.added` events after their mount fetch, so a
   // reconnect would otherwise leave them frozen until the panel remounts.
@@ -656,6 +660,9 @@ function handleEvent(event: EngineEvent): void {
       break;
     case "annex.status.changed":
       useAnnexes.getState().setStatus(event.annexId, event.status, event.statusDetail);
+      break;
+    case "annex.automations.changed":
+      void useAnnexes.getState().fetchAutomations(event.annexId);
       break;
   }
 }

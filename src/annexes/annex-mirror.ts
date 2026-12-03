@@ -115,6 +115,11 @@ export interface AnnexMirrorDeps {
   getClient: (annexId: string) => MirrorClient | undefined;
   /** The annex as the API shows it, for `annex.updated` when its grafted zone is set. */
   getAnnex: (annexId: string) => Annex | null;
+  /**
+   * Called after each reconcile that succeeded (slice D reads what runs on
+   * the box there, after the mirror's reads). Must not throw.
+   */
+  onReconciled?: (annexId: string) => void;
   timings?: Partial<MirrorTimings>;
 }
 
@@ -647,6 +652,7 @@ export class AnnexMirror {
         this.logger.warn({ err, annexId }, "Held annex event not applied");
       }
     }
+    this.deps.onReconciled?.(annexId);
   }
 
   private scheduleRetry(annexId: string, state: MirrorState): void {

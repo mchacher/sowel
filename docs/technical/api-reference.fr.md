@@ -568,13 +568,14 @@ Une annexe est un boîtier [Solite](../user/annexes.md) rattaché à ce Sowel. L
 session, écriture pour les administrateurs. Le jeton que le boîtier donne à Sowel n'apparaît dans
 aucune réponse, aucun événement, aucune ligne de journal.
 
-| Method   | Path                  | Description                                                                                                                  |
-| -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/annexes`     | Liste les annexes, chacune avec le `status` de son lien et son `statusDetail`.                                               |
-| `GET`    | `/api/v1/annexes/:id` | Une annexe.                                                                                                                  |
-| `POST`   | `/api/v1/annexes`     | Rattache un boîtier. Body : `{ address, code, name, parentZoneId }`. 201 pour une nouvelle annexe, 200 si elle l'était déjà. |
-| `PUT`    | `/api/v1/annexes/:id` | La modifie. Body : `{ address?, name?, parentZoneId? }`. Une nouvelle adresse est essayée aussitôt.                          |
-| `DELETE` | `/api/v1/annexes/:id` | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
+| Method   | Path                              | Description                                                                                                                  |
+| -------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/annexes`                 | Liste les annexes, chacune avec le `status` de son lien et son `statusDetail`.                                               |
+| `GET`    | `/api/v1/annexes/:id`             | Une annexe.                                                                                                                  |
+| `GET`    | `/api/v1/annexes/:id/automations` | Ce qui tourne sur le boîtier : ses instances de recettes et ses modes, en lecture seule. Voir plus bas.                      |
+| `POST`   | `/api/v1/annexes`                 | Rattache un boîtier. Body : `{ address, code, name, parentZoneId }`. 201 pour une nouvelle annexe, 200 si elle l'était déjà. |
+| `PUT`    | `/api/v1/annexes/:id`             | La modifie. Body : `{ address?, name?, parentZoneId? }`. Une nouvelle adresse est essayée aussitôt.                          |
+| `DELETE` | `/api/v1/annexes/:id`             | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
 
 La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
 statusDetail, attachedAt, retypedMeters }`. `retypedMeters` nomme les compteurs principaux ou de
@@ -602,7 +603,8 @@ Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de 
 
 Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :
 `annex.created`, `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`),
-`annex.status.changed` (`{ annexId, status, statusDetail }`).
+`annex.status.changed` (`{ annexId, status, statusDetail }`), `annex.automations.changed`
+(`{ annexId }`).
 
 `PUT` avec un nouveau `name` renomme la zone greffée, avec un nouveau `parentZoneId` la déplace
 (`zone.updated`). La zone parente ne peut pas être une zone d'annexe (400). `DELETE` supprime aussi
@@ -649,6 +651,38 @@ boîtier applique les siens.
 Un ordre en échec n'est jamais envoyé plus tard, et `POST /api/v1/zones/:id/orders/:orderKey` le
 compte dans `errors`. La nouvelle valeur revient par le flux du boîtier en
 `equipment.data.changed`.
+
+### Ce qui tourne sur le boîtier
+
+`GET /api/v1/annexes/:id/automations` (toute session ; 404 `Annex not found`) répond ce que Sowel a
+lu en dernier des instances de recettes et des modes du boîtier. Sowel lit `/recipes`,
+`/recipe-instances` et `/modes` du boîtier après chaque réconciliation du miroir, et de nouveau
+2 s après le dernier événement `recipe.instance.created`, `.removed`, `.started`, `.stopped`,
+`.error` ou `mode.*` du boîtier (`recipe.instance.state.changed` ne relit les instances que pour une instance en erreur : elle ne tourne pas, donc son changement d'état est une activation ou désactivation faite sur le boîtier). Une route à laquelle le boîtier répond 404 est prise pour vide et n'est plus demandée avant le prochain déclencheur ; un autre échec garde le dernier connu et réessaie après 30 s. Il
+les garde en mémoire, par annexe ; tant que l'annexe n'est pas connectée, la réponse est la
+dernière connue (des listes vides avant la première lecture). Rien n'est écrit dans la base de
+Sowel, et rien ici ne change le boîtier.
+
+```ts
+interface AnnexAutomations {
+  recipeInstances: {
+    id: string; // celui du boîtier
+    recipeId: string;
+    recipeName: string; // le nom de la recette du boîtier, dans la langue demandée quand il l'a
+    icon?: string; // l'icône de la recette du boîtier
+    zoneId: string | null; // la zone miroir de son premier paramètre de zone ; la racine du boîtier est la zone greffée
+    enabled: boolean;
+    error: string | null; // le dernier `recipe.instance.error` du boîtier, jusqu'à son prochain démarrage ou arrêt
+  }[];
+  modes: { id: string; name: string; active: boolean }[];
+}
+```
+
+`?lang=fr` choisit la langue de `recipeName` (deux lettres) ; sans lui, la langue préférée de
+l'utilisateur. `error` ne vient que du flux du boîtier : après un redémarrage de Sowel il vaut
+`null` jusqu'au prochain signalement d'erreur du boîtier. L'événement `annex.automations.changed`
+(`{ annexId }`, topic `system`) dit quand la réponse a changé. Les modes du boîtier ne sont pas
+ceux de Sowel : `GET /api/v1/modes` ne les liste pas.
 
 ---
 

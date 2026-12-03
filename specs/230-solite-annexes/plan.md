@@ -1,6 +1,6 @@
 # Implementation Plan — Spec 230
 
-Slices A and B are built (2026-12-03). All slices go on one branch, `feat/230-solite-annexes` (the
+Slices A to D are built (2026-12-03). All slices go on one branch, `feat/230-solite-annexes` (the
 maintainer, 2026-12-03); each is built with `/sowel-feature` from this spec and shown to the
 user. A slice checks its part of `architecture.md` against the code of its day before it starts.
 
@@ -46,10 +46,11 @@ user. A slice checks its part of `architecture.md` against the code of its day b
 
 ### Slice D — What runs on the annex
 
-- D.1 — The three reads, their triggers and the 2 s wait; the automations kept in memory
-- D.2 — `GET /api/v1/annexes/:id/automations`
-- D.3 — UI: "Runs on the box" on the zone page; the active modes on the annex's card
-- D.4 — Docs
+- [x] D.1 — The three reads, their triggers and the 2 s wait; the automations kept in memory
+- [x] D.2 — `GET /api/v1/annexes/:id/automations`
+- [x] D.3 — UI (mockup waived by the maintainer for the night of 2026-12-03): "Runs on the box" on
+      the zone page; the active modes on the annex's card
+- [x] D.4 — Docs
 
 ### Slice E — Finding the boxes (optional)
 

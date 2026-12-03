@@ -462,7 +462,18 @@ on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appela
   sur le suivant.
   Le suivi de confirmation des ordres (spec 141) ignore les ordres d'une annexe : jamais retenus,
   rejoués ni surveillés.
-- Une tranche suivante de la spec 230 lit les recettes et les modes du boîtier.
+- **Ce qui tourne sur le boîtier** (tranche D) : `AnnexAutomationsReader` (`annex-automations.ts`)
+  lit `/recipe-instances`, `/recipes` et `/modes` du boîtier après chaque réconciliation (le crochet
+  `onReconciled` du miroir), et 2 s après le dernier événement `recipe.instance.created`,
+  `.removed`, `.started`, `.stopped`, `.error` ou `mode.*` que le boîtier envoie (topics `recipes`
+  et `modes`, aiguillés par `AnnexManager.handleBoxEvents`) ; `recipe.instance.state.changed` ne relit les instances que pour une instance en erreur (une instance qui ne tourne pas n'envoie pas de `.stopped` quand on la désactive). Un déclencheur ne lit que ce qui le concerne (un événement de mode les modes, un
+  événement d'instance les instances, et les recettes seulement quand une instance en nomme une pas
+  encore lue), et les lectures passent l'une après l'autre dans la file du client : un ordre attend
+  au plus derrière une lecture. Gardé en mémoire par annexe, le dernier connu quand le lien est
+  coupé ; `recipe.instance.error` donne à une instance son erreur jusqu'à son prochain démarrage ou
+  arrêt. Servi par `GET /api/v1/annexes/:id/automations` (zones résolues par `annex_remote_id`,
+  noms dans la langue demandée), avec `annex.automations.changed` quand la réponse change. Rien
+  n'est écrit en base, et les modes et recettes de Sowel ne voient jamais ceux du boîtier.
 
 Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

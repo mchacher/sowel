@@ -16,6 +16,7 @@ import type { SettingsManager } from "../core/settings-manager.js";
 import type { ZoneManager } from "../zones/zone-manager.js";
 import type {
   Annex,
+  AnnexAutomations,
   AnnexOrderDispatcher,
   AnnexOrderResult,
   AnnexStatus,
@@ -26,6 +27,7 @@ import { AnnexClient, AnnexOrderNoAnswerError, AnnexOrderNotSentError } from "./
 import { normalizeAnnexAddress } from "./annex-address.js";
 import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
 import type { AnnexMirror } from "./annex-mirror.js";
+import type { AnnexAutomationsReader } from "./annex-automations.js";
 
 /**
  * At most this many annexes. Each one holds a socket, a request queue and
@@ -38,8 +40,11 @@ export const MAX_ANNEXES = 8;
 /** The box's detach answers within this time on removal, or Sowel removes the annex all the same. */
 export const DETACH_TIMEOUT_MS = 5_000;
 
-/** The topics the client subscribes to: the link's own (`system`) and the mirror's (slice B). Slice D adds recipes, modes. */
-export const ANNEX_TOPICS = ["system", "devices", "zones", "equipments"];
+/**
+ * The topics the client subscribes to: the link's own (`system`), the
+ * mirror's (slice B), and what runs on the box (slice D: `recipes`, `modes`).
+ */
+export const ANNEX_TOPICS = ["system", "devices", "zones", "equipments", "recipes", "modes"];
 
 /** The longest name of an annex (the grafted zone's name). */
 export const MAX_ANNEX_NAME_CHARS = 64;
@@ -105,6 +110,11 @@ export interface AnnexManagerOptions {
     | "boxEquipmentId"
     | "retypedMeters"
   >;
+  /**
+   * What runs on the annexes (slice D): their recipe instances and modes.
+   * Absent, nothing is read of them.
+   */
+  automations?: Pick<AnnexAutomationsReader, "onStatus" | "onEvents" | "get" | "forget" | "stop">;
 }
 
 /** The client a manager builds; a seam for the tests. */
@@ -130,6 +140,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
   private writes: Promise<unknown> = Promise.resolve();
   private readonly isShadow: () => boolean;
   private readonly mirror: AnnexManagerOptions["mirror"];
+  private readonly automations: AnnexManagerOptions["automations"];
 
   constructor(
     private readonly db: Database.Database,
@@ -142,6 +153,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
     this.logger = logger.child({ module: "annex-manager" });
     this.isShadow = options.isShadow ?? (() => false);
     this.mirror = options.mirror;
+    this.automations = options.automations;
     this.makeClient =
       options.makeClient ??
       ((row, hooks) =>
@@ -167,6 +179,16 @@ export class AnnexManager implements AnnexOrderDispatcher {
   getById(id: string): Annex | null {
     const row = this.row(id);
     return row ? this.toAnnex(row) : null;
+  }
+
+  /**
+   * What runs on an annex (FR12): its recipe instances, with their names in
+   * `lang` when the box has it, and its modes. The last known while the link
+   * is down; null for an annex that does not exist.
+   */
+  getAutomations(id: string, lang: string): AnnexAutomations | null {
+    if (!this.row(id)) return null;
+    return this.automations?.get(id, lang) ?? { recipeInstances: [], modes: [] };
   }
 
   /** The client of an annex, for the slices that read the box (B, D) or order it (C). */
@@ -247,6 +269,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
     for (const client of this.clients.values()) client.stop();
     this.clients.clear();
     this.mirror?.stop();
+    this.automations?.stop();
   }
 
   // ── Attach (FR2) ───────────────────────────────────────────
@@ -376,6 +399,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
     client?.stop();
     this.clients.delete(id);
     this.mirror?.forget(id);
+    this.automations?.forget(id);
     // The row goes first: nothing (an update, a status) can bring the annex
     // back while the box is asked to revoke the token. Its mirror (equipments,
     // zones, devices) goes with it, in the same transaction (FR4).
@@ -505,15 +529,27 @@ export class AnnexManager implements AnnexOrderDispatcher {
     if (before && before.status === status && before.detail === detail) return;
     this.statuses.set(id, { status, detail });
     this.eventBus.emit({ type: "annex.status.changed", annexId: id, status, statusDetail: detail });
-    if (before?.status !== status) this.mirror?.onStatus(id, status);
+    if (before?.status !== status) {
+      // The reader first: a reconcile the mirror starts on `connected` ends by reading it.
+      this.automations?.onStatus(id, status);
+      this.mirror?.onStatus(id, status);
+    }
     const level = status === "connected" || status === "connecting" ? "info" : "warn";
     this.logger[level]({ annexId: id, status, detail }, "Annex status changed");
   }
 
-  /** What the box streams: the mirror reads the devices', zones' and equipments' events. */
+  /**
+   * What the box streams: the mirror reads the devices', zones' and
+   * equipments' events, the automations reader the recipes' and modes'.
+   */
   private handleBoxEvents(id: string, events: Record<string, unknown>[]): void {
     this.logger.trace({ annexId: id, count: events.length }, "Annex events received");
     if (!this.clients.has(id)) return; // removed meanwhile
     this.mirror?.onEvents(id, events);
+    try {
+      this.automations?.onEvents(id, events);
+    } catch (err) {
+      this.logger.warn({ err, annexId: id }, "Annex recipe or mode events not applied");
+    }
   }
 }

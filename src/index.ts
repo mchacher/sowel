@@ -88,6 +88,7 @@ import { PluginLoader } from "./plugins/plugin-loader.js";
 import { createServer } from "./api/server.js";
 import { AnnexManager } from "./annexes/annex-manager.js";
 import { AnnexMirror } from "./annexes/annex-mirror.js";
+import { AnnexAutomationsReader } from "./annexes/annex-automations.js";
 import { createSoliteIntegration } from "./annexes/solite-integration.js";
 
 /**
@@ -421,9 +422,17 @@ async function main() {
   // 11c-bis. Spec 230 — annexes: one client per attached Solite box, started
   // after the server listens (step 17a-ter), stopped at shutdown. The mirror
   // keeps the boxes' rooms, equipments and devices as Sowel rows (slice B);
-  // their devices belong to the core integration `solite`.
+  // their devices belong to the core integration `solite`. What runs on the
+  // boxes (their recipe instances and modes) is read after each reconcile and
+  // kept in memory (slice D).
   // eslint-disable-next-line prefer-const -- the mirror reads the manager built just below
   let annexManager: AnnexManager;
+  const annexAutomations = new AnnexAutomationsReader({
+    db,
+    eventBus,
+    logger,
+    getClient: (id) => annexManager.getClient(id),
+  });
   const annexMirror = new AnnexMirror({
     db,
     eventBus,
@@ -434,10 +443,12 @@ async function main() {
     logger,
     getClient: (id) => annexManager.getClient(id),
     getAnnex: (id) => annexManager.getById(id),
+    onReconciled: (id) => annexAutomations.onReconciled(id),
   });
   annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger, {
     isShadow: () => config.shadowMode,
     mirror: annexMirror,
+    automations: annexAutomations,
   });
   integrationRegistry.register(createSoliteIntegration(annexManager));
   // Spec 230 (FR11) — orders on an annex's equipments go to its box.
@@ -995,6 +1006,12 @@ async function main() {
       annexMirror.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping annex mirror");
+    }
+    try {
+      // Spec 230 (slice D) — the automations reader's wait and retry timers.
+      annexAutomations.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex automations reader");
     }
     // #792 — must run before `db.close()`. destroy() does two things that both
     // matter here: it clears the 200ms debounce and the 60s tick, and it

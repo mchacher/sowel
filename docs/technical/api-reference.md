@@ -636,13 +636,14 @@ An annex is a [Solite](../user/annexes.md) box attached to this Sowel. Reads for
 writes for the administrators. The token the box gives Sowel is never in an answer, an event or a
 log line.
 
-| Method   | Path                  | Description                                                                                                  |
-| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `GET`    | `/api/v1/annexes`     | List the annexes, each with its link `status` and `statusDetail`.                                            |
-| `GET`    | `/api/v1/annexes/:id` | One annex.                                                                                                   |
-| `POST`   | `/api/v1/annexes`     | Attach a box. Body: `{ address, code, name, parentZoneId }`. 201 for a new annex, 200 for a box already one. |
-| `PUT`    | `/api/v1/annexes/:id` | Change it. Body: `{ address?, name?, parentZoneId? }`. A new address is tried at once.                       |
-| `DELETE` | `/api/v1/annexes/:id` | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
+| Method   | Path                              | Description                                                                                                  |
+| -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/v1/annexes`                 | List the annexes, each with its link `status` and `statusDetail`.                                            |
+| `GET`    | `/api/v1/annexes/:id`             | One annex.                                                                                                   |
+| `GET`    | `/api/v1/annexes/:id/automations` | What runs on the box: its recipe instances and modes, read-only. See below.                                  |
+| `POST`   | `/api/v1/annexes`                 | Attach a box. Body: `{ address, code, name, parentZoneId }`. 201 for a new annex, 200 for a box already one. |
+| `PUT`    | `/api/v1/annexes/:id`             | Change it. Body: `{ address?, name?, parentZoneId? }`. A new address is tried at once.                       |
+| `DELETE` | `/api/v1/annexes/:id`             | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
 
 The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
 attachedAt, retypedMeters }`. `retypedMeters` names the box's main or production meters, mirrored as
@@ -670,7 +671,7 @@ session):
 
 A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
 `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`
-(`{ annexId, status, statusDetail }`).
+(`{ annexId, status, statusDetail }`), `annex.automations.changed` (`{ annexId }`).
 
 `PUT` with a new `name` renames the grafted zone, with a new `parentZoneId` moves it (`zone.updated`).
 The parent cannot be one of an annex's zones (400). `DELETE` also deletes the annex's mirror: its
@@ -713,6 +714,37 @@ alias and the value as received. Sowel applies none of its own checks; the box d
 
 A failed order is never sent later, and `POST /api/v1/zones/:id/orders/:orderKey` counts it in
 `errors`. The new value comes back through the box's stream as `equipment.data.changed`.
+
+### What runs on the box
+
+`GET /api/v1/annexes/:id/automations` (any session; 404 `Annex not found`) answers what Sowel last
+read of the box's recipe instances and modes. Sowel reads the box's `/recipes`,
+`/recipe-instances` and `/modes` after each reconcile of the mirror, and again 2 s after the last
+of `recipe.instance.created`, `.removed`, `.started`, `.stopped`, `.error` or any `mode.*` event of
+the box (`recipe.instance.state.changed` reads the instances only for an instance in error: it does not run, so its state change is a person's enable or disable on the box). A route the box answers 404 is taken as empty and not asked again until the next trigger; another failure keeps the last known and is tried again after 30 s. It keeps them in memory, per annex; while
+the annex is not connected the answer is the last known (empty lists before the first read).
+Nothing is written to Sowel's database, and nothing here changes the box.
+
+```ts
+interface AnnexAutomations {
+  recipeInstances: {
+    id: string; // the box's
+    recipeId: string;
+    recipeName: string; // the box recipe's name, in the language asked when it has it
+    icon?: string; // the box recipe's icon
+    zoneId: string | null; // the mirrored zone of its first zone parameter; the box's root is the grafted zone
+    enabled: boolean;
+    error: string | null; // the box's last `recipe.instance.error`, until it starts or stops again
+  }[];
+  modes: { id: string; name: string; active: boolean }[];
+}
+```
+
+`?lang=fr` picks the language of `recipeName` (two letters); without it, the user's preferred
+language. `error` comes from the box's stream only: after a restart of Sowel it is `null` until
+the box reports an error again. The event `annex.automations.changed` (`{ annexId }`, `system`
+topic) says when the answer changed. The box's modes are not Sowel's: `GET /api/v1/modes` does
+not list them.
 
 ---
 

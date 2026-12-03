@@ -323,3 +323,131 @@ removed, 3 failed; the Busy retry check removed, its test failed. All restored.
   where the « Active on the box: Night » line goes.
 - The client's queue is shared by reads and orders: D's reads of recipes and modes after a
   reconcile will delay an order by their time (each up to 10 s), within the 10 s queue limit.
+
+## Slice D: what runs on the annex (2026-12-03 night)
+
+### Decisions taken without the maintainer
+
+1. **Mockup gate waived**, on the maintainer's instruction. The group « Runs on the box »
+   (« Tourne sur le boîtier ») sits in the zone page's Behaviors panel, under Sowel's own recipes,
+   with the row of Sowel's recipes (icon tile, name, a second line) and no switch: the second
+   line is « Enabled », « Disabled » or « In error: <the box's reason> », and on the right a link
+   « Set on the box » (« Régler sur le boîtier »; the icon alone on a phone, so the name keeps the
+   row). A disabled row fades, its link does not. The Behaviors count includes the box's rows.
+2. **The link goes to the box's address** (its home page), as « Open the box » does. The box's
+   room page is `#/zone/<its id>`, but the API does not carry the box's zone ids; to add if wanted.
+3. **`error` comes only from the stream.** The box's `/recipe-instances` has no error field: an
+   instance's error is the box's last `recipe.instance.error` for it, kept in memory. `.started`
+   and `.removed` clear it; `.stopped` clears it unless the error came in the same batch; an error
+   given before the previous read is cleared when that read and the next see the instance's
+   `enabled` change (a person enabled or disabled it on the box). After a restart of Sowel it is
+   null until the box reports again.
+4. **FR12 amended: `state.changed` of an instance in error reads the instances** (review
+   finding). Checked in Solite's code (`recipes/mod.rs` `set_enabled`): disabling an instance
+   that does not run sends no `.stopped`, only a state change, so without it an instance in error
+   disabled on the box stayed « In error ». Every other `state.changed` still reads nothing.
+   Known gap: an instance enabled on the box whose start fails sends only a state change too (no
+   error event), so Sowel shows it « Enabled ».
+5. **A trigger reads only what it concerns**: a mode event `/modes`; an instance event
+   `/recipe-instances`, plus `/recipes` only when an instance names a recipe not read yet; a
+   reconcile all three. The reads go one after the other (each waits for its answer before the
+   next is queued), so an order waits behind one read at most (tested with a 450 ms queue limit
+   and 300 ms reads; broken on purpose by queueing the three at once, the test failed).
+6. **A failed read** keeps the last known, re-queues only the parts not read, and is tried again
+   after 30 s (warn once, then debug until it works). A 404 is a box that does not serve the
+   route: an empty list, not asked again until the next trigger.
+7. **Recipe names in the interface's language**: the UI sends `?lang=` (its i18n language); without
+   it the user's preferred language; else the box's own name. The answer is per request, so the
+   event `annex.automations.changed` (`{ annexId }`, `system` topic, every session) carries no
+   payload and the interface reads the route again.
+8. **`icon`** (the box recipe's Lucide name) added to `AnnexRecipeInstance`, for the row's tile;
+   the spec's interface amended.
+9. **An instance without a zone** (or naming a zone Sowel does not mirror) has `zoneId: null`; the
+   interface lists it on the grafted zone. An instance on the box's root zone has the grafted
+   zone's id.
+10. **French plural** on the card: « Actif sur le boîtier : Nuit », « Actifs sur le boîtier :
+    Nuit, Absent ».
+11. **The interface reads again** what runs on the boxes when the socket comes back or the app
+    returns to the foreground (`resyncAllStores`), and the annexes' list with it; overlapping
+    reads keep the latest asked.
+
+### Differences from the spec
+
+- FR12: the `state.changed` exception (decision 4), the 404 rule (decision 6), `icon` (decision 8).
+
+### Tests
+
+`src/annexes/annex-automations.test.ts` (23 tests, fake box with `/recipes`,
+`/recipe-instances` and `/modes` recorded from the host program 0.12.0 in
+`test/recorded-automations.json`) covers every D row of the plan: the reads after the reconcile,
+one at a time; an instance in a room, one on the box's root, one without a zone; `.stopped` and
+`mode.activated` read once after the wait; fifty `state.changed` read nothing (broken on purpose
+by adding `state.changed` to the triggers: that test failed); the route while unreachable (the
+last known) and 404; an order during the reads still goes; the errors (shown, cleared on start,
+cleared when disabled after, kept when the box disabled it with a reason, kept when stopped in the
+same batch); a failed read retried for its part only; a 404 route; the link lost during a read;
+an annex removed during a slow read. UI: `AnnexRecipesSection.test.tsx`,
+`lib/annex-automations.test.ts`, `pages/AnnexesPage.test.tsx` (the card's line, its plural, and
+that it follows a change).
+
+### What the host program showed (Sowel from the worktree on port 3021, host program 0.12.0 with `--recipe-script motion-light.js --recipe-script schedule-on-off.js`)
+
+- The box's events: enable sends `recipe.instance.started` then `.state.changed`; disable of a
+  running instance `.stopped`; `mode.activated` / `mode.deactivated` with `{ modeId, modeName }`.
+- `GET /annexes/:id/automations` answered the box's two instances on Atelier's mirrored zone, with
+  their French names (« Lumière sur mouvement », « Programmation horaire ») and icons, and the
+  modes Absent and Nuit.
+- An instance created on the box: in Sowel's answer 2.56 s later; disabled on the box 2.55 s;
+  enabled again 2.56 s; deleted 2.54 s. A box mode activated: 2.55 s; another turned off: 2.56 s.
+  Sowel's own Modes page kept only Sowel's « Nuit ».
+- In the browser (Playwright): the zone page showed the row « Disabled » 2.2 s after the box's
+  disable; the Annexes page showed « Active on the box: Absent, Nuit » 2.4 s after the box's
+  activation of Nuit.
+- Screenshots EN and FR, desktop and 390 px, of the zone page and the Annexes page:
+  `scratchpad/230-d/shots/` of the session; the zone page in
+  `docs/screenshots/annex-runs-on-box-{en,fr}.png`.
+
+### Slice C's two open criteria, closed with the `simulator` plugin
+
+- The registry's `simulator` 0.4.1 installed on the test Sowel (`POST /plugins/install` with the
+  registry's sha256), into the scratch working directory: 100 devices within seconds, offline.
+- A light of Sowel (« Lampe allée », a simulated dimmer bound as `light_onoff`) and a motion
+  sensor (« Détecteur allée ») created in « Dehors », the annex's parent zone.
+- `allLightsOn` then `allLightsOff` on « Dehors »: the simulated light and the annex's lamp (on
+  the box) switched together each time (`executed: 2`; the `errors: 1` is slice C's leftover
+  light on a `zigbee2mqtt` device with no integration running).
+- `motion-light` cannot take a light of the annex with a sensor of the main home: it takes only
+  lights directly in its zone, and an annex's room takes no Sowel sensor (FR9). Done with
+  `state-trigger-light` 0.2.3 (registry): zone « Dehors », trigger the simulated sensor (its
+  occupancy bound a second time as `state`, which the recipe watches), the annex's lamp as light
+  (it takes the zone's descendants). `sim.motion` on the sensor: the annex's lamp on, on the box,
+  0.51 s later; the recipe's journal « State trigger fired — 1 light(s) on for 2min ».
+- Both criteria ticked in `spec.md` with that note.
+
+### Review (sowel-reviewer) and what was done
+
+- Blocking: an error never cleared once the instance was disabled (decision 3 and 4): fixed and
+  tested.
+- `data-model.md` lacked the event: added. No resync on reconnect: added. A box without a route
+  retried forever and re-read every part: fixed (decision 6). A late timer recreated a removed
+  annex's state: fixed. Overlapping UI reads: latest wins. French plural: added. The link faded
+  on a disabled row: no more. Inherited keys in the names lookup: `Object.hasOwn`. An error then
+  `.stopped` in one batch: kept. `icon` added to the spec. The missing tests: added.
+
+### Left for the session with a real box
+
+- The look of the group and the card's line (no mockup).
+- A recipe in error on a real box (only the fake box made one).
+- An instance enabled on the box whose start fails shows « Enabled » (decision 4).
+
+### For slice E
+
+- The attach form is `AttachDialog` in `ui/src/pages/AnnexesPage.tsx` (opened by the `dialog`
+  state `{ kind: "add" }`; also used for « Attach again » with `annex` set); its address field is free text checked by `normalizeAnnexAddress`
+  (`src/annexes/annex-address.ts`), which accepts `solite-<6 hex>[.local|.lan|.home|.home.arpa]`.
+- `AnnexManager` has no discovery: `getAll()` gives the attached annexes with `boxName`, to mark
+  a discovered box `attached`. Routes are in `src/api/routes/annexes.ts`: Fastify gives the static
+  `/api/v1/annexes/discovered` precedence over `/:id` in any order. It must be admin-only: the
+  file's hook makes only non-GET requests admin-only, so this GET needs `requireAdmin` itself.
+- `ANNEX_TOPICS` now lists `recipes` and `modes`; the reader is `AnnexAutomationsReader`
+  (`src/annexes/annex-automations.ts`), wired in `src/index.ts` next to the mirror.

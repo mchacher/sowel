@@ -578,7 +578,19 @@ serves a subset of Sowel's API; Sowel is its client.
   `Annex unreachable` (a 503 from the route), and an order queued on a link that is lost (or due
   for its Busy retry) is never sent on the next one. The order-confirmation tracker (spec 141) ignores an
   annex's orders: never held, replayed or watched.
-- A later slice of spec 230 reads the box's recipes and modes.
+- **What runs on the box** (slice D): `AnnexAutomationsReader` (`annex-automations.ts`) reads the
+  box's `/recipe-instances`, `/recipes` and `/modes` after each reconcile (the mirror's
+  `onReconciled` hook), and 2 s after the last `recipe.instance.created`, `.removed`, `.started`,
+  `.stopped`, `.error` or `mode.*` event the box streams (topics `recipes` and `modes`, routed by
+  `AnnexManager.handleBoxEvents`); `recipe.instance.state.changed` reads the instances only for an instance in error (one that does not run sends no `.stopped` when disabled). A trigger reads
+  only what it concerns (a mode event the modes, an instance event the instances, and the recipes
+  only when an instance names one not read yet), and the reads go one after the other through the
+  client's queue, so an order waits behind one read at most. Kept in memory per annex, the last
+  known while the link is down; `recipe.instance.error` gives an instance its error until it
+  starts or stops again. Served by `GET /api/v1/annexes/:id/automations` (zones resolved through
+  `annex_remote_id`, names in the asked language), with `annex.automations.changed` when the
+  answer changes. Nothing is written to the database, and Sowel's modes and recipes never see the
+  box's.
 
 Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

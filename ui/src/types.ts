@@ -1062,6 +1062,7 @@ export type EngineEvent =
       status: AnnexStatus;
       statusDetail: string | null;
     }
+  | { type: "annex.automations.changed"; annexId: string }
   | { type: "device.discovered"; device: Device }
   | { type: "device.removed"; deviceId: string; deviceName: string }
   | {
@@ -1629,6 +1630,25 @@ export interface Annex {
   attachedAt: string;
   /** Spec 230 — the box's main or production meters, shown in Sowel as plain energy meters. */
   retypedMeters?: string[];
+}
+
+/** Spec 230 (FR12) — one recipe instance running on an annex's box (read-only in Sowel). */
+export interface AnnexRecipeInstance {
+  id: string;
+  recipeId: string;
+  /** In the user's language when the box has it. */
+  recipeName: string;
+  icon?: string;
+  /** Sowel's mirrored zone; null when it names none (shown on the grafted zone). */
+  zoneId: string | null;
+  enabled: boolean;
+  error: string | null;
+}
+
+/** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
+export interface AnnexAutomations {
+  recipeInstances: AnnexRecipeInstance[];
+  modes: { id: string; name: string; active: boolean }[];
 }
 
 export interface MqttBroker {

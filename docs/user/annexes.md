@@ -114,6 +114,30 @@ and the new value comes back from the box within a second.
 - Orders to one annex go one at a time, in the order they came. One that waits more than 10
   seconds for its turn fails without being sent.
 
+## What runs on the box { #what-runs-on-the-box }
+
+The box runs its own recipes and has its own modes. They keep running when the link with Sowel
+drops, and they are set on the box only. Sowel shows them, read-only:
+
+- **On a room of the annex**, the **Behaviors** panel has a group **Runs on the box**, below
+  Sowel's own recipes: each recipe of the box set on that room, with its name and its state:
+  **Enabled**, **Disabled**, or **In error** with the box's reason. A recipe of the box that names
+  no room shows on the annex's own zone. **Set on the box** opens the box, where the recipe is
+  changed; there is no switch in Sowel.
+- **On the annex's card**, in **Administration > Annexes**, **Active on the box: Night** names the
+  box's modes that are on. Nothing shows when none is.
+
+![What runs on the box, on a room of the annex](../screenshots/annex-runs-on-box-en.png)
+
+A recipe added, switched off or deleted on the box, or a mode turned on there, shows in Sowel
+within a few seconds. While the link is down, Sowel shows what it last read. Sowel hears of a
+recipe in error as the box reports it: after a restart of Sowel, the error shows again at the
+box's next report.
+
+The box's modes are not in Sowel's **Modes** page, and Sowel's modes do not switch the box's: a
+mode called "Night" on each side is two modes. A recipe of Sowel can still use the annex's
+equipments; it runs on Sowel, as described above.
+
 ## Changing and removing
 
 **Change** renames the annex, moves it under another zone, or gives it a new address (after a

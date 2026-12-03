@@ -7,6 +7,7 @@ import { useAnnexes } from "../store/useAnnexes";
 import { useZones } from "../store/useZones";
 import { flattenZonesWithPath } from "../lib/zone-path";
 import { annexDetailText, annexErrorText } from "../lib/annex-text";
+import { activeModeNames } from "../lib/annex-automations";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 // The dialog and the button classes of the shared-access screens are Sowel's
 // plain form kit (modal shell, primary, secondary, danger); reused as they are.
@@ -135,6 +136,13 @@ function AnnexCard({
     [tree, annex.parentZoneId],
   );
   const style = STATUS_STYLE[annex.status];
+  // Spec 230 (FR12) — the box's own modes, not Sowel's: shown here only.
+  const automations = useAnnexes((s) => s.automations[annex.id]);
+  const fetchAutomations = useAnnexes((s) => s.fetchAutomations);
+  useEffect(() => {
+    void fetchAutomations(annex.id);
+  }, [annex.id, fetchAutomations]);
+  const activeModes = activeModeNames(automations);
   return (
     <li className="card px-4 py-3">
       <div className="flex items-start gap-3">
@@ -169,6 +177,14 @@ function AnnexCard({
               {t("annexes.parentZone")}
               {t("common.colon")}
               {parent.label}
+            </p>
+          )}
+          {activeModes.length > 0 && (
+            <p className="text-caption text-text-secondary mt-1">
+              {t("annexes.card.activeModes", {
+                count: activeModes.length,
+                modes: activeModes.join(", "),
+              })}
             </p>
           )}
           {/* Spec 230 — the box's main meter takes no slot of the house's own. */}

@@ -1,4 +1,4 @@
-import type { Annex } from "../types";
+import type { Annex, AnnexAutomations } from "../types";
 import { fetchJSON, API_BASE } from "./client";
 
 // ============================================================
@@ -35,4 +35,13 @@ export async function updateAnnex(
 
 export async function removeAnnex(id: string): Promise<void> {
   return fetchJSON<void>(`${BASE}/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * What runs on the box (spec 230, FR12): its recipe instances and modes, the
+ * last known. `lang`: the interface's language, for the box's recipe names.
+ */
+export async function getAnnexAutomations(id: string, lang?: string): Promise<AnnexAutomations> {
+  const query = lang ? `?lang=${encodeURIComponent(lang)}` : "";
+  return fetchJSON<AnnexAutomations>(`${BASE}/${encodeURIComponent(id)}/automations${query}`);
 }

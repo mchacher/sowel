@@ -2078,6 +2078,8 @@ export type EngineEvent =
       status: AnnexStatus;
       statusDetail: string | null;
     }
+  // Spec 230 (FR12) — what runs on the box changed; `GET /annexes/:id/automations` reads it.
+  | { type: "annex.automations.changed"; annexId: string }
   // MQTT Broker events
   | { type: "mqtt-broker.created"; broker: MqttBroker }
   | { type: "mqtt-broker.updated"; broker: MqttBroker }
@@ -2376,6 +2378,39 @@ export interface Annex {
    * reading of the box; empty until then.
    */
   retypedMeters: string[];
+}
+
+/**
+ * Spec 230 (FR12) — one recipe instance running on an annex's box, read-only
+ * in Sowel. Its settings stay on the box.
+ */
+export interface AnnexRecipeInstance {
+  /** The box's id. */
+  id: string;
+  recipeId: string;
+  /** The box's recipe name, in the user's language when the box has it. */
+  recipeName: string;
+  /** The box recipe's Lucide icon name; absent when it declares none. */
+  icon?: string;
+  /**
+   * Sowel's mirrored zone, from the instance's first zone parameter (the
+   * box's root zone is the grafted zone). Null when the instance names no
+   * zone Sowel knows: the interface shows it on the grafted zone.
+   */
+  zoneId: string | null;
+  enabled: boolean;
+  /**
+   * The box's last error for this instance (`recipe.instance.error`), until it
+   * starts or stops again. Kept in memory from the stream: null after a
+   * restart of Sowel until the box reports one again.
+   */
+  error: string | null;
+}
+
+/** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
+export interface AnnexAutomations {
+  recipeInstances: AnnexRecipeInstance[];
+  modes: { id: string; name: string; active: boolean }[];
 }
 
 /**

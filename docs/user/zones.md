@@ -191,6 +191,10 @@ The annex's own name and its place in your tree are Sowel's: change them from **
 Annexes**. Its rooms aggregate like any zone, and the parent zone counts the annex's lights,
 shutters, motion and temperatures with its own.
 
+The **Behaviors** panel of an annex's room also lists, under **Runs on the box**, the box's own
+recipes set on that room, with their state, read-only: they are changed on the box (see
+[What runs on the box](annexes.md#what-runs-on-the-box)).
+
 ## Tips
 
 - **Match your physical layout**: Zones should reflect how you think about your home. If you say "the living room", that should be a zone.

@@ -2481,5 +2481,13 @@
   "annexes.order.noAnswer": "No answer from the box, the order may still be carried out",
   "annexes.order.refused": "Refused by the box: {{reason}}",
   "annexes.card.retypedMeters_one": "\"{{names}}\" shows here as an energy meter: the house's main meter stays Sowel's own.",
-  "annexes.card.retypedMeters_other": "\"{{names}}\" show here as energy meters: the house's main meters stay Sowel's own."
+  "annexes.card.retypedMeters_other": "\"{{names}}\" show here as energy meters: the house's main meters stay Sowel's own.",
+  "annexes.automations.title": "Runs on the box",
+  "annexes.automations.help": "Runs on the box, even when the link with Sowel is down. It is set on the box.",
+  "annexes.automations.enabled": "Enabled",
+  "annexes.automations.disabled": "Disabled",
+  "annexes.automations.error": "In error: {{reason}}",
+  "annexes.automations.setOnBox": "Set on the box",
+  "annexes.card.activeModes_one": "Active on the box: {{modes}}",
+  "annexes.card.activeModes_other": "Active on the box: {{modes}}"
 }

@@ -192,6 +192,10 @@ Le nom de l'annexe et sa place dans l'arborescence sont ceux de Sowel : ils se c
 **Administration > Annexes**. Ses pièces s'agrègent comme toute zone, et la zone parente compte les
 lumières, volets, présences et températures de l'annexe avec les siennes.
 
+Le panneau **Comportements** d'une pièce de l'annexe liste aussi, sous **Tourne sur le boîtier**,
+les recettes du boîtier réglées sur cette pièce, avec leur état, en lecture seule : elles se
+modifient sur le boîtier (voir [Ce qui tourne sur le boîtier](annexes.md#what-runs-on-the-box)).
+
 ## Astuces
 
 - **Calquez la disposition physique** : les zones doivent refléter la façon dont vous pensez votre maison. Si vous dites "la cuisine", ça doit être une zone.

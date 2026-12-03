@@ -1,6 +1,6 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Slices A, B and C built 2026-12-03 on `feat/230-solite-annexes`
+**Status**: Draft 2026-12-01. Slices A to D built 2026-12-03 on `feat/230-solite-annexes`
 (see `night-notes.md`), unreleased. Five slices (A to E), built on one branch.
 
 ## Context
@@ -308,7 +308,9 @@ Read-only; the settings stay on the box.
 - At each reconcile Sowel also reads `GET /api/v1/recipes`, `/recipe-instances` and `/modes`.
   It reads them again, after 2 s without another such event, when the box sends
   `recipe.instance.created`, `.removed`, `.started`, `.stopped` or `.error`, or any `mode.*` event.
-  `recipe.instance.state.changed` (sent at each run of a recipe) triggers nothing.
+  `recipe.instance.state.changed` (sent at each run of a recipe) triggers nothing. Amended at slice D:
+  except for an instance in error, which does not run: the box sends no `.stopped` when it is
+  disabled, only a state change, so that one reads the instances again (2 s wait as well).
 - They are kept in memory, per annex; nothing is written to the database.
 - `GET /api/v1/annexes/:id/automations` (any session):
 
@@ -318,6 +320,7 @@ interface AnnexAutomations {
     id: string; // the box's
     recipeId: string;
     recipeName: string; // from the box's recipe, in the user's language when the box has it
+    icon?: string; // the box recipe's icon (added at slice D, for the row's tile)
     zoneId: string | null; // Sowel's mirrored zone, from the instance's first zone parameter
     enabled: boolean;
     error: string | null;
@@ -389,19 +392,21 @@ Slice B (checked against Solite's host program, 2026-12-03 night; a real box at 
 Slice C (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
 - [x] A light of the annex switched from its card in Sowel; its state follows.
-- [ ] A zone order on the parent zone switches Sowel's lights and the annex's. (The annex's light
-      switched and the local light's order reached its integration path; no local integration ran
-      on the test Sowel, so a local light switching is left for the joint test.)
-- [ ] A recipe of Sowel with a motion sensor of the main home and a light of the annex works.
-      (A Sowel recipe, `schedule-on-off`, switched the annex's light; `motion-light` accepted it;
-      no motion sensor of the main home on the test Sowel.)
+- [x] A zone order on the parent zone switches Sowel's lights and the annex's. (Checked at slice
+      D with the `simulator` plugin: `allLightsOn` / `allLightsOff` on « Dehors » switched a
+      simulated light of Sowel and the annex's lamp on the box together.)
+- [x] A recipe of Sowel with a motion sensor of the main home and a light of the annex works.
+      (Checked at slice D: `state-trigger-light` on « Dehors », triggered by a simulated motion
+      sensor of Sowel, switched the annex's lamp on the box 0.5 s after the motion. `motion-light`
+      itself cannot pair them: it takes only lights directly in its zone, and an annex's room
+      takes no Sowel sensor.)
 - [x] The link cut: the order fails at once with "Annex unreachable"; nothing is sent on return.
 
-Slice D:
+Slice D (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] A recipe running on the box is listed on its zone's page in Sowel with its state; disabled
-      on the box, it shows disabled within 5 s.
-- [ ] The box's active mode is on the annex's card and follows a change.
+- [x] A recipe running on the box is listed on its zone's page in Sowel with its state; disabled
+      on the box, it shows disabled within 5 s. (Host program: 2.2 s on the page.)
+- [x] The box's active mode is on the annex's card and follows a change. (Host program: 2.4 s.)
 
 Slice E, if built:
 
