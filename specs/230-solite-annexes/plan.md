@@ -38,11 +38,11 @@ user. A slice checks its part of `architecture.md` against the code of its day b
 
 ### Slice C — Orders to an annex
 
-- C.1 — `AnnexOrderDispatcher` and the branch in `EquipmentManager.runOrder`, right after the
-  "disabled" check; `validateOrderValue`
-- C.2 — The outcomes and their answers; the link-down refusal; the one retry on `Busy`
-- C.3 — Open point 2 settled (the order-confirmation tracker leaves annex orders alone)
-- C.4 — Docs: orders go to the box
+- [x] C.1 — `AnnexOrderDispatcher` and the branch in `EquipmentManager.runOrder`, right after the
+      "disabled" check; `validateOrderValue`
+- [x] C.2 — The outcomes and their answers; the link-down refusal; the one retry on `Busy`
+- [x] C.3 — Open point 2 settled (the order-confirmation tracker leaves annex orders alone)
+- [x] C.4 — Docs: orders go to the box
 
 ### Slice D — What runs on the annex
 

@@ -8,9 +8,9 @@ The box stays the owner of its annex. Its devices, rooms, equipments and recipes
 changed on the box, and its recipes keep running when the link drops. Sowel changes nothing on it.
 
 !!! note "What is there today"
-This version attaches a box, watches the link and shows the box's rooms, equipments and devices
-in Sowel with their live values. Ordering them from Sowel, and listing what runs on the box,
-come in the next versions.
+This version attaches a box, watches the link, shows the box's rooms, equipments and devices
+in Sowel with their live values, and orders its equipments from Sowel. Listing what runs on the
+box comes in a next version.
 
 Only an **admin** can attach, change or remove an annex.
 
@@ -86,6 +86,9 @@ of these items, whoever asks: "Managed by the annex "Garage": change it on the b
 The Sowel settings of an annex's equipment (history choices, confirmation before an order, energy
 profile) stay at their defaults for now.
 
+Sowel keeps one main meter and one production meter for the house. A main or production meter of
+the box shows in Sowel as an ordinary energy meter, and the annex's card says so.
+
 **When the link drops**, nothing is deleted. After a minute without the box, its devices show
 offline, and so do its equipments. When the box answers again, Sowel reads it once more: the
 current values come back, and the live values go on. What happened during the gap is missing from
@@ -93,6 +96,23 @@ Sowel's history.
 
 The Integrations page shows a **Solite** line while an annex is attached: it counts the annexes'
 devices and leads to this page. It has no settings.
+
+## Ordering the annex { #ordering-the-annex }
+
+An annex's equipment is ordered from Sowel like any other: from its card or its page, by a zone
+order on a zone above it (**All lights on** on the parent zone switches your lights and the
+annex's), by a Sowel recipe or by a mode. The order goes to the box, which applies its own rules,
+and the new value comes back from the box within a second.
+
+- The box can refuse an order: a wrong value, an order the equipment does not have, a device that
+  did not answer, or the box in safe mode. The order then fails with the box's reason, which the
+  card shows for a few seconds.
+- **While the link is down**, an order fails at once with **Annex unreachable**, and the
+  equipment's card says so. Nothing is kept for later: a light that switches minutes after the
+  tap is worse than a failure you can see. Sowel's retry of an order when a device comes back
+  online does not apply to an annex's orders.
+- Orders to one annex go one at a time, in the order they came. One that waits more than 10
+  seconds for its turn fails without being sent.
 
 ## Changing and removing
 

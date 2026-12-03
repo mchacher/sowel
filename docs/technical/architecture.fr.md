@@ -444,9 +444,25 @@ on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appela
   `DeviceManager` restreint des plugins leur refuse ces points d'entrée.
 - **`solite`**, une intégration du cœur (`solite-integration.ts`) qui porte les appareils des
   annexes : sans réglages, connectée quand une annexe l'est, `executeOrder` refuse (les ordres
-  vont aux équipements du boîtier, tranche C).
-- Les tranches suivantes de la spec 230 envoient les ordres par la même file de requêtes, et
-  lisent les recettes et les modes du boîtier.
+  vont aux équipements du boîtier, ci-dessous).
+- **Les ordres** (tranche C) : `EquipmentManager.runOrder` envoie un ordre sur un équipement qui a
+  un `annexId` à un `AnnexOrderDispatcher` (l'`AnnexManager`, donné au démarrage pour que
+  `src/equipments/` n'importe pas `src/annexes/`), juste après les contrôles « introuvable » et
+  « désactivé » : ni décomposition de VMC, ni recherche de liaison, ni contrôle de forme, ni
+  inversion, ni résolution de valeur dans Sowel. Le boîtier reçoit
+  `POST /api/v1/equipments/<son id>/orders/<alias>` `{ value }` avec l'alias et la valeur reçus ;
+  sa réponse devient `equipment.order.executed` ou `equipment.order.failed` par l'habituel
+  `emitOrderOutcome`. Tous les appelants passent par là (la route, les ordres de zone, les
+  recettes, les modes, les actions temporisées). L'ordre suit la file de requêtes du client (une à
+  la fois, dans l'ordre) ; un 503 `Busy` est renvoyé une fois après 500 ms ; il échoue sans être
+  envoyé si son tour n'est pas venu en 10 s, et attend 13 s la réponse du boîtier (le délai des
+  ordres du boîtier est de 12 s) ; sans réponse, il échoue avec un sort inconnu et le lien est
+  gardé. Lien coupé : il échoue tout de suite avec `Annex unreachable` (un 503 de la route), et un
+  ordre en file sur un lien perdu (ou en attente de sa relance après `Busy`) n'est jamais envoyé
+  sur le suivant.
+  Le suivi de confirmation des ordres (spec 141) ignore les ordres d'une annexe : jamais retenus,
+  rejoués ni surveillés.
+- Une tranche suivante de la spec 230 lit les recettes et les modes du boîtier.
 
 Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

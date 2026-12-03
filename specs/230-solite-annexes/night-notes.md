@@ -218,3 +218,108 @@ first test failed; restored.
 - **Fake box**: `box.snapshot` (devices, zones tree, equipments) to change at will,
   `box.failing.add(path)`, `box.pushEvents([...])`, `box.count("GET /api/v1/devices")`,
   `recordedAnnex()` and `RECORDED_IDS`. It has no order route yet.
+
+## Slice C: orders to an annex (2026-12-03 night)
+
+### Decisions taken without the maintainer
+
+1. **Where the order goes**: `EquipmentManager.runOrder` sends an equipment with an `annexId` to an
+   `AnnexOrderDispatcher` (interface in `src/shared/types.ts`, the `AnnexManager` implements it,
+   set in `src/index.ts` with `setAnnexOrderDispatcher`), right after "not found" and "disabled".
+   The box gets the alias and the value exactly as received. Without a dispatcher (a test, or
+   any future wiring gap) the order fails `Annex unreachable`; it never falls through to the
+   devices.
+2. **The route's answers** follow the local ones: the box's refusal is `{ success: false }`, so a
+   502 with the box's text (as a plugin's failure); `Annex unreachable` is a thrown 503, as an
+   order to a disconnected integration is. Both emit `equipment.order.failed` first. A 401 from
+   the box (token revoked) is `Annex unreachable`.
+3. **Timeouts (FR11 amended)**: Solite answers an order only once its radio did, within its own
+   12 s deadline plus 0.5 s. A 10 s timeout would cut its answer and, by slice A's rule, drop the
+   link. So: an order fails unsent if its turn in the queue has not come in 10 s (`Annex busy:
+the order was not sent`, a 502); once sent it waits 13 s; no answer by then is `No answer from
+the annex: the order may still be carried out` (a 502), and **the link is kept** (the silence
+   timer and the pings watch it; review finding). Reads keep slice A's 10 s and its rule.
+4. **Never sent on the next link**: the client counts its links (bumped when lost, revoked or
+   stopped). An order queued on a link that is gone fails unsent at its turn, and so does its
+   Busy retry (review finding: the retry used to skip the check). Link not connected when the
+   order comes (including `connecting`): it fails at once.
+5. **Open point 2**: the order-confirmation tracker (spec 141) ignores an annex's equipments
+   entirely: never held when failed, never replayed on an integration or a device coming back,
+   never watched for confirmation (so no "order not confirmed" alarm, and no spec 188 outcome
+   line, for an annex's gate or cover). The box sends the new value back by the stream. Other
+   paths checked: buttons, modes, recipes and shared access do not retry; timed actions never
+   resend (spec 174 rule 4).
+6. **Zone orders** are unchanged: they pick the alias from the mirrored order bindings' categories
+   and send the zone's value (`ON`, `OFF`, `OPEN`...) as is; the box resolves it. An unreachable
+   annex's equipment counts in `errors`.
+7. **The card says why** (`ui/src/components/annexes/useAnnexOrders.ts`): an annex's equipment row
+   shows its minimal row (no controls) with "Annex unreachable" / "Annex detached" while its annex
+   is not connected, since its orders would fail at once; a failed order shows its reason for 6 s
+   on the zone page row, the Equipments page card and the equipment page. Texts: the box's safe
+   mode, the unsent order and the no-answer case are worded; any other 502 is "Refused by the
+   box: <its text>"; other statuses keep Sowel's usual wording.
+8. **The annex card names the retyped meters** (the slice B gap): the mirror keeps, per annex, the
+   names of the box's main or production meters mirrored as `energy_meter`; `Annex.retypedMeters`
+   carries them (memory only, read again at every connection, `annex.updated` when it changes).
+9. **AnnexMark**: the name and ", unreachable" were two flex items, so the gap parted the comma
+   from the name; now one text run.
+
+### Left for the maintainer to decide
+
+- **A timed action on an annex's equipment whose deadline passed while Sowel was down** (review
+  finding, not fixed): `timedActionManager.start()` fires overdue reverts before the annexes'
+  links exist, so the revert fails `Annex unreachable`, the "timed action revert failed" alarm is
+  raised, and the light stays as it was. A local equipment gets its revert back through the #702
+  replay; FR11 forbids that for an annex. Options: wait for the annex's link (a few seconds) before
+  an annex revert, or accept it. Same for a deadline falling in the second before the link is
+  confirmed after a reconnection.
+- Two UI requests at first load: each annex row and mark calls `useAnnexes.refresh()` while the
+  store is not loaded (N rows, N `GET /annexes`). Harmless, not deduplicated.
+
+### Tests
+
+`src/annexes/annex-orders.test.ts` (22 tests, fake box with an order route: configurable answers,
+a log of received orders, an echo of the new value through the stream) covers every C row of the
+plan, through real managers: the route, `validateOrderValue`, refusals 400 / 404 / 502 / safe mode
+(and no retry), Busy once then executed after about 500 ms, Busy twice, link down (at once, 503,
+nothing sent on return even with the `solite` integration connecting again and the real tracker
+running), an order queued when the link drops, a Busy retry after the link dropped, no answer in
+time (link kept), five orders one at a time in order, the queue limit, a zone order on the parent
+zone (local and annex lights), a recipe's `dispatchOrder`, a mode's impact, a timed action armed
+then reverted, local orders unchanged. `order-confirmation-tracker.test.ts` gains two (an annex's
+failed order not held, an executed one not replayed on a device coming back online). Broken on
+purpose: the `runOrder` branch disabled, 16 of the 20 tests then failed; the tracker guard
+removed, 3 failed; the Busy retry check removed, its test failed. All restored.
+
+### What the host program showed (Sowel from the worktree on port 3021, host program 0.12.0)
+
+- The lamp switched from Sowel's API: 200 in 0.13 to 0.19 s, the box's state changed, and Sowel's
+  equipment state followed in 0.01 to 0.06 s. An object value: 502 `Invalid value for state` (the
+  box's text); an unknown alias: 502 `Order alias not found: nope`.
+- From the zone page in the browser (Playwright): the lamp's toggle switched the box's lamp, and
+  the row turned on.
+- A zone order `allLightsOff` / `allLightsOn` on the parent zone « Dehors »: the annex's lamp
+  switched; a Sowel-local light (a device row of an integration not running on the test Sowel)
+  went through the local path and failed `Integration not found: zigbee2mqtt`, so
+  `{ executed: 1, errors: 1 }`. A local light switching for real is left for the joint test.
+- A Sowel recipe: `schedule-on-off` (installed from the registry) switched the annex's lamp at its
+  slot start. `motion-light` accepted the annex's lamp with the lamp's own room as its zone (it
+  refuses a light not directly in the zone); no motion sensor of the main home existed on the test
+  Sowel, so the acceptance criterion with one is left for the joint test.
+- A mode « Nuit » with an impact on the lamp: activated, the box's lamp off 0.17 s later.
+- Host program killed: Unreachable at once; the order 503 `Annex unreachable` in 2 ms; a zone order
+  `{ executed: 0, errors: 2 }`; a tap in the UI showed « Annexe injoignable ». Restarted:
+  Connected 4 s later; 10 s after, the box's lamp still off: nothing was sent on return.
+- Screenshots (EN and FR): `scratchpad/230-c-shots/` of the session: the zone page with « Annex
+  unreachable », the equipment page after a failed tap, the zone page after a tap from the UI, the
+  Annexes page with the meter line.
+- Sowel run from a scratch folder as working directory (with a copy of `package.json`), so that the
+  recipe packages installed from the registry went there and not into the worktree's `plugins/`.
+
+### For slice D
+
+- `ANNEX_TOPICS` (`annex-manager.ts`) still lists `system`, `devices`, `zones`, `equipments`.
+- `Annex` now has `retypedMeters`; the annex card is in `ui/src/pages/AnnexesPage.tsx` (`AnnexCard`),
+  where the « Active on the box: Night » line goes.
+- The client's queue is shared by reads and orders: D's reads of recipes and modes after a
+  reconcile will delay an order by their time (each up to 10 s), within the 10 s queue limit.

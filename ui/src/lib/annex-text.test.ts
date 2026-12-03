@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { TFunction } from "i18next";
 import { ApiError } from "../api/client";
 import { annexDetailText, annexErrorText } from "./annex-text";
+import { annexOrderErrorText } from "../components/annexes/useAnnexOrders";
 import en from "../i18n/locales/en.json";
 import fr from "../i18n/locales/fr.json";
 
@@ -42,6 +43,51 @@ describe("annex texts", () => {
     for (const k of keys(en)) {
       for (const text of [(en as Record<string, string>)[k], (fr as Record<string, string>)[k]]) {
         expect(text).not.toMatch(/[·—]/);
+      }
+    }
+  });
+});
+
+describe("annex order failures (slice C)", () => {
+  it("words the link loss, the unsent order and the safe mode; shows any other refusal as the box gave it", () => {
+    expect(annexOrderErrorText(new ApiError(503, "Annex unreachable"), t)).toBe(
+      "annexes.order.unreachable",
+    );
+    expect(annexOrderErrorText(new ApiError(502, "Annex busy: the order was not sent"), t)).toBe(
+      "annexes.order.notSent",
+    );
+    expect(annexOrderErrorText(new ApiError(502, "Safe mode: the engine is stopped"), t)).toBe(
+      "annexes.order.safeMode",
+    );
+    expect(annexOrderErrorText(new ApiError(502, "device did not answer"), t)).toBe(
+      'annexes.order.refused{"reason":"device did not answer"}',
+    );
+    expect(
+      annexOrderErrorText(
+        new ApiError(502, "No answer from the annex: the order may still be carried out"),
+        t,
+      ),
+    ).toBe("annexes.order.noAnswer");
+    // Sowel's own refusal is not blamed on the box.
+    expect(annexOrderErrorText(new ApiError(400, "Equipment is disabled"), t)).toBe(
+      "Equipment is disabled",
+    );
+  });
+
+  it("has every order text and the meter line in both languages", () => {
+    for (const key of [
+      "annexes.order.unreachable",
+      "annexes.order.detached",
+      "annexes.order.notSent",
+      "annexes.order.noAnswer",
+      "annexes.order.safeMode",
+      "annexes.order.refused",
+      "annexes.card.retypedMeters_one",
+      "annexes.card.retypedMeters_other",
+    ]) {
+      for (const locale of [en, fr] as Record<string, string>[]) {
+        expect(locale[key]).toBeTruthy();
+        expect(locale[key]).not.toMatch(/[·—]/);
       }
     }
   });

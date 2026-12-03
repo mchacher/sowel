@@ -2473,5 +2473,13 @@
   "annexes.mark.help": "Vient d'un boîtier Solite : se modifie sur le boîtier",
   "annexes.managed": "Géré par l'annexe « {{name}} » : se modifie sur le boîtier",
   "integrations.seeAnnexes": "Voir les annexes",
-  "annexes.mark.tree": "Annexe Solite"
+  "annexes.mark.tree": "Annexe Solite",
+  "annexes.order.unreachable": "Annexe injoignable",
+  "annexes.order.detached": "Annexe détachée",
+  "annexes.order.notSent": "Annexe occupée, l'ordre n'est pas parti",
+  "annexes.order.safeMode": "Le boîtier est en mode sans échec, l'ordre est refusé",
+  "annexes.order.noAnswer": "Pas de réponse du boîtier, l'ordre peut encore s'exécuter",
+  "annexes.order.refused": "Refusé par le boîtier : {{reason}}",
+  "annexes.card.retypedMeters_one": "« {{names}} » apparaît ici comme compteur d'énergie : le compteur principal de la maison reste celui de Sowel.",
+  "annexes.card.retypedMeters_other": "« {{names}} » apparaissent ici comme compteurs d'énergie : les compteurs principaux de la maison restent ceux de Sowel."
 }

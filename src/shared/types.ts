@@ -2370,6 +2370,28 @@ export interface Annex {
   /** Why it is not connected, in plain words; null when connected. */
   statusDetail: string | null;
   attachedAt: string;
+  /**
+   * The names of the box's main or production meters, mirrored as plain
+   * energy meters (Sowel keeps one of each for the house). From the last
+   * reading of the box; empty until then.
+   */
+  retypedMeters: string[];
+}
+
+/**
+ * Spec 230 (FR11) — what the box answered an order on one of its equipments.
+ * `unreachable`: nothing reached the box (the link is down, or it did not
+ * answer); the order fails at once and is never kept for later.
+ */
+export type AnnexOrderResult = { ok: true } | { ok: false; error: string; unreachable: boolean };
+
+/**
+ * Spec 230 (FR11) — sends an order on an annex's equipment to its box. Given
+ * to the EquipmentManager at start, so that `src/equipments/` does not import
+ * `src/annexes/`. Never throws: every failure is a result.
+ */
+export interface AnnexOrderDispatcher {
+  sendOrder(equipmentId: string, alias: string, value: unknown): Promise<AnnexOrderResult>;
 }
 
 // ============================================================

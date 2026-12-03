@@ -24,6 +24,8 @@ import type {
   SolarProfile,
   TimedCommand,
   TimedAction,
+  AnnexOrderDispatcher,
+  AnnexOrderResult,
 } from "../shared/types.js";
 import {
   computeBindingCandidates,
@@ -56,6 +58,7 @@ import {
   annexIdOfDevice,
   annexNameOf,
   managedByAnnexMessage,
+  ANNEX_UNREACHABLE,
 } from "../shared/annex-ownership.js";
 import {
   RecipeOutputs,
@@ -207,6 +210,8 @@ export class EquipmentManager {
   /** Registered computed data providers (e.g. EnergyAggregator). */
   private computedDataProviders: ComputedDataProvider[] = [];
   private timedActionProvider: TimedActionProvider | null = null;
+  /** Spec 230 (FR11) — where an order on an annex's equipment goes; null until set at start. */
+  private annexOrders: AnnexOrderDispatcher | null = null;
 
   /** Gate equipments with a pending command — state is "unknown" until next sensor update */
   private pendingToggles = new Set<string>();
@@ -253,6 +258,15 @@ export class EquipmentManager {
   destroy(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+  }
+
+  /**
+   * Spec 230 (FR11) — the sender of the orders on an annex's equipments (the
+   * AnnexManager, given here at start so that this folder does not import the
+   * annexes'). Without it, such an order fails with `Annex unreachable`.
+   */
+  setAnnexOrderDispatcher(dispatcher: AnnexOrderDispatcher): void {
+    this.annexOrders = dispatcher;
   }
 
   /** Register a provider that supplies computed data entries for equipments. */
@@ -1419,6 +1433,8 @@ export class EquipmentManager {
    * order) is left to runOrder, which validates it on its own path.
    */
   validateOrderValue(equipmentId: string, alias: string, value: unknown): void {
+    // Spec 230 (FR11) — an annex's box validates its own orders; Sowel applies none of its rules.
+    if (this.getById(equipmentId)?.annexId) return;
     const bindings = this.stmts.getOrderBindingsByAlias.all(
       equipmentId,
       alias,
@@ -1446,6 +1462,13 @@ export class EquipmentManager {
     }
     if (!equipment.enabled) {
       throw new EquipmentError("Equipment is disabled", 400);
+    }
+
+    // Spec 230 (FR11) — an annex's equipment is ordered on its box, with the
+    // alias and the value as received: none of the steps below (decomposition,
+    // bindings, shape, inversion, resolution) applies, the box has its own.
+    if (equipment.annexId) {
+      return this.runAnnexOrder(equipment, alias, value, source, partOf);
     }
 
     // Spec 153 — a VMC `speed` order is a logical order (no device binding): it
@@ -1548,6 +1571,48 @@ export class EquipmentManager {
       return { success: false, error: lastError };
     }
     return { success: true };
+  }
+
+  /**
+   * Spec 230 (FR11) — an order on an annex's equipment, sent to its box. The
+   * box's answer becomes the outcome as a plugin's would: accepted, executed;
+   * refused, failed with the box's text (`{ success: false }`, the route's
+   * 502). Nothing reached the box (the link is down): failed with `Annex
+   * unreachable` and thrown as a 503, as an order to a disconnected
+   * integration is. Never kept for later: the order-confirmation tracker
+   * leaves an annex's orders alone (open point 2).
+   */
+  private async runAnnexOrder(
+    equipment: Equipment,
+    alias: string,
+    value: unknown,
+    source?: OrderSource,
+    partOf?: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    const startedAt = Date.now();
+    const result: AnnexOrderResult = this.annexOrders
+      ? await this.annexOrders.sendOrder(equipment.id, alias, value)
+      : { ok: false, error: ANNEX_UNREACHABLE, unreachable: true };
+    const lastError = result.ok ? undefined : result.error;
+    if (!result.ok) {
+      this.logger.warn(
+        { equipmentId: equipment.id, equipmentName: equipment.name, alias, error: result.error },
+        "Annex order failed",
+      );
+    }
+    this.emitOrderOutcome({
+      equipment,
+      alias,
+      resolvedValue: value,
+      successes: result.ok ? 1 : 0,
+      targets: 1,
+      lastError,
+      source,
+      startedAt,
+      partOf,
+    });
+    if (!result.ok && result.unreachable) throw new EquipmentError(result.error, 503);
+    return result.ok ? { success: true } : { success: false, error: result.error };
   }
 
   /**

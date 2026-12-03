@@ -323,6 +323,21 @@ describe("the reconcile", () => {
     ).not.toThrow();
   });
 
+  it("says on the annex which of the box's meters became energy meters, and follows a change", async () => {
+    const annexId = await attach();
+    expect(manager.getById(annexId)?.retypedMeters).toEqual(["Compteur annexe"]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "annex.updated",
+        annex: expect.objectContaining({ retypedMeters: ["Compteur annexe"] }),
+      }),
+    );
+
+    box.snapshot.equipments = box.snapshot.equipments.filter((e) => e.id !== RECORDED_IDS.meter);
+    box.pushEvents([{ type: "equipment.removed", equipmentId: RECORDED_IDS.meter }]);
+    await waitFor(() => manager.getById(annexId)?.retypedMeters.length === 0);
+  });
+
   it("mirrors a second main energy meter as an energy meter", async () => {
     equipments.create({ name: "Linky", type: "main_energy_meter", zoneId: ROOT_ZONE_ID });
     await attach();

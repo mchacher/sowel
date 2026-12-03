@@ -288,8 +288,11 @@ An equipment brought by an [annex](annexes.md) is marked **Annex: <name>** on it
 owns it: its name, type, room and bindings are set on the box, so the page has no **Edit**, no
 configuration card and no delete. **Open the box** leads to the box's pages. Its values, status and
 history are Sowel's as for any equipment, it can go on the dashboard, in a recipe's settings or in
-a mode, and it shows offline when the box has been unreachable for a minute. Its Sowel-only
-settings (history choices, confirmation, energy profile) stay at their defaults for now.
+a mode, and it shows offline when the box has been unreachable for a minute. Its orders go to
+the box, which applies its own rules: a refusal shows the box's reason, and while the box is
+unreachable an order fails at once with **Annex unreachable** (see
+[Ordering the annex](annexes.md#ordering-the-annex)). Its Sowel-only settings (history choices,
+confirmation, energy profile) stay at their defaults for now.
 
 ### Changing the device
 

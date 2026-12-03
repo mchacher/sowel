@@ -379,6 +379,18 @@ export class OrderConfirmationTracker {
 
   // ── Order dispatch ───────────────────────────────────────────
 
+  /**
+   * Spec 230 (FR11, open point 2) — an annex's orders are left alone: never
+   * held, never replayed, never watched. An order failed while the link was
+   * down must not be sent when it comes back (a light switched minutes after
+   * the tap is worse than a failure shown), and a replay on a device coming
+   * back online would be one too. Sowel reports what the box answered; the
+   * new value comes back by the stream.
+   */
+  private isAnnexEquipment(equipmentId: string): boolean {
+    return this.equipmentManager.getById(equipmentId)?.annexId !== undefined;
+  }
+
   private handleOrderExecuted(
     equipmentId: string,
     alias: string,
@@ -386,6 +398,7 @@ export class OrderConfirmationTracker {
     source?: OrderSource,
     startedAt?: number,
   ): void {
+    if (this.isAnnexEquipment(equipmentId)) return;
     const key = `${equipmentId}:${alias}`;
 
     // Our own reconnect re-dispatch: re-arm the existing entry (keeping
@@ -1285,6 +1298,7 @@ export class OrderConfirmationTracker {
     // The existing entry already carries retried=true, so the single-replay
     // guarantee holds.
     if (source?.kind === "external" && source.channel === RETRY_CHANNEL) return;
+    if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
     const unreachable = integrationIds.filter(

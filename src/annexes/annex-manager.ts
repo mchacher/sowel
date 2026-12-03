@@ -14,8 +14,15 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { ZoneManager } from "../zones/zone-manager.js";
-import type { Annex, AnnexStatus, EngineEvent } from "../shared/types.js";
-import { AnnexClient } from "./annex-client.js";
+import type {
+  Annex,
+  AnnexOrderDispatcher,
+  AnnexOrderResult,
+  AnnexStatus,
+  EngineEvent,
+} from "../shared/types.js";
+import { ANNEX_UNREACHABLE } from "../shared/annex-ownership.js";
+import { AnnexClient, AnnexOrderNoAnswerError, AnnexOrderNotSentError } from "./annex-client.js";
 import { normalizeAnnexAddress } from "./annex-address.js";
 import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
 import type { AnnexMirror } from "./annex-mirror.js";
@@ -89,7 +96,14 @@ export interface AnnexManagerOptions {
    */
   mirror?: Pick<
     AnnexMirror,
-    "onStatus" | "onEvents" | "deleteMirror" | "applyGraft" | "forget" | "stop"
+    | "onStatus"
+    | "onEvents"
+    | "deleteMirror"
+    | "applyGraft"
+    | "forget"
+    | "stop"
+    | "boxEquipmentId"
+    | "retypedMeters"
   >;
 }
 
@@ -102,7 +116,7 @@ export type AnnexClientFactory = (
   },
 ) => AnnexClient;
 
-export class AnnexManager {
+export class AnnexManager implements AnnexOrderDispatcher {
   private readonly logger: Logger;
   private readonly clients = new Map<string, AnnexClient>();
   private readonly statuses = new Map<string, { status: AnnexStatus; detail: string | null }>();
@@ -158,6 +172,61 @@ export class AnnexManager {
   /** The client of an annex, for the slices that read the box (B, D) or order it (C). */
   getClient(id: string): AnnexClient | undefined {
     return this.clients.get(id);
+  }
+
+  // ── Orders (FR11, slice C) ─────────────────────────────────
+
+  /**
+   * Sends an order on an annex's equipment to its box:
+   * `POST /api/v1/equipments/<the box's id>/orders/<alias>` `{ value }`, the
+   * alias and the value as Sowel received them. Never throws. The box's
+   * refusal (400, 404, 502, a 503 other than `Busy`) comes back with its text,
+   * as do an order whose turn came too late (not sent) and one sent but not
+   * answered in time (its fate unknown). A link that is not connected, or lost
+   * before the order left, or a revoked token is `Annex unreachable`, at once;
+   * nothing is kept for later.
+   */
+  async sendOrder(equipmentId: string, alias: string, value: unknown): Promise<AnnexOrderResult> {
+    const unreachable: AnnexOrderResult = {
+      ok: false,
+      error: ANNEX_UNREACHABLE,
+      unreachable: true,
+    };
+    const target = this.mirror?.boxEquipmentId(equipmentId) ?? null;
+    if (!target) {
+      return { ok: false, error: "Equipment unknown to the annex", unreachable: false };
+    }
+    const client = this.clients.get(target.annexId);
+    if (!client) return unreachable;
+    const path = `/api/v1/equipments/${encodeURIComponent(target.remoteId)}/orders/${encodeURIComponent(alias)}`;
+    try {
+      const res = await client.sendOrder(path, value);
+      if (res.status >= 200 && res.status < 300) {
+        this.logger.debug(
+          { annexId: target.annexId, equipmentId, alias },
+          "Annex order accepted by the box",
+        );
+        return { ok: true };
+      }
+      // The box revoked the token: the annex turns detached (the client saw the 401).
+      if (res.status === 401) return unreachable;
+      const text = (res.body as { error?: unknown } | undefined)?.error;
+      return {
+        ok: false,
+        error:
+          typeof text === "string" && text.length > 0 ? text : `The annex answered ${res.status}`,
+        unreachable: false,
+      };
+    } catch (err) {
+      if (err instanceof AnnexOrderNotSentError || err instanceof AnnexOrderNoAnswerError) {
+        return { ok: false, error: err.message, unreachable: false };
+      }
+      this.logger.debug(
+        { err, annexId: target.annexId, equipmentId, alias },
+        "Annex order not sent",
+      );
+      return unreachable;
+    }
   }
 
   // ── Lifecycle ──────────────────────────────────────────────
@@ -348,6 +417,7 @@ export class AnnexManager {
       status: s.status,
       statusDetail: s.detail,
       attachedAt: row.attached_at,
+      retypedMeters: this.mirror?.retypedMeters(row.id) ?? [],
     };
   }
 

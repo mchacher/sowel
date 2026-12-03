@@ -344,6 +344,12 @@ export class AnnexMirror {
   private readonly logger: Logger;
   private readonly timings: MirrorTimings;
   private readonly states = new Map<string, MirrorState>();
+  /**
+   * The names of each annex's main or production meters, mirrored as plain
+   * energy meters (SINGLE_METER_TYPES), from its last reconcile. The annex's
+   * card says so; kept in memory, read again at every connection.
+   */
+  private readonly retyped = new Map<string, string[]>();
   private stopped = false;
 
   constructor(private readonly deps: AnnexMirrorDeps) {
@@ -409,6 +415,12 @@ export class AnnexMirror {
     const state = this.states.get(annexId);
     if (state) this.clearAll(state);
     this.states.delete(annexId);
+    this.retyped.delete(annexId);
+  }
+
+  /** The box's main or production meters this annex has, mirrored as energy meters (by name). */
+  retypedMeters(annexId: string): string[] {
+    return this.retyped.get(annexId) ?? [];
   }
 
   /**
@@ -604,7 +616,14 @@ export class AnnexMirror {
     }
 
     for (const event of events) this.deps.eventBus.emit(event);
-    if (graftSet) {
+    const retyped = snapshot.equipments
+      .filter((e) => SINGLE_METER_TYPES.has(e.type as EquipmentType))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b));
+    const retypedChanged = retyped.join("\n") !== this.retypedMeters(annexId).join("\n");
+    if (retyped.length > 0) this.retyped.set(annexId, retyped);
+    else this.retyped.delete(annexId);
+    if (graftSet || retypedChanged) {
       const annex = this.deps.getAnnex(annexId);
       if (annex) this.deps.eventBus.emit({ type: "annex.updated", annex });
     }

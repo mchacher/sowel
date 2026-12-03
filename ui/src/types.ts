@@ -1627,6 +1627,8 @@ export interface Annex {
   status: AnnexStatus;
   statusDetail: string | null;
   attachedAt: string;
+  /** Spec 230 — the box's main or production meters, shown in Sowel as plain energy meters. */
+  retypedMeters?: string[];
 }
 
 export interface MqttBroker {

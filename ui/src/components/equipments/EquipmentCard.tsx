@@ -13,6 +13,7 @@ import { VmcControl } from "./VmcControl";
 import { useEquipmentState } from "./useEquipmentState";
 import { TYPE_LABELS } from "./equipment-type-meta";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import type { Translate } from "../../i18n/translate";
 
 interface EquipmentCardProps {
@@ -35,8 +36,14 @@ function displayBrightnessSummary(equipment: EquipmentWithDetails, t: Translate)
   return t("displays.card.brightness", { pct: Math.round(v) });
 }
 
-export function EquipmentCard({ equipment, onExecuteOrder }: EquipmentCardProps) {
+export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentCardProps) {
   const { t } = useTranslation();
+  // Spec 230 — an annex's equipment says why its order failed, or that its annex is unreachable.
+  const annexOrders = useAnnexOrders(equipment, (alias, value) =>
+    execute(equipment.id, alias, value),
+  );
+  const onExecuteOrder = (_equipmentId: string, alias: string, value: unknown) =>
+    annexOrders.exec(alias, value);
   const {
     isLight,
     isSwitch,
@@ -82,6 +89,7 @@ export function EquipmentCard({ equipment, onExecuteOrder }: EquipmentCardProps)
             equipment.enabled &&
             displayBrightnessSummary(equipment, t) &&
             `, ${displayBrightnessSummary(equipment, t)}`}
+          {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
         </div>
       </Link>
 

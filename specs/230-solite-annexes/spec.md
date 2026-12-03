@@ -1,7 +1,7 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Slices A and B built 2026-12-03 on `feat/230-solite-annexes` (see
-`night-notes.md`), unreleased. Five slices (A to E), built on one branch.
+**Status**: Draft 2026-12-01. Slices A, B and C built 2026-12-03 on `feat/230-solite-annexes`
+(see `night-notes.md`), unreleased. Five slices (A to E), built on one branch.
 
 ## Context
 
@@ -290,8 +290,13 @@ An order on a mirrored equipment goes to the box's equipment, not to its devices
   for a bad value, 404 for an alias, 502 when no device took it, 503 `Safe mode: the engine is
 stopped`) → `equipment.order.failed` with the box's text, and the route answers as it does for a
   local failure.
-- One order at a time per annex, in the order they came, each with the 10 s timeout. A 503 whose
-  text is `Busy` is sent again once, after 500 ms; any other 503 is a failure.
+- One order at a time per annex, in the order they came. Amended at slice C: an order whose turn
+  has not come within 10 s fails unsent (`Annex busy: the order was not sent`); once sent it
+  waits 13 s for the box's answer (the box answers an order within its own deadline of 12 s plus
+  0.5 s, Solite `orders/queue.rs` and `api/orders.rs`), and no answer by then fails it with its
+  fate unknown (`No answer from the annex: the order may still be carried out`) without dropping
+  the link. A 503 whose text is `Busy` is sent again once, after 500 ms, unless the link was lost
+  meanwhile; any other 503 is a failure.
 - **Link down**: the order fails at once, `Annex unreachable`. It is not kept for later: a light
   switched minutes after the tap is worse than a failure shown.
 - The new value comes back by the stream, as for any device.
@@ -381,12 +386,16 @@ Slice B (checked against Solite's host program, 2026-12-03 night; a real box at 
 - [x] The link cut: the annex's equipments offline after a minute; restored: current values back.
 - [x] A Sowel database with no annex behaves exactly as before the migration.
 
-Slice C:
+Slice C (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] A light of the annex switched from its card in Sowel; its state follows.
-- [ ] A zone order on the parent zone switches Sowel's lights and the annex's.
+- [x] A light of the annex switched from its card in Sowel; its state follows.
+- [ ] A zone order on the parent zone switches Sowel's lights and the annex's. (The annex's light
+      switched and the local light's order reached its integration path; no local integration ran
+      on the test Sowel, so a local light switching is left for the joint test.)
 - [ ] A recipe of Sowel with a motion sensor of the main home and a light of the annex works.
-- [ ] The link cut: the order fails at once with "Annex unreachable"; nothing is sent on return.
+      (A Sowel recipe, `schedule-on-off`, switched the annex's light; `motion-light` accepted it;
+      no motion sensor of the main home on the test Sowel.)
+- [x] The link cut: the order fails at once with "Annex unreachable"; nothing is sent on return.
 
 Slice D:
 
@@ -459,7 +468,8 @@ To settle with the user before or at the build of the slice named.
    read-only. Opening some of them later needs a rule for what the reconcile overwrites.
 2. **The order-confirmation tracker** (spec 141) and the delivery retries (C): they replay an
    order when an integration comes back. FR11 says an annex order is never replayed. Check that
-   the tracker leaves annex orders alone.
+   the tracker leaves annex orders alone. Settled at slice C: the tracker ignores an annex's
+   equipments entirely (never held, replayed, nor watched for confirmation).
 3. **The core integration `solite`** (B, to settle before it is built): registering one keeps the
    annex's devices under a known integration, and puts a "Solite" line in the Integrations page
    with no settings. The alternative is devices whose integration is not registered. Proposal:

@@ -171,6 +171,15 @@ function AnnexCard({
               {parent.label}
             </p>
           )}
+          {/* Spec 230 — the box's main meter takes no slot of the house's own. */}
+          {annex.retypedMeters && annex.retypedMeters.length > 0 && (
+            <p className="text-caption text-text-tertiary mt-1">
+              {t("annexes.card.retypedMeters", {
+                count: annex.retypedMeters.length,
+                names: annex.retypedMeters.join(", "),
+              })}
+            </p>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-wrap mt-3 sm:pl-12">

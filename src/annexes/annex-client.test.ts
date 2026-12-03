@@ -79,6 +79,12 @@ describe("AnnexClient (spec 230, FR3)", () => {
       silenceMs: 45_000,
       requestTimeoutMs: 10_000,
       busyRetryMs: 1_000,
+      // Slice C (FR11): 500 ms before an order's Busy retry; an order not
+      // started within 10 s is dropped; 13 s for the box's answer (its own
+      // order deadline is 12 s plus 0.5 s).
+      orderBusyRetryMs: 500,
+      orderQueueLimitMs: 10_000,
+      orderTimeoutMs: 13_000,
     });
   });
 

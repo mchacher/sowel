@@ -15,6 +15,11 @@
 //   unknown token is closed 4001 `Invalid token`; a known one gets
 //   `{"type":"connected",...}`. A fifth client: HTTP 503 `{"error":"Busy"}`
 //   before the upgrade (the host program's way).
+// - `POST /api/v1/equipments/:id/orders/:alias` `{ value }` (slice C): 200
+//   `{"success":true}`, or what `orderAnswers` says next (Solite answers 400
+//   or 404 for a bad value or alias, 502 with the radio's reason, 503
+//   `Busy`, 503 `Safe mode: the engine is stopped`). Every order is logged in
+//   `orders`.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -84,6 +89,30 @@ export const RECORDED_IDS = {
   climateDevice: "eaf87ef3-bf8c-4b64-a948-43876c254061",
 } as const;
 
+/** One order the box received (slice C). */
+export interface BoxOrder {
+  equipmentId: string;
+  alias: string;
+  /** The `value` of the body; undefined when the body had none. */
+  value: unknown;
+  body: unknown;
+  at: number;
+}
+
+/** An answer to give to the next order. */
+export interface OrderAnswer {
+  status: number;
+  body?: unknown;
+  /** Answer after this long. */
+  delayMs?: number;
+}
+
+/** The safe mode's answer to anything but a read (Solite `SAFE_MODE_MESSAGE`). */
+export const SAFE_MODE_ANSWER: OrderAnswer = {
+  status: 503,
+  body: { error: "Safe mode: the engine is stopped" },
+};
+
 /** How the box answers the next pairing. */
 export type PairBehaviour =
   | "ok"
@@ -133,6 +162,12 @@ export class FakeBox {
   };
   /** Paths answered 500 (a read that fails). */
   readonly failing = new Set<string>();
+  /** The answers to the next orders, in turn; 200 `{"success":true}` when empty. */
+  readonly orderAnswers: OrderAnswer[] = [];
+  /** Every order that reached the route, in order: each send of a retried one counts. */
+  readonly orders: BoxOrder[] = [];
+  /** Called after each order the box accepted (to stream the new value back). */
+  onOrderAccepted: ((order: BoxOrder) => void) | null = null;
 
   /** Every request received, in order: `METHOD path`. */
   readonly requests: string[] = [];
@@ -280,6 +315,15 @@ export class FakeBox {
       if (req.method === "GET" && this.failing.has(path)) {
         return send(500, { error: "Internal error" });
       }
+      const order = /^\/api\/v1\/equipments\/([^/]+)\/orders\/([^/]+)$/.exec(path);
+      if (req.method === "POST" && order) {
+        return await this.onOrder(
+          decodeURIComponent(order[1]),
+          decodeURIComponent(order[2]),
+          raw,
+          send,
+        );
+      }
       if (req.method === "GET" && path === "/api/v1/zones") return send(200, this.snapshot.zones);
       if (req.method === "GET" && path === "/api/v1/devices") {
         return send(200, this.snapshot.devices);
@@ -291,6 +335,32 @@ export class FakeBox {
     } finally {
       this.inFlight -= 1;
     }
+  }
+
+  private async onOrder(
+    equipmentId: string,
+    alias: string,
+    raw: string,
+    send: (status: number, body?: unknown) => void,
+  ): Promise<void> {
+    let body: unknown;
+    try {
+      body = raw ? (JSON.parse(raw) as unknown) : undefined;
+    } catch {
+      return send(400, { error: "Invalid JSON" });
+    }
+    const entry: BoxOrder = {
+      equipmentId,
+      alias,
+      value: (body as { value?: unknown } | undefined)?.value,
+      body,
+      at: Date.now(),
+    };
+    this.orders.push(entry);
+    const answer = this.orderAnswers.shift() ?? { status: 200, body: { success: true } };
+    if (answer.delayMs) await new Promise((r) => setTimeout(r, answer.delayMs));
+    send(answer.status, answer.body);
+    if (answer.status === 200) this.onOrderAccepted?.(entry);
   }
 
   private pair(

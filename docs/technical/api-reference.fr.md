@@ -577,7 +577,9 @@ aucune réponse, aucun événement, aucune ligne de journal.
 | `DELETE` | `/api/v1/annexes/:id` | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
 
 La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
-statusDetail, attachedAt }`. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
+statusDetail, attachedAt, retypedMeters }`. `retypedMeters` nomme les compteurs principaux ou de
+production du boîtier, repris comme simples `energy_meter` (Sowel en garde un de chaque pour la
+maison), d'après la dernière lecture du boîtier. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
 `boxName` est le nom réseau du boîtier (`solite-<6 hex>`), son identité : le même boîtier rattaché à
 nouveau garde son annexe. `zoneId` est la zone greffée, `null` tant que les pièces du boîtier n'ont pas été reprises une première fois.
 
@@ -627,6 +629,26 @@ d'un appareil d'annexe à un autre équipement ; `PUT /history/bindings/:equipme
 sur un équipement d'annexe. Les lire, les mettre sur le tableau de bord, dans les paramètres
 d'une recette ou l'impact d'un mode reste permis. `GET /integrations` liste une ligne `solite` du
 cœur (`core: true`, sans réglages) tant qu'une annexe est rattachée.
+
+### Ordres sur un équipement d'annexe
+
+`POST /api/v1/equipments/:id/orders/:alias` sur un équipement qui a un `annexId` (et tout autre
+appelant : ordres de zone, recettes, modes, actions temporisées) part vers la route d'ordres du
+boîtier avec l'alias et la valeur reçus. Sowel n'applique aucun de ses propres contrôles ; le
+boîtier applique les siens.
+
+| Le boîtier                                                    | Sowel répond                                                       | Événement                  |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
+| 200                                                           | 200 `{ success: true }`                                            | `equipment.order.executed` |
+| 400, 404, 502, 503 `Safe mode: ...`                           | 502 `{ error: <le texte du boîtier> }`                             | `equipment.order.failed`   |
+| 503 `Busy`                                                    | renvoyé une fois après 500 ms                                      |                            |
+| Le tour de l'ordre n'est pas venu en 10 s                     | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
+| Envoyé, pas de réponse en 13 s (lien gardé)                   | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
+| Lien coupé ou perdu avant le départ de l'ordre, jeton révoqué | 503 `Annex unreachable`, tout de suite                             | `equipment.order.failed`   |
+
+Un ordre en échec n'est jamais envoyé plus tard, et `POST /api/v1/zones/:id/orders/:orderKey` le
+compte dans `errors`. La nouvelle valeur revient par le flux du boîtier en
+`equipment.data.changed`.
 
 ---
 

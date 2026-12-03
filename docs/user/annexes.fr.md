@@ -10,9 +10,9 @@ se modifient sur le boîtier, et ses recettes continuent de tourner quand le lie
 change rien.
 
 !!! note "Ce qui existe aujourd'hui"
-Cette version rattache un boîtier, surveille le lien et montre dans Sowel les pièces,
-équipements et appareils du boîtier avec leurs valeurs en direct. Leur pilotage depuis Sowel et
-la liste de ce qui tourne sur le boîtier arrivent dans les versions suivantes.
+Cette version rattache un boîtier, surveille le lien, montre dans Sowel les pièces, équipements
+et appareils du boîtier avec leurs valeurs en direct, et pilote ses équipements depuis Sowel. La
+liste de ce qui tourne sur le boîtier arrive dans une version suivante.
 
 Seul un **admin** peut rattacher, modifier ou retirer une annexe.
 
@@ -92,6 +92,10 @@ soit le demandeur : « Géré par l'annexe « Garage » : se modifie sur le boî
 Les réglages Sowel d'un équipement de l'annexe (choix d'historique, confirmation avant un ordre,
 profil énergie) restent pour l'instant à leurs valeurs par défaut.
 
+Sowel garde un seul compteur principal et un seul compteur de production pour la maison. Un
+compteur principal ou de production du boîtier apparaît dans Sowel comme un simple compteur
+d'énergie, et la carte de l'annexe le signale.
+
 **Quand le lien tombe**, rien n'est supprimé. Après une minute sans le boîtier, ses appareils
 passent hors ligne, et ses équipements avec eux. Quand le boîtier répond de nouveau, Sowel le
 relit : les valeurs actuelles reviennent, et le direct reprend. Ce qui s'est passé pendant la coupure
@@ -99,6 +103,23 @@ manque à l'historique de Sowel.
 
 La page Intégrations montre une ligne **Solite** tant qu'une annexe est rattachée : elle compte
 les appareils des annexes et mène à cette page. Elle n'a pas de réglages.
+
+## Piloter l'annexe { #ordering-the-annex }
+
+Un équipement de l'annexe se pilote depuis Sowel comme les autres : depuis sa carte ou sa page,
+par un ordre de zone sur une zone au-dessus (**Tout allumer** sur la zone parente allume vos
+lumières et celles de l'annexe), par une recette de Sowel ou par un mode. L'ordre part au boîtier,
+qui applique ses propres règles, et la nouvelle valeur revient du boîtier en moins d'une seconde.
+
+- Le boîtier peut refuser un ordre : une valeur fausse, un ordre que l'équipement n'a pas, un
+  appareil qui n'a pas répondu, ou le boîtier en mode sans échec. L'ordre échoue alors avec la
+  raison donnée par le boîtier, que la carte affiche quelques secondes.
+- **Quand le lien est coupé**, un ordre échoue tout de suite avec **Annexe injoignable**, et la
+  carte de l'équipement l'indique. Rien n'est gardé pour plus tard : une lampe qui s'allume
+  plusieurs minutes après le geste est pire qu'un échec visible. La relance d'un ordre par Sowel
+  quand un appareil revient en ligne ne s'applique pas aux ordres d'une annexe.
+- Les ordres vers une annexe partent un par un, dans leur ordre d'arrivée. Un ordre qui attend
+  son tour plus de 10 secondes échoue sans être envoyé.
 
 ## Modifier et retirer
 

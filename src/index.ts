@@ -440,6 +440,8 @@ async function main() {
     mirror: annexMirror,
   });
   integrationRegistry.register(createSoliteIntegration(annexManager));
+  // Spec 230 (FR11) — orders on an annex's equipments go to its box.
+  equipmentManager.setAnnexOrderDispatcher(annexManager);
 
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior

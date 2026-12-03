@@ -645,7 +645,8 @@ log line.
 | `DELETE` | `/api/v1/annexes/:id` | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
 
 The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
-attachedAt }`. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
+attachedAt, retypedMeters }`. `retypedMeters` names the box's main or production meters, mirrored as
+plain `energy_meter` (Sowel keeps one of each for the house), from the last reading of the box. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
 box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
 annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
 
@@ -694,6 +695,24 @@ device data or order to another equipment; `PUT /history/bindings/:equipmentId/:
 annex's equipment. Reading them, putting them on the dashboard, in a recipe's parameters or a
 mode's impact is allowed. `GET /integrations` lists a core `solite` line (`core: true`, no
 settings) while an annex is attached.
+
+### Orders on an annex's equipment
+
+`POST /api/v1/equipments/:id/orders/:alias` on an equipment with an `annexId` (and every other
+caller: zone orders, recipes, modes, timed actions) is sent to the box's own order route with the
+alias and the value as received. Sowel applies none of its own checks; the box does.
+
+| The box                                                | Sowel answers                                                      | Event                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------ | -------------------------- |
+| 200                                                    | 200 `{ success: true }`                                            | `equipment.order.executed` |
+| 400, 404, 502, 503 `Safe mode: ...`                    | 502 `{ error: <the box's text> }`                                  | `equipment.order.failed`   |
+| 503 `Busy`                                             | sent again once after 500 ms                                       |                            |
+| The order's turn has not come in 10 s                  | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
+| Sent, no answer in 13 s (link kept)                    | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
+| Link down or lost before the order left, token revoked | 503 `Annex unreachable`, at once                                   | `equipment.order.failed`   |
+
+A failed order is never sent later, and `POST /api/v1/zones/:id/orders/:orderKey` counts it in
+`errors`. The new value comes back through the box's stream as `equipment.data.changed`.
 
 ---
 

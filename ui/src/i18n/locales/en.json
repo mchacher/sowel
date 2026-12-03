@@ -2473,5 +2473,13 @@
   "annexes.mark.help": "Brought by a Solite box: change it on the box",
   "annexes.managed": "Managed by the annex \"{{name}}\": change it on the box",
   "integrations.seeAnnexes": "See the annexes",
-  "annexes.mark.tree": "Solite annex"
+  "annexes.mark.tree": "Solite annex",
+  "annexes.order.unreachable": "Annex unreachable",
+  "annexes.order.detached": "Annex detached",
+  "annexes.order.notSent": "Annex busy, the order was not sent",
+  "annexes.order.safeMode": "The box is in safe mode, the order was refused",
+  "annexes.order.noAnswer": "No answer from the box, the order may still be carried out",
+  "annexes.order.refused": "Refused by the box: {{reason}}",
+  "annexes.card.retypedMeters_one": "\"{{names}}\" shows here as an energy meter: the house's main meter stays Sowel's own.",
+  "annexes.card.retypedMeters_other": "\"{{names}}\" show here as energy meters: the house's main meters stay Sowel's own."
 }

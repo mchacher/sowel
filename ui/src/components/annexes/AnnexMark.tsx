@@ -28,14 +28,17 @@ export function AnnexMark({ annexId, className = "" }: { annexId: string; classN
         title={t("annexes.mark.help")}
       >
         <Router size={12} strokeWidth={1.5} />
-        {t("annexes.mark.label", { name })}
-        {notConnected && (
-          <span className="text-warning-ink">
-            {t("annexes.mark.status", {
-              status: t(`annexes.status.${annex.status}`).toLocaleLowerCase(),
-            })}
-          </span>
-        )}
+        {/* One text run, so the flex gap does not part the name from its comma. */}
+        <span>
+          {t("annexes.mark.label", { name })}
+          {notConnected && (
+            <span className="text-warning-ink">
+              {t("annexes.mark.status", {
+                status: t(`annexes.status.${annex.status}`).toLocaleLowerCase(),
+              })}
+            </span>
+          )}
+        </span>
       </span>
       {annex && (
         <a

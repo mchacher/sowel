@@ -33,6 +33,22 @@ export const SILENCE_TIMEOUT_MS = 45_000;
 export const REQUEST_TIMEOUT_MS = 10_000;
 /** Wait before the one retry of a read answered 503 `Busy`. */
 export const BUSY_RETRY_MS = 1_000;
+/** Wait before the one retry of an order answered 503 `Busy` (FR11). */
+export const ORDER_BUSY_RETRY_MS = 500;
+/**
+ * An order still waiting for its turn after this long is failed and never
+ * sent (FR11, the 10 s of every request): a light switched long after the
+ * tap is worse than a failure shown.
+ */
+export const ORDER_QUEUE_LIMIT_MS = 10_000;
+/**
+ * Each send of an order waits this long for the box's answer. Longer than the
+ * 10 s of a read: the box answers an order once its radio did, within its own
+ * deadline of 12 s plus 0.5 s (Solite `orders/queue.rs` DEADLINE_MS, `api/orders.rs`
+ * WAIT_MS); a shorter wait would cut its own "device did not answer" and drop
+ * the link for a slow radio.
+ */
+export const ORDER_TIMEOUT_MS = 13_000;
 /** Largest frame accepted from the box; a larger one closes the socket (1009) and it is tried again. */
 export const MAX_FRAME_BYTES = 1024 * 1024;
 
@@ -40,6 +56,10 @@ export const DETAIL_NO_SEAT = "The box has no live connection free";
 export const DETAIL_DETACHED = "No longer attached: attach it again from the box, or remove it";
 export const DETAIL_SILENT = "No sign of life from the box for 45 s";
 export const DETAIL_NOT_CONFIRMED = "The box did not confirm the link";
+/** An order whose turn did not come in time (ORDER_QUEUE_LIMIT_MS): failed, never sent. */
+export const ORDER_NOT_SENT = "Annex busy: the order was not sent";
+/** An order sent that got no answer within ORDER_TIMEOUT_MS: its fate is unknown. */
+export const ORDER_NO_ANSWER = "No answer from the annex: the order may still be carried out";
 
 const CLOSE_INVALID_TOKEN = 4001;
 const CLOSE_TRY_AGAIN_LATER = 1013;
@@ -57,6 +77,18 @@ export interface AnnexRequestOptions {
   timeoutMs?: number;
   /** Wait before the one retry of a 503 `Busy`. Defaults to BUSY_RETRY_MS (orders use 500 ms, slice C). */
   busyRetryMs?: number;
+  /**
+   * Checked before each send (the first, and the retry of a `Busy`): a throw
+   * fails the request unsent (an order whose link changed or that waited too
+   * long, FR11). It must not throw an AnnexUnreachableError, which would drop
+   * the current link.
+   */
+  beforeSend?: () => void;
+  /**
+   * No answer in time does not drop the link (an order: the box may still be
+   * carrying it out, and the silence timer watches the link itself).
+   */
+  keepLinkOnTimeout?: boolean;
 }
 
 /** A request that got no answer (refused, timed out, aborted). */
@@ -87,6 +119,9 @@ export interface AnnexTimings {
   silenceMs: number;
   requestTimeoutMs: number;
   busyRetryMs: number;
+  orderBusyRetryMs: number;
+  orderQueueLimitMs: number;
+  orderTimeoutMs: number;
 }
 
 export const DEFAULT_TIMINGS: AnnexTimings = {
@@ -94,7 +129,34 @@ export const DEFAULT_TIMINGS: AnnexTimings = {
   silenceMs: SILENCE_TIMEOUT_MS,
   requestTimeoutMs: REQUEST_TIMEOUT_MS,
   busyRetryMs: BUSY_RETRY_MS,
+  orderBusyRetryMs: ORDER_BUSY_RETRY_MS,
+  orderQueueLimitMs: ORDER_QUEUE_LIMIT_MS,
+  orderTimeoutMs: ORDER_TIMEOUT_MS,
 };
+
+/** An order failed before it was sent (its turn came too late). Not a lost link. */
+export class AnnexOrderNotSentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AnnexOrderNotSentError";
+  }
+}
+
+/** An order not sent because the link it was given to is gone (FR11: never sent on the next). */
+export class AnnexLinkChangedError extends Error {
+  constructor() {
+    super("Link lost before the order was sent");
+    this.name = "AnnexLinkChangedError";
+  }
+}
+
+/** An order sent that got no answer in time: the box may still carry it out. */
+export class AnnexOrderNoAnswerError extends Error {
+  constructor() {
+    super(ORDER_NO_ANSWER);
+    this.name = "AnnexOrderNoAnswerError";
+  }
+}
 
 /** True for a body `{ error: "Busy" }`, the box's answer when its request seats are taken. */
 export function isBusy(res: AnnexResponse): boolean {
@@ -154,9 +216,11 @@ export async function annexFetch(
       throw noAnswer(address);
     }
   };
+  options.beforeSend?.();
   const first = await send();
   if (!isBusy(first)) return first;
   await new Promise((resolve) => setTimeout(resolve, options.busyRetryMs ?? BUSY_RETRY_MS));
+  options.beforeSend?.();
   return send();
 }
 
@@ -183,6 +247,11 @@ export class AnnexClient {
    * new one; a 401 for the old token does not detach the new one).
    */
   private generation = 0;
+  /**
+   * Bumped whenever the link ends (lost, revoked, stopped): an order queued on
+   * one link is never sent on the next (FR11).
+   */
+  private linkEpoch = 0;
 
   constructor(private readonly options: AnnexClientOptions) {
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
@@ -207,6 +276,7 @@ export class AnnexClient {
   /** Closes the socket and every timer. Requests already queued still settle. */
   stop(): void {
     this.generation += 1;
+    this.linkEpoch += 1;
     this.running = false;
     this.clearReconnect();
     this.clearSilence();
@@ -238,7 +308,11 @@ export class AnnexClient {
           busyRetryMs: options.busyRetryMs ?? this.timings.busyRetryMs,
         });
       } catch (err) {
-        if (err instanceof AnnexUnreachableError && generation === this.generation) {
+        if (
+          err instanceof AnnexUnreachableError &&
+          generation === this.generation &&
+          !options.keepLinkOnTimeout
+        ) {
           this.lost(err.message);
         }
         throw err;
@@ -251,6 +325,55 @@ export class AnnexClient {
     const next = this.queue.then(run, run);
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /**
+   * Spec 230 (FR11) — an order on one of the box's equipments, after the
+   * requests before it (one at a time, in order). Refused at once, unsent,
+   * while the link is not connected (AnnexUnreachableError). Never sent later:
+   * if, at its turn or at its Busy retry, the link it was given to is gone
+   * (lost, or a new one) it fails unsent (AnnexLinkChangedError); if its turn
+   * has not come within the queue limit it fails at that moment
+   * (AnnexOrderNotSentError) and is dropped. A 503 `Busy` is sent again once,
+   * after 500 ms. Sent and not answered in time: AnnexOrderNoAnswerError, and
+   * the link is kept (the box may still carry the order out).
+   */
+  sendOrder(path: string, value: unknown): Promise<AnnexResponse> {
+    if (this.status !== "connected") {
+      return Promise.reject(new AnnexUnreachableError("Link not connected"));
+    }
+    const epoch = this.linkEpoch;
+    let expired = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const sent = this.request("POST", path, {
+      body: { value },
+      timeoutMs: this.timings.orderTimeoutMs,
+      busyRetryMs: this.timings.orderBusyRetryMs,
+      beforeSend: () => {
+        if (timer) clearTimeout(timer);
+        if (expired) throw new AnnexOrderNotSentError(ORDER_NOT_SENT);
+        if (epoch !== this.linkEpoch || this.status !== "connected") {
+          throw new AnnexLinkChangedError();
+        }
+      },
+      keepLinkOnTimeout: true,
+    }).catch((err: unknown) => {
+      // Sent, no answer in time: not a lost link, and not "nothing reached
+      // the box" either. The silence timer and the pings watch the link.
+      if (err instanceof AnnexUnreachableError) throw new AnnexOrderNoAnswerError();
+      throw err;
+    });
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        expired = true;
+        reject(new AnnexOrderNotSentError(ORDER_NOT_SENT));
+      }, this.timings.orderQueueLimitMs);
+    });
+    // Whichever settles first; the other is dropped (the request, once
+    // expired, refuses itself unsent at its turn).
+    return Promise.race([sent, late]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
   }
 
   /** The box's version when it knows the token, null when it does not (the health never answers 401). */
@@ -406,6 +529,7 @@ export class AnnexClient {
   /** The link is lost: unreachable, and one attempt scheduled in 10 s. */
   private lost(detail: string): void {
     if (!this.running || this.revoked) return;
+    this.linkEpoch += 1;
     this.clearSilence();
     this.dropSocket();
     this.setStatus("unreachable", detail);
@@ -414,6 +538,7 @@ export class AnnexClient {
 
   private markRevoked(): void {
     if (!this.running || this.revoked) return;
+    this.linkEpoch += 1;
     this.revoked = true;
     this.clearReconnect();
     this.clearSilence();

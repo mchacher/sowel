@@ -9,6 +9,12 @@ import type Database from "better-sqlite3";
 /** The core integration that holds every annex's devices (spec 230, FR5). */
 export const SOLITE_INTEGRATION_ID = "solite";
 
+/**
+ * Spec 230 (FR11) — why an order on an annex's equipment failed when nothing
+ * reached the box (the link is down, or it did not answer). The UI words it.
+ */
+export const ANNEX_UNREACHABLE = "Annex unreachable";
+
 /** The HTTP status of the refusal. */
 export const ANNEX_OWNED_STATUS = 409;
 

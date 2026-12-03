@@ -370,9 +370,11 @@ boîtier en est maître : son nom, son type, sa pièce et ses liaisons se règle
 la page n'a ni **Modifier**, ni carte de configuration, ni suppression. **Ouvrir le boîtier** mène
 aux pages du boîtier. Ses valeurs, son état et son historique sont ceux de Sowel comme pour tout
 équipement, il peut aller sur le tableau de bord, dans les réglages d'une recette ou dans un mode,
-et il passe hors ligne quand le boîtier est injoignable depuis une minute. Ses réglages propres à
-Sowel (choix d'historique, confirmation, profil énergie) restent pour l'instant à leurs valeurs par
-défaut.
+et il passe hors ligne quand le boîtier est injoignable depuis une minute. Ses ordres partent au
+boîtier, qui applique ses propres règles : un refus affiche la raison du boîtier, et tant que le
+boîtier est injoignable un ordre échoue tout de suite avec **Annexe injoignable** (voir
+[Piloter l'annexe](annexes.md#ordering-the-annex)). Ses réglages propres à Sowel (choix d'historique,
+confirmation, profil énergie) restent pour l'instant à leurs valeurs par défaut.
 
 ### Changer le device
 

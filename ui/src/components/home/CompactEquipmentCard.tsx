@@ -48,6 +48,7 @@ import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib
 import { formatRelative } from "../../lib/format-relative";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import type { DataBindingWithValue } from "../../types";
+import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import {
   formatDuration,
   formatEnergyParts,
@@ -174,11 +175,22 @@ export function CompactEquipmentCard({
   const linkState = zoneName
     ? equipmentLinkState(zoneName, `/home/${equipment.zoneId}`)
     : undefined;
-  const execFor = (alias: string, value: unknown) => onExecuteOrder(equipment.id, alias, value);
+  // Spec 230 — an annex's equipment says why its order failed, or that its
+  // annex is unreachable (its orders then fail at once).
+  const annexOrders = useAnnexOrders(equipment, (alias, value) =>
+    onExecuteOrder(equipment.id, alias, value),
+  );
+  const execFor = annexOrders.exec;
+  const annexNote = annexOrders.note ? (
+    <span className="text-caption text-warning-ink truncate max-w-40" title={annexOrders.note}>
+      {annexOrders.note}
+    </span>
+  ) : null;
 
   // Spec 116: when the equipment is fully offline, render a minimal row —
   // just icon (muted) + name + badge — instead of stale controls + values.
-  if (equipment.status === "offline") {
+  // Spec 230: so is an annex's equipment while its annex is unreachable.
+  if (equipment.status === "offline" || annexOrders.down) {
     return (
       <EquipmentRow>
         <div
@@ -188,10 +200,13 @@ export function CompactEquipmentCard({
         </div>
         <RowName to={linkTo} state={linkState} name={equipment.name} />
         <RowSpacer />
+        {annexNote && <span className="flex flex-shrink-0 ml-2">{annexNote}</span>}
         {/* Above the stretched link, so its tooltip (spec 116) can be hovered */}
-        <span className="relative flex flex-shrink-0 ml-2">
-          <EquipmentStatusBadge status="offline" reason={equipment.statusReason} size="sm" />
-        </span>
+        {equipment.status === "offline" && (
+          <span className="relative flex flex-shrink-0 ml-2">
+            <EquipmentStatusBadge status="offline" reason={equipment.statusReason} size="sm" />
+          </span>
+        )}
       </EquipmentRow>
     );
   }
@@ -225,14 +240,19 @@ export function CompactEquipmentCard({
         state={linkState}
         name={equipment.name}
         badge={
-          equipment.status === "degraded" && (
-            <EquipmentStatusBadge
-              status="degraded"
-              reason={equipment.statusReason}
-              size="sm"
-              iconOnly
-            />
-          )
+          equipment.status === "degraded" || annexNote ? (
+            <>
+              {equipment.status === "degraded" && (
+                <EquipmentStatusBadge
+                  status="degraded"
+                  reason={equipment.statusReason}
+                  size="sm"
+                  iconOnly
+                />
+              )}
+              {annexNote}
+            </>
+          ) : undefined
         }
       />
       <RowSpacer />

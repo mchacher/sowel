@@ -563,9 +563,22 @@ serves a subset of Sowel's API; Sowel is its client.
   by their scoped `DeviceManager`.
 - **`solite`**, a core integration (`solite-integration.ts`) that holds the annexes' devices: no
   settings, connected when an annex is, `executeOrder` refuses (orders go to the box's
-  equipments, slice C).
-- Later slices of spec 230 send orders through the same request queue, and read the box's recipes
-  and modes.
+  equipments, below).
+- **Orders** (slice C): `EquipmentManager.runOrder` sends an order on an equipment that has an
+  `annexId` to an `AnnexOrderDispatcher` (the `AnnexManager`, given at start so that
+  `src/equipments/` does not import `src/annexes/`), right after the "not found" and "disabled"
+  checks: no VMC decomposition, binding lookup, shape check, inversion or value resolution in
+  Sowel. The box gets `POST /api/v1/equipments/<its id>/orders/<alias>` `{ value }` with the alias
+  and value as received; its answer becomes `equipment.order.executed` or `equipment.order.failed`
+  through the usual `emitOrderOutcome`. Every caller comes through there (the route, zone orders,
+  recipes, modes, timed actions). The order rides the client's request queue (one at a time, in
+  order); a 503 `Busy` is sent again once after 500 ms; it fails unsent if its turn has not come
+  in 10 s, and waits 13 s for the box's answer (the box's own order deadline is 12 s); no answer
+  by then fails it with its fate unknown, and keeps the link. Link down: it fails at once with
+  `Annex unreachable` (a 503 from the route), and an order queued on a link that is lost (or due
+  for its Busy retry) is never sent on the next one. The order-confirmation tracker (spec 141) ignores an
+  annex's orders: never held, replayed or watched.
+- A later slice of spec 230 reads the box's recipes and modes.
 
 Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
