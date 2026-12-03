@@ -579,7 +579,7 @@ aucune réponse, aucun événement, aucune ligne de journal.
 La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
 statusDetail, attachedAt }`. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
 `boxName` est le nom réseau du boîtier (`solite-<6 hex>`), son identité : le même boîtier rattaché à
-nouveau garde son annexe. `zoneId` reste `null` tant que les pièces du boîtier ne sont pas reprises.
+nouveau garde son annexe. `zoneId` est la zone greffée, `null` tant que les pièces du boîtier n'ont pas été reprises une première fois.
 
 `address` s'écrit `http://`, puis une adresse IPv4 privée (`10/8`, `172.16/12`, `192.168/16`,
 `127/8`), `localhost` ou le nom du boîtier (`solite-<6 hex>`, seul ou suivi de `.local`, `.lan`,
@@ -601,6 +601,32 @@ Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de 
 Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :
 `annex.created`, `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`),
 `annex.status.changed` (`{ annexId, status, statusDetail }`).
+
+`PUT` avec un nouveau `name` renomme la zone greffée, avec un nouveau `parentZoneId` la déplace
+(`zone.updated`). La zone parente ne peut pas être une zone d'annexe (400). `DELETE` supprime aussi
+le miroir de l'annexe : ses équipements, zones et appareils (`equipment.removed`, `zone.removed`,
+`device.removed`).
+
+### Le miroir
+
+Les pièces, équipements et appareils du boîtier sont des lignes de Sowel, relues sur le boîtier à
+chaque connexion et après chaque changement de sa structure. Ils portent leur annexe :
+
+- `Zone.annexId` et `Equipment.annexId` sur les zones (la zone greffée et ses pièces) et les
+  équipements venus d'une annexe ; absent sur toute autre ligne.
+- `Device.annexId` sur les appareils d'une annexe, dont `integrationId` et `source` valent
+  `solite` et dont `sourceDeviceId` vaut `<annexId>/<id de l'appareil sur le boîtier>`.
+
+Toute modification d'une telle ligne est refusée avec **409** `Managed by the annex "<name>":
+change it on the box` : `PUT` et `DELETE` sur `/zones/:id`, `/equipments/:id` et `/devices/:id` ;
+`POST /zones` et `POST /equipments` dans une zone d'annexe (ou avec un appareil d'annexe dans
+`deviceIds`) ; `PUT /zones/:id` et `PUT /equipments/:id` qui y déplacent une ligne ;
+`PUT /zones/reorder` entre les pièces d'une annexe ; `POST` et `DELETE` sur
+`/equipments/:id/data-bindings` et `/order-bindings`, et la liaison d'une donnée ou d'un ordre
+d'un appareil d'annexe à un autre équipement ; `PUT /history/bindings/:equipmentId/:bindingId`
+sur un équipement d'annexe. Les lire, les mettre sur le tableau de bord, dans les paramètres
+d'une recette ou l'impact d'un mode reste permis. `GET /integrations` liste une ligne `solite` du
+cœur (`core: true`, sans réglages) tant qu'une annexe est rattachée.
 
 ---
 

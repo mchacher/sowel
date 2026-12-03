@@ -77,6 +77,15 @@ export function apiErrorMessage(err: unknown, t: TFunction): ApiErrorText {
     return { title: t("common.error"), message: "", retryable: false };
   }
   const raw = err instanceof Error ? err.message : "";
+  // Spec 230 — the owners' guard, in the user's language wherever it surfaces.
+  const annex = /^Managed by the annex "(.+)": change it on the box$/.exec(raw);
+  if (annex) {
+    return {
+      title: t("common.error"),
+      message: t("annexes.managed", { name: annex[1] }),
+      retryable: false,
+    };
+  }
   return { title: t("common.error"), message: raw, retryable: false };
 }
 

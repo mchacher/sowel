@@ -2467,5 +2467,11 @@
   "annexes.detail.refused": "The box refused the live connection (HTTP {{status}})",
   "annexes.error.name": "The name must have 1 to 64 characters",
   "annexes.error.parentZoneNotFound": "This parent zone no longer exists",
-  "annexes.error.parentZoneAnnex": "The parent zone cannot be an annex's own zone"
+  "annexes.error.parentZoneAnnex": "The parent zone cannot be an annex's own zone",
+  "annexes.mark.label": "Annex: {{name}}",
+  "annexes.mark.status": ", {{status}}",
+  "annexes.mark.help": "Brought by a Solite box: change it on the box",
+  "annexes.managed": "Managed by the annex \"{{name}}\": change it on the box",
+  "integrations.seeAnnexes": "See the annexes",
+  "annexes.mark.tree": "Solite annex"
 }

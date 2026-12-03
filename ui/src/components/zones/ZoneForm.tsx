@@ -156,7 +156,8 @@ export function ZoneForm({
 /** Flatten the zone tree for the parent dropdown, labelling every zone with its
  *  disambiguating path (spec 139). `excludeId` drops that zone and its whole
  *  subtree — a zone cannot become its own descendant. Labels are computed on
- *  the full tree, so they stay stable regardless of the exclusion. */
+ *  the full tree, so they stay stable regardless of the exclusion. An annex's
+ *  zones are left out too (spec 230). */
 // eslint-disable-next-line react-refresh/only-export-components -- utility co-located with ZoneForm
 export function flattenZoneTree(zones: ZoneWithChildren[], excludeId?: string): ZoneOption[] {
   const excluded = new Set<string>();
@@ -176,5 +177,13 @@ export function flattenZoneTree(zones: ZoneWithChildren[], excludeId?: string): 
     const node = find(zones);
     if (node) collect(node);
   }
+  // Spec 230 — an annex's zones take no zone of Sowel's: they are never a parent here.
+  const collectAnnex = (nodes: ZoneWithChildren[]) => {
+    for (const z of nodes) {
+      if (z.annexId) excluded.add(z.id);
+      collectAnnex(z.children);
+    }
+  };
+  collectAnnex(zones);
   return flattenZonesWithPath(zones).filter((z) => !excluded.has(z.id));
 }

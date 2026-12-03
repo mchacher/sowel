@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { getIntegrations } from "../api";
 import type { IntegrationInfo } from "../types";
@@ -86,14 +87,18 @@ export function IntegrationsPage() {
       )}
 
       <div className="space-y-2 max-w-[720px]">
-        {integrations.map((integration) => (
-          <IntegrationRow
-            key={integration.id}
-            integration={integration}
-            onOpen={() => setSelectedId(integration.id)}
-            onRefresh={load}
-          />
-        ))}
+        {integrations.map((integration) =>
+          integration.core ? (
+            <CoreIntegrationRow key={integration.id} integration={integration} onRefresh={load} />
+          ) : (
+            <IntegrationRow
+              key={integration.id}
+              integration={integration}
+              onOpen={() => setSelectedId(integration.id)}
+              onRefresh={load}
+            />
+          ),
+        )}
       </div>
 
       <IntegrationDrawer
@@ -102,5 +107,23 @@ export function IntegrationsPage() {
         onRefresh={load}
       />
     </div>
+  );
+}
+
+/** Spec 230 — the core Solite line is the annexes': it opens their page. */
+function CoreIntegrationRow({
+  integration,
+  onRefresh,
+}: {
+  integration: IntegrationInfo;
+  onRefresh: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <IntegrationRow
+      integration={integration}
+      onOpen={() => navigate("/annexes")}
+      onRefresh={onRefresh}
+    />
   );
 }

@@ -1,0 +1,1032 @@
+{
+  "_source": "Recorded from Solite's host program 0.12.0 on 2026-12-03 (scenarios annex-types.json and garage.json, rooms and equipments made through its API); two sensors of the second recording moved into the first one's rooms.",
+  "devices": [
+    {
+      "id": "df51cbab-a927-4b04-a370-e7dfdde8941b",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102050",
+      "name": "ZBMINIR2 2050",
+      "manufacturer": "SONOFF",
+      "model": "ZBMINIR2",
+      "ieeeAddress": "0x00124b00c0102050",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "mains",
+      "lastSeen": "2026-12-03T00:05:03.444Z",
+      "createdAt": "2026-12-03T00:04:44.429Z",
+      "updatedAt": "2026-12-03T00:04:44.591Z",
+      "data": [
+        {
+          "deviceId": "df51cbab-a927-4b04-a370-e7dfdde8941b",
+          "id": "887961e6-2fc8-4f3e-a870-7195b8e8d680",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": false,
+          "lastUpdated": "2026-12-03T00:05:03.444Z"
+        }
+      ],
+      "orders": [
+        {
+          "deviceId": "df51cbab-a927-4b04-a370-e7dfdde8941b",
+          "id": "5d9dfb0f-971d-441a-b77c-2b49d14ba9f3",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle",
+          "valueOn": "ON",
+          "valueOff": "OFF"
+        }
+      ]
+    },
+    {
+      "id": "d7dd9797-d86b-416e-9e1c-9ce0d57f5e9d",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102051",
+      "name": "ZBMINIR2 2051",
+      "manufacturer": "SONOFF",
+      "model": "ZBMINIR2",
+      "ieeeAddress": "0x00124b00c0102051",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "mains",
+      "lastSeen": "2026-12-03T00:05:03.444Z",
+      "createdAt": "2026-12-03T00:04:44.429Z",
+      "updatedAt": "2026-12-03T00:04:44.591Z",
+      "data": [
+        {
+          "deviceId": "d7dd9797-d86b-416e-9e1c-9ce0d57f5e9d",
+          "id": "2fb4f846-98e0-4bba-92b8-0e3b500d57c9",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:03.444Z"
+        }
+      ],
+      "orders": [
+        {
+          "deviceId": "d7dd9797-d86b-416e-9e1c-9ce0d57f5e9d",
+          "id": "f2b62ba9-e208-49bc-bfb7-6c74ac5c8dec",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle",
+          "valueOn": "ON",
+          "valueOff": "OFF"
+        }
+      ]
+    },
+    {
+      "id": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102052",
+      "name": "CS01 2052",
+      "manufacturer": "eWeLink",
+      "model": "CS01",
+      "ieeeAddress": "0x00124b00c0102052",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "battery",
+      "lastSeen": "2026-12-03T00:05:13.446Z",
+      "createdAt": "2026-12-03T00:04:44.429Z",
+      "updatedAt": "2026-12-03T00:04:45.814Z",
+      "data": [
+        {
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "id": "3fdcfc6f-ea9e-4c59-add7-f180fd8e3c6f",
+          "key": "contact",
+          "type": "boolean",
+          "category": "contact_door",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        },
+        {
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "id": "fd69708b-1ea2-4dc9-ad50-e047896222da",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": null,
+          "unit": "%",
+          "lastUpdated": null
+        },
+        {
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "id": "3d81c245-1aa0-4618-9962-c4f0828c5771",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null
+        }
+      ],
+      "orders": []
+    },
+    {
+      "id": "7a4c03f1-41d2-4779-910d-31764149ed14",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102053",
+      "name": "SHT01 2053",
+      "manufacturer": "TEST",
+      "model": "SHT01",
+      "ieeeAddress": "0x00124b00c0102053",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "mains",
+      "lastSeen": "2026-12-03T00:05:13.446Z",
+      "createdAt": "2026-12-03T00:04:44.591Z",
+      "updatedAt": "2026-12-03T00:04:44.775Z",
+      "data": [
+        {
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "id": "c2d52ccb-4d0e-4e32-8421-398ac56967a3",
+          "key": "position",
+          "type": "number",
+          "category": "shutter_position",
+          "value": 100,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        }
+      ],
+      "orders": [
+        {
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "id": "578ccd7b-8ace-4c26-b794-6ca8e07a73d5",
+          "key": "state",
+          "type": "text",
+          "category": "shutter_move"
+        },
+        {
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "id": "84a91b7b-e62c-4afd-8104-830414d177a4",
+          "key": "position",
+          "type": "number",
+          "category": "set_shutter_position",
+          "min": 0,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102054",
+      "name": "PLG01 2054",
+      "manufacturer": "TEST",
+      "model": "PLG01",
+      "ieeeAddress": "0x00124b00c0102054",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "mains",
+      "lastSeen": "2026-12-03T00:05:13.446Z",
+      "createdAt": "2026-12-03T00:04:47.567Z",
+      "updatedAt": "2026-12-03T00:04:47.993Z",
+      "data": [
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "1c792a9e-42de-431f-b2ec-11d5ec18fd7f",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        },
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "1f692669-6fcf-4749-b267-49ed8f180b11",
+          "key": "power",
+          "type": "number",
+          "category": "power",
+          "value": 1257,
+          "unit": "W",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        },
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "60de3979-6003-4a54-9132-a8b59f99695e",
+          "key": "energy",
+          "type": "number",
+          "category": "energy",
+          "value": 0,
+          "unit": "Wh",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        },
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "7cc8cad1-0a99-43cf-bc34-3449829f4e67",
+          "key": "energy_total",
+          "type": "number",
+          "category": "generic",
+          "value": 12.34,
+          "unit": "kWh",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        },
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "b8a0f29e-c256-4bb8-8851-4e4ba5795d6a",
+          "key": "current",
+          "type": "number",
+          "category": "current",
+          "value": 5.4,
+          "unit": "A",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        }
+      ],
+      "orders": [
+        {
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "id": "ab6126fb-899e-4823-bb6c-499926bcc69a",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle",
+          "valueOn": "ON",
+          "valueOff": "OFF"
+        }
+      ]
+    },
+    {
+      "id": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b00c0102055",
+      "name": "SHT01 2055",
+      "manufacturer": "TEST",
+      "model": "SHT01",
+      "ieeeAddress": "0x00124b00c0102055",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "mains",
+      "lastSeen": "2026-12-03T00:05:13.446Z",
+      "createdAt": "2026-12-03T00:04:50.557Z",
+      "updatedAt": "2026-12-03T00:04:50.738Z",
+      "data": [
+        {
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "id": "d7be3a59-f3be-4f53-a308-4d24d0936fcd",
+          "key": "position",
+          "type": "number",
+          "category": "shutter_position",
+          "value": 0,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:05:13.446Z"
+        }
+      ],
+      "orders": [
+        {
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "id": "c37e382a-65df-4450-991b-2b421ea21110",
+          "key": "state",
+          "type": "text",
+          "category": "shutter_move"
+        },
+        {
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "id": "8d3e2d46-fba0-445c-ac53-771be5b84d22",
+          "key": "position",
+          "type": "number",
+          "category": "set_shutter_position",
+          "min": 0,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b0012345678",
+      "name": "TH01 5678",
+      "manufacturer": "eWeLink",
+      "model": "TH01",
+      "ieeeAddress": "0x00124b0012345678",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "battery",
+      "lastSeen": "2026-12-03T00:17:19.423Z",
+      "createdAt": "2026-12-03T00:16:45.634Z",
+      "updatedAt": "2026-12-03T00:16:46.070Z",
+      "data": [
+        {
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "id": "47a06f16-2b5b-46e8-9f65-f165f85e15ac",
+          "key": "temperature",
+          "type": "number",
+          "category": "temperature",
+          "value": 13.5,
+          "unit": "°C",
+          "lastUpdated": "2026-12-03T00:17:19.423Z"
+        },
+        {
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "id": "9f7711b8-6803-4db3-8372-3d67cbf7ab40",
+          "key": "humidity",
+          "type": "number",
+          "category": "humidity",
+          "value": 57.5,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:17:19.423Z"
+        },
+        {
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "id": "55edb7aa-efa1-469d-9917-3cb68433628e",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": 100,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:16:52.421Z"
+        },
+        {
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "id": "037fa472-9086-4523-aa26-3f18630606af",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null
+        }
+      ],
+      "orders": []
+    },
+    {
+      "id": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+      "integrationId": "solite",
+      "sourceDeviceId": "0x00124b0012345679",
+      "name": "MS01 5679",
+      "manufacturer": "eWeLink",
+      "model": "MS01",
+      "ieeeAddress": "0x00124b0012345679",
+      "zoneId": null,
+      "source": "solite",
+      "status": "online",
+      "powerSource": "battery",
+      "lastSeen": "2026-12-03T00:17:07.425Z",
+      "createdAt": "2026-12-03T00:16:45.634Z",
+      "updatedAt": "2026-12-03T00:16:47.066Z",
+      "data": [
+        {
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "id": "2145b5c5-07bf-4f7a-943e-7402b6c33c12",
+          "key": "occupancy",
+          "type": "boolean",
+          "category": "motion",
+          "value": false,
+          "lastUpdated": "2026-12-03T00:17:07.425Z"
+        },
+        {
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "id": "fac9bbb1-2622-4ef3-a06b-8e195ca7f1de",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": null,
+          "unit": "%",
+          "lastUpdated": null
+        },
+        {
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "id": "dacfcc3b-162e-41fc-8b52-2389c014905e",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null
+        }
+      ],
+      "orders": []
+    }
+  ],
+  "zones": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Maison",
+      "parentId": null,
+      "icon": "home",
+      "displayOrder": 0,
+      "createdAt": "2026-12-03T00:04:33.438Z",
+      "updatedAt": "2026-12-03T00:04:33.438Z",
+      "children": [
+        {
+          "id": "fa925c41-1bef-495e-ab43-1259bc0a6b8a",
+          "name": "Atelier",
+          "parentId": "00000000-0000-0000-0000-000000000001",
+          "icon": "wrench",
+          "description": "Le banc",
+          "displayOrder": 0,
+          "createdAt": "2026-12-03T00:05:22.086Z",
+          "updatedAt": "2026-12-03T00:05:22.086Z",
+          "children": []
+        },
+        {
+          "id": "4968515d-d785-4902-9646-3b74ea50a0e4",
+          "name": "Garage",
+          "parentId": "00000000-0000-0000-0000-000000000001",
+          "displayOrder": 1,
+          "createdAt": "2026-12-03T00:05:22.123Z",
+          "updatedAt": "2026-12-03T00:05:22.123Z",
+          "children": [
+            {
+              "id": "bf48e027-4950-4250-b100-b6ae20c38db0",
+              "name": "Cave",
+              "parentId": "4968515d-d785-4902-9646-3b74ea50a0e4",
+              "displayOrder": 0,
+              "createdAt": "2026-12-03T00:05:22.160Z",
+              "updatedAt": "2026-12-03T00:05:22.160Z",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "equipments": [
+    {
+      "id": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+      "name": "Compteur annexe",
+      "zoneId": "00000000-0000-0000-0000-000000000001",
+      "type": "main_energy_meter",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.322Z",
+      "updatedAt": "2026-12-03T00:05:22.322Z",
+      "dataBindings": [
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "39287119-e249-47be-ba3a-e6ee57a48f52",
+          "deviceDataId": "1c792a9e-42de-431f-b2ec-11d5ec18fd7f",
+          "alias": "state",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "007c7ecf-77da-4d04-96a8-3babdf56ddc1",
+          "deviceDataId": "1f692669-6fcf-4749-b267-49ed8f180b11",
+          "alias": "power",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "power",
+          "type": "number",
+          "category": "power",
+          "value": 1257,
+          "unit": "W",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "398a4e18-2744-4165-8830-c17b650fd5bf",
+          "deviceDataId": "60de3979-6003-4a54-9132-a8b59f99695e",
+          "alias": "energy",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "energy",
+          "type": "number",
+          "category": "energy",
+          "value": 0,
+          "unit": "Wh",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "b08368e5-9558-4ea0-bba9-4c9786d8a142",
+          "deviceDataId": "7cc8cad1-0a99-43cf-bc34-3449829f4e67",
+          "alias": "energy_total",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "energy_total",
+          "type": "number",
+          "category": "generic",
+          "value": 12.34,
+          "unit": "kWh",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "090230db-bb38-42f0-ae90-a2ebf48b0b0c",
+          "deviceDataId": "b8a0f29e-c256-4bb8-8851-4e4ba5795d6a",
+          "alias": "current",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "current",
+          "type": "number",
+          "category": "current",
+          "value": 5.4,
+          "unit": "A",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        }
+      ],
+      "orderBindings": [
+        {
+          "equipmentId": "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+          "id": "bb28e788-2a42-4673-98f6-9a569c7b3e43",
+          "deviceOrderId": "ab6126fb-899e-4823-bb6c-499926bcc69a",
+          "alias": "state",
+          "deviceId": "ad9b2371-888e-423d-babc-3f1eb2907c97",
+          "deviceName": "PLG01 2054",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle"
+        }
+      ],
+      "status": "online",
+      "computedData": [
+        {
+          "alias": "energy_hour",
+          "value": 0,
+          "unit": "Wh",
+          "category": "energy",
+          "lastUpdated": "2026-12-03T00:05:27.571Z"
+        },
+        {
+          "alias": "energy_day",
+          "value": 0,
+          "unit": "Wh",
+          "category": "energy",
+          "lastUpdated": "2026-12-03T00:05:27.571Z"
+        },
+        {
+          "alias": "energy_month",
+          "value": 0,
+          "unit": "Wh",
+          "category": "energy",
+          "lastUpdated": "2026-12-03T00:05:27.571Z"
+        },
+        {
+          "alias": "energy_year",
+          "value": 0,
+          "unit": "Wh",
+          "category": "energy",
+          "lastUpdated": "2026-12-03T00:05:27.571Z"
+        }
+      ]
+    },
+    {
+      "id": "7558f330-d3f4-4660-b844-b41d382329f2",
+      "name": "Contact cave",
+      "zoneId": "bf48e027-4950-4250-b100-b6ae20c38db0",
+      "type": "sensor",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.409Z",
+      "updatedAt": "2026-12-03T00:05:22.409Z",
+      "dataBindings": [
+        {
+          "equipmentId": "7558f330-d3f4-4660-b844-b41d382329f2",
+          "id": "822a4447-39f1-4dc3-91e0-b220e5339bf7",
+          "deviceDataId": "3fdcfc6f-ea9e-4c59-add7-f180fd8e3c6f",
+          "alias": "contact",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "contact",
+          "type": "boolean",
+          "category": "contact_door",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "7558f330-d3f4-4660-b844-b41d382329f2",
+          "id": "db92b1c4-4d36-4471-b45a-a863e00e1e14",
+          "deviceDataId": "fd69708b-1ea2-4dc9-ad50-e047896222da",
+          "alias": "battery",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": null,
+          "unit": "%",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        },
+        {
+          "equipmentId": "7558f330-d3f4-4660-b844-b41d382329f2",
+          "id": "abc7fa78-5aee-490b-b5cf-13d1651babdc",
+          "deviceDataId": "3d81c245-1aa0-4618-9962-c4f0828c5771",
+          "alias": "voltage",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        }
+      ],
+      "orderBindings": [],
+      "status": "online"
+    },
+    {
+      "id": "e2d65edb-0b48-41f5-bad7-9797746f07e8",
+      "name": "Lampe établi",
+      "zoneId": "fa925c41-1bef-495e-ab43-1259bc0a6b8a",
+      "type": "light_onoff",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.197Z",
+      "updatedAt": "2026-12-03T00:05:22.197Z",
+      "dataBindings": [
+        {
+          "equipmentId": "e2d65edb-0b48-41f5-bad7-9797746f07e8",
+          "id": "38b66db7-df70-4646-8937-d43900dddbbe",
+          "deviceDataId": "887961e6-2fc8-4f3e-a870-7195b8e8d680",
+          "alias": "state",
+          "deviceId": "df51cbab-a927-4b04-a370-e7dfdde8941b",
+          "deviceName": "ZBMINIR2 2050",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": false,
+          "lastUpdated": "2026-12-03T00:05:03.444Z",
+          "lastChanged": "2026-12-03T00:05:03.444Z",
+          "stale": false
+        }
+      ],
+      "orderBindings": [
+        {
+          "equipmentId": "e2d65edb-0b48-41f5-bad7-9797746f07e8",
+          "id": "e239ee24-2fe6-4053-a1a1-4cd7cf0b5141",
+          "deviceOrderId": "5d9dfb0f-971d-441a-b77c-2b49d14ba9f3",
+          "alias": "state",
+          "deviceId": "df51cbab-a927-4b04-a370-e7dfdde8941b",
+          "deviceName": "ZBMINIR2 2050",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle"
+        }
+      ],
+      "status": "online"
+    },
+    {
+      "id": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+      "name": "Portail",
+      "zoneId": "4968515d-d785-4902-9646-3b74ea50a0e4",
+      "type": "gate",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.237Z",
+      "updatedAt": "2026-12-03T00:05:22.237Z",
+      "dataBindings": [
+        {
+          "id": "virtual:gate_state:614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "deviceDataId": "",
+          "alias": "state",
+          "deviceId": "",
+          "deviceName": "",
+          "key": "gate_state",
+          "type": "enum",
+          "category": "gate_state",
+          "value": "closed",
+          "lastUpdated": "2026-12-03T00:05:27.571Z",
+          "lastChanged": "2026-12-03T00:05:27.571Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "id": "9f572f84-9251-4bf3-b824-6e9c1737cdbb",
+          "deviceDataId": "2fb4f846-98e0-4bba-92b8-0e3b500d57c9",
+          "alias": "state",
+          "deviceId": "d7dd9797-d86b-416e-9e1c-9ce0d57f5e9d",
+          "deviceName": "ZBMINIR2 2051",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_state",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:03.444Z",
+          "lastChanged": "2026-12-03T00:05:03.444Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "id": "89a3a419-692a-4eca-8fa4-dd9a9bfc4ab8",
+          "deviceDataId": "3fdcfc6f-ea9e-4c59-add7-f180fd8e3c6f",
+          "alias": "contact",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "contact",
+          "type": "boolean",
+          "category": "contact_door",
+          "value": true,
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "id": "71f0e095-c251-484f-aa23-135ea0feb82f",
+          "deviceDataId": "fd69708b-1ea2-4dc9-ad50-e047896222da",
+          "alias": "battery",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": null,
+          "unit": "%",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        },
+        {
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "id": "6fd9d4ef-a583-4cf6-a4b2-b19f3da91c85",
+          "deviceDataId": "3d81c245-1aa0-4618-9962-c4f0828c5771",
+          "alias": "voltage",
+          "deviceId": "5e30a641-9a8b-44b2-bfbe-e813889807ba",
+          "deviceName": "CS01 2052",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        }
+      ],
+      "orderBindings": [
+        {
+          "equipmentId": "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+          "id": "155d0119-2476-468f-ad8c-4386eacdc246",
+          "deviceOrderId": "f2b62ba9-e208-49bc-bfb7-6c74ac5c8dec",
+          "alias": "command",
+          "deviceId": "d7dd9797-d86b-416e-9e1c-9ce0d57f5e9d",
+          "deviceName": "ZBMINIR2 2051",
+          "key": "state",
+          "type": "boolean",
+          "category": "light_toggle"
+        }
+      ],
+      "status": "online"
+    },
+    {
+      "id": "de610f49-3645-41a3-af5d-99cb3d686f8f",
+      "name": "Store cave",
+      "zoneId": "bf48e027-4950-4250-b100-b6ae20c38db0",
+      "type": "awning",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.366Z",
+      "updatedAt": "2026-12-03T00:05:22.366Z",
+      "dataBindings": [
+        {
+          "equipmentId": "de610f49-3645-41a3-af5d-99cb3d686f8f",
+          "id": "1d9e78c5-f2d2-48cd-990d-4aab604d0183",
+          "deviceDataId": "d7be3a59-f3be-4f53-a308-4d24d0936fcd",
+          "alias": "position",
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "deviceName": "SHT01 2055",
+          "key": "position",
+          "type": "number",
+          "category": "shutter_position",
+          "value": 0,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        }
+      ],
+      "orderBindings": [
+        {
+          "equipmentId": "de610f49-3645-41a3-af5d-99cb3d686f8f",
+          "id": "b1ad8dab-a3c2-4895-b3bf-127945c9bf22",
+          "deviceOrderId": "c37e382a-65df-4450-991b-2b421ea21110",
+          "alias": "state",
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "deviceName": "SHT01 2055",
+          "key": "state",
+          "type": "text",
+          "category": "shutter_move"
+        },
+        {
+          "equipmentId": "de610f49-3645-41a3-af5d-99cb3d686f8f",
+          "id": "c4611e8a-d711-4ac1-98a1-04231a73a1f8",
+          "deviceOrderId": "8d3e2d46-fba0-445c-ac53-771be5b84d22",
+          "alias": "position",
+          "deviceId": "6dc1b237-bfc7-477e-90de-e6cb92b3a7d7",
+          "deviceName": "SHT01 2055",
+          "key": "position",
+          "type": "number",
+          "category": "set_shutter_position",
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "status": "online"
+    },
+    {
+      "id": "353a79a5-21ca-47f3-8f21-112ab59eab5d",
+      "name": "Volet garage",
+      "zoneId": "4968515d-d785-4902-9646-3b74ea50a0e4",
+      "type": "shutter",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:05:22.279Z",
+      "updatedAt": "2026-12-03T00:05:22.279Z",
+      "dataBindings": [
+        {
+          "equipmentId": "353a79a5-21ca-47f3-8f21-112ab59eab5d",
+          "id": "9f141e2f-8e88-4c59-b1cc-1f4922011418",
+          "deviceDataId": "c2d52ccb-4d0e-4e32-8421-398ac56967a3",
+          "alias": "position",
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "deviceName": "SHT01 2053",
+          "key": "position",
+          "type": "number",
+          "category": "shutter_position",
+          "value": 100,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:05:13.446Z",
+          "lastChanged": "2026-12-03T00:05:13.446Z",
+          "stale": false
+        }
+      ],
+      "orderBindings": [
+        {
+          "equipmentId": "353a79a5-21ca-47f3-8f21-112ab59eab5d",
+          "id": "60ae9579-1305-4d0d-a129-475a7aeba17a",
+          "deviceOrderId": "578ccd7b-8ace-4c26-b794-6ca8e07a73d5",
+          "alias": "state",
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "deviceName": "SHT01 2053",
+          "key": "state",
+          "type": "text",
+          "category": "shutter_move"
+        },
+        {
+          "equipmentId": "353a79a5-21ca-47f3-8f21-112ab59eab5d",
+          "id": "13bae848-3570-4116-a892-4df2c4e95847",
+          "deviceOrderId": "84a91b7b-e62c-4afd-8104-830414d177a4",
+          "alias": "position",
+          "deviceId": "7a4c03f1-41d2-4779-910d-31764149ed14",
+          "deviceName": "SHT01 2053",
+          "key": "position",
+          "type": "number",
+          "category": "set_shutter_position",
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "status": "online"
+    },
+    {
+      "id": "b78a53df-179b-4482-9951-914554c701ad",
+      "name": "Climat atelier",
+      "zoneId": "fa925c41-1bef-495e-ab43-1259bc0a6b8a",
+      "type": "sensor",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:17:21.622Z",
+      "updatedAt": "2026-12-03T00:17:21.622Z",
+      "dataBindings": [
+        {
+          "equipmentId": "b78a53df-179b-4482-9951-914554c701ad",
+          "id": "2f2b2611-c945-4c97-a387-34b4739e353e",
+          "deviceDataId": "47a06f16-2b5b-46e8-9f65-f165f85e15ac",
+          "alias": "temperature",
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "deviceName": "TH01 5678",
+          "key": "temperature",
+          "type": "number",
+          "category": "temperature",
+          "value": 13.5,
+          "unit": "°C",
+          "lastUpdated": "2026-12-03T00:17:19.423Z",
+          "lastChanged": "2026-12-03T00:17:19.423Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "b78a53df-179b-4482-9951-914554c701ad",
+          "id": "267944fa-7457-42f4-bf7e-2d7d9a440742",
+          "deviceDataId": "9f7711b8-6803-4db3-8372-3d67cbf7ab40",
+          "alias": "humidity",
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "deviceName": "TH01 5678",
+          "key": "humidity",
+          "type": "number",
+          "category": "humidity",
+          "value": 57.5,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:17:19.423Z",
+          "lastChanged": "2026-12-03T00:17:19.423Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "b78a53df-179b-4482-9951-914554c701ad",
+          "id": "5408d455-7495-48dc-baaf-6dac5fb48d91",
+          "deviceDataId": "55edb7aa-efa1-469d-9917-3cb68433628e",
+          "alias": "battery",
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "deviceName": "TH01 5678",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": 100,
+          "unit": "%",
+          "lastUpdated": "2026-12-03T00:16:52.421Z",
+          "lastChanged": "2026-12-03T00:16:52.421Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "b78a53df-179b-4482-9951-914554c701ad",
+          "id": "6a3ef79f-9633-4877-8e71-40ce3bad82a6",
+          "deviceDataId": "037fa472-9086-4523-aa26-3f18630606af",
+          "alias": "voltage",
+          "deviceId": "eaf87ef3-bf8c-4b64-a948-43876c254061",
+          "deviceName": "TH01 5678",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        }
+      ],
+      "orderBindings": [],
+      "status": "online"
+    },
+    {
+      "id": "4bb7f179-32d9-451d-a58f-434abd09d5bd",
+      "name": "Présence garage",
+      "zoneId": "4968515d-d785-4902-9646-3b74ea50a0e4",
+      "type": "sensor",
+      "enabled": true,
+      "createdAt": "2026-12-03T00:17:21.637Z",
+      "updatedAt": "2026-12-03T00:17:21.637Z",
+      "dataBindings": [
+        {
+          "equipmentId": "4bb7f179-32d9-451d-a58f-434abd09d5bd",
+          "id": "eb92f0f0-8976-4e09-9b1e-cc261e1de356",
+          "deviceDataId": "2145b5c5-07bf-4f7a-943e-7402b6c33c12",
+          "alias": "occupancy",
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "deviceName": "MS01 5679",
+          "key": "occupancy",
+          "type": "boolean",
+          "category": "motion",
+          "value": false,
+          "lastUpdated": "2026-12-03T00:17:07.425Z",
+          "lastChanged": "2026-12-03T00:17:07.425Z",
+          "stale": false
+        },
+        {
+          "equipmentId": "4bb7f179-32d9-451d-a58f-434abd09d5bd",
+          "id": "0806ae36-a0ab-4939-98af-7f95a4a0d87c",
+          "deviceDataId": "fac9bbb1-2622-4ef3-a06b-8e195ca7f1de",
+          "alias": "battery",
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "deviceName": "MS01 5679",
+          "key": "battery",
+          "type": "number",
+          "category": "battery",
+          "value": null,
+          "unit": "%",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        },
+        {
+          "equipmentId": "4bb7f179-32d9-451d-a58f-434abd09d5bd",
+          "id": "afefc265-2d7a-42f4-b452-ff3b57c247e6",
+          "deviceDataId": "dacfcc3b-162e-41fc-8b52-2389c014905e",
+          "alias": "voltage",
+          "deviceId": "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+          "deviceName": "MS01 5679",
+          "key": "voltage",
+          "type": "number",
+          "category": "voltage",
+          "value": null,
+          "unit": "mV",
+          "lastUpdated": null,
+          "lastChanged": null,
+          "stale": false
+        }
+      ],
+      "orderBindings": [],
+      "status": "online"
+    }
+  ]
+}

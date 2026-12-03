@@ -8,8 +8,9 @@ The box stays the owner of its annex. Its devices, rooms, equipments and recipes
 changed on the box, and its recipes keep running when the link drops. Sowel changes nothing on it.
 
 !!! note "What is there today"
-This version attaches a box and watches the link. Showing the box's rooms and equipments in
-Sowel, ordering them, and listing what runs on the box come in the next versions.
+This version attaches a box, watches the link and shows the box's rooms, equipments and devices
+in Sowel with their live values. Ordering them from Sowel, and listing what runs on the box,
+come in the next versions.
 
 Only an **admin** can attach, change or remove an annex.
 
@@ -60,13 +61,48 @@ pages: with four pages of the box open, Sowel waits for one to close.
 A **Detached** annex offers **Attach again**: ask the box for a new code and type it. The annex
 stays the same, with its name and its parent zone.
 
+## The annex in Sowel
+
+Once attached, the box appears in your zone tree. The annex becomes a zone under the parent zone
+you picked, with the name you gave it, and the box's rooms become its sub-zones, with their names,
+icons and order. Each equipment of the box is an equipment of Sowel in its room, with the box's
+name and type, and each device of the box is a device of Sowel (integration **Solite**).
+
+![A room of the annex in Sowel](../screenshots/annex-zone-en.png)
+
+From there the annex works as the rest of your home:
+
+- its values are live: a light switched on the box shows on in Sowel within a second;
+- the parent zone counts it: its lights, shutters, motion and temperatures add up with yours;
+- its equipments go on the dashboard, in your recipes' settings and in your modes, and keep their
+  history.
+
+**The box owns it.** A room, an equipment or a device of the annex is marked **Annex: Garage**, its
+edit buttons are hidden, and **Open the box** leads to the box's own pages, where it is changed. A
+room renamed, an equipment added or one deleted on the box shows in Sowel within a few seconds;
+a device renamed on the box takes its new name at the next reconnection. Sowel refuses any change
+of these items, whoever asks: "Managed by the annex "Garage": change it on the box".
+
+The Sowel settings of an annex's equipment (history choices, confirmation before an order, energy
+profile) stay at their defaults for now.
+
+**When the link drops**, nothing is deleted. After a minute without the box, its devices show
+offline, and so do its equipments. When the box answers again, Sowel reads it once more: the
+current values come back, and the live values go on. What happened during the gap is missing from
+Sowel's history.
+
+The Integrations page shows a **Solite** line while an annex is attached: it counts the annexes'
+devices and leads to this page. It has no settings.
+
 ## Changing and removing
 
 **Change** renames the annex, moves it under another zone, or gives it a new address (after a
-change of IP, say). A new address is tried at once.
+change of IP, say). A new name renames the annex's zone, a new parent zone moves it. A new address
+is tried at once.
 
-**Remove** takes the annex out of Sowel and asks the box to forget this Sowel. A box that does not
-answer is removed all the same; nothing changes on the box itself.
+**Remove** takes the annex out of Sowel and asks the box to forget this Sowel. Its rooms,
+equipments and devices leave Sowel with it; recipes and dashboard tiles that used them stop
+working. A box that does not answer is removed all the same; nothing changes on the box itself.
 
 A zone with an annex under it cannot be deleted: move the annex first.
 

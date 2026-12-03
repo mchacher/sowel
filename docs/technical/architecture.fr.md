@@ -425,9 +425,28 @@ annexe et sert une partie de l'API de Sowel ; Sowel en est le client.
   4001 ou un 401.
 - **La règle d'adresse** (`annex-address.ts`) est celle du `Host` du boîtier : une adresse IPv4
   privée, `localhost` ou `solite-<6 hex>`, en `http` simple.
-- Les tranches suivantes de la spec 230 reprennent les pièces et équipements du boîtier via le
-  `DeviceManager`, envoient les ordres par la même file de requêtes, et lisent ses recettes et
-  ses modes.
+- **`AnnexMirror`** (`annex-mirror.ts`, tranche B) garde les appareils, pièces et équipements du
+  boîtier comme lignes de Sowel. Une procédure, la réconciliation, lit `/devices`, `/zones` et
+  `/equipments`, écrit la différence en une transaction et émet les événements habituels des
+  managers après le commit (aucun quand rien n'a changé). Elle tourne quand le lien s'établit,
+  2 s après le dernier événement de structure du boîtier, et pour un événement de donnée qui
+  nomme un appareil ou une clé inconnus ; une lecture en échec ne change rien et est retentée
+  30 s plus tard. La zone racine du boîtier est la zone greffée (nommée par l'annexe, sous sa zone
+  parente) ; les ids du boîtier sont gardés dans `annex_remote_id`. Les événements de donnée et
+  d'état passent par `DeviceManager.updateDeviceData` / `updateDeviceStatus` comme ceux d'une
+  intégration : données et état des équipements, agrégation de zone, historique et recettes sont
+  du code inchangé. Après 60 s injoignable (aussitôt si détachée), les appareils de l'annexe
+  passent hors ligne.
+- **La garde des propriétaires** : les managers de zones, d'équipements et d'appareils refusent
+  toute modification d'une ligne venue d'une annexe (409 `Managed by the annex "<name>": change it
+on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appelant ; le miroir
+  écrit par des points d'entrée `mirror*` qui rendent leurs événements au lieu de les émettre. Le
+  `DeviceManager` restreint des plugins leur refuse ces points d'entrée.
+- **`solite`**, une intégration du cœur (`solite-integration.ts`) qui porte les appareils des
+  annexes : sans réglages, connectée quand une annexe l'est, `executeOrder` refuse (les ordres
+  vont aux équipements du boîtier, tranche C).
+- Les tranches suivantes de la spec 230 envoient les ordres par la même file de requêtes, et
+  lisent les recettes et les modes du boîtier.
 
 Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

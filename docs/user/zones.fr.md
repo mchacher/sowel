@@ -179,6 +179,19 @@ Une lumière à plusieurs canaux est allumée ou éteinte sur tous ses canaux.
 
 Ils sont disponibles dans la vue Maison, dans l'API, et comme actions dans les recettes et les modes.
 
+## Une zone venue d'une annexe
+
+Une [annexe](annexes.md) (un boîtier Solite rattaché à Sowel) devient une zone sous la zone
+parente choisie, et les pièces du boîtier deviennent ses sous-zones. Elles portent la marque
+**Annexe : <nom>** et n'ont pas de boutons de modification : elles se renomment, se déplacent,
+s'ajoutent et se suppriment sur le boîtier, et Sowel suit en quelques secondes. **Ouvrir le
+boîtier** y mène. Sowel refuse toute modification avec « Managed by the annex "<nom>": change it on
+the box » (le texte de l'API), et aucune zone ni aucun équipement de Sowel ne peut y être placé.
+
+Le nom de l'annexe et sa place dans l'arborescence sont ceux de Sowel : ils se changent depuis
+**Administration > Annexes**. Ses pièces s'agrègent comme toute zone, et la zone parente compte les
+lumières, volets, présences et températures de l'annexe avec les siennes.
+
 ## Astuces
 
 - **Calquez la disposition physique** : les zones doivent refléter la façon dont vous pensez votre maison. Si vous dites "la cuisine", ça doit être une zone.

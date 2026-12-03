@@ -87,6 +87,8 @@ import { PackageManager } from "./packages/package-manager.js";
 import { PluginLoader } from "./plugins/plugin-loader.js";
 import { createServer } from "./api/server.js";
 import { AnnexManager } from "./annexes/annex-manager.js";
+import { AnnexMirror } from "./annexes/annex-mirror.js";
+import { createSoliteIntegration } from "./annexes/solite-integration.js";
 
 /**
  * Clean up any stale PID file from a previous run.
@@ -417,10 +419,27 @@ async function main() {
   const mqttPublisherManager = new MqttPublisherManager(db, eventBus, logger);
 
   // 11c-bis. Spec 230 — annexes: one client per attached Solite box, started
-  // after the server listens (step 17a-ter), stopped at shutdown.
-  const annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger, {
-    isShadow: () => config.shadowMode,
+  // after the server listens (step 17a-ter), stopped at shutdown. The mirror
+  // keeps the boxes' rooms, equipments and devices as Sowel rows (slice B);
+  // their devices belong to the core integration `solite`.
+  // eslint-disable-next-line prefer-const -- the mirror reads the manager built just below
+  let annexManager: AnnexManager;
+  const annexMirror = new AnnexMirror({
+    db,
+    eventBus,
+    deviceManager,
+    deviceWriter: deviceManager.takeMirrorWriter(),
+    zoneWriter: zoneManager.takeMirrorWriter(),
+    equipmentWriter: equipmentManager.takeMirrorWriter(),
+    logger,
+    getClient: (id) => annexManager.getClient(id),
+    getAnnex: (id) => annexManager.getById(id),
   });
+  annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger, {
+    isShadow: () => config.shadowMode,
+    mirror: annexMirror,
+  });
+  integrationRegistry.register(createSoliteIntegration(annexManager));
 
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior
@@ -968,6 +987,12 @@ async function main() {
       annexManager.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping annex manager");
+    }
+    try {
+      // Spec 230 — the mirror's debounce, retry and offline timers.
+      annexMirror.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex mirror");
     }
     // #792 — must run before `db.close()`. destroy() does two things that both
     // matter here: it clears the 200ms debounce and the 60s tick, and it

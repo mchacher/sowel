@@ -5,12 +5,15 @@ import type { SettingsManager } from "../../core/settings-manager.js";
 import type { DeviceManager } from "../../devices/device-manager.js";
 import type { PluginLoader } from "../../plugins/plugin-loader.js";
 import type { IntegrationSettingDef, IntegrationStatus } from "../../shared/types.js";
+import { SOLITE_INTEGRATION_ID } from "../../shared/annex-ownership.js";
 
 interface IntegrationsDeps {
   integrationRegistry: IntegrationRegistry;
   settingsManager: SettingsManager;
   deviceManager: DeviceManager;
   pluginLoader?: PluginLoader;
+  /** Spec 230 — how many annexes are attached; the core `solite` line shows only then. */
+  annexCount?: () => number;
   logger: Logger;
 }
 
@@ -20,6 +23,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
     settingsManager,
     deviceManager,
     pluginLoader,
+    annexCount,
     logger: parentLogger,
   } = deps;
   const logger = parentLogger.child({ module: "integration-routes" });
@@ -56,7 +60,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         }),
       );
 
-    return installed.map((pkg) => {
+    const lines = installed.map((pkg) => {
       const id = pkg.manifest.id;
       const loaded = loadedById.get(id);
       const settings = (loaded?.settings ?? pkg.manifest.settings ?? []) as IntegrationSettingDef[];
@@ -85,6 +89,31 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         enabled: pkg.enabled,
       };
     });
+
+    // Spec 230 — the core integration of the annexes' devices, while an annex
+    // is attached. No settings and no actions: the UI opens the Annexes page.
+    const solite = loadedById.get(SOLITE_INTEGRATION_ID);
+    if (solite && (annexCount?.() ?? 0) > 0 && !lines.some((l) => l.id === solite.id)) {
+      const own = allDevices.filter((d) => d.integrationId === solite.id);
+      return [
+        ...lines,
+        {
+          id: solite.id,
+          name: solite.name,
+          description: solite.description,
+          icon: solite.icon,
+          status: solite.status,
+          configured: true,
+          settings: [],
+          settingValues: {},
+          deviceCount: own.length,
+          offlineDeviceCount: own.filter((d) => d.status === "offline").length,
+          enabled: true,
+          core: true,
+        },
+      ];
+    }
+    return lines;
   });
 
   // POST /api/v1/integrations/:id/start — Start an integration

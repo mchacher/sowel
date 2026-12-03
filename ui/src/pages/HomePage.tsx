@@ -217,7 +217,8 @@ export function HomePage() {
           title={t("equipments.title")}
           count={zoneEquipments.length > 0 ? zoneEquipments.length : undefined}
           headerRight={
-            isAdmin ? (
+            // Spec 230 — an annex's room takes no equipment of Sowel's.
+            isAdmin && !currentZone.annexId ? (
               <button
                 type="button"
                 onClick={() => setShowEquipmentForm(true)}
@@ -234,7 +235,7 @@ export function HomePage() {
             zoneName={currentZone.name}
             equipments={zoneEquipments}
             onExecuteOrder={executeOrder}
-            onAdd={isAdmin ? () => setShowEquipmentForm(true) : undefined}
+            onAdd={isAdmin && !currentZone.annexId ? () => setShowEquipmentForm(true) : undefined}
           />
         </Panel>
 

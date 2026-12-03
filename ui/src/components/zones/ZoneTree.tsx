@@ -63,6 +63,8 @@ interface ZoneTreeNodeProps {
   onMove: (index: number, direction: "up" | "down") => void;
   onReordered?: () => void;
   onAddChild?: (parentId: string) => void;
+  /** Spec 230 — the parent is an annex's zone: the box orders its rooms, Sowel does not. */
+  inAnnex?: boolean;
 }
 
 function ZoneTreeNode({
@@ -73,6 +75,7 @@ function ZoneTreeNode({
   onMove,
   onReordered,
   onAddChild,
+  inAnnex = false,
 }: ZoneTreeNodeProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(depth < 2);
@@ -134,6 +137,11 @@ function ZoneTreeNode({
 
           <div className="flex-1 min-w-0">
             <span className="text-body font-medium text-text truncate block">{zone.name}</span>
+            {zone.annexId && !inAnnex && (
+              <span className="text-caption text-text-tertiary truncate block">
+                {t("annexes.mark.tree")}
+              </span>
+            )}
             {zone.description && (
               <span className="text-caption text-text-tertiary truncate block">
                 {zone.description}
@@ -153,7 +161,7 @@ function ZoneTreeNode({
 
         {/* Action buttons */}
         <div className="flex items-center gap-0.5 opacity-0 group-hover/row:opacity-100 transition-opacity">
-          {onAddChild && (
+          {onAddChild && !zone.annexId && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -165,7 +173,7 @@ function ZoneTreeNode({
               <Plus size={13} strokeWidth={1.5} />
             </button>
           )}
-          {siblingCount > 1 && (
+          {siblingCount > 1 && !inAnnex && (
             <>
               <button
                 onClick={(e) => {
@@ -207,6 +215,7 @@ function ZoneTreeNode({
               onMove={handleChildMove}
               onReordered={onReordered}
               onAddChild={onAddChild}
+              inAnnex={!!zone.annexId}
             />
           ))}
         </div>

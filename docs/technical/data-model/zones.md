@@ -16,6 +16,7 @@ interface Zone {
   icon?: string; // Lucide icon name
   description?: string;
   displayOrder: number; // Sort order among siblings (0-based)
+  annexId?: string; // Spec 230: the annex that brought it (its grafted zone or a room); read-only
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
 }

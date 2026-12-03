@@ -647,7 +647,7 @@ log line.
 The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
 attachedAt }`. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
 box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
-annex. `zoneId` stays `null` until the box's rooms are mirrored.
+annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
 
 `address` is `http://`, then a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`, `127/8`),
 `localhost` or the box's name (`solite-<6 hex>`, alone or with `.local`, `.lan`, `.home`,
@@ -670,6 +670,30 @@ session):
 A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
 `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`
 (`{ annexId, status, statusDetail }`).
+
+`PUT` with a new `name` renames the grafted zone, with a new `parentZoneId` moves it (`zone.updated`).
+The parent cannot be one of an annex's zones (400). `DELETE` also deletes the annex's mirror: its
+equipments, zones and devices (`equipment.removed`, `zone.removed`, `device.removed`).
+
+### The mirror
+
+The box's rooms, equipments and devices are Sowel rows, read again from the box at each
+connection and after each change of its structure. They carry their annex:
+
+- `Zone.annexId` and `Equipment.annexId` on the zones (the grafted zone and its rooms) and
+  equipments an annex brought; absent on every other row.
+- `Device.annexId` on an annex's devices, whose `integrationId` and `source` are `solite` and whose
+  `sourceDeviceId` is `<annexId>/<the box's device id>`.
+
+Every change of such a row is refused with **409** `Managed by the annex "<name>": change it on the
+box`: `PUT` and `DELETE` on `/zones/:id`, `/equipments/:id` and `/devices/:id`; `POST /zones` and
+`POST /equipments` inside an annex's zone (or with an annex's device in `deviceIds`); `PUT /zones/:id`
+and `PUT /equipments/:id` that move a row into one; `PUT /zones/reorder` among an annex's rooms;
+`POST` and `DELETE` on `/equipments/:id/data-bindings` and `/order-bindings`, and binding an annex's
+device data or order to another equipment; `PUT /history/bindings/:equipmentId/:bindingId` on an
+annex's equipment. Reading them, putting them on the dashboard, in a recipe's parameters or a
+mode's impact is allowed. `GET /integrations` lists a core `solite` line (`core: true`, no
+settings) while an annex is attached.
 
 ---
 

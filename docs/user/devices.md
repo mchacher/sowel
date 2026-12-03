@@ -101,6 +101,16 @@ If your device names are unique across all your networks, dropping the prefix (`
 
 ---
 
+## Devices of an annex
+
+The devices of an [annex](annexes.md) (a Solite box attached to Sowel) belong to the **Solite**
+integration. They carry the box's names, data and orders, and their values arrive live from the
+box. Their source id is `<annex id>/<the box's device id>`. They are marked **Annex: <name>**, and
+cannot be renamed, deleted or bound to another equipment in Sowel: pairing, naming and binding
+happen on the box. A device renamed on the box takes its new name at the next reconnection.
+
+---
+
 ## Why it matters
 
 Most home automation tools ask you to write rules against raw protocol-specific events:

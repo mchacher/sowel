@@ -349,9 +349,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Annexes Solite (brouillon)
 
-| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                               |
-| --- | ------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Tranche A construite : un admin rattache un boîtier Solite (adresse et code, table `annexes`, socket `AnnexClient`) et voit l'état du lien. Ensuite : reflet de ses zones et équipements, ordres, ses recettes et modes. Unreleased. |
+| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Tranches A, B construites : un admin rattache un boîtier Solite (`annexes`, `AnnexClient`) ; ses pièces, équipements, appareils sont repris en lecture seule (`AnnexMirror`, `annexId`, 409, `solite`). Ensuite : ordres, recettes, modes. Unreleased. |
 
 ---
 

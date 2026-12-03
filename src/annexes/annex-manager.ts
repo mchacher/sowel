@@ -14,10 +14,11 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { ZoneManager } from "../zones/zone-manager.js";
-import type { Annex, AnnexStatus } from "../shared/types.js";
+import type { Annex, AnnexStatus, EngineEvent } from "../shared/types.js";
 import { AnnexClient } from "./annex-client.js";
 import { normalizeAnnexAddress } from "./annex-address.js";
 import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
+import type { AnnexMirror } from "./annex-mirror.js";
 
 /**
  * At most this many annexes. Each one holds a socket, a request queue and
@@ -30,8 +31,8 @@ export const MAX_ANNEXES = 8;
 /** The box's detach answers within this time on removal, or Sowel removes the annex all the same. */
 export const DETACH_TIMEOUT_MS = 5_000;
 
-/** The topics the client subscribes to. Slice B adds devices, zones, equipments; D recipes, modes. */
-export const ANNEX_TOPICS = ["system"];
+/** The topics the client subscribes to: the link's own (`system`) and the mirror's (slice B). Slice D adds recipes, modes. */
+export const ANNEX_TOPICS = ["system", "devices", "zones", "equipments"];
 
 /** The longest name of an annex (the grafted zone's name). */
 export const MAX_ANNEX_NAME_CHARS = 64;
@@ -82,6 +83,14 @@ export interface AnnexManagerOptions {
    * to revoke the token production still uses.
    */
   isShadow?: () => boolean;
+  /**
+   * The mirror of the annexes' rooms, equipments and devices (slice B).
+   * Absent, the manager keeps the link only (slice A's tests).
+   */
+  mirror?: Pick<
+    AnnexMirror,
+    "onStatus" | "onEvents" | "deleteMirror" | "applyGraft" | "forget" | "stop"
+  >;
 }
 
 /** The client a manager builds; a seam for the tests. */
@@ -106,6 +115,7 @@ export class AnnexManager {
    */
   private writes: Promise<unknown> = Promise.resolve();
   private readonly isShadow: () => boolean;
+  private readonly mirror: AnnexManagerOptions["mirror"];
 
   constructor(
     private readonly db: Database.Database,
@@ -117,6 +127,7 @@ export class AnnexManager {
   ) {
     this.logger = logger.child({ module: "annex-manager" });
     this.isShadow = options.isShadow ?? (() => false);
+    this.mirror = options.mirror;
     this.makeClient =
       options.makeClient ??
       ((row, hooks) =>
@@ -166,6 +177,7 @@ export class AnnexManager {
     this.started = false;
     for (const client of this.clients.values()) client.stop();
     this.clients.clear();
+    this.mirror?.stop();
   }
 
   // ── Attach (FR2) ───────────────────────────────────────────
@@ -265,10 +277,15 @@ export class AnnexManager {
     if (input.parentZoneId !== undefined) this.checkParentZone(input.parentZoneId);
     const name = input.name !== undefined ? checkName(input.name) : row.name;
     const parentZoneId = input.parentZoneId ?? row.parent_zone_id;
-    this.db
-      .prepare("UPDATE annexes SET name = ?, address = ?, parent_zone_id = ? WHERE id = ?")
-      .run(name, address, parentZoneId, id);
-    // Slice B: a new name renames the grafted zone, a new parent moves it.
+    // A new name renames the grafted zone, a new parent moves it (FR2): the
+    // annex's own row and its zone change together.
+    const zoneEvents = this.db.transaction(() => {
+      this.db
+        .prepare("UPDATE annexes SET name = ?, address = ?, parent_zone_id = ? WHERE id = ?")
+        .run(name, address, parentZoneId, id);
+      return this.mirror?.applyGraft(id) ?? [];
+    })();
+    for (const event of zoneEvents) this.eventBus.emit(event);
     if (address !== row.address) this.restartClient(id);
     const annex = this.getById(id)!;
     this.eventBus.emit({ type: "annex.updated", annex });
@@ -289,11 +306,24 @@ export class AnnexManager {
     const client = this.clients.get(id);
     client?.stop();
     this.clients.delete(id);
+    this.mirror?.forget(id);
     // The row goes first: nothing (an update, a status) can bring the annex
-    // back while the box is asked to revoke the token.
-    // Slice B: the annex's mirror (equipments, zones, devices) goes with it.
-    this.db.prepare("DELETE FROM annexes WHERE id = ?").run(id);
+    // back while the box is asked to revoke the token. Its mirror (equipments,
+    // zones, devices) goes with it, in the same transaction (FR4).
+    let mirrorEvents: EngineEvent[];
+    try {
+      mirrorEvents = this.db.transaction(() => {
+        const events = this.mirror?.deleteMirror(id) ?? [];
+        this.db.prepare("DELETE FROM annexes WHERE id = ?").run(id);
+        return events;
+      })();
+    } catch (err) {
+      // Nothing was removed: the annex keeps its link.
+      if (this.started) this.startClient(row);
+      throw err;
+    }
     this.statuses.delete(id);
+    for (const event of mirrorEvents) this.eventBus.emit(event);
     this.eventBus.emit({ type: "annex.removed", annexId: id });
     this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
     await this.giveBack(row.address, row.token, client);
@@ -324,8 +354,10 @@ export class AnnexManager {
   /** The parent zone exists and is not an annex's own (FR2). */
   private checkParentZone(zoneId: string): void {
     if (!this.zones.getById(zoneId)) throw new AnnexError("Parent zone not found", 400);
-    // Slice B extends this to every zone the mirror made (`zones.annex_id`).
-    const grafted = this.db.prepare("SELECT 1 FROM annexes WHERE zone_id = ?").get(zoneId);
+    // Any zone an annex brought: its grafted zone and its rooms.
+    const grafted =
+      this.db.prepare("SELECT 1 FROM annexes WHERE zone_id = ?").get(zoneId) ??
+      this.db.prepare("SELECT 1 FROM zones WHERE id = ? AND annex_id IS NOT NULL").get(zoneId);
     if (grafted) throw new AnnexError("The parent zone cannot be an annex's zone", 400);
   }
 
@@ -403,12 +435,15 @@ export class AnnexManager {
     if (before && before.status === status && before.detail === detail) return;
     this.statuses.set(id, { status, detail });
     this.eventBus.emit({ type: "annex.status.changed", annexId: id, status, statusDetail: detail });
+    if (before?.status !== status) this.mirror?.onStatus(id, status);
     const level = status === "connected" || status === "connecting" ? "info" : "warn";
     this.logger[level]({ annexId: id, status, detail }, "Annex status changed");
   }
 
-  /** What the box streams. Slice A subscribes to `system` only and reads none of it. */
+  /** What the box streams: the mirror reads the devices', zones' and equipments' events. */
   private handleBoxEvents(id: string, events: Record<string, unknown>[]): void {
     this.logger.trace({ annexId: id, count: events.length }, "Annex events received");
+    if (!this.clients.has(id)) return; // removed meanwhile
+    this.mirror?.onEvents(id, events);
   }
 }

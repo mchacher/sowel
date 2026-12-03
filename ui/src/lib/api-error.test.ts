@@ -13,6 +13,17 @@ describe("apiErrorMessage", () => {
     await i18n.changeLanguage("en");
   });
 
+  it("words the annex owners' refusal (spec 230) in the user's language", async () => {
+    await i18n.changeLanguage("fr");
+    const text = apiErrorMessage(
+      new ApiError(409, 'Managed by the annex "Garage": change it on the box'),
+      t,
+    );
+    expect(text.message).toBe(
+      "Géré par l'annexe «\u202fGarage\u202f»\u202f: se modifie sur le boîtier",
+    );
+  });
+
   it("calls a 429 a busy server and offers to retry", async () => {
     await i18n.changeLanguage("fr");
     const text = apiErrorMessage(new ApiError(429, "Too Many Requests"), t);

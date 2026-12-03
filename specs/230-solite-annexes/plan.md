@@ -1,6 +1,6 @@
 # Implementation Plan — Spec 230
 
-Slice A is built (2026-12-03). All slices go on one branch, `feat/230-solite-annexes` (the
+Slices A and B are built (2026-12-03). All slices go on one branch, `feat/230-solite-annexes` (the
 maintainer, 2026-12-03); each is built with `/sowel-feature` from this spec and shown to the
 user. A slice checks its part of `architecture.md` against the code of its day before it starts.
 
@@ -23,18 +23,18 @@ user. A slice checks its part of `architecture.md` against the code of its day b
 
 ### Slice B — The annex mirrored
 
-- B.0 — Open point 3 settled (the core integration `solite`)
-- B.1 — Migration: `annex_id`, `annex_remote_id` on `zones` and `equipments`; `annexId` in the
-  types and the answers
-- B.2 — The guard in the zone, equipment and device managers, the mirror's entry points (events
-  returned, not emitted), and the 409 in the routes
-- B.3 — `AnnexMirror.reconcile`: devices, zones, equipments and bindings, one transaction, the
-  events after the commit
-- B.4 — The triggers (connection, structure events, unknown key), the held events, the 30 s
-  retry, the offline rule
-- B.5 — `PUT /annexes/:id`: the name and the parent zone move the grafted zone
-- B.6 — UI: mockup validated, then the "Annex" mark, edit controls hidden, "Open the box"
-- B.7 — Docs: zones, equipments, devices pages; the API reference (the 409, `annexId`)
+- [x] B.0 — Open point 3 settled (the core integration `solite`)
+- [x] B.1 — Migration: `annex_id`, `annex_remote_id` on `zones` and `equipments`; `annexId` in the
+      types and the answers
+- [x] B.2 — The guard in the zone, equipment and device managers, the mirror's entry points (events
+      returned, not emitted), and the 409 in the routes
+- [x] B.3 — `AnnexMirror.reconcile`: devices, zones, equipments and bindings, one transaction, the
+      events after the commit
+- [x] B.4 — The triggers (connection, structure events, unknown key), the held events, the 30 s
+      retry, the offline rule
+- [x] B.5 — `PUT /annexes/:id`: the name and the parent zone move the grafted zone
+- [x] B.6 — UI: mockup validated (waived by the maintainer for the night of 2026-12-03), then the "Annex" mark, edit controls hidden, "Open the box"
+- [x] B.7 — Docs: zones, equipments, devices pages; the API reference (the 409, `annexId`)
 
 ### Slice C — Orders to an annex
 
@@ -84,16 +84,16 @@ Every scenario below runs against the fake box (A.5) unless it says otherwise.
 | A     | manager            | Remove, the box answers; remove, the box is off                                                               | 204 both; the box's detach was called in the first                                                                 |
 | A     | logging            | Any log line and any event of the slice                                                                       | No token                                                                                                           |
 | A     | shutdown           | Sowel stops with two annexes                                                                                  | Sockets and timers closed (shutdown-completeness test)                                                             |
-| B     | mirror             | A box with 3 rooms, 6 equipments, 8 devices                                                                   | The grafted zone with the annex's name and 3 sub-zones, 6 equipments with bindings, 8 devices with the box's names |
+| B     | mirror             | A box with 3 rooms, 8 equipments, 8 devices                                                                   | The grafted zone with the annex's name and 3 sub-zones, 8 equipments with bindings, 8 devices with the box's names |
 | B     | mirror             | The same snapshot twice                                                                                       | No write, no event                                                                                                 |
 | B     | mirror             | A room renamed, an equipment added, a device removed on the box                                               | The same in Sowel after one reconcile                                                                              |
 | B     | mirror             | A device renamed on the box (no event), then a reconnection                                                   | The new name after the reconcile                                                                                   |
 | B     | mirror             | `/equipments` fails after `/devices` and `/zones`                                                             | Nothing changed, no event; tried again after 30 s                                                                  |
 | B     | mirror             | The transaction fails on the last equipment                                                                   | Nothing changed, no event emitted                                                                                  |
 | B     | mirror             | A gate with its derived `state` binding                                                                       | The binding skipped; Sowel's own derived state present                                                             |
-| B     | mirror             | An unknown equipment type                                                                                     | Mirrored as `generic`                                                                                              |
-| B     | mirror             | A second `main_energy_meter`                                                                                  | Mirrored as `energy_meter`                                                                                         |
-| B     | mirror             | A data event for a known key, with the box's ISO timestamp                                                    | `equipment.data.changed` and `zone.data.changed` as for a local device, at the box's time                          |
+| B     | mirror             | An unknown equipment type                                                                                     | Mirrored as `sensor` (Sowel has no `generic` type)                                                                 |
+| B     | mirror             | The box's `main_energy_meter`, with or without Sowel's                                                        | Mirrored as `energy_meter`; Sowel's own slot stays free                                                            |
+| B     | mirror             | A data event for a known key                                                                                  | `equipment.data.changed` and `zone.data.changed` as for a local device (no `sourceTimestamp`)                      |
 | B     | mirror             | A motion on the annex, the parent zone's aggregation                                                          | The parent zone's `motion` is true                                                                                 |
 | B     | mirror             | A data event for an unknown key                                                                               | A reconcile, then the value                                                                                        |
 | B     | mirror             | Ten structure events in one second                                                                            | One reconcile                                                                                                      |

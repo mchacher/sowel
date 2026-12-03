@@ -221,3 +221,10 @@ export function groupEquipmentsByZone<T extends { zoneId: string }>(
   if (orphans.length > 0) groups.push({ zone: null, equipments: orphans });
   return groups;
 }
+
+/** Spec 230 — the tree without the zones an annex brought (they take nothing of Sowel's). */
+export function withoutAnnexZones(zones: ZoneWithChildren[]): ZoneWithChildren[] {
+  return zones
+    .filter((z) => !z.annexId)
+    .map((z) => ({ ...z, children: withoutAnnexZones(z.children) }));
+}

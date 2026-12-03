@@ -10,9 +10,9 @@ se modifient sur le boîtier, et ses recettes continuent de tourner quand le lie
 change rien.
 
 !!! note "Ce qui existe aujourd'hui"
-Cette version rattache un boîtier et surveille le lien. L'affichage des pièces et équipements
-du boîtier dans Sowel, leur pilotage et la liste de ce qui tourne sur le boîtier arrivent dans
-les versions suivantes.
+Cette version rattache un boîtier, surveille le lien et montre dans Sowel les pièces,
+équipements et appareils du boîtier avec leurs valeurs en direct. Leur pilotage depuis Sowel et
+la liste de ce qui tourne sur le boîtier arrivent dans les versions suivantes.
 
 Seul un **admin** peut rattacher, modifier ou retirer une annexe.
 
@@ -63,13 +63,53 @@ pages ouvertes : avec quatre pages du boîtier ouvertes, Sowel attend qu'une se 
 Une annexe **Détachée** propose **Rattacher à nouveau** : demandez un nouveau code au boîtier et
 saisissez-le. L'annexe reste la même, avec son nom et sa zone parente.
 
+## L'annexe dans Sowel
+
+Une fois rattaché, le boîtier apparaît dans votre arborescence de zones. L'annexe devient une zone
+sous la zone parente choisie, avec le nom que vous lui avez donné, et les pièces du boîtier
+deviennent ses sous-zones, avec leurs noms, icônes et ordre. Chaque équipement du boîtier est un
+équipement de Sowel dans sa pièce, avec le nom et le type du boîtier, et chaque appareil du boîtier
+est un appareil de Sowel (intégration **Solite**).
+
+![Une pièce de l'annexe dans Sowel](../screenshots/annex-zone-fr.png)
+
+L'annexe fonctionne alors comme le reste de la maison :
+
+- ses valeurs sont en direct : une lampe allumée sur le boîtier s'affiche allumée dans Sowel en
+  moins d'une seconde ;
+- la zone parente la compte : ses lumières, volets, présences et températures s'ajoutent aux
+  vôtres ;
+- ses équipements vont sur le tableau de bord, dans les réglages de vos recettes et dans vos
+  modes, et gardent leur historique.
+
+**Le boîtier en est maître.** Une pièce, un équipement ou un appareil de l'annexe porte la marque
+**Annexe : Garage**, ses boutons de modification sont masqués, et **Ouvrir le boîtier** mène aux
+pages du boîtier, où il se modifie. Une pièce renommée, un équipement ajouté ou supprimé sur le
+boîtier se voit dans Sowel en quelques secondes ; un appareil renommé sur le boîtier prend son
+nouveau nom à la reconnexion suivante. Sowel refuse toute modification de ces éléments, quel que
+soit le demandeur : « Géré par l'annexe « Garage » : se modifie sur le boîtier ».
+
+Les réglages Sowel d'un équipement de l'annexe (choix d'historique, confirmation avant un ordre,
+profil énergie) restent pour l'instant à leurs valeurs par défaut.
+
+**Quand le lien tombe**, rien n'est supprimé. Après une minute sans le boîtier, ses appareils
+passent hors ligne, et ses équipements avec eux. Quand le boîtier répond de nouveau, Sowel le
+relit : les valeurs actuelles reviennent, et le direct reprend. Ce qui s'est passé pendant la coupure
+manque à l'historique de Sowel.
+
+La page Intégrations montre une ligne **Solite** tant qu'une annexe est rattachée : elle compte
+les appareils des annexes et mène à cette page. Elle n'a pas de réglages.
+
 ## Modifier et retirer
 
 **Modifier** renomme l'annexe, la place sous une autre zone, ou lui donne une nouvelle adresse
-(après un changement d'IP par exemple). Une nouvelle adresse est essayée aussitôt.
+(après un changement d'IP par exemple). Un nouveau nom renomme la zone de l'annexe, une nouvelle
+zone parente la déplace. Une nouvelle adresse est essayée tout de suite.
 
-**Retirer** sort l'annexe de Sowel et demande au boîtier d'oublier ce Sowel. Un boîtier qui ne
-répond pas est retiré quand même ; rien ne change sur le boîtier lui-même.
+**Retirer** sort l'annexe de Sowel et demande au boîtier d'oublier ce Sowel. Ses pièces,
+équipements et appareils quittent Sowel avec elle ; les recettes et tuiles du tableau de bord qui
+les utilisaient cessent de fonctionner. Un boîtier qui ne répond pas est retiré quand même ; rien
+ne change sur le boîtier lui-même.
 
 Une zone sous laquelle se trouve une annexe ne peut pas être supprimée : déplacez d'abord l'annexe.
 

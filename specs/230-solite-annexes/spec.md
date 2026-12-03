@@ -1,6 +1,6 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Slice A built 2026-12-03 on `feat/230-solite-annexes` (see
+**Status**: Draft 2026-12-01. Slices A and B built 2026-12-03 on `feat/230-solite-annexes` (see
 `night-notes.md`), unreleased. Five slices (A to E), built on one branch.
 
 ## Context
@@ -186,11 +186,13 @@ Each device of the box is a Sowel device, through the `DeviceManager` as an inte
   box sends no event when a device is renamed (nor does Sowel's API), so a rename on the box
   reaches Sowel at the next reconcile.
 - A data event of the box (`device.data.updated`: `deviceId`, `key`, `value`, `timestamp`) becomes
-  `updateDeviceData("solite", sourceDeviceId, { [key]: value }, sourceTimestamp)`, the box's ISO
-  `timestamp` converted to the number that method takes. A status event becomes
+  `updateDeviceData("solite", sourceDeviceId, { [key]: value })`. Amended at slice B: no
+  `sourceTimestamp`, which Sowel's history and energy writers read as an aligned historical window
+  (a Netatmo half hour), not as a live value's time; the box's batch is 200 ms. A status event becomes
   `updateDeviceStatus`. From there Sowel's pipeline runs unchanged: bindings, equipment data, zone
   aggregation, history, battery alerts.
-- A device the box no longer has is removed as an integration removes one (`markRemoved`).
+- A device the box no longer has is removed as an integration removes one (through the mirror's
+  writer, which returns the `device.removed` event instead of emitting it).
 - A core integration `solite` is registered in the `IntegrationRegistry` (name `Solite`, no
   settings; connected when at least one annex is) so that these devices belong to a known
   integration. Its `executeOrder` refuses: orders go to the box's equipments (FR11). See open
@@ -367,17 +369,17 @@ Slice A:
 - [ ] Two annexes at once, each with its own status (a real box and Solite's host program, or two
       real boxes: two host programs have the same name and are one box for Sowel).
 
-Slice B:
+Slice B (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] The box's rooms are under the chosen zone and its equipments in them, with the box's names
+- [x] The box's rooms are under the chosen zone and its equipments in them, with the box's names
       and types; a value changed on the box changes in Sowel within 2 s.
-- [ ] A room renamed on the box is renamed in Sowel; an equipment made on the box appears; one
+- [x] A room renamed on the box is renamed in Sowel; an equipment made on the box appears; one
       deleted there disappears, within 5 s.
-- [ ] The parent zone's aggregated values count the annex's.
-- [ ] Renaming, moving, binding or deleting a mirrored item in Sowel is refused with the 409 text,
+- [x] The parent zone's aggregated values count the annex's.
+- [x] Renaming, moving, binding or deleting a mirrored item in Sowel is refused with the 409 text,
       by the interface (no control) and by the API.
-- [ ] The link cut: the annex's equipments offline after a minute; restored: current values back.
-- [ ] A Sowel database with no annex behaves exactly as before the migration.
+- [x] The link cut: the annex's equipments offline after a minute; restored: current values back.
+- [x] A Sowel database with no annex behaves exactly as before the migration.
 
 Slice C:
 
@@ -413,11 +415,15 @@ Every slice: `npm run validate` green, the docs checks green.
 - **A device renamed on the box**: no event; the name follows at the next reconcile (FR5).
 - **Four pages of the box open**: no live seat for Sowel; `unreachable` with its reason, tried
   again every 10 s (FR3).
-- **A second main meter**: Sowel allows one `main_energy_meter` and one production meter. An
-  annex's meter of a type Sowel already holds is mirrored as `energy_meter`, and the annex's card
-  says so. To confirm with the energy work (Solite's spec 086).
+- **A second main meter**: Sowel allows one `main_energy_meter` and one production meter.
+  Amended at slice B: an annex's `main_energy_meter` or `energy_production_meter` is always
+  mirrored as `energy_meter` (otherwise an annex's plug would become the house's grid meter for
+  the self-consumption, tariff and arbiter code, and take the slot of Sowel's own). To confirm
+  with the energy work (Solite's spec 086); the annex's card does not say it yet.
 - **An equipment type or a data category Sowel does not know** (a box newer than Sowel): the
-  equipment is mirrored as `generic` with its bindings; nothing fails.
+  equipment is mirrored with its bindings; nothing fails. Amended at slice B: Sowel has no
+  `generic` equipment type, so an unknown type is mirrored as `sensor`; an unknown data category is
+  kept as the box sends it (the column is free text, as plugins already use it).
 - **A reconcile interrupted** (the link drops between two reads): nothing is changed; the next
   connection starts again.
 - **A box that floods events**: the stream is the box's own batches; Sowel applies data events as

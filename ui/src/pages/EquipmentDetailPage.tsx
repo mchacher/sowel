@@ -41,6 +41,7 @@ import { MissingBindingsModal } from "../components/equipments/MissingBindingsMo
 import { GateControl } from "../components/equipments/GateControl";
 import { HeaterControl } from "../components/equipments/HeaterControl";
 import { ButtonActionsSection } from "../components/equipments/ButtonActionsSection";
+import { AnnexMark } from "../components/annexes/AnnexMark";
 import { EnergyDataPanel } from "../components/equipments/EnergyDataPanel";
 import { ElectricalMeteringPanel } from "../components/equipments/ElectricalMeteringPanel";
 import { MeteringParentPanel } from "../components/equipments/MeteringParentPanel";
@@ -332,6 +333,8 @@ export function EquipmentDetailPage() {
                 <span className="text-warning-ink ml-2">{t("common.disabled")}</span>
               )}
             </p>
+            {/* Spec 230 — an equipment an annex brought is changed on the box. */}
+            {equipment.annexId && <AnnexMark annexId={equipment.annexId} className="mt-1" />}
             {/* Spec 188 — what became of the last tracked order (gate, cover). */}
             <OrderOutcomeLine equipmentId={equipment.id} className="mt-1" />
             {actionBinding && actionBinding.value != null && (
@@ -349,7 +352,7 @@ export function EquipmentDetailPage() {
             )}
           </div>
         </div>
-        {isAdmin && (
+        {isAdmin && !equipment.annexId && (
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowEditForm(true)}
@@ -622,8 +625,9 @@ export function EquipmentDetailPage() {
 
       {/* Configuration — admin only. Spec 196 (pr9-config): every setting is a
           collapsed row here with a one-line summary, below what the page is used
-          for; nothing configures above the chart any more. */}
-      {isAdmin && (
+          for; nothing configures above the chart any more. Spec 230: none for an
+          annex's equipment, whose settings are the box's. */}
+      {isAdmin && !equipment.annexId && (
         <div className="card mb-6 divide-y divide-border-light">
           <div className="flex items-center gap-2 p-4">
             <Settings size={16} strokeWidth={1.5} className="text-text-tertiary" />

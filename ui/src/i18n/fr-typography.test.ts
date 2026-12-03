@@ -35,6 +35,8 @@ const SAME_AS_EN = new Set<string>([
   "nav.annexes",
   "annexes.title",
   "annexes.form.code",
+  // Spec 230 — ", <status>" after the annex mark: the status word is translated, the comma is not.
+  "annexes.mark.status",
   "app.name",
   "nav.administration",
   // Spec 220 — the same word in both languages.

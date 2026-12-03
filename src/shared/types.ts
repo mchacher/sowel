@@ -202,6 +202,8 @@ export interface Device {
   powerSource: PowerSource;
   lastSeen: string | null;
   rawExpose?: unknown;
+  /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,6 +279,8 @@ export interface Zone {
   icon?: string;
   description?: string;
   displayOrder: number;
+  /** Spec 230 — the annex that brought this zone (its grafted zone or one of its rooms); read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -429,6 +433,8 @@ export interface Equipment {
   icon?: string;
   description?: string;
   enabled: boolean;
+  /** Spec 230 — the annex that brought this equipment; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
   /** Flexible-load declaration (spec 140). Present only when the admin

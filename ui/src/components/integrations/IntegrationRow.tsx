@@ -93,8 +93,17 @@ export function IntegrationRow({ integration, onOpen, onRefresh }: IntegrationRo
         )}
       </div>
 
+      {/* Spec 230 — the core Solite integration has no actions: its row opens the Annexes page. */}
+      {integration.core && (
+        <span className="hidden sm:inline text-caption text-text-tertiary shrink-0">
+          {t("integrations.seeAnnexes")}
+        </span>
+      )}
+
       {/* Quick actions — desktop only; on phones they live in the drawer opened by a tap on the row */}
-      <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+      <div
+        className={`${integration.core ? "hidden" : "hidden sm:flex"} items-center gap-0.5 shrink-0`}
+      >
         {isDisabled ? (
           <QuickAction
             icon={<Power size={14} />}

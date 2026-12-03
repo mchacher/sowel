@@ -33,6 +33,7 @@ const PREFIXED: [RegExp, string, string][] = [
   [/^Annex limit reached \((\d+)\)$/, "annexes.error.limit", "max"],
   [/^Connection lost \(code (\d+)\)$/, "annexes.detail.lost", "code"],
   [/^The box refused the live connection \(HTTP (\d+)\)$/, "annexes.detail.refused", "status"],
+  [/^Managed by the annex "(.+)": change it on the box$/, "annexes.managed", "name"],
 ];
 
 function translate(text: string, t: TFunction, table: Record<string, string>): string {

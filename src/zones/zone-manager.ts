@@ -3,8 +3,28 @@ import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import { toISOUtc } from "../core/database.js";
-import type { Zone, ZoneWithChildren } from "../shared/types.js";
+import type { EngineEvent, Zone, ZoneWithChildren } from "../shared/types.js";
 import { ROOT_ZONE_ID } from "../shared/constants.js";
+import {
+  ANNEX_OWNED_STATUS,
+  annexNameOf,
+  managedByAnnexMessage,
+} from "../shared/annex-ownership.js";
+
+/** Spec 230 — a zone as the annex mirror writes it. */
+export interface MirrorZoneInput {
+  /** Sowel's id of the zone; null to create it. */
+  id: string | null;
+  annexId: string;
+  /** The box's id of the zone. */
+  remoteId: string;
+  name: string;
+  parentId: string;
+  icon: string | null;
+  description: string | null;
+  /** Null keeps the stored order (the grafted zone's order is Sowel's); 0 for a new zone. */
+  displayOrder: number | null;
+}
 
 interface CreateZoneInput {
   name: string;
@@ -41,6 +61,11 @@ export class ZoneManager {
         `INSERT INTO zones (id, name, parent_id, icon, description, display_order)
          VALUES (@id, @name, @parentId, @icon, @description, @displayOrder)`,
       ),
+      insertMirrorZone: this.db.prepare(
+        `INSERT INTO zones (id, name, parent_id, icon, description, display_order, annex_id, annex_remote_id)
+         VALUES (@id, @name, @parentId, @icon, @description, @displayOrder, @annexId, @remoteId)`,
+      ),
+      graftedZoneOf: this.db.prepare("SELECT 1 FROM annexes WHERE zone_id = ?"),
       getZoneById: this.db.prepare("SELECT * FROM zones WHERE id = ?"),
       getAllZones: this.db.prepare("SELECT * FROM zones ORDER BY display_order, name"),
       updateZone: this.db.prepare(
@@ -116,6 +141,8 @@ export class ZoneManager {
       if (!parent) {
         throw new ZoneError(`Parent zone not found: ${parentId}`, 404);
       }
+      // Spec 230 (FR9) — nothing is created inside an annex's zones.
+      this.refuseMirrored(parent);
     }
 
     this.stmts.insertZone.run({
@@ -201,6 +228,9 @@ export class ZoneManager {
   update(id: string, input: UpdateZoneInput): Zone | null {
     const existing = this.stmts.getZoneById.get(id) as ZoneRow | undefined;
     if (!existing) return null;
+    // Spec 230 (FR9) — an annex's zone is changed on the box (its grafted
+    // zone's name and parent through the annex itself).
+    this.refuseMirrored(existing);
 
     // If changing parentId, validate
     const newParentId = input.parentId !== undefined ? input.parentId : existing.parent_id;
@@ -210,6 +240,8 @@ export class ZoneManager {
       if (!parent) {
         throw new ZoneError(`Parent zone not found: ${newParentId}`, 404);
       }
+      // Spec 230 (FR9) — no zone is moved into an annex's zones.
+      if (newParentId !== existing.parent_id) this.refuseMirrored(parent);
       // Cannot be own parent
       if (newParentId === id) {
         throw new ZoneError("A zone cannot be its own parent", 400);
@@ -244,6 +276,8 @@ export class ZoneManager {
     if (!existing) {
       throw new ZoneError("Zone not found", 404);
     }
+    // Spec 230 (FR9) — an annex's zone is deleted on the box.
+    this.refuseMirrored(this.stmts.getZoneById.get(id) as ZoneRow);
 
     // Guard: no children
     const childCount = (this.stmts.countChildren.get(id) as { count: number }).count;
@@ -296,6 +330,12 @@ export class ZoneManager {
         throw new ZoneError(`Zone ${id} is not a child of parent ${parentId ?? "root"}`, 400);
       }
     }
+    // Spec 230 (FR9) — the box orders its own rooms. The grafted zone sits
+    // among Sowel's zones, and its place there is Sowel's to choose.
+    for (const id of orderedIds) {
+      const row = this.stmts.getZoneById.get(id) as ZoneRow;
+      if (row.annex_id && !this.stmts.graftedZoneOf.get(id)) this.refuseMirrored(row);
+    }
 
     // Update display_order for each
     for (let i = 0; i < orderedIds.length; i++) {
@@ -303,6 +343,92 @@ export class ZoneManager {
     }
 
     this.logger.info({ parentId, count: orderedIds.length }, "Zones reordered");
+  }
+
+  // ============================================================
+  // Spec 230 — the annex mirror's entry points
+  // ============================================================
+
+  /** Set once the mirror's writer was handed out (spec 230). */
+  #mirrorWriterTaken = false;
+
+  /**
+   * Spec 230 — the annex mirror's writer: the only way past the owners'
+   * guard. Handed out once, to the mirror built in `src/index.ts`; a second
+   * call throws, so no other caller (a recipe holding this manager) gets one.
+   */
+  takeMirrorWriter(): ZoneMirrorWriter {
+    if (this.#mirrorWriterTaken) throw new Error("ZoneManager mirror writer already taken");
+    this.#mirrorWriterTaken = true;
+    return {
+      mirrorUpsert: (...args) => this.#mirrorUpsert(...args),
+      mirrorDelete: (...args) => this.#mirrorDelete(...args),
+    };
+  }
+
+  /**
+   * Writes one zone of an annex as the box has it. Returns its id and the
+   * events to emit once the mirror's transaction commits (none when nothing
+   * changed). Only the annex mirror calls it: it passes no owners' guard.
+   */
+  #mirrorUpsert(input: MirrorZoneInput): { id: string; events: EngineEvent[] } {
+    const existing = input.id
+      ? (this.stmts.getZoneById.get(input.id) as ZoneRow | undefined)
+      : undefined;
+    if (!existing) {
+      const id = input.id ?? randomUUID();
+      this.stmts.insertMirrorZone.run({
+        id,
+        name: input.name,
+        parentId: input.parentId,
+        icon: input.icon,
+        description: input.description,
+        displayOrder: input.displayOrder ?? 0,
+        annexId: input.annexId,
+        remoteId: input.remoteId,
+      });
+      return { id, events: [{ type: "zone.created", zone: this.getById(id)! }] };
+    }
+    const displayOrder = input.displayOrder ?? existing.display_order;
+    const same =
+      existing.name === input.name &&
+      existing.parent_id === input.parentId &&
+      existing.icon === input.icon &&
+      existing.description === input.description &&
+      existing.display_order === displayOrder;
+    if (same) return { id: existing.id, events: [] };
+    this.stmts.updateZone.run({
+      id: existing.id,
+      name: input.name,
+      parentId: input.parentId,
+      icon: input.icon,
+      description: input.description,
+      displayOrder,
+    });
+    return {
+      id: existing.id,
+      events: [{ type: "zone.updated", zone: this.getById(existing.id)! }],
+    };
+  }
+
+  /**
+   * Deletes one zone of an annex (its children and equipments already gone).
+   * Returns the event to emit after the mirror's commit.
+   */
+  #mirrorDelete(id: string): EngineEvent[] {
+    const existing = this.stmts.getZoneById.get(id) as ZoneRow | undefined;
+    if (!existing) return [];
+    this.stmts.deleteZone.run(id);
+    return [{ type: "zone.removed", zoneId: id, zoneName: existing.name }];
+  }
+
+  /** Throws the 409 of FR9 when the zone is an annex's. */
+  private refuseMirrored(row: ZoneRow): void {
+    if (!row.annex_id) return;
+    throw new ZoneError(
+      managedByAnnexMessage(annexNameOf(this.db, row.annex_id)),
+      ANNEX_OWNED_STATUS,
+    );
   }
 
   // ============================================================
@@ -383,6 +509,9 @@ interface ZoneRow {
   icon: string | null;
   description: string | null;
   display_order: number;
+  /** Spec 230 — set on an annex's zones (its grafted zone and its rooms). */
+  annex_id: string | null;
+  annex_remote_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -395,7 +524,14 @@ function rowToZone(row: ZoneRow): Zone {
     icon: row.icon ?? undefined,
     description: row.description ?? undefined,
     displayOrder: row.display_order,
+    ...(row.annex_id ? { annexId: row.annex_id } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
   };
+}
+
+/** Spec 230 — what the annex mirror writes through (ZoneManager.takeMirrorWriter). */
+export interface ZoneMirrorWriter {
+  mirrorUpsert(input: MirrorZoneInput): { id: string; events: EngineEvent[] };
+  mirrorDelete(id: string): EngineEvent[];
 }

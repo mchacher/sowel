@@ -384,6 +384,7 @@ export async function createServer(deps: ServerDeps) {
     settingsManager,
     deviceManager,
     pluginLoader,
+    annexCount: annexManager ? () => annexManager.getAll().length : undefined,
     logger,
   });
   registerButtonActionRoutes(app, { buttonActionManager, logger });

@@ -116,6 +116,16 @@ export function registerHistoryRoutes(
       return reply.status(404).send({ error: "Equipment not found" });
     }
 
+    // Spec 230 (open point 1) — a mirrored equipment's settings stay at their defaults.
+    if (equipment.annexId) {
+      try {
+        equipmentManager.refuseIfMirrored(equipmentId);
+      } catch (err) {
+        const e = err as { status?: number; message?: string };
+        return reply.status(e.status ?? 409).send({ error: e.message });
+      }
+    }
+
     // Validate historize value
     if (historize !== null && historize !== 0 && historize !== 1) {
       return reply.status(400).send({ error: "historize must be null, 0, or 1" });

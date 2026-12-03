@@ -363,6 +363,17 @@ Le lien **Retour** ramène d'où l'on vient : la pièce, l'accueil, un mode, la 
 
 La page charge l'équipement une fois, puis suit ses valeurs en direct sans redemander au serveur. Seul ce premier chargement, ou un **Réessayer**, peut échouer. Si le serveur est occupé ou injoignable à ce moment, la page le dit (« Serveur occupé », « Connexion impossible ») et propose **Réessayer**, sauf si Sowel a déjà l'équipement en main : la page l'affiche alors et le garde à jour, sans message. « Équipement introuvable » veut dire que l'équipement n'existe vraiment pas.
 
+### Un équipement d'une annexe
+
+Un équipement venu d'une [annexe](annexes.md) porte la marque **Annexe : <nom>** sur sa page. Le
+boîtier en est maître : son nom, son type, sa pièce et ses liaisons se règlent sur le boîtier, donc
+la page n'a ni **Modifier**, ni carte de configuration, ni suppression. **Ouvrir le boîtier** mène
+aux pages du boîtier. Ses valeurs, son état et son historique sont ceux de Sowel comme pour tout
+équipement, il peut aller sur le tableau de bord, dans les réglages d'une recette ou dans un mode,
+et il passe hors ligne quand le boîtier est injoignable depuis une minute. Ses réglages propres à
+Sowel (choix d'historique, confirmation, profil énergie) restent pour l'instant à leurs valeurs par
+défaut.
+
 ### Changer le device
 
 Depuis la page de détail, cliquez sur **Changer de device** pour relier l'équipement à un ou plusieurs devices différents. Sowel supprime toutes les liaisons existantes et les recrée automatiquement à partir des nouveaux devices.

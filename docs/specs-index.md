@@ -370,9 +370,9 @@ Specs are grouped by theme and annotated with status:
 
 ## Solite annexes (draft)
 
-| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                          |
-| --- | ---------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Slice A built: an admin attaches a Solite box (address and pairing code, `annexes` table, `AnnexClient` socket) and sees the link's status. Next: mirror of its zones and equipments, orders, its recipes and modes. Unreleased. |
+| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                              |
+| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Slices A, B built: an admin attaches a Solite box (`annexes`, `AnnexClient`); its rooms, equipments, devices are mirrored read-only (`AnnexMirror`, `annexId`, 409, core `solite`). Next: orders, its recipes and modes. Unreleased. |
 
 ---
 

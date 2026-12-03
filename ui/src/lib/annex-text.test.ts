@@ -22,6 +22,10 @@ describe("annex texts", () => {
       'annexes.error.limit{"max":"8"}',
     );
     expect(annexErrorText(new ApiError(400, "Something new"), t)).toBe("Something new");
+    // Slice B — the owners' guard.
+    expect(
+      annexErrorText(new ApiError(409, 'Managed by the annex "Garage": change it on the box'), t),
+    ).toBe('annexes.managed{"name":"Garage"}');
   });
 
   it("translates the link details", () => {

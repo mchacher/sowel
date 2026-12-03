@@ -546,8 +546,26 @@ serves a subset of Sowel's API; Sowel is its client.
   without a frame, a new attempt every 10 s, and `detached` (no retry) on a close 4001 or a 401.
 - **The address rule** (`annex-address.ts`) is the box's own `Host` rule: a private IPv4 address,
   `localhost` or `solite-<6 hex>`, over plain `http`.
-- Later slices of spec 230 mirror the box's rooms and equipments through the `DeviceManager`, send
-  orders through the same request queue, and read its recipes and modes.
+- **`AnnexMirror`** (`annex-mirror.ts`, slice B) keeps the box's devices, rooms and equipments as
+  Sowel rows. One procedure, the reconcile, reads `/devices`, `/zones` and `/equipments`, then
+  writes the difference in one transaction and emits the managers' usual events after the commit
+  (none when nothing changed). It runs when the link comes up, 2 s after the last structure event
+  of the box, and for a data event that names a device or key Sowel does not know; a failed read
+  changes nothing and is tried again 30 s later. The box's root zone is the grafted zone (named
+  by the annex, under its parent zone); the box's ids are kept in `annex_remote_id`. Data and
+  status events go through `DeviceManager.updateDeviceData` / `updateDeviceStatus` like an
+  integration's, so equipment data, status, zone aggregation, history and recipes are unchanged
+  code. After 60 s unreachable (at once when detached) the annex's devices are marked offline.
+- **The owners' guard**: the zone, equipment and device managers refuse any change of a row an
+  annex brought (409 `Managed by the annex "<name>": change it on the box`, text in
+  `src/shared/annex-ownership.ts`), for every caller; the mirror writes through `mirror*` entry
+  points that return their events instead of emitting them. Plugins are denied those entry points
+  by their scoped `DeviceManager`.
+- **`solite`**, a core integration (`solite-integration.ts`) that holds the annexes' devices: no
+  settings, connected when an annex is, `executeOrder` refuses (orders go to the box's
+  equipments, slice C).
+- Later slices of spec 230 send orders through the same request queue, and read the box's recipes
+  and modes.
 
 Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

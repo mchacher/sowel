@@ -19,6 +19,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { WebSocketServer, type WebSocket } from "ws";
 
 /** Recorded from the host program. */
@@ -45,6 +46,42 @@ export const RECORDED = {
       children: [],
     },
   ],
+} as const;
+
+/**
+ * Spec 230, slice B — a box with rooms, equipments and devices, recorded from
+ * the host program (see `_source` in the file): 8 devices, the root and 3
+ * rooms (Atelier, Garage, and Cave inside Garage), 8 equipments among which a
+ * gate (with its derived `state` binding), a main energy meter, an awning, a
+ * shutter, a light and two sensors.
+ */
+export interface BoxSnapshot {
+  devices: Record<string, unknown>[];
+  zones: Record<string, unknown>[];
+  equipments: Record<string, unknown>[];
+}
+
+/** A fresh copy of the recorded annex, to change at will in a test. */
+export function recordedAnnex(): BoxSnapshot {
+  const raw = JSON.parse(
+    readFileSync(new URL("./recorded-annex.json", import.meta.url), "utf8"),
+  ) as BoxSnapshot;
+  return { devices: raw.devices, zones: raw.zones, equipments: raw.equipments };
+}
+
+/** The recorded ids used by the tests. */
+export const RECORDED_IDS = {
+  root: "00000000-0000-0000-0000-000000000001",
+  atelier: "fa925c41-1bef-495e-ab43-1259bc0a6b8a",
+  garage: "4968515d-d785-4902-9646-3b74ea50a0e4",
+  cave: "bf48e027-4950-4250-b100-b6ae20c38db0",
+  lamp: "e2d65edb-0b48-41f5-bad7-9797746f07e8",
+  gate: "614ab128-366a-4363-8ebd-6e3aa7aa4a8b",
+  meter: "0cc5e924-43bd-4935-b1ec-b83c6e07631f",
+  lampDevice: "df51cbab-a927-4b04-a370-e7dfdde8941b",
+  plugDevice: "ad9b2371-888e-423d-babc-3f1eb2907c97",
+  motionDevice: "40a5b10e-c82c-43e8-87ad-fa5ad8fe538e",
+  climateDevice: "eaf87ef3-bf8c-4b64-a948-43876c254061",
 } as const;
 
 /** How the box answers the next pairing. */
@@ -88,6 +125,14 @@ export class FakeBox {
   silentUpgrade = false;
   /** Do not send the `connected` message (and so no reaction from Sowel). */
   muted = false;
+  /** What `/devices`, `/zones` and `/equipments` answer (slice A's: the root zone alone). */
+  snapshot: BoxSnapshot = {
+    devices: [],
+    zones: RECORDED.zones.map((z) => ({ ...z, children: [] })),
+    equipments: [],
+  };
+  /** Paths answered 500 (a read that fails). */
+  readonly failing = new Set<string>();
 
   /** Every request received, in order: `METHOD path`. */
   readonly requests: string[] = [];
@@ -163,6 +208,16 @@ export class FakeBox {
     for (const ws of this.sockets) ws.close(4001, "Invalid token");
   }
 
+  /** Sends one batch of events to every live client, as the box streams them. */
+  pushEvents(events: Record<string, unknown>[]): void {
+    this.sendRaw(JSON.stringify(events));
+  }
+
+  /** Every request received for a path, counted. */
+  count(request: string): number {
+    return this.requests.filter((r) => r === request).length;
+  }
+
   /** Sends raw text to every live client. */
   sendRaw(text: string): void {
     for (const ws of this.sockets) ws.send(text);
@@ -222,9 +277,15 @@ export class FakeBox {
         this.detachFromBox();
         return send(204);
       }
-      if (req.method === "GET" && path === "/api/v1/zones") return send(200, RECORDED.zones);
-      if (req.method === "GET" && (path === "/api/v1/devices" || path === "/api/v1/equipments")) {
-        return send(200, []);
+      if (req.method === "GET" && this.failing.has(path)) {
+        return send(500, { error: "Internal error" });
+      }
+      if (req.method === "GET" && path === "/api/v1/zones") return send(200, this.snapshot.zones);
+      if (req.method === "GET" && path === "/api/v1/devices") {
+        return send(200, this.snapshot.devices);
+      }
+      if (req.method === "GET" && path === "/api/v1/equipments") {
+        return send(200, this.snapshot.equipments);
       }
       return send(404, { error: "Not found" });
     } finally {

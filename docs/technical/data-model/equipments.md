@@ -53,6 +53,7 @@ interface Equipment {
   icon?: string; // Lucide icon name (overrides type default)
   description?: string;
   enabled: boolean; // Disabled equipments are ignored by the engine
+  annexId?: string; // Spec 230: the annex that brought it; read-only in Sowel
   energyProfile?: EnergyLoadProfile; // Spec 140 — flexible-load declaration (class, nominal W, min-on/off, tolerated import W, learned)
   plugInHybrid?: boolean; // Spec 191 — electric_vehicle only: no cost per 100 km. Present only when true
   family?: EquipmentFamily; // Spec 208 — switch only: the family it sits in (a plug driving a radiator is climate). Present only when set

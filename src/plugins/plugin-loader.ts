@@ -11,6 +11,7 @@ import type { PluginDeps, PluginFactory } from "../shared/plugin-api.js";
 import type { SharedAccessApi } from "../shared/types.js";
 import type { PackageManager, InstallOptions } from "../packages/package-manager.js";
 import { hotCopyDist } from "../packages/hot-copy.js";
+import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import {
   makeDeviceManagerProxy,
   makeEventBusProxy,
@@ -298,6 +299,10 @@ export class PluginLoader {
       sharedAccess: this.coreDeps.sharedAccessFor?.(pluginId),
     };
 
+    // Spec 230 — `solite` is the core integration of the annexes' devices.
+    if (pluginId === SOLITE_INTEGRATION_ID) {
+      throw new Error(`Plugin id "${pluginId}" is reserved by the core`);
+    }
     // Import from a fresh copy of dist/ so a hot-reload also reloads every
     // file the entry imports, not just the entry (see hotCopyDist).
     const hotDir = hotCopyDist(pkgDir, this.logger);

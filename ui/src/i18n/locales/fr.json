@@ -2467,5 +2467,11 @@
   "annexes.detail.refused": "Le boîtier a refusé la connexion en direct (HTTP {{status}})",
   "annexes.error.name": "Le nom doit compter de 1 à 64 caractères",
   "annexes.error.parentZoneNotFound": "Cette zone parente n'existe plus",
-  "annexes.error.parentZoneAnnex": "La zone parente ne peut pas être une zone d'annexe"
+  "annexes.error.parentZoneAnnex": "La zone parente ne peut pas être une zone d'annexe",
+  "annexes.mark.label": "Annexe : {{name}}",
+  "annexes.mark.status": ", {{status}}",
+  "annexes.mark.help": "Vient d'un boîtier Solite : se modifie sur le boîtier",
+  "annexes.managed": "Géré par l'annexe « {{name}} » : se modifie sur le boîtier",
+  "integrations.seeAnnexes": "Voir les annexes",
+  "annexes.mark.tree": "Annexe Solite"
 }

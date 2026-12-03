@@ -101,10 +101,12 @@ export function DeviceSelector({
       });
   }, []);
 
-  // Exclude devices already bound to other equipments
+  // Exclude devices already bound to other equipments, and an annex's devices
+  // (spec 230: the box binds them, never Sowel).
+  const ownDevices = allDevices.filter((d) => !d.annexId);
   const availableDevices = boundDeviceIds
-    ? allDevices.filter((d) => !boundDeviceIds.has(d.id))
-    : allDevices;
+    ? ownDevices.filter((d) => !boundDeviceIds.has(d.id))
+    : ownDevices;
 
   const isCandidateBased = CANDIDATE_BASED_TYPES.has(equipmentType);
 

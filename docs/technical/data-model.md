@@ -348,6 +348,14 @@ its detail live in memory. The table rides in the backup with the rest of the da
 included, as an integration's credentials do. A zone that is an annex's `parent_zone_id` cannot be
 deleted (409).
 
+The mirror (migration 049) adds `annex_id` (references `annexes`) and `annex_remote_id` (the box's
+own id of the row) to `zones` and `equipments`, both `NULL` on every row Sowel owns, with a unique
+index on the pair where `annex_id` is set. An annex's devices need no column: `integration_id` is
+`solite` and `source_device_id` is `<annexId>/<the box's device id>`. The API answers
+`Zone.annexId`, `Equipment.annexId` and `Device.annexId` (the last derived from the source id). A
+row with an annex is changed only by the mirror; every other change is 409 `Managed by the annex
+"<name>": change it on the box`. Removing the annex deletes its equipments, zones and devices.
+
 ### MQTT / Notification publishers
 
 | Event                                         | Payload                                              |

@@ -203,6 +203,8 @@ export interface Device {
   powerSource?: PowerSource;
   lastSeen: string | null;
   rawExpose?: unknown;
+  /** Spec 230 — the annex whose box this device belongs to; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -247,6 +249,8 @@ export interface Zone {
   icon?: string;
   description?: string;
   displayOrder: number;
+  /** Spec 230 — the annex that brought this zone; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -423,6 +427,8 @@ export interface Equipment {
   icon?: string;
   description?: string;
   enabled: boolean;
+  /** Spec 230 — the annex that brought this equipment; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
   /** Flexible-load declaration (spec 140). Present only when arbitration is
@@ -1808,6 +1814,8 @@ export interface IntegrationInfo {
    * not loaded at boot, regardless of `configured` or its runtime `status`. */
   enabled?: boolean;
   supportsOAuth?: boolean;
+  /** Spec 230 — a core integration (Solite, the annexes' devices): no settings, no actions. */
+  core?: boolean;
 }
 
 // ============================================================

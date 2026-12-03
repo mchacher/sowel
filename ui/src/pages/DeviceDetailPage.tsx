@@ -2,6 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Radio, Loader2, ChevronDown, ChevronRight, Zap, Trash2 } from "lucide-react";
+import { AnnexMark } from "../components/annexes/AnnexMark";
 import type { DeviceOrder, DeviceWithDetails } from "../types";
 import { getDevice, getDeviceRawExpose, deleteDevice } from "../api";
 import { useDevices } from "../store/useDevices";
@@ -117,7 +118,7 @@ export function DeviceDetailPage() {
             <Radio size={24} strokeWidth={1.5} className="text-primary" />
           </div>
           <div>
-            {isAdmin ? (
+            {isAdmin && !device.annexId ? (
               <DeviceNameEditor
                 name={device.name}
                 onSave={(name) => updateDeviceName(device.id, name)}
@@ -137,9 +138,11 @@ export function DeviceDetailPage() {
                 </span>
               )}
             </div>
+            {/* Spec 230 — a device an annex brought is changed on the box. */}
+            {device.annexId && <AnnexMark annexId={device.annexId} className="mt-2" />}
           </div>
         </div>
-        {isAdmin && (
+        {isAdmin && !device.annexId && (
           <button
             onClick={handleDelete}
             disabled={deleting}
