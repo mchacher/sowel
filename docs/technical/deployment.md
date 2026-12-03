@@ -113,6 +113,23 @@ environment:
 - List only the proxy. `X-Forwarded-For` is believed solely when the connection comes from a listed address, so a device that reaches Sowel directly on its own address cannot pick a different one. Listing a whole LAN range would hand that choice back to every device on it.
 - Trusting the Docker gateway trusts everything Docker relays through it, not only the tunnel: other processes on the host that connect to `localhost:3000`, and, with Docker's default userland proxy, clients reaching the published port over IPv6. To keep LAN devices out of that set, publish the port on IPv4 only (`"0.0.0.0:3000:3000"`). The tightest setup runs the tunnel connector as a container on Sowel's network with a fixed address, and lists only that address.
 
+### Finding Solite boxes on the network (spec 230)
+
+The attach form of **Administration > Annexes** lists the Solite boxes Sowel hears over mDNS. In the shipped compose file Sowel sits on Docker's bridge network, which multicast does not reach: the list stays empty and a box is attached by its address, which always works. To get the list, Sowel needs the host's network, which changes three things in the compose file:
+
+```yaml
+services:
+  sowel:
+    network_mode: host # replaces ports: (Docker ignores it) and the bridge network
+    environment:
+      - INFLUX_URL=http://localhost:8086 # the name `influxdb` no longer resolves
+  influxdb:
+    ports:
+      - "127.0.0.1:8086:8086" # InfluxDB published on the host's loopback only
+```
+
+Sowel then answers on the host's port 3000 directly, and a broker on the host is `localhost`. Without the `INFLUX_URL` and the InfluxDB port, Sowel loses its history and energy writes. Host networking reaches the LAN's multicast on Linux only: Docker Desktop (macOS, Windows) runs containers in a VM that does not see it. A failure to open the mDNS socket is one `warn` line in the logs, never a stop.
+
 ---
 
 ## Operations

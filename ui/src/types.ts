@@ -1645,6 +1645,17 @@ export interface AnnexRecipeInstance {
   error: string | null;
 }
 
+/** Spec 230 (FR13) — a Solite box heard on the network in the last minute. */
+export interface DiscoveredBox {
+  boxName: string;
+  address: string;
+  version: string | null;
+  /** An annex of this Sowel has this box name. */
+  attached: boolean;
+  /** The box says it is attached to a Sowel (this one or another); null when it does not say. */
+  boxAttached: boolean | null;
+}
+
 /** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
 export interface AnnexAutomations {
   recipeInstances: AnnexRecipeInstance[];

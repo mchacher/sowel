@@ -641,6 +641,7 @@ log line.
 | `GET`    | `/api/v1/annexes`                 | List the annexes, each with its link `status` and `statusDetail`.                                            |
 | `GET`    | `/api/v1/annexes/:id`             | One annex.                                                                                                   |
 | `GET`    | `/api/v1/annexes/:id/automations` | What runs on the box: its recipe instances and modes, read-only. See below.                                  |
+| `GET`    | `/api/v1/annexes/discovered`      | Admin. The Solite boxes heard on the network in the last minute. See below.                                  |
 | `POST`   | `/api/v1/annexes`                 | Attach a box. Body: `{ address, code, name, parentZoneId }`. 201 for a new annex, 200 for a box already one. |
 | `PUT`    | `/api/v1/annexes/:id`             | Change it. Body: `{ address?, name?, parentZoneId? }`. A new address is tried at once.                       |
 | `DELETE` | `/api/v1/annexes/:id`             | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
@@ -655,6 +656,27 @@ annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirr
 `localhost` or the box's name (`solite-<6 hex>`, alone or with `.local`, `.lan`, `.home`,
 `.home.arpa`), then an optional port. A bare host is taken as `http://<host>`. Anything else is
 400 `Invalid address`, and the box is not called. `code` is the box's 6 digits.
+
+### Boxes on the network
+
+`GET /api/v1/annexes/discovered` (admin only, 403 for a standard user) answers the Solite boxes
+Sowel heard on the network in the last minute, for the attach form:
+
+```ts
+interface DiscoveredBox {
+  boxName: string; // the box's TXT `name`, else its mDNS instance name
+  address: string; // http://<private IPv4>[:port], as POST /annexes takes it
+  version: string | null; // the box's TXT `version`
+  attached: boolean; // an annex of this Sowel has this boxName
+  boxAttached: boolean | null; // the box's TXT `attached`: attached to a Sowel, this one or another
+}
+```
+
+Sowel browses mDNS `_solite._tcp`: it asks when it starts and, at most every 10 s, when this route
+is read; a box's goodbye drops it at once. A box with only IPv6 or only a public IPv4 address is
+left out, as the address rule would refuse it. The list is empty when Sowel's process gets no
+multicast (the shipped compose file's bridge network), in shadow mode, and when the mDNS socket
+could not open (logged once at warn).
 
 The box's refusals of the pairing are translated, never into a 401 (which would end the caller's
 session):

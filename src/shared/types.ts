@@ -2407,6 +2407,23 @@ export interface AnnexRecipeInstance {
   error: string | null;
 }
 
+/**
+ * Spec 230 (FR13) — a Solite box heard on the network (mDNS `_solite._tcp`)
+ * in the last minute, for the attach form.
+ */
+export interface DiscoveredBox {
+  /** The box's TXT `name`, else its mDNS instance name. */
+  boxName: string;
+  /** `http://<private IPv4>[:port]`, as the attach form takes it. */
+  address: string;
+  /** The box's TXT `version`; null when it gives none. */
+  version: string | null;
+  /** An annex of this Sowel has this `boxName`. */
+  attached: boolean;
+  /** The box's own TXT `attached` (to this Sowel or another); null when it gives none. */
+  boxAttached: boolean | null;
+}
+
 /** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
 export interface AnnexAutomations {
   recipeInstances: AnnexRecipeInstance[];

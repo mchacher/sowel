@@ -591,6 +591,15 @@ serves a subset of Sowel's API; Sowel is its client.
   `annex_remote_id`, names in the asked language), with `annex.automations.changed` when the
   answer changes. Nothing is written to the database, and Sowel's modes and recipes never see the
   box's.
+- **Boxes on the network** (slice E): `AnnexDiscovery` (`annex-discovery.ts`) browses mDNS
+  `_solite._tcp` with `multicast-dns` (one UDP socket on port 5353, shared with the system's
+  responder): a question at start and, at most every 10 s, when `GET /api/v1/annexes/discovered`
+  is read (and the `A` of a box heard without its address). It joins the PTR, SRV, TXT and A
+  records whatever packets they come in, keeps a box a minute after it was last heard (a goodbye
+  drops it at once, at most 64 kept), and answers `http://<private IPv4>[:port]`; the TXT keys it
+  reads are `name`, `version` and `attached`, all optional. A socket that fails (port refused, no
+  multicast) logs once at warn and the list stays empty. Not started in shadow mode; stopped at
+  shutdown. In Docker's bridge network it hears nothing: the list is empty, the form unchanged.
 
 Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

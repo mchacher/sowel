@@ -1,4 +1,4 @@
-import type { Annex, AnnexAutomations } from "../types";
+import type { Annex, AnnexAutomations, DiscoveredBox } from "../types";
 import { fetchJSON, API_BASE } from "./client";
 
 // ============================================================
@@ -44,4 +44,13 @@ export async function removeAnnex(id: string): Promise<void> {
 export async function getAnnexAutomations(id: string, lang?: string): Promise<AnnexAutomations> {
   const query = lang ? `?lang=${encodeURIComponent(lang)}` : "";
   return fetchJSON<AnnexAutomations>(`${BASE}/${encodeURIComponent(id)}/automations${query}`);
+}
+
+/**
+ * The Solite boxes heard on the network in the last minute (spec 230, FR13),
+ * for the attach form; administrators only. Empty when Sowel hears no
+ * multicast (the shipped Docker compose file's bridge network).
+ */
+export async function getDiscoveredBoxes(): Promise<DiscoveredBox[]> {
+  return fetchJSON<DiscoveredBox[]>(`${BASE}/discovered`);
 }

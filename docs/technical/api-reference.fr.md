@@ -573,6 +573,7 @@ aucune réponse, aucun événement, aucune ligne de journal.
 | `GET`    | `/api/v1/annexes`                 | Liste les annexes, chacune avec le `status` de son lien et son `statusDetail`.                                               |
 | `GET`    | `/api/v1/annexes/:id`             | Une annexe.                                                                                                                  |
 | `GET`    | `/api/v1/annexes/:id/automations` | Ce qui tourne sur le boîtier : ses instances de recettes et ses modes, en lecture seule. Voir plus bas.                      |
+| `GET`    | `/api/v1/annexes/discovered`      | Admin. Les boîtiers Solite entendus sur le réseau dans la dernière minute. Voir plus bas.                                    |
 | `POST`   | `/api/v1/annexes`                 | Rattache un boîtier. Body : `{ address, code, name, parentZoneId }`. 201 pour une nouvelle annexe, 200 si elle l'était déjà. |
 | `PUT`    | `/api/v1/annexes/:id`             | La modifie. Body : `{ address?, name?, parentZoneId? }`. Une nouvelle adresse est essayée aussitôt.                          |
 | `DELETE` | `/api/v1/annexes/:id`             | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
@@ -588,6 +589,29 @@ nouveau garde son annexe. `zoneId` est la zone greffée, `null` tant que les pi�
 `127/8`), `localhost` ou le nom du boîtier (`solite-<6 hex>`, seul ou suivi de `.local`, `.lan`,
 `.home`, `.home.arpa`), puis un port facultatif. Un hôte seul vaut `http://<hôte>`. Tout le reste
 reçoit 400 `Invalid address`, sans appel au boîtier. `code` est le code à 6 chiffres du boîtier.
+
+### Boîtiers sur le réseau
+
+`GET /api/v1/annexes/discovered` (admin seulement, 403 pour un utilisateur standard) répond les
+boîtiers Solite que Sowel a entendus sur le réseau dans la dernière minute, pour le formulaire de
+rattachement :
+
+```ts
+interface DiscoveredBox {
+  boxName: string; // le `name` TXT du boîtier, sinon le nom de son instance mDNS
+  address: string; // http://<IPv4 privée>[:port], comme POST /annexes la prend
+  version: string | null; // la `version` TXT du boîtier
+  attached: boolean; // une annexe de ce Sowel a ce boxName
+  boxAttached: boolean | null; // l'`attached` TXT du boîtier : rattaché à un Sowel, celui-ci ou un autre
+}
+```
+
+Sowel parcourt `_solite._tcp` en mDNS : il pose la question au démarrage et, au plus toutes les
+10 s, quand cette route est lue ; l'adieu d'un boîtier le retire aussitôt. Un boîtier qui n'a
+qu'une adresse IPv6 ou qu'une IPv4 publique est écarté, puisque la règle d'adresse la refuserait.
+La liste est vide quand le processus de Sowel ne reçoit pas le multicast (le réseau bridge du
+fichier compose livré), en mode shadow, et quand la socket mDNS n'a pas pu s'ouvrir (une seule
+ligne warn).
 
 Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de l'appelant) :
 

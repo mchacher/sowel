@@ -89,6 +89,7 @@ import { createServer } from "./api/server.js";
 import { AnnexManager } from "./annexes/annex-manager.js";
 import { AnnexMirror } from "./annexes/annex-mirror.js";
 import { AnnexAutomationsReader } from "./annexes/annex-automations.js";
+import { AnnexDiscovery } from "./annexes/annex-discovery.js";
 import { createSoliteIntegration } from "./annexes/solite-integration.js";
 
 /**
@@ -453,6 +454,12 @@ async function main() {
   integrationRegistry.register(createSoliteIntegration(annexManager));
   // Spec 230 (FR11) — orders on an annex's equipments go to its box.
   equipmentManager.setAnnexOrderDispatcher(annexManager);
+  // Spec 230 (FR13, slice E) — the Solite boxes heard on the network (mDNS),
+  // listed in the attach form. Started with the annexes' links (17a-ter).
+  const annexDiscovery = new AnnexDiscovery({
+    logger,
+    attachedBoxNames: () => annexManager.getAll().map((a) => a.boxName),
+  });
 
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior
@@ -710,6 +717,7 @@ async function main() {
     timedActionManager,
     sharedAccessManager,
     annexManager,
+    annexDiscovery,
     pvForecaster,
     db,
     deviceManager,
@@ -818,6 +826,9 @@ async function main() {
   // 17a-ter. Spec 230 — the links to the annexes. Off in shadow mode: a copy of
   // production must not take a live seat on the boxes with production's tokens.
   await runUnlessShadow("annexManager.start()", () => annexManager.start());
+  // Spec 230 (FR13) — off in shadow mode too: a copy of production attaches no
+  // box, so it does not listen for them; its form lists none.
+  await runUnlessShadow("annexDiscovery.start()", () => annexDiscovery.start());
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)
   poolRuntimeTracker.start();
@@ -1012,6 +1023,12 @@ async function main() {
       annexAutomations.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping annex automations reader");
+    }
+    try {
+      // Spec 230 (slice E) — the mDNS socket and its interface timer.
+      annexDiscovery.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex discovery");
     }
     // #792 — must run before `db.close()`. destroy() does two things that both
     // matter here: it clears the 200ms debounce and the 60s tick, and it

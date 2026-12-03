@@ -54,8 +54,9 @@ user. A slice checks its part of `architecture.md` against the code of its day b
 
 ### Slice E — Finding the boxes (optional)
 
-- E.1 — The decision to build it (open point 4), after Solite's 110b measure
-- E.2 — The mDNS browser (dependency review), the route, the list in the form
+- [x] E.1 — The decision to build it (open point 4): the maintainer said build it (2026-12-03),
+      before Solite's 110b measure; the box side is not built
+- [x] E.2 — The mDNS browser (dependency review), the route, the list in the form
 
 ## Test Plan
 
@@ -120,6 +121,15 @@ Every scenario below runs against the fake box (A.5) unless it says otherwise.
 | D     | manager            | `recipe.instance.stopped`, `mode.activated` from the box                                                      | The automations read again, once, after 2 s                                                                        |
 | D     | manager            | Fifty `recipe.instance.state.changed` from the box                                                            | No read                                                                                                            |
 | D     | routes             | `GET /annexes/:id/automations` while unreachable                                                              | The last known, the annex's status says the rest                                                                   |
+| E     | discovery          | An announce (PTR, SRV, TXT, A); port 80, port 8091                                                            | Listed, `http://<ip>`, `http://<ip>:8091`, name, version, `boxAttached`                                            |
+| E     | discovery          | Records in separate packets, any order; no TXT; TXT without `name`; TXT variants                              | Joined; the instance's name, `version` null, `boxAttached` null; keys case-insensitive                             |
+| E     | discovery          | IPv6 only; a public IPv4 only; public and private                                                             | Not listed; not listed; the private one                                                                            |
+| E     | discovery          | Heard 59 s ago; 61 s ago; a goodbye                                                                           | Listed; gone; gone at once                                                                                         |
+| E     | discovery          | An annex with the same `boxName`                                                                              | `attached: true`                                                                                                   |
+| E     | discovery          | The socket cannot open; a bind error                                                                          | One warn, `[]`, Sowel runs on                                                                                      |
+| E     | discovery          | `stop()`; never started (shadow mode)                                                                         | The socket closed, `[]`; `[]`                                                                                      |
+| E     | routes             | `GET /annexes/discovered` as admin, as standard, without discovery                                            | 200 the list; 403; `[]`                                                                                            |
+| E     | UI                 | The form with boxes; with none; a box attached here or elsewhere; « Attach again »                            | Listed, a pick fills the address; nothing shown; not pickable, with why; not listed                                |
 
 ## Validation Plan
 

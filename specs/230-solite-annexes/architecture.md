@@ -82,6 +82,49 @@ annexes, `executeOrder` refuses. Registered in `src/index.ts`, not through the p
 admin-only (the routes are absent from the standard write allow-list in
 `src/auth/auth-middleware.ts`).
 
+### New: `src/annexes/annex-discovery.ts` (FR13, slice E)
+
+`AnnexDiscovery` opens one `multicast-dns` socket (UDP 5353, `reuseAddr`, shared with the system's
+responder) at start, outside shadow mode, and closes it at shutdown. It asks `_solite._tcp.local`
+(PTR) at start and when the list is read, at most every 10 s, adding an `A` question for a box
+heard without its address. It joins the PTR, SRV, TXT and A records of any response, in any
+packet order, and keeps an instance a minute after its last record (a TTL 0 drops it, or one
+address of a host, at once; 64 instances and 128 hosts at most, the hosts in least-recently-heard
+order, and a full table drops the oldest host no instance points at, so the LAN's other A records
+cannot push a box's out). `list()` answers `DiscoveredBox[]`: the address is
+`http://<first private, non-loopback IPv4 of the SRV target>`, plus `:port` when not 80 (port 1 to
+65535), checked by `normalizeAnnexAddress`; `boxName` is the TXT `name`, else the instance's
+label, without control or format characters (bidi, zero-width); one entry per name and address,
+so a host claiming a box's name at another address shows as a second entry; `attached` when an
+annex's `boxName` equals it (case-insensitive). Accepted risk: the library's own `listening`
+handler and 5 s interface timer call `setMulticastTTL` and `os.networkInterfaces()` outside any
+try Sowel can reach; a throw there would reach the crash handler. Neither throws on Linux, macOS or
+in Docker. An `error` event (bind refused) or a throw while
+opening logs one warn, closes the socket and leaves the list empty for the process's life;
+`warning` events (an interface that cannot join the group) are debug. The route
+`GET /api/v1/annexes/discovered` gates on `requireAdmin` itself (the file's hook only gates
+non-GET).
+
+**Dependency review** (`docs/technical/dependency-management.md` names no place for a new
+dependency's review; it is kept here):
+
+|             | `multicast-dns` 7.2.5 (chosen)                                                                                              | `bonjour-service` 1.4.4                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| What        | mDNS socket, encode and decode (mafintosh)                                                                                  | Bonjour publish and browse on top of `multicast-dns` |
+| Maintenance | Stable, last release 2022-05; the base of `bonjour-service`, `bonjour` and others                                           | Active, releases through 2026-07                     |
+| Transitive  | `dns-packet` 5.6.1, `thunky` 1.1.0, `@leichtgewicht/ip-codec` 2.0.5 (4 packages, pure JS, no install script)                | The same plus itself and `fast-deep-equal`           |
+| Size        | 22 kB, `dns-packet` 61 kB                                                                                                   | 74 kB more                                           |
+| Licence     | MIT, all four                                                                                                               | MIT                                                  |
+| Types       | `@types/multicast-dns` 7.2.4 (dev)                                                                                          | Bundled                                              |
+| ESM         | CommonJS, default import (`import makeMdns from "multicast-dns"`) under `esModuleInterop`; loads under `node dist/index.js` | CommonJS too                                         |
+
+`multicast-dns` is chosen: browsing one service needs one question and a join of four record
+types, which is short and testable as a pure function of decoded packets, while `bonjour-service`
+adds publishing Sowel does not need and its own record cache, whose expiry is not the spec's
+minute. Pinned as the repo does (`^7.2.5`, the lockfile fixes the tree). `npm audit` reports
+nothing for the four packages. Pure JavaScript: no native build, nothing to check against the
+Node version (the engines trap does not apply).
+
 ### Changed: the owners' guard (FR9)
 
 `ZoneManager`, `EquipmentManager` and `DeviceManager` refuse a change of a row that has an
@@ -107,7 +150,9 @@ for such an equipment.
 `ui/src/pages/AnnexesPage.tsx` with its card and its sheet, `ui/src/store/useAnnexes.ts` (fed by
 the `annex.*` events), the entry in the Administration navigation, an `AnnexMark` component used
 by the zone, equipment and device pages, the hiding of edit controls when `annexId` is set, the
-"Runs on the box" group on the zone page (D), `ui/src/api.ts`, `ui/src/types.ts`, both locales.
+"Runs on the box" group on the zone page (D), the boxes heard on the network above the address
+field of « Add an annex » (`ui/src/components/annexes/DiscoveredBoxes.tsx`, E, read every 3 s
+while the form is open), `ui/src/api.ts`, `ui/src/types.ts`, both locales.
 
 ## Data model
 
@@ -159,6 +204,8 @@ CREATE UNIQUE INDEX idx_equipments_annex_remote ON equipments(annex_id, annex_re
 | UI         | `ui/src/pages/AnnexesPage.tsx`, `ui/src/store/useAnnexes.ts`, navigation | New                                                      | A     |
 | UI         | Zone, equipment and device pages; `AnnexMark`                            | The mark, no edit controls, "Open the box"               | B     |
 | UI         | Zone page                                                                | "Runs on the box"; active modes on the annex's card      | D     |
+| Annexes    | `src/annexes/annex-discovery.ts`; `package.json` (`multicast-dns`)       | New: the boxes heard on the network                      | E     |
+| UI         | `ui/src/components/annexes/DiscoveredBoxes.tsx`, the attach form         | The list above the address field                         | E     |
 | Docs       | See the spec's Docs Delta                                                |                                                          | each  |
 
 ## Not chosen

@@ -9,6 +9,7 @@ import { flattenZonesWithPath } from "../lib/zone-path";
 import { annexDetailText, annexErrorText } from "../lib/annex-text";
 import { activeModeNames } from "../lib/annex-automations";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { DiscoveredBoxes } from "../components/annexes/DiscoveredBoxes";
 // The dialog and the button classes of the shared-access screens are Sowel's
 // plain form kit (modal shell, primary, secondary, danger); reused as they are.
 import {
@@ -282,6 +283,8 @@ function AttachDialog({ annex, onClose }: { annex?: Annex; onClose: () => void }
     <Dialog title={annex ? t("annexes.reattachTitle") : t("annexes.add")} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <p className="text-caption text-text-secondary">{t("annexes.form.help")}</p>
+        {/* Spec 230 (FR13) — only for a new annex: « Attach again » keeps its address. */}
+        {!annex && <DiscoveredBoxes selected={address} onPick={setAddress} />}
         <div>
           <label className={labelCls} htmlFor="annex-address">
             {t("annexes.form.address")}

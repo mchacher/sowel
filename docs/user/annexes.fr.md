@@ -33,6 +33,27 @@ L'adresse est celle du boîtier : une adresse privée de votre réseau (`10.x`, 
 `172.31.x`, `192.168.x`) ou son nom `solite-xxxxxx`, suivi de `.local` ou `.lan` si votre réseau
 en ajoute un. Sowel refuse toute autre adresse.
 
+### Boîtiers trouvés sur le réseau
+
+Quand Sowel entend les boîtiers Solite de votre réseau, le formulaire les liste au-dessus du champ
+d'adresse, sous **Sur le réseau**, avec leur nom, leur adresse et leur version. Choisissez-en un :
+son adresse remplit le champ ; saisissez le code et le nom comme d'habitude. Un boîtier déjà
+rattaché ici indique **Déjà une annexe** ; un boîtier qui se dit rattaché à un Sowel indique
+**Rattaché à un Sowel** (détachez-le d'abord sur le boîtier). Ni l'un ni l'autre ne peut être
+choisi. Un boîtier reste dans la liste une minute après la dernière fois où il a été entendu.
+
+N'importe quel appareil de votre réseau peut s'annoncer sous le nom d'un boîtier. Si le même nom
+apparaît deux fois, à deux adresses, vérifiez sur le boîtier laquelle est la sienne avant de
+saisir son code.
+
+Sowel n'entend les boîtiers que si son processus reçoit le multicast de votre réseau (mDNS). Le
+`docker-compose.yml` livré avec Sowel le place sur le réseau bridge de Docker, où il n'arrive pas :
+la liste reste vide et le formulaire n'affiche rien de plus qu'avant. Le réseau de l'hôte le
+permet, avec des changements du fichier compose décrits dans le
+[guide de déploiement](../technical/deployment.fr.md#trouver-les-boitiers-solite-sur-le-reseau-spec-230).
+Un boîtier apparaît dans la liste dès que son propre logiciel s'annonce sur le réseau, ce qui
+arrive avec une version ultérieure de Solite. Saisir l'adresse marche toujours.
+
 En cas de problème, le formulaire le dit :
 
 | Message                                     | Que faire                                                           |

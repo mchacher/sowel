@@ -31,6 +31,25 @@ The address is the box's own: a private address of your network (`10.x`, `172.16
 `172.31.x`, `192.168.x`) or its name `solite-xxxxxx`, with `.local` or `.lan` if your network adds
 one. Sowel refuses any other address.
 
+### Boxes found on the network
+
+When Sowel hears the Solite boxes of your network, the form lists them above the address field,
+under **On the network**, with their name, address and version. Pick one and its address fills
+the field; type the code and the name as usual. A box already attached here says **Already an
+annex**; one that says it is attached to a Sowel says **Attached to a Sowel** (detach it on the
+box first). Neither can be picked. A box stays in the list a minute after it was last heard.
+
+Any device of your network can announce itself under a box's name. If the same name shows twice,
+at two addresses, check on the box which address is its own before you type its code.
+
+Sowel hears the boxes only when its process receives your network's multicast (mDNS). The
+`docker-compose.yml` shipped with Sowel puts it on Docker's bridge network, where it does not: the
+list stays empty and the form shows nothing more than before. Host networking gets it, with
+changes to the compose file described in the
+[deployment guide](../technical/deployment.md#finding-solite-boxes-on-the-network-spec-230). A
+box shows in the list once its own software announces it on the network, which arrives with a
+later version of Solite. Typing the address always works.
+
 If something goes wrong, the form says what:
 
 | Message                                | What to do                                                  |

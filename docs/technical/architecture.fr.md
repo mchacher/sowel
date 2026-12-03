@@ -474,6 +474,17 @@ on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appela
   arrêt. Servi par `GET /api/v1/annexes/:id/automations` (zones résolues par `annex_remote_id`,
   noms dans la langue demandée), avec `annex.automations.changed` quand la réponse change. Rien
   n'est écrit en base, et les modes et recettes de Sowel ne voient jamais ceux du boîtier.
+- **Boîtiers sur le réseau** (tranche E) : `AnnexDiscovery` (`annex-discovery.ts`) parcourt
+  `_solite._tcp` en mDNS avec `multicast-dns` (une socket UDP sur le port 5353, partagée avec le
+  répondeur du système) : une question au démarrage et, au plus toutes les 10 s, quand
+  `GET /api/v1/annexes/discovered` est lue (et l'`A` d'un boîtier entendu sans son adresse). Il
+  assemble les enregistrements PTR, SRV, TXT et A quels que soient les paquets qui les portent,
+  garde un boîtier une minute après la dernière fois où il l'a entendu (un adieu le retire
+  aussitôt, 64 au plus), et répond `http://<IPv4 privée>[:port]` ; les clés TXT lues sont `name`,
+  `version` et `attached`, toutes facultatives. Une socket en échec (port refusé, pas de
+  multicast) donne une ligne warn et la liste reste vide. Non démarré en mode shadow ; arrêté à
+  l'arrêt de Sowel. Dans le réseau bridge de Docker il n'entend rien : liste vide, formulaire
+  inchangé.
 
 Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).

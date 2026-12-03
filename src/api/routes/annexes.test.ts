@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Fastify, { type FastifyRequest } from "fastify";
 import type Database from "better-sqlite3";
 import { registerAnnexRoutes } from "./annexes.js";
@@ -234,5 +234,57 @@ describe("PUT, DELETE, reads and roles", () => {
         true,
       );
     }
+  });
+});
+
+describe("GET /api/v1/annexes/discovered (slice E)", () => {
+  const found = [
+    {
+      boxName: "solite-b5a42c",
+      address: "http://192.168.1.42",
+      version: "0.12.0",
+      attached: false,
+      boxAttached: false,
+    },
+  ];
+
+  async function appWith(discovery?: { list: () => typeof found }) {
+    const a = Fastify({ logger: false, ajv: validationAjvOptions });
+    a.addHook("onRequest", async (request: FastifyRequest) => {
+      const role = request.headers["x-role"] === "standard" ? "standard" : "admin";
+      (request as unknown as { auth: unknown }).auth = { userId: "u", role };
+    });
+    registerAnnexRoutes(a, { annexManager: manager, discovery });
+    await a.ready();
+    return a;
+  }
+
+  it("answers the boxes heard, to an administrator; not taken for an annex id", async () => {
+    const a = await appWith({ list: () => found });
+    const res = await a.inject({ method: "GET", url: "/api/v1/annexes/discovered" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(found);
+    await a.close();
+  });
+
+  it("403 to a standard user, who reads the annexes themselves", async () => {
+    const list = vi.fn(() => found);
+    const a = await appWith({ list });
+    const std = { "x-role": "standard" };
+    const res = await a.inject({ method: "GET", url: "/api/v1/annexes/discovered", headers: std });
+    expect(res.statusCode).toBe(403);
+    expect(list).not.toHaveBeenCalled();
+    expect(
+      (await a.inject({ method: "GET", url: "/api/v1/annexes", headers: std })).statusCode,
+    ).toBe(200);
+    await a.close();
+  });
+
+  it("an empty list without discovery", async () => {
+    const a = await appWith();
+    const res = await a.inject({ method: "GET", url: "/api/v1/annexes/discovered" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
+    await a.close();
   });
 });

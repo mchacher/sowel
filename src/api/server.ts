@@ -92,6 +92,7 @@ interface ServerDeps {
   sharedAccessManager?: import("../shared-access/shared-access-manager.js").SharedAccessManager;
   /** Spec 230 — absent in harnesses that do not exercise annexes. */
   annexManager?: import("../annexes/annex-manager.js").AnnexManager;
+  annexDiscovery?: import("../annexes/annex-discovery.js").AnnexDiscovery;
   recipeManager: RecipeManager;
   modeManager: ModeManager;
   calendarManager: CalendarManager;
@@ -170,6 +171,7 @@ export async function createServer(deps: ServerDeps) {
     timedActionManager,
     sharedAccessManager,
     annexManager,
+    annexDiscovery,
     recipeManager,
     modeManager,
     calendarManager,
@@ -397,7 +399,8 @@ export async function createServer(deps: ServerDeps) {
   });
   registerChartRoutes(app, { chartManager });
   registerMqttBrokerRoutes(app, { mqttBrokerManager });
-  if (annexManager) registerAnnexRoutes(app, { annexManager, userManager });
+  if (annexManager)
+    registerAnnexRoutes(app, { annexManager, userManager, discovery: annexDiscovery });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {
     notificationPublisherManager,

@@ -1,7 +1,8 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Slices A to D built 2026-12-03 on `feat/230-solite-annexes`
-(see `night-notes.md`), unreleased. Five slices (A to E), built on one branch.
+**Status**: Draft 2026-12-01. All five slices (A to E) built 2026-12-03 on
+`feat/230-solite-annexes` (see `night-notes.md`), not released, no pull request: awaiting the
+maintainer's test with a real box.
 
 ## Context
 
@@ -338,14 +339,42 @@ interface AnnexAutomations {
 ### FR13 — Finding the boxes on the network (slice E, optional)
 
 Depends on Solite's increment 110b (the box announces `_solite._tcp`), itself decided on a measure
-of the box's memory.
+of the box's memory. Built on Sowel's side before 110b (2026-12-03), against a fake announce.
 
 - `GET /api/v1/annexes/discovered` (admin): the boxes seen on the network in the last minute,
-  `{ boxName, address, version, attached }[]`; the attach form lists them above the address field.
+  `{ boxName, address, version, attached, boxAttached }[]`; the attach form lists them above the
+  address field. `attached`: an annex of this Sowel has that `boxName`. `boxAttached` (added at
+  slice E): what the box's TXT says, attached to a Sowel (this one or another), null when it does
+  not say. A box attached here or elsewhere is listed but cannot be picked.
+- **The announce Sowel reads** (for Solite's 110b): service `_solite._tcp`, the box's HTTP port in
+  the SRV record (80 on the box), an A record with its IPv4 address, and TXT keys, all optional and
+  case-insensitive:
+
+  | Key        | Value                                                                   | Missing                                                                     |
+  | ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+  | `name`     | The box's name, `solite-<6 hex>`: its identity, the pairing's `boxName` | The instance's name (`solite-b5a42c` in `solite-b5a42c._solite._tcp.local`) |
+  | `version`  | The box's version, `0.12.0`                                             | `version: null`                                                             |
+  | `attached` | `1` or `0` (`true`/`false`, `yes`/`no`; a bare key is `1`)              | `boxAttached: null`                                                         |
+
+  The address is `http://<IPv4 of the A record>`, plus `:port` when the SRV port is not 80. A box
+  with only IPv6, only a public IPv4 address or only a loopback one, or with port 0, is not listed
+  (the address rule refuses the first two; a real box never announces the others). Names lose
+  their control and format characters. One name announced at two addresses is listed twice: any
+  host of the LAN can claim a box's name, and the admin checks the address on the box. The box
+  should update its TXT when it is attached or detached, and send a goodbye (TTL 0) when
+  it leaves the network; without one, it leaves the list a minute after it was last heard.
+
+- Sowel asks the network when it starts and when the list is read (at most every 10 s); the form
+  reads the list every 3 s while it is open. Not in « Attach again », which keeps the annex's
+  address.
+- In shadow mode Sowel does not listen: the list is empty.
+- A socket that cannot open (no multicast, the port refused) logs once at warn; the list is then
+  empty and Sowel runs on.
 - It works only when Sowel's process receives multicast. The shipped `docker-compose.yml`
   publishes ports on a bridge network, where it does not: the list is then empty and the form
   says nothing about it; the address field always works.
-- A new dependency (an mDNS browser) goes through `docs/technical/dependency-management.md`.
+- A new dependency (an mDNS browser, `multicast-dns`) goes through
+  `docs/technical/dependency-management.md`; its review is in `architecture.md`.
 - This slice can be dropped without touching the others.
 
 ## UI
@@ -412,7 +441,10 @@ Slice E, if built:
 
 - [ ] With Sowel on the host's network, a box of the network is listed in the attach form and
       attached without typing its address; with the shipped compose file the form works by
-      address as before.
+      address as before. (Half seen 2026-12-03 night, Sowel native on the Mac: a fake announce
+      (`dns-sd`) was listed, and Solite's host program, announced at `127.0.0.1`, was attached
+      from the list in the browser without typing the address. Left: a real box's own announce
+      (110b is not built), and Sowel in the shipped compose file.)
 
 Every slice: `npm run validate` green, the docs checks green.
 
@@ -479,7 +511,9 @@ To settle with the user before or at the build of the slice named.
    annex's devices under a known integration, and puts a "Solite" line in the Integrations page
    with no settings. The alternative is devices whose integration is not registered. Proposal:
    register it, and make its line point to the Annexes page.
-4. **Slice E**: build it at all, given the bridge network of the shipped compose file.
+4. **Slice E**: build it at all, given the bridge network of the shipped compose file. Settled
+   2026-12-03: the maintainer said build it; built on the branch, with the list empty and silent on
+   the bridge network.
 5. **The box's minimum version**: slice A works with any box that has Solite's spec 064; the
    box's 110a (the box stays editable while attached, the token's rights narrowed) is what makes
    B useful. Proposal: no version check in Sowel.

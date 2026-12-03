@@ -5,6 +5,69 @@ the maintainer authorised autonomous work, with a joint test the next day. Each 
 section here: what was decided without the maintainer, what differs from the spec, and what is
 left for the session with a real box. Nothing here is merged until the maintainer reads it.
 
+## Morning summary (for Marc, 2026-12-03)
+
+All five slices are built on `feat/230-solite-annexes` and pushed. Nothing is merged, no pull
+request is open, nothing is released. `npm run validate` and the docs checks are green. Every
+slice was checked against Solite's host program on the Mac; nothing has met a real box yet.
+
+### What to test together, with a real box
+
+1. Attach the box by its IP address, then by its name (`solite-xxxxxx.local` or `.lan`), from
+   Sowel run natively and from Sowel in Docker (bridge network: a `.local` name may not resolve).
+2. The box's own pages say « attached to <home name> » with the link back to Sowel.
+3. Switch the box off at the plug (no clean close): Unreachable within 60 s, then Connected again
+   without a click; the annex's devices offline after a minute, back with current values.
+4. Two annexes at once, each with its own status: the real box plus the host program.
+5. The mirror on the real box: its rooms under the chosen zone, its equipments with live values
+   within 2 s, a room renamed and an equipment created or deleted on the box followed within 5 s,
+   every edit refused in Sowel.
+6. Orders: a light of the annex from its card, from a zone order on the parent zone together
+   with a light of the house, from a Sowel recipe triggered by a sensor of the house.
+7. What runs on the box: its recipes on the zone page with their state, a recipe disabled on the
+   box, one in error if one can be made, the active modes on the annex's card.
+8. Discovery: only once the box announces itself (Solite's 110b, not built). Until then, Sowel in
+   the shipped compose file must show the form exactly as before.
+9. The look of everything new (no mockup was made, on your instruction): the Annexes page, the
+   « Annex » mark, « Runs on the box », the list « On the network » in the form, on a phone too.
+
+### Decisions to confirm (most important first)
+
+1. Slice B, 5: an annex's main or production meter is mirrored as a plain energy meter, so it
+   never takes the house's grid or production slot. The annex's card says so.
+2. Slice C, left open: a timed action on an annex's equipment whose deadline passed while Sowel
+   was down fails its revert at boot (the link is not up yet) and raises the alarm. Wait for the
+   link before an annex revert, or accept it?
+3. Slice C, 3: an order waits 13 s for the box (its own deadline is 12 s), and no answer then
+   keeps the link; an order not sent within 10 s fails as « not sent ».
+4. Slice B, 1: the core integration `solite` holds the annexes' devices; a plugin can no longer
+   be called `solite`.
+5. Slice B, 2: the Sowel-only settings of a mirrored equipment (history, confirmation, energy
+   profile...) stay at their defaults and are refused.
+6. Slice E, the announce contract for 110b (TXT `name`, `version`, `attached`), written below under
+   « For the box's 110b ».
+7. Slice E, 7 and 8: loopback announces are ignored for safety, which means the host program
+   cannot be discovered on the Mac (a one-line change brings it back for a test).
+8. Slice A, 5: the address Sowel gives the box for its link back is the browser's origin at the
+   attach (Sowel has no setting for its own LAN address).
+9. Shadow mode (A 10 and 16, E 4): no link to the boxes, no discovery, a removal does not revoke
+   the box's token.
+10. Slice D, 7: the box's recipe names follow the interface's language.
+11. Slice A, 6: the detach on removal waits 5 s at most.
+
+### Known gaps
+
+- `ws` 8.21.3 has a high advisory (GHSA-37g9-w4hg-h9qr, unbounded pong replies), fixed in 8.22.3.
+  It is on `main` too, from before this branch, and the annex client uses `ws`: a bump to do on
+  its own.
+- An instance enabled on the box whose start fails shows « Enabled » in Sowel (the box sends no
+  error event for it).
+- The box's room page cannot be linked from Sowel (the API does not carry the box's zone ids).
+- At first load each annex row asks for the annexes once (N requests, harmless).
+- After a quiet minute, the form's list of boxes appears about 3 s after the form opens.
+- `multicast-dns` has a crash path it does not guard (accepted, see slice E, 10).
+- No release notes yet: they come with the release.
+
 ## Slice A: attach a box (2026-12-03 night)
 
 ### Decisions taken without the maintainer
@@ -451,3 +514,120 @@ that it follows a change).
   file's hook makes only non-GET requests admin-only, so this GET needs `requireAdmin` itself.
 - `ANNEX_TOPICS` now lists `recipes` and `modes`; the reader is `AnnexAutomationsReader`
   (`src/annexes/annex-automations.ts`), wired in `src/index.ts` next to the mirror.
+
+## Slice E: finding the boxes on the network (2026-12-03 night)
+
+### Decisions taken without the maintainer
+
+1. **Open point 4**: built, as the maintainer asked, before Solite's 110b (the box does not
+   announce yet). Tested against fake announces made with macOS `dns-sd`.
+2. **The library is `multicast-dns` 7.2.5** (`^7.2.5`, MIT, pure JS, three small dependencies,
+   `@types/multicast-dns` in dev). `bonjour-service` was the alternative: maintained more
+   recently, but it adds publishing and its own record cache for no gain. Review in
+   `architecture.md`; `npm audit` finds nothing in the four new packages (the 6 findings it
+   reports were there before, see the gaps). Checked to load under `node dist/index.js`, not only
+   under vitest: the socket opened on UDP 5353 next to macOS's own responder and Chrome.
+3. **Sowel asks only when it needs to**: one question at start, then at most every 10 s while the
+   list is read (the form reads it every 3 s while open). No periodic traffic when nobody looks;
+   the price is that the form opened after a quiet minute shows the boxes about 3 s later.
+4. **Shadow mode does not listen** (`runUnlessShadow`): the list is empty. Seen live: a database
+   copied from slice D started in takeover-pending shadow mode and logged `Skipping
+annexDiscovery.start()`.
+5. **`boxAttached` added** to the answer (the box's TXT `attached`), beside the spec's `attached`
+   (an annex here has that name). In the form, a box attached here says « Already an annex » /
+   « Déjà une annexe », one whose TXT says attached says « Attached to a Sowel » / « Rattaché à un
+   Sowel »; neither can be picked (the pairing would fail with « already attached »). The wording
+   does not say « another Sowel »: an annex removed here while its box was off leaves the box
+   attached to this one.
+6. **Not in « Attach again »**: that dialog keeps the annex's address; only « Add an annex » lists.
+7. **Untrusted announces** (review): any LAN host can announce. Names lose control and format
+   characters (bidi, zero-width); a name announced at two addresses is listed twice (the user
+   doc says to check the address on the box); loopback addresses and port 0 are not listed; the
+   host table is least-recently-heard with room always kept for the boxes' own hosts, so a busy
+   LAN cannot push a box's address out.
+8. **Consequence of 7 for testing on the Mac**: Solite's host program listens on `127.0.0.1` only
+   and its `Host` rule takes only loopback there, so it can be discovered only through an announce
+   at `127.0.0.1`, which Sowel now ignores. The UI attach from the list below was done before that
+   change. To test with the host program again, comment out `!isLoopback(a)` in `toBox`.
+9. **`boxName` is not required to match `solite-<6 hex>`**: the host program's name is `solite`,
+   and the pairing takes the name as the box gives it.
+10. **A crash path accepted** (review): `multicast-dns`'s own `listening` handler and 5 s
+    interface timer call `setMulticastTTL` and `os.networkInterfaces()` outside any try Sowel can
+    reach. Neither throws on Linux, macOS or in Docker; written in `architecture.md`.
+
+### For the box's 110b
+
+The announce Sowel reads (also in spec FR13):
+
+- Service `_solite._tcp`, instance name free (the box's name is the natural one).
+- SRV: the box's HTTP port (80) and its host name; A: its IPv4 address on the LAN. No IPv6
+  needed; an IPv6-only, public or loopback address is not listed.
+- TXT, all optional, keys case-insensitive: `name=solite-<6 hex>` (the same name the pairing
+  answers as the box's name: Sowel matches on it to say « Already an annex »; missing, the
+  instance name is used), `version=0.12.0`, `attached=1` or `attached=0`.
+- Update the TXT when the box is attached or detached (Sowel shows it within 10 s while the form
+  is open), and send a goodbye (TTL 0) when the announce stops; without one, the box leaves
+  Sowel's list a minute after it was last heard.
+- Answer a PTR question for `_solite._tcp.local` with the SRV, TXT and A in the same response
+  (Sowel joins records across packets, but one response is quickest).
+
+### Tests
+
+`src/annexes/annex-discovery.test.ts` (30 tests, a fake socket fed with decoded packets): TXT
+variants (buffers, strings, case, a bare key, `=` inside a value, missing keys), port 80 and
+8091, records in separate packets in any order, no TXT, TXT without `name`, IPv6 only, public
+IPv4 only, public and private, loopback and port 0, two instances of one name, the one-minute
+expiry (fake timers: 59 s listed, 61 s gone), a box heard again, a goodbye, an address goodbye, a
+newer address, `attached` marking (case-insensitive), the question throttle and the A question,
+the 64 bound, a flood of 500 other hosts, format characters, the socket failing to open or
+erroring (one warn, `[]`, closed), warnings at debug, `stop()`, never started. Routes
+(`annexes.test.ts`, 3 more): admin gets the list, standard gets 403 and the list is not read,
+`[]` without discovery. UI (`DiscoveredBoxes.test.tsx`, 7): listed and a pick fills the address
+(code and name still empty, Attach disabled), nothing shown when empty or when the read fails,
+attached here or elsewhere not pickable, French, not in « Attach again », the 3 s polling stops
+when the form closes. Broken on purpose: the expiry window multiplied by 10, the expiry test
+failed; restored.
+
+### What the Mac showed (Sowel from the worktree, `node dist/index.js`, port 3021)
+
+- `dns-sd -R solite-abc123 _solite._tcp local 8091 name=solite-abc123 version=0.12.0 attached=0`:
+  listed at once from its unsolicited announce, `http://192.168.0.123:8091` (the Mac's LAN
+  address), version 0.12.0.
+- Expiry: after 70 s with no read, the list was empty (and the read asked again); 1.5 s later
+  the box was back. Three rounds of « quiet 65 s, then read every 3 s »: empty, then listed on the
+  second read each time. `dns-sd` stopped: gone 1.5 s later (its goodbye).
+- Solite's host program (0.12.0, `--serve 8091`, data copied from slice D) announced with
+  `dns-sd -P solite-host _solite._tcp local 8091 solite-host.local 127.0.0.1 name=solite ...`:
+  listed as `solite`, `http://127.0.0.1:8091`, « Already an annex » while slice D's annex existed;
+  after removing that annex (the box detached), attached from the list in the browser
+  (Playwright): the entry clicked, the address filled `http://127.0.0.1:8091` without typing, the
+  code and « Garage » typed, Attach: the annex Connected, the box attached with Sowel's URL. Done
+  before decision 7; a loopback announce is no longer listed (checked after the change).
+- The LAN address a `dns-sd -R` announce gives (`http://192.168.0.123:8091`) does not reach the
+  host program (it listens on loopback only; with that `Host` it answers 403). A real box listens
+  on its LAN address and its `Host` rule takes it, so this is a host-program limit.
+- Screenshots EN and FR, desktop and 390 px, of the form with two boxes (one « Already an annex »,
+  one picked): `scratchpad/230-e/shots/attach-form-{en,fr}-{desktop,390}.png` of the session,
+  and the attach in progress, `attach-e2e-en.png`.
+- The local rate limit (300 requests a minute) cut some Playwright runs: the form's reads got
+  429 while four pages loaded in a minute. Nothing to change for a real user.
+
+### Review (sowel-reviewer) and what was done
+
+- Should fix, done: the deployment advice (`network_mode: host` alone) broke InfluxDB (its name
+  no longer resolves): the deployment guide now gives the three compose changes (host network,
+  `INFLUX_URL=http://localhost:8086`, InfluxDB published on `127.0.0.1:8086`) and says Docker
+  Desktop's host mode does not see the LAN's multicast; the user guide points there.
+- Should fix, done: every A record of the LAN was kept and a full table refused new hosts, so a
+  busy LAN could hide a box: least-recently-heard eviction, never a box's host.
+- Suggestions, done: one name at two addresses listed twice; loopback and port 0 left out; bidi
+  and zero-width characters stripped; the label unescape dropped (`dns-packet` does not escape);
+  the crash path written as accepted; an A goodbye drops that address; tests for a newer address
+  and for the polling stopping; « Attached to a Sowel » rather than « another Sowel »; a doubled
+  word in the user guide.
+
+### Left for the session with a real box
+
+- A real box's announce (needs 110b), its TXT updated on attach and detach, its goodbye.
+- Sowel in the shipped compose file: the form as before, no list, one log line at most.
+- Sowel with host networking on Linux (the compose changes of the deployment guide).
