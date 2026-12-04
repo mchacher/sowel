@@ -142,6 +142,9 @@ function guestPage(opts: Options) {
     msg: () => text("msg"),
     verb: () => doc.querySelector(".orb .verb")?.textContent ?? "",
     journal: () => [...doc.querySelectorAll(".jrow")].map((r) => r.textContent ?? ""),
+    doc,
+    click: (id: string) =>
+      doc.getElementById(id)!.dispatchEvent(new w.MouseEvent("click", { bubbles: true })),
   };
 }
 
@@ -335,5 +338,27 @@ describe("guest page text (#1343)", () => {
   it("shows no middle dot and no em dash", () => {
     const shown = GUEST_JS.split("\n").filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
     expect(shown.filter((line) => /[·—]/.test(line))).toEqual([]);
+  });
+});
+
+describe("guest page — the share icon", () => {
+  it("the standard share icon (three linked circles) sits in the header, labelled, and opens the share sheet", async () => {
+    const page = guestPage({ opens: [], presses: () => [] });
+    await page.at(100);
+    const btn = page.doc.getElementById("shareBtn")!;
+    expect(btn.getAttribute("aria-label")).toBe("Partager cet accès");
+    expect(btn.querySelectorAll("circle")).toHaveLength(3);
+    page.click("shareBtn");
+    await page.at(200);
+    expect(page.doc.getElementById("sheet")!.classList.contains("open")).toBe(true);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    expect(page.doc.getElementById("gear")!.getAttribute("aria-expanded")).toBe("false");
+    expect(page.calls.some((c) => c.path === "share")).toBe(true);
+  });
+
+  it("the « Partager » button of the sheet wears the same glyph", async () => {
+    const page = guestPage({ opens: [], presses: () => [] });
+    await page.at(100);
+    expect(page.doc.getElementById("send")!.querySelectorAll("circle")).toHaveLength(3);
   });
 });

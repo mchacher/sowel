@@ -130,7 +130,8 @@ through, the page says "No answer from the gate: look at it before trying again,
 moved." An opening counts against the ceilings when it is sent, whatever the gate does.
 
 The page is in French on a phone set to French, and in English on any other phone. It fits on one
-screen. The gear at the top right opens **Settings**: the phone's last
+screen. The share icon (three linked circles) at the top left and the gear at the top right open
+**Settings**: the phone's last
 commands, and a **QR code** the visitor can have a companion scan to set up a second phone on the
 same access. When the companion is not there, **Share** sends the same link through the phone's
 share sheet (Messages, WhatsApp, email…), and **Copy the link** copies it. No code is shown there.
