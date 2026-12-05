@@ -917,3 +917,25 @@ skipped a `null` on purpose (`applyValues`), so Sowel kept the lamp on while the
   it and `annex.updated` carries it; back to normal after a reconnection; `mode` absent → normal,
   one event for the change and none for a connection with the same mode. UI tests: the two lines
   while connected in safe mode, nothing for a normal box or one not connected.
+
+## End-to-end check of the fixes (2026-12-05)
+
+Sowel from the worktree at 50add4fa (`node dist/index.js`, port 3021, the scratch data of the
+pass above) against Solite's host program built from `fix/sowel-link-review` at 5b075af, same
+scenario and scripts. No InfluxDB ran on the Mac.
+
+| #   | Check                                                            | Result                                                                                                  | Time         |
+| --- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
+| 0   | Health with Sowel's token                                        | `{"status":"ok","version":"0.12.0","mode":"normal"}`                                                    |              |
+| 1a  | Attach (fresh code), host killed 0.2 s after the answer, restart | the box still `attached: true`; Sowel Connected, no detail (was Detached before 5b075af)                | 9.9 s        |
+| 1b  | Detach on the box (204), host killed 0.2 s after, restart        | the box `attached: false`; Sowel still Detached 15 s after the restart                                  |              |
+| 2   | Host restarted with `--force-safe-mode safe`, link in place      | health `mode: "safe"`; Sowel Connected; `GET /annexes` and `/annexes/:id` say `boxMode: "safe"`         | 9.9 s        |
+| 2   | Host restarted normally                                          | health `mode: "normal"`; Sowel Connected, `boxMode: "normal"`; two « Annex box mode changed » log lines | 9.9 s        |
+| 3   | Lamp ON from Sowel                                               | 200; Sowel and the box `true`                                                                           | 0.11 s       |
+| 3   | Host killed and restarted (the box has lost the relay's state)   | the box's lamp `null`; Sowel's lamp `null` at the reconnection, its device data `state: null`           | at reconnect |
+| 3   | Lamp ON from Sowel after the restart                             | 200; Sowel and the box `true` again                                                                     | 0.11 s       |
+
+Nothing failed. Not checked here: the history point. The lamp's `state` is not historized
+(`light_state` is off by default and an annex's equipment keeps the defaults), and no InfluxDB
+ran; the history writer's skip of a `null` is covered by `annex-mirror.test.ts`. The attach in
+safe mode was not checked again (it worked in the pass above, scenario 7b).
