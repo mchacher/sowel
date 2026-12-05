@@ -783,3 +783,73 @@ order's). Checked by the reviewer: the mirror's normalization takes the same arg
 
 `npm run validate`, `check-specs-complete.sh`, `check-specs-index.sh folders`,
 `check-docs-parity.sh`, `check-docs-impact.sh`: green before the commit.
+
+## End-to-end pass, Sowel d5048d59 with Solite fix/sowel-link-review (2026-12-05)
+
+Sowel from the worktree (`node dist/index.js`, port 3021, scratch data and working directory)
+against Solite's host program built from `fix/sowel-link-review` at 43d930a (PR #183 of the solite
+repo), `--sim scenarios/garage.json --serve 8091 --speed 10` with the two script recipes, a fresh
+`--data` folder. Three devices paired on the box (permit-join), two rooms (Atelier, Cave) and three
+equipments (a lamp, a climate sensor, a motion sensor) made through its API. The checks were
+scripted (Python and `ws`); times are measured by polling every 0.05 to 0.5 s.
+
+| #   | Scenario                                                                    | Result                                                                                                                                                                               | Time                           |
+| --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| 1   | Wrong code on a detached box                                                | 400 `Invalid pairing code`; the right code still attaches (201)                                                                                                                      | 0.0 s                          |
+| 1   | Attach with a fresh code                                                    | Connected                                                                                                                                                                            | 0.2 s                          |
+| 1   | Host killed / restarted                                                     | Unreachable (`Connection lost (code 1006)`) / Connected with no action                                                                                                               | 0.0 s / 9.9 s                  |
+| 1   | Detach from the box (`DELETE /system/sowel`)                                | Detached, still Detached 15 s later, no attempt in the log                                                                                                                           | 0.1 s                          |
+| 1   | Attach again with a new code                                                | 200, the same annex id, Connected                                                                                                                                                    | 0.2 s                          |
+| 1   | Removed from Sowel                                                          | 204; the box says `attached: false`                                                                                                                                                  | 0.01 s                         |
+| 2   | Attach under « Dehors »                                                     | Garage > Atelier, Cave; 3 equipments, 3 devices                                                                                                                                      | 0.1 s                          |
+| 2   | Lamp switched on the box                                                    | Sowel's state follows                                                                                                                                                                | 0.12 s                         |
+| 2   | Room renamed / equipment created / equipment deleted on the box             | followed                                                                                                                                                                             | 2.2 s each                     |
+| 2   | FR9: equipment rename, zone delete in Sowel                                 | 409 `Managed by the annex "Garage": change it on the box`                                                                                                                            |                                |
+| 2   | Host killed                                                                 | devices offline                                                                                                                                                                      | 60.1 s                         |
+| 2   | Host restarted                                                              | Connected, devices online, climate and motion values equal to the box's (lamp: see below)                                                                                            | 9.7 s                          |
+| 3   | Order OFF, ON, OFF on the annex's lamp                                      | 200; the box's lamp changed; Sowel's state followed                                                                                                                                  | 0.14 to 0.17 s; 0.03 to 0.19 s |
+| 3   | Order with the host killed                                                  | 503 `Annex unreachable`; 5 s after the return the box's lamp untouched                                                                                                               | 0.003 s                        |
+| 4   | Recipe instance created on the box                                          | in `GET /annexes/:id/automations`                                                                                                                                                    | 2.1 s                          |
+| 4   | Instance disabled / box mode « Nuit » activated                             | disabled / active                                                                                                                                                                    | 2.2 s / 2.2 s                  |
+| 5   | Device renamed on the box (`PUT /devices/:id`)                              | Sowel's device renamed, no status change (no reconnection)                                                                                                                           | 2.2 s                          |
+| 6   | Four page clients on the box, Sowel connected                               | all four seated; a fifth: HTTP 503 `Busy`                                                                                                                                            |                                |
+| 6   | Host restarted, four page clients seated before Sowel's retry               | Sowel Connected on its own seat; a fifth page: 503 `Busy`; Sowel still Connected                                                                                                     | 8.4 s after the pages          |
+| 7   | Forced safe mode (`--force-safe-mode safe`), link in place                  | Connected                                                                                                                                                                            | 9.9 s                          |
+| 7a  | Annex removed in safe mode                                                  | 204; the box answered the detach (« Annex token given back to the box »), `attached: false`, still after a restart in safe mode                                                      | 0.01 s                         |
+| 7b  | Attach again in safe mode with a new code                                   | 201, Connected, mirrored                                                                                                                                                             | 0.1 s                          |
+| 7d  | Order in safe mode                                                          | 502 `Safe mode: the engine is stopped` (the box's text, as `annex-orders.test.ts` pins it); the link stays Connected                                                                 | 0.004 s                        |
+| 7c  | Detach from the box in safe mode                                            | Sowel Detached                                                                                                                                                                       | 0.1 s                          |
+| 8   | Rooms renamed, `kill -STOP` 2.05 s later (reconcile in flight), 25 s frozen | Unreachable at 10.1 s (`No answer`, « Annex not read: nothing changed, tried again later »); after `kill -CONT` Connected, reconciled (the renames in), and no second loss over 45 s | 0.1 s after the thaw           |
+| 9   | Remove while frozen with reads pending                                      | 204; the annex and its mirror gone; after the thaw the box says `attached: false` (it took the queued DELETE)                                                                        | 5.01 s                         |
+| 10  | Welcome to a client with Sowel's token                                      | `"version":"0.12.0"`, the host program's version (was `0.1.0`); the annex's `version` 0.12.0                                                                                         |                                |
+| 10  | That second Sowel socket                                                    | replaced Sowel's own: Sowel Unreachable (`code 1001`), then Connected on its retry                                                                                                   | 7.4 s                          |
+
+### What failed
+
+Nothing on either side's code. Two first runs failed because of the test itself, and four points
+are worth a look:
+
+- **The attach is in the box's RAM for 2 s.** The first run of scenario 1 killed the host 0.2 s
+  after the attach: the box restarted without `sowel.json`, refused Sowel's token (401) and Sowel
+  showed Detached. That is the box's definition delay (D40, 2 s, « a stop writes at once »); the
+  host program's SIGTERM does not flush. A real box switched off within 2 s of an attach would do
+  the same. The scripts wait 3 s after an attach or a detach before a kill.
+- **The relay's state is not kept across a kill.** After each host restart the box's lamp reads
+  `null` (no `device-values.json` was written in the run), while Sowel keeps the last value it had
+  (ON): the mirror skips a `null` value on purpose (`applyValues`). Sowel and the box disagree
+  until the relay reports. For the real box: does the relay report its state on boot, and should
+  Sowel take the box's `null` as « unknown »?
+- **Safe mode is invisible from Sowel.** The box's health answers `{"status":"ok"}` in safe mode,
+  and Sowel stays Connected; only an order says it (502 with the box's text). Sowel's pairing text
+  for the box's 503 in safe mode (« restart it, then attach it ») no longer applies to this firmware,
+  which pairs in safe mode; it stays for older ones.
+- **Scenario 6 needs a fresh box session after each host restart** (the box's sessions are in RAM):
+  pages with the old token took their seat, then closed 4001.
+
+### Left for the session with a real box
+
+- The 2 s attach window and the relay state on boot (the two points above), on the real flash.
+- The four page clients with the box's own pages in a browser, not `ws` clients.
+- Safe mode entered by the box itself (a crash loop), not forced, with the link in place.
+- A freeze the real way (Wi-Fi cut, not `kill -STOP`): the 43 s ping silence of slice A against
+  the 10 s read timeout seen here.
