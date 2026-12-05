@@ -64,7 +64,7 @@ En cas de problème, le formulaire le dit :
 | Trop de tentatives, réessayez dans 1 minute                   | Patientez une minute.                                               |
 | Le boîtier refuse cette adresse                               | Utilisez son adresse IP plutôt qu'un nom.                           |
 | Le boîtier a refusé le nom de la maison ou l'adresse de Sowel | Raccourcissez le nom de la maison (Réglages), puis réessayez.       |
-| Le boîtier est en mode sans échec                             | Redémarrez le boîtier, puis rattachez-le.                           |
+| Le boîtier est en mode sans échec et refuse le rattachement   | Mettez le boîtier à jour, ou redémarrez-le, puis rattachez-le.      |
 | Pas de réponse de l'adresse                                   | Vérifiez l'adresse, que le boîtier est allumé et sur votre réseau.  |
 | Aucun boîtier Solite ne répond à l'adresse                    | Autre chose répond à cette adresse : vérifiez-la.                   |
 
@@ -82,6 +82,13 @@ Un mauvais code ne vous déconnecte jamais de Sowel.
 Un boîtier éteint passe **Injoignable** en moins d'une minute ; rallumé, il redevient **Connectée**
 de lui-même. Le boîtier accepte quatre connexions en direct à la fois, partagées avec ses propres
 pages ouvertes : avec quatre pages du boîtier ouvertes, Sowel attend qu'une se ferme.
+
+**Connectée, le boîtier est en mode sans échec** : le lien est établi, mais le boîtier a arrêté
+ses automatismes, après des échecs répétés. La carte ajoute « Ses automatismes sont arrêtés.
+Ouvrez le boîtier pour en voir la raison. » Le boîtier refuse alors les ordres, avec sa propre
+raison. Un boîtier n'entre en mode sans échec et n'en sort qu'en redémarrant : Sowel le relit donc
+à chaque ouverture du lien. Un boîtier dont le logiciel est plus ancien ne dit rien de son mode
+sans échec : Sowel l'affiche **Connectée**, et seul un ordre le révèle.
 
 Une annexe **Détachée** propose **Rattacher à nouveau** : demandez un nouveau code au boîtier et
 saisissez-le. L'annexe reste la même, avec son nom et sa zone parente.
@@ -123,6 +130,11 @@ d'énergie, et la carte de l'annexe le signale.
 passent hors ligne, et ses équipements avec eux. Quand le boîtier répond de nouveau, Sowel le
 relit : les valeurs actuelles reviennent, et le direct reprend. Ce qui s'est passé pendant la coupure
 manque à l'historique de Sowel.
+
+Un boîtier qui vient de redémarrer peut ne pas encore connaître une valeur, l'état d'un relais par
+exemple, tant que l'appareil ne l'a pas signalée. Sowel abandonne alors la dernière valeur, peut-être
+fausse : la valeur s'affiche vide, et la carte d'une lampe la montre éteinte. L'historique n'en
+garde aucun point. La valeur revient au signalement suivant de l'appareil.
 
 La page Intégrations montre une ligne **Solite** tant qu'une annexe est rattachée : elle compte
 les appareils des annexes et mène à cette page. Elle n'a pas de réglages.

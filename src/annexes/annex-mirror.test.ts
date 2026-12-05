@@ -32,6 +32,8 @@ import { AnnexManager, type AnnexClientFactory } from "./annex-manager.js";
 import { AnnexMirror, type MirrorTimings } from "./annex-mirror.js";
 import { FakeBox, RECORDED_IDS, recordedAnnex, type BoxSnapshot } from "./test/fake-box.js";
 import { createSoliteIntegration, SOLITE_ORDER_REFUSED } from "./solite-integration.js";
+import { HistoryWriter } from "../history/history-writer.js";
+import type { InfluxClient } from "../core/influx-client.js";
 
 // Spec 230, slice B — the annex mirrored (FR5 to FR10), against a fake box
 // that answers JSON recorded from Solite's host program.
@@ -534,6 +536,100 @@ describe("link loss", () => {
           "power",
         ) === 42,
     );
+  });
+
+  it("a value the box lost in a restart (null) reads unknown, once and with no history point; it comes back", async () => {
+    const annexId = await attach();
+    const src = `${annexId}/${RECORDED_IDS.lampDevice}`;
+    const lampId = byRemote("equipments", RECORDED_IDS.lamp)!;
+    const lampState = () =>
+      equipments.getByIdWithDetails(lampId)!.dataBindings.find((b) => b.alias === "state")?.value;
+    const points: unknown[] = [];
+    const influx = { isConnected: () => true, writePoint: (p: unknown) => points.push(p) };
+    const history = new HistoryWriter(
+      db,
+      bus,
+      new SettingsManager(db),
+      equipments,
+      influx as unknown as InfluxClient,
+      silentLogger,
+    );
+    history.init();
+    try {
+      const dataEvent = (deviceId: string, key: string, value: unknown) => ({
+        type: "device.data.updated",
+        deviceId,
+        key,
+        value,
+      });
+      const lampEvent = (value: unknown) => dataEvent(RECORDED_IDS.lampDevice, "state", value);
+      const temperature = (value: unknown) =>
+        dataEvent(RECORDED_IDS.climateDevice, "temperature", value);
+      box.pushEvents([lampEvent(true), temperature(14)]);
+      await waitFor(() => lampState() === true);
+      await waitFor(() => points.length > 0); // the temperature is historized
+      const historized = points.length;
+
+      // The box restarts and has lost the relay's state and the temperature:
+      // `null` in `/devices`.
+      await box.stop();
+      await waitFor(() => manager.getById(annexId)?.status === "unreachable");
+      const boxData = (id: string, key: string) =>
+        (box.snapshot.devices.find((d) => d.id === id)!.data as Record<string, unknown>[]).find(
+          (d) => d.key === key,
+        )!;
+      boxData(RECORDED_IDS.lampDevice, "state").value = null;
+      boxData(RECORDED_IDS.climateDevice, "temperature").value = null;
+      events.length = 0;
+      await box.start();
+      await waitFor(() => manager.getById(annexId)?.status === "connected");
+      await waitFor(() => lampState() === null);
+      await settle();
+      await mirror.reconcileNow(annexId);
+      expect(devices.getDeviceDataValue(SOLITE_INTEGRATION_ID, src, "state")).toBeNull();
+      const cleared = events.filter(
+        (e) => e.type === "device.data.updated" && e.key === "state" && e.value === null,
+      );
+      expect(cleared).toHaveLength(1);
+      expect(
+        devices.getDeviceDataValue(
+          SOLITE_INTEGRATION_ID,
+          `${annexId}/${RECORDED_IDS.climateDevice}`,
+          "temperature",
+        ),
+      ).toBeNull();
+      expect(points).toHaveLength(historized);
+
+      // The relay and the sensor report again: back to normal.
+      box.pushEvents([lampEvent(false), temperature(15)]);
+      await waitFor(() => lampState() === false);
+      await waitFor(
+        () =>
+          devices.getDeviceDataValue(
+            SOLITE_INTEGRATION_ID,
+            `${annexId}/${RECORDED_IDS.climateDevice}`,
+            "temperature",
+          ) === 15,
+      );
+
+      // The live path: a `null` event clears it the same way.
+      box.pushEvents([lampEvent(null)]);
+      await waitFor(() => lampState() === null);
+      expect(devices.getDeviceDataValue(SOLITE_INTEGRATION_ID, src, "state")).toBeNull();
+
+      // A data event with no `value` at all is dropped, not taken as a value.
+      box.pushEvents([lampEvent(true)]);
+      await waitFor(() => lampState() === true);
+      const mark = events.length;
+      box.pushEvents([
+        { type: "device.data.updated", deviceId: RECORDED_IDS.lampDevice, key: "state" },
+      ]);
+      await sleep(200);
+      expect(lampState()).toBe(true);
+      expect(events.slice(mark).filter((e) => e.type === "device.data.updated")).toHaveLength(0);
+    } finally {
+      history.destroy();
+    }
   });
 
   it("marks the devices offline at once when the box detaches, and keeps the mirror", async () => {

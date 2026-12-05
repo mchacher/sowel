@@ -8,7 +8,8 @@
 // - `POST /api/v1/system/sowel/pair` 201 `{ token, name, version }`; 401
 //   `Invalid pairing code`; 403 `Setup required`; 409 `Already attached to
 //   Sowel`; 429 `Rate limit exceeded, retry in 1 minute`; 403 `Forbidden host`.
-// - `GET /api/v1/health`: 200 always; `version` only with a token it knows.
+// - `GET /api/v1/health`: 200 always; `version` (and `mode`, when `healthMode`
+//   is set) only with a token it knows.
 // - Any other route with a token it does not know: 401 `Invalid or expired token`.
 // - `DELETE /api/v1/system/sowel`: 204, and every open socket closed 4001.
 // - `/ws`: the upgrade is accepted for any token, then a socket with an
@@ -214,6 +215,11 @@ export class FakeBox {
   pairBehaviour: PairBehaviour = "ok";
   /** Answer the health without `version` even for a known token. */
   healthWithoutVersion = false;
+  /**
+   * The `mode` of the health for a known token (Solite PR #183: `normal` or
+   * `safe`); null sends none, as an older box.
+   */
+  healthMode: "normal" | "safe" | null = null;
   /** Answer the next N requests (other than the pairing) 503 `Busy`. */
   busyAnswers = 0;
   /** Delay every answer (other than the pairing) by this long. */
@@ -457,7 +463,10 @@ export class FakeBox {
         return send(
           200,
           this.known(req) && !this.healthWithoutVersion
-            ? RECORDED.healthWithToken(this.version)
+            ? {
+                ...RECORDED.healthWithToken(this.version),
+                ...(this.healthMode && { mode: this.healthMode }),
+              }
             : RECORDED.healthWithoutToken,
         );
       }

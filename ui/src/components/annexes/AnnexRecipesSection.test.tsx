@@ -18,6 +18,7 @@ const annex: Annex = {
   zoneId: "grafted",
   status: "connected",
   statusDetail: null,
+  boxMode: "normal",
   attachedAt: "2026-12-03T00:00:00Z",
 };
 

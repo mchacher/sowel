@@ -5,7 +5,7 @@ the maintainer authorised autonomous work, with a joint test the next day. Each 
 section here: what was decided without the maintainer, what differs from the spec, and what is
 left for the session with a real box. Nothing here is merged until the maintainer reads it.
 
-## Morning summary (for Marc, 2026-12-03, updated 2026-12-05)
+## Morning summary (for Marc, 2026-12-03, updated 2026-12-05, after the end-to-end fixes)
 
 All five slices are built on `feat/230-solite-annexes` and pushed. Nothing is merged, no pull
 request is open, nothing is released. `npm run validate` and the docs checks are green. Every
@@ -42,6 +42,10 @@ end): the Sowel side only; the box side is the other agent's, in mini-sowel.
     needs the box's `device.updated`).
 12. Remove an annex while the box is off, then while it is detached on its side: the card goes
     within 5 s in both cases, and the box's log shows no 401 for the second (review fixes 7, 8).
+13. The box in safe mode (a crash loop, or forced): the card says « Connected, the box is in safe
+    mode » with its help line; after a normal reboot, « Connected » again. Needs Solite PR #183.
+14. A lamp on, then the box switched off and on: if the relay does not report on boot, the lamp
+    shows off in Sowel (its value cleared), not on, until it reports.
 
 ### Decisions to confirm (most important first)
 
@@ -76,6 +80,10 @@ end): the Sowel side only; the box side is the other agent's, in mini-sowel.
 13. Review fix 5: a health without `version` waits 2 s for the box's 4001 before it is
     « The box did not confirm the link ».
 14. Review fix 9: the pairing's new refusals and their texts (FR2's table).
+15. End-to-end fix 1: a `null` value from the box clears Sowel's (unknown), on the reconcile and
+    on the live path, for the annexes' devices only.
+16. End-to-end fix 2: `boxMode` keeps the last read while the link is down (the card shows it only
+    while connected).
 
 ### Known gaps
 
@@ -94,6 +102,14 @@ end): the Sowel side only; the box side is the other agent's, in mini-sowel.
 - The retry of a purged keep-alive connection (review fix 6) covers a GET and the detach, not an
   order: an order sent on a connection the box purged at that instant fails « Annex unreachable »
   and drops the link; the tap is done again.
+- A light whose state is unknown shows off on its card: Sowel's light card has no « unknown »
+  look (end-to-end fix 1); the same holds for any integration's null.
+- A device the box reports `offline` with a `null` value after its restart goes online then
+  offline again in Sowel at the reconcile (two `device.status_changed`): `updateDeviceData` marks
+  a device that sends data online, before the box's status is applied. A changed value did the
+  same before; a `null` makes it reachable at each restart (reviewer, end-to-end fixes).
+- A box older than Solite PR #183 says nothing of its safe mode: Sowel shows it Connected, and
+  only an order says it (end-to-end fix 2).
 - An order whose connection the box cut (a reset) is « No answer from the annex: the order may still be carried out » and keeps the link, even when the box never read it: the next tap says if it did. A box switched off gives a refused or unroutable connection, which is « Annex unreachable ».
 
 ## Slice A: attach a box (2026-12-03 night)
@@ -853,3 +869,51 @@ are worth a look:
 - Safe mode entered by the box itself (a crash loop), not forced, with the link in place.
 - A freeze the real way (Wi-Fi cut, not `kill -STOP`): the 43 s ping silence of slice A against
   the 10 s read timeout seen here.
+
+## Fixes after the end-to-end pass (2026-12-05)
+
+Two points of the pass above, fixed on the Sowel side; the box side (`mode` in the health) is
+Solite's PR #183.
+
+### 1. A `null` value from the box reads unknown
+
+After a restart the box has lost a relay's state and sends its value as `null`. The reconcile
+skipped a `null` on purpose (`applyValues`), so Sowel kept the lamp on while the box did not know.
+
+- **How Sowel stores and shows « no value ».** A key never reported is a `device_data` row whose
+  `value` is SQL `NULL`. A `null` sent through `DeviceManager.updateDeviceData` (any integration,
+  unchanged) is stored as the JSON text `null`, with one `device.data.updated` and one
+  `equipment.data.changed` carrying `value: null`. Both read back as `null` everywhere
+  (`getDeviceDataValue`, the equipment's bindings, the API). The history writer skips a `null`
+  (`handleEquipmentDataChanged`), so no point is written. The interface shows no value: a sensor
+  shows nothing, a light shows off (`relayStateOn` is true only for `true` or `ON`).
+- **The change**, in `annex-mirror.ts` only, so other integrations are untouched: the reconcile
+  sends a `null` for a key whose stored value is not already `null` (SQL or JSON), once; a value
+  absent from the box's data (`undefined`) is still skipped. The live path already passed a
+  `null` through; it now drops a data event with no `value` at all instead of handing
+  `undefined` to the device manager.
+- Test (`annex-mirror.test.ts`, « link loss »): the lamp on and a temperature read, the box
+  restarted with both `null` → both unknown in Sowel, the lamp's equipment state `null`, exactly
+  one `device.data.updated` with `null` for the lamp, no new history point (a real
+  `HistoryWriter` over a stub Influx); a second reconcile changes nothing; the values back → normal;
+  a live `null` clears the lamp too.
+
+### 2. The box's safe mode on its card
+
+- `GET /api/v1/health` with the token now carries `mode` (`normal` or `safe`; none from an older
+  box, read as `normal`). The client reads it with the version at each connection
+  (`AnnexClient.health()` returns `{ version, mode }`; `onStatus` gets the mode). No polling: a
+  box enters and leaves safe mode only through a reboot.
+- `Annex.boxMode: "normal" | "safe"`, in memory in the manager (not in the table), in
+  `GET /annexes` and in `annex.updated`, emitted when a connection reads a different mode. Not in
+  `annex.status.changed`, which keeps its shape. The last read stands while the link is down.
+- The card: « Connected, the box is in safe mode » (FR « Connectée, le boîtier est en mode sans
+  échec »), in the attention colour, with « Its automations are stopped. Open the box to see why. »
+  An order refused in safe mode keeps the box's text, as before.
+- The pairing's 503 safe-mode text is now « The box is in safe mode and refuses the pairing:
+  update it, or restart it, then attach it » (EN and FR, the interface, FR2's table, the user
+  page, the API reference): only an older box refuses the pairing in safe mode.
+- Fake box: `healthMode` (`"normal"`, `"safe"`, or `null` for none). Tests: safe → the annex says
+  it and `annex.updated` carries it; back to normal after a reconnection; `mode` absent → normal,
+  one event for the change and none for a connection with the same mode. UI tests: the two lines
+  while connected in safe mode, nothing for a normal box or one not connected.

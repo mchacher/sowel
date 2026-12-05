@@ -1616,6 +1616,8 @@ export interface SavedChart {
 
 // Spec 230 — annexes: Solite boxes attached to this Sowel
 export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
+/** Spec 230 — `safe` when the box's engine is stopped (safe mode), from its health at the last connection. */
+export type AnnexBoxMode = "normal" | "safe";
 
 export interface Annex {
   id: string;
@@ -1627,6 +1629,7 @@ export interface Annex {
   zoneId: string | null;
   status: AnnexStatus;
   statusDetail: string | null;
+  boxMode: AnnexBoxMode;
   attachedAt: string;
   /** Spec 230 — the box's main or production meters, shown in Sowel as plain energy meters. */
   retypedMeters?: string[];

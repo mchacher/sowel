@@ -566,7 +566,8 @@ export class AnnexMirror {
       return;
     }
     const key = str(event.key);
-    if (!key) return;
+    // A `null` value goes through: the box does not know it, Sowel's reads unknown.
+    if (!key || event.value === undefined) return;
     if (!this.dataKnown(src, key)) {
       this.unknown(annexId, state, event, `${boxDeviceId}/${key}`, replay);
       return;
@@ -922,7 +923,8 @@ export class AnnexMirror {
    * `updateDeviceData` stores it (spec 150: a number sent as a string, an
    * enum word), so that a value the box words otherwise than Sowel is not
    * pushed again at every reconcile (a spurious change, history point and
-   * recipe trigger).
+   * recipe trigger). A `null` from the box (it does not know the value)
+   * clears Sowel's: the value reads unknown, as a key never reported.
    */
   private applyValues(annexId: string, state: MirrorState, devices: BoxDevice[]): void {
     const dataStmt = this.deps.db.prepare(
@@ -941,9 +943,17 @@ export class AnnexMirror {
         );
         const payload: Record<string, unknown> = {};
         for (const data of d.data) {
-          if (data.value === null || data.value === undefined) continue;
+          if (data.value === undefined) continue;
           const row = stored.get(data.key);
           if (!row) continue;
+          if (data.value === null) {
+            // The box does not know this value (a relay's state after it
+            // restarted): Sowel's is cleared to unknown rather than kept,
+            // once (a stored JSON null is already unknown). No history
+            // point: the history writer skips a null.
+            if (row.value !== null && row.value !== "null") payload[data.key] = null;
+            continue;
+          }
           const normalized = normalizeValue(
             data.value,
             row.type as DataType,

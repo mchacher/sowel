@@ -35,7 +35,7 @@
 
 import WebSocket from "ws";
 import type { Logger } from "../core/logger.js";
-import type { AnnexStatus } from "../shared/types.js";
+import type { AnnexBoxMode, AnnexStatus } from "../shared/types.js";
 
 /** Time between two connection attempts. */
 export const RECONNECT_DELAY_MS = 10_000;
@@ -172,8 +172,13 @@ export interface AnnexClientOptions {
   logger: Logger;
   /** Topics subscribed to after the box's `connected` message. Slice A: `system`. */
   topics: string[];
-  /** Called on every change of status, and when the box's version is read. */
-  onStatus: (status: AnnexStatus, detail: string | null, version: string | null) => void;
+  /** Called on every change of status, and when the box's version and mode are read. */
+  onStatus: (
+    status: AnnexStatus,
+    detail: string | null,
+    version: string | null,
+    mode: AnnexBoxMode,
+  ) => void;
   /** Called with each array of events the box sends (slice B reads them). */
   onEvents?: (events: Record<string, unknown>[]) => void;
   /** Shorter delays for the tests; production uses the constants above. */
@@ -340,6 +345,8 @@ export class AnnexClient {
   private status: AnnexStatus = "connecting";
   private detail: string | null = null;
   private version: string | null = null;
+  /** From the health of the last connection: a box enters safe mode only through a reboot. */
+  private mode: AnnexBoxMode = "normal";
   /** The tail of the request queue: each request starts when the previous one settled. */
   private queue: Promise<unknown> = Promise.resolve();
   private readonly timings: AnnexTimings;
@@ -364,8 +371,18 @@ export class AnnexClient {
     this.logger = options.logger.child({ module: "annex-client", annexId: options.annexId });
   }
 
-  getStatus(): { status: AnnexStatus; statusDetail: string | null; version: string | null } {
-    return { status: this.status, statusDetail: this.detail, version: this.version };
+  getStatus(): {
+    status: AnnexStatus;
+    statusDetail: string | null;
+    version: string | null;
+    mode: AnnexBoxMode;
+  } {
+    return {
+      status: this.status,
+      statusDetail: this.detail,
+      version: this.version,
+      mode: this.mode,
+    };
   }
 
   /** Opens the link; then keeps it, trying again every 10 s while it is lost. */
@@ -493,11 +510,19 @@ export class AnnexClient {
     });
   }
 
-  /** The box's version when it knows the token, null when it does not (the health never answers 401). */
-  async health(): Promise<string | null> {
+  /**
+   * The box's version when it knows the token, null when it does not (the
+   * health never answers 401), and its mode: `safe` only when it says so (an
+   * older box sends no `mode`).
+   */
+  async health(): Promise<{ version: string | null; mode: AnnexBoxMode }> {
     const res = await this.request("GET", "/api/v1/health");
-    const version = (res.body as { version?: unknown } | undefined)?.version;
-    return res.status === 200 && typeof version === "string" ? version : null;
+    const body = res.body as { version?: unknown; mode?: unknown } | undefined;
+    const ok = res.status === 200;
+    return {
+      version: ok && typeof body?.version === "string" ? body.version : null,
+      mode: ok && body?.mode === "safe" ? "safe" : "normal",
+    };
   }
 
   // ── The live socket ────────────────────────────────────────
@@ -604,8 +629,9 @@ export class AnnexClient {
   private async confirm(socket: WebSocket): Promise<void> {
     const generation = this.generation;
     let version: string | null;
+    let mode: AnnexBoxMode;
     try {
-      version = await this.health();
+      ({ version, mode } = await this.health());
     } catch {
       return; // lost() already ran, or the link changed meanwhile
     }
@@ -622,6 +648,7 @@ export class AnnexClient {
       return;
     }
     this.version = version;
+    this.mode = mode;
     this.setStatus("connected", null);
   }
 
@@ -675,10 +702,10 @@ export class AnnexClient {
     const changed = status !== this.status || detail !== this.detail;
     this.status = status;
     this.detail = detail;
-    // A connection always reports, as the version read with it may be new.
+    // A connection always reports, as the version and mode read with it may be new.
     if (!changed && status !== "connected") return;
     try {
-      this.options.onStatus(status, detail, this.version);
+      this.options.onStatus(status, detail, this.version, this.mode);
     } catch (err) {
       this.logger.error({ err }, "Annex status handler failed");
     }

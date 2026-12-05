@@ -2355,6 +2355,13 @@ export interface SavedChart {
 /** Where the link with an annex stands. Kept in memory, not in the table. */
 export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
 
+/**
+ * How the box runs, from its health at the last connection: `safe` when its
+ * engine is stopped (safe mode, entered only through a reboot). A box that
+ * sends no `mode` runs normally. Kept in memory, not in the table.
+ */
+export type AnnexBoxMode = "normal" | "safe";
+
 /** One attached Solite box. Its token is never part of this shape. */
 export interface Annex {
   id: string;
@@ -2371,6 +2378,8 @@ export interface Annex {
   status: AnnexStatus;
   /** Why it is not connected, in plain words; null when connected. */
   statusDetail: string | null;
+  /** From the box's health at the last connection; `normal` until one was read. */
+  boxMode: AnnexBoxMode;
   attachedAt: string;
   /**
    * The names of the box's main or production meters, mirrored as plain

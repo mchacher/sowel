@@ -14,7 +14,8 @@ const REFUSALS: Record<string, string> = {
   "Too many attempts, retry in 1 minute": "annexes.error.tooMany",
   "The box refuses this address: use its IP address": "annexes.error.refusesAddress",
   "The box refused Sowel's name or address": "annexes.error.linkRefused",
-  "The box is in safe mode: restart it, then attach it": "annexes.error.safeMode",
+  "The box is in safe mode and refuses the pairing: update it, or restart it, then attach it":
+    "annexes.error.safeMode",
   "Annex not found": "annexes.error.notFound",
   "The name must have 1 to 64 characters": "annexes.error.name",
   "Parent zone not found": "annexes.error.parentZoneNotFound",

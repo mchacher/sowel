@@ -20,12 +20,13 @@ const annex: Annex = {
   zoneId: "grafted",
   status: "connected",
   statusDetail: null,
+  boxMode: "normal",
   attachedAt: "2026-12-03T00:00:00Z",
 };
 
-function withModes(modes: { id: string; name: string; active: boolean }[]) {
+function withModes(modes: { id: string; name: string; active: boolean }[], shown: Annex = annex) {
   useAnnexes.setState({
-    annexes: [annex],
+    annexes: [shown],
     loaded: true,
     refresh: async () => undefined,
     fetchAutomations: async () => undefined,
@@ -76,6 +77,25 @@ describe("the annex card", () => {
     expect(screen.getByText("Active on the box: Nuit")).toBeTruthy();
     act(() => withModes([{ id: "j", name: "Jour", active: true }]));
     expect(screen.getByText("Active on the box: Jour")).toBeTruthy();
+  });
+
+  it("says the box is in safe mode while connected, and what it means", () => {
+    withModes([], { ...annex, boxMode: "safe" });
+    render(<AnnexesPage />);
+    expect(screen.getByText("Connected, the box is in safe mode")).toBeTruthy();
+    expect(screen.getByText("Its automations are stopped. Open the box to see why.")).toBeTruthy();
+  });
+
+  it("says nothing of safe mode for a box running normally, or not connected", () => {
+    withModes([]);
+    const { unmount } = render(<AnnexesPage />);
+    expect(screen.getByText("Connected")).toBeTruthy();
+    expect(screen.queryByText(/safe mode/)).toBeNull();
+    unmount();
+    withModes([], { ...annex, boxMode: "safe", status: "unreachable" });
+    render(<AnnexesPage />);
+    expect(screen.getByText("Unreachable")).toBeTruthy();
+    expect(screen.queryByText(/safe mode/)).toBeNull();
   });
 
   it("speaks French", async () => {

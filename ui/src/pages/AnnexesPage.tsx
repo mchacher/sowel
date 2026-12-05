@@ -136,7 +136,9 @@ function AnnexCard({
     () => flattenZonesWithPath(tree).find((z) => z.id === annex.parentZoneId),
     [tree, annex.parentZoneId],
   );
-  const style = STATUS_STYLE[annex.status];
+  // Spec 230 — a box in safe mode keeps its link, its engine is stopped.
+  const safeMode = annex.status === "connected" && annex.boxMode === "safe";
+  const style = safeMode ? STATUS_STYLE.unreachable : STATUS_STYLE[annex.status];
   // Spec 230 (FR12) — the box's own modes, not Sowel's: shown here only.
   const automations = useAnnexes((s) => s.automations[annex.id]);
   const fetchAutomations = useAnnexes((s) => s.fetchAutomations);
@@ -161,8 +163,13 @@ function AnnexCard({
           </div>
           <span className={`inline-flex items-center gap-1.5 text-caption ${style.text} mt-0.5`}>
             <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
-            {t(`annexes.status.${annex.status}`)}
+            {safeMode ? t("annexes.status.connectedSafeMode") : t(`annexes.status.${annex.status}`)}
           </span>
+          {safeMode && (
+            <p className="text-caption text-text-secondary mt-0.5">
+              {t("annexes.detail.safeMode")}
+            </p>
+          )}
           {annex.statusDetail && (
             <p className="text-caption text-text-secondary mt-0.5">
               {annexDetailText(annex.statusDetail, t)}

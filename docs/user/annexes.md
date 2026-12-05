@@ -60,7 +60,7 @@ If something goes wrong, the form says what:
 | Too many attempts, retry in 1 minute               | Wait a minute.                                              |
 | The box refuses this address                       | Use its IP address instead of a name.                       |
 | The box refused the home's name or Sowel's address | Shorten the home's name (Settings), then try again.         |
-| The box is in safe mode                            | Restart the box, then attach it.                            |
+| The box is in safe mode and refuses the pairing    | Update the box, or restart it, then attach it.              |
 | No answer from the address                         | Check the address, that the box is on, and on your network. |
 | No Solite box answers at the address               | Something else answers there: check the address.            |
 
@@ -78,6 +78,12 @@ A wrong code never logs you out of Sowel.
 A box switched off shows **Unreachable** within a minute; switched on again, it turns
 **Connected** by itself. The box takes four live connections at once, shared with its own open
 pages: with four pages of the box open, Sowel waits for one to close.
+
+**Connected, the box is in safe mode**: the link is up, but the box has stopped its automations,
+after repeated failures. The card adds "Its automations are stopped. Open the box to see why."
+The box refuses orders meanwhile, with its own reason. A box enters and leaves safe mode only by
+restarting, so Sowel reads it each time the link opens. A box whose software is older than this
+says nothing of its safe mode: Sowel shows it **Connected**, and only an order says it.
 
 A **Detached** annex offers **Attach again**: ask the box for a new code and type it. The annex
 stays the same, with its name and its parent zone.
@@ -114,6 +120,11 @@ the box shows in Sowel as an ordinary energy meter, and the annex's card says so
 offline, and so do its equipments. When the box answers again, Sowel reads it once more: the
 current values come back, and the live values go on. What happened during the gap is missing from
 Sowel's history.
+
+A box that restarted may not know a value yet, a relay's state for instance, until the device
+reports. Sowel then drops the value it had rather than keep the last one, which may be wrong: the
+value shows empty, and a light's card shows it off. The history keeps no point for it. The value comes back with the
+device's next report.
 
 The Integrations page shows a **Solite** line while an annex is attached: it counts the annexes'
 devices and leads to this page. It has no settings.

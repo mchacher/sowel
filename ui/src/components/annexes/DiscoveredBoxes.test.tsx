@@ -27,6 +27,7 @@ const detached: Annex = {
   zoneId: "grafted",
   status: "detached",
   statusDetail: null,
+  boxMode: "normal",
   attachedAt: "2026-12-03T00:00:00Z",
 };
 

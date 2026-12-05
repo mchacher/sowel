@@ -83,6 +83,7 @@ interface Annex {
   zoneId: string | null; // the grafted zone; null until the first mirror (slice B)
   status: AnnexStatus;
   statusDetail: string | null; // why it is not connected, in plain words
+  boxMode: "normal" | "safe"; // from the box's health at the last connection; in memory (end-to-end fixes)
   attachedAt: string; // ISO 8601
 }
 ```
@@ -117,18 +118,18 @@ interface Annex {
 - The box's refusals, translated so that Sowel's interface never mistakes them for its own session
   ending (a 401 from Sowel's API logs the user out):
 
-| The box answers                                       | Sowel answers                                             |
-| ----------------------------------------------------- | --------------------------------------------------------- |
-| 401 `Invalid pairing code`                            | 400 `Invalid pairing code`                                |
-| 403 `Setup required`                                  | 409 `The box has no account yet`                          |
-| 409 `Already attached to Sowel`                       | 409 `The box is already attached to a Sowel`              |
-| 429                                                   | 429 `Too many attempts, retry in 1 minute`                |
-| 403 for the `Host` it was called with                 | 502 `The box refuses this address: use its IP address`    |
-| 400 `Invalid name or url` (review fix 9)              | 502 `The box refused Sowel's name or address`             |
-| 411, 413, 415 (review fix 9)                          | 502 `The box refused the pairing request (HTTP <n>)`      |
-| 503 `Safe mode: the engine is stopped` (review fix 9) | 503 `The box is in safe mode: restart it, then attach it` |
-| No answer in 5 s, connection refused                  | 502 `No answer from <address>`                            |
-| Anything else (not JSON, 404, another 400)            | 502 `No Solite box answers at <address>`                  |
+| The box answers                                                                                                      | Sowel answers                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 401 `Invalid pairing code`                                                                                           | 400 `Invalid pairing code`                                                                      |
+| 403 `Setup required`                                                                                                 | 409 `The box has no account yet`                                                                |
+| 409 `Already attached to Sowel`                                                                                      | 409 `The box is already attached to a Sowel`                                                    |
+| 429                                                                                                                  | 429 `Too many attempts, retry in 1 minute`                                                      |
+| 403 for the `Host` it was called with                                                                                | 502 `The box refuses this address: use its IP address`                                          |
+| 400 `Invalid name or url` (review fix 9)                                                                             | 502 `The box refused Sowel's name or address`                                                   |
+| 411, 413, 415 (review fix 9)                                                                                         | 502 `The box refused the pairing request (HTTP <n>)`                                            |
+| 503 `Safe mode: the engine is stopped` (review fix 9; an older box only, one with Solite PR #183 pairs in safe mode) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
+| No answer in 5 s, connection refused                                                                                 | 502 `No answer from <address>`                                                                  |
+| Anything else (not JSON, 404, another 400)                                                                           | 502 `No Solite box answers at <address>`                                                        |
 
 `PUT /api/v1/annexes/:id` (admin) `{ address?, name?, parentZoneId? }`: a new address is tried at
 once; a new name renames the grafted zone and a new parent moves it, once it exists (slice B).
@@ -148,7 +149,9 @@ One client per annex, Sowel to the box.
 - **Connected** means: the socket is open (the box closes it with 4001 for a token it does not
   know, so an open socket proves the token) and `GET /api/v1/health` with the token answered with
   a `version`. That route never answers 401: for a token the box does not know it answers 200
-  without `version`.
+  without `version`. With the token it also says the box's `mode`, `normal` or `safe` (Solite PR
+  #183; an older box sends none, read as `normal`): the annex's `boxMode`, shown on its card.
+  The box enters safe mode only through a reboot, so the health of each connection is enough.
 - **Alive**: the box sends a WebSocket ping every 30 s and drops a client silent for 60 s; the
   `ws` client answers the pings by itself. Sowel takes 45 s without any frame from the box (a
   ping or a message) as a lost link and closes the socket.
@@ -282,6 +285,9 @@ What an annex brings cannot be changed in Sowel.
   at once. Nothing is deleted.
 - On return, the reconcile brings the current values and statuses, then the stream goes on. The
   events of the gap are missing from Sowel's history; the current state is right.
+- A `null` value from the box (a relay's state it lost in a restart), in `/devices` or in a data
+  event, clears Sowel's value: it reads unknown, as a key never reported, with one event and no
+  history point (added after the end-to-end pass of 2026-12-05).
 - A `detached` annex keeps its mirror, offline, until it is attached again or removed.
 
 ### FR11 — Orders (slice C)

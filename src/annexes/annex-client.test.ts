@@ -102,7 +102,12 @@ describe("AnnexClient (spec 230, FR3)", () => {
     const c = await attachedClient();
     c.start();
     await waitFor(() => last() === "connected");
-    expect(c.getStatus()).toEqual({ status: "connected", statusDetail: null, version: "0.12.0" });
+    expect(c.getStatus()).toEqual({
+      status: "connected",
+      statusDetail: null,
+      version: "0.12.0",
+      mode: "normal",
+    });
     await waitFor(() => box.received.length > 0);
     expect(JSON.parse(box.received[0])).toEqual({ type: "subscribe", topics: ["system"] });
     expect(box.upgradeOrigins).toEqual([undefined]);

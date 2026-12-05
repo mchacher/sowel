@@ -17,6 +17,7 @@ import type { ZoneManager } from "../zones/zone-manager.js";
 import type {
   Annex,
   AnnexAutomations,
+  AnnexBoxMode,
   AnnexOrderDispatcher,
   AnnexOrderResult,
   AnnexStatus,
@@ -126,7 +127,12 @@ export interface AnnexManagerOptions {
 export type AnnexClientFactory = (
   row: { id: string; address: string; token: string },
   hooks: {
-    onStatus: (status: AnnexStatus, detail: string | null, version: string | null) => void;
+    onStatus: (
+      status: AnnexStatus,
+      detail: string | null,
+      version: string | null,
+      mode: AnnexBoxMode,
+    ) => void;
     onEvents: (events: Record<string, unknown>[]) => void;
   },
 ) => AnnexClient;
@@ -135,6 +141,8 @@ export class AnnexManager implements AnnexOrderDispatcher {
   private readonly logger: Logger;
   private readonly clients = new Map<string, AnnexClient>();
   private readonly statuses = new Map<string, { status: AnnexStatus; detail: string | null }>();
+  /** Each box's mode, from its health at the last connection (absent: `normal`). */
+  private readonly modes = new Map<string, AnnexBoxMode>();
   private readonly makeClient: AnnexClientFactory;
   private started = false;
   /**
@@ -424,6 +432,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
       throw err;
     }
     this.statuses.delete(id);
+    this.modes.delete(id);
     for (const event of mirrorEvents) this.eventBus.emit(event);
     this.eventBus.emit({ type: "annex.removed", annexId: id });
     this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
@@ -452,6 +461,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
       zoneId: row.zone_id,
       status: s.status,
       statusDetail: s.detail,
+      boxMode: this.modes.get(row.id) ?? "normal",
       attachedAt: row.attached_at,
       retypedMeters: this.mirror?.retypedMeters(row.id) ?? [],
     };
@@ -504,7 +514,8 @@ export class AnnexManager implements AnnexOrderDispatcher {
     const client = this.makeClient(
       { id, address: row.address, token: row.token },
       {
-        onStatus: (status, detail, version) => this.onClientStatus(id, status, detail, version),
+        onStatus: (status, detail, version, mode) =>
+          this.onClientStatus(id, status, detail, version, mode),
         onEvents: (events) => this.handleBoxEvents(id, events),
       },
     );
@@ -526,16 +537,29 @@ export class AnnexManager implements AnnexOrderDispatcher {
     status: AnnexStatus,
     detail: string | null,
     version: string | null,
+    mode: AnnexBoxMode,
   ): void {
     try {
       if (!this.clients.has(id)) return; // removed meanwhile
+      let changed = false;
       if (version) {
         const row = this.row(id);
         if (row && row.version !== version) {
           this.db.prepare("UPDATE annexes SET version = ? WHERE id = ?").run(version, id);
-          const annex = this.getById(id);
-          if (annex) this.eventBus.emit({ type: "annex.updated", annex });
+          changed = true;
         }
+      }
+      // The mode is read with each connection's health; until the next one,
+      // the last read stands (the card shows it only while connected).
+      if (status === "connected" && (this.modes.get(id) ?? "normal") !== mode) {
+        this.modes.set(id, mode);
+        changed = true;
+        const level = mode === "safe" ? "warn" : "info";
+        this.logger[level]({ annexId: id, mode }, "Annex box mode changed");
+      }
+      if (changed) {
+        const annex = this.getById(id);
+        if (annex) this.eventBus.emit({ type: "annex.updated", annex });
       }
       this.setStatus(id, status, detail);
     } catch (err) {

@@ -647,7 +647,10 @@ log line.
 | `DELETE` | `/api/v1/annexes/:id`             | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
 
 The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
-attachedAt, retypedMeters }`. `retypedMeters` names the box's main or production meters, mirrored as
+boxMode, attachedAt, retypedMeters }`. `boxMode` is `safe` when the box's health said, at the last
+connection, that its engine is stopped (safe mode), `normal` otherwise, also for a box that sends
+no `mode`; it is kept in memory, read again at each connection, and a change emits
+`annex.updated`. `retypedMeters` names the box's main or production meters, mirrored as
 plain `energy_meter` (Sowel keeps one of each for the house), from the last reading of the box. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
 box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
 annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
@@ -681,18 +684,18 @@ could not open (logged once at warn).
 The box's refusals of the pairing are translated, never into a 401 (which would end the caller's
 session):
 
-| The box answers                        | Sowel answers                                             |
-| -------------------------------------- | --------------------------------------------------------- |
-| 401 `Invalid pairing code`             | 400 `Invalid pairing code`                                |
-| 403 `Setup required`                   | 409 `The box has no account yet`                          |
-| 409 `Already attached to Sowel`        | 409 `The box is already attached to a Sowel`              |
-| 429                                    | 429 `Too many attempts, retry in 1 minute`                |
-| 403 for the `Host` it was called with  | 502 `The box refuses this address: use its IP address`    |
-| 400 `Invalid name or url`              | 502 `The box refused Sowel's name or address`             |
-| 411, 413, 415                          | 502 `The box refused the pairing request (HTTP <n>)`      |
-| 503 `Safe mode: the engine is stopped` | 503 `The box is in safe mode: restart it, then attach it` |
-| No answer in 5 s, connection refused   | 502 `No answer from <address>`                            |
-| Anything else                          | 502 `No Solite box answers at <address>`                  |
+| The box answers                                            | Sowel answers                                                                                   |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 401 `Invalid pairing code`                                 | 400 `Invalid pairing code`                                                                      |
+| 403 `Setup required`                                       | 409 `The box has no account yet`                                                                |
+| 409 `Already attached to Sowel`                            | 409 `The box is already attached to a Sowel`                                                    |
+| 429                                                        | 429 `Too many attempts, retry in 1 minute`                                                      |
+| 403 for the `Host` it was called with                      | 502 `The box refuses this address: use its IP address`                                          |
+| 400 `Invalid name or url`                                  | 502 `The box refused Sowel's name or address`                                                   |
+| 411, 413, 415                                              | 502 `The box refused the pairing request (HTTP <n>)`                                            |
+| 503 `Safe mode: the engine is stopped` (an older box only) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
+| No answer in 5 s, connection refused                       | 502 `No answer from <address>`                                                                  |
+| Anything else                                              | 502 `No Solite box answers at <address>`                                                        |
 
 A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
 `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`

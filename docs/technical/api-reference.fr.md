@@ -579,7 +579,10 @@ aucune réponse, aucun événement, aucune ligne de journal.
 | `DELETE` | `/api/v1/annexes/:id`             | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
 
 La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
-statusDetail, attachedAt, retypedMeters }`. `retypedMeters` nomme les compteurs principaux ou de
+statusDetail, boxMode, attachedAt, retypedMeters }`. `boxMode` vaut `safe` quand la santé du
+boîtier a dit, à la dernière connexion, que son moteur est arrêté (mode sans échec), `normal`
+sinon, y compris pour un boîtier qui n'envoie pas de `mode` ; il est gardé en mémoire, relu à
+chaque connexion, et un changement émet `annex.updated`. `retypedMeters` nomme les compteurs principaux ou de
 production du boîtier, repris comme simples `energy_meter` (Sowel en garde un de chaque pour la
 maison), d'après la dernière lecture du boîtier. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
 `boxName` est le nom réseau du boîtier (`solite-<6 hex>`), son identité : le même boîtier rattaché à
@@ -615,18 +618,18 @@ ligne warn).
 
 Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de l'appelant) :
 
-| Le boîtier répond                           | Sowel répond                                              |
-| ------------------------------------------- | --------------------------------------------------------- |
-| 401 `Invalid pairing code`                  | 400 `Invalid pairing code`                                |
-| 403 `Setup required`                        | 409 `The box has no account yet`                          |
-| 409 `Already attached to Sowel`             | 409 `The box is already attached to a Sowel`              |
-| 429                                         | 429 `Too many attempts, retry in 1 minute`                |
-| 403 pour le `Host` avec lequel on l'appelle | 502 `The box refuses this address: use its IP address`    |
-| 400 `Invalid name or url`                   | 502 `The box refused Sowel's name or address`             |
-| 411, 413, 415                               | 502 `The box refused the pairing request (HTTP <n>)`      |
-| 503 `Safe mode: the engine is stopped`      | 503 `The box is in safe mode: restart it, then attach it` |
-| Pas de réponse en 5 s, connexion refusée    | 502 `No answer from <address>`                            |
-| Autre chose                                 | 502 `No Solite box answers at <address>`                  |
+| Le boîtier répond                                                         | Sowel répond                                                                                    |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 401 `Invalid pairing code`                                                | 400 `Invalid pairing code`                                                                      |
+| 403 `Setup required`                                                      | 409 `The box has no account yet`                                                                |
+| 409 `Already attached to Sowel`                                           | 409 `The box is already attached to a Sowel`                                                    |
+| 429                                                                       | 429 `Too many attempts, retry in 1 minute`                                                      |
+| 403 pour le `Host` avec lequel on l'appelle                               | 502 `The box refuses this address: use its IP address`                                          |
+| 400 `Invalid name or url`                                                 | 502 `The box refused Sowel's name or address`                                                   |
+| 411, 413, 415                                                             | 502 `The box refused the pairing request (HTTP <n>)`                                            |
+| 503 `Safe mode: the engine is stopped` (un boîtier plus ancien seulement) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
+| Pas de réponse en 5 s, connexion refusée                                  | 502 `No answer from <address>`                                                                  |
+| Autre chose                                                               | 502 `No Solite box answers at <address>`                                                        |
 
 Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :
 `annex.created`, `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`),

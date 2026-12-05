@@ -341,4 +341,49 @@ describe("AnnexManager (spec 230, slice A)", () => {
     manager.start();
     await waitFor(() => a.liveSockets === 1 && b.liveSockets === 1);
   });
+
+  it("the box's mode, read at each connection: safe shown, absent or normal read as normal", async () => {
+    const box = await newBox();
+    box.healthMode = "safe";
+    const { annex } = await manager.attach(attachInput(box));
+    expect(annex.boxMode).toBe("normal");
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    expect(manager.getById(annex.id)?.boxMode).toBe("safe");
+    const updated = events.filter(
+      (e): e is Extract<EngineEvent, { type: "annex.updated" }> => e.type === "annex.updated",
+    );
+    expect(updated.at(-1)?.annex.boxMode).toBe("safe");
+
+    // Out of safe mode (a reboot): the reconnection's health says normal.
+    box.healthMode = "normal";
+    const before = events.length;
+    box.closeAll(1001);
+    await waitFor(() => manager.getById(annex.id)?.status === "unreachable");
+    expect(manager.getById(annex.id)?.boxMode).toBe("safe"); // the last read stands
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    expect(manager.getById(annex.id)?.boxMode).toBe("normal");
+    expect(
+      events.slice(before).some((e) => e.type === "annex.updated" && e.annex.boxMode === "normal"),
+    ).toBe(true);
+
+    // An older box sends no `mode`: normal, and no event for it.
+    box.healthMode = "safe";
+    box.closeAll(1001);
+    await waitFor(() => manager.getById(annex.id)?.boxMode === "safe", 5000);
+    box.healthMode = null;
+    const mark = events.length;
+    box.closeAll(1001);
+    await waitFor(() => manager.getById(annex.id)?.boxMode === "normal", 5000);
+    const after = events.slice(mark).filter((e) => e.type === "annex.updated");
+    expect(after).toHaveLength(1);
+    // A connection with an unchanged mode emits no annex.updated.
+    const quiet = events.length;
+    box.closeAll(1001);
+    await waitFor(() =>
+      events
+        .slice(quiet)
+        .some((e) => e.type === "annex.status.changed" && e.status === "connected"),
+    );
+    expect(events.slice(quiet).filter((e) => e.type === "annex.updated")).toHaveLength(0);
+  });
 });

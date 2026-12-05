@@ -112,7 +112,9 @@ export async function pairWithBox(
 
 export const REFUSES_ADDRESS = "The box refuses this address: use its IP address";
 export const LINK_REFUSED = "The box refused Sowel's name or address";
-export const SAFE_MODE = "The box is in safe mode: restart it, then attach it";
+/** Only an older box refuses the pairing in safe mode; one with Solite PR #183 pairs in it. */
+export const SAFE_MODE =
+  "The box is in safe mode and refuses the pairing: update it, or restart it, then attach it";
 /** The box's text (Solite `SAFE_MODE_MESSAGE`) when its engine is stopped. */
 export const SAFE_MODE_TEXT = "Safe mode: the engine is stopped";
 const REQUEST_REFUSED_STATUSES = new Set([411, 413, 415]);

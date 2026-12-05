@@ -28,7 +28,13 @@ describe("annex texts", () => {
       "annexes.error.linkRefused",
     );
     expect(
-      annexErrorText(new ApiError(503, "The box is in safe mode: restart it, then attach it"), t),
+      annexErrorText(
+        new ApiError(
+          503,
+          "The box is in safe mode and refuses the pairing: update it, or restart it, then attach it",
+        ),
+        t,
+      ),
     ).toBe("annexes.error.safeMode");
     expect(
       annexErrorText(new ApiError(502, "The box refused the pairing request (HTTP 415)"), t),

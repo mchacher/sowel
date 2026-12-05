@@ -160,7 +160,9 @@ describe("POST /api/v1/annexes", () => {
     box.safeMode = true;
     const res = await attach(good());
     expect(res.statusCode).toBe(503);
-    expect(res.json().error).toBe("The box is in safe mode: restart it, then attach it");
+    expect(res.json().error).toBe(
+      "The box is in safe mode and refuses the pairing: update it, or restart it, then attach it",
+    );
     expect(manager.getAll()).toHaveLength(0);
   });
 
