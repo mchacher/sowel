@@ -142,6 +142,10 @@ describe("POST /api/v1/annexes", () => {
     ["forbidden-host", 502, "The box refuses this address: use its IP address"],
     ["html", 502, "No Solite box answers at "],
     ["bad-request", 502, "No Solite box answers at "],
+    // Review fix 9: the box's other refusals, in words.
+    ["invalid-name-or-url", 502, "The box refused Sowel's name or address"],
+    ["unsupported-media", 502, "The box refused the pairing request (HTTP 415)"],
+    ["too-large", 502, "The box refused the pairing request (HTTP 413)"],
   ];
   it.each(refusals)("the box answers %s: %i, never 401", async (behaviour, status, text) => {
     box.pairBehaviour = behaviour;
@@ -150,6 +154,24 @@ describe("POST /api/v1/annexes", () => {
     expect(res.statusCode).not.toBe(401);
     expect(res.json().error).toBe(text.endsWith(" ") ? `${text}${box.address}` : text);
     expect(manager.getAll()).toHaveLength(0);
+  });
+
+  it("the box in safe mode: 503 with what to do, never 401", async () => {
+    box.safeMode = true;
+    const res = await attach(good());
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error).toBe("The box is in safe mode: restart it, then attach it");
+    expect(manager.getAll()).toHaveLength(0);
+  });
+
+  it("ten wrong codes, then the box's 429: Too many attempts", async () => {
+    for (let i = 0; i < 10; i++) {
+      const res = await attach({ ...good(), code: "000000" });
+      expect(res.statusCode).toBe(400);
+    }
+    const res = await attach(good()); // the right code, too late
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error).toBe("Too many attempts, retry in 1 minute");
   });
 
   it("no answer from the box in 5 s: 502 No answer from <address>", async () => {

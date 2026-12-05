@@ -5,11 +5,13 @@ the maintainer authorised autonomous work, with a joint test the next day. Each 
 section here: what was decided without the maintainer, what differs from the spec, and what is
 left for the session with a real box. Nothing here is merged until the maintainer reads it.
 
-## Morning summary (for Marc, 2026-12-03)
+## Morning summary (for Marc, 2026-12-03, updated 2026-12-05)
 
 All five slices are built on `feat/230-solite-annexes` and pushed. Nothing is merged, no pull
 request is open, nothing is released. `npm run validate` and the docs checks are green. Every
-slice was checked against Solite's host program on the Mac; nothing has met a real box yet.
+slice was checked against Solite's host program on the Mac; nothing has met a real box yet. The
+review findings of 2026-12-05 are fixed on the same branch (the section « Review fixes » at the
+end): the Sowel side only; the box side is the other agent's, in mini-sowel.
 
 ### What to test together, with a real box
 
@@ -17,7 +19,9 @@ slice was checked against Solite's host program on the Mac; nothing has met a re
    Sowel run natively and from Sowel in Docker (bridge network: a `.local` name may not resolve).
 2. The box's own pages say « attached to <home name> » with the link back to Sowel.
 3. Switch the box off at the plug (no clean close): Unreachable within 60 s, then Connected again
-   without a click; the annex's devices offline after a minute, back with current values.
+   without a click; the annex's devices offline after a minute, back with current values. Do it
+   once during a reconcile (right after a room renamed on the box): Connected again within about
+   10 s of the box's return, not a minute later (review fix 1).
 4. Two annexes at once, each with its own status: the real box plus the host program.
 5. The mirror on the real box: its rooms under the chosen zone, its equipments with live values
    within 2 s, a room renamed and an equipment created or deleted on the box followed within 5 s,
@@ -30,6 +34,14 @@ slice was checked against Solite's host program on the Mac; nothing has met a re
    the shipped compose file must show the form exactly as before.
 9. The look of everything new (no mockup was made, on your instruction): the Annexes page, the
    « Annex » mark, « Runs on the box », the list « On the network » in the form, on a phone too.
+10. Attach the real box by a name its `Host` rule refuses (review fix 2): the annex says « The
+    box refuses this address: use its IP address », and turns Connected once the address is its
+    IP. Open four pages of the box: « The box has no live connection free, or sent too many
+    events; retrying », then Connected when one closes.
+11. A device renamed on the box: in Sowel within 2 s, without a reconnection (review fix 11,
+    needs the box's `device.updated`).
+12. Remove an annex while the box is off, then while it is detached on its side: the card goes
+    within 5 s in both cases, and the box's log shows no 401 for the second (review fixes 7, 8).
 
 ### Decisions to confirm (most important first)
 
@@ -38,8 +50,10 @@ slice was checked against Solite's host program on the Mac; nothing has met a re
 2. Slice C, left open: a timed action on an annex's equipment whose deadline passed while Sowel
    was down fails its revert at boot (the link is not up yet) and raises the alarm. Wait for the
    link before an annex revert, or accept it?
-3. Slice C, 3: an order waits 13 s for the box (its own deadline is 12 s), and no answer then
-   keeps the link; an order not sent within 10 s fails as « not sent ».
+3. Slice C, 3, amended at the review (fix 3): an order waits 15 s for the box (its own deadline
+   is 12 s, behind the firmware's one script thread), and no answer then keeps the link; an order
+   not sent within 10 s fails as « not sent »; an order whose connection fails before any byte
+   is « Annex unreachable » and drops the link (fix 4).
 4. Slice B, 1: the core integration `solite` holds the annexes' devices; a plugin can no longer
    be called `solite`.
 5. Slice B, 2: the Sowel-only settings of a mirrored equipment (history, confirmation, energy
@@ -53,7 +67,15 @@ slice was checked against Solite's host program on the Mac; nothing has met a re
 9. Shadow mode (A 10 and 16, E 4): no link to the boxes, no discovery, a removal does not revoke
    the box's token.
 10. Slice D, 7: the box's recipe names follow the interface's language.
-11. Slice A, 6: the detach on removal waits 5 s at most.
+11. Slice A, 6: the detach on removal waits 5 s at most, on a fetch of its own (review fix 7);
+    a detached annex is removed without calling the box (fix 8).
+12. Review fix 6: a GET or DELETE whose connection the box cut before any byte (its LRU socket
+    purge against Node's kept-alive connection) is sent once more, on a fresh connection; never
+    an order. `Connection: close` was the other option: `fetch` drops that header (a forbidden
+    header name) and `undici` is not a dependency, so the retry it is.
+13. Review fix 5: a health without `version` waits 2 s for the box's 4001 before it is
+    « The box did not confirm the link ».
+14. Review fix 9: the pairing's new refusals and their texts (FR2's table).
 
 ### Known gaps
 
@@ -67,6 +89,12 @@ slice was checked against Solite's host program on the Mac; nothing has met a re
 - After a quiet minute, the form's list of boxes appears about 3 s after the form opens.
 - `multicast-dns` has a crash path it does not guard (accepted, see slice E, 10).
 - No release notes yet: they come with the release.
+- A box older than the one that sends `device.updated`: a rename still waits for the next
+  reconnection (review fix 11).
+- The retry of a purged keep-alive connection (review fix 6) covers a GET and the detach, not an
+  order: an order sent on a connection the box purged at that instant fails « Annex unreachable »
+  and drops the link; the tap is done again.
+- An order whose connection the box cut (a reset) is « No answer from the annex: the order may still be carried out » and keeps the link, even when the box never read it: the next tap says if it did. A box switched off gives a refused or unroutable connection, which is « Annex unreachable ».
 
 ## Slice A: attach a box (2026-12-03 night)
 
@@ -571,6 +599,24 @@ The announce Sowel reads (also in spec FR13):
 - Answer a PTR question for `_solite._tcp.local` with the SRV, TXT and A in the same response
   (Sowel joins records across packets, but one response is quickest).
 
+### For the box (review fixes, 2026-12-05)
+
+- **`device.updated`** (fix 11): Sowel's mirror now takes it as a structure event and reads the
+  box again (`/devices`, `/zones`, `/equipments`) 2 s after the last one, whatever the payload.
+  Sowel has no such event of its own (`EngineEvent` has `device.discovered` `{ device }`,
+  `device.removed` `{ deviceId, deviceName }`, `device.status_changed`, `device.data.updated`;
+  a rename in Sowel emits nothing), so the shape is the box's choice. The one to prefer, for
+  symmetry with the box's `device.discovered`, `zone.updated` `{ zone }` and `equipment.updated`
+  `{ equipment }`: `{ "type": "device.updated", "device": <Device as GET /devices/:id gives it,
+without data and orders> }`, on the `devices` topic. A `{ deviceId, name }` payload works too
+  (Sowel reads the box again either way); to check against the box agent's choice.
+- **Close 4003** (fix 2) is shown as « The box refuses this address: use its IP address » and
+  tried again every 10 s; **1013** as « The box has no live connection free, or sent too many
+  events; retrying »; the HTTP 503 before the upgrade keeps « The box has no live connection
+  free ».
+- **Orders** (fix 3): Sowel waits 15 s for the answer. If the firmware's script thread can hold
+  an order longer than 12.5 s plus the queue's wait, say so: Sowel's wait follows.
+
 ### Tests
 
 `src/annexes/annex-discovery.test.ts` (30 tests, a fake socket fed with decoded packets): TXT
@@ -631,3 +677,109 @@ failed; restored.
 - A real box's announce (needs 110b), its TXT updated on attach and detach, its goodbye.
 - Sowel in the shipped compose file: the form as before, no list, one log line at most.
 - Sowel with host networking on Linux (the compose changes of the deployment guide).
+
+## Review fixes (2026-12-05)
+
+The maintainer asked for every finding of the reviews to be fixed, on both sides; this is the
+Sowel side. Each item: what changed, and the test that covers it. Every test is in the files
+named; the fake box gained what the real firmware does (item 13).
+
+1. **Reads queued before a link loss ran after it, and dropped the new link.** `request()` now
+   captures the link epoch at enqueue; at its turn, a request of a gone link fails
+   `AnnexLinkChangedError` without a fetch and never touches the current link; the in-flight
+   checks (`lost()`, `markRevoked()`) use the epoch too (`generation` stays for the
+   confirmation). Tests (`annex-client.test.ts`): « the box hangs mid-reconcile with six reads
+   queued, back later » (the box frozen as a `kill -STOP`, scaled: the first read times out, the
+   five behind fail unsent at once, one loss, Connected right after the thaw, and no second loss)
+   and « a read queued on a link that was lost fails unsent and leaves the next link alone ».
+   Broken on purpose (the epoch check at the turn removed): the first failed; restored.
+2. **The firmware's close codes after the 101.** 4003 (`Forbidden host`, `Origin not allowed`):
+   `The box refuses this address: use its IP address`, tried again as a loss. 1013 (no seat, or
+   the event queue overflowed): `The box has no live connection free, or sent too many events;
+retrying`. The HTTP 503 before the upgrade (the host program) keeps `The box has no live
+connection free`. UI: both details translated (EN, FR). Tests: « close 1013 (no seat, or too
+   many events) and an HTTP 503 on the upgrade », « close 4003 after the 101 », « close 4001 after
+   the 101 »; `annex-text.test.ts` for the UI.
+3. **`ORDER_TIMEOUT_MS` 13 s → 15 s** (the firmware's one script thread for every non-GET, plus
+   its 12.5 s worker wait). Spec FR11, decision C 3 above, architecture and API reference (EN, FR)
+   say 15 s. Test: the timings pin in `annex-client.test.ts`.
+4. **An order whose connection fails is `Annex unreachable`, not « no answer ».**
+   `AnnexUnreachableError` carries `reached` (true: a timeout or a cut answer after the request
+   left; false: `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`, `EHOSTDOWN`, `ENOTFOUND`,
+   `EAI_AGAIN`, `UND_ERR_CONNECT_TIMEOUT` as the `cause.code` of Node's `fetch failed`; checked on Node 24: refused gives `ECONNREFUSED`, a socket cut before any byte `ECONNRESET`, cut after the headers `UND_ERR_SOCKET`, the `AbortSignal.timeout` a `TimeoutError` without a cause). A reset (`ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`) is not reached for a GET or a DELETE (sent once more, fix 6) but reached for an order: undici raises it once the request was written, so the box may have it (the reviewer's point; the finding's « socket hang up before any byte » is read that way). A not-reached order fails `AnnexUnreachableError` (the route's 503 `Annex unreachable`) and the link is lost; a reached one keeps `No answer from the annex: the order may still be carried out` and the link. Tests: « an order sent to a box that is off » and « an order whose connection the box cut after it was written » (`annex-client.test.ts`), « an order whose connection is refused is Annex unreachable » and « an order the box cut after it was written is 'no answer' » through the managers (`annex-orders.test.ts`).
+5. **Health without `version` against a 4001 on its way.** The confirmation waits
+   `CONFIRM_GRACE_MS` (2 s) for a close before it drops the socket; a 4001 meanwhile wins
+   (detached). Tests: « a health without `version` is not a connection: unreachable once the grace
+   passed », « followed by a 4001 within the grace: detached, never unreachable ».
+6. **Keep-alive against the box's LRU socket purge.** A GET, HEAD or DELETE whose connection was
+   cut before any byte (`ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`) is sent once more at once, on a
+   fresh connection (`undici` drops the dead one); never a POST. `Connection: close` was
+   considered: `fetch` drops that header (a forbidden header name of the Fetch standard) and
+   `undici` is not a direct dependency of Sowel, so it would need one more package for a header.
+   Written at the top of `annex-client.ts`. Test: « a GET on a kept-alive connection the box
+   purged is sent once more, on a fresh one » (and twice in a row is a loss).
+7. **The detach on removal waited behind the client's queue.** `giveBack` uses `annexFetch` directly with `DETACH_TIMEOUT_MS` (5 s) and `once` (no `Busy` retry, no retry of a cut connection, so 5 s is the bound; the reviewer's point), never a client; `AnnexClient.detach()` is gone.
+   Test (`annex-manager.test.ts`): « removal with hanging reads queued: the detach goes out on
+   its own » (three reads the box never answers, 2 s each; the removal returns under 1 s and the
+   box got the DELETE). Broken on purpose (the detach sent through the stopped client's queue):
+   « expected 2005 to be less than 1000 »; restored.
+8. **Removing a detached annex called the box with a revoked token** (401 `Invalid or expired
+token`, logged as « token given back »). Status `detached` at the removal: the box is not
+   called, one debug line. A 401 on a detach that is sent is logged at debug too, a 2xx at info,
+   anything else at warn. Tests: « removing a detached annex does not call the box », « a box in
+   safe mode refuses the detach: removed all the same ».
+9. **The pairing's other refusals, in words** (FR2's table updated, API reference and user guide
+   EN and FR, UI EN and FR): 400 `Invalid name or url` → 502 `The box refused Sowel's name or
+address` (the UI adds « shorten the home's name »); 411, 413, 415 → 502 `The box refused the
+pairing request (HTTP <n>)`; 503 `Safe mode: the engine is stopped` → 503 `The box is in safe
+mode: restart it, then attach it`. Tests (`annexes.test.ts`, routes): the refusals table gains
+   three rows, « the box in safe mode: 503 », « ten wrong codes, then the box's 429 »;
+   `annex-text.test.ts` for the UI.
+10. **`applyValues` compared the box's raw value with Sowel's normalized one**, so a number sent
+    as a string (or an enum word) was pushed again at every reconcile. It now normalizes the
+    box's value as `updateDeviceData` does (spec 150: the row's type, enum values, on and off
+    values) before the comparison. Test (`annex-mirror.test.ts`): « does not push a value again
+    when the box words it otherwise than Sowel stores it » (power `"1257"` as a string: no event
+    over two reconciles, stored 1257; `"1300"`: one event, stored 1300).
+11. **`device.updated` in `STRUCTURE_EVENTS`.** Sowel has no `device.updated` event (its
+    `EngineEvent` has `device.discovered`, `device.removed`, `device.status_changed`,
+    `device.data.updated`, `device.heartbeat`; a rename emits nothing), so the name is the box's,
+    taken as it is; the shape to prefer is written above under « For the box (review fixes) ».
+    Test: « follows a device renamed on the box within the debounce, on its `device.updated`
+    event » (one read of `/devices`, no reconnection).
+12. **The shutdown-completeness test missed `let annexManager`.** Its regex takes `const`, `let`
+    and a bare assignment (`^\s*(?:const |let )?(\w+) = new (\w+)\(`). Checked: the test passes,
+    and fails « not torn down in shutdown(): annexManager » when the `annexManager.stop()` line is
+    deleted from `index.ts` (a commented line would still match the body's regex, so the check was
+    made by deletion); restored.
+13. **The fake box** (`test/fake-box.ts`): `closeAfterUpgrade` (a close code right after the 101,
+    with an optional delay), `pingIntervalMs`, `fragmentFrames` (three fragmented text frames),
+    `chunkedLists` (the list routes in three chunks, no content-length), `BOX_ORDER_ANSWERS` with
+    Solite's texts (`Invalid value for <alias>`, `Equipment is disabled`, `Order alias not found:
+<alias>`, 502 `device did not answer`, `Busy`, the safe mode), `safeMode` (503 on the pairing,
+    the detach and every non-GET), the pairing's `invalid-name-or-url`, `unsupported-media`,
+    `too-large`, 429 after `MAX_WRONG_CODES` (10) wrong codes, `freeze()` / `thaw()`, `holdPaths`,
+    `resetNext`. Tests: « takes the box's pings as signs of life, a fragmented batch as one
+    message, a chunked list as one answer » (`annex-client.test.ts`), the order refusals table
+    with the real texts and « a box in safe mode refuses every order » (`annex-orders.test.ts`),
+    and the ones of items 1 to 9.
+
+### Not changed
+
+- Nothing of the findings turned out wrong. Item 4's « socket hang up before any byte » is read
+  as the reviewer did: for an order, a reset counts as reached (item 4 above).
+- Item 6's `Connection: close` was not done, for the reason in 6.
+
+### Review (sowel-reviewer) and what was done
+
+No blocking finding. Should fix, done: a reset classified « nothing left Sowel » for an order
+(item 4, split as above); the detach's 5 s was per send, up to 11 s with the retries (`once`,
+item 7). Suggestions, done: the user guide no longer pins a Solite version for `device.updated`;
+a read's retry is not sent when its link ended meanwhile (`beforeSend` on every request, as the
+order's). Checked by the reviewer: the mirror's normalization takes the same arguments as
+`updateDeviceData`, every item has its test, imports, logging and UI texts follow CLAUDE.md.
+
+### Checks
+
+`npm run validate`, `check-specs-complete.sh`, `check-specs-index.sh folders`,
+`check-docs-parity.sh`, `check-docs-impact.sh`: green before the commit.

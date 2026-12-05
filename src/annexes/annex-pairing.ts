@@ -89,11 +89,30 @@ export async function pairWithBox(
   } else if (res.status === 403 && text === "Setup required") {
     throw new AnnexError("The box has no account yet", 409);
   } else if (res.status === 403 && text !== null) {
-    throw new AnnexError("The box refuses this address: use its IP address", 502);
+    throw new AnnexError(REFUSES_ADDRESS, 502);
   } else if (res.status === 409 && text !== null) {
     throw new AnnexError("The box is already attached to a Sowel", 409);
   } else if (res.status === 429) {
     throw new AnnexError("Too many attempts, retry in 1 minute", 429);
+  } else if (res.status === 400 && text === "Invalid name or url") {
+    // The home's name or Sowel's address did not pass the box's rule (its
+    // `link_text_ok`: printable, 64 and 128 characters): the box answered, it
+    // is a Solite box, and the admin can change the home's name.
+    throw new AnnexError(LINK_REFUSED, 502);
+  } else if (res.status === 503 && text === SAFE_MODE_TEXT) {
+    throw new AnnexError(SAFE_MODE, 503);
+  } else if (REQUEST_REFUSED_STATUSES.has(res.status)) {
+    // The box's own gate on the request (413 `Body too large`, 415
+    // `Unsupported Media Type`, 411): a Solite box that did not take what
+    // Sowel sent, which should not happen; its status says what.
+    throw new AnnexError(`The box refused the pairing request (HTTP ${res.status})`, 502);
   }
   throw new AnnexError(`No Solite box answers at ${address}`, 502);
 }
+
+export const REFUSES_ADDRESS = "The box refuses this address: use its IP address";
+export const LINK_REFUSED = "The box refused Sowel's name or address";
+export const SAFE_MODE = "The box is in safe mode: restart it, then attach it";
+/** The box's text (Solite `SAFE_MODE_MESSAGE`) when its engine is stopped. */
+export const SAFE_MODE_TEXT = "Safe mode: the engine is stopped";
+const REQUEST_REFUSED_STATUSES = new Set([411, 413, 415]);

@@ -573,8 +573,9 @@ serves a subset of Sowel's API; Sowel is its client.
   through the usual `emitOrderOutcome`. Every caller comes through there (the route, zone orders,
   recipes, modes, timed actions). The order rides the client's request queue (one at a time, in
   order); a 503 `Busy` is sent again once after 500 ms; it fails unsent if its turn has not come
-  in 10 s, and waits 13 s for the box's answer (the box's own order deadline is 12 s); no answer
-  by then fails it with its fate unknown, and keeps the link. Link down: it fails at once with
+  in 10 s, and waits 15 s for the box's answer (the box's own order deadline is 12 s, behind the
+  firmware's one script thread); no answer by then fails it with its fate unknown, and keeps the
+  link; a connection that could not be made (refused, no route) fails it `Annex unreachable` and drops the link; one cut once the order was written counts as sent (its fate unknown). Link down: it fails at once with
   `Annex unreachable` (a 503 from the route), and an order queued on a link that is lost (or due
   for its Busy retry) is never sent on the next one. The order-confirmation tracker (spec 141) ignores an
   annex's orders: never held, replayed or watched.

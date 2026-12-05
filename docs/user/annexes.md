@@ -52,15 +52,17 @@ later version of Solite. Typing the address always works.
 
 If something goes wrong, the form says what:
 
-| Message                                | What to do                                                  |
-| -------------------------------------- | ----------------------------------------------------------- |
-| Invalid pairing code                   | Check the code, or ask the box for a new one (5 minutes).   |
-| The box has no account yet             | Create the box's account on the box first.                  |
-| The box is already attached to a Sowel | Detach it on the box first.                                 |
-| Too many attempts, retry in 1 minute   | Wait a minute.                                              |
-| The box refuses this address           | Use its IP address instead of a name.                       |
-| No answer from the address             | Check the address, that the box is on, and on your network. |
-| No Solite box answers at the address   | Something else answers there: check the address.            |
+| Message                                            | What to do                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| Invalid pairing code                               | Check the code, or ask the box for a new one (5 minutes).   |
+| The box has no account yet                         | Create the box's account on the box first.                  |
+| The box is already attached to a Sowel             | Detach it on the box first.                                 |
+| Too many attempts, retry in 1 minute               | Wait a minute.                                              |
+| The box refuses this address                       | Use its IP address instead of a name.                       |
+| The box refused the home's name or Sowel's address | Shorten the home's name (Settings), then try again.         |
+| The box is in safe mode                            | Restart the box, then attach it.                            |
+| No answer from the address                         | Check the address, that the box is on, and on your network. |
+| No Solite box answers at the address               | Something else answers there: check the address.            |
 
 A wrong code never logs you out of Sowel.
 
@@ -99,7 +101,7 @@ From there the annex works as the rest of your home:
 **The box owns it.** A room, an equipment or a device of the annex is marked **Annex: Garage**, its
 edit buttons are hidden, and **Open the box** leads to the box's own pages, where it is changed. A
 room renamed, an equipment added or one deleted on the box shows in Sowel within a few seconds;
-a device renamed on the box takes its new name at the next reconnection. Sowel refuses any change
+a device renamed on the box follows within a few seconds too (a box whose software does not announce a rename yet: the name follows at the next reconnection). Sowel refuses any change
 of these items, whoever asks: "Managed by the annex "Garage": change it on the box".
 
 The Sowel settings of an annex's equipment (history choices, confirmation before an order, energy

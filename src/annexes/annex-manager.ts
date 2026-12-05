@@ -23,7 +23,12 @@ import type {
   EngineEvent,
 } from "../shared/types.js";
 import { ANNEX_UNREACHABLE } from "../shared/annex-ownership.js";
-import { AnnexClient, AnnexOrderNoAnswerError, AnnexOrderNotSentError } from "./annex-client.js";
+import {
+  AnnexClient,
+  AnnexOrderNoAnswerError,
+  AnnexOrderNotSentError,
+  annexFetch,
+} from "./annex-client.js";
 import { normalizeAnnexAddress } from "./annex-address.js";
 import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
 import type { AnnexMirror } from "./annex-mirror.js";
@@ -395,6 +400,9 @@ export class AnnexManager implements AnnexOrderDispatcher {
   private async removeNow(id: string): Promise<void> {
     const row = this.row(id);
     if (!row) throw new AnnexError("Annex not found", 404);
+    // A box that revoked the token already (detached) would answer the
+    // detach 401: it is not asked.
+    const detached = this.statuses.get(id)?.status === "detached";
     const client = this.clients.get(id);
     client?.stop();
     this.clients.delete(id);
@@ -419,7 +427,11 @@ export class AnnexManager implements AnnexOrderDispatcher {
     for (const event of mirrorEvents) this.eventBus.emit(event);
     this.eventBus.emit({ type: "annex.removed", annexId: id });
     this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
-    await this.giveBack(row.address, row.token, client);
+    if (detached) {
+      this.logger.debug({ annexId: id }, "Annex was detached by the box: no token to give back");
+      return;
+    }
+    await this.giveBack(row.address, row.token);
   }
 
   // ── Internals ──────────────────────────────────────────────
@@ -455,25 +467,32 @@ export class AnnexManager implements AnnexOrderDispatcher {
     if (grafted) throw new AnnexError("The parent zone cannot be an annex's zone", 400);
   }
 
-  /** Asks the box to revoke a token; never throws. */
-  private async giveBack(address: string, token: string, client?: AnnexClient): Promise<void> {
+  /**
+   * Asks the box to revoke a token (`DELETE /api/v1/system/sowel`); never
+   * throws. One fetch of its own, outside any client's queue: on a removal
+   * the card is already gone, and the stopped client's queue may hold reads
+   * that each wait their 10 s.
+   */
+  private async giveBack(address: string, token: string): Promise<void> {
     if (this.isShadow()) {
       this.logger.warn({ address }, "Shadow mode: the box is not asked to revoke the token");
       return;
     }
-    const box =
-      client ??
-      new AnnexClient({
-        annexId: "detach",
-        address,
-        token,
-        logger: this.logger,
-        topics: [],
-        onStatus: () => undefined,
-      });
     try {
-      const res = await box.detach(DETACH_TIMEOUT_MS);
-      this.logger.info({ address, status: res.status }, "Annex token given back to the box");
+      const res = await annexFetch(address, "DELETE", "/api/v1/system/sowel", token, {
+        timeoutMs: DETACH_TIMEOUT_MS,
+        once: true,
+      });
+      if (res.status === 401) {
+        this.logger.debug({ address }, "The box no longer knew the token: nothing to give back");
+      } else if (res.status >= 200 && res.status < 300) {
+        this.logger.info({ address, status: res.status }, "Annex token given back to the box");
+      } else {
+        this.logger.warn(
+          { address, status: res.status },
+          "The box refused the detach; removed all the same",
+        );
+      }
     } catch (err) {
       this.logger.warn({ err, address }, "The box did not answer the detach; removed all the same");
     }

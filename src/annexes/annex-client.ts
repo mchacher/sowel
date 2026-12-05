@@ -7,16 +7,28 @@
 //   `version` (that route never answers 401: for an unknown token it answers
 //   200 without `version`).
 // - unreachable: the socket closed, never opened, or stayed silent 45 s; a
-//   request timed out; or the box had no live seat free (close 1013, or an
-//   HTTP 503 on the upgrade from Solite's host program). Tried again every
-//   10 s, without end.
+//   request timed out or its connection failed; the box had no live seat free
+//   (close 1013, also sent when Sowel read its events too slowly; or an HTTP
+//   503 on the upgrade from Solite's host program); or the box refused the
+//   address Sowel used (close 4003, its `Host` rule). Tried again every 10 s,
+//   without end.
 // - detached: the box revoked the token (close 4001, or a 401 on any route but
 //   the health). Nothing is tried until the annex is attached again.
 //
 // Requests go one at a time (the box takes 4 requests and 2 orders at once,
 // shared with its own pages). A request answered 503 `Busy` is sent again
-// once. Slices B (the mirror) and C (orders) use `request()` and `onEvents`;
-// nothing in this file knows what the events mean.
+// once. Every request is bound to the link it was queued on: queued before a
+// loss, it fails unsent at its turn and never touches the next link. Slices B
+// (the mirror) and C (orders) use `request()` and `onEvents`; nothing in this
+// file knows what the events mean.
+//
+// Keep-alive: the box closes its least recently used connection when a 13th
+// comes (its `MAX_OPEN_SOCKETS`), and Node keeps an idle connection to it for
+// a few seconds; a read sent on one the box just purged fails before any
+// byte of an answer. Such a read (a GET, a DELETE: nothing the box could do
+// twice) is sent once more at once, on a fresh connection, before the link is
+// held lost. `fetch` drops a `Connection: close` header (a forbidden header
+// name), and `undici` is not a dependency of Sowel, so the retry is the way.
 //
 // Every handler catches its errors: a box that sends anything at all never
 // brings Sowel down. The token is never logged.
@@ -45,14 +57,29 @@ export const ORDER_QUEUE_LIMIT_MS = 10_000;
  * Each send of an order waits this long for the box's answer. Longer than the
  * 10 s of a read: the box answers an order once its radio did, within its own
  * deadline of 12 s plus 0.5 s (Solite `orders/queue.rs` DEADLINE_MS, `api/orders.rs`
- * WAIT_MS); a shorter wait would cut its own "device did not answer" and drop
- * the link for a slow radio.
+ * WAIT_MS), and the firmware runs every request that is not a GET on one
+ * script thread, one at a time, where an order can wait its 12.5 s behind
+ * another (`http_server.rs`); a shorter wait would cut its own "device did
+ * not answer" and drop the link for a slow radio.
  */
-export const ORDER_TIMEOUT_MS = 13_000;
+export const ORDER_TIMEOUT_MS = 15_000;
+/**
+ * A health that answered without `version` while the socket is open: the box
+ * may be closing the socket with 4001 at that very moment (a token it revoked;
+ * the health never says so). The close gets this long to arrive, so that
+ * `detached` wins over `unreachable`.
+ */
+export const CONFIRM_GRACE_MS = 2_000;
 /** Largest frame accepted from the box; a larger one closes the socket (1009) and it is tried again. */
 export const MAX_FRAME_BYTES = 1024 * 1024;
 
+/** An HTTP 503 before the upgrade (Solite's host program): every seat taken. */
 export const DETAIL_NO_SEAT = "The box has no live connection free";
+/** Close 1013: the box has no seat free, or it closed a client that read its events too slowly. */
+export const DETAIL_TRY_AGAIN_LATER =
+  "The box has no live connection free, or sent too many events; retrying";
+/** Close 4003: the box's `Host` rule (or its `Origin` rule) refused the address Sowel used. */
+export const DETAIL_FORBIDDEN_HOST = "The box refuses this address: use its IP address";
 export const DETAIL_DETACHED = "No longer attached: attach it again from the box, or remove it";
 export const DETAIL_SILENT = "No sign of life from the box for 45 s";
 export const DETAIL_NOT_CONFIRMED = "The box did not confirm the link";
@@ -62,7 +89,32 @@ export const ORDER_NOT_SENT = "Annex busy: the order was not sent";
 export const ORDER_NO_ANSWER = "No answer from the annex: the order may still be carried out";
 
 const CLOSE_INVALID_TOKEN = 4001;
+const CLOSE_FORBIDDEN = 4003;
 const CLOSE_TRY_AGAIN_LATER = 1013;
+
+/**
+ * The `cause.code` of a `fetch` whose connection could not be made: refused,
+ * no route, no name, the connect timed out. Nothing of the request left Sowel.
+ */
+const CONNECT_FAILURE_CODES = new Set([
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EHOSTDOWN",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+/**
+ * The `cause.code` of a `fetch` whose connection was cut before any byte of
+ * an answer (`UND_ERR_SOCKET` is undici's "other side closed", raised once the
+ * request was written). A kept-alive connection the box purged does that: a
+ * read is sent once more. For an order the request may have reached the box:
+ * it counts as reached (its fate unknown, the link kept).
+ */
+const RESET_CODES = new Set(["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"]);
+/** The methods the box can be sent twice without doing anything twice. */
+const IDEMPOTENT = new Set(["GET", "HEAD", "DELETE"]);
 
 /** The answer of a request: its status and its body, parsed when it was JSON. */
 export interface AnnexResponse {
@@ -86,14 +138,28 @@ export interface AnnexRequestOptions {
   beforeSend?: () => void;
   /**
    * No answer in time does not drop the link (an order: the box may still be
-   * carrying it out, and the silence timer watches the link itself).
+   * carrying it out, and the silence timer watches the link itself). A
+   * connection that failed before any byte (`reached` false) drops it all
+   * the same: nothing left Sowel.
    */
   keepLinkOnTimeout?: boolean;
+  /** One send only: no retry of a `Busy`, none of a cut connection (the detach on removal: 5 s at most). */
+  once?: boolean;
 }
 
 /** A request that got no answer (refused, timed out, aborted). */
 export class AnnexUnreachableError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /**
+     * True when the request left Sowel and may have reached the box (no answer
+     * in time, an answer cut short); false when the connection itself failed
+     * before any byte of an answer (refused, no route, reset): nothing left.
+     */
+    public readonly reached: boolean,
+    /** The `cause.code` of the failed `fetch`, when it had one. */
+    public readonly code: string | null = null,
+  ) {
     super(message);
     this.name = "AnnexUnreachableError";
   }
@@ -122,6 +188,7 @@ export interface AnnexTimings {
   orderBusyRetryMs: number;
   orderQueueLimitMs: number;
   orderTimeoutMs: number;
+  confirmGraceMs: number;
 }
 
 export const DEFAULT_TIMINGS: AnnexTimings = {
@@ -132,6 +199,7 @@ export const DEFAULT_TIMINGS: AnnexTimings = {
   orderBusyRetryMs: ORDER_BUSY_RETRY_MS,
   orderQueueLimitMs: ORDER_QUEUE_LIMIT_MS,
   orderTimeoutMs: ORDER_TIMEOUT_MS,
+  confirmGraceMs: CONFIRM_GRACE_MS,
 };
 
 /** An order failed before it was sent (its turn came too late). Not a lost link. */
@@ -142,10 +210,14 @@ export class AnnexOrderNotSentError extends Error {
   }
 }
 
-/** An order not sent because the link it was given to is gone (FR11: never sent on the next). */
+/**
+ * A request not sent because the link it was queued on is gone (an order:
+ * FR11, never sent on the next link; a read: the next link reads the box
+ * again by itself). Not a lost link: the current one is untouched.
+ */
 export class AnnexLinkChangedError extends Error {
-  constructor() {
-    super("Link lost before the order was sent");
+  constructor(message = "Link lost before the request was sent") {
+    super(message);
     this.name = "AnnexLinkChangedError";
   }
 }
@@ -178,9 +250,24 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
-/** Why a fetch got no answer, in plain words. */
-function noAnswer(address: string): AnnexUnreachableError {
-  return new AnnexUnreachableError(`No answer from ${address}`);
+/** The `cause.code` of a failed `fetch` (Node's `TypeError: fetch failed` carries the socket error). */
+function causeCode(err: unknown): string | null {
+  const cause = (err as { cause?: unknown } | null)?.cause;
+  const code = (cause as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : null;
+}
+
+/**
+ * Why a fetch got no answer, in plain words. The text is the same whether the
+ * connection failed or the answer did not come: the spec's `No answer from
+ * <address>`; `reached` tells them apart.
+ */
+function noAnswer(address: string, method: string, err: unknown): AnnexUnreachableError {
+  const code = causeCode(err);
+  const notReached =
+    code !== null &&
+    (CONNECT_FAILURE_CODES.has(code) || (RESET_CODES.has(code) && IDEMPOTENT.has(method)));
+  return new AnnexUnreachableError(`No answer from ${address}`, !notReached, code);
 }
 
 /**
@@ -207,18 +294,34 @@ export async function annexFetch(
         signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
         redirect: "manual",
       });
-    } catch {
-      throw noAnswer(address);
+    } catch (err) {
+      throw noAnswer(address, method, err);
     }
     try {
       return { status: res.status, body: await readBody(res) };
     } catch {
-      throw noAnswer(address);
+      // The box answered, then the answer was cut: the request reached it.
+      throw new AnnexUnreachableError(`No answer from ${address}`, true);
     }
   };
   options.beforeSend?.();
-  const first = await send();
-  if (!isBusy(first)) return first;
+  let first: AnnexResponse;
+  try {
+    first = await send();
+  } catch (err) {
+    // A kept-alive connection the box purged (see the top of the file): once
+    // more, on a fresh connection. Never an order, which the box could do twice.
+    const purged =
+      err instanceof AnnexUnreachableError &&
+      !err.reached &&
+      err.code !== null &&
+      RESET_CODES.has(err.code) &&
+      IDEMPOTENT.has(method);
+    if (!purged || options.once) throw err;
+    options.beforeSend?.();
+    first = await send();
+  }
+  if (!isBusy(first) || options.once) return first;
   await new Promise((resolve) => setTimeout(resolve, options.busyRetryMs ?? BUSY_RETRY_MS));
   options.beforeSend?.();
   return send();
@@ -241,15 +344,16 @@ export class AnnexClient {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly timings: AnnexTimings;
   /**
-   * Bumped by every stop (and so every restart): a request, a health or a
-   * timer of an earlier link that settles late changes nothing of the
-   * current one (a timeout at the old address does not drop the socket to the
-   * new one; a 401 for the old token does not detach the new one).
+   * Bumped by every stop (and so every restart): a confirmation of an earlier
+   * link that settles late changes nothing of the current one.
    */
   private generation = 0;
   /**
-   * Bumped whenever the link ends (lost, revoked, stopped): an order queued on
-   * one link is never sent on the next (FR11).
+   * Bumped whenever the link ends (lost, revoked, stopped): a request queued
+   * on one link is never sent on the next (an order: FR11), and one in flight
+   * when the link ended changes nothing of the next (a timeout at the old
+   * address does not drop the socket to the new one; a 401 for the old token
+   * does not detach the new one).
    */
   private linkEpoch = 0;
 
@@ -292,32 +396,42 @@ export class AnnexClient {
   }
 
   /**
-   * One request to the box, after the ones before it. A 401 on any route but
-   * the health means the box revoked the token: the annex turns detached. No
-   * answer in time means the link is lost: the socket is closed and the
-   * connection tried again.
+   * One request to the box, after the ones before it, on the link it was
+   * queued on: if that link is gone when its turn comes (lost, revoked,
+   * restarted), it fails unsent (AnnexLinkChangedError) and the current link
+   * is untouched. A 401 on any route but the health means the box revoked
+   * the token: the annex turns detached. No answer in time, or no connection,
+   * means the link is lost: the socket is closed and the connection tried
+   * again.
    */
   request(method: string, path: string, options: AnnexRequestOptions = {}): Promise<AnnexResponse> {
+    const epoch = this.linkEpoch;
     const run = async (): Promise<AnnexResponse> => {
-      const generation = this.generation;
+      if (epoch !== this.linkEpoch) throw new AnnexLinkChangedError();
       let res: AnnexResponse;
       try {
         res = await annexFetch(this.address, method, path, this.token, {
           ...options,
           timeoutMs: options.timeoutMs ?? this.timings.requestTimeoutMs,
           busyRetryMs: options.busyRetryMs ?? this.timings.busyRetryMs,
+          beforeSend: () => {
+            // A retry (of a `Busy`, of a cut connection) of a link that ended
+            // meanwhile: not sent, the request settles at once.
+            if (epoch !== this.linkEpoch) throw new AnnexLinkChangedError();
+            options.beforeSend?.();
+          },
         });
       } catch (err) {
         if (
           err instanceof AnnexUnreachableError &&
-          generation === this.generation &&
-          !options.keepLinkOnTimeout
+          epoch === this.linkEpoch &&
+          (!options.keepLinkOnTimeout || !err.reached)
         ) {
           this.lost(err.message);
         }
         throw err;
       }
-      if (res.status === 401 && path !== "/api/v1/health" && generation === this.generation) {
+      if (res.status === 401 && path !== "/api/v1/health" && epoch === this.linkEpoch) {
         this.markRevoked();
       }
       return res;
@@ -336,11 +450,13 @@ export class AnnexClient {
    * has not come within the queue limit it fails at that moment
    * (AnnexOrderNotSentError) and is dropped. A 503 `Busy` is sent again once,
    * after 500 ms. Sent and not answered in time: AnnexOrderNoAnswerError, and
-   * the link is kept (the box may still carry the order out).
+   * the link is kept (the box may still carry the order out). No connection
+   * at all (refused, no route, reset before any byte): nothing left Sowel,
+   * AnnexUnreachableError, and the link is lost.
    */
   sendOrder(path: string, value: unknown): Promise<AnnexResponse> {
     if (this.status !== "connected") {
-      return Promise.reject(new AnnexUnreachableError("Link not connected"));
+      return Promise.reject(new AnnexUnreachableError("Link not connected", false));
     }
     const epoch = this.linkEpoch;
     let expired = false;
@@ -359,8 +475,9 @@ export class AnnexClient {
       keepLinkOnTimeout: true,
     }).catch((err: unknown) => {
       // Sent, no answer in time: not a lost link, and not "nothing reached
-      // the box" either. The silence timer and the pings watch the link.
-      if (err instanceof AnnexUnreachableError) throw new AnnexOrderNoAnswerError();
+      // the box" either. The silence timer and the pings watch the link. A
+      // connection that failed is the other case: unreachable, link lost.
+      if (err instanceof AnnexUnreachableError && err.reached) throw new AnnexOrderNoAnswerError();
       throw err;
     });
     const late = new Promise<never>((_, reject) => {
@@ -381,11 +498,6 @@ export class AnnexClient {
     const res = await this.request("GET", "/api/v1/health");
     const version = (res.body as { version?: unknown } | undefined)?.version;
     return res.status === 200 && typeof version === "string" ? version : null;
-  }
-
-  /** Asks the box to revoke this Sowel's token (`DELETE /api/v1/system/sowel`). */
-  async detach(timeoutMs?: number): Promise<AnnexResponse> {
-    return this.request("DELETE", "/api/v1/system/sowel", { timeoutMs });
   }
 
   // ── The live socket ────────────────────────────────────────
@@ -466,18 +578,26 @@ export class AnnexClient {
           this.markRevoked();
           return;
         }
-        const detail =
-          refusedDetail ??
-          (code === CLOSE_TRY_AGAIN_LATER
-            ? DETAIL_NO_SEAT
-            : this.status === "connected"
-              ? `Connection lost (code ${code})`
-              : `No answer from ${this.address}`);
-        this.lost(detail);
+        this.lost(refusedDetail ?? this.closeDetail(code));
       } catch (err) {
         this.logger.warn({ err }, "Annex socket close not handled");
       }
     });
+  }
+
+  /**
+   * Why the box closed the socket, in plain words. The firmware's codes after
+   * the 101 (`live_ws.rs`, `live/mod.rs`): 4003 for a `Host` or `Origin` it
+   * refuses (the admin will give the box's IP address: tried again as a
+   * loss), 1013 for no seat free or a client that read its events too slowly
+   * (the queue is emptied, the next link reads the box again).
+   */
+  private closeDetail(code: number): string {
+    if (code === CLOSE_FORBIDDEN) return DETAIL_FORBIDDEN_HOST;
+    if (code === CLOSE_TRY_AGAIN_LATER) return DETAIL_TRY_AGAIN_LATER;
+    return this.status === "connected"
+      ? `Connection lost (code ${code})`
+      : `No answer from ${this.address}`;
   }
 
   /** The socket is open: the health with the token must give a version for the link to count. */
@@ -487,10 +607,15 @@ export class AnnexClient {
     try {
       version = await this.health();
     } catch {
-      return; // lost() already ran
+      return; // lost() already ran, or the link changed meanwhile
     }
     if (this.socket !== socket || !this.running || generation !== this.generation) return;
     if (version === null) {
+      // A token the box revoked: it closes the socket with 4001, which may
+      // still be on its way. Give it the grace; a 4001 meanwhile turned the
+      // annex detached (the close handler), and there is nothing left to do.
+      await new Promise((resolve) => setTimeout(resolve, this.timings.confirmGraceMs));
+      if (this.socket !== socket || !this.running || generation !== this.generation) return;
       this.logger.warn("Annex health answered without a version: the token is not confirmed");
       this.dropSocket();
       this.lost(DETAIL_NOT_CONFIRMED);

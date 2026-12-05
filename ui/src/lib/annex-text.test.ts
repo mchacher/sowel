@@ -23,6 +23,16 @@ describe("annex texts", () => {
       'annexes.error.limit{"max":"8"}',
     );
     expect(annexErrorText(new ApiError(400, "Something new"), t)).toBe("Something new");
+    // Review fix 9: the box's other refusals of the pairing.
+    expect(annexErrorText(new ApiError(502, "The box refused Sowel's name or address"), t)).toBe(
+      "annexes.error.linkRefused",
+    );
+    expect(
+      annexErrorText(new ApiError(503, "The box is in safe mode: restart it, then attach it"), t),
+    ).toBe("annexes.error.safeMode");
+    expect(
+      annexErrorText(new ApiError(502, "The box refused the pairing request (HTTP 415)"), t),
+    ).toBe('annexes.error.pairRefused{"status":"415"}');
     // Slice B — the owners' guard.
     expect(
       annexErrorText(new ApiError(409, 'Managed by the annex "Garage": change it on the box'), t),
@@ -31,6 +41,13 @@ describe("annex texts", () => {
 
   it("translates the link details", () => {
     expect(annexDetailText("The box has no live connection free", t)).toBe("annexes.detail.noSeat");
+    // Review fixes (2026-12-05): the firmware's close codes 1013 and 4003.
+    expect(
+      annexDetailText("The box has no live connection free, or sent too many events; retrying", t),
+    ).toBe("annexes.detail.tryAgainLater");
+    expect(annexDetailText("The box refuses this address: use its IP address", t)).toBe(
+      "annexes.error.refusesAddress",
+    );
     expect(annexDetailText("Connection lost (code 1006)", t)).toBe(
       'annexes.detail.lost{"code":"1006"}',
     );

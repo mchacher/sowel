@@ -25,7 +25,13 @@ import { AnnexClient, ORDER_NO_ANSWER, ORDER_NOT_SENT, type AnnexTimings } from 
 import { AnnexManager, type AnnexClientFactory } from "./annex-manager.js";
 import { AnnexMirror, type MirrorTimings } from "./annex-mirror.js";
 import { createSoliteIntegration } from "./solite-integration.js";
-import { FakeBox, RECORDED_IDS, SAFE_MODE_ANSWER, recordedAnnex } from "./test/fake-box.js";
+import {
+  BOX_ORDER_ANSWERS,
+  FakeBox,
+  RECORDED_IDS,
+  SAFE_MODE_ANSWER,
+  recordedAnnex,
+} from "./test/fake-box.js";
 
 // Spec 230, slice C — orders on an annex's equipments go to the box (FR11),
 // against the fake box. Every caller comes through EquipmentManager.runOrder:
@@ -306,12 +312,10 @@ describe("an order on an annex's equipment", () => {
   });
 
   it.each([
-    [{ status: 400, body: { error: "Invalid value for state" } }, "Invalid value for state"],
-    [
-      { status: 404, body: { error: "Order alias not found: nope" } },
-      "Order alias not found: nope",
-    ],
-    [{ status: 502, body: { error: "device did not answer" } }, "device did not answer"],
+    [BOX_ORDER_ANSWERS.invalidValue("state"), "Invalid value for state"],
+    [BOX_ORDER_ANSWERS.disabled, "Equipment is disabled"],
+    [BOX_ORDER_ANSWERS.aliasNotFound("nope"), "Order alias not found: nope"],
+    [BOX_ORDER_ANSWERS.noAnswer, "device did not answer"],
     [SAFE_MODE_ANSWER, "Safe mode: the engine is stopped"],
   ])("a refusal %j fails with the box's text, the route's 502, no retry", async (answer, text) => {
     await attach();
@@ -336,10 +340,47 @@ describe("an order on an annex's equipment", () => {
     expect(box.orders).toHaveLength(1);
   });
 
+  it("a box in safe mode refuses every order with its text", async () => {
+    await attach();
+    const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
+    box.safeMode = true;
+    const result = await equipments.executeOrder(lamp, "state", true);
+    expect(result).toEqual({ success: false, error: "Safe mode: the engine is stopped" });
+  });
+
+  it("an order whose connection is refused is Annex unreachable, not 'no answer': nothing left Sowel", async () => {
+    // Review fix 4: the box's port closed under the link (a box switched off
+    // at that instant). Whether the socket's close or the order comes first,
+    // the outcome is the same: 503 `Annex unreachable`, nothing sent.
+    const annexId = await attach();
+    const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
+    const stopped = box.stop();
+    const order = equipments.executeOrder(lamp, "state", true);
+    await stopped;
+    await expect(order).rejects.toMatchObject({ message: ANNEX_UNREACHABLE, status: 503 });
+    expect(box.orders).toEqual([]);
+    expect(outcomes(lamp)).toEqual([
+      expect.objectContaining({ type: "equipment.order.failed", error: ANNEX_UNREACHABLE }),
+    ]);
+    expect(manager.getById(annexId)?.status).toBe("unreachable");
+    await box.start();
+    await waitFor(() => manager.getById(annexId)?.status === "connected");
+    expect(box.orders).toEqual([]);
+  });
+
+  it("an order the box cut after it was written is 'no answer', the link kept", async () => {
+    const annexId = await attach();
+    const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
+    box.resetNext = 1;
+    const result = await equipments.executeOrder(lamp, "state", true);
+    expect(result).toEqual({ success: false, error: ORDER_NO_ANSWER });
+    expect(manager.getById(annexId)?.status).toBe("connected");
+  });
+
   it("is sent again once, 500 ms later, when the box answers Busy", async () => {
     await attach();
     const lamp = sowelIdOf(RECORDED_IDS.lamp)!;
-    box.orderAnswers.push({ status: 503, body: { error: "Busy" } });
+    box.orderAnswers.push(BOX_ORDER_ANSWERS.busy);
 
     const result = await equipments.executeOrder(lamp, "state", true);
 

@@ -167,6 +167,62 @@ describe("AnnexManager (spec 230, slice A)", () => {
     expect(manager.getAll()).toHaveLength(0);
   });
 
+  it("removal with hanging reads queued: the detach goes out on its own, within the detach timeout", async () => {
+    // Review fix 7: the card is gone already; the stopped client's queue may
+    // hold reads that each wait their 10 s. Here three reads the box never
+    // answers, 2 s each: the detach must not wait behind them.
+    const slowClients: AnnexClientFactory = (row, hooks) =>
+      new AnnexClient({
+        annexId: row.id,
+        address: row.address,
+        token: row.token,
+        logger: silentLogger,
+        topics: ["system"],
+        timings: { ...FAST, requestTimeoutMs: 2000 },
+        ...hooks,
+      });
+    manager.stop();
+    manager = new AnnexManager(db, new EventBus(silentLogger), settings, zones, silentLogger, {
+      makeClient: slowClients,
+    });
+    manager.start();
+    const box = await newBox();
+    const annex = (await manager.attach(attachInput(box))).annex;
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    box.holdPaths.add("/api/v1/devices");
+    const client = manager.getClient(annex.id)!;
+    const reads = [1, 2, 3].map(() => client.request("GET", "/api/v1/devices").catch(() => null));
+
+    const started = Date.now();
+    await manager.remove(annex.id);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(box.requests).toContain("DELETE /api/v1/system/sowel");
+    expect(box.attached).toBe(false);
+    await Promise.all(reads);
+  });
+
+  it("removing a detached annex does not call the box with its revoked token", async () => {
+    // Review fix 8: the box would answer 401 `Invalid or expired token`.
+    const box = await newBox();
+    const annex = (await manager.attach(attachInput(box))).annex;
+    await waitFor(() => manager.getById(annex.id)?.status === "connected");
+    box.detachFromBox();
+    await waitFor(() => manager.getById(annex.id)?.status === "detached");
+    await manager.remove(annex.id);
+    expect(box.requests).not.toContain("DELETE /api/v1/system/sowel");
+    expect(manager.getById(annex.id)).toBeNull();
+  });
+
+  it("a box in safe mode refuses the detach: removed all the same", async () => {
+    const box = await newBox();
+    const annex = (await manager.attach(attachInput(box))).annex;
+    box.safeMode = true;
+    await manager.remove(annex.id);
+    expect(box.requests).toContain("DELETE /api/v1/system/sowel");
+    expect(box.attached).toBe(true); // the box still holds the token: its own detach, later
+    expect(manager.getById(annex.id)).toBeNull();
+  });
+
   it(`refuses a ${MAX_ANNEXES + 1}th annex with 409, and gives the box its token back`, async () => {
     for (let i = 0; i < MAX_ANNEXES; i++) {
       const box = await newBox(`solite-00000${i}`);

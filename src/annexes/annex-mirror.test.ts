@@ -260,6 +260,44 @@ describe("the reconcile", () => {
     await waitFor(() => deviceOf(annexId, RECORDED_IDS.plugDevice)!.name === "Prise compteur");
   });
 
+  it("follows a device renamed on the box within the debounce, on its `device.updated` event", async () => {
+    // Review fix 11: the box now sends `device.updated` for a rename (with
+    // the device, as its `device.discovered` does); Sowel reads it again.
+    const annexId = await attach();
+    const plug = box.snapshot.devices.find((d) => d.id === RECORDED_IDS.plugDevice)!;
+    plug.name = "Prise compteur";
+    const reads = box.count("GET /api/v1/devices");
+    const started = Date.now();
+    box.pushEvents([{ type: "device.updated", device: { id: plug.id, name: plug.name } }]);
+    await waitFor(() => deviceOf(annexId, RECORDED_IDS.plugDevice)!.name === "Prise compteur");
+    expect(Date.now() - started).toBeLessThan(MIRROR_FAST.debounceMs! + 1500);
+    expect(box.count("GET /api/v1/devices")).toBe(reads + 1);
+    expect(box.liveSockets).toBe(1); // no reconnection was needed
+  });
+
+  it("does not push a value again when the box words it otherwise than Sowel stores it", async () => {
+    // Review fix 10: the box sends the plug's power as the string "1257";
+    // Sowel stores the number 1257 (spec 150). Compared raw, every reconcile
+    // re-pushed it (a spurious change, history point and recipe trigger).
+    const annexId = await attach();
+    const plug = box.snapshot.devices.find((d) => d.id === RECORDED_IDS.plugDevice)!;
+    const power = (plug.data as { key: string; value: unknown }[]).find((d) => d.key === "power")!;
+    power.value = "1257";
+    const src = `${annexId}/${RECORDED_IDS.plugDevice}`;
+    events.length = 0;
+    await mirror.reconcileNow(annexId);
+    await mirror.reconcileNow(annexId);
+    expect(events.filter((e) => e.type === "device.data.updated")).toEqual([]);
+    expect(devices.getDeviceDataValue(SOLITE_INTEGRATION_ID, src, "power")).toBe(1257);
+
+    // A real change, still as a string: pushed once, stored as a number.
+    power.value = "1300";
+    await mirror.reconcileNow(annexId);
+    await mirror.reconcileNow(annexId);
+    expect(events.filter((e) => e.type === "device.data.updated")).toHaveLength(1);
+    expect(devices.getDeviceDataValue(SOLITE_INTEGRATION_ID, src, "power")).toBe(1300);
+  });
+
   it("changes nothing when a read fails, and reads again 30 s later", async () => {
     const annexId = await attach();
     boxZone(box.snapshot, RECORDED_IDS.atelier).name = "Atelier bois";

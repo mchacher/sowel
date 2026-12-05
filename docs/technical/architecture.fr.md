@@ -455,9 +455,9 @@ on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appela
   `emitOrderOutcome`. Tous les appelants passent par là (la route, les ordres de zone, les
   recettes, les modes, les actions temporisées). L'ordre suit la file de requêtes du client (une à
   la fois, dans l'ordre) ; un 503 `Busy` est renvoyé une fois après 500 ms ; il échoue sans être
-  envoyé si son tour n'est pas venu en 10 s, et attend 13 s la réponse du boîtier (le délai des
-  ordres du boîtier est de 12 s) ; sans réponse, il échoue avec un sort inconnu et le lien est
-  gardé. Lien coupé : il échoue tout de suite avec `Annex unreachable` (un 503 de la route), et un
+  envoyé si son tour n'est pas venu en 10 s, et attend 15 s la réponse du boîtier (le délai des
+  ordres du boîtier est de 12 s, derrière l'unique fil de scripts du firmware) ; sans réponse, il
+  échoue avec un sort inconnu et le lien est gardé ; une connexion impossible (refusée, sans route) le fait échouer `Annex unreachable` et perd le lien ; une connexion coupée une fois l'ordre écrit compte comme envoyé (sort inconnu). Lien coupé : il échoue tout de suite avec `Annex unreachable` (un 503 de la route), et un
   ordre en file sur un lien perdu (ou en attente de sa relance après `Busy`) n'est jamais envoyé
   sur le suivant.
   Le suivi de confirmation des ordres (spec 141) ignore les ordres d'une annexe : jamais retenus,

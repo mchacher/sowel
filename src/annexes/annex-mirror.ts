@@ -36,6 +36,8 @@ import {
   isKnownEquipmentType,
   type EquipmentMirrorWriter,
 } from "../equipments/equipment-manager.js";
+import { parseWireValue } from "../shared/order-wire-value.js";
+import { normalizeValue } from "../shared/value-normalization.js";
 import type {
   Annex,
   AnnexStatus,
@@ -59,9 +61,14 @@ export const OFFLINE_AFTER_MS = 60_000;
 /** Most events held during a reconcile; beyond, the oldest are dropped (the next reads bring the values). */
 export const MAX_HELD_EVENTS = 10_000;
 
-/** The box's events that say its structure changed (FR8). */
+/**
+ * The box's events that say its structure changed (FR8). `device.updated` is
+ * the box's event for a device renamed (Sowel has none: its own rename emits
+ * nothing); whatever it carries, the box is read again.
+ */
 export const STRUCTURE_EVENTS = new Set([
   "device.discovered",
+  "device.updated",
   "device.removed",
   "zone.created",
   "zone.updated",
@@ -195,6 +202,27 @@ interface Snapshot {
 }
 
 type Json = Record<string, unknown>;
+
+/** A `device_data` row of a mirrored device, as `applyValues` compares it. */
+interface StoredDataRow {
+  key: string;
+  value: string | null;
+  type: string;
+  enum_values: string | null;
+  value_on: string | null;
+  value_off: string | null;
+}
+
+/** A `device_data.enum_values` column, tolerating malformed content (as the DeviceManager does). */
+function parseEnumValues(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : null;
+  } catch {
+    return null;
+  }
+}
 
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -888,10 +916,18 @@ export class AnnexMirror {
 
   // ── Values, statuses, offline ──────────────────────────────
 
-  /** The box's current values and statuses where Sowel's differ (after the commit). */
+  /**
+   * The box's current values and statuses where Sowel's differ (after the
+   * commit). The box's value is compared once normalized as
+   * `updateDeviceData` stores it (spec 150: a number sent as a string, an
+   * enum word), so that a value the box words otherwise than Sowel is not
+   * pushed again at every reconcile (a spurious change, history point and
+   * recipe trigger).
+   */
   private applyValues(annexId: string, state: MirrorState, devices: BoxDevice[]): void {
     const dataStmt = this.deps.db.prepare(
-      `SELECT dd.key, dd.value FROM device_data dd JOIN devices d ON d.id = dd.device_id
+      `SELECT dd.key, dd.value, dd.type, dd.enum_values, dd.value_on, dd.value_off
+       FROM device_data dd JOIN devices d ON d.id = dd.device_id
        WHERE d.integration_id = ? AND d.source_device_id = ?`,
     );
     const statusStmt = this.deps.db.prepare(
@@ -901,14 +937,21 @@ export class AnnexMirror {
       const src = `${annexId}/${d.id}`;
       try {
         const stored = new Map(
-          (dataStmt.all(SOLITE_INTEGRATION_ID, src) as { key: string; value: string | null }[]).map(
-            (r) => [r.key, r.value],
-          ),
+          (dataStmt.all(SOLITE_INTEGRATION_ID, src) as StoredDataRow[]).map((r) => [r.key, r]),
         );
         const payload: Record<string, unknown> = {};
         for (const data of d.data) {
-          if (data.value === null || data.value === undefined || !stored.has(data.key)) continue;
-          if (stored.get(data.key) !== JSON.stringify(data.value)) payload[data.key] = data.value;
+          if (data.value === null || data.value === undefined) continue;
+          const row = stored.get(data.key);
+          if (!row) continue;
+          const normalized = normalizeValue(
+            data.value,
+            row.type as DataType,
+            parseEnumValues(row.enum_values),
+            parseWireValue(row.value_on),
+            parseWireValue(row.value_off),
+          ).value;
+          if (row.value !== JSON.stringify(normalized)) payload[data.key] = data.value;
         }
         if (Object.keys(payload).length > 0) {
           this.deps.deviceManager.updateDeviceData(SOLITE_INTEGRATION_ID, src, payload);

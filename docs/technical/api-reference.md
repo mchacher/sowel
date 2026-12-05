@@ -681,15 +681,18 @@ could not open (logged once at warn).
 The box's refusals of the pairing are translated, never into a 401 (which would end the caller's
 session):
 
-| The box answers                       | Sowel answers                                          |
-| ------------------------------------- | ------------------------------------------------------ |
-| 401 `Invalid pairing code`            | 400 `Invalid pairing code`                             |
-| 403 `Setup required`                  | 409 `The box has no account yet`                       |
-| 409 `Already attached to Sowel`       | 409 `The box is already attached to a Sowel`           |
-| 429                                   | 429 `Too many attempts, retry in 1 minute`             |
-| 403 for the `Host` it was called with | 502 `The box refuses this address: use its IP address` |
-| No answer in 5 s, connection refused  | 502 `No answer from <address>`                         |
-| Anything else                         | 502 `No Solite box answers at <address>`               |
+| The box answers                        | Sowel answers                                             |
+| -------------------------------------- | --------------------------------------------------------- |
+| 401 `Invalid pairing code`             | 400 `Invalid pairing code`                                |
+| 403 `Setup required`                   | 409 `The box has no account yet`                          |
+| 409 `Already attached to Sowel`        | 409 `The box is already attached to a Sowel`              |
+| 429                                    | 429 `Too many attempts, retry in 1 minute`                |
+| 403 for the `Host` it was called with  | 502 `The box refuses this address: use its IP address`    |
+| 400 `Invalid name or url`              | 502 `The box refused Sowel's name or address`             |
+| 411, 413, 415                          | 502 `The box refused the pairing request (HTTP <n>)`      |
+| 503 `Safe mode: the engine is stopped` | 503 `The box is in safe mode: restart it, then attach it` |
+| No answer in 5 s, connection refused   | 502 `No answer from <address>`                            |
+| Anything else                          | 502 `No Solite box answers at <address>`                  |
 
 A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
 `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`
@@ -725,14 +728,14 @@ settings) while an annex is attached.
 caller: zone orders, recipes, modes, timed actions) is sent to the box's own order route with the
 alias and the value as received. Sowel applies none of its own checks; the box does.
 
-| The box                                                | Sowel answers                                                      | Event                      |
-| ------------------------------------------------------ | ------------------------------------------------------------------ | -------------------------- |
-| 200                                                    | 200 `{ success: true }`                                            | `equipment.order.executed` |
-| 400, 404, 502, 503 `Safe mode: ...`                    | 502 `{ error: <the box's text> }`                                  | `equipment.order.failed`   |
-| 503 `Busy`                                             | sent again once after 500 ms                                       |                            |
-| The order's turn has not come in 10 s                  | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
-| Sent, no answer in 13 s (link kept)                    | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
-| Link down or lost before the order left, token revoked | 503 `Annex unreachable`, at once                                   | `equipment.order.failed`   |
+| The box                                                             | Sowel answers                                                      | Event                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
+| 200                                                                 | 200 `{ success: true }`                                            | `equipment.order.executed` |
+| 400, 404, 502, 503 `Safe mode: ...`                                 | 502 `{ error: <the box's text> }`                                  | `equipment.order.failed`   |
+| 503 `Busy`                                                          | sent again once after 500 ms                                       |                            |
+| The order's turn has not come in 10 s                               | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
+| Sent, no answer in 15 s (link kept)                                 | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
+| Link down, no connection, lost before the order left, token revoked | 503 `Annex unreachable`, at once                                   | `equipment.order.failed`   |
 
 A failed order is never sent later, and `POST /api/v1/zones/:id/orders/:orderKey` counts it in
 `errors`. The new value comes back through the box's stream as `equipment.data.changed`.

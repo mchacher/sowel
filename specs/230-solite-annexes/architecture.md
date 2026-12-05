@@ -52,8 +52,8 @@ timeout; the `ws` package as a client (today a type-only import in `src/api/webs
 client in tests). A promise queue gives "one request at a time"; orders use the same queue.
 Exposes `pair`, `health`, `getDevices`, `getZones`, `getEquipments`, `sendOrder`, `detach`,
 `getRecipes`, `getRecipeInstances`, `getModes`, and an event callback. One retry of a `Busy`
-answer. Maps the close codes (4001, 1013), an HTTP 503 on the upgrade and an HTTP 401 to
-statuses. A socket it closed itself starts one reconnection, not two. Never throws out of a
+answer. Maps the close codes (4001, 4003, 1013), an HTTP 503 on the upgrade and an HTTP 401 to
+statuses; a request is bound to the link it was queued on. A socket it closed itself starts one reconnection, not two. Never throws out of a
 handler.
 
 ### New: `src/annexes/annex-mirror.ts`

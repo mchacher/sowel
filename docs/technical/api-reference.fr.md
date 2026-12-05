@@ -615,15 +615,18 @@ ligne warn).
 
 Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de l'appelant) :
 
-| Le boîtier répond                           | Sowel répond                                           |
-| ------------------------------------------- | ------------------------------------------------------ |
-| 401 `Invalid pairing code`                  | 400 `Invalid pairing code`                             |
-| 403 `Setup required`                        | 409 `The box has no account yet`                       |
-| 409 `Already attached to Sowel`             | 409 `The box is already attached to a Sowel`           |
-| 429                                         | 429 `Too many attempts, retry in 1 minute`             |
-| 403 pour le `Host` avec lequel on l'appelle | 502 `The box refuses this address: use its IP address` |
-| Pas de réponse en 5 s, connexion refusée    | 502 `No answer from <address>`                         |
-| Autre chose                                 | 502 `No Solite box answers at <address>`               |
+| Le boîtier répond                           | Sowel répond                                              |
+| ------------------------------------------- | --------------------------------------------------------- |
+| 401 `Invalid pairing code`                  | 400 `Invalid pairing code`                                |
+| 403 `Setup required`                        | 409 `The box has no account yet`                          |
+| 409 `Already attached to Sowel`             | 409 `The box is already attached to a Sowel`              |
+| 429                                         | 429 `Too many attempts, retry in 1 minute`                |
+| 403 pour le `Host` avec lequel on l'appelle | 502 `The box refuses this address: use its IP address`    |
+| 400 `Invalid name or url`                   | 502 `The box refused Sowel's name or address`             |
+| 411, 413, 415                               | 502 `The box refused the pairing request (HTTP <n>)`      |
+| 503 `Safe mode: the engine is stopped`      | 503 `The box is in safe mode: restart it, then attach it` |
+| Pas de réponse en 5 s, connexion refusée    | 502 `No answer from <address>`                            |
+| Autre chose                                 | 502 `No Solite box answers at <address>`                  |
 
 Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :
 `annex.created`, `annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`),
@@ -663,14 +666,14 @@ appelant : ordres de zone, recettes, modes, actions temporisées) part vers la r
 boîtier avec l'alias et la valeur reçus. Sowel n'applique aucun de ses propres contrôles ; le
 boîtier applique les siens.
 
-| Le boîtier                                                    | Sowel répond                                                       | Événement                  |
-| ------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
-| 200                                                           | 200 `{ success: true }`                                            | `equipment.order.executed` |
-| 400, 404, 502, 503 `Safe mode: ...`                           | 502 `{ error: <le texte du boîtier> }`                             | `equipment.order.failed`   |
-| 503 `Busy`                                                    | renvoyé une fois après 500 ms                                      |                            |
-| Le tour de l'ordre n'est pas venu en 10 s                     | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
-| Envoyé, pas de réponse en 13 s (lien gardé)                   | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
-| Lien coupé ou perdu avant le départ de l'ordre, jeton révoqué | 503 `Annex unreachable`, tout de suite                             | `equipment.order.failed`   |
+| Le boîtier                                                                         | Sowel répond                                                       | Événement                  |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
+| 200                                                                                | 200 `{ success: true }`                                            | `equipment.order.executed` |
+| 400, 404, 502, 503 `Safe mode: ...`                                                | 502 `{ error: <le texte du boîtier> }`                             | `equipment.order.failed`   |
+| 503 `Busy`                                                                         | renvoyé une fois après 500 ms                                      |                            |
+| Le tour de l'ordre n'est pas venu en 10 s                                          | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
+| Envoyé, pas de réponse en 15 s (lien gardé)                                        | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
+| Lien coupé, pas de connexion, lien perdu avant le départ de l'ordre, jeton révoqué | 503 `Annex unreachable`, tout de suite                             | `equipment.order.failed`   |
 
 Un ordre en échec n'est jamais envoyé plus tard, et `POST /api/v1/zones/:id/orders/:orderKey` le
 compte dans `errors`. La nouvelle valeur revient par le flux du boîtier en

@@ -117,15 +117,18 @@ interface Annex {
 - The box's refusals, translated so that Sowel's interface never mistakes them for its own session
   ending (a 401 from Sowel's API logs the user out):
 
-| The box answers                            | Sowel answers                                          |
-| ------------------------------------------ | ------------------------------------------------------ |
-| 401 `Invalid pairing code`                 | 400 `Invalid pairing code`                             |
-| 403 `Setup required`                       | 409 `The box has no account yet`                       |
-| 409 `Already attached to Sowel`            | 409 `The box is already attached to a Sowel`           |
-| 429                                        | 429 `Too many attempts, retry in 1 minute`             |
-| 403 for the `Host` it was called with      | 502 `The box refuses this address: use its IP address` |
-| No answer in 5 s, connection refused       | 502 `No answer from <address>`                         |
-| Anything else (not JSON, 404, another 400) | 502 `No Solite box answers at <address>`               |
+| The box answers                                       | Sowel answers                                             |
+| ----------------------------------------------------- | --------------------------------------------------------- |
+| 401 `Invalid pairing code`                            | 400 `Invalid pairing code`                                |
+| 403 `Setup required`                                  | 409 `The box has no account yet`                          |
+| 409 `Already attached to Sowel`                       | 409 `The box is already attached to a Sowel`              |
+| 429                                                   | 429 `Too many attempts, retry in 1 minute`                |
+| 403 for the `Host` it was called with                 | 502 `The box refuses this address: use its IP address`    |
+| 400 `Invalid name or url` (review fix 9)              | 502 `The box refused Sowel's name or address`             |
+| 411, 413, 415 (review fix 9)                          | 502 `The box refused the pairing request (HTTP <n>)`      |
+| 503 `Safe mode: the engine is stopped` (review fix 9) | 503 `The box is in safe mode: restart it, then attach it` |
+| No answer in 5 s, connection refused                  | 502 `No answer from <address>`                            |
+| Anything else (not JSON, 404, another 400)            | 502 `No Solite box answers at <address>`                  |
 
 `PUT /api/v1/annexes/:id` (admin) `{ address?, name?, parentZoneId? }`: a new address is tried at
 once; a new name renames the grafted zone and a new parent moves it, once it exists (slice B).
@@ -149,15 +152,22 @@ One client per annex, Sowel to the box.
 - **Alive**: the box sends a WebSocket ping every 30 s and drops a client silent for 60 s; the
   `ws` client answers the pings by itself. Sowel takes 45 s without any frame from the box (a
   ping or a message) as a lost link and closes the socket.
-- **Lost** (the socket closes, a request times out): status `unreachable`, `statusDetail` says
-  why, and Sowel tries again every 10 s, without end.
+- **Lost** (the socket closes, a request times out or its connection fails): status
+  `unreachable`, `statusDetail` says why, and Sowel tries again every 10 s, without end. Amended
+  at the review (fix 1): a request queued before a loss fails unsent at its turn and never
+  touches the next link. Close 4003 after the upgrade (the box's `Host` or `Origin` rule, review
+  fix 2): `unreachable`, `The box refuses this address: use its IP address`, tried again as a
+  loss (the admin will give the box's IP address).
 - **Refused** (the socket closed with 4001, or a 401 on any route but the health): the box
   revoked the token (a detach or a factory reset on its side). Status `detached`, `No longer
 attached: attach it again from the box, or remove it`. Sowel stops trying until the box is
   attached again (FR2).
 - **No seat**: the box has 4 live seats, for its own pages and for Sowel. A 5th client is refused
   (the socket closed with 1013 by the box, an HTTP 503 before the upgrade by Solite's host
-  program): `unreachable`, `The box has no live connection free`, tried again as a loss.
+  program): `unreachable`, tried again as a loss. The firmware sends 1013 also to a client that
+  read its events too slowly (its queue overflowed), so the close's detail is `The box has no
+live connection free, or sent too many events; retrying` (review fix 2); the HTTP 503 keeps
+  `The box has no live connection free`.
 - Every handler of the client catches its errors: a box that sends anything at all never brings
   Sowel down.
 
@@ -184,8 +194,9 @@ Each device of the box is a Sowel device, through the `DeviceManager` as an inte
   values, on and off values), its manufacturer, model and power source too.
 - **Its name is the box's**, set by the mirror at each reconcile (FR8) through a mirror-only
   entry point: `upsertFromDiscovery` alone would name it by its source id and keep that name. The
-  box sends no event when a device is renamed (nor does Sowel's API), so a rename on the box
-  reaches Sowel at the next reconcile.
+  box sends `device.updated` when a device is renamed (Sowel's own API emits nothing; added at
+  the review, fix 11), which reads the box again as any structure event does; a box without that
+  event reaches Sowel at the next reconcile.
 - A data event of the box (`device.data.updated`: `deviceId`, `key`, `value`, `timestamp`) becomes
   `updateDeviceData("solite", sourceDeviceId, { [key]: value })`. Amended at slice B: no
   `sourceTimestamp`, which Sowel's history and energy writers read as an aligned historical window
@@ -293,10 +304,11 @@ stopped`) → `equipment.order.failed` with the box's text, and the route answer
   local failure.
 - One order at a time per annex, in the order they came. Amended at slice C: an order whose turn
   has not come within 10 s fails unsent (`Annex busy: the order was not sent`); once sent it
-  waits 13 s for the box's answer (the box answers an order within its own deadline of 12 s plus
-  0.5 s, Solite `orders/queue.rs` and `api/orders.rs`), and no answer by then fails it with its
-  fate unknown (`No answer from the annex: the order may still be carried out`) without dropping
-  the link. A 503 whose text is `Busy` is sent again once, after 500 ms, unless the link was lost
+  waits 15 s for the box's answer (the box answers an order within its own deadline of 12 s plus
+  0.5 s, Solite `orders/queue.rs` and `api/orders.rs`, and the firmware runs every request that
+  is not a GET on one script thread, one at a time, `http_server.rs`; 13 s until the review fix
+  3), and no answer by then fails it with its fate unknown (`No answer from the annex: the order
+may still be carried out`) without dropping the link. A connection that could not be made (refused, no route, no name, the connect timed out) is not that case: nothing left Sowel, the order fails `Annex unreachable` and the link is lost (review fix 4). A connection cut once the order was written (a reset) counts as sent: its fate unknown, the link kept. A 503 whose text is `Busy` is sent again once, after 500 ms, unless the link was lost
   meanwhile; any other 503 is a failure.
 - **Link down**: the order fails at once, `Annex unreachable`. It is not kept for later: a light
   switched minutes after the tap is worse than a failure shown.
@@ -458,7 +470,8 @@ Every slice: `npm run validate` green, the docs checks green.
   stays valid.
 - **Two boxes with a room of the same name**: no clash, each is under its own grafted zone, and
   each grafted zone has the name given in Sowel.
-- **A device renamed on the box**: no event; the name follows at the next reconcile (FR5).
+- **A device renamed on the box**: `device.updated`, read again within 2 s (review fix 11); a box
+  without that event: the name follows at the next reconcile (FR5).
 - **Four pages of the box open**: no live seat for Sowel; `unreachable` with its reason, tried
   again every 10 s (FR3).
 - **A second main meter**: Sowel allows one `main_energy_meter` and one production meter.

@@ -56,15 +56,17 @@ arrive avec une version ultérieure de Solite. Saisir l'adresse marche toujours.
 
 En cas de problème, le formulaire le dit :
 
-| Message                                     | Que faire                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------- |
-| Code de rattachement invalide               | Vérifiez le code, ou demandez-en un nouveau au boîtier (5 minutes). |
-| Le boîtier n'a pas encore de compte         | Créez d'abord le compte du boîtier, sur le boîtier.                 |
-| Le boîtier est déjà rattaché à un Sowel     | Détachez-le d'abord sur le boîtier.                                 |
-| Trop de tentatives, réessayez dans 1 minute | Patientez une minute.                                               |
-| Le boîtier refuse cette adresse             | Utilisez son adresse IP plutôt qu'un nom.                           |
-| Pas de réponse de l'adresse                 | Vérifiez l'adresse, que le boîtier est allumé et sur votre réseau.  |
-| Aucun boîtier Solite ne répond à l'adresse  | Autre chose répond à cette adresse : vérifiez-la.                   |
+| Message                                                       | Que faire                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Code de rattachement invalide                                 | Vérifiez le code, ou demandez-en un nouveau au boîtier (5 minutes). |
+| Le boîtier n'a pas encore de compte                           | Créez d'abord le compte du boîtier, sur le boîtier.                 |
+| Le boîtier est déjà rattaché à un Sowel                       | Détachez-le d'abord sur le boîtier.                                 |
+| Trop de tentatives, réessayez dans 1 minute                   | Patientez une minute.                                               |
+| Le boîtier refuse cette adresse                               | Utilisez son adresse IP plutôt qu'un nom.                           |
+| Le boîtier a refusé le nom de la maison ou l'adresse de Sowel | Raccourcissez le nom de la maison (Réglages), puis réessayez.       |
+| Le boîtier est en mode sans échec                             | Redémarrez le boîtier, puis rattachez-le.                           |
+| Pas de réponse de l'adresse                                   | Vérifiez l'adresse, que le boîtier est allumé et sur votre réseau.  |
+| Aucun boîtier Solite ne répond à l'adresse                    | Autre chose répond à cette adresse : vérifiez-la.                   |
 
 Un mauvais code ne vous déconnecte jamais de Sowel.
 
@@ -106,8 +108,8 @@ L'annexe fonctionne alors comme le reste de la maison :
 **Le boîtier en est maître.** Une pièce, un équipement ou un appareil de l'annexe porte la marque
 **Annexe : Garage**, ses boutons de modification sont masqués, et **Ouvrir le boîtier** mène aux
 pages du boîtier, où il se modifie. Une pièce renommée, un équipement ajouté ou supprimé sur le
-boîtier se voit dans Sowel en quelques secondes ; un appareil renommé sur le boîtier prend son
-nouveau nom à la reconnexion suivante. Sowel refuse toute modification de ces éléments, quel que
+boîtier se voit dans Sowel en quelques secondes ; un appareil renommé sur le boîtier suit aussi
+en quelques secondes (un boîtier dont le logiciel n'annonce pas encore un renommage : le nom suit à la reconnexion suivante). Sowel refuse toute modification de ces éléments, quel que
 soit le demandeur : « Géré par l'annexe « Garage » : se modifie sur le boîtier ».
 
 Les réglages Sowel d'un équipement de l'annexe (choix d'historique, confirmation avant un ordre,
