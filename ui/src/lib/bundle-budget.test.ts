@@ -45,7 +45,7 @@ describe("check-bundle-budget", () => {
   });
 
   it("fails an entry chunk over budget", () => {
-    const r = run(dist({ "index-a.js": 1_100_000 }, []));
+    const r = run(dist({ "index-a.js": 1_350_000 }, []));
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/entry chunk/);
   });
