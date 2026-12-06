@@ -11,6 +11,27 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.93.x: Solite, an outbuilding seen from Sowel
+
+### v1.93.0 — 2026-12-06 { #v1-93-0 }
+
+Sowel can now attach a Solite, the small Zigbee box that runs an outbuilding on its own (a garage, a workshop, a studio). Its rooms, equipments and devices show in Sowel, you can operate them from there, and its recipes and modes are listed with their state. Solite stays the owner: what it runs is made and changed on Solite, and keeps running when the link drops.
+
+**After the update:**
+
+- **Nothing changes until you attach a Solite.** On Solite: Settings > Link with Sowel > Attach to Sowel; in Sowel: Administration > Solite > Attach a Solite, with the pairing code. See [Solite](user/annexes.md).
+- **Two migrations add the `annexes` tables** and the link of mirrored rooms, equipments and devices to their Solite.
+- **Solite updates show in Sowel only when Solite knows of them.** Until Solite checks for updates on its own (mchacher/solite#194), turn on its automatic check, or check by hand on Solite.
+
+- Feat (core): **Solite annexes** (spec 230, #1357, #1375). An admin attaches a Solite by address or as found on the network, with its pairing code. Its rooms go under a zone you choose; its equipments and devices are mirrored read-only (a change through the API answers 409); orders go to the Solite and its answer shows. Its recipes and modes are listed with their state, and the link's state shows on its card.
+- Feat (ui): **« Solite » everywhere, and the countdown of a Solite recipe** (#1371, #1372, #1373, #1376). The menu entry is Administration > Solite (`/solite`, old `/annexes` links redirect), its wording mirrors Solite's « Link with Sowel », and a running Solite recipe with a timer shows its countdown.
+- Feat (ui): **Solite's updates in Sowel** (#1377, #1378). A newer Solite version, and Solite recipes with a newer version, show on its card, as a dot on its menu entry and in the top bar's updates list, each linking to the page on Solite where it is applied. `Annex.updates` in the API.
+- Feat (ui): **a share icon on the shared-access guest page** (#1364). One tap opens the sheet on « Share this access ».
+- Fix (ws): **the app resyncs when it comes back from the background** (#1353). A phone app suspended with a dead socket refetches every store after 30 s hidden, and a ping replaces a socket silent for 5 s. A car no longer shows unplugged for hours.
+- Maintenance: dependency updates (#1356, #1358, #1359, #1361 to #1363, #1365 to #1370), including @fastify/static 11 and the minimatch and glob advisories. Registry: renault 0.3.0 (#1354).
+
+---
+
 ## 1.92.x: Administration and My account
 
 ### v1.92.0 — 2026-11-29 { #v1-92-0 }
