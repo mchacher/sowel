@@ -136,7 +136,8 @@ portail : regardez-le avant de réessayer, il a peut-être bougé. » Une ouvert
 plafonds dès qu'elle est envoyée, quoi que fasse le portail.
 
 La page est en français sur un téléphone réglé en français, et en anglais sur tous les autres.
-Elle tient sur un seul écran. La roue dentée en haut à droite ouvre **Réglages** : les
+Elle tient sur un seul écran. L'icône de partage (trois ronds reliés) en haut à gauche et la roue
+dentée en haut à droite ouvrent **Réglages** : les
 dernières commandes du téléphone, et un **QR code** que le visiteur fait scanner à la personne qui
 l'accompagne pour installer un second téléphone sur le même accès. Quand cette personne n'est pas
 là, **Partager** envoie le même lien par le menu de partage du téléphone (Messages, WhatsApp,

@@ -73,6 +73,9 @@ export const guestHtml = (b: GuestBranding) => `<!doctype html>
     <header class="top">
       <div class="brand" id="brand"></div>
       <span class="pill idle" id="pill"><span class="dot"></span><span id="pillText"></span></span>
+      <button class="gear sharebtn" id="shareBtn" type="button" aria-controls="sheet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>
+      </button>
       <button class="gear" id="gear" type="button" aria-controls="sheet" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
       </button>
@@ -141,6 +144,7 @@ body{margin:0;background:var(--night);color:var(--ink);overflow:hidden;
 .gear,.x{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--muted);
   display:grid;place-items:center;cursor:pointer;padding:0}
 .gear{position:absolute;top:12px;right:8px}
+.sharebtn{right:auto;left:8px}
 .gear svg,.x svg{width:22px;height:22px}
 .gear:hover,.gear:focus-visible,.x:hover,.x:focus-visible{color:var(--ink);background:rgba(255,255,255,.06);outline:none}
 .brand{font-size:24px;font-weight:600;margin:0 0 12px;letter-spacing:-.01em;overflow-wrap:anywhere}
@@ -368,6 +372,8 @@ export const GUEST_JS = `(function () {
   var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var ANDROID = /Android/.test(UA);
   var SHARE_ICON = '<svg class="k" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M6 11H5v10h14V11h-1"></path></svg>';
+  // The standard share glyph — three linked circles — on every share control of the page; SHARE_ICON stays the iOS glyph the install hint names.
+  var SHARE_GLYPH = '<svg class="k" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>';
   var HINT_OFF = "sowel-shared-access-install-off";
   var installPrompt = null;
 
@@ -764,11 +770,14 @@ export const GUEST_JS = `(function () {
 
   // ── Settings (R5.22) ─────────────────────────────────────
   var shareUrl = null;
-  function setSheet(open) {
+  var opener = "gear";
+  function setSheet(open, from) {
+    if (open) opener = from || "gear";
     $("sheet").classList.toggle("open", open);
-    $("gear").setAttribute("aria-expanded", open ? "true" : "false");
+    $("gear").setAttribute("aria-expanded", open && opener === "gear" ? "true" : "false");
+    $("shareBtn").setAttribute("aria-expanded", open && opener === "shareBtn" ? "true" : "false");
     if (open) { renderJournal(); loadShare(); setTimeout(function () { $("shClose").focus(); }, 30); }
-    else $("gear").focus();
+    else $(opener).focus();
   }
   function loadShare() {
     $("share").hidden = true; $("shareErr").textContent = "";
@@ -785,6 +794,8 @@ export const GUEST_JS = `(function () {
   $("gear").title = T.settings;
   $("shTitle").textContent = T.settings;
   $("shClose").setAttribute("aria-label", T.close);
+  $("shareBtn").setAttribute("aria-label", T.share);
+  $("shareBtn").title = T.share;
   $("shareTitle").textContent = T.share;
   $("shareHint").textContent = T.shareHint;
   $("qr").alt = T.qr;
@@ -792,7 +803,7 @@ export const GUEST_JS = `(function () {
   // The phone's own share sheet (Messages, WhatsApp, mail…), where the browser offers one.
   var CAN_SEND = typeof navigator.share === "function";
   $("send").hidden = !CAN_SEND;
-  $("send").innerHTML = SHARE_ICON;
+  $("send").innerHTML = SHARE_GLYPH;
   $("send").appendChild(document.createTextNode(T.send));
   $("installClose").setAttribute("aria-label", T.close);
   $("installClose").addEventListener("click", function () {
@@ -806,7 +817,9 @@ export const GUEST_JS = `(function () {
     p.prompt();
     renderInstallHint();
   });
-  $("gear").addEventListener("click", function () { setSheet(true); });
+  $("gear").addEventListener("click", function () { setSheet(true, "gear"); });
+  // One tap to what a guest most often wants here: hand the access to the person coming along.
+  $("shareBtn").addEventListener("click", function () { setSheet(true, "shareBtn"); });
   $("shClose").addEventListener("click", function () { setSheet(false); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && $("sheet").classList.contains("open")) setSheet(false);

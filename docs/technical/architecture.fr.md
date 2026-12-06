@@ -518,7 +518,7 @@ Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-soli
 - La page routée a sa propre frontière d'erreur, réinitialisée à la navigation : une page en échec laisse la barre du haut et la navigation utilisables.
 - `hls.js` se charge au lancement du direct d'une caméra ; les icônes de plugins passent par la liste fermée de `ui/src/lib/plugin-icons.ts`. Une règle de lint refuse un import d'espace de noms de `lucide-react` et un import statique de `hls.js`.
 - Le service worker met en cache tous les chunks, différés compris, sous le plafond Workbox de 2 Mio par fichier ; une PWA installée ouvre n'importe quelle page hors ligne.
-- La CI vérifie la taille du premier chargement après le build (`npm run check:bundle` dans `ui/` : chunk d'entrée ≤ 1 000 000 octets, entrée et chunks préchargés ≤ 1 400 000 octets).
+- La CI vérifie la taille du premier chargement après le build (`npm run check:bundle` dans `ui/` : chunk d'entrée ≤ 1 300 000 octets, entrée et chunks préchargés ≤ 1 400 000 octets).
 
 ---
 
