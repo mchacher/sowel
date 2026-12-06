@@ -657,7 +657,9 @@ box's own network name (`solite-<6 hex>`), its identity: the same box attached a
 annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
 `updates` (#1377) is `{ software: { latest, releaseUrl } | null, recipes: [{ id, name, version,
 latestVersion }] }`: what Solite has to update, read from its `GET /system/version` and
-`GET /plugins` when the link opens and every hour, and from its `system.update.available` at once.
+`GET /plugins` when the link opens, every hour, 5 s after a recipe instance starts, stops, is created
+or removed (an updated recipe restarts its instances), 30 s after a failed read, and from its
+`system.update.available` at once.
 `software` is set only while `latest` is newer than `version`. A change emits `annex.updated`.
 Nothing is installed from Sowel.
 

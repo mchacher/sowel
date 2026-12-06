@@ -590,7 +590,9 @@ maison), d'après la dernière lecture du boîtier. `status` vaut `connecting`, 
 nouveau garde son annexe. `zoneId` est la zone greffée, `null` tant que les pièces du boîtier n'ont pas été reprises une première fois.
 `updates` (#1377) vaut `{ software: { latest, releaseUrl } | null, recipes: [{ id, name, version,
 latestVersion }] }` : ce que Solite a à mettre à jour, lu sur ses `GET /system/version` et
-`GET /plugins` à l'ouverture du lien puis toutes les heures, et pris de son
+`GET /plugins` à l'ouverture du lien, toutes les heures, 5 s après le démarrage, l'arrêt, la création ou
+la suppression d'une instance de recette (une recette mise à jour redémarre ses instances), 30 s
+après une lecture en échec, et pris de son
 `system.update.available` dès qu'il arrive. `software` n'est rempli que tant que `latest` est plus
 récente que `version`. Un changement émet `annex.updated`. Rien ne s'installe depuis Sowel.
 

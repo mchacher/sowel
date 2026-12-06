@@ -667,4 +667,35 @@ describe("what runs on an annex: orders are not starved", () => {
     expect(tail).toContain("GET /api/v1/modes");
     expect(annexId).toBeTruthy();
   });
+
+  it("serves Solite's software and recipe updates on the annex, and forgets them on removal (#1377)", async () => {
+    box.versionInfo = {
+      current: "0.12.0",
+      latest: "0.13.0",
+      updateAvailable: true,
+      releaseUrl: "https://github.com/mchacher/solite/releases/tag/v0.13.0",
+    };
+    box.plugins = [
+      {
+        manifest: { id: "motion-light", name: "Motion Light", version: "1.1.2", type: "recipe" },
+        latestVersion: "1.2.0",
+      },
+    ];
+    const annexId = await attach();
+    await waitFor(() => (manager.getById(annexId)?.updates.recipes.length ?? 0) > 0);
+    const annex = manager.getById(annexId);
+    expect(annex?.updates.recipes).toEqual([
+      { id: "motion-light", name: "Motion Light", version: "1.1.2", latestVersion: "1.2.0" },
+    ]);
+    // The recorded box runs an older version than 0.13.0: the software update shows.
+    expect(annex?.updates.software?.latest).toBe("0.13.0");
+    expect(
+      events.some(
+        (e) =>
+          e.type === "annex.updated" && e.annex.id === annexId && e.annex.updates.recipes.length,
+      ),
+    ).toBe(true);
+    await manager.remove(annexId);
+    expect(manager.getById(annexId)).toBeNull();
+  });
 });
