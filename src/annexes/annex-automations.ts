@@ -5,8 +5,10 @@
 // The reads: `GET /api/v1/recipes`, `/recipe-instances` and `/modes`, after
 // each reconcile of the mirror, and after 2 s without another trigger when the
 // box streams `recipe.instance.created`, `.removed`, `.started`, `.stopped` or
-// `.error`, or any `mode.*` event. `recipe.instance.state.changed`, sent at
-// each run of a recipe, triggers nothing.
+// `.error`, `.state.changed`, or any `mode.*` event (#1373: the box's
+// `.state.changed` carries no state, so the countdown of a running recipe,
+// `state.timerExpiresAt`, is read with the instances; a recipe sends it when
+// its timer starts or ends, and the wait coalesces a burst into one read).
 //
 // The reads share the annex client's one queue with the orders. They go one
 // after the other (each waits for the previous answer before queueing the
@@ -25,20 +27,17 @@ export const AUTOMATIONS_DEBOUNCE_MS = 2_000;
 /** A read that failed while the link is up is tried again after this long. */
 export const AUTOMATIONS_RETRY_MS = 30_000;
 
-/** The recipe events that read the instances again (FR12). Not `.state.changed`. */
+/** The recipe events that read the instances again (FR12, amended by #1373). */
 export const RECIPE_TRIGGERS = new Set([
   "recipe.instance.created",
   "recipe.instance.removed",
   "recipe.instance.started",
   "recipe.instance.stopped",
+  "recipe.instance.state.changed",
   "recipe.instance.error",
 ]);
 
-/**
- * What a box event makes Sowel read again, or null for nothing.
- * `recipe.instance.state.changed` is null here; it reads the instances only
- * for an instance in error (see `onEvents`).
- */
+/** What a box event makes Sowel read again, or null for nothing. */
 export function automationsTrigger(type: string): "instances" | "modes" | null {
   if (RECIPE_TRIGGERS.has(type)) return "instances";
   if (type.startsWith("mode.")) return "modes";
@@ -79,6 +78,8 @@ interface BoxInstance {
   recipeId: string;
   enabled: boolean;
   params: Json;
+  /** The deadline the recipe counts down to (`state.timerExpiresAt`), if any. */
+  timerExpiresAt: string | null;
 }
 
 interface BoxMode {
@@ -131,7 +132,14 @@ function parseInstance(raw: unknown): BoxInstance | null {
     recipeId,
     enabled: raw.enabled === true,
     params: isObject(raw.params) ? raw.params : {},
+    timerExpiresAt: parseDeadline(isObject(raw.state) ? raw.state.timerExpiresAt : undefined),
   };
+}
+
+/** An ISO date the box gives as a deadline, or null. */
+function parseDeadline(v: unknown): string | null {
+  const s = str(v, 64);
+  return s !== null && !Number.isNaN(Date.parse(s)) ? s : null;
 }
 
 function parseMode(raw: unknown): BoxMode | null {
@@ -220,18 +228,6 @@ export class AnnexAutomationsReader {
     for (const event of events) {
       try {
         const type = typeof event.type === "string" ? event.type : "";
-        // An instance in error does not run: its state change is a person's
-        // enable, disable or edit on the box (the box sends no `.stopped` for an
-        // instance that did not run), so its instances are read again. A running
-        // instance's state changes, at each of its runs, read nothing (FR12).
-        if (type === "recipe.instance.state.changed") {
-          const id = str(event.instanceId);
-          if (id && state.errors.has(id)) {
-            trigger = true;
-            state.pending.add("instances");
-          }
-          continue;
-        }
         const part = automationsTrigger(type);
         if (!part) continue;
         trigger = true;
@@ -265,6 +261,8 @@ export class AnnexAutomationsReader {
         error: state.errors.get(inst.id)?.text ?? null,
       };
       if (recipe?.icon) out.icon = recipe.icon;
+      // A disabled instance shows no countdown (Sowel's own rows do the same).
+      if (inst.enabled && inst.timerExpiresAt) out.timerExpiresAt = inst.timerExpiresAt;
       return out;
     });
     return {

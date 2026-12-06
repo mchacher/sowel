@@ -409,7 +409,9 @@ Détails : [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shar
 ## Annexes (spec 230)
 
 `src/annexes/` rattache des boîtiers Solite à ce Sowel. Un boîtier Solite automatise seul une
-annexe et sert une partie de l'API de Sowel ; Sowel en est le client.
+dépendance et sert une partie de l'API de Sowel ; Sowel en est le client. L'interface l'appelle
+**Solite** (page **Administration > Solite**, route `/solite`) ; le code, les tables et l'API
+gardent le nom `annex`.
 
 - **`AnnexManager`** tient la table `annexes` (migration `048`) et ses règles : le rattachement par
   code (`annex-pairing.ts`, les refus du boîtier traduits pour qu'aucun ne soit un 401), le même

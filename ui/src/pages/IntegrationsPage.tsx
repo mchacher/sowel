@@ -122,7 +122,7 @@ function CoreIntegrationRow({
   return (
     <IntegrationRow
       integration={integration}
-      onOpen={() => navigate("/annexes")}
+      onOpen={() => navigate("/solite")}
       onRefresh={onRefresh}
     />
   );

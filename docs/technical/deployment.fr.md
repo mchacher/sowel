@@ -107,9 +107,9 @@ environment:
 - Ne listez que le proxy. `X-Forwarded-For` n'est cru que si la connexion vient d'une adresse listée, donc un appareil qui joint Sowel directement depuis sa propre adresse ne peut pas en choisir une autre. Lister toute une plage du LAN rendrait ce choix à chacun de ses appareils.
 - Faire confiance à la passerelle Docker revient à faire confiance à tout ce que Docker relaie par elle, pas seulement au tunnel : les autres processus de l'hôte qui se connectent à `localhost:3000` et, avec le proxy userland par défaut de Docker, les clients qui joignent le port publié en IPv6. Pour en exclure les appareils du LAN, publiez le port en IPv4 uniquement (`"0.0.0.0:3000:3000"`). Le montage le plus strict fait tourner le connecteur du tunnel comme conteneur sur le réseau de Sowel, avec une adresse fixe, et ne liste que cette adresse.
 
-### Trouver les boîtiers Solite sur le réseau (spec 230)
+### Trouver Solite sur le réseau (spec 230)
 
-Le formulaire de rattachement d'**Administration > Annexes** liste les boîtiers Solite que Sowel entend en mDNS. Avec le fichier compose livré, Sowel est sur le réseau bridge de Docker, où le multicast n'arrive pas : la liste reste vide et un boîtier se rattache par son adresse, ce qui marche toujours. Pour avoir la liste, Sowel a besoin du réseau de l'hôte, ce qui change trois choses dans le fichier compose :
+Le formulaire de rattachement d'**Administration > Solite** liste les Solite que Sowel entend en mDNS. Avec le fichier compose livré, Sowel est sur le réseau bridge de Docker, où le multicast n'arrive pas : la liste reste vide et un Solite se rattache par son adresse, ce qui marche toujours. Pour avoir la liste, Sowel a besoin du réseau de l'hôte, ce qui change trois choses dans le fichier compose :
 
 ```yaml
 services:

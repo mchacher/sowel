@@ -327,9 +327,11 @@ Read-only; the settings stay on the box.
 - At each reconcile Sowel also reads `GET /api/v1/recipes`, `/recipe-instances` and `/modes`.
   It reads them again, after 2 s without another such event, when the box sends
   `recipe.instance.created`, `.removed`, `.started`, `.stopped` or `.error`, or any `mode.*` event.
-  `recipe.instance.state.changed` (sent at each run of a recipe) triggers nothing. Amended at slice D:
-  except for an instance in error, which does not run: the box sends no `.stopped` when it is
-  disabled, only a state change, so that one reads the instances again (2 s wait as well).
+  Amended by #1373 (2026-12-06): `recipe.instance.state.changed` reads the instances again too
+  (2 s wait as well). The box's event carries no state, and the countdown of a running recipe
+  (`state.timerExpiresAt`) is only in `GET /recipe-instances`. A recipe sends it when its timer
+  starts or ends, and the wait turns a burst into one read. (Before: it triggered nothing, except
+  for an instance in error.)
 - They are kept in memory, per annex; nothing is written to the database.
 - `GET /api/v1/annexes/:id/automations` (any session):
 
@@ -343,15 +345,16 @@ interface AnnexAutomations {
     zoneId: string | null; // Sowel's mirrored zone, from the instance's first zone parameter
     enabled: boolean;
     error: string | null;
+    timerExpiresAt?: string; // #1373: the running timer's deadline, absent when none or disabled
   }[];
   modes: { id: string; name: string; active: boolean }[];
 }
 ```
 
-- **On a mirrored zone's page**, with Sowel's own recipes of the zone: a group "Runs on the box"
+- **On a mirrored zone's page**, with Sowel's own recipes of the zone: a group "Runs on Solite"
   lists the instances of that zone (those without a zone, on the grafted zone), each with its
-  name and state (enabled, disabled, in error) and a link "Set on the box". No toggle, no edit.
-- **On the annex's card**: "Active on the box: Night" (its active modes), or nothing when none is.
+  name and state (enabled, disabled, in error) and a link "Set on Solite". No toggle, no edit. A running timer counts down on the row (#1373).
+- **On the annex's card**: "Active on Solite: Night" (its active modes), or nothing when none is.
 - The box's modes are not in Sowel's Modes page (two "Night" would mislead).
 
 ### FR13 — Finding the boxes on the network (slice E, optional)
@@ -397,15 +400,27 @@ of the box's memory. Built on Sowel's side before 110b (2026-12-03), against a f
 
 ## UI
 
-- **Administration, a page "Annexes"** (admin; French "Annexes"). One card per annex: its name,
-  the box's name and version, its address, a status dot with its words (Connected, Connecting,
-  Unreachable, Detached) and the detail, "Open the box", "Change" (name, address, parent zone),
-  "Remove". A detached annex offers "Attach again" (a code).
-- **"Add an annex"**: the address, the code, the name, the parent zone. A help line: "On the box:
-  Settings, Link with Sowel, Attach to Sowel. It shows its address and a code valid 5 minutes."
-- **Mirrored zones, equipments and devices**: the mark "Annex: <name>", no edit controls, "Open
-  the box". An equipment of an unreachable annex is offline as any offline equipment, and its
-  card says why ("Annex unreachable").
+The interface says **Solite** (French « Solite », masculine: « un Solite », « Connecté »,
+« Détaché »), never "annex", "box", « annexe » or « boîtier » (issues #1371, #1372). The code,
+the tables and the API keep `annex`.
+
+- **Administration > Solite** (admin; in the Connexions group; route `/solite`, was `/annexes`),
+  a page "Link with Solite" (French « Lien avec Solite »). It mirrors the card "Link with Sowel"
+  (« Lien avec Sowel ») and its "Attach to Sowel" (« Rattacher à Sowel ») on Solite's side. One
+  card per attached Solite: its name, its network name and version, its address, a status dot
+  with its words (Connected, Connecting, Unreachable, Detached; French Connecté, Connexion en
+  cours, Injoignable, Détaché) and the detail, "Open Solite" (« Ouvrir Solite »), "Change"
+  (name, address, parent zone), "Remove". A detached one offers "Attach again" (a code).
+- **"Attach a Solite"** (« Rattacher un Solite »): the address, the pairing code (« Code
+  d'appairage »), the name, the parent zone. A help line: "On Solite: Settings, Link with Sowel,
+  Attach to Sowel. A code lasts 5 minutes."
+- **Mirrored zones, equipments and devices**: the mark "Solite: <name>" (« Solite : <nom> »), no
+  edit controls, "Open Solite". A refused change reads "Managed by the Solite "<name>": change it
+  on Solite" (« Géré par le Solite « <nom> » : se modifie sur Solite »). An equipment of an
+  unreachable Solite is offline as any offline equipment, and its card says why ("Solite
+  unreachable", « Solite injoignable »).
+- **What runs on Solite**: the group "Runs on Solite" (« Tourne sur Solite »), the link "Set on
+  Solite" (« Régler sur Solite »), and on the card "Active on Solite: Night".
 - Texts in English and French, sentence case, no middle dot and no em dash (issue #1343).
 - Mockups are validated with the user before slice A's and slice B's interface is built.
 

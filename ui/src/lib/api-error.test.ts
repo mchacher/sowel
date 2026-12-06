@@ -20,7 +20,7 @@ describe("apiErrorMessage", () => {
       t,
     );
     expect(text.message).toBe(
-      "Géré par l'annexe «\u202fGarage\u202f»\u202f: se modifie sur le boîtier",
+      "Géré par le Solite «\u202fGarage\u202f»\u202f: se modifie sur Solite",
     );
   });
 

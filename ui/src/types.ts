@@ -1646,6 +1646,8 @@ export interface AnnexRecipeInstance {
   zoneId: string | null;
   enabled: boolean;
   error: string | null;
+  /** #1373: the deadline a running timer counts down to; absent otherwise. */
+  timerExpiresAt?: string;
 }
 
 /** Spec 230 (FR13) — a Solite box heard on the network in the last minute. */

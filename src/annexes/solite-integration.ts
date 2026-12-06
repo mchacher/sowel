@@ -18,7 +18,7 @@ export function createSoliteIntegration(annexes: Pick<AnnexManager, "getAll">): 
   return {
     id: SOLITE_INTEGRATION_ID,
     name: "Solite",
-    description: "Solite boxes attached as annexes",
+    description: "Solite devices attached to this Sowel",
     icon: "Box",
     getStatus(): IntegrationStatus {
       const all = annexes.getAll();

@@ -51,7 +51,7 @@ describe("the annex card", () => {
     ]);
     render(<AnnexesPage />);
     expect(
-      screen.getByText("Actifs sur le boîtier\u202f: Nuit, Hiver", { normalizer: (text) => text }),
+      screen.getByText("Actifs sur Solite\u202f: Nuit, Hiver", { normalizer: (text) => text }),
     ).toBeTruthy();
   });
 
@@ -62,28 +62,28 @@ describe("the annex card", () => {
       { id: "h", name: "Hiver", active: true },
     ]);
     render(<AnnexesPage />);
-    expect(screen.getByText("Active on the box: Nuit, Hiver")).toBeTruthy();
+    expect(screen.getByText("Active on Solite: Nuit, Hiver")).toBeTruthy();
   });
 
   it("says nothing when no mode is active", () => {
     withModes([{ id: "a", name: "Absent", active: false }]);
     render(<AnnexesPage />);
-    expect(screen.queryByText(/Active on the box/)).toBeNull();
+    expect(screen.queryByText(/Active on Solite/)).toBeNull();
   });
 
   it("follows a change of the box's modes", () => {
     withModes([{ id: "n", name: "Nuit", active: true }]);
     render(<AnnexesPage />);
-    expect(screen.getByText("Active on the box: Nuit")).toBeTruthy();
+    expect(screen.getByText("Active on Solite: Nuit")).toBeTruthy();
     act(() => withModes([{ id: "j", name: "Jour", active: true }]));
-    expect(screen.getByText("Active on the box: Jour")).toBeTruthy();
+    expect(screen.getByText("Active on Solite: Jour")).toBeTruthy();
   });
 
   it("says the box is in safe mode while connected, and what it means", () => {
     withModes([], { ...annex, boxMode: "safe" });
     render(<AnnexesPage />);
-    expect(screen.getByText("Connected, the box is in safe mode")).toBeTruthy();
-    expect(screen.getByText("Its automations are stopped. Open the box to see why.")).toBeTruthy();
+    expect(screen.getByText("Connected, Solite is in safe mode")).toBeTruthy();
+    expect(screen.getByText("Its automations are stopped. Open Solite to see why.")).toBeTruthy();
   });
 
   it("says nothing of safe mode for a box running normally, or not connected", () => {
@@ -104,7 +104,7 @@ describe("the annex card", () => {
     render(<AnnexesPage />);
     // The narrow no-break space of French typography, kept as is.
     expect(
-      screen.getByText("Actif sur le boîtier\u202f: Nuit", { normalizer: (text) => text }),
+      screen.getByText("Actif sur Solite\u202f: Nuit", { normalizer: (text) => text }),
     ).toBeTruthy();
   });
 });

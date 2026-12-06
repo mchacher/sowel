@@ -4,6 +4,7 @@ import { ExternalLink, Router } from "lucide-react";
 import { useAnnexes } from "../../store/useAnnexes";
 import { SliceHeader } from "../home/Panel";
 import { RecipeIconTile } from "../recipes/RecipeIconTile";
+import { CountdownTimer } from "../recipes/recipe-form-fields";
 import { annexInstanceState, annexInstancesOfZone } from "../../lib/annex-automations";
 
 /**
@@ -63,12 +64,18 @@ export function AnnexRecipesSection({ zoneId, annexId }: { zoneId: string; annex
                 {inst.recipeName}
               </span>
               <span
-                className={`col-start-2 row-start-2 min-w-0 truncate text-caption ${state === "error" ? "text-error font-medium" : "text-text-secondary"} ${faded}`}
+                className={`col-start-2 row-start-2 min-w-0 flex items-center gap-1.5 text-caption ${state === "error" ? "text-error font-medium" : "text-text-secondary"} ${faded}`}
                 title={inst.error ?? undefined}
               >
-                {state === "error"
-                  ? t("annexes.automations.error", { reason: inst.error })
-                  : t(`annexes.automations.${state}`)}
+                <span className="min-w-0 truncate">
+                  {state === "error"
+                    ? t("annexes.automations.error", { reason: inst.error })
+                    : t(`annexes.automations.${state}`)}
+                </span>
+                {/* #1373: a running timer counts down, as on Sowel's own recipe rows. */}
+                {state === "enabled" && inst.timerExpiresAt && (
+                  <CountdownTimer expiresAt={inst.timerExpiresAt} />
+                )}
               </span>
               {annex && (
                 <a

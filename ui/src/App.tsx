@@ -147,13 +147,14 @@ export default function App() {
               }
             />
             <Route
-              path="/annexes"
+              path="/solite"
               element={
                 <AdminRoute>
                   <AnnexesPage />
                 </AdminRoute>
               }
             />
+            <Route path="/annexes" element={<Navigate to="/solite" replace />} />
             <Route
               path="/mqtt-publishers"
               element={

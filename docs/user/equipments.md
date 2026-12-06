@@ -282,17 +282,17 @@ The **back** link returns to where you came from: the room, the dashboard, a mod
 
 The page loads the equipment once, then follows its live values without asking the server again. Only that first load, or a **Retry**, can fail. If the server is busy or cannot be reached at that moment, the page says so (« Server busy », « Cannot connect ») and offers **Retry**, unless Sowel already has the equipment in hand: the page then shows it and keeps it live, with no message. « Equipment not found » means the equipment really does not exist.
 
-### An equipment of an annex
+### An equipment of a Solite
 
-An equipment brought by an [annex](annexes.md) is marked **Annex: <name>** on its page. The box
-owns it: its name, type, room and bindings are set on the box, so the page has no **Edit**, no
-configuration card and no delete. **Open the box** leads to the box's pages. Its values, status and
+An equipment brought by a [Solite](annexes.md) is marked **Solite: <name>** on its page. Solite
+owns it: its name, type, room and bindings are set on Solite, so the page has no **Edit**, no
+configuration card and no delete. **Open Solite** leads to Solite's pages. Its values, status and
 history are Sowel's as for any equipment, it can go on the dashboard, in a recipe's settings or in
-a mode, and it shows offline when the box has been unreachable for a minute. Its orders go to
-the box, which applies its own rules: a refusal shows the box's reason, and while the box is
-unreachable an order fails at once with **Annex unreachable** (see
-[Ordering the annex](annexes.md#ordering-the-annex)). Its Sowel-only settings (history choices,
-confirmation, energy profile) stay at their defaults for now.
+a mode, and it shows offline when Solite has been unreachable for a minute. Its orders go to
+Solite, which applies its own rules: a refusal shows Solite's reason, and while Solite is
+unreachable an order fails at once with **Solite unreachable** (see
+[Ordering a Solite's equipments](annexes.md#ordering-the-annex)). Its Sowel-only settings (history
+choices, confirmation, energy profile) stay at their defaults for now.
 
 ### Changing the device
 
