@@ -5,7 +5,7 @@ import type { EquipmentType, ZoneWithChildren } from "../../types";
 import { DeviceSelector } from "./DeviceSelector";
 import { getDevices, type DeviceWithData } from "../../api";
 import { typesOfferedOnEdit } from "../../../../src/shared/equipment-type-change";
-import { flattenZonesWithPath } from "../../lib/zone-path";
+import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
 
@@ -116,7 +116,8 @@ export function EquipmentForm({
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);
 
-  const flatZones = useMemo(() => flattenZonesWithPath(zones), [zones]);
+  // Spec 230 — an annex's zones take no equipment of Sowel's.
+  const flatZones = useMemo(() => flattenZonesWithPath(withoutAnnexZones(zones)), [zones]);
   const availableTypes = excludeTypes
     ? EQUIPMENT_TYPE_KEYS.filter((et) => !excludeTypes.has(et.value))
     : EQUIPMENT_TYPE_KEYS;

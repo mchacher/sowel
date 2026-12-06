@@ -43,6 +43,7 @@ interface Device {
   status: DeviceStatus;
   powerSource: PowerSource; // Spec 143
   lastSeen: string | null; // ISO 8601
+  annexId?: string; // Spec 230: an annex's device (integrationId "solite"); read-only
   rawExpose?: unknown; // Raw plugin-specific metadata
   createdAt: string;
   updatedAt: string;

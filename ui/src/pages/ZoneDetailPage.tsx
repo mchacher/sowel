@@ -6,6 +6,7 @@ import { useAuth } from "../store/useAuth";
 import { useRecipes } from "../store/useRecipes";
 import { getZone } from "../api";
 import { ZoneForm, flattenZoneTree } from "../components/zones/ZoneForm";
+import { AnnexMark } from "../components/annexes/AnnexMark";
 import { ArrowLeft, Loader2, Map, Pencil, Trash2, ChevronRight, FolderOpen } from "lucide-react";
 import type { ZoneWithChildren, RecipeActionDef, RecipeInstance, RecipeInfo } from "../types";
 import { useWsSubscription } from "../hooks/useWsSubscription";
@@ -209,8 +210,10 @@ export function ZoneDetailPage() {
           {zone.description && (
             <p className="text-body text-text-secondary mt-1">{zone.description}</p>
           )}
+          {/* Spec 230 — a zone an annex brought is changed on the box. */}
+          {zone.annexId && <AnnexMark annexId={zone.annexId} className="mt-2" />}
         </div>
-        {isAdmin && (
+        {isAdmin && !zone.annexId && (
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowEditForm(true)}

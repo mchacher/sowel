@@ -216,7 +216,8 @@ export function EvHomeChargingSection({
           )
         )}
 
-        {isAdmin && (
+        {/* Spec 230 — an annex's vehicle is set on the box. */}
+        {isAdmin && !equipment.annexId && (
           <div className="pt-3 border-t border-border-light">
             <label className="flex items-center gap-2 text-small text-text cursor-pointer">
               <input

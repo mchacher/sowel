@@ -3,6 +3,7 @@ import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { DeviceManager } from "../devices/device-manager.js";
 import type { IntegrationPlugin } from "../integrations/integration-registry.js";
+import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import type { EngineEvent } from "../shared/types.js";
 
 // Spec 111 — Plugin soft isolation via scoped Proxy.
@@ -175,7 +176,8 @@ export function makeDeviceManagerProxy(
   logger: Logger,
 ): DeviceManager {
   const denyForeign = (integrationId: string, op: string): void => {
-    if (integrationId !== pluginId) {
+    // Spec 230 — `solite` holds the annexes' devices; it is the core's, never a plugin's.
+    if (integrationId !== pluginId || integrationId === SOLITE_INTEGRATION_ID) {
       logger.warn(
         { pluginId, integrationId, op },
         "Plugin denied DeviceManager call on foreign integration",
@@ -253,6 +255,13 @@ export function makeDeviceManagerProxy(
           return () => {
             logger.warn({ pluginId }, "Plugin denied DeviceManager.delete (admin-only)");
             throw new Error(`Plugin "${pluginId}" cannot call DeviceManager.delete`);
+          };
+        // Spec 230 — the annex mirror's writer writes an annex's devices past
+        // the owners' guard: the core's own, never a plugin's.
+        case "takeMirrorWriter":
+          return () => {
+            logger.warn({ pluginId, op: String(prop) }, "Plugin denied DeviceManager mirror call");
+            throw new Error(`Plugin "${pluginId}" cannot call DeviceManager.${String(prop)}`);
           };
         default: {
           // Read methods (getAll, getById, getDeviceData, getDeviceDataValue,

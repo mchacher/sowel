@@ -202,6 +202,8 @@ export interface Device {
   powerSource: PowerSource;
   lastSeen: string | null;
   rawExpose?: unknown;
+  /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -277,6 +279,8 @@ export interface Zone {
   icon?: string;
   description?: string;
   displayOrder: number;
+  /** Spec 230 — the annex that brought this zone (its grafted zone or one of its rooms); read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -429,6 +433,8 @@ export interface Equipment {
   icon?: string;
   description?: string;
   enabled: boolean;
+  /** Spec 230 — the annex that brought this equipment; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
   /** Flexible-load declaration (spec 140). Present only when the admin
@@ -2062,6 +2068,18 @@ export type EngineEvent =
   | { type: "energy.ev_session.deleted"; sessionId: string; chargerId: string }
   // Sunlight events
   | { type: "sunlight.changed" }
+  // Annex events (spec 230), on the `system` topic
+  | { type: "annex.created"; annex: Annex }
+  | { type: "annex.updated"; annex: Annex }
+  | { type: "annex.removed"; annexId: string }
+  | {
+      type: "annex.status.changed";
+      annexId: string;
+      status: AnnexStatus;
+      statusDetail: string | null;
+    }
+  // Spec 230 (FR12) — what runs on the box changed; `GET /annexes/:id/automations` reads it.
+  | { type: "annex.automations.changed"; annexId: string }
   // MQTT Broker events
   | { type: "mqtt-broker.created"; broker: MqttBroker }
   | { type: "mqtt-broker.updated"; broker: MqttBroker }
@@ -2328,6 +2346,113 @@ export interface SavedChart {
   config: SavedChartConfig;
   createdAt: string;
   updatedAt: string;
+}
+
+// ============================================================
+// Annexes (spec 230): a Solite box attached to this Sowel
+// ============================================================
+
+/** Where the link with an annex stands. Kept in memory, not in the table. */
+export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
+
+/**
+ * How the box runs, from its health at the last connection: `safe` when its
+ * engine is stopped (safe mode, entered only through a reboot). A box that
+ * sends no `mode` runs normally. Kept in memory, not in the table.
+ */
+export type AnnexBoxMode = "normal" | "safe";
+
+/** One attached Solite box. Its token is never part of this shape. */
+export interface Annex {
+  id: string;
+  /** Chosen in Sowel at the attach; the grafted zone's name (slice B). */
+  name: string;
+  /** The box's own name on the network (`solite-<6 hex>`, `solite` on a Mac): its identity. */
+  boxName: string;
+  /** `http://<private IPv4 or box name>[:port]`. */
+  address: string;
+  version: string | null;
+  parentZoneId: string;
+  /** The grafted zone; null until the first mirror (slice B). */
+  zoneId: string | null;
+  status: AnnexStatus;
+  /** Why it is not connected, in plain words; null when connected. */
+  statusDetail: string | null;
+  /** From the box's health at the last connection; `normal` until one was read. */
+  boxMode: AnnexBoxMode;
+  attachedAt: string;
+  /**
+   * The names of the box's main or production meters, mirrored as plain
+   * energy meters (Sowel keeps one of each for the house). From the last
+   * reading of the box; empty until then.
+   */
+  retypedMeters: string[];
+}
+
+/**
+ * Spec 230 (FR12) — one recipe instance running on an annex's box, read-only
+ * in Sowel. Its settings stay on the box.
+ */
+export interface AnnexRecipeInstance {
+  /** The box's id. */
+  id: string;
+  recipeId: string;
+  /** The box's recipe name, in the user's language when the box has it. */
+  recipeName: string;
+  /** The box recipe's Lucide icon name; absent when it declares none. */
+  icon?: string;
+  /**
+   * Sowel's mirrored zone, from the instance's first zone parameter (the
+   * box's root zone is the grafted zone). Null when the instance names no
+   * zone Sowel knows: the interface shows it on the grafted zone.
+   */
+  zoneId: string | null;
+  enabled: boolean;
+  /**
+   * The box's last error for this instance (`recipe.instance.error`), until it
+   * starts or stops again. Kept in memory from the stream: null after a
+   * restart of Sowel until the box reports one again.
+   */
+  error: string | null;
+}
+
+/**
+ * Spec 230 (FR13) — a Solite box heard on the network (mDNS `_solite._tcp`)
+ * in the last minute, for the attach form.
+ */
+export interface DiscoveredBox {
+  /** The box's TXT `name`, else its mDNS instance name. */
+  boxName: string;
+  /** `http://<private IPv4>[:port]`, as the attach form takes it. */
+  address: string;
+  /** The box's TXT `version`; null when it gives none. */
+  version: string | null;
+  /** An annex of this Sowel has this `boxName`. */
+  attached: boolean;
+  /** The box's own TXT `attached` (to this Sowel or another); null when it gives none. */
+  boxAttached: boolean | null;
+}
+
+/** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
+export interface AnnexAutomations {
+  recipeInstances: AnnexRecipeInstance[];
+  modes: { id: string; name: string; active: boolean }[];
+}
+
+/**
+ * Spec 230 (FR11) — what the box answered an order on one of its equipments.
+ * `unreachable`: nothing reached the box (the link is down, or it did not
+ * answer); the order fails at once and is never kept for later.
+ */
+export type AnnexOrderResult = { ok: true } | { ok: false; error: string; unreachable: boolean };
+
+/**
+ * Spec 230 (FR11) — sends an order on an annex's equipment to its box. Given
+ * to the EquipmentManager at start, so that `src/equipments/` does not import
+ * `src/annexes/`. Never throws: every failure is a result.
+ */
+export interface AnnexOrderDispatcher {
+  sendOrder(equipmentId: string, alias: string, value: unknown): Promise<AnnexOrderResult>;
 }
 
 // ============================================================

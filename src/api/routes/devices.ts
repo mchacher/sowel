@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { DeviceManager } from "../../devices/device-manager.js";
+import { DeviceError, type DeviceManager } from "../../devices/device-manager.js";
 import type { BatteryMonitor } from "../../devices/battery-monitor.js";
 import type { Logger } from "../../core/logger.js";
 
@@ -53,21 +53,32 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
     async (request, reply) => {
       const { name, zoneId } = request.body;
 
-      const device = deviceManager.update(request.params.id, { name, zoneId });
-      if (!device) {
-        return reply.code(404).send({ error: "Device not found" });
+      try {
+        const device = deviceManager.update(request.params.id, { name, zoneId });
+        if (!device) {
+          return reply.code(404).send({ error: "Device not found" });
+        }
+        return device;
+      } catch (err) {
+        // Spec 230 — an annex's device: 409 `Managed by the annex …`.
+        if (err instanceof DeviceError) return reply.code(err.status).send({ error: err.message });
+        throw err;
       }
-      return device;
     },
   );
 
   // DELETE /api/v1/devices/:id — Remove device
   app.delete<{ Params: { id: string } }>("/api/v1/devices/:id", async (request, reply) => {
-    const deleted = deviceManager.delete(request.params.id);
-    if (!deleted) {
-      return reply.code(404).send({ error: "Device not found" });
+    try {
+      const deleted = deviceManager.delete(request.params.id);
+      if (!deleted) {
+        return reply.code(404).send({ error: "Device not found" });
+      }
+      return reply.code(204).send();
+    } catch (err) {
+      if (err instanceof DeviceError) return reply.code(err.status).send({ error: err.message });
+      throw err;
     }
-    return reply.code(204).send();
   });
 
   // GET /api/v1/devices/suggest — Suggest compatible devices for an equipment type

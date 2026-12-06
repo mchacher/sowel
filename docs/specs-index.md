@@ -370,9 +370,9 @@ Specs are grouped by theme and annotated with status:
 
 ## Solite annexes (draft)
 
-| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                                          |
-| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Not built. A Solite box (a separate ESP32 project serving a subset of Sowel's API) attached by address and pairing code: the box owns its annex, Sowel mirrors its zones and equipments read-only, forwards orders, shows its recipes and modes. |
+| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                                           |
+| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Slices A to E built: an admin attaches a Solite box (`AnnexClient`, mDNS `annexes/discovered`); its rooms, equipments, devices mirrored read-only (`AnnexMirror`, `annexId`, 409); orders go to the box; its recipes and modes shown. Unreleased. |
 
 ---
 

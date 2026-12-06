@@ -41,6 +41,8 @@ import { MissingBindingsModal } from "../components/equipments/MissingBindingsMo
 import { GateControl } from "../components/equipments/GateControl";
 import { HeaterControl } from "../components/equipments/HeaterControl";
 import { ButtonActionsSection } from "../components/equipments/ButtonActionsSection";
+import { AnnexMark } from "../components/annexes/AnnexMark";
+import { useAnnexOrders } from "../components/annexes/useAnnexOrders";
 import { EnergyDataPanel } from "../components/equipments/EnergyDataPanel";
 import { ElectricalMeteringPanel } from "../components/equipments/ElectricalMeteringPanel";
 import { MeteringParentPanel } from "../components/equipments/MeteringParentPanel";
@@ -111,6 +113,11 @@ export function EquipmentDetailPage() {
   const isAdmin = useAuth((s) => s.user?.role === "admin");
 
   const { equipment, fromStore, notFound, error: loadError, retry } = useEquipmentDetail(id);
+  // Spec 230 — an order on an annex's equipment that failed says why.
+  const annexOrders = useAnnexOrders(
+    { id: equipment?.id ?? "", annexId: equipment?.annexId },
+    (alias, value) => executeOrder(equipment?.id ?? "", alias, value),
+  );
   // The equipment's room: the subtitle names it, and the back link goes there
   // when the page was not opened from a link that says where it came from.
   const zoneId = equipment?.zoneId;
@@ -332,6 +339,11 @@ export function EquipmentDetailPage() {
                 <span className="text-warning-ink ml-2">{t("common.disabled")}</span>
               )}
             </p>
+            {/* Spec 230 — an equipment an annex brought is changed on the box. */}
+            {equipment.annexId && <AnnexMark annexId={equipment.annexId} className="mt-1" />}
+            {annexOrders.failure && (
+              <p className="text-caption text-warning-ink mt-1">{annexOrders.failure}</p>
+            )}
             {/* Spec 188 — what became of the last tracked order (gate, cover). */}
             <OrderOutcomeLine equipmentId={equipment.id} className="mt-1" />
             {actionBinding && actionBinding.value != null && (
@@ -349,7 +361,7 @@ export function EquipmentDetailPage() {
             )}
           </div>
         </div>
-        {isAdmin && (
+        {isAdmin && !equipment.annexId && (
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowEditForm(true)}
@@ -377,15 +389,9 @@ export function EquipmentDetailPage() {
             <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
             <div className="flex flex-wrap items-center gap-3">
               {!!findMainOnOffOrder(equipment.orderBindings) && (
-                <LightControl
-                  equipment={equipment}
-                  onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-                />
+                <LightControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
               )}
-              <SolarControl
-                equipment={equipment}
-                onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-              />
+              <SolarControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
             </div>
           </div>
         )}
@@ -396,10 +402,7 @@ export function EquipmentDetailPage() {
       {(isShutterFamily || equipment.type === "pool_cover") && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <ShutterControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <ShutterControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -407,10 +410,7 @@ export function EquipmentDetailPage() {
       {equipment.type === "pool_pump" && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <LightControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <LightControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -418,10 +418,7 @@ export function EquipmentDetailPage() {
       {equipment.type === "pool_heat_pump" && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <PoolHeatPumpControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <PoolHeatPumpControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -429,10 +426,7 @@ export function EquipmentDetailPage() {
       {isThermostat && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <ThermostatCard
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <ThermostatCard equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -440,10 +434,7 @@ export function EquipmentDetailPage() {
       {isGate && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <GateControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <GateControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -451,10 +442,7 @@ export function EquipmentDetailPage() {
       {equipment.type === "water_valve" && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <WaterValveControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <WaterValveControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -462,10 +450,7 @@ export function EquipmentDetailPage() {
       {isHeater && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <HeaterControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <HeaterControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -473,10 +458,7 @@ export function EquipmentDetailPage() {
       {equipment.type === "electric_vehicle" && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <ElectricVehicleControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <ElectricVehicleControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -484,10 +466,7 @@ export function EquipmentDetailPage() {
       {equipment.type === "ev_charger" && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <EvChargerControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <EvChargerControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
@@ -495,19 +474,13 @@ export function EquipmentDetailPage() {
       {equipment.type === "vmc" && equipment.enabled && (
         <div className="card p-4 mb-6">
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
-          <VmcControl
-            equipment={equipment}
-            onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-          />
+          <VmcControl equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
       )}
 
       {/* Media player controls */}
       {equipment.type === "media_player" && equipment.enabled && (
-        <MediaPlayerPanel
-          equipment={equipment}
-          onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
-        />
+        <MediaPlayerPanel equipment={equipment} onExecuteOrder={annexOrders.exec} />
       )}
 
       {/* Appliance status */}
@@ -527,14 +500,14 @@ export function EquipmentDetailPage() {
           dataBindings={equipment.dataBindings}
           orderBindings={equipment.orderBindings}
           equipmentId={equipment.id}
-          onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
+          onExecuteOrder={annexOrders.exec}
         />
       ) : equipment.type === "camera" ? (
         <CameraPanel
           dataBindings={equipment.dataBindings}
           orderBindings={equipment.orderBindings}
           equipmentId={equipment.id}
-          onExecuteOrder={(alias, value) => executeOrder(equipment.id, alias, value)}
+          onExecuteOrder={annexOrders.exec}
         />
       ) : equipment.type === "ups" ? (
         <UpsPanel dataBindings={equipment.dataBindings} />
@@ -622,8 +595,9 @@ export function EquipmentDetailPage() {
 
       {/* Configuration — admin only. Spec 196 (pr9-config): every setting is a
           collapsed row here with a one-line summary, below what the page is used
-          for; nothing configures above the chart any more. */}
-      {isAdmin && (
+          for; nothing configures above the chart any more. Spec 230: none for an
+          annex's equipment, whose settings are the box's. */}
+      {isAdmin && !equipment.annexId && (
         <div className="card mb-6 divide-y divide-border-light">
           <div className="flex items-center gap-2 p-4">
             <Settings size={16} strokeWidth={1.5} className="text-text-tertiary" />

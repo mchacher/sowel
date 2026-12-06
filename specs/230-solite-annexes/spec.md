@@ -1,6 +1,8 @@
 # Spec 230 — Solite annexes: a Solite box shown and operated from Sowel
 
-**Status**: Draft 2026-12-01. Nothing built. Five slices (A to E), each its own pull request.
+**Status**: Draft 2026-12-01. All five slices (A to E) built 2026-12-03 on
+`feat/230-solite-annexes` (see `night-notes.md`), not released, no pull request: awaiting the
+maintainer's test with a real box.
 
 ## Context
 
@@ -81,6 +83,7 @@ interface Annex {
   zoneId: string | null; // the grafted zone; null until the first mirror (slice B)
   status: AnnexStatus;
   statusDetail: string | null; // why it is not connected, in plain words
+  boxMode: "normal" | "safe"; // from the box's health at the last connection; in memory (end-to-end fixes)
   attachedAt: string; // ISO 8601
 }
 ```
@@ -115,15 +118,18 @@ interface Annex {
 - The box's refusals, translated so that Sowel's interface never mistakes them for its own session
   ending (a 401 from Sowel's API logs the user out):
 
-| The box answers                            | Sowel answers                                          |
-| ------------------------------------------ | ------------------------------------------------------ |
-| 401 `Invalid pairing code`                 | 400 `Invalid pairing code`                             |
-| 403 `Setup required`                       | 409 `The box has no account yet`                       |
-| 409 `Already attached to Sowel`            | 409 `The box is already attached to a Sowel`           |
-| 429                                        | 429 `Too many attempts, retry in 1 minute`             |
-| 403 for the `Host` it was called with      | 502 `The box refuses this address: use its IP address` |
-| No answer in 5 s, connection refused       | 502 `No answer from <address>`                         |
-| Anything else (not JSON, 404, another 400) | 502 `No Solite box answers at <address>`               |
+| The box answers                                                                                                      | Sowel answers                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 401 `Invalid pairing code`                                                                                           | 400 `Invalid pairing code`                                                                      |
+| 403 `Setup required`                                                                                                 | 409 `The box has no account yet`                                                                |
+| 409 `Already attached to Sowel`                                                                                      | 409 `The box is already attached to a Sowel`                                                    |
+| 429                                                                                                                  | 429 `Too many attempts, retry in 1 minute`                                                      |
+| 403 for the `Host` it was called with                                                                                | 502 `The box refuses this address: use its IP address`                                          |
+| 400 `Invalid name or url` (review fix 9)                                                                             | 502 `The box refused Sowel's name or address`                                                   |
+| 411, 413, 415 (review fix 9)                                                                                         | 502 `The box refused the pairing request (HTTP <n>)`                                            |
+| 503 `Safe mode: the engine is stopped` (review fix 9; an older box only, one with Solite PR #183 pairs in safe mode) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
+| No answer in 5 s, connection refused                                                                                 | 502 `No answer from <address>`                                                                  |
+| Anything else (not JSON, 404, another 400)                                                                           | 502 `No Solite box answers at <address>`                                                        |
 
 `PUT /api/v1/annexes/:id` (admin) `{ address?, name?, parentZoneId? }`: a new address is tried at
 once; a new name renames the grafted zone and a new parent moves it, once it exists (slice B).
@@ -143,19 +149,28 @@ One client per annex, Sowel to the box.
 - **Connected** means: the socket is open (the box closes it with 4001 for a token it does not
   know, so an open socket proves the token) and `GET /api/v1/health` with the token answered with
   a `version`. That route never answers 401: for a token the box does not know it answers 200
-  without `version`.
+  without `version`. With the token it also says the box's `mode`, `normal` or `safe` (Solite PR
+  #183; an older box sends none, read as `normal`): the annex's `boxMode`, shown on its card.
+  The box enters safe mode only through a reboot, so the health of each connection is enough.
 - **Alive**: the box sends a WebSocket ping every 30 s and drops a client silent for 60 s; the
   `ws` client answers the pings by itself. Sowel takes 45 s without any frame from the box (a
   ping or a message) as a lost link and closes the socket.
-- **Lost** (the socket closes, a request times out): status `unreachable`, `statusDetail` says
-  why, and Sowel tries again every 10 s, without end.
+- **Lost** (the socket closes, a request times out or its connection fails): status
+  `unreachable`, `statusDetail` says why, and Sowel tries again every 10 s, without end. Amended
+  at the review (fix 1): a request queued before a loss fails unsent at its turn and never
+  touches the next link. Close 4003 after the upgrade (the box's `Host` or `Origin` rule, review
+  fix 2): `unreachable`, `The box refuses this address: use its IP address`, tried again as a
+  loss (the admin will give the box's IP address).
 - **Refused** (the socket closed with 4001, or a 401 on any route but the health): the box
   revoked the token (a detach or a factory reset on its side). Status `detached`, `No longer
 attached: attach it again from the box, or remove it`. Sowel stops trying until the box is
   attached again (FR2).
 - **No seat**: the box has 4 live seats, for its own pages and for Sowel. A 5th client is refused
   (the socket closed with 1013 by the box, an HTTP 503 before the upgrade by Solite's host
-  program): `unreachable`, `The box has no live connection free`, tried again as a loss.
+  program): `unreachable`, tried again as a loss. The firmware sends 1013 also to a client that
+  read its events too slowly (its queue overflowed), so the close's detail is `The box has no
+live connection free, or sent too many events; retrying` (review fix 2); the HTTP 503 keeps
+  `The box has no live connection free`.
 - Every handler of the client catches its errors: a box that sends anything at all never brings
   Sowel down.
 
@@ -182,14 +197,17 @@ Each device of the box is a Sowel device, through the `DeviceManager` as an inte
   values, on and off values), its manufacturer, model and power source too.
 - **Its name is the box's**, set by the mirror at each reconcile (FR8) through a mirror-only
   entry point: `upsertFromDiscovery` alone would name it by its source id and keep that name. The
-  box sends no event when a device is renamed (nor does Sowel's API), so a rename on the box
-  reaches Sowel at the next reconcile.
+  box sends `device.updated` when a device is renamed (Sowel's own API emits nothing; added at
+  the review, fix 11), which reads the box again as any structure event does; a box without that
+  event reaches Sowel at the next reconcile.
 - A data event of the box (`device.data.updated`: `deviceId`, `key`, `value`, `timestamp`) becomes
-  `updateDeviceData("solite", sourceDeviceId, { [key]: value }, sourceTimestamp)`, the box's ISO
-  `timestamp` converted to the number that method takes. A status event becomes
+  `updateDeviceData("solite", sourceDeviceId, { [key]: value })`. Amended at slice B: no
+  `sourceTimestamp`, which Sowel's history and energy writers read as an aligned historical window
+  (a Netatmo half hour), not as a live value's time; the box's batch is 200 ms. A status event becomes
   `updateDeviceStatus`. From there Sowel's pipeline runs unchanged: bindings, equipment data, zone
   aggregation, history, battery alerts.
-- A device the box no longer has is removed as an integration removes one (`markRemoved`).
+- A device the box no longer has is removed as an integration removes one (through the mirror's
+  writer, which returns the `device.removed` event instead of emitting it).
 - A core integration `solite` is registered in the `IntegrationRegistry` (name `Solite`, no
   settings; connected when at least one annex is) so that these devices belong to a known
   integration. Its `executeOrder` refuses: orders go to the box's equipments (FR11). See open
@@ -267,6 +285,9 @@ What an annex brings cannot be changed in Sowel.
   at once. Nothing is deleted.
 - On return, the reconcile brings the current values and statuses, then the stream goes on. The
   events of the gap are missing from Sowel's history; the current state is right.
+- A `null` value from the box (a relay's state it lost in a restart), in `/devices` or in a data
+  event, clears Sowel's value: it reads unknown, as a key never reported, with one event and no
+  history point (added after the end-to-end pass of 2026-12-05).
 - A `detached` annex keeps its mirror, offline, until it is attached again or removed.
 
 ### FR11 — Orders (slice C)
@@ -287,8 +308,14 @@ An order on a mirrored equipment goes to the box's equipment, not to its devices
   for a bad value, 404 for an alias, 502 when no device took it, 503 `Safe mode: the engine is
 stopped`) → `equipment.order.failed` with the box's text, and the route answers as it does for a
   local failure.
-- One order at a time per annex, in the order they came, each with the 10 s timeout. A 503 whose
-  text is `Busy` is sent again once, after 500 ms; any other 503 is a failure.
+- One order at a time per annex, in the order they came. Amended at slice C: an order whose turn
+  has not come within 10 s fails unsent (`Annex busy: the order was not sent`); once sent it
+  waits 15 s for the box's answer (the box answers an order within its own deadline of 12 s plus
+  0.5 s, Solite `orders/queue.rs` and `api/orders.rs`, and the firmware runs every request that
+  is not a GET on one script thread, one at a time, `http_server.rs`; 13 s until the review fix
+  3), and no answer by then fails it with its fate unknown (`No answer from the annex: the order
+may still be carried out`) without dropping the link. A connection that could not be made (refused, no route, no name, the connect timed out) is not that case: nothing left Sowel, the order fails `Annex unreachable` and the link is lost (review fix 4). A connection cut once the order was written (a reset) counts as sent: its fate unknown, the link kept. A 503 whose text is `Busy` is sent again once, after 500 ms, unless the link was lost
+  meanwhile; any other 503 is a failure.
 - **Link down**: the order fails at once, `Annex unreachable`. It is not kept for later: a light
   switched minutes after the tap is worse than a failure shown.
 - The new value comes back by the stream, as for any device.
@@ -300,7 +327,9 @@ Read-only; the settings stay on the box.
 - At each reconcile Sowel also reads `GET /api/v1/recipes`, `/recipe-instances` and `/modes`.
   It reads them again, after 2 s without another such event, when the box sends
   `recipe.instance.created`, `.removed`, `.started`, `.stopped` or `.error`, or any `mode.*` event.
-  `recipe.instance.state.changed` (sent at each run of a recipe) triggers nothing.
+  `recipe.instance.state.changed` (sent at each run of a recipe) triggers nothing. Amended at slice D:
+  except for an instance in error, which does not run: the box sends no `.stopped` when it is
+  disabled, only a state change, so that one reads the instances again (2 s wait as well).
 - They are kept in memory, per annex; nothing is written to the database.
 - `GET /api/v1/annexes/:id/automations` (any session):
 
@@ -310,6 +339,7 @@ interface AnnexAutomations {
     id: string; // the box's
     recipeId: string;
     recipeName: string; // from the box's recipe, in the user's language when the box has it
+    icon?: string; // the box recipe's icon (added at slice D, for the row's tile)
     zoneId: string | null; // Sowel's mirrored zone, from the instance's first zone parameter
     enabled: boolean;
     error: string | null;
@@ -327,14 +357,42 @@ interface AnnexAutomations {
 ### FR13 — Finding the boxes on the network (slice E, optional)
 
 Depends on Solite's increment 110b (the box announces `_solite._tcp`), itself decided on a measure
-of the box's memory.
+of the box's memory. Built on Sowel's side before 110b (2026-12-03), against a fake announce.
 
 - `GET /api/v1/annexes/discovered` (admin): the boxes seen on the network in the last minute,
-  `{ boxName, address, version, attached }[]`; the attach form lists them above the address field.
+  `{ boxName, address, version, attached, boxAttached }[]`; the attach form lists them above the
+  address field. `attached`: an annex of this Sowel has that `boxName`. `boxAttached` (added at
+  slice E): what the box's TXT says, attached to a Sowel (this one or another), null when it does
+  not say. A box attached here or elsewhere is listed but cannot be picked.
+- **The announce Sowel reads** (for Solite's 110b): service `_solite._tcp`, the box's HTTP port in
+  the SRV record (80 on the box), an A record with its IPv4 address, and TXT keys, all optional and
+  case-insensitive:
+
+  | Key        | Value                                                                   | Missing                                                                     |
+  | ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+  | `name`     | The box's name, `solite-<6 hex>`: its identity, the pairing's `boxName` | The instance's name (`solite-b5a42c` in `solite-b5a42c._solite._tcp.local`) |
+  | `version`  | The box's version, `0.12.0`                                             | `version: null`                                                             |
+  | `attached` | `1` or `0` (`true`/`false`, `yes`/`no`; a bare key is `1`)              | `boxAttached: null`                                                         |
+
+  The address is `http://<IPv4 of the A record>`, plus `:port` when the SRV port is not 80. A box
+  with only IPv6, only a public IPv4 address or only a loopback one, or with port 0, is not listed
+  (the address rule refuses the first two; a real box never announces the others). Names lose
+  their control and format characters. One name announced at two addresses is listed twice: any
+  host of the LAN can claim a box's name, and the admin checks the address on the box. The box
+  should update its TXT when it is attached or detached, and send a goodbye (TTL 0) when
+  it leaves the network; without one, it leaves the list a minute after it was last heard.
+
+- Sowel asks the network when it starts and when the list is read (at most every 10 s); the form
+  reads the list every 3 s while it is open. Not in « Attach again », which keeps the annex's
+  address.
+- In shadow mode Sowel does not listen: the list is empty.
+- A socket that cannot open (no multicast, the port refused) logs once at warn; the list is then
+  empty and Sowel runs on.
 - It works only when Sowel's process receives multicast. The shipped `docker-compose.yml`
   publishes ports on a bridge network, where it does not: the list is then empty and the form
   says nothing about it; the address field always works.
-- A new dependency (an mDNS browser) goes through `docs/technical/dependency-management.md`.
+- A new dependency (an mDNS browser, `multicast-dns`) goes through
+  `docs/technical/dependency-management.md`; its review is in `architecture.md`.
 - This slice can be dropped without touching the others.
 
 ## UI
@@ -355,47 +413,56 @@ of the box's memory.
 
 Slice A:
 
-- [ ] With a box's address and a fresh code, the annex is created and turns Connected; the box's
+- [x] With a box's address and a fresh code, the annex is created and turns Connected; the box's
       own page says it is attached to this Sowel.
-- [ ] A wrong code says "Invalid pairing code" and the user stays logged in.
-- [ ] The box switched off: Unreachable within 60 s. Switched on again: Connected within 60 s,
+- [x] A wrong code says "Invalid pairing code" and the user stays logged in.
+- [x] The box switched off: Unreachable within 60 s. Switched on again: Connected within 60 s,
       without a click.
-- [ ] Detached from the box: Detached, and Sowel stops trying. Attached again with a new code:
+- [x] Detached from the box: Detached, and Sowel stops trying. Attached again with a new code:
       the same annex, Connected.
-- [ ] Removed from Sowel: the box says it is no longer attached.
+- [x] Removed from Sowel: the box says it is no longer attached.
 - [ ] Two annexes at once, each with its own status (a real box and Solite's host program, or two
       real boxes: two host programs have the same name and are one box for Sowel).
 
-Slice B:
+Slice B (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] The box's rooms are under the chosen zone and its equipments in them, with the box's names
+- [x] The box's rooms are under the chosen zone and its equipments in them, with the box's names
       and types; a value changed on the box changes in Sowel within 2 s.
-- [ ] A room renamed on the box is renamed in Sowel; an equipment made on the box appears; one
+- [x] A room renamed on the box is renamed in Sowel; an equipment made on the box appears; one
       deleted there disappears, within 5 s.
-- [ ] The parent zone's aggregated values count the annex's.
-- [ ] Renaming, moving, binding or deleting a mirrored item in Sowel is refused with the 409 text,
+- [x] The parent zone's aggregated values count the annex's.
+- [x] Renaming, moving, binding or deleting a mirrored item in Sowel is refused with the 409 text,
       by the interface (no control) and by the API.
-- [ ] The link cut: the annex's equipments offline after a minute; restored: current values back.
-- [ ] A Sowel database with no annex behaves exactly as before the migration.
+- [x] The link cut: the annex's equipments offline after a minute; restored: current values back.
+- [x] A Sowel database with no annex behaves exactly as before the migration.
 
-Slice C:
+Slice C (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] A light of the annex switched from its card in Sowel; its state follows.
-- [ ] A zone order on the parent zone switches Sowel's lights and the annex's.
-- [ ] A recipe of Sowel with a motion sensor of the main home and a light of the annex works.
-- [ ] The link cut: the order fails at once with "Annex unreachable"; nothing is sent on return.
+- [x] A light of the annex switched from its card in Sowel; its state follows.
+- [x] A zone order on the parent zone switches Sowel's lights and the annex's. (Checked at slice
+      D with the `simulator` plugin: `allLightsOn` / `allLightsOff` on « Dehors » switched a
+      simulated light of Sowel and the annex's lamp on the box together.)
+- [x] A recipe of Sowel with a motion sensor of the main home and a light of the annex works.
+      (Checked at slice D: `state-trigger-light` on « Dehors », triggered by a simulated motion
+      sensor of Sowel, switched the annex's lamp on the box 0.5 s after the motion. `motion-light`
+      itself cannot pair them: it takes only lights directly in its zone, and an annex's room
+      takes no Sowel sensor.)
+- [x] The link cut: the order fails at once with "Annex unreachable"; nothing is sent on return.
 
-Slice D:
+Slice D (checked against Solite's host program, 2026-12-03 night; a real box at the joint test):
 
-- [ ] A recipe running on the box is listed on its zone's page in Sowel with its state; disabled
-      on the box, it shows disabled within 5 s.
-- [ ] The box's active mode is on the annex's card and follows a change.
+- [x] A recipe running on the box is listed on its zone's page in Sowel with its state; disabled
+      on the box, it shows disabled within 5 s. (Host program: 2.2 s on the page.)
+- [x] The box's active mode is on the annex's card and follows a change. (Host program: 2.4 s.)
 
 Slice E, if built:
 
 - [ ] With Sowel on the host's network, a box of the network is listed in the attach form and
       attached without typing its address; with the shipped compose file the form works by
-      address as before.
+      address as before. (Half seen 2026-12-03 night, Sowel native on the Mac: a fake announce
+      (`dns-sd`) was listed, and Solite's host program, announced at `127.0.0.1`, was attached
+      from the list in the browser without typing the address. Left: a real box's own announce
+      (110b is not built), and Sowel in the shipped compose file.)
 
 Every slice: `npm run validate` green, the docs checks green.
 
@@ -409,14 +476,19 @@ Every slice: `npm run validate` green, the docs checks green.
   stays valid.
 - **Two boxes with a room of the same name**: no clash, each is under its own grafted zone, and
   each grafted zone has the name given in Sowel.
-- **A device renamed on the box**: no event; the name follows at the next reconcile (FR5).
+- **A device renamed on the box**: `device.updated`, read again within 2 s (review fix 11); a box
+  without that event: the name follows at the next reconcile (FR5).
 - **Four pages of the box open**: no live seat for Sowel; `unreachable` with its reason, tried
   again every 10 s (FR3).
-- **A second main meter**: Sowel allows one `main_energy_meter` and one production meter. An
-  annex's meter of a type Sowel already holds is mirrored as `energy_meter`, and the annex's card
-  says so. To confirm with the energy work (Solite's spec 086).
+- **A second main meter**: Sowel allows one `main_energy_meter` and one production meter.
+  Amended at slice B: an annex's `main_energy_meter` or `energy_production_meter` is always
+  mirrored as `energy_meter` (otherwise an annex's plug would become the house's grid meter for
+  the self-consumption, tariff and arbiter code, and take the slot of Sowel's own). To confirm
+  with the energy work (Solite's spec 086); the annex's card does not say it yet.
 - **An equipment type or a data category Sowel does not know** (a box newer than Sowel): the
-  equipment is mirrored as `generic` with its bindings; nothing fails.
+  equipment is mirrored with its bindings; nothing fails. Amended at slice B: Sowel has no
+  `generic` equipment type, so an unknown type is mirrored as `sensor`; an unknown data category is
+  kept as the box sends it (the column is free text, as plugins already use it).
 - **A reconcile interrupted** (the link drops between two reads): nothing is changed; the next
   connection starts again.
 - **A box that floods events**: the stream is the box's own batches; Sowel applies data events as
@@ -452,12 +524,15 @@ To settle with the user before or at the build of the slice named.
    read-only. Opening some of them later needs a rule for what the reconcile overwrites.
 2. **The order-confirmation tracker** (spec 141) and the delivery retries (C): they replay an
    order when an integration comes back. FR11 says an annex order is never replayed. Check that
-   the tracker leaves annex orders alone.
+   the tracker leaves annex orders alone. Settled at slice C: the tracker ignores an annex's
+   equipments entirely (never held, replayed, nor watched for confirmation).
 3. **The core integration `solite`** (B, to settle before it is built): registering one keeps the
    annex's devices under a known integration, and puts a "Solite" line in the Integrations page
    with no settings. The alternative is devices whose integration is not registered. Proposal:
    register it, and make its line point to the Annexes page.
-4. **Slice E**: build it at all, given the bridge network of the shipped compose file.
+4. **Slice E**: build it at all, given the bridge network of the shipped compose file. Settled
+   2026-12-03: the maintainer said build it; built on the branch, with the list empty and silent on
+   the bridge network.
 5. **The box's minimum version**: slice A works with any box that has Solite's spec 064; the
    box's 110a (the box stays editable while attached, the token's rights narrowed) is what makes
    B useful. Proposal: no version check in Sowel.

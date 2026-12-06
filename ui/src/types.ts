@@ -203,6 +203,8 @@ export interface Device {
   powerSource?: PowerSource;
   lastSeen: string | null;
   rawExpose?: unknown;
+  /** Spec 230 — the annex whose box this device belongs to; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -247,6 +249,8 @@ export interface Zone {
   icon?: string;
   description?: string;
   displayOrder: number;
+  /** Spec 230 — the annex that brought this zone; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -423,6 +427,8 @@ export interface Equipment {
   icon?: string;
   description?: string;
   enabled: boolean;
+  /** Spec 230 — the annex that brought this equipment; read-only in Sowel. */
+  annexId?: string;
   createdAt: string;
   updatedAt: string;
   /** Flexible-load declaration (spec 140). Present only when arbitration is
@@ -1047,6 +1053,16 @@ export interface ActivityItem {
 // ============================================================
 
 export type EngineEvent =
+  | { type: "annex.created"; annex: Annex }
+  | { type: "annex.updated"; annex: Annex }
+  | { type: "annex.removed"; annexId: string }
+  | {
+      type: "annex.status.changed";
+      annexId: string;
+      status: AnnexStatus;
+      statusDetail: string | null;
+    }
+  | { type: "annex.automations.changed"; annexId: string }
   | { type: "device.discovered"; device: Device }
   | { type: "device.removed"; deviceId: string; deviceName: string }
   | {
@@ -1598,6 +1614,57 @@ export interface SavedChart {
 // MQTT Brokers
 // ============================================================
 
+// Spec 230 — annexes: Solite boxes attached to this Sowel
+export type AnnexStatus = "connecting" | "connected" | "unreachable" | "detached";
+/** Spec 230 — `safe` when the box's engine is stopped (safe mode), from its health at the last connection. */
+export type AnnexBoxMode = "normal" | "safe";
+
+export interface Annex {
+  id: string;
+  name: string;
+  boxName: string;
+  address: string;
+  version: string | null;
+  parentZoneId: string;
+  zoneId: string | null;
+  status: AnnexStatus;
+  statusDetail: string | null;
+  boxMode: AnnexBoxMode;
+  attachedAt: string;
+  /** Spec 230 — the box's main or production meters, shown in Sowel as plain energy meters. */
+  retypedMeters?: string[];
+}
+
+/** Spec 230 (FR12) — one recipe instance running on an annex's box (read-only in Sowel). */
+export interface AnnexRecipeInstance {
+  id: string;
+  recipeId: string;
+  /** In the user's language when the box has it. */
+  recipeName: string;
+  icon?: string;
+  /** Sowel's mirrored zone; null when it names none (shown on the grafted zone). */
+  zoneId: string | null;
+  enabled: boolean;
+  error: string | null;
+}
+
+/** Spec 230 (FR13) — a Solite box heard on the network in the last minute. */
+export interface DiscoveredBox {
+  boxName: string;
+  address: string;
+  version: string | null;
+  /** An annex of this Sowel has this box name. */
+  attached: boolean;
+  /** The box says it is attached to a Sowel (this one or another); null when it does not say. */
+  boxAttached: boolean | null;
+}
+
+/** Spec 230 (FR12) — what runs on an annex: its recipe instances and its modes. */
+export interface AnnexAutomations {
+  recipeInstances: AnnexRecipeInstance[];
+  modes: { id: string; name: string; active: boolean }[];
+}
+
 export interface MqttBroker {
   id: string;
   name: string;
@@ -1783,6 +1850,8 @@ export interface IntegrationInfo {
    * not loaded at boot, regardless of `configured` or its runtime `status`. */
   enabled?: boolean;
   supportsOAuth?: boolean;
+  /** Spec 230 — a core integration (Solite, the annexes' devices): no settings, no actions. */
+  core?: boolean;
 }
 
 // ============================================================

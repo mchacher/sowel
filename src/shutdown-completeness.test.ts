@@ -53,9 +53,15 @@ function shutdownBody(src: string): string {
   return rest.slice(0, end);
 }
 
-/** `const foo = new Bar(` pairs, i.e. every subsystem the composition root owns. */
+/**
+ * `const foo = new Bar(` pairs, i.e. every subsystem the composition root
+ * owns. A `let foo: Bar;` assigned below (`foo = new Bar(`, when two
+ * subsystems need each other, as the annexes' manager and mirror do, spec
+ * 230) counts too: the form of a declaration must not take a subsystem out
+ * of this check.
+ */
 function constructedSubsystems(src: string): { variable: string; className: string }[] {
-  return [...src.matchAll(/const (\w+) = new (\w+)\(/g)].map((m) => ({
+  return [...src.matchAll(/^\s*(?:const |let )?(\w+) = new (\w+)\(/gm)].map((m) => ({
     variable: m[1],
     className: m[2],
   }));

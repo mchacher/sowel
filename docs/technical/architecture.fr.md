@@ -128,6 +128,7 @@ sowel/
 │   ├── ai/                      # LLM integration (Claude/OpenAI/Ollama) -- V1.0+
 │   ├── auth/                    # JWT + API tokens, middleware, first-run setup
 │   ├── shared-access/           # Accès partagés (spec 181) : codes et liens qui ouvrent un portail, page publique
+│   ├── annexes/                 # Annexes (spec 230) : boîtiers Solite rattachés à ce Sowel
 │   ├── users/                   # User CRUD, preferences
 │   ├── api/                     # Fastify server, WebSocket handler, route files
 │   │   ├── server.ts            # Server setup and route registration
@@ -402,6 +403,91 @@ comme une route inconnue.
 
 Détails : [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared-access),
 [guide utilisateur](../user/shared-access.md), [API](api-reference.md#shared-access-spec-181).
+
+---
+
+## Annexes (spec 230)
+
+`src/annexes/` rattache des boîtiers Solite à ce Sowel. Un boîtier Solite automatise seul une
+annexe et sert une partie de l'API de Sowel ; Sowel en est le client.
+
+- **`AnnexManager`** tient la table `annexes` (migration `048`) et ses règles : le rattachement par
+  code (`annex-pairing.ts`, les refus du boîtier traduits pour qu'aucun ne soit un 401), le même
+  boîtier rattaché à nouveau (même `boxName` : même annexe, nouveau jeton), la limite de 8, le
+  retrait avec le détachement côté boîtier, et l'état du lien en mémoire avec ses événements
+  `annex.*`. Démarré une fois le serveur à l'écoute, sauté en mode shadow (une copie de la
+  production ne doit ni prendre une place de connexion sur les boîtiers, ni révoquer le jeton de la
+  production en retirant une annexe), arrêté à l'extinction.
+- **`AnnexClient`**, un par annexe : la socket `ws` vers le `/ws` du boîtier (jeton dans l'en-tête
+  `Authorization`, sans `Origin`), le health avec le jeton qui confirme le lien, une requête à la
+  fois avec un délai de 10 s et une seule reprise d'un 503 `Busy`, un lien perdu après 45 s sans
+  trame, une nouvelle tentative toutes les 10 s, et `detached` (sans reprise) sur une fermeture
+  4001 ou un 401.
+- **La règle d'adresse** (`annex-address.ts`) est celle du `Host` du boîtier : une adresse IPv4
+  privée, `localhost` ou `solite-<6 hex>`, en `http` simple.
+- **`AnnexMirror`** (`annex-mirror.ts`, tranche B) garde les appareils, pièces et équipements du
+  boîtier comme lignes de Sowel. Une procédure, la réconciliation, lit `/devices`, `/zones` et
+  `/equipments`, écrit la différence en une transaction et émet les événements habituels des
+  managers après le commit (aucun quand rien n'a changé). Elle tourne quand le lien s'établit,
+  2 s après le dernier événement de structure du boîtier, et pour un événement de donnée qui
+  nomme un appareil ou une clé inconnus ; une lecture en échec ne change rien et est retentée
+  30 s plus tard. La zone racine du boîtier est la zone greffée (nommée par l'annexe, sous sa zone
+  parente) ; les ids du boîtier sont gardés dans `annex_remote_id`. Les événements de donnée et
+  d'état passent par `DeviceManager.updateDeviceData` / `updateDeviceStatus` comme ceux d'une
+  intégration : données et état des équipements, agrégation de zone, historique et recettes sont
+  du code inchangé. Après 60 s injoignable (aussitôt si détachée), les appareils de l'annexe
+  passent hors ligne.
+- **La garde des propriétaires** : les managers de zones, d'équipements et d'appareils refusent
+  toute modification d'une ligne venue d'une annexe (409 `Managed by the annex "<name>": change it
+on the box`, texte dans `src/shared/annex-ownership.ts`), quel que soit l'appelant ; le miroir
+  écrit par des points d'entrée `mirror*` qui rendent leurs événements au lieu de les émettre. Le
+  `DeviceManager` restreint des plugins leur refuse ces points d'entrée.
+- **`solite`**, une intégration du cœur (`solite-integration.ts`) qui porte les appareils des
+  annexes : sans réglages, connectée quand une annexe l'est, `executeOrder` refuse (les ordres
+  vont aux équipements du boîtier, ci-dessous).
+- **Les ordres** (tranche C) : `EquipmentManager.runOrder` envoie un ordre sur un équipement qui a
+  un `annexId` à un `AnnexOrderDispatcher` (l'`AnnexManager`, donné au démarrage pour que
+  `src/equipments/` n'importe pas `src/annexes/`), juste après les contrôles « introuvable » et
+  « désactivé » : ni décomposition de VMC, ni recherche de liaison, ni contrôle de forme, ni
+  inversion, ni résolution de valeur dans Sowel. Le boîtier reçoit
+  `POST /api/v1/equipments/<son id>/orders/<alias>` `{ value }` avec l'alias et la valeur reçus ;
+  sa réponse devient `equipment.order.executed` ou `equipment.order.failed` par l'habituel
+  `emitOrderOutcome`. Tous les appelants passent par là (la route, les ordres de zone, les
+  recettes, les modes, les actions temporisées). L'ordre suit la file de requêtes du client (une à
+  la fois, dans l'ordre) ; un 503 `Busy` est renvoyé une fois après 500 ms ; il échoue sans être
+  envoyé si son tour n'est pas venu en 10 s, et attend 15 s la réponse du boîtier (le délai des
+  ordres du boîtier est de 12 s, derrière l'unique fil de scripts du firmware) ; sans réponse, il
+  échoue avec un sort inconnu et le lien est gardé ; une connexion impossible (refusée, sans route) le fait échouer `Annex unreachable` et perd le lien ; une connexion coupée une fois l'ordre écrit compte comme envoyé (sort inconnu). Lien coupé : il échoue tout de suite avec `Annex unreachable` (un 503 de la route), et un
+  ordre en file sur un lien perdu (ou en attente de sa relance après `Busy`) n'est jamais envoyé
+  sur le suivant.
+  Le suivi de confirmation des ordres (spec 141) ignore les ordres d'une annexe : jamais retenus,
+  rejoués ni surveillés.
+- **Ce qui tourne sur le boîtier** (tranche D) : `AnnexAutomationsReader` (`annex-automations.ts`)
+  lit `/recipe-instances`, `/recipes` et `/modes` du boîtier après chaque réconciliation (le crochet
+  `onReconciled` du miroir), et 2 s après le dernier événement `recipe.instance.created`,
+  `.removed`, `.started`, `.stopped`, `.error` ou `mode.*` que le boîtier envoie (topics `recipes`
+  et `modes`, aiguillés par `AnnexManager.handleBoxEvents`) ; `recipe.instance.state.changed` ne relit les instances que pour une instance en erreur (une instance qui ne tourne pas n'envoie pas de `.stopped` quand on la désactive). Un déclencheur ne lit que ce qui le concerne (un événement de mode les modes, un
+  événement d'instance les instances, et les recettes seulement quand une instance en nomme une pas
+  encore lue), et les lectures passent l'une après l'autre dans la file du client : un ordre attend
+  au plus derrière une lecture. Gardé en mémoire par annexe, le dernier connu quand le lien est
+  coupé ; `recipe.instance.error` donne à une instance son erreur jusqu'à son prochain démarrage ou
+  arrêt. Servi par `GET /api/v1/annexes/:id/automations` (zones résolues par `annex_remote_id`,
+  noms dans la langue demandée), avec `annex.automations.changed` quand la réponse change. Rien
+  n'est écrit en base, et les modes et recettes de Sowel ne voient jamais ceux du boîtier.
+- **Boîtiers sur le réseau** (tranche E) : `AnnexDiscovery` (`annex-discovery.ts`) parcourt
+  `_solite._tcp` en mDNS avec `multicast-dns` (une socket UDP sur le port 5353, partagée avec le
+  répondeur du système) : une question au démarrage et, au plus toutes les 10 s, quand
+  `GET /api/v1/annexes/discovered` est lue (et l'`A` d'un boîtier entendu sans son adresse). Il
+  assemble les enregistrements PTR, SRV, TXT et A quels que soient les paquets qui les portent,
+  garde un boîtier une minute après la dernière fois où il l'a entendu (un adieu le retire
+  aussitôt, 64 au plus), et répond `http://<IPv4 privée>[:port]` ; les clés TXT lues sont `name`,
+  `version` et `attached`, toutes facultatives. Une socket en échec (port refusé, pas de
+  multicast) donne une ligne warn et la liste reste vide. Non démarré en mode shadow ; arrêté à
+  l'arrêt de Sowel. Dans le réseau bridge de Docker il n'entend rien : liste vide, formulaire
+  inchangé.
+
+Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
+[guide utilisateur](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
 
 ---
 

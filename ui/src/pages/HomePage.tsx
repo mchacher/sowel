@@ -18,6 +18,9 @@ import { ZoneCommands, type ZoneOrder } from "../components/home/ZoneCommands";
 import { zoneHeaterModes, type PilotWireMode } from "../lib/heater-contract";
 import { ZoneRecipesSection } from "../components/recipes/ZoneRecipesSection";
 import { ZoneModesSection } from "../components/home/ZoneModesSection";
+import { AnnexRecipesSection } from "../components/annexes/AnnexRecipesSection";
+import { useAnnexes } from "../store/useAnnexes";
+import { annexInstancesOfZone } from "../lib/annex-automations";
 import { ActivityPanel } from "../components/zones/ActivityPanel";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
@@ -85,17 +88,25 @@ export function HomePage() {
   const aggData = zoneId ? aggregationData[zoneId] : undefined;
 
   // The Comportements lid counts what its body lists: the zone's recipes, plus
-  // the modes configured for it where the modes slice is shown (admin only).
+  // the modes configured for it where the modes slice is shown (admin only),
+  // plus, on an annex's zone, the recipes that run on its box (spec 230).
   const recipeInstances = useRecipes((s) => s.instances);
   const modes = useModes((s) => s.modes);
+  const zoneAnnexId = currentZone?.annexId;
+  const annexAutomations = useAnnexes((s) =>
+    zoneAnnexId ? s.automations[zoneAnnexId] : undefined,
+  );
+  const annexGraftedZoneId = useAnnexes((s) => s.annexes.find((a) => a.id === zoneAnnexId)?.zoneId);
   const behaviorCount = useMemo(() => {
     if (!zoneId) return undefined;
     const recipes = recipeInstances.filter((inst) => inst.params.zone === zoneId).length;
     const zoneModes = isAdmin
       ? modes.filter((m) => m.impacts.some((imp) => imp.zoneId === zoneId)).length
       : 0;
-    return recipes + zoneModes > 0 ? recipes + zoneModes : undefined;
-  }, [recipeInstances, modes, zoneId, isAdmin]);
+    const onBox = annexInstancesOfZone(annexAutomations, zoneId, annexGraftedZoneId).length;
+    const total = recipes + zoneModes + onBox;
+    return total > 0 ? total : undefined;
+  }, [recipeInstances, modes, zoneId, isAdmin, annexAutomations, annexGraftedZoneId]);
 
   // Bulk zone commands (allShuttersOpen/Stop/Close) act on the whole subtree
   // (see collectZoneAndDescendantIds) — the Stop button must be hidden if
@@ -217,7 +228,8 @@ export function HomePage() {
           title={t("equipments.title")}
           count={zoneEquipments.length > 0 ? zoneEquipments.length : undefined}
           headerRight={
-            isAdmin ? (
+            // Spec 230 — an annex's room takes no equipment of Sowel's.
+            isAdmin && !currentZone.annexId ? (
               <button
                 type="button"
                 onClick={() => setShowEquipmentForm(true)}
@@ -234,7 +246,7 @@ export function HomePage() {
             zoneName={currentZone.name}
             equipments={zoneEquipments}
             onExecuteOrder={executeOrder}
-            onAdd={isAdmin ? () => setShowEquipmentForm(true) : undefined}
+            onAdd={isAdmin && !currentZone.annexId ? () => setShowEquipmentForm(true) : undefined}
           />
         </Panel>
 
@@ -247,6 +259,10 @@ export function HomePage() {
                   stay visible read-only, gated per-button inside the section. */}
               {isAdmin && <ZoneModesSection zoneId={zoneId} />}
               <ZoneRecipesSection zoneId={zoneId} zoneName={currentZone.name} />
+              {/* Spec 230 (FR12) — what runs on the annex's box, read-only. */}
+              {currentZone.annexId && (
+                <AnnexRecipesSection zoneId={zoneId} annexId={currentZone.annexId} />
+              )}
             </Panel>
           )}
           {zoneId && <ActivityPanel zoneId={zoneId} />}

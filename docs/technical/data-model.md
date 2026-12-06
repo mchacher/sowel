@@ -328,6 +328,36 @@ Both route to the `energy` WebSocket topic. A session is one plug-in on an `ev_c
 - `ev_vehicle_daily_driving`: per vehicle and local day, `km_total`, `km_measured` (legs with no charge on the way) and `battery_drop`, for the cost per 100 km.
 - `ev_vehicle_leg_state`: the open driving leg of each vehicle.
 
+### Annexes (spec 230)
+
+| Event                       | Payload                         |
+| --------------------------- | ------------------------------- |
+| `annex.created`             | `annex: Annex`                  |
+| `annex.updated`             | `annex: Annex`                  |
+| `annex.removed`             | `annexId`                       |
+| `annex.status.changed`      | `annexId, status, statusDetail` |
+| `annex.automations.changed` | `annexId`                       |
+
+All five route to the `system` WebSocket topic. What runs on a box (its recipe instances and
+modes, spec 230 slice D) is held in memory per annex and has no table. `annexes` (migration 048) holds one row per
+Solite box attached to this Sowel: `id` (UUID), `name` (chosen in Sowel), `box_name` (unique, the
+box's network name: its identity, the same after a reset of the box), `address`
+(`http://<host>[:port]`), `token` (the box's token for this Sowel, never in an answer, an event or
+a log line), `version`, `parent_zone_id` (references `zones`), `zone_id` (the grafted zone, null
+until the mirror of spec 230's slice B; `ON DELETE SET NULL`), `attached_at`. At most 8 rows
+(`MAX_ANNEXES`). The status of the link (`connecting`, `connected`, `unreachable`, `detached`) and
+its detail live in memory. The table rides in the backup with the rest of the database, tokens
+included, as an integration's credentials do. A zone that is an annex's `parent_zone_id` cannot be
+deleted (409).
+
+The mirror (migration 049) adds `annex_id` (references `annexes`) and `annex_remote_id` (the box's
+own id of the row) to `zones` and `equipments`, both `NULL` on every row Sowel owns, with a unique
+index on the pair where `annex_id` is set. An annex's devices need no column: `integration_id` is
+`solite` and `source_device_id` is `<annexId>/<the box's device id>`. The API answers
+`Zone.annexId`, `Equipment.annexId` and `Device.annexId` (the last derived from the source id). A
+row with an annex is changed only by the mirror; every other change is 409 `Managed by the annex
+"<name>": change it on the box`. Removing the annex deletes its equipments, zones and devices.
+
 ### MQTT / Notification publishers
 
 | Event                                         | Payload                                              |
@@ -419,6 +449,7 @@ This is a non-exhaustive index. See [API Reference](api-reference.md) for the fu
 
 | Method | Route                                 | Description                         |
 | ------ | ------------------------------------- | ----------------------------------- |
+| \*     | `/api/v1/annexes/...`                 | Attach, change, remove annexes      |
 | \*     | `/api/v1/mqtt-brokers/...`            | CRUD MQTT brokers                   |
 | \*     | `/api/v1/mqtt-publishers/...`         | CRUD MQTT publishers + mappings     |
 | \*     | `/api/v1/notification-publishers/...` | CRUD notification publishers        |

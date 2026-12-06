@@ -179,6 +179,22 @@ A light with several channels is switched on or off on all of them.
 
 These are available in the Home view, in the API, and as actions in recipes and modes.
 
+## A zone brought by an annex
+
+An [annex](annexes.md) (a Solite box attached to Sowel) becomes a zone under the parent zone you
+picked, and the box's rooms become its sub-zones. They are marked **Annex: <name>** and have no
+edit buttons: they are renamed, moved, added and deleted on the box, and Sowel follows within a few
+seconds. **Open the box** leads there. Sowel refuses any change of them with "Managed by the annex
+"<name>": change it on the box", and no zone or equipment of Sowel can be put inside them.
+
+The annex's own name and its place in your tree are Sowel's: change them from **Administration >
+Annexes**. Its rooms aggregate like any zone, and the parent zone counts the annex's lights,
+shutters, motion and temperatures with its own.
+
+The **Behaviors** panel of an annex's room also lists, under **Runs on the box**, the box's own
+recipes set on that room, with their state, read-only: they are changed on the box (see
+[What runs on the box](annexes.md#what-runs-on-the-box)).
+
 ## Tips
 
 - **Match your physical layout**: Zones should reflect how you think about your home. If you say "the living room", that should be a zone.

@@ -28,6 +28,13 @@ import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constant
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
+import {
+  ANNEX_OWNED_STATUS,
+  SOLITE_INTEGRATION_ID,
+  annexIdOfDevice,
+  annexNameOf,
+  managedByAnnexMessage,
+} from "../shared/annex-ownership.js";
 
 /** Parse a device_data.enum_values JSON column, tolerating malformed content. */
 function parseEnumValues(raw: string | null): string[] | null {
@@ -188,6 +195,86 @@ export class DeviceManager {
     source: DeviceSource,
     discovered: DiscoveredDevice,
   ): void {
+    const { deviceId, created } = this.upsertCore(integrationId, source, discovered, null);
+
+    if (created) {
+      const device = this.getById(deviceId);
+      if (device) {
+        this.logger.info(
+          {
+            deviceId,
+            name: discovered.friendlyName,
+            manufacturer: discovered.manufacturer,
+            model: discovered.model,
+          },
+          "Device discovered",
+        );
+        this.eventBus.emit({ type: "device.discovered", device });
+      }
+    }
+  }
+
+  /** Set once the mirror's writer was handed out (spec 230). */
+  #mirrorWriterTaken = false;
+
+  /**
+   * Spec 230 — the annex mirror's writer: the only way past the owners'
+   * guard. Handed out once, to the mirror built in `src/index.ts`; a second
+   * call throws, so no other caller (a recipe holding this manager) gets one.
+   */
+  takeMirrorWriter(): DeviceMirrorWriter {
+    if (this.#mirrorWriterTaken) throw new Error("DeviceManager mirror writer already taken");
+    this.#mirrorWriterTaken = true;
+    return {
+      mirrorUpsert: (...args) => this.#mirrorUpsert(...args),
+      mirrorRemove: (...args) => this.#mirrorRemove(...args),
+    };
+  }
+
+  /**
+   * Spec 230 — the annex mirror's entry point: the device of a box, under the
+   * `solite` integration, with the box's name (which `upsertFromDiscovery`
+   * would not set on an existing device). Runs inside the mirror's
+   * transaction and returns the events to emit after its commit.
+   */
+  #mirrorUpsert(discovered: DiscoveredDevice, name: string): EngineEvent[] {
+    const { deviceId, created } = this.upsertCore(
+      SOLITE_INTEGRATION_ID,
+      SOLITE_INTEGRATION_ID,
+      discovered,
+      name,
+    );
+    if (!created) return [];
+    const device = this.getById(deviceId);
+    return device ? [{ type: "device.discovered", device }] : [];
+  }
+
+  /**
+   * Spec 230 — the annex mirror's entry point: a device the box no longer
+   * has. Returns the event to emit after the mirror's commit.
+   */
+  #mirrorRemove(sourceDeviceId: string): EngineEvent[] {
+    const existing = this.stmts.findDeviceBySource.get(SOLITE_INTEGRATION_ID, sourceDeviceId) as
+      DeviceRow | undefined;
+    if (!existing) return [];
+    const dataIds = this.stmts.getDeviceDataIds.all(existing.id) as { id: string; key: string }[];
+    this.stmts.deleteDevice.run(existing.id);
+    for (const row of dataIds) this.cadence.forget(row.id);
+    return [{ type: "device.removed", deviceId: existing.id, deviceName: existing.name }];
+  }
+
+  /**
+   * The writes of a discovery, in one transaction (a savepoint when the
+   * caller already holds one). `name` set: the device takes it (the annex
+   * mirror); null: a new device is named by its source id and an existing one
+   * keeps its name.
+   */
+  private upsertCore(
+    integrationId: string,
+    source: DeviceSource,
+    discovered: DiscoveredDevice,
+    name: string | null,
+  ): { deviceId: string; created: boolean } {
     const existing = this.stmts.findDeviceBySource.get(integrationId, discovered.friendlyName) as
       DeviceRow | undefined;
 
@@ -198,7 +285,7 @@ export class DeviceManager {
         // Update device metadata (preserve user-edited name if it was changed)
         this.stmts.updateDeviceDiscovery.run({
           id: deviceId,
-          name: existing.name, // Keep existing name
+          name: name ?? existing.name, // Keep existing name
           manufacturer: discovered.manufacturer ?? null,
           model: discovered.model ?? null,
           ieeeAddress: discovered.ieeeAddress ?? null,
@@ -213,7 +300,7 @@ export class DeviceManager {
           id: deviceId,
           integrationId,
           sourceDeviceId: discovered.friendlyName,
-          name: discovered.friendlyName, // Default name = friendly name
+          name: name ?? discovered.friendlyName, // Default name = friendly name
           manufacturer: discovered.manufacturer ?? null,
           model: discovered.model ?? null,
           ieeeAddress: discovered.ieeeAddress ?? null,
@@ -350,22 +437,7 @@ export class DeviceManager {
     });
 
     upsert();
-
-    if (!existing) {
-      const device = this.getById(deviceId);
-      if (device) {
-        this.logger.info(
-          {
-            deviceId,
-            name: discovered.friendlyName,
-            manufacturer: discovered.manufacturer,
-            model: discovered.model,
-          },
-          "Device discovered",
-        );
-        this.eventBus.emit({ type: "device.discovered", device });
-      }
-    }
+    return { deviceId, created: !existing };
   }
 
   /**
@@ -763,6 +835,7 @@ export class DeviceManager {
   update(id: string, updates: { name?: string; zoneId?: string | null }): Device | null {
     const existing = this.stmts.getDeviceById.get(id) as DeviceRow | undefined;
     if (!existing) return null;
+    this.refuseMirrored(existing);
 
     if (updates.name !== undefined) {
       this.stmts.updateDeviceName.run(updates.name, id);
@@ -775,6 +848,8 @@ export class DeviceManager {
   }
 
   delete(id: string): boolean {
+    const row = this.stmts.getDeviceById.get(id) as DeviceRow | undefined;
+    if (row) this.refuseMirrored(row);
     const existing = this.getById(id);
     // Read before the cascade removes the rows this has to forget (spec 175).
     const dataIds = this.stmts.getDeviceDataIds.all(id) as { id: string; key: string }[];
@@ -790,6 +865,13 @@ export class DeviceManager {
       return true;
     }
     return false;
+  }
+
+  /** Spec 230 (FR9) — throws the 409 when the device is an annex's. */
+  private refuseMirrored(row: DeviceRow): void {
+    const annexId = annexIdOfDevice(row.integration_id, row.source_device_id);
+    if (!annexId) return;
+    throw new DeviceError(managedByAnnexMessage(annexNameOf(this.db, annexId)), ANNEX_OWNED_STATUS);
   }
 
   getDeviceCount(): number {
@@ -836,6 +918,11 @@ export class DeviceManager {
     newIntegrationId: string,
     models?: string[],
   ): number {
+    // Spec 230 (FR9) — an annex's devices stay the annex's, and no device
+    // becomes one.
+    if (oldIntegrationId === SOLITE_INTEGRATION_ID || newIntegrationId === SOLITE_INTEGRATION_ID) {
+      throw new DeviceError("The devices of an annex cannot change integration", 409);
+    }
     const migrate = this.db.transaction(() => {
       const stmt =
         models && models.length > 0
@@ -857,6 +944,20 @@ export class DeviceManager {
     });
 
     return migrate();
+  }
+}
+
+// ============================================================
+// Errors
+// ============================================================
+
+/** A refused device change, with the HTTP status the route answers. */
+export class DeviceError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "DeviceError";
+    this.status = status;
   }
 }
 
@@ -924,9 +1025,15 @@ function rowToDevice(row: DeviceRow): Device {
     status: row.status as Device["status"],
     powerSource: (row.power_source as PowerSource | null) ?? "unknown",
     lastSeen: toISOUtc(row.last_seen),
+    ...annexField(row),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
   };
+}
+
+function annexField(row: DeviceRow): { annexId?: string } {
+  const annexId = annexIdOfDevice(row.integration_id, row.source_device_id);
+  return annexId ? { annexId } : {};
 }
 
 function rowToDeviceData(row: DeviceDataRow): DeviceData {
@@ -972,4 +1079,10 @@ function rowToDeviceOrder(row: DeviceOrderRow): DeviceOrder {
     valueOn: parseWireValue(row.value_on),
     valueOff: parseWireValue(row.value_off),
   };
+}
+
+/** Spec 230 — what the annex mirror writes through (DeviceManager.takeMirrorWriter). */
+export interface DeviceMirrorWriter {
+  mirrorUpsert(discovered: DiscoveredDevice, name: string): EngineEvent[];
+  mirrorRemove(sourceDeviceId: string): EngineEvent[];
 }

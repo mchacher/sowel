@@ -1,0 +1,628 @@
+{
+  "_source": "solite-host 0.12.0 --sim scenarios/annex-types.json --serve --recipe-script recipes/scripts/motion-light.js --recipe-script recipes/scripts/schedule-on-off.js, 2026-12-03; a motion-light in Atelier, a schedule-on-off in Atelier disabled, modes Nuit (active) and Absent",
+  "recipes": [
+    {
+      "description": "Turns on lights when motion is detected, turns off after a timeout with no motion. Supports lux threshold, failsafe max-on duration, and button override.",
+      "i18n": {
+        "fr": {
+          "description": "Allume les lumières quand un mouvement est détecté, éteint après un délai sans mouvement. Supporte un seuil de luminosité optionnel et une durée max d'allumage.",
+          "name": "Lumière sur mouvement",
+          "slots": {
+            "buttons": {
+              "description": "Interrupteurs physiques pour allumer/éteindre manuellement",
+              "name": "Interrupteurs"
+            },
+            "disableWhenDaylight": {
+              "description": "Ne pas allumer pendant la journée (basé sur lever/coucher du soleil)",
+              "name": "Inactif le jour"
+            },
+            "lights": {
+              "description": "Lumières à contrôler (doivent appartenir à la zone)",
+              "name": "Lumières"
+            },
+            "luxThreshold": {
+              "description": "Au-dessus de ce seuil, les lumières ne s'allument pas",
+              "name": "Seuil lux (max)"
+            },
+            "maxOnDuration": {
+              "description": "Anti-oubli pour capteur bloqué : coupe les lumières après cette durée sans nouveau mouvement. Une présence active la réarme en continu, donc elle ne coupe pas tant que tu es dans la pièce.",
+              "name": "Extinction auto (sécurité)"
+            },
+            "timeout": {
+              "description": "Délai sans mouvement avant extinction",
+              "name": "Délai"
+            },
+            "zone": {
+              "description": "Zone à surveiller",
+              "name": "Zone"
+            }
+          }
+        }
+      },
+      "icon": "Lightbulb",
+      "id": "motion-light",
+      "name": "Motion Light",
+      "slots": [
+        {
+          "description": "Zone to monitor",
+          "id": "zone",
+          "name": "Zone",
+          "required": true,
+          "type": "zone"
+        },
+        {
+          "constraints": {
+            "equipmentType": "light_onoff"
+          },
+          "description": "Lights to control (must belong to the selected zone)",
+          "id": "lights",
+          "list": true,
+          "name": "Lights",
+          "required": true,
+          "type": "equipment"
+        },
+        {
+          "defaultValue": "10m",
+          "description": "Delay with no motion before turning off",
+          "id": "timeout",
+          "name": "Timeout",
+          "required": true,
+          "type": "duration"
+        },
+        {
+          "constraints": {
+            "min": 0
+          },
+          "description": "Lights won't turn on when ambient brightness exceeds this value; turns off if it rises above threshold + 10% hysteresis",
+          "id": "luxThreshold",
+          "name": "Lux Threshold",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "description": "Failsafe for a stuck sensor: force lights off after this duration with no fresh motion. Active presence keeps resetting it, so it won't cut the light while you're in the room.",
+          "id": "maxOnDuration",
+          "name": "Safety Auto-off",
+          "required": false,
+          "type": "duration"
+        },
+        {
+          "constraints": {
+            "equipmentType": "button"
+          },
+          "description": "Physical switches for manual on/off toggle",
+          "id": "buttons",
+          "list": true,
+          "name": "Manual Switches",
+          "required": false,
+          "type": "equipment"
+        },
+        {
+          "description": "Do not turn on lights during daytime (based on sunrise/sunset and offsets from settings)",
+          "id": "disableWhenDaylight",
+          "name": "Inactive During Day",
+          "required": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "description": "Scheduled on/off for any on/off equipment: fixed time, sunrise or sunset, up to 3 daily windows",
+      "i18n": {
+        "fr": {
+          "description": "Plages horaires marche/arrêt pour des équipements on/off : heure fixe, lever ou coucher du soleil, jusqu'à 3 créneaux par jour",
+          "groups": {
+            "slot1": "Créneau 1",
+            "slot2": "Créneau 2",
+            "slot3": "Créneau 3"
+          },
+          "name": "Programmation horaire",
+          "slots": {
+            "equipments": {
+              "description": "Équipements on/off à piloter sur les créneaux",
+              "name": "Équipements"
+            },
+            "slot1_end_kind": {
+              "description": "Fin : heure fixe, lever ou coucher du soleil",
+              "name": "Fin",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot1_end_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot1_end_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure fin"
+            },
+            "slot1_start_kind": {
+              "description": "Début : heure fixe, lever ou coucher du soleil",
+              "name": "Début",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot1_start_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot1_start_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure début"
+            },
+            "slot2_end_kind": {
+              "description": "Fin : heure fixe, lever ou coucher du soleil",
+              "name": "Fin",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot2_end_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot2_end_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure fin"
+            },
+            "slot2_start_kind": {
+              "description": "Début : heure fixe, lever ou coucher du soleil",
+              "name": "Début",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot2_start_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot2_start_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure début"
+            },
+            "slot3_end_kind": {
+              "description": "Fin : heure fixe, lever ou coucher du soleil",
+              "name": "Fin",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot3_end_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot3_end_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure fin"
+            },
+            "slot3_start_kind": {
+              "description": "Début : heure fixe, lever ou coucher du soleil",
+              "name": "Début",
+              "options": {
+                "sunrise": "Lever du soleil",
+                "sunset": "Coucher du soleil",
+                "time": "Heure fixe"
+              }
+            },
+            "slot3_start_offset": {
+              "description": "Minutes avant (-) ou après (+) le lever/coucher",
+              "name": "Décalage +/- (min)"
+            },
+            "slot3_start_time": {
+              "description": "Utilisée si le type est Heure fixe",
+              "name": "Heure début"
+            },
+            "zone": {
+              "description": "Zone des équipements",
+              "name": "Zone"
+            }
+          }
+        }
+      },
+      "icon": "CalendarClock",
+      "id": "schedule-on-off",
+      "name": "Schedule On/Off",
+      "slots": [
+        {
+          "description": "Zone the equipments belong to",
+          "id": "zone",
+          "name": "Zone",
+          "required": true,
+          "type": "zone"
+        },
+        {
+          "constraints": {
+            "equipmentType": [
+              "switch",
+              "light_onoff",
+              "light_dimmable",
+              "light_color",
+              "water_valve",
+              "pool_pump",
+              "water_heater"
+            ]
+          },
+          "description": "On/off equipments to drive on the schedule",
+          "id": "equipments",
+          "list": true,
+          "name": "Equipments",
+          "required": true,
+          "type": "equipment"
+        },
+        {
+          "defaultValue": "time",
+          "description": "Start: fixed time, sunrise or sunset",
+          "group": "slot1",
+          "id": "slot1_start_kind",
+          "name": "Start",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": true,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot1",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot1_start_kind"
+          },
+          "id": "slot1_start_time",
+          "name": "Start time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot1",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot1_start_kind"
+          },
+          "id": "slot1_start_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "defaultValue": "time",
+          "description": "End: fixed time, sunrise or sunset",
+          "group": "slot1",
+          "id": "slot1_end_kind",
+          "name": "End",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": true,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot1",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot1_end_kind"
+          },
+          "id": "slot1_end_time",
+          "name": "End time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot1",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot1_end_kind"
+          },
+          "id": "slot1_end_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "defaultValue": "time",
+          "description": "Start: fixed time, sunrise or sunset",
+          "group": "slot2",
+          "id": "slot2_start_kind",
+          "name": "Start",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": false,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot2",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot2_start_kind"
+          },
+          "id": "slot2_start_time",
+          "name": "Start time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot2",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot2_start_kind"
+          },
+          "id": "slot2_start_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "defaultValue": "time",
+          "description": "End: fixed time, sunrise or sunset",
+          "group": "slot2",
+          "id": "slot2_end_kind",
+          "name": "End",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": false,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot2",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot2_end_kind"
+          },
+          "id": "slot2_end_time",
+          "name": "End time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot2",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot2_end_kind"
+          },
+          "id": "slot2_end_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "defaultValue": "time",
+          "description": "Start: fixed time, sunrise or sunset",
+          "group": "slot3",
+          "id": "slot3_start_kind",
+          "name": "Start",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": false,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot3",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot3_start_kind"
+          },
+          "id": "slot3_start_time",
+          "name": "Start time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot3",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot3_start_kind"
+          },
+          "id": "slot3_start_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "defaultValue": "time",
+          "description": "End: fixed time, sunrise or sunset",
+          "group": "slot3",
+          "id": "slot3_end_kind",
+          "name": "End",
+          "options": [
+            {
+              "label": "Fixed time",
+              "value": "time"
+            },
+            {
+              "label": "Sunrise",
+              "value": "sunrise"
+            },
+            {
+              "label": "Sunset",
+              "value": "sunset"
+            }
+          ],
+          "required": false,
+          "type": "select"
+        },
+        {
+          "description": "Used when the type is Fixed time",
+          "group": "slot3",
+          "hiddenWhen": {
+            "equals": ["sunrise", "sunset"],
+            "slot": "slot3_end_kind"
+          },
+          "id": "slot3_end_time",
+          "name": "End time",
+          "required": false,
+          "type": "time"
+        },
+        {
+          "constraints": {
+            "max": 180,
+            "min": -180
+          },
+          "defaultValue": 0,
+          "description": "Minutes before (-) or after (+) sunrise/sunset",
+          "group": "slot3",
+          "hiddenWhen": {
+            "equals": "time",
+            "slot": "slot3_end_kind"
+          },
+          "id": "slot3_end_offset",
+          "name": "Offset +/- (min)",
+          "required": false,
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "recipeInstances": [
+    {
+      "id": "7fa396c3-fb3b-42fe-a3c5-07e2b3ea97aa",
+      "recipeId": "motion-light",
+      "params": {
+        "lights": ["e2d65edb-0b48-41f5-bad7-9797746f07e8"],
+        "timeout": "10m",
+        "zone": "fa925c41-1bef-495e-ab43-1259bc0a6b8a"
+      },
+      "enabled": true,
+      "createdAt": "2026-12-03T01:45:02.440Z",
+      "state": {}
+    },
+    {
+      "id": "882712e6-9650-4381-a5eb-b69bf44e785c",
+      "recipeId": "schedule-on-off",
+      "params": {
+        "equipments": ["e2d65edb-0b48-41f5-bad7-9797746f07e8"],
+        "slot1_end_kind": "time",
+        "slot1_end_time": "08:00",
+        "slot1_start_kind": "time",
+        "slot1_start_time": "07:00",
+        "zone": "fa925c41-1bef-495e-ab43-1259bc0a6b8a"
+      },
+      "enabled": false,
+      "createdAt": "2026-12-03T01:47:39.832Z",
+      "state": {}
+    }
+  ],
+  "modes": [
+    {
+      "id": "550f9af4-e1c5-41e1-98c6-3abbfa66a0b3",
+      "name": "Absent",
+      "active": false,
+      "createdAt": "2026-12-03T01:45:02.445Z",
+      "updatedAt": "2026-12-03T01:45:02.445Z",
+      "impacts": []
+    },
+    {
+      "id": "e558884a-94f1-45a2-8632-2ad66e261b11",
+      "name": "Nuit",
+      "icon": "Moon",
+      "active": true,
+      "activatedAt": "2026-12-03T01:47:39.837Z",
+      "createdAt": "2026-12-03T01:45:02.444Z",
+      "updatedAt": "2026-12-03T01:47:39.837Z",
+      "impacts": []
+    }
+  ]
+}

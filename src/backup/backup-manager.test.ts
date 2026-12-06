@@ -397,6 +397,33 @@ describe("BackupManager", () => {
       ]);
     });
 
+    it("carries the annexes through an export and a restore, and clears them before zones (spec 230)", async () => {
+      expect(BACKUP_TABLES.indexOf("annexes")).toBeGreaterThan(BACKUP_TABLES.indexOf("zones"));
+      db.prepare(
+        `INSERT OR IGNORE INTO zones (id, name, parent_id, display_order) VALUES ('z-annex', 'Jardin', NULL, 0)`,
+      ).run();
+      db.prepare(
+        `INSERT INTO annexes (id, name, box_name, address, token, version, parent_zone_id, zone_id, attached_at)
+         VALUES ('a1', 'Garage', 'solite-b5a42c', 'http://192.168.1.42', 'swl_tok', '0.12.0', 'z-annex', NULL, '2026-12-03T00:00:00.000Z')`,
+      ).run();
+      await manager.exportToFile("annexes.zip");
+      // An annex attached after the backup, under a zone made after it too:
+      // the restore must clear both, not stop on the foreign key.
+      db.prepare(
+        `INSERT INTO zones (id, name, parent_id, display_order) VALUES ('z-new', 'Atelier', NULL, 0)`,
+      ).run();
+      db.prepare(
+        `INSERT INTO annexes (id, name, box_name, address, token, version, parent_zone_id, zone_id, attached_at)
+         VALUES ('a2', 'Atelier', 'solite-000000', 'http://192.168.1.43', 'swl_x', NULL, 'z-new', NULL, '2026-12-03T00:00:00.000Z')`,
+      ).run();
+
+      const result = await manager.restoreFromFile("annexes.zip");
+      expect(result.success).toBe(true);
+      expect(db.prepare(`SELECT id, token, parent_zone_id FROM annexes`).all()).toEqual([
+        { id: "a1", token: "swl_tok", parent_zone_id: "z-annex" },
+      ]);
+    });
+
     it("restores a backup taken before spec 202, and the startup seed prices it again", async () => {
       db.prepare(
         `INSERT INTO tariff_versions

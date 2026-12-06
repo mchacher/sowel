@@ -349,9 +349,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Annexes Solite (brouillon)
 
-| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                                                   |
-| --- | ------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Non construit. Un boîtier Solite (projet ESP32 séparé, sous-ensemble de l'API de Sowel) attaché par adresse et code : il possède son annexe, Sowel reflète ses zones et équipements en lecture seule, transmet les ordres, montre ses recettes et modes. |
+| #   | Titre                                                               | Statut   | Résumé                                                                                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 📝 Draft | Tranches A à E construites : un admin rattache un boîtier Solite (`AnnexClient`, mDNS `annexes/discovered`) ; pièces, équipements, appareils repris en lecture seule (`AnnexMirror`, `annexId`, 409) ; ordres au boîtier ; recettes et modes affichés. Unreleased. |
 
 ---
 

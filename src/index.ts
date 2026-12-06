@@ -86,6 +86,11 @@ import { NotificationPublishService } from "./notifications/notification-publish
 import { PackageManager } from "./packages/package-manager.js";
 import { PluginLoader } from "./plugins/plugin-loader.js";
 import { createServer } from "./api/server.js";
+import { AnnexManager } from "./annexes/annex-manager.js";
+import { AnnexMirror } from "./annexes/annex-mirror.js";
+import { AnnexAutomationsReader } from "./annexes/annex-automations.js";
+import { AnnexDiscovery } from "./annexes/annex-discovery.js";
+import { createSoliteIntegration } from "./annexes/solite-integration.js";
 
 /**
  * Clean up any stale PID file from a previous run.
@@ -415,6 +420,47 @@ async function main() {
   const mqttBrokerManager = new MqttBrokerManager(db, eventBus, logger);
   const mqttPublisherManager = new MqttPublisherManager(db, eventBus, logger);
 
+  // 11c-bis. Spec 230 — annexes: one client per attached Solite box, started
+  // after the server listens (step 17a-ter), stopped at shutdown. The mirror
+  // keeps the boxes' rooms, equipments and devices as Sowel rows (slice B);
+  // their devices belong to the core integration `solite`. What runs on the
+  // boxes (their recipe instances and modes) is read after each reconcile and
+  // kept in memory (slice D).
+  // eslint-disable-next-line prefer-const -- the mirror reads the manager built just below
+  let annexManager: AnnexManager;
+  const annexAutomations = new AnnexAutomationsReader({
+    db,
+    eventBus,
+    logger,
+    getClient: (id) => annexManager.getClient(id),
+  });
+  const annexMirror = new AnnexMirror({
+    db,
+    eventBus,
+    deviceManager,
+    deviceWriter: deviceManager.takeMirrorWriter(),
+    zoneWriter: zoneManager.takeMirrorWriter(),
+    equipmentWriter: equipmentManager.takeMirrorWriter(),
+    logger,
+    getClient: (id) => annexManager.getClient(id),
+    getAnnex: (id) => annexManager.getById(id),
+    onReconciled: (id) => annexAutomations.onReconciled(id),
+  });
+  annexManager = new AnnexManager(db, eventBus, settingsManager, zoneManager, logger, {
+    isShadow: () => config.shadowMode,
+    mirror: annexMirror,
+    automations: annexAutomations,
+  });
+  integrationRegistry.register(createSoliteIntegration(annexManager));
+  // Spec 230 (FR11) — orders on an annex's equipments go to its box.
+  equipmentManager.setAnnexOrderDispatcher(annexManager);
+  // Spec 230 (FR13, slice E) — the Solite boxes heard on the network (mDNS),
+  // listed in the attach form. Started with the annexes' links (17a-ter).
+  const annexDiscovery = new AnnexDiscovery({
+    logger,
+    attachedBoxNames: () => annexManager.getAll().map((a) => a.boxName),
+  });
+
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior
   // until `energy.arbiter.enabled` is set.
@@ -670,6 +716,8 @@ async function main() {
     evSessionTracker,
     timedActionManager,
     sharedAccessManager,
+    annexManager,
+    annexDiscovery,
     pvForecaster,
     db,
     deviceManager,
@@ -775,6 +823,12 @@ async function main() {
   // on a cold boot; spec 141 replays it when they do (issue #702).
   await runUnlessShadow("timedActionManager.start()", () => timedActionManager.start());
   await runUnlessShadow("sharedAccessManager.start()", () => sharedAccessManager.start());
+  // 17a-ter. Spec 230 — the links to the annexes. Off in shadow mode: a copy of
+  // production must not take a live seat on the boxes with production's tokens.
+  await runUnlessShadow("annexManager.start()", () => annexManager.start());
+  // Spec 230 (FR13) — off in shadow mode too: a copy of production attaches no
+  // box, so it does not listen for them; its form lists none.
+  await runUnlessShadow("annexDiscovery.start()", () => annexDiscovery.start());
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)
   poolRuntimeTracker.start();
@@ -951,6 +1005,30 @@ async function main() {
       sharedAccessManager.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping shared access manager");
+    }
+    try {
+      // Spec 230 — closes the sockets and the reconnection timers of the annexes.
+      annexManager.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex manager");
+    }
+    try {
+      // Spec 230 — the mirror's debounce, retry and offline timers.
+      annexMirror.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex mirror");
+    }
+    try {
+      // Spec 230 (slice D) — the automations reader's wait and retry timers.
+      annexAutomations.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex automations reader");
+    }
+    try {
+      // Spec 230 (slice E) — the mDNS socket and its interface timer.
+      annexDiscovery.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping annex discovery");
     }
     // #792 — must run before `db.close()`. destroy() does two things that both
     // matter here: it clears the 200ms debounce and the 60s tick, and it

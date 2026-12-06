@@ -110,6 +110,9 @@ function isSymlinkEntry(entry: AdmZip.IZipEntry): boolean {
 export const BACKUP_TABLES = [
   "settings",
   "zones",
+  // Spec 230 — after `zones`, which `parent_zone_id` and `zone_id` reference.
+  // The box's token rides with it, as an integration's credentials do.
+  "annexes",
   "devices",
   "device_data",
   "device_orders",

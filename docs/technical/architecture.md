@@ -133,6 +133,7 @@ sowel/
 │   ├── notifications/           # Notification channels (Telegram, ntfy, web push)
 │   ├── auth/                    # JWT + API tokens, MFA, middleware, user manager, first-run setup
 │   ├── shared-access/           # Shared access (spec 181): codes and links opening a gate, public page
+│   ├── annexes/                 # Annexes (spec 230): Solite boxes attached to this Sowel
 │   ├── api/                     # Fastify server, WebSocket handler, route files
 │   │   ├── server.ts            # Server setup and route registration
 │   │   ├── websocket.ts         # WebSocket handler with topic subscriptions
@@ -525,6 +526,84 @@ surface answers like an unknown route.
 
 Details: [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared-access),
 [user guide](../user/shared-access.md), [API](api-reference.md#shared-access-spec-181).
+
+---
+
+## Annexes (spec 230)
+
+`src/annexes/` attaches Solite boxes to this Sowel. A Solite box automates an annex on its own and
+serves a subset of Sowel's API; Sowel is its client.
+
+- **`AnnexManager`** holds the `annexes` table (migration `048`) and its rules: the attach by
+  pairing (`annex-pairing.ts`, the box's refusals translated so that none is a 401), the same box
+  attached again (same `boxName`: same annex, new token), the bound of 8, the removal with the
+  box's detach, and the link status in memory with its `annex.*` events. Started after the server
+  listens, skipped in shadow mode (a copy of production must not take a live seat on the boxes,
+  nor revoke production's token on a removal), stopped at shutdown.
+- **`AnnexClient`**, one per annex: the `ws` socket to the box's `/ws` (token in the
+  `Authorization` header, no `Origin`), the health with the token that confirms the link, one
+  request at a time with a 10 s timeout and one retry of a 503 `Busy`, a lost link after 45 s
+  without a frame, a new attempt every 10 s, and `detached` (no retry) on a close 4001 or a 401.
+- **The address rule** (`annex-address.ts`) is the box's own `Host` rule: a private IPv4 address,
+  `localhost` or `solite-<6 hex>`, over plain `http`.
+- **`AnnexMirror`** (`annex-mirror.ts`, slice B) keeps the box's devices, rooms and equipments as
+  Sowel rows. One procedure, the reconcile, reads `/devices`, `/zones` and `/equipments`, then
+  writes the difference in one transaction and emits the managers' usual events after the commit
+  (none when nothing changed). It runs when the link comes up, 2 s after the last structure event
+  of the box, and for a data event that names a device or key Sowel does not know; a failed read
+  changes nothing and is tried again 30 s later. The box's root zone is the grafted zone (named
+  by the annex, under its parent zone); the box's ids are kept in `annex_remote_id`. Data and
+  status events go through `DeviceManager.updateDeviceData` / `updateDeviceStatus` like an
+  integration's, so equipment data, status, zone aggregation, history and recipes are unchanged
+  code. After 60 s unreachable (at once when detached) the annex's devices are marked offline.
+- **The owners' guard**: the zone, equipment and device managers refuse any change of a row an
+  annex brought (409 `Managed by the annex "<name>": change it on the box`, text in
+  `src/shared/annex-ownership.ts`), for every caller; the mirror writes through `mirror*` entry
+  points that return their events instead of emitting them. Plugins are denied those entry points
+  by their scoped `DeviceManager`.
+- **`solite`**, a core integration (`solite-integration.ts`) that holds the annexes' devices: no
+  settings, connected when an annex is, `executeOrder` refuses (orders go to the box's
+  equipments, below).
+- **Orders** (slice C): `EquipmentManager.runOrder` sends an order on an equipment that has an
+  `annexId` to an `AnnexOrderDispatcher` (the `AnnexManager`, given at start so that
+  `src/equipments/` does not import `src/annexes/`), right after the "not found" and "disabled"
+  checks: no VMC decomposition, binding lookup, shape check, inversion or value resolution in
+  Sowel. The box gets `POST /api/v1/equipments/<its id>/orders/<alias>` `{ value }` with the alias
+  and value as received; its answer becomes `equipment.order.executed` or `equipment.order.failed`
+  through the usual `emitOrderOutcome`. Every caller comes through there (the route, zone orders,
+  recipes, modes, timed actions). The order rides the client's request queue (one at a time, in
+  order); a 503 `Busy` is sent again once after 500 ms; it fails unsent if its turn has not come
+  in 10 s, and waits 15 s for the box's answer (the box's own order deadline is 12 s, behind the
+  firmware's one script thread); no answer by then fails it with its fate unknown, and keeps the
+  link; a connection that could not be made (refused, no route) fails it `Annex unreachable` and drops the link; one cut once the order was written counts as sent (its fate unknown). Link down: it fails at once with
+  `Annex unreachable` (a 503 from the route), and an order queued on a link that is lost (or due
+  for its Busy retry) is never sent on the next one. The order-confirmation tracker (spec 141) ignores an
+  annex's orders: never held, replayed or watched.
+- **What runs on the box** (slice D): `AnnexAutomationsReader` (`annex-automations.ts`) reads the
+  box's `/recipe-instances`, `/recipes` and `/modes` after each reconcile (the mirror's
+  `onReconciled` hook), and 2 s after the last `recipe.instance.created`, `.removed`, `.started`,
+  `.stopped`, `.error` or `mode.*` event the box streams (topics `recipes` and `modes`, routed by
+  `AnnexManager.handleBoxEvents`); `recipe.instance.state.changed` reads the instances only for an instance in error (one that does not run sends no `.stopped` when disabled). A trigger reads
+  only what it concerns (a mode event the modes, an instance event the instances, and the recipes
+  only when an instance names one not read yet), and the reads go one after the other through the
+  client's queue, so an order waits behind one read at most. Kept in memory per annex, the last
+  known while the link is down; `recipe.instance.error` gives an instance its error until it
+  starts or stops again. Served by `GET /api/v1/annexes/:id/automations` (zones resolved through
+  `annex_remote_id`, names in the asked language), with `annex.automations.changed` when the
+  answer changes. Nothing is written to the database, and Sowel's modes and recipes never see the
+  box's.
+- **Boxes on the network** (slice E): `AnnexDiscovery` (`annex-discovery.ts`) browses mDNS
+  `_solite._tcp` with `multicast-dns` (one UDP socket on port 5353, shared with the system's
+  responder): a question at start and, at most every 10 s, when `GET /api/v1/annexes/discovered`
+  is read (and the `A` of a box heard without its address). It joins the PTR, SRV, TXT and A
+  records whatever packets they come in, keeps a box a minute after it was last heard (a goodbye
+  drops it at once, at most 64 kept), and answers `http://<private IPv4>[:port]`; the TXT keys it
+  reads are `name`, `version` and `attached`, all optional. A socket that fails (port refused, no
+  multicast) logs once at warn and the list stays empty. Not started in shadow mode; stopped at
+  shutdown. In Docker's bridge network it hears nothing: the list is empty, the form unchanged.
+
+Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
+[user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
 
 ---
 

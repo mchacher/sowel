@@ -28,6 +28,7 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 - [Plugins (Admin)](#plugins-admin)
 - [Settings (Admin)](#settings-admin)
 - [Shared Access](#shared-access-spec-181)
+- [Annexes](#annexes-spec-230)
 - [MQTT Brokers](#mqtt-brokers)
 - [MQTT Publishers](#mqtt-publishers)
 - [Notification Publishers](#notification-publishers)
@@ -626,6 +627,152 @@ window a `system.alarm.raised` is emitted under source `shared-access`.
 JavaScript of its own, with `Content-Security-Policy: default-src 'none'; script-src 'self'; ...`,
 `X-Robots-Tag: noindex`, `Cache-Control: no-store`, and no cookie. The invitation link carries its
 token in the fragment, `/access/#i=<token>`, which no server or log sees.
+
+---
+
+## Annexes (spec 230)
+
+An annex is a [Solite](../user/annexes.md) box attached to this Sowel. Reads for any session,
+writes for the administrators. The token the box gives Sowel is never in an answer, an event or a
+log line.
+
+| Method   | Path                              | Description                                                                                                  |
+| -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/v1/annexes`                 | List the annexes, each with its link `status` and `statusDetail`.                                            |
+| `GET`    | `/api/v1/annexes/:id`             | One annex.                                                                                                   |
+| `GET`    | `/api/v1/annexes/:id/automations` | What runs on the box: its recipe instances and modes, read-only. See below.                                  |
+| `GET`    | `/api/v1/annexes/discovered`      | Admin. The Solite boxes heard on the network in the last minute. See below.                                  |
+| `POST`   | `/api/v1/annexes`                 | Attach a box. Body: `{ address, code, name, parentZoneId }`. 201 for a new annex, 200 for a box already one. |
+| `PUT`    | `/api/v1/annexes/:id`             | Change it. Body: `{ address?, name?, parentZoneId? }`. A new address is tried at once.                       |
+| `DELETE` | `/api/v1/annexes/:id`             | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
+
+The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
+boxMode, attachedAt, retypedMeters }`. `boxMode` is `safe` when the box's health said, at the last
+connection, that its engine is stopped (safe mode), `normal` otherwise, also for a box that sends
+no `mode`; it is kept in memory, read again at each connection, and a change emits
+`annex.updated`. `retypedMeters` names the box's main or production meters, mirrored as
+plain `energy_meter` (Sowel keeps one of each for the house), from the last reading of the box. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
+box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
+annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
+
+`address` is `http://`, then a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`, `127/8`),
+`localhost` or the box's name (`solite-<6 hex>`, alone or with `.local`, `.lan`, `.home`,
+`.home.arpa`), then an optional port. A bare host is taken as `http://<host>`. Anything else is
+400 `Invalid address`, and the box is not called. `code` is the box's 6 digits.
+
+### Boxes on the network
+
+`GET /api/v1/annexes/discovered` (admin only, 403 for a standard user) answers the Solite boxes
+Sowel heard on the network in the last minute, for the attach form:
+
+```ts
+interface DiscoveredBox {
+  boxName: string; // the box's TXT `name`, else its mDNS instance name
+  address: string; // http://<private IPv4>[:port], as POST /annexes takes it
+  version: string | null; // the box's TXT `version`
+  attached: boolean; // an annex of this Sowel has this boxName
+  boxAttached: boolean | null; // the box's TXT `attached`: attached to a Sowel, this one or another
+}
+```
+
+Sowel browses mDNS `_solite._tcp`: it asks when it starts and, at most every 10 s, when this route
+is read; a box's goodbye drops it at once. A box with only IPv6 or only a public IPv4 address is
+left out, as the address rule would refuse it. The list is empty when Sowel's process gets no
+multicast (the shipped compose file's bridge network), in shadow mode, and when the mDNS socket
+could not open (logged once at warn).
+
+The box's refusals of the pairing are translated, never into a 401 (which would end the caller's
+session):
+
+| The box answers                                            | Sowel answers                                                                                   |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 401 `Invalid pairing code`                                 | 400 `Invalid pairing code`                                                                      |
+| 403 `Setup required`                                       | 409 `The box has no account yet`                                                                |
+| 409 `Already attached to Sowel`                            | 409 `The box is already attached to a Sowel`                                                    |
+| 429                                                        | 429 `Too many attempts, retry in 1 minute`                                                      |
+| 403 for the `Host` it was called with                      | 502 `The box refuses this address: use its IP address`                                          |
+| 400 `Invalid name or url`                                  | 502 `The box refused Sowel's name or address`                                                   |
+| 411, 413, 415                                              | 502 `The box refused the pairing request (HTTP <n>)`                                            |
+| 503 `Safe mode: the engine is stopped` (an older box only) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
+| No answer in 5 s, connection refused                       | 502 `No answer from <address>`                                                                  |
+| Anything else                                              | 502 `No Solite box answers at <address>`                                                        |
+
+A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,
+`annex.updated` (`{ annex }`), `annex.removed` (`{ annexId }`), `annex.status.changed`
+(`{ annexId, status, statusDetail }`), `annex.automations.changed` (`{ annexId }`).
+
+`PUT` with a new `name` renames the grafted zone, with a new `parentZoneId` moves it (`zone.updated`).
+The parent cannot be one of an annex's zones (400). `DELETE` also deletes the annex's mirror: its
+equipments, zones and devices (`equipment.removed`, `zone.removed`, `device.removed`).
+
+### The mirror
+
+The box's rooms, equipments and devices are Sowel rows, read again from the box at each
+connection and after each change of its structure. They carry their annex:
+
+- `Zone.annexId` and `Equipment.annexId` on the zones (the grafted zone and its rooms) and
+  equipments an annex brought; absent on every other row.
+- `Device.annexId` on an annex's devices, whose `integrationId` and `source` are `solite` and whose
+  `sourceDeviceId` is `<annexId>/<the box's device id>`.
+
+Every change of such a row is refused with **409** `Managed by the annex "<name>": change it on the
+box`: `PUT` and `DELETE` on `/zones/:id`, `/equipments/:id` and `/devices/:id`; `POST /zones` and
+`POST /equipments` inside an annex's zone (or with an annex's device in `deviceIds`); `PUT /zones/:id`
+and `PUT /equipments/:id` that move a row into one; `PUT /zones/reorder` among an annex's rooms;
+`POST` and `DELETE` on `/equipments/:id/data-bindings` and `/order-bindings`, and binding an annex's
+device data or order to another equipment; `PUT /history/bindings/:equipmentId/:bindingId` on an
+annex's equipment. Reading them, putting them on the dashboard, in a recipe's parameters or a
+mode's impact is allowed. `GET /integrations` lists a core `solite` line (`core: true`, no
+settings) while an annex is attached.
+
+### Orders on an annex's equipment
+
+`POST /api/v1/equipments/:id/orders/:alias` on an equipment with an `annexId` (and every other
+caller: zone orders, recipes, modes, timed actions) is sent to the box's own order route with the
+alias and the value as received. Sowel applies none of its own checks; the box does.
+
+| The box                                                             | Sowel answers                                                      | Event                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
+| 200                                                                 | 200 `{ success: true }`                                            | `equipment.order.executed` |
+| 400, 404, 502, 503 `Safe mode: ...`                                 | 502 `{ error: <the box's text> }`                                  | `equipment.order.failed`   |
+| 503 `Busy`                                                          | sent again once after 500 ms                                       |                            |
+| The order's turn has not come in 10 s                               | 502 `Annex busy: the order was not sent`                           | `equipment.order.failed`   |
+| Sent, no answer in 15 s (link kept)                                 | 502 `No answer from the annex: the order may still be carried out` | `equipment.order.failed`   |
+| Link down, no connection, lost before the order left, token revoked | 503 `Annex unreachable`, at once                                   | `equipment.order.failed`   |
+
+A failed order is never sent later, and `POST /api/v1/zones/:id/orders/:orderKey` counts it in
+`errors`. The new value comes back through the box's stream as `equipment.data.changed`.
+
+### What runs on the box
+
+`GET /api/v1/annexes/:id/automations` (any session; 404 `Annex not found`) answers what Sowel last
+read of the box's recipe instances and modes. Sowel reads the box's `/recipes`,
+`/recipe-instances` and `/modes` after each reconcile of the mirror, and again 2 s after the last
+of `recipe.instance.created`, `.removed`, `.started`, `.stopped`, `.error` or any `mode.*` event of
+the box (`recipe.instance.state.changed` reads the instances only for an instance in error: it does not run, so its state change is a person's enable or disable on the box). A route the box answers 404 is taken as empty and not asked again until the next trigger; another failure keeps the last known and is tried again after 30 s. It keeps them in memory, per annex; while
+the annex is not connected the answer is the last known (empty lists before the first read).
+Nothing is written to Sowel's database, and nothing here changes the box.
+
+```ts
+interface AnnexAutomations {
+  recipeInstances: {
+    id: string; // the box's
+    recipeId: string;
+    recipeName: string; // the box recipe's name, in the language asked when it has it
+    icon?: string; // the box recipe's icon
+    zoneId: string | null; // the mirrored zone of its first zone parameter; the box's root is the grafted zone
+    enabled: boolean;
+    error: string | null; // the box's last `recipe.instance.error`, until it starts or stops again
+  }[];
+  modes: { id: string; name: string; active: boolean }[];
+}
+```
+
+`?lang=fr` picks the language of `recipeName` (two letters); without it, the user's preferred
+language. `error` comes from the box's stream only: after a restart of Sowel it is `null` until
+the box reports an error again. The event `annex.automations.changed` (`{ annexId }`, `system`
+topic) says when the answer changed. The box's modes are not Sowel's: `GET /api/v1/modes` does
+not list them.
 
 ---
 

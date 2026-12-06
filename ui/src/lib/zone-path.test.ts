@@ -6,6 +6,7 @@ import {
   equipmentZoneQualifiers,
   groupEquipmentsByZone,
   ZONE_PATH_SEPARATOR,
+  withoutAnnexZones,
 } from "./zone-path";
 import type { ZoneWithChildren } from "../types";
 
@@ -294,5 +295,24 @@ describe("groupEquipmentsByZone", () => {
 
   it("returns nothing for no equipments", () => {
     expect(groupEquipmentsByZone([], zones)).toEqual([]);
+  });
+});
+
+describe("withoutAnnexZones (spec 230)", () => {
+  it("drops the zones an annex brought, and their rooms", () => {
+    const z = (id: string, children: ZoneWithChildren[] = [], annexId?: string) =>
+      ({
+        id,
+        name: id,
+        parentId: null,
+        displayOrder: 0,
+        createdAt: "",
+        updatedAt: "",
+        children,
+        ...(annexId ? { annexId } : {}),
+      }) as ZoneWithChildren;
+    const tree = [z("home", [z("kitchen"), z("garage", [z("workshop", [], "a1")], "a1")])];
+    const flat = (l: ZoneWithChildren[]): string[] => l.flatMap((x) => [x.id, ...flat(x.children)]);
+    expect(flat(withoutAnnexZones(tree))).toEqual(["home", "kitchen"]);
   });
 });

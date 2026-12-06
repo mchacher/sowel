@@ -85,8 +85,15 @@ describe("OrderConfirmationTracker", () => {
   let bindingValue: unknown;
   let executeOrderCalls: Array<{ equipmentId: string; alias: string; value: unknown }>;
 
+  /** Spec 230 — the equipment is an annex's (its orders go to the box). */
+  let annexEquipment = false;
+
   const equipmentManager = {
-    getById: (id: string) => ({ id, name: "Pompe Piscine" }),
+    getById: (id: string) => ({
+      id,
+      name: "Pompe Piscine",
+      ...(annexEquipment ? { annexId: "annex-1" } : {}),
+    }),
     getDataBindingsWithValues: vi.fn(() => [
       { alias: "state", value: bindingValue, enumValues: ["ON", "OFF"], deviceId: "dev-1" },
     ]),
@@ -169,6 +176,7 @@ describe("OrderConfirmationTracker", () => {
     deviceStatus = {};
     bindingValue = "OFF";
     executeOrderCalls = [];
+    annexEquipment = false;
     pollingIntervalMs = null;
     integrationStatus = "connected";
     noteUnreachableCalls = [];
@@ -458,6 +466,48 @@ describe("OrderConfirmationTracker", () => {
     vi.advanceTimersByTime(60_000);
 
     expect(alarmsRaised().length).toBe(0);
+  });
+
+  // ============================================================
+  // Spec 230 (FR11, open point 2) — an annex's orders are left alone
+  // ============================================================
+
+  describe("orders on an annex's equipment (spec 230)", () => {
+    beforeEach(() => {
+      annexEquipment = true;
+    });
+
+    it("never holds a failed one, so nothing is sent when the link comes back", () => {
+      integrationStatus = "disconnected";
+      eventBus.emit({
+        type: "equipment.order.failed",
+        equipmentId: "eq-1",
+        orderAlias: "state",
+        value: "ON",
+        error: "Annex unreachable",
+      });
+      integrationStatus = "connected";
+      eventBus.emit({ type: "system.integration.connected", integrationId: "int-1" });
+      emitDeviceStatus("online");
+      vi.advanceTimersByTime(120_000);
+
+      expect(executeOrderCalls).toHaveLength(0);
+      expect(noteUnreachableCalls).toHaveLength(0);
+      expect(unconfirmedEvents()).toHaveLength(0);
+      expect(alarmsRaised()).toHaveLength(0);
+    });
+
+    it("never replays an executed one when its device comes back online", () => {
+      bindingValue = "ON";
+      emitDeviceStatus("offline");
+      emitOrder("OFF");
+      emitDeviceStatus("online");
+      vi.advanceTimersByTime(120_000);
+
+      expect(executeOrderCalls).toHaveLength(0);
+      expect(unconfirmedEvents()).toHaveLength(0);
+      expect(alarmsRaised()).toHaveLength(0);
+    });
   });
 
   // ============================================================

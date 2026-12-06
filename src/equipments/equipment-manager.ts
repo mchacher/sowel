@@ -24,6 +24,8 @@ import type {
   SolarProfile,
   TimedCommand,
   TimedAction,
+  AnnexOrderDispatcher,
+  AnnexOrderResult,
 } from "../shared/types.js";
 import {
   computeBindingCandidates,
@@ -49,8 +51,15 @@ import {
 } from "../shared/heater-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
-import type { Device } from "../shared/types.js";
+import type { Device, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
+import {
+  ANNEX_OWNED_STATUS,
+  annexIdOfDevice,
+  annexNameOf,
+  managedByAnnexMessage,
+  ANNEX_UNREACHABLE,
+} from "../shared/annex-ownership.js";
 import {
   RecipeOutputs,
   isCoreVirtualAlias,
@@ -158,6 +167,33 @@ interface UpdateEquipmentInput {
   timedCommand?: TimedCommand | null;
 }
 
+/** Spec 230 — an equipment as the annex mirror writes it. */
+export interface MirrorEquipmentInput {
+  /** Sowel's id of the equipment; null to create it. */
+  id: string | null;
+  annexId: string;
+  /** The box's id of the equipment. */
+  remoteId: string;
+  name: string;
+  zoneId: string;
+  type: EquipmentType;
+  icon: string | null;
+  description: string | null;
+  enabled: boolean;
+  /** The type's optional fields that describe the thing, as the box has them. */
+  family: EquipmentFamily | null;
+  invertDirection: boolean;
+  plugInHybrid: boolean;
+  /** The bindings, on the mirrored devices' data and orders. */
+  dataBindings: { deviceDataId: string; alias: string }[];
+  orderBindings: { deviceOrderId: string; alias: string }[];
+}
+
+/** True for a type Sowel knows (spec 230: a box newer than Sowel may send another). */
+export function isKnownEquipmentType(type: string): type is EquipmentType {
+  return VALID_EQUIPMENT_TYPES.has(type);
+}
+
 // ============================================================
 // Equipment Manager
 // ============================================================
@@ -174,6 +210,8 @@ export class EquipmentManager {
   /** Registered computed data providers (e.g. EnergyAggregator). */
   private computedDataProviders: ComputedDataProvider[] = [];
   private timedActionProvider: TimedActionProvider | null = null;
+  /** Spec 230 (FR11) — where an order on an annex's equipment goes; null until set at start. */
+  private annexOrders: AnnexOrderDispatcher | null = null;
 
   /** Gate equipments with a pending command — state is "unknown" until next sensor update */
   private pendingToggles = new Set<string>();
@@ -220,6 +258,15 @@ export class EquipmentManager {
   destroy(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+  }
+
+  /**
+   * Spec 230 (FR11) — the sender of the orders on an annex's equipments (the
+   * AnnexManager, given here at start so that this folder does not import the
+   * annexes'). Without it, such an order fails with `Annex unreachable`.
+   */
+  setAnnexOrderDispatcher(dispatcher: AnnexOrderDispatcher): void {
+    this.annexOrders = dispatcher;
   }
 
   /** Register a provider that supplies computed data entries for equipments. */
@@ -273,6 +320,31 @@ export class EquipmentManager {
       insertEquipment: this.db.prepare(
         `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled)
          VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled)`,
+      ),
+      // Spec 230 — the annex mirror's rows.
+      insertMirrorEquipment: this.db.prepare(
+        `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled,
+           family, invert_direction, plug_in_hybrid, annex_id, annex_remote_id)
+         VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled,
+           @family, @invertDirection, @plugInHybrid, @annexId, @remoteId)`,
+      ),
+      updateMirrorEquipment: this.db.prepare(
+        `UPDATE equipments SET name = @name, zone_id = @zoneId, type = @type, icon = @icon,
+           description = @description, enabled = @enabled, family = @family,
+           invert_direction = @invertDirection, plug_in_hybrid = @plugInHybrid,
+           updated_at = datetime('now') WHERE id = @id`,
+      ),
+      zoneAnnexId: this.db.prepare("SELECT annex_id FROM zones WHERE id = ?"),
+      deviceOfData: this.db.prepare(
+        `SELECT d.integration_id, d.source_device_id FROM device_data dd
+         JOIN devices d ON d.id = dd.device_id WHERE dd.id = ?`,
+      ),
+      deviceOfOrder: this.db.prepare(
+        `SELECT d.integration_id, d.source_device_id FROM device_orders do2
+         JOIN devices d ON d.id = do2.device_id WHERE do2.id = ?`,
+      ),
+      deviceSourceById: this.db.prepare(
+        "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
       ),
       getEquipmentById: this.db.prepare("SELECT * FROM equipments WHERE id = ?"),
       // Equipments that bind any data of a given device (reverse lookup, spec 143/#472).
@@ -431,6 +503,8 @@ export class EquipmentManager {
     if (!this.stmts.checkZoneExists.get(input.zoneId)) {
       throw new EquipmentError(`Zone not found: ${input.zoneId}`, 404);
     }
+    // Spec 230 (FR9) — nothing is created inside an annex's zones.
+    this.refuseMirroredZone(input.zoneId);
 
     const id = randomUUID();
     this.stmts.insertEquipment.run({
@@ -457,6 +531,12 @@ export class EquipmentManager {
   createWithAutoBindings(
     input: CreateEquipmentInput & { deviceIds: string[] },
   ): EquipmentWithDetails {
+    // Spec 230 (FR9) — an annex's device is bound by the box only. Checked
+    // before the equipment is created, so a refusal leaves nothing behind.
+    for (const deviceId of input.deviceIds) {
+      const src = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
+      if (src) this.refuseAnnexDevice(src);
+    }
     const equipment = this.create(input);
 
     for (const deviceId of input.deviceIds) {
@@ -621,6 +701,8 @@ export class EquipmentManager {
   update(id: string, input: UpdateEquipmentInput): Equipment | null {
     const existing = this.stmts.getEquipmentById.get(id) as EquipmentRow | undefined;
     if (!existing) return null;
+    // Spec 230 (FR9) — an annex's equipment is changed on the box.
+    this.refuseMirroredRow(existing);
 
     if (input.type !== undefined && !VALID_EQUIPMENT_TYPES.has(input.type)) {
       throw new EquipmentError(`Invalid equipment type: ${input.type}`, 400);
@@ -630,6 +712,8 @@ export class EquipmentManager {
     if (input.zoneId && !this.stmts.checkZoneExists.get(input.zoneId)) {
       throw new EquipmentError(`Zone not found: ${input.zoneId}`, 404);
     }
+    // Spec 230 (FR9) — no equipment is moved into an annex's zones.
+    if (input.zoneId && input.zoneId !== existing.zone_id) this.refuseMirroredZone(input.zoneId);
 
     // Spec 193 — only a charger names a usual vehicle, and it is a vehicle.
     // A type change away from charger clears it.
@@ -834,6 +918,7 @@ export class EquipmentManager {
     if (!existing) {
       throw new EquipmentError("Equipment not found", 404);
     }
+    this.refuseMirrored(existing);
 
     this.stmts.deleteEquipment.run(id);
     // Spec 193 — the chargers naming a removed vehicle lose it.
@@ -874,9 +959,12 @@ export class EquipmentManager {
     if (!equipment) {
       throw new EquipmentError("Equipment not found", 404);
     }
+    this.refuseMirrored(equipment);
     if (!this.stmts.checkDeviceDataExists.get(deviceDataId)) {
       throw new EquipmentError(`DeviceData not found: ${deviceDataId}`, 404);
     }
+    const dataSource = this.stmts.deviceOfData.get(deviceDataId) as DeviceSourceRow | undefined;
+    if (dataSource) this.refuseAnnexDevice(dataSource);
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
     // solar_state so it never collides with the main on/off light_state.
@@ -902,6 +990,7 @@ export class EquipmentManager {
     if (!binding || binding.equipment_id !== equipmentId) {
       throw new EquipmentError("DataBinding not found", 404);
     }
+    this.refuseMirroredId(equipmentId);
 
     this.stmts.deleteDataBinding.run(bindingId);
     this.logger.info({ equipmentId, bindingId }, "DataBinding removed");
@@ -1037,6 +1126,9 @@ export class EquipmentManager {
   /** Set the historize flag on a data binding. NULL = category default, 1 = force ON, 0 = force OFF. */
   setHistorize(bindingId: string, historize: number | null): void {
     const binding = this.stmts.getDataBindingById.get(bindingId) as DataBindingRow | undefined;
+    // Spec 230 (open point 1) — a mirrored equipment's Sowel-only settings
+    // stay at their defaults.
+    if (binding) this.refuseMirroredId(binding.equipment_id);
     this.stmts.setHistorize.run(historize, bindingId);
     this.logger.info({ bindingId, historize }, "DataBinding historize flag updated");
     if (binding) this.emitEquipmentUpdated(binding.equipment_id);
@@ -1051,9 +1143,12 @@ export class EquipmentManager {
     if (!equipment) {
       throw new EquipmentError("Equipment not found", 404);
     }
+    this.refuseMirrored(equipment);
     if (!this.stmts.checkDeviceOrderExists.get(deviceOrderId)) {
       throw new EquipmentError(`DeviceOrder not found: ${deviceOrderId}`, 404);
     }
+    const orderSource = this.stmts.deviceOfOrder.get(deviceOrderId) as DeviceSourceRow | undefined;
+    if (orderSource) this.refuseAnnexDevice(orderSource);
 
     // Compute category override based on equipment type + device order shape.
     const orderRow = this.stmts.getDeviceOrderById.get(deviceOrderId) as DeviceOrderRow | undefined;
@@ -1101,6 +1196,7 @@ export class EquipmentManager {
     if (!binding || binding.equipment_id !== equipmentId) {
       throw new EquipmentError("OrderBinding not found", 404);
     }
+    this.refuseMirroredId(equipmentId);
 
     this.stmts.deleteOrderBinding.run(bindingId);
     this.logger.info({ equipmentId, bindingId }, "OrderBinding removed");
@@ -1110,6 +1206,209 @@ export class EquipmentManager {
   getOrderBindingsWithDetails(equipmentId: string): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(equipmentId) as OrderBindingJoinRow[];
     return rows.map(rowToOrderBindingWithDetails);
+  }
+
+  // ============================================================
+  // Spec 230 — the owners' guard and the annex mirror's entry points
+  // ============================================================
+
+  /** Throws the 409 of FR9 when the equipment is an annex's (the routes check it first). */
+  refuseIfMirrored(equipmentId: string): void {
+    this.refuseMirroredId(equipmentId);
+  }
+
+  private refuseMirroredId(equipmentId: string): void {
+    const row = this.stmts.getEquipmentById.get(equipmentId) as EquipmentRow | undefined;
+    if (row) this.refuseMirroredRow(row);
+  }
+
+  private refuseMirrored(equipment: Equipment): void {
+    if (equipment.annexId) this.refuseAnnex(equipment.annexId);
+  }
+
+  private refuseMirroredRow(row: EquipmentRow): void {
+    if (row.annex_id) this.refuseAnnex(row.annex_id);
+  }
+
+  private refuseMirroredZone(zoneId: string): void {
+    const zone = this.stmts.zoneAnnexId.get(zoneId) as { annex_id: string | null } | undefined;
+    if (zone?.annex_id) this.refuseAnnex(zone.annex_id);
+  }
+
+  private refuseAnnexDevice(src: DeviceSourceRow): void {
+    const annexId = annexIdOfDevice(src.integration_id, src.source_device_id);
+    if (annexId) this.refuseAnnex(annexId);
+  }
+
+  private refuseAnnex(annexId: string): never {
+    throw new EquipmentError(
+      managedByAnnexMessage(annexNameOf(this.db, annexId)),
+      ANNEX_OWNED_STATUS,
+    );
+  }
+
+  /** Set once the mirror's writer was handed out (spec 230). */
+  #mirrorWriterTaken = false;
+
+  /**
+   * Spec 230 — the annex mirror's writer: the only way past the owners'
+   * guard. Handed out once, to the mirror built in `src/index.ts`; a second
+   * call throws, so no other caller (a recipe holding this manager) gets one.
+   */
+  takeMirrorWriter(): EquipmentMirrorWriter {
+    if (this.#mirrorWriterTaken) throw new Error("EquipmentManager mirror writer already taken");
+    this.#mirrorWriterTaken = true;
+    return {
+      mirrorUpsert: (...args) => this.#mirrorUpsert(...args),
+      mirrorDelete: (...args) => this.#mirrorDelete(...args),
+    };
+  }
+
+  /**
+   * Writes one equipment of an annex and its bindings as the box has them.
+   * Runs inside the mirror's transaction; returns the equipment's id and the
+   * events to emit after its commit (none when nothing changed). Only the
+   * annex mirror calls it: it passes no owners' guard.
+   */
+  #mirrorUpsert(input: MirrorEquipmentInput): { id: string; events: EngineEvent[] } {
+    const existing = input.id
+      ? (this.stmts.getEquipmentById.get(input.id) as EquipmentRow | undefined)
+      : undefined;
+    const id = existing?.id ?? input.id ?? randomUUID();
+    const row = {
+      id,
+      name: input.name,
+      zoneId: input.zoneId,
+      type: input.type,
+      icon: input.icon,
+      description: input.description,
+      enabled: input.enabled ? 1 : 0,
+      family: input.type === "switch" ? input.family : null,
+      invertDirection: input.invertDirection ? 1 : 0,
+      plugInHybrid: input.plugInHybrid ? 1 : 0,
+    };
+    let changed = false;
+    if (!existing) {
+      this.stmts.insertMirrorEquipment.run({
+        ...row,
+        annexId: input.annexId,
+        remoteId: input.remoteId,
+      });
+    } else if (
+      existing.name !== row.name ||
+      existing.zone_id !== row.zoneId ||
+      existing.type !== row.type ||
+      existing.icon !== row.icon ||
+      existing.description !== row.description ||
+      existing.enabled !== row.enabled ||
+      existing.family !== row.family ||
+      existing.invert_direction !== row.invertDirection ||
+      existing.plug_in_hybrid !== row.plugInHybrid
+    ) {
+      this.stmts.updateMirrorEquipment.run(row);
+      changed = true;
+      if (existing.type !== row.type) {
+        this.retagOrderBindingOverrides(id, row.type);
+        this.retagDataBindingOverrides(id, row.type);
+      }
+    }
+    if (this.mirrorBindings(id, row.type, input)) changed = true;
+    const equipment = this.getById(id)!;
+    if (!existing) return { id, events: [{ type: "equipment.created", equipment }] };
+    return { id, events: changed ? [{ type: "equipment.updated", equipment }] : [] };
+  }
+
+  /** The bindings of a mirrored equipment made equal to the box's; true when one changed. */
+  private mirrorBindings(id: string, type: EquipmentType, input: MirrorEquipmentInput): boolean {
+    let changed = false;
+    const data = this.stmts.getDataBindingsByEquipment.all(id) as DataBindingRow[];
+    const wantedData = new Map<string, string>();
+    for (const b of input.dataBindings) {
+      if (!wantedData.has(b.alias)) wantedData.set(b.alias, b.deviceDataId);
+    }
+    for (const b of data) {
+      if (wantedData.get(b.alias) === b.device_data_id) {
+        wantedData.delete(b.alias);
+      } else {
+        this.stmts.deleteDataBinding.run(b.id);
+        changed = true;
+      }
+    }
+    for (const [alias, deviceDataId] of wantedData) {
+      this.stmts.insertDataBinding.run({
+        id: randomUUID(),
+        equipmentId: id,
+        deviceDataId,
+        alias,
+        categoryOverride: inferDataBindingCategory(type, alias),
+      });
+      changed = true;
+    }
+
+    const orders = this.stmts.getOrderBindingsByEquipment.all(id) as OrderBindingRow[];
+    const wantedOrders = new Map<string, string>();
+    for (const b of input.orderBindings) {
+      if (!wantedOrders.has(b.alias)) wantedOrders.set(b.alias, b.deviceOrderId);
+    }
+    for (const b of orders) {
+      if (wantedOrders.get(b.alias) === b.device_order_id) {
+        wantedOrders.delete(b.alias);
+      } else {
+        this.stmts.deleteOrderBinding.run(b.id);
+        changed = true;
+      }
+    }
+    for (const [alias, deviceOrderId] of wantedOrders) {
+      const orderRow = this.stmts.getDeviceOrderById.get(deviceOrderId) as
+        DeviceOrderRow | undefined;
+      const categoryOverride = orderRow
+        ? inferBindingCategory(
+            type,
+            {
+              type: orderRow.type as DataType,
+              enumValues: orderRow.enum_values
+                ? (JSON.parse(orderRow.enum_values) as string[])
+                : undefined,
+              min: orderRow.min_value ?? undefined,
+              max: orderRow.max_value ?? undefined,
+            },
+            alias,
+          )
+        : null;
+      this.stmts.insertOrderBinding.run({
+        id: randomUUID(),
+        equipmentId: id,
+        deviceOrderId,
+        alias,
+        categoryOverride,
+      });
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * Deletes one equipment of an annex. Runs inside the mirror's transaction;
+   * returns the events to emit after its commit.
+   */
+  #mirrorDelete(id: string): EngineEvent[] {
+    const existing = this.getById(id);
+    if (!existing) return [];
+    this.stmts.deleteEquipment.run(id);
+    const chargers = this.releaseUsualVehicle(id);
+    const events: EngineEvent[] = [
+      {
+        type: "equipment.removed",
+        equipmentId: id,
+        equipmentName: existing.name,
+        zoneId: existing.zoneId,
+      },
+    ];
+    for (const chargerId of chargers) {
+      const charger = this.getById(chargerId);
+      if (charger) events.push({ type: "equipment.updated", equipment: charger });
+    }
+    return events;
   }
 
   // ============================================================
@@ -1134,6 +1433,8 @@ export class EquipmentManager {
    * order) is left to runOrder, which validates it on its own path.
    */
   validateOrderValue(equipmentId: string, alias: string, value: unknown): void {
+    // Spec 230 (FR11) — an annex's box validates its own orders; Sowel applies none of its rules.
+    if (this.getById(equipmentId)?.annexId) return;
     const bindings = this.stmts.getOrderBindingsByAlias.all(
       equipmentId,
       alias,
@@ -1161,6 +1462,13 @@ export class EquipmentManager {
     }
     if (!equipment.enabled) {
       throw new EquipmentError("Equipment is disabled", 400);
+    }
+
+    // Spec 230 (FR11) — an annex's equipment is ordered on its box, with the
+    // alias and the value as received: none of the steps below (decomposition,
+    // bindings, shape, inversion, resolution) applies, the box has its own.
+    if (equipment.annexId) {
+      return this.runAnnexOrder(equipment, alias, value, source, partOf);
     }
 
     // Spec 153 — a VMC `speed` order is a logical order (no device binding): it
@@ -1263,6 +1571,48 @@ export class EquipmentManager {
       return { success: false, error: lastError };
     }
     return { success: true };
+  }
+
+  /**
+   * Spec 230 (FR11) — an order on an annex's equipment, sent to its box. The
+   * box's answer becomes the outcome as a plugin's would: accepted, executed;
+   * refused, failed with the box's text (`{ success: false }`, the route's
+   * 502). Nothing reached the box (the link is down): failed with `Annex
+   * unreachable` and thrown as a 503, as an order to a disconnected
+   * integration is. Never kept for later: the order-confirmation tracker
+   * leaves an annex's orders alone (open point 2).
+   */
+  private async runAnnexOrder(
+    equipment: Equipment,
+    alias: string,
+    value: unknown,
+    source?: OrderSource,
+    partOf?: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    const startedAt = Date.now();
+    const result: AnnexOrderResult = this.annexOrders
+      ? await this.annexOrders.sendOrder(equipment.id, alias, value)
+      : { ok: false, error: ANNEX_UNREACHABLE, unreachable: true };
+    const lastError = result.ok ? undefined : result.error;
+    if (!result.ok) {
+      this.logger.warn(
+        { equipmentId: equipment.id, equipmentName: equipment.name, alias, error: result.error },
+        "Annex order failed",
+      );
+    }
+    this.emitOrderOutcome({
+      equipment,
+      alias,
+      resolvedValue: value,
+      successes: result.ok ? 1 : 0,
+      targets: 1,
+      lastError,
+      source,
+      startedAt,
+      partOf,
+    });
+    if (!result.ok && result.unreachable) throw new EquipmentError(result.error, 503);
+    return result.ok ? { success: true } : { success: false, error: result.error };
   }
 
   /**
@@ -2197,8 +2547,16 @@ interface EquipmentRow {
   plug_in_hybrid: number;
   usual_vehicle_id: string | null;
   timed_command: string | null;
+  /** Spec 230 — set on an annex's equipments. */
+  annex_id: string | null;
+  annex_remote_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface DeviceSourceRow {
+  integration_id: string;
+  source_device_id: string;
 }
 
 interface DataBindingRow {
@@ -2370,6 +2728,7 @@ function rowToEquipment(row: EquipmentRow): Equipment {
     ...(row.plug_in_hybrid === 1 && { plugInHybrid: true }),
     ...(row.usual_vehicle_id !== null && { usualVehicleId: row.usual_vehicle_id }),
     timedCommand: parseTimedCommand(row.timed_command),
+    ...(row.annex_id ? { annexId: row.annex_id } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
   };
@@ -2436,4 +2795,10 @@ function rowToOrderBindingWithDetails(row: OrderBindingJoinRow): OrderBindingWit
     enumValues,
     unit: row.unit ?? undefined,
   };
+}
+
+/** Spec 230 — what the annex mirror writes through (EquipmentManager.takeMirrorWriter). */
+export interface EquipmentMirrorWriter {
+  mirrorUpsert(input: MirrorEquipmentInput): { id: string; events: EngineEvent[] };
+  mirrorDelete(id: string): EngineEvent[];
 }

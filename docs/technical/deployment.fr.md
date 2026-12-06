@@ -107,6 +107,23 @@ environment:
 - Ne listez que le proxy. `X-Forwarded-For` n'est cru que si la connexion vient d'une adresse listée, donc un appareil qui joint Sowel directement depuis sa propre adresse ne peut pas en choisir une autre. Lister toute une plage du LAN rendrait ce choix à chacun de ses appareils.
 - Faire confiance à la passerelle Docker revient à faire confiance à tout ce que Docker relaie par elle, pas seulement au tunnel : les autres processus de l'hôte qui se connectent à `localhost:3000` et, avec le proxy userland par défaut de Docker, les clients qui joignent le port publié en IPv6. Pour en exclure les appareils du LAN, publiez le port en IPv4 uniquement (`"0.0.0.0:3000:3000"`). Le montage le plus strict fait tourner le connecteur du tunnel comme conteneur sur le réseau de Sowel, avec une adresse fixe, et ne liste que cette adresse.
 
+### Trouver les boîtiers Solite sur le réseau (spec 230)
+
+Le formulaire de rattachement d'**Administration > Annexes** liste les boîtiers Solite que Sowel entend en mDNS. Avec le fichier compose livré, Sowel est sur le réseau bridge de Docker, où le multicast n'arrive pas : la liste reste vide et un boîtier se rattache par son adresse, ce qui marche toujours. Pour avoir la liste, Sowel a besoin du réseau de l'hôte, ce qui change trois choses dans le fichier compose :
+
+```yaml
+services:
+  sowel:
+    network_mode: host # remplace ports: (Docker l'ignore) et le réseau bridge
+    environment:
+      - INFLUX_URL=http://localhost:8086 # le nom `influxdb` ne se résout plus
+  influxdb:
+    ports:
+      - "127.0.0.1:8086:8086" # InfluxDB publié sur la boucle locale de l'hôte seulement
+```
+
+Sowel répond alors directement sur le port 3000 de l'hôte, et un broker sur l'hôte est `localhost`. Sans l'`INFLUX_URL` et le port d'InfluxDB, Sowel perd son historique et ses écritures d'énergie. Le réseau de l'hôte n'atteint le multicast du LAN que sous Linux : Docker Desktop (macOS, Windows) fait tourner les conteneurs dans une VM qui ne le voit pas. Une socket mDNS qui ne s'ouvre pas donne une ligne `warn` dans les journaux, jamais un arrêt.
+
 ---
 
 ## Exploitation

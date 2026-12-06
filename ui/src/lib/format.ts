@@ -597,6 +597,7 @@ export function sourceLabel(source: string): string {
     mcz_maestro: "MCZ",
     netatmo_hc: "Legrand",
     simulator: "Simulator",
+    solite: "Solite",
   };
   return labels[source] ?? source;
 }

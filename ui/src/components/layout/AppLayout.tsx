@@ -536,6 +536,7 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   if (pathname.startsWith("/calendar")) return [t("nav.calendar")];
   if (pathname.startsWith("/integrations")) return [t("nav.integrations")];
   if (pathname.startsWith("/plugins")) return [t("nav.plugins")];
+  if (pathname.startsWith("/annexes")) return [t("nav.annexes")];
   if (pathname.startsWith("/mqtt-publishers")) return [t("nav.mqttPublishers")];
   if (pathname.startsWith("/notification-publishers")) return [t("nav.notificationPublishers")];
   if (pathname.startsWith("/logs")) return [t("nav.logs")];

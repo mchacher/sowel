@@ -123,6 +123,7 @@ plugins:
             Plugins: Plugins
             Energy Monitoring: Suivi énergétique
             Shared Access: Accès partagés
+            Annexes: Annexes
             Remote Access: Accès distant
             Release Notes: Notes de version
 
@@ -141,6 +142,7 @@ nav:
     - Plugins: user/plugins.md
     - Energy Monitoring: user/energy.md
     - Shared Access: user/shared-access.md
+    - Annexes: user/annexes.md
     - Remote Access: user/remote-access.md
     - Release Notes: release-notes.md
   - In Depth:

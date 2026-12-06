@@ -354,6 +354,16 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
     async (request, reply) => {
       const body = request.body ?? {};
 
+      // Spec 230 (FR9) — an annex's equipment is refused before any check of
+      // the body, so the answer is the same whatever was sent.
+      if (equipmentManager.getById(request.params.id)?.annexId) {
+        try {
+          equipmentManager.refuseIfMirrored(request.params.id);
+        } catch (err) {
+          return handleEquipmentError(reply, err);
+        }
+      }
+
       // Spec 140 — the schema validates the flexible-load declaration; round the
       // values and merge back the core-owned `learned` field, which is stripped
       // from user writes.
