@@ -636,7 +636,7 @@ Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite
 - The routed page sits in its own error boundary, reset on navigation, so a page that fails leaves the top bar and navigation usable.
 - `hls.js` loads when a camera live view starts; plugin icons resolve through the closed set of `ui/src/lib/plugin-icons.ts`. A lint rule rejects a namespace import of `lucide-react` and a static import of `hls.js`.
 - The service worker precaches every chunk, lazy ones included, under Workbox's 2 MiB per-file cap; an installed PWA opens any page offline.
-- CI checks the size of the first load after the build (`npm run check:bundle` in `ui/`: entry chunk ≤ 1,000,000 bytes, entry plus preloaded chunks ≤ 1,400,000 bytes).
+- CI checks the size of the first load after the build (`npm run check:bundle` in `ui/`: entry chunk ≤ 1,300,000 bytes, entry plus preloaded chunks ≤ 1,400,000 bytes).
 
 ---
 
