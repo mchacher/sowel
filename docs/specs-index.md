@@ -368,6 +368,12 @@ Specs are grouped by theme and annotated with status:
 | 219 | Mode groups: modes that exclude each other                              | 🟡     | A mode may carry a `group`; activating it deactivates the other modes of its group (page, calendar, buttons, API); grouped radio cards on the Modes page; amends 010. Shipped in v1.91.0.                                                                             |
 | 220 | Administration and My account split                                     | 🟡     | Settings split (#1345): home name, tariff, solar, users and version become grouped Administration pages; Settings becomes « My account » (Profile, Notifications, Security); old `?tab=` links redirect; amends 163 and 206. Shipped in v1.92.0.                      |
 
+## Solite annexes (draft)
+
+| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                                          |
+| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Not built. A Solite box (a separate ESP32 project serving a subset of Sowel's API) attached by address and pairing code: the box owns its annex, Sowel mirrors its zones and equipments read-only, forwards orders, shows its recipes and modes. |
+
 ---
 
 ## How to use this index after context loss
