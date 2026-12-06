@@ -77,7 +77,7 @@ beforeEach(async () => {
     eventBus: bus,
     logger: silentLogger,
     getClient: (id) => manager.getClient(id),
-    timings: { debounceMs: DEBOUNCE_MS, retryMs: 300 },
+    timings: { debounceMs: DEBOUNCE_MS, maxWaitMs: DEBOUNCE_MS * 4, retryMs: 300 },
   });
   mirror = new AnnexMirror({
     db,
@@ -331,9 +331,19 @@ describe("what runs on an annex: the reads", () => {
     ]);
   });
 
-  it("reads nothing on fifty recipe.instance.state.changed", async () => {
-    await attach();
+  it("reads the instances once on fifty recipe.instance.state.changed, and serves the countdown (#1373)", async () => {
+    const annexId = await attach();
     const before = reads();
+    const deadline = new Date(Date.now() + 53_000).toISOString();
+    // The box's event carries no state: the deadline comes from the read.
+    box.automations.recipeInstances[0] = {
+      ...box.automations.recipeInstances[0],
+      state: { timerExpiresAt: deadline },
+    };
+    box.automations.recipeInstances[1] = {
+      ...box.automations.recipeInstances[1],
+      state: { timerExpiresAt: deadline },
+    };
     events.length = 0;
     box.pushEvents(
       Array.from({ length: 50 }, () => ({
@@ -344,8 +354,56 @@ describe("what runs on an annex: the reads", () => {
     );
     await sleep(DEBOUNCE_MS * 3);
     await settle();
-    expect(reads()).toEqual(before);
-    expect(events.filter((e) => e.type === "annex.automations.changed")).toEqual([]);
+    expect(reads()).toEqual({ ...before, instances: before.instances + 1 });
+    expect(events.filter((e) => e.type === "annex.automations.changed")).toEqual([
+      { type: "annex.automations.changed", annexId },
+    ]);
+    const body = (await getAutomations(annexId)).body;
+    expect(body.recipeInstances[0].timerExpiresAt).toBe(deadline);
+    // A disabled instance shows no countdown.
+    expect(body.recipeInstances[1].timerExpiresAt).toBeUndefined();
+
+    // The timer ends: the next state change takes the countdown away.
+    box.automations.recipeInstances[0] = { ...box.automations.recipeInstances[0], state: {} };
+    box.pushEvents([
+      {
+        type: "recipe.instance.state.changed",
+        instanceId: RECORDED_AUTOMATION_IDS.motionLight,
+        recipeId: "motion-light",
+      },
+    ]);
+    await sleep(DEBOUNCE_MS * 3);
+    await settle();
+    expect((await getAutomations(annexId)).body.recipeInstances[0].timerExpiresAt).toBeUndefined();
+  });
+
+  it("still reads while the box keeps streaming state changes, within the longest wait", async () => {
+    await attach();
+    const before = reads();
+    // One event every half wait, for eight waits: the wait alone would never end.
+    for (let i = 0; i < 16; i++) {
+      box.pushEvents([
+        {
+          type: "recipe.instance.state.changed",
+          instanceId: RECORDED_AUTOMATION_IDS.motionLight,
+          recipeId: "motion-light",
+        },
+      ]);
+      await sleep(DEBOUNCE_MS / 2);
+    }
+    // Read at least once during the stream (longest wait: four waits).
+    expect(reads().instances).toBeGreaterThan(before.instances);
+    await settle();
+  });
+
+  it("ignores a deadline that is not a date", async () => {
+    box.automations.recipeInstances[0] = {
+      ...box.automations.recipeInstances[0],
+      state: { timerExpiresAt: "soon" },
+    };
+    const annexId = await attach();
+    await settle();
+    expect((await getAutomations(annexId)).body.recipeInstances[0].timerExpiresAt).toBeUndefined();
   });
 
   it("reads the recipes too when an instance names a recipe not read yet", async () => {

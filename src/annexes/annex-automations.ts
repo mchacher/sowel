@@ -5,8 +5,10 @@
 // The reads: `GET /api/v1/recipes`, `/recipe-instances` and `/modes`, after
 // each reconcile of the mirror, and after 2 s without another trigger when the
 // box streams `recipe.instance.created`, `.removed`, `.started`, `.stopped` or
-// `.error`, or any `mode.*` event. `recipe.instance.state.changed`, sent at
-// each run of a recipe, triggers nothing.
+// `.error`, `.state.changed`, or any `mode.*` event (#1373: the box's
+// `.state.changed` carries no state, so the countdown of a running recipe,
+// `state.timerExpiresAt`, is read with the instances; a recipe sends it when
+// its timer starts or ends, and the wait coalesces a burst into one read).
 //
 // The reads share the annex client's one queue with the orders. They go one
 // after the other (each waits for the previous answer before queueing the
@@ -22,23 +24,25 @@ import type { MirrorClient } from "./annex-mirror.js";
 
 /** The wait after the last trigger before reading again (FR12). */
 export const AUTOMATIONS_DEBOUNCE_MS = 2_000;
+/**
+ * The longest a trigger waits for its read, however many follow it (#1373): a
+ * busy box streaming state changes every second still gets read.
+ */
+export const AUTOMATIONS_MAX_WAIT_MS = 10_000;
 /** A read that failed while the link is up is tried again after this long. */
 export const AUTOMATIONS_RETRY_MS = 30_000;
 
-/** The recipe events that read the instances again (FR12). Not `.state.changed`. */
+/** The recipe events that read the instances again (FR12, amended by #1373). */
 export const RECIPE_TRIGGERS = new Set([
   "recipe.instance.created",
   "recipe.instance.removed",
   "recipe.instance.started",
   "recipe.instance.stopped",
+  "recipe.instance.state.changed",
   "recipe.instance.error",
 ]);
 
-/**
- * What a box event makes Sowel read again, or null for nothing.
- * `recipe.instance.state.changed` is null here; it reads the instances only
- * for an instance in error (see `onEvents`).
- */
+/** What a box event makes Sowel read again, or null for nothing. */
 export function automationsTrigger(type: string): "instances" | "modes" | null {
   if (RECIPE_TRIGGERS.has(type)) return "instances";
   if (type.startsWith("mode.")) return "modes";
@@ -47,6 +51,7 @@ export function automationsTrigger(type: string): "instances" | "modes" | null {
 
 export interface AutomationsTimings {
   debounceMs: number;
+  maxWaitMs: number;
   retryMs: number;
 }
 
@@ -79,6 +84,8 @@ interface BoxInstance {
   recipeId: string;
   enabled: boolean;
   params: Json;
+  /** The deadline the recipe counts down to (`state.timerExpiresAt`), if any. */
+  timerExpiresAt: string | null;
 }
 
 interface BoxMode {
@@ -131,7 +138,14 @@ function parseInstance(raw: unknown): BoxInstance | null {
     recipeId,
     enabled: raw.enabled === true,
     params: isObject(raw.params) ? raw.params : {},
+    timerExpiresAt: parseDeadline(isObject(raw.state) ? raw.state.timerExpiresAt : undefined),
   };
+}
+
+/** An ISO date the box gives as a deadline, or null. */
+function parseDeadline(v: unknown): string | null {
+  const s = str(v, 64);
+  return s !== null && !Number.isNaN(Date.parse(s)) ? s : null;
 }
 
 function parseMode(raw: unknown): BoxMode | null {
@@ -159,6 +173,8 @@ interface AutomationsState {
   /** What the next read reads. */
   pending: Set<Part>;
   debounce: ReturnType<typeof setTimeout> | null;
+  /** When the first trigger not read yet must be read at the latest (epoch ms); null when none waits. */
+  dueBy: number | null;
   retry: ReturnType<typeof setTimeout> | null;
   running: Promise<void> | null;
 }
@@ -173,6 +189,7 @@ export class AnnexAutomationsReader {
     this.logger = deps.logger.child({ module: "annex-automations" });
     this.timings = {
       debounceMs: AUTOMATIONS_DEBOUNCE_MS,
+      maxWaitMs: AUTOMATIONS_MAX_WAIT_MS,
       retryMs: AUTOMATIONS_RETRY_MS,
       ...deps.timings,
     };
@@ -189,6 +206,7 @@ export class AnnexAutomationsReader {
       if (status !== "connected") {
         this.clearTimers(state);
         state.pending.clear();
+        state.dueBy = null;
       }
     } catch (err) {
       this.logger.error({ err, annexId }, "Annex status not applied to its automations");
@@ -220,18 +238,6 @@ export class AnnexAutomationsReader {
     for (const event of events) {
       try {
         const type = typeof event.type === "string" ? event.type : "";
-        // An instance in error does not run: its state change is a person's
-        // enable, disable or edit on the box (the box sends no `.stopped` for an
-        // instance that did not run), so its instances are read again. A running
-        // instance's state changes, at each of its runs, read nothing (FR12).
-        if (type === "recipe.instance.state.changed") {
-          const id = str(event.instanceId);
-          if (id && state.errors.has(id)) {
-            trigger = true;
-            state.pending.add("instances");
-          }
-          continue;
-        }
         const part = automationsTrigger(type);
         if (!part) continue;
         trigger = true;
@@ -265,6 +271,8 @@ export class AnnexAutomationsReader {
         error: state.errors.get(inst.id)?.text ?? null,
       };
       if (recipe?.icon) out.icon = recipe.icon;
+      // A disabled instance shows no countdown (Sowel's own rows do the same).
+      if (inst.enabled && inst.timerExpiresAt) out.timerExpiresAt = inst.timerExpiresAt;
       return out;
     });
     return {
@@ -343,10 +351,15 @@ export class AnnexAutomationsReader {
 
   private schedule(annexId: string, state: AutomationsState): void {
     this.clearTimer(state, "debounce");
-    state.debounce = setTimeout(() => {
-      state.debounce = null;
-      void this.readNow(annexId);
-    }, this.timings.debounceMs);
+    const now = Date.now();
+    state.dueBy ??= now + this.timings.maxWaitMs;
+    state.debounce = setTimeout(
+      () => {
+        state.debounce = null;
+        void this.readNow(annexId);
+      },
+      Math.max(0, Math.min(this.timings.debounceMs, state.dueBy - now)),
+    );
   }
 
   private async read(annexId: string, state: AutomationsState): Promise<void> {
@@ -357,6 +370,7 @@ export class AnnexAutomationsReader {
     const before = this.signature(state);
     const parts = new Set(state.pending);
     state.pending.clear();
+    state.dueBy = null;
 
     // One after the other: each waits for its answer before the next is queued.
     // A 404 is a box that does not serve the route (an older one): nothing
@@ -498,6 +512,7 @@ export class AnnexAutomationsReader {
         failing: false,
         pending: new Set(),
         debounce: null,
+        dueBy: null,
         retry: null,
         running: null,
       };

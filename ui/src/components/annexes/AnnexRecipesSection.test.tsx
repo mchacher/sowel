@@ -69,11 +69,11 @@ afterEach(async () => {
 describe("AnnexRecipesSection", () => {
   it("lists the room's instances with their state and a link to the box, and no toggle", () => {
     render(<AnnexRecipesSection zoneId="atelier" annexId={annex.id} />);
-    expect(screen.getByText("Runs on the box")).toBeTruthy();
+    expect(screen.getByText("Runs on Solite")).toBeTruthy();
     expect(screen.getByText("Motion Light")).toBeTruthy();
     expect(screen.getByText("Enabled")).toBeTruthy();
     expect(screen.getByText("Disabled")).toBeTruthy();
-    const links = screen.getAllByRole("link", { name: "Set on the box" });
+    const links = screen.getAllByRole("link", { name: "Set on Solite" });
     expect(links).toHaveLength(2);
     expect(links[0].getAttribute("href")).toBe("http://192.168.1.42");
     expect(screen.queryByRole("switch")).toBeNull();
@@ -92,12 +92,49 @@ describe("AnnexRecipesSection", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("counts down a running timer of the box, not a disabled instance's (#1373)", () => {
+    const soon = new Date(Date.now() + 53_000).toISOString();
+    const [running, disabled, errored] = automations.recipeInstances;
+    useAnnexes.setState({
+      automations: {
+        [annex.id]: {
+          ...automations,
+          recipeInstances: [
+            { ...running, timerExpiresAt: soon },
+            { ...disabled, timerExpiresAt: soon },
+            errored,
+          ],
+        },
+      },
+    });
+    const { container } = render(<AnnexRecipesSection zoneId="atelier" annexId={annex.id} />);
+    // One countdown: the enabled instance's. The server omits it for a disabled
+    // one; the row does not trust that alone.
+    expect(container.querySelectorAll(".lucide-timer")).toHaveLength(1);
+    expect(screen.getByText(/5[23]\s?s/)).toBeTruthy();
+  });
+
+  it("shows no countdown for a timer already ended", () => {
+    const past = new Date(Date.now() - 1_000).toISOString();
+    const [running, ...rest] = automations.recipeInstances;
+    useAnnexes.setState({
+      automations: {
+        [annex.id]: {
+          ...automations,
+          recipeInstances: [{ ...running, timerExpiresAt: past }, ...rest],
+        },
+      },
+    });
+    const { container } = render(<AnnexRecipesSection zoneId="atelier" annexId={annex.id} />);
+    expect(container.querySelector(".lucide-timer")).toBeNull();
+  });
+
   it("speaks French", async () => {
     await i18n.changeLanguage("fr");
     render(<AnnexRecipesSection zoneId="atelier" annexId={annex.id} />);
-    expect(screen.getByText("Tourne sur le boîtier")).toBeTruthy();
+    expect(screen.getByText("Tourne sur Solite")).toBeTruthy();
     expect(screen.getByText("Activée")).toBeTruthy();
     expect(screen.getByText("Désactivée")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Régler sur le boîtier" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Régler sur Solite" })).toHaveLength(2);
   });
 });

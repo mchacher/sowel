@@ -564,7 +564,8 @@ jeton dans le fragment, `/access/#i=<jeton>`, qu'aucun serveur ni journal ne voi
 
 ## Annexes (spec 230)
 
-Une annexe est un boîtier [Solite](../user/annexes.md) rattaché à ce Sowel. Lecture pour toute
+Une annexe est un boîtier [Solite](../user/annexes.md) rattaché à ce Sowel (l'interface
+l'appelle **Solite** ; l'API garde `annex`). Lecture pour toute
 session, écriture pour les administrateurs. Le jeton que le boîtier donne à Sowel n'apparaît dans
 aucune réponse, aucun événement, aucune ligne de journal.
 

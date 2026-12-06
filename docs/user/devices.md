@@ -101,13 +101,13 @@ If your device names are unique across all your networks, dropping the prefix (`
 
 ---
 
-## Devices of an annex
+## Devices of a Solite
 
-The devices of an [annex](annexes.md) (a Solite box attached to Sowel) belong to the **Solite**
-integration. They carry the box's names, data and orders, and their values arrive live from the
-box. Their source id is `<annex id>/<the box's device id>`. They are marked **Annex: <name>**, and
-cannot be renamed, deleted or bound to another equipment in Sowel: pairing, naming and binding
-happen on the box. A device renamed on the box takes its new name at the next reconnection.
+The devices of a [Solite](annexes.md) attached to Sowel belong to the **Solite** integration.
+They carry the names, data and orders set on Solite, and their values arrive live from Solite.
+Their source id is `<id of the Solite in Sowel>/<the device id on Solite>`. They are marked **Solite: <name>**,
+and cannot be renamed, deleted or bound to another equipment in Sowel: pairing, naming and binding
+happen on Solite. A device renamed on Solite takes its new name at the next reconnection.
 
 ---
 

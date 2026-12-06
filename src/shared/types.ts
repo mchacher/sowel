@@ -2414,6 +2414,11 @@ export interface AnnexRecipeInstance {
    * restart of Sowel until the box reports one again.
    */
   error: string | null;
+  /**
+   * #1373: the deadline a running timer counts down to (the box's
+   * `state.timerExpiresAt`, read with the instances); absent otherwise.
+   */
+  timerExpiresAt?: string;
 }
 
 /**

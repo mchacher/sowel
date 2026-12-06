@@ -179,22 +179,22 @@ Une lumière à plusieurs canaux est allumée ou éteinte sur tous ses canaux.
 
 Ils sont disponibles dans la vue Maison, dans l'API, et comme actions dans les recettes et les modes.
 
-## Une zone venue d'une annexe
+## Une zone venue de Solite
 
-Une [annexe](annexes.md) (un boîtier Solite rattaché à Sowel) devient une zone sous la zone
-parente choisie, et les pièces du boîtier deviennent ses sous-zones. Elles portent la marque
-**Annexe : <nom>** et n'ont pas de boutons de modification : elles se renomment, se déplacent,
-s'ajoutent et se suppriment sur le boîtier, et Sowel suit en quelques secondes. **Ouvrir le
-boîtier** y mène. Sowel refuse toute modification avec « Managed by the annex "<nom>": change it on
-the box » (le texte de l'API), et aucune zone ni aucun équipement de Sowel ne peut y être placé.
+Un [Solite](annexes.md) rattaché à Sowel devient une zone sous la zone parente choisie, et ses
+pièces deviennent des sous-zones de cette zone. Elles portent la marque **Solite : <nom>** et
+n'ont pas de boutons de modification : elles se renomment, se déplacent, s'ajoutent et se
+suppriment sur Solite, et Sowel suit en quelques secondes. **Ouvrir Solite** y mène. Sowel refuse
+toute modification avec « Géré par le Solite « <nom> » : se modifie sur Solite », et aucune zone
+ni aucun équipement de Sowel ne peut y être placé.
 
-Le nom de l'annexe et sa place dans l'arborescence sont ceux de Sowel : ils se changent depuis
-**Administration > Annexes**. Ses pièces s'agrègent comme toute zone, et la zone parente compte les
-lumières, volets, présences et températures de l'annexe avec les siennes.
+Le nom du Solite et sa place dans l'arborescence sont ceux de Sowel : ils se changent depuis
+**Administration > Solite**. Ses pièces s'agrègent comme toute zone, et la zone parente compte
+les lumières, volets, présences et températures du Solite avec les siennes.
 
-Le panneau **Comportements** d'une pièce de l'annexe liste aussi, sous **Tourne sur le boîtier**,
-les recettes du boîtier réglées sur cette pièce, avec leur état, en lecture seule : elles se
-modifient sur le boîtier (voir [Ce qui tourne sur le boîtier](annexes.md#what-runs-on-the-box)).
+Le panneau **Comportements** d'une pièce d'un Solite liste aussi, sous **Tourne sur Solite**, les
+recettes de Solite réglées sur cette pièce, avec leur état, en lecture seule : elles se modifient
+sur Solite (voir [Ce qui tourne sur Solite](annexes.md#what-runs-on-the-box)).
 
 ## Astuces
 

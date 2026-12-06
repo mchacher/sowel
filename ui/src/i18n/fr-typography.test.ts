@@ -31,10 +31,9 @@ function offenders(test: (value: string) => boolean): string[] {
 }
 
 const SAME_AS_EN = new Set<string>([
-  // Spec 230 — « Annexes » and « Code » are the same word in both languages.
+  // Spec 230 (#1371) — « Solite » is a name, the same in both languages.
   "nav.annexes",
-  "annexes.title",
-  "annexes.form.code",
+  "annexes.mark.tree",
   // Spec 230 — ", <status>" after the annex mark: the status word is translated, the comma is not.
   "annexes.mark.status",
   "app.name",

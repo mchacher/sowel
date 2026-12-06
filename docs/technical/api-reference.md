@@ -632,7 +632,8 @@ token in the fragment, `/access/#i=<token>`, which no server or log sees.
 
 ## Annexes (spec 230)
 
-An annex is a [Solite](../user/annexes.md) box attached to this Sowel. Reads for any session,
+An annex is a [Solite](../user/annexes.md) box attached to this Sowel (the UI calls it
+**Solite**; the API keeps `annex`). Reads for any session,
 writes for the administrators. The token the box gives Sowel is never in an answer, an event or a
 log line.
 

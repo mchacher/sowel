@@ -57,7 +57,7 @@ afterEach(async () => {
 
 async function openAdd() {
   render(<AnnexesPage />);
-  await userEvent.click(screen.getByRole("button", { name: "Add an annex" }));
+  await userEvent.click(screen.getByRole("button", { name: "Attach a Solite" }));
 }
 
 describe("the boxes on the network in the attach form", () => {
@@ -68,11 +68,11 @@ describe("the boxes on the network in the attach form", () => {
     expect(screen.getByText("On the network")).toBeTruthy();
     expect(screen.getByText("http://192.168.1.42, 0.12.0")).toBeTruthy();
     await userEvent.click(entry);
-    expect((screen.getByLabelText("Address of the box") as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText("Address of the Solite") as HTMLInputElement).value).toBe(
       "http://192.168.1.42",
     );
     expect(entry.getAttribute("aria-pressed")).toBe("true");
-    expect((screen.getByLabelText("Code") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Pairing code") as HTMLInputElement).value).toBe("");
     expect((screen.getByRole("button", { name: "Attach" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -83,7 +83,7 @@ describe("the boxes on the network in the attach form", () => {
     await openAdd();
     await vi.waitFor(() => expect(mockedDiscovered).toHaveBeenCalled());
     expect(screen.queryByText("On the network")).toBeNull();
-    expect(screen.getByLabelText("Address of the box")).toBeTruthy();
+    expect(screen.getByLabelText("Address of the Solite")).toBeTruthy();
   });
 
   it("says nothing when the list cannot be read", async () => {
@@ -102,7 +102,7 @@ describe("the boxes on the network in the attach form", () => {
     const here = await screen.findByRole("button", { name: /solite-aaaaaa/ });
     const elsewhere = screen.getByRole("button", { name: /solite-cccccc/ });
     expect((here as HTMLButtonElement).disabled).toBe(true);
-    expect(here.textContent).toContain("Already an annex");
+    expect(here.textContent).toContain("Already attached here");
     expect((elsewhere as HTMLButtonElement).disabled).toBe(true);
     expect(elsewhere.textContent).toContain("Attached to a Sowel");
   });
@@ -111,16 +111,16 @@ describe("the boxes on the network in the attach form", () => {
     await i18n.changeLanguage("fr");
     mockedDiscovered.mockResolvedValue([{ ...free, attached: true }]);
     render(<AnnexesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Ajouter une annexe" }));
+    await userEvent.click(screen.getByRole("button", { name: "Rattacher un Solite" }));
     expect(await screen.findByText("Sur le réseau")).toBeTruthy();
-    expect(screen.getByText("Déjà une annexe")).toBeTruthy();
+    expect(screen.getByText("Déjà rattaché ici")).toBeTruthy();
   });
 
   it("is not in « Attach again », which keeps the annex's address", async () => {
     mockedDiscovered.mockResolvedValue([free]);
     render(<AnnexesPage />);
     await userEvent.click(screen.getByRole("button", { name: "Attach again" }));
-    expect(screen.getByLabelText("Address of the box")).toBeTruthy();
+    expect(screen.getByLabelText("Address of the Solite")).toBeTruthy();
     expect(mockedDiscovered).not.toHaveBeenCalled();
   });
 

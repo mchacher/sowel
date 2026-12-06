@@ -531,8 +531,10 @@ Details: [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared
 
 ## Annexes (spec 230)
 
-`src/annexes/` attaches Solite boxes to this Sowel. A Solite box automates an annex on its own and
-serves a subset of Sowel's API; Sowel is its client.
+`src/annexes/` attaches Solite boxes to this Sowel. A Solite box automates an outbuilding on its
+own and serves a subset of Sowel's API; Sowel is its client. The UI calls it **Solite** (page
+**Administration > Solite**, route `/solite`); the code, the tables and the API keep the name
+`annex`.
 
 - **`AnnexManager`** holds the `annexes` table (migration `048`) and its rules: the attach by
   pairing (`annex-pairing.ts`, the box's refusals translated so that none is a 401), the same box
