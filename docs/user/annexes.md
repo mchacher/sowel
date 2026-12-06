@@ -167,6 +167,22 @@ Solite's modes are not in Sowel's **Modes** page, and Sowel's modes do not switc
 mode called "Night" on each side is two modes. A recipe of Sowel can still use the Solite's
 equipments; it runs on Sowel, as described above.
 
+## Updates { #updates }
+
+Sowel shows what a Solite has to update, as it shows its own updates. It reads it from Solite when
+the link opens and every hour, and at once when Solite announces a new release.
+
+- **On the Solite's card**: « Update available: 0.13.0 » for its software, « 2 recipes to update »
+  for its recipes, and **Update on Solite**, which opens Solite's Version page (or its Plugins page
+  when only recipes are concerned).
+- **In the menu**: a dot on **Solite** (and on **Administration**).
+- **In the top bar**: the updates pill counts them, and its list shows each one with the badge
+  **Solite** or **Solite recipe** and a link **On Solite**.
+
+The update itself is made on Solite: Sowel installs nothing there. Sowel only knows what Solite
+knows: Solite looks for its releases and its recipes' new versions on its own (its automatic check,
+in Settings > Version on Solite). Only an admin sees these updates.
+
 ## Changing and removing
 
 **Change** renames the Solite in Sowel, moves it under another zone, or gives it a new address

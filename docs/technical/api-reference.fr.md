@@ -580,7 +580,7 @@ aucune réponse, aucun événement, aucune ligne de journal.
 | `DELETE` | `/api/v1/annexes/:id`             | La retire. Le boîtier est prié de révoquer le jeton, sans garantie. Retourne 204.                                            |
 
 La forme `Annex` : `{ id, name, boxName, address, version, parentZoneId, zoneId, status,
-statusDetail, boxMode, attachedAt, retypedMeters }`. `boxMode` vaut `safe` quand la santé du
+statusDetail, boxMode, attachedAt, retypedMeters, updates }`. `boxMode` vaut `safe` quand la santé du
 boîtier a dit, à la dernière connexion, que son moteur est arrêté (mode sans échec), `normal`
 sinon, y compris pour un boîtier qui n'envoie pas de `mode` ; il est gardé en mémoire, relu à
 chaque connexion, et un changement émet `annex.updated`. `retypedMeters` nomme les compteurs principaux ou de
@@ -588,6 +588,11 @@ production du boîtier, repris comme simples `energy_meter` (Sowel en garde un d
 maison), d'après la dernière lecture du boîtier. `status` vaut `connecting`, `connected`, `unreachable` ou `detached` ;
 `boxName` est le nom réseau du boîtier (`solite-<6 hex>`), son identité : le même boîtier rattaché à
 nouveau garde son annexe. `zoneId` est la zone greffée, `null` tant que les pièces du boîtier n'ont pas été reprises une première fois.
+`updates` (#1377) vaut `{ software: { latest, releaseUrl } | null, recipes: [{ id, name, version,
+latestVersion }] }` : ce que Solite a à mettre à jour, lu sur ses `GET /system/version` et
+`GET /plugins` à l'ouverture du lien puis toutes les heures, et pris de son
+`system.update.available` dès qu'il arrive. `software` n'est rempli que tant que `latest` est plus
+récente que `version`. Un changement émet `annex.updated`. Rien ne s'installe depuis Sowel.
 
 `address` s'écrit `http://`, puis une adresse IPv4 privée (`10/8`, `172.16/12`, `192.168/16`,
 `127/8`), `localhost` ou le nom du boîtier (`solite-<6 hex>`, seul ou suivi de `.local`, `.lan`,

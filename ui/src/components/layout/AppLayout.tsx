@@ -55,6 +55,7 @@ import { UpdatesSheet } from "./UpdatesSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { useSoliteUpdates } from "./useSoliteUpdates";
 import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
 import { InstallPrompt } from "./InstallPrompt";
 import { UpdateOverlay } from "../system/UpdateOverlay";
@@ -98,6 +99,8 @@ export function AppLayout() {
   // null while the settings load: the top bar shows a placeholder, not « Maison ».
   const [homeName, setHomeName] = useState<string | null>(null);
   const pluginUpdateCount = usePluginUpdates(user?.role === "admin");
+  // #1377 — the attached Solite's software and recipe updates.
+  const soliteUpdates = useSoliteUpdates(user?.role === "admin");
   const sowelUpdateAvailable = useUpdateAvailable();
   const restartRequired = useWebSocket((s) => s.restartRequired);
   const fetchTimezone = useTimezone((s) => s.fetch);
@@ -112,7 +115,7 @@ export function AppLayout() {
   // sheet trigger) from standard users. pluginUpdateCount is already 0 for
   // non-admins, but the core update flag is not role-scoped, so gate here.
   const totalUpdates =
-    user?.role === "admin" ? pluginUpdateCount + (sowelUpdateAvailable ? 1 : 0) : 0;
+    user?.role === "admin" ? pluginUpdateCount + soliteUpdates + (sowelUpdateAvailable ? 1 : 0) : 0;
   // What shares the bar with the title below lg: the sun gives way to it on
   // phones (#1133). The home time and the link indicator count too.
   const homeTime = useHomeTimeShown().shown;
@@ -602,6 +605,8 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   const isAdmin = user?.role === "admin";
   const logout = useAuth((s) => s.logout);
   const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  // #1377 — the attached Solite's software and recipe updates.
+  const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   // AppLayout already runs useUpdateAvailable(); read its result rather than
   // asking the server again each time the drawer opens.
   const sowelUpdateAvailable = useWebSocket((s) => s.updateAvailable !== null);
@@ -693,7 +698,9 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
-                    const showDot = item.to === "/version" && sowelUpdateAvailable;
+                    const showDot =
+                      (item.to === "/version" && sowelUpdateAvailable) ||
+                      (item.to === "/solite" && soliteUpdates > 0);
                     return (
                       <DrawerLink
                         key={item.to}

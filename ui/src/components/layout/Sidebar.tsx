@@ -28,6 +28,7 @@ import { useAuth } from "../../store/useAuth";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { useSoliteUpdates } from "./useSoliteUpdates";
 import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
 import { getSectionForPath, type SidebarSection } from "./sidebar-section";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
@@ -49,6 +50,8 @@ export function Sidebar() {
   const hasProduction = useEnergy((s) => s.hasProduction);
   const checkEnergyAvailability = useEnergy((s) => s.checkAvailability);
   const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  // #1377 — the attached Solite's software and recipe updates.
+  const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   const sharedAccessEnabled = useSharedAccess((s) => s.enabled === true);
 
   // Auto-collapse: only one section expanded at a time
@@ -92,7 +95,7 @@ export function Sidebar() {
   const adminIcon = (
     <span className="relative">
       <Shield size={ICON_SIZE} strokeWidth={1.5} />
-      {(updateAvailable || pluginUpdateCount > 0) && (
+      {(updateAvailable || pluginUpdateCount > 0 || soliteUpdates > 0) && (
         <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
       )}
     </span>
@@ -299,7 +302,10 @@ export function Sidebar() {
                       </div>
                       {group.items.map((item) => {
                         const pluginBadge = item.to === "/plugins" && pluginUpdateCount > 0;
-                        const showDot = pluginBadge || (item.to === "/version" && updateAvailable);
+                        const showDot =
+                          pluginBadge ||
+                          (item.to === "/version" && updateAvailable) ||
+                          (item.to === "/solite" && soliteUpdates > 0);
                         const Icon = item.icon;
                         return (
                           <SidebarItem
