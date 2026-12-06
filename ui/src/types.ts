@@ -1633,6 +1633,23 @@ export interface Annex {
   attachedAt: string;
   /** Spec 230 — the box's main or production meters, shown in Sowel as plain energy meters. */
   retypedMeters?: string[];
+  /** #1377: what it has to update (software, recipes), from its last reads. */
+  updates: AnnexUpdates;
+}
+
+/** #1377 — an installed recipe of a Solite that its catalogue has newer. */
+export interface AnnexRecipeUpdate {
+  id: string;
+  name: string;
+  version: string;
+  latestVersion: string;
+}
+
+/** #1377 — what a Solite has to update; installed on Solite, never from Sowel. */
+export interface AnnexUpdates {
+  /** A newer release of Solite's software, known to Solite; null when none. */
+  software: { latest: string; releaseUrl: string | null } | null;
+  recipes: AnnexRecipeUpdate[];
 }
 
 /** Spec 230 (FR12) — one recipe instance running on an annex's box (read-only in Sowel). */

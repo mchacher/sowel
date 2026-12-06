@@ -29,6 +29,7 @@ const detached: Annex = {
   statusDetail: null,
   boxMode: "normal",
   attachedAt: "2026-12-03T00:00:00Z",
+  updates: { software: null, recipes: [] },
 };
 
 const free: DiscoveredBox = {

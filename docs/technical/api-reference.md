@@ -648,13 +648,20 @@ log line.
 | `DELETE` | `/api/v1/annexes/:id`             | Remove it. The box is asked to revoke the token, best effort. Returns 204.                                   |
 
 The `Annex` shape: `{ id, name, boxName, address, version, parentZoneId, zoneId, status, statusDetail,
-boxMode, attachedAt, retypedMeters }`. `boxMode` is `safe` when the box's health said, at the last
+boxMode, attachedAt, retypedMeters, updates }`. `boxMode` is `safe` when the box's health said, at the last
 connection, that its engine is stopped (safe mode), `normal` otherwise, also for a box that sends
 no `mode`; it is kept in memory, read again at each connection, and a change emits
 `annex.updated`. `retypedMeters` names the box's main or production meters, mirrored as
 plain `energy_meter` (Sowel keeps one of each for the house), from the last reading of the box. `status` is `connecting`, `connected`, `unreachable` or `detached`; `boxName` is the
 box's own network name (`solite-<6 hex>`), its identity: the same box attached again keeps its
 annex. `zoneId` is the grafted zone, `null` until the box's rooms are first mirrored.
+`updates` (#1377) is `{ software: { latest, releaseUrl } | null, recipes: [{ id, name, version,
+latestVersion }] }`: what Solite has to update, read from its `GET /system/version` and
+`GET /plugins` when the link opens, every hour, 5 s after a recipe instance starts, stops, is created
+or removed (an updated recipe restarts its instances), 30 s after a failed read, and from its
+`system.update.available` at once.
+`software` is set only while `latest` is newer than `version`. A change emits `annex.updated`.
+Nothing is installed from Sowel.
 
 `address` is `http://`, then a private IPv4 address (`10/8`, `172.16/12`, `192.168/16`, `127/8`),
 `localhost` or the box's name (`solite-<6 hex>`, alone or with `.local`, `.lan`, `.home`,

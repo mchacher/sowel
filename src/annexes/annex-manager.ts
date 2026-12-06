@@ -34,6 +34,7 @@ import { normalizeAnnexAddress } from "./annex-address.js";
 import { AnnexError, linkName, linkUrl, pairWithBox } from "./annex-pairing.js";
 import type { AnnexMirror } from "./annex-mirror.js";
 import type { AnnexAutomationsReader } from "./annex-automations.js";
+import { AnnexUpdatesReader } from "./annex-updates.js";
 
 /**
  * At most this many annexes. Each one holds a socket, a request queue and
@@ -121,6 +122,8 @@ export interface AnnexManagerOptions {
    * Absent, nothing is read of them.
    */
   automations?: Pick<AnnexAutomationsReader, "onStatus" | "onEvents" | "get" | "forget" | "stop">;
+  /** #1377: the wait between two reads of an annex's updates (tests). */
+  updatesEveryMs?: number;
 }
 
 /** The client a manager builds; a seam for the tests. */
@@ -154,6 +157,8 @@ export class AnnexManager implements AnnexOrderDispatcher {
   private readonly isShadow: () => boolean;
   private readonly mirror: AnnexManagerOptions["mirror"];
   private readonly automations: AnnexManagerOptions["automations"];
+  /** #1377: what each Solite has to update (software, recipes). */
+  private readonly updates: AnnexUpdatesReader;
 
   constructor(
     private readonly db: Database.Database,
@@ -167,6 +172,15 @@ export class AnnexManager implements AnnexOrderDispatcher {
     this.isShadow = options.isShadow ?? (() => false);
     this.mirror = options.mirror;
     this.automations = options.automations;
+    this.updates = new AnnexUpdatesReader({
+      logger,
+      getClient: (id) => this.clients.get(id),
+      onChanged: (id) => {
+        const annex = this.getById(id);
+        if (annex) this.eventBus.emit({ type: "annex.updated", annex });
+      },
+      timings: { everyMs: options.updatesEveryMs },
+    });
     this.makeClient =
       options.makeClient ??
       ((row, hooks) =>
@@ -283,6 +297,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
     this.clients.clear();
     this.mirror?.stop();
     this.automations?.stop();
+    this.updates.stop();
   }
 
   // ── Attach (FR2) ───────────────────────────────────────────
@@ -433,6 +448,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
     }
     this.statuses.delete(id);
     this.modes.delete(id);
+    this.updates.forget(id);
     for (const event of mirrorEvents) this.eventBus.emit(event);
     this.eventBus.emit({ type: "annex.removed", annexId: id });
     this.logger.info({ annexId: id, boxName: row.box_name }, "Annex removed");
@@ -464,6 +480,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
       boxMode: this.modes.get(row.id) ?? "normal",
       attachedAt: row.attached_at,
       retypedMeters: this.mirror?.retypedMeters(row.id) ?? [],
+      updates: this.updates.get(row.id, row.version),
     };
   }
 
@@ -576,6 +593,7 @@ export class AnnexManager implements AnnexOrderDispatcher {
       // The reader first: a reconcile the mirror starts on `connected` ends by reading it.
       this.automations?.onStatus(id, status);
       this.mirror?.onStatus(id, status);
+      this.updates.onStatus(id, status);
     }
     const level = status === "connected" || status === "connecting" ? "info" : "warn";
     this.logger[level]({ annexId: id, status, detail }, "Annex status changed");
@@ -594,5 +612,6 @@ export class AnnexManager implements AnnexOrderDispatcher {
     } catch (err) {
       this.logger.warn({ err, annexId: id }, "Annex recipe or mode events not applied");
     }
+    this.updates.onEvents(id, events);
   }
 }

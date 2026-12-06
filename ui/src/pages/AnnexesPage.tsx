@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink, Loader2, Plus, Router } from "lucide-react";
+import { ArrowUpCircle, ExternalLink, Loader2, Plus, Router } from "lucide-react";
 import { attachAnnex, removeAnnex, updateAnnex } from "../api";
 import type { Annex, AnnexStatus } from "../types";
 import { useAnnexes } from "../store/useAnnexes";
@@ -8,6 +8,7 @@ import { useZones } from "../store/useZones";
 import { flattenZonesWithPath } from "../lib/zone-path";
 import { annexDetailText, annexErrorText } from "../lib/annex-text";
 import { activeModeNames } from "../lib/annex-automations";
+import { soliteUpdatePage } from "../lib/annex-updates";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 import { DiscoveredBoxes } from "../components/annexes/DiscoveredBoxes";
 // The dialog and the button classes of the shared-access screens are Sowel's
@@ -175,6 +176,7 @@ function AnnexCard({
               {annexDetailText(annex.statusDetail, t)}
             </p>
           )}
+          <AnnexUpdatesLines annex={annex} />
           <p className="text-caption text-text-tertiary mt-1 break-all">
             <span className="font-mono">{annex.boxName}</span>
             {", "}
@@ -477,5 +479,41 @@ function RemoveDialog({ annex, onClose }: { annex: Annex; onClose: () => void })
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * #1377 — what the Solite has to update, from its last reads: its software and
+ * its recipes, with a link to Solite, where they are installed.
+ */
+function AnnexUpdatesLines({ annex }: { annex: Annex }) {
+  const { t } = useTranslation();
+  const software = annex.updates?.software ?? null;
+  const recipes = annex.updates?.recipes.length ?? 0;
+  if (!software && recipes === 0) return null;
+  return (
+    <div className="mt-1 flex flex-col gap-0.5">
+      {software && (
+        <p className="inline-flex items-center gap-1.5 text-caption font-medium text-warning-ink">
+          <ArrowUpCircle size={12} strokeWidth={1.5} aria-hidden="true" />
+          {t("annexes.updates.software", { version: software.latest })}
+        </p>
+      )}
+      {recipes > 0 && (
+        <p className="inline-flex items-center gap-1.5 text-caption font-medium text-warning-ink">
+          <ArrowUpCircle size={12} strokeWidth={1.5} aria-hidden="true" />
+          {t("annexes.updates.recipes", { count: recipes })}
+        </p>
+      )}
+      <a
+        href={soliteUpdatePage(annex, software ? "software" : "recipes")}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline self-start"
+      >
+        {t("annexes.updates.open")}
+        <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
+      </a>
+    </div>
   );
 }

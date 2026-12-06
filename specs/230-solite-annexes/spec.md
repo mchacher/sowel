@@ -551,6 +551,9 @@ To settle with the user before or at the build of the slice named.
    the bridge network.
 5. **The box's minimum version**: slice A works with any box that has Solite's spec 064; the
    box's 110a (the box stays editable while attached, the token's rights narrowed) is what makes
-   B useful. Proposal: no version check in Sowel.
+   B useful. Proposal: no version check in Sowel. Amended by #1377 (2026-12-06): Sowel still
+   checks nothing itself, but shows what Solite knows: its software update (`GET /system/version`,
+   `system.update.available`) and its recipe updates (`GET /plugins`), on the card, the menu and
+   the top bar's updates list, each linking to Solite, where it is installed.
 6. **The `ws` client and the box's origin rule**: the box accepts a client that sends no `Origin`
    header. Confirm at slice A that the client sends none.

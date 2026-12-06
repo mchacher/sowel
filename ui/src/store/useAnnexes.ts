@@ -28,6 +28,9 @@ function sorted(list: Annex[]): Annex[] {
   return [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
+/** The read of the list in flight: callers at once share it (#1377, layout and page). */
+let listing: Promise<void> | null = null;
+
 /** The latest read asked of each annex's automations. */
 const automationsSeq = new Map<string, number>();
 
@@ -37,13 +40,18 @@ export const useAnnexes = create<AnnexesStore>((set) => ({
   error: null,
   automations: {},
 
-  refresh: async () => {
-    try {
-      const annexes = await getAnnexes();
-      set({ annexes: sorted(annexes), loaded: true, error: null });
-    } catch (err) {
-      set({ error: apiErrorText(err), loaded: true });
-    }
+  refresh: () => {
+    listing ??= (async () => {
+      try {
+        const annexes = await getAnnexes();
+        set({ annexes: sorted(annexes), loaded: true, error: null });
+      } catch (err) {
+        set({ error: apiErrorText(err), loaded: true });
+      } finally {
+        listing = null;
+      }
+    })();
+    return listing;
   },
 
   upsert: (annex) =>

@@ -2498,5 +2498,13 @@
   "annexes.automations.error": "In error: {{reason}}",
   "annexes.automations.setOnBox": "Set on Solite",
   "annexes.card.activeModes_one": "Active on Solite: {{modes}}",
-  "annexes.card.activeModes_other": "Active on Solite: {{modes}}"
+  "annexes.card.activeModes_other": "Active on Solite: {{modes}}",
+  "annexes.updates.software": "Update available: {{version}}",
+  "annexes.updates.recipes_one": "{{count}} recipe to update",
+  "annexes.updates.recipes_other": "{{count}} recipes to update",
+  "annexes.updates.open": "Update on Solite",
+  "updates.badge.solite": "Solite",
+  "updates.badge.soliteRecipe": "Solite recipe",
+  "updates.action.onSolite": "On Solite",
+  "updates.sheet.soliteRecipeVersions": "{{solite}}, v{{from}} → v{{to}}"
 }

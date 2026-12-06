@@ -11,8 +11,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "../../test-utils";
 import { UpdatesSheet } from "./UpdatesSheet";
 import { useWebSocket } from "../../store/useWebSocket";
+import { useAnnexes } from "../../store/useAnnexes";
 import * as api from "../../api";
-import type { PluginInfo } from "../../types";
+import type { Annex, PluginInfo } from "../../types";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -135,5 +136,46 @@ describe("UpdatesSheet — personal-source confirmation (spec 172)", () => {
 
     expect(screen.getByRole("alert").textContent).toContain("Tarball SHA256 mismatch");
     expect(screen.queryByText("Personal plugin")).toBeNull();
+  });
+});
+
+describe("UpdatesSheet — the attached Solite's updates (#1377)", () => {
+  const solite = {
+    id: "annex-1",
+    name: "Garage",
+    boxName: "solite",
+    address: "http://192.168.1.42",
+    version: "0.12.0",
+    parentZoneId: "root",
+    zoneId: "grafted",
+    status: "connected",
+    statusDetail: null,
+    boxMode: "normal",
+    attachedAt: "2026-12-03T00:00:00Z",
+    updates: {
+      software: { latest: "0.13.0", releaseUrl: "https://example.org/v0.13.0" },
+      recipes: [
+        { id: "motion-light", name: "Motion Light", version: "1.1.2", latestVersion: "1.2.0" },
+      ],
+    },
+  } as Annex;
+
+  beforeEach(() => {
+    vi.mocked(api.getPlugins).mockResolvedValue([]);
+    useAnnexes.setState({ annexes: [solite], loaded: true });
+  });
+  afterEach(() => useAnnexes.setState({ annexes: [], loaded: false }));
+
+  it("lists Solite's software and recipe updates with a link to Solite, no update button", async () => {
+    render(<UpdatesSheet open onClose={() => {}} />);
+    expect(await screen.findByText("Garage")).toBeTruthy();
+    expect(screen.getByText("Motion Light")).toBeTruthy();
+    expect(screen.getByText("Garage, v1.1.2 → v1.2.0")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    const links = screen.getAllByRole("link", { name: "On Solite" });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "http://192.168.1.42/#/version",
+      "http://192.168.1.42/#/plugins",
+    ]);
   });
 });

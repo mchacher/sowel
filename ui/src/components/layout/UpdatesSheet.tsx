@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Loader2, RefreshCw } from "lucide-react";
+import { ExternalLink, FileText, Loader2, RefreshCw } from "lucide-react";
 import { BottomSheet } from "../dashboard/BottomSheet";
 import {
   getPlugins,
@@ -15,7 +15,9 @@ import {
 } from "../plugins/PersonalConfirm";
 import { useWebSocket } from "../../store/useWebSocket";
 import { refreshPluginUpdateCount } from "./usePluginUpdates";
-import type { PluginInfo, PluginManifest, PackageType } from "../../types";
+import { useAnnexes } from "../../store/useAnnexes";
+import { soliteUpdateCount, soliteUpdatePage } from "../../lib/annex-updates";
+import type { Annex, PluginInfo, PluginManifest, PackageType } from "../../types";
 
 interface UpdatesSheetProps {
   open: boolean;
@@ -48,6 +50,8 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.split("-")[0] ?? "en";
   const coreUpdate = useWebSocket((s) => s.updateAvailable);
+  // #1377 — the attached Solite's updates: listed here, installed on Solite.
+  const annexes = useAnnexes((s) => s.annexes);
   const setUpdateInProgress = useWebSocket((s) => s.setUpdateInProgress);
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -88,7 +92,7 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
   // in flight, but one dialog at a time is the whole point of it.
   const busyId = updatingId ?? pending?.id ?? null;
   const showCore = !!coreUpdate;
-  const totalCount = outdated.length + (showCore ? 1 : 0);
+  const totalCount = outdated.length + (showCore ? 1 : 0) + soliteUpdateCount(annexes);
 
   async function handleCoreUpdate() {
     if (!coreUpdate) return;
@@ -182,6 +186,9 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
               />
             );
           })}
+          {annexes.map((annex) => (
+            <SoliteRows key={annex.id} annex={annex} />
+          ))}
         </ul>
       )}
       {error && (
@@ -210,17 +217,58 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
   );
 }
 
+/** #1377 — a Solite's software and recipe updates, each a row linking to Solite. */
+function SoliteRows({ annex }: { annex: Annex }) {
+  const { t } = useTranslation();
+  const software = annex.updates?.software ?? null;
+  const running = annex.version ?? "";
+  return (
+    <>
+      {software && (
+        <UpdateRow
+          title={annex.name}
+          kind="solite"
+          from={running}
+          to={software.latest}
+          changelogHref={software.releaseUrl}
+          externalHref={soliteUpdatePage(annex, "software")}
+        />
+      )}
+      {(annex.updates?.recipes ?? []).map((recipe) => (
+        <UpdateRow
+          key={recipe.id}
+          title={recipe.name}
+          kind="soliteRecipe"
+          from={recipe.version}
+          to={recipe.latestVersion}
+          versionsText={t("updates.sheet.soliteRecipeVersions", {
+            solite: annex.name,
+            from: recipe.version,
+            to: recipe.latestVersion,
+          })}
+          changelogHref={null}
+          externalHref={soliteUpdatePage(annex, "recipes")}
+        />
+      ))}
+    </>
+  );
+}
+
 interface UpdateRowProps {
   title: string;
-  kind: "core" | PackageType;
+  kind: "core" | PackageType | "solite" | "soliteRecipe";
   from: string;
   to: string;
+  /** The second line, when not the plain versions (a Solite recipe names its Solite). */
+  versionsText?: string;
   changelogHref: string | null;
   /** From a personal source (spec 136): the update will ask for a fingerprint. */
   personal?: boolean;
-  loading: boolean;
-  disabled: boolean;
-  onUpdate: () => void;
+  /** #1377: installed elsewhere (Solite): a link there instead of the update button. */
+  externalHref?: string;
+  loading?: boolean;
+  disabled?: boolean;
+  onUpdate?: () => void;
 }
 
 function UpdateRow({
@@ -228,10 +276,12 @@ function UpdateRow({
   kind,
   from,
   to,
+  versionsText,
   changelogHref,
   personal,
-  loading,
-  disabled,
+  externalHref,
+  loading = false,
+  disabled = false,
   onUpdate,
 }: UpdateRowProps) {
   const { t } = useTranslation();
@@ -240,7 +290,11 @@ function UpdateRow({
       ? null
       : kind === "recipe"
         ? t("updates.badge.recipe")
-        : t("updates.badge.integration");
+        : kind === "solite"
+          ? t("updates.badge.solite")
+          : kind === "soliteRecipe"
+            ? t("updates.badge.soliteRecipe")
+            : t("updates.badge.integration");
   const changelogTitle = t("updates.action.viewChangelog", { from, to });
 
   return (
@@ -258,7 +312,7 @@ function UpdateRow({
           {personal && <PersonalBadge />}
         </div>
         <div className="text-micro text-text-secondary font-mono mt-0.5">
-          {t("updates.sheet.versions", { from, to })}
+          {versionsText ?? t("updates.sheet.versions", { from, to })}
         </div>
       </div>
       {changelogHref &&
@@ -284,15 +338,27 @@ function UpdateRow({
             <FileText size={14} strokeWidth={1.5} />
           </a>
         ))}
-      <button
-        type="button"
-        onClick={onUpdate}
-        disabled={loading || disabled}
-        className="px-3 py-1.5 rounded-sm bg-primary-fill text-white text-caption font-medium hover:bg-primary-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer flex-shrink-0"
-      >
-        {loading && <Loader2 size={12} strokeWidth={1.5} className="animate-spin" />}
-        {t("updates.action.update")}
-      </button>
+      {externalHref ? (
+        <a
+          href={externalHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-3 py-1.5 rounded-sm border border-border text-text text-caption font-medium hover:bg-border-light transition-colors flex items-center gap-1.5 flex-shrink-0"
+        >
+          {t("updates.action.onSolite")}
+          <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={onUpdate}
+          disabled={loading || disabled}
+          className="px-3 py-1.5 rounded-sm bg-primary-fill text-white text-caption font-medium hover:bg-primary-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+        >
+          {loading && <Loader2 size={12} strokeWidth={1.5} className="animate-spin" />}
+          {t("updates.action.update")}
+        </button>
+      )}
     </li>
   );
 }

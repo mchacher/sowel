@@ -180,6 +180,23 @@ changent pas ceux de Solite : un mode « Nuit » de chaque côté, ce sont deux 
 Sowel peut toujours utiliser les équipements d'un Solite ; elle tourne sur Sowel, comme décrit
 plus haut.
 
+## Mises à jour { #updates }
+
+Sowel montre ce qu'un Solite a à mettre à jour, comme il montre ses propres mises à jour. Il le lit
+sur Solite à l'ouverture du lien puis toutes les heures, et tout de suite quand Solite annonce une
+nouvelle version.
+
+- **Sur la carte du Solite** : « Mise à jour disponible : 0.13.0 » pour son logiciel, « 2 recettes
+  à mettre à jour » pour ses recettes, et **Mettre à jour sur Solite**, qui ouvre la page Version de
+  Solite (ou sa page Plugins quand seules des recettes sont concernées).
+- **Dans le menu** : un point sur **Solite** (et sur **Administration**).
+- **Dans la barre du haut** : la pastille des mises à jour les compte, et sa liste montre chacune
+  avec le badge **Solite** ou **Recette Solite** et un lien **Sur Solite**.
+
+La mise à jour elle-même se fait sur Solite : Sowel n'y installe rien. Sowel ne sait que ce que
+Solite sait : Solite cherche seul ses nouvelles versions et celles de ses recettes (sa vérification
+automatique, dans Réglages > Version sur Solite). Seul un admin voit ces mises à jour.
+
 ## Modifier et retirer
 
 **Modifier** renomme le Solite dans Sowel, le place sous une autre zone, ou lui donne une

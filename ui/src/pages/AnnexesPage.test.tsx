@@ -22,6 +22,7 @@ const annex: Annex = {
   statusDetail: null,
   boxMode: "normal",
   attachedAt: "2026-12-03T00:00:00Z",
+  updates: { software: null, recipes: [] },
 };
 
 function withModes(modes: { id: string; name: string; active: boolean }[], shown: Annex = annex) {
@@ -43,6 +44,32 @@ afterEach(async () => {
 });
 
 describe("the annex card", () => {
+  it("says what Solite has to update and links to it (#1377)", () => {
+    withModes([], {
+      ...annex,
+      updates: {
+        software: { latest: "0.13.0", releaseUrl: null },
+        recipes: [
+          { id: "a", name: "A", version: "1.0.0", latestVersion: "1.1.0" },
+          { id: "b", name: "B", version: "2.0.0", latestVersion: "2.1.0" },
+        ],
+      },
+    });
+    render(<AnnexesPage />);
+    expect(screen.getByText("Update available: 0.13.0")).toBeTruthy();
+    expect(screen.getByText("2 recipes to update")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Update on Solite" }).getAttribute("href")).toBe(
+      `${annex.address}/#/version`,
+    );
+  });
+
+  it("says nothing when Solite has nothing to update", () => {
+    withModes([]);
+    render(<AnnexesPage />);
+    expect(screen.queryByText(/Update available/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Update on Solite" })).toBeNull();
+  });
+
   it("speaks French in the plural with two active modes", async () => {
     await i18n.changeLanguage("fr");
     withModes([

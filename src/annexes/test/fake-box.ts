@@ -256,6 +256,10 @@ export class FakeBox {
   };
   /** What `/recipes`, `/recipe-instances` and `/modes` answer (slice D). */
   automations: BoxAutomations = { recipes: [], recipeInstances: [], modes: [] };
+  /** #1377: what `/system/version` answers; null answers 404 (an older box). */
+  versionInfo: Record<string, unknown> | null = null;
+  /** #1377: what `/plugins` answers (the installed recipes); null answers 404. */
+  plugins: Record<string, unknown>[] | null = null;
   /** Paths answered 404 (a box that does not serve them). */
   readonly notFound = new Set<string>();
   /** Called with `METHOD path` for every request (a test's counter). */
@@ -507,6 +511,12 @@ export class FakeBox {
       }
       if (req.method === "GET" && path === "/api/v1/modes") {
         return sendList(this.automations.modes);
+      }
+      if (req.method === "GET" && path === "/api/v1/system/version" && this.versionInfo) {
+        return send(200, this.versionInfo);
+      }
+      if (req.method === "GET" && path === "/api/v1/plugins" && this.plugins) {
+        return sendList(this.plugins);
       }
       return send(404, { error: "Not found" });
     } finally {
