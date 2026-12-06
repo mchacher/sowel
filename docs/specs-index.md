@@ -370,9 +370,9 @@ Specs are grouped by theme and annotated with status:
 
 ## Solite annexes (draft)
 
-| #   | Title                                                      | Status   | Summary                                                                                                                                                                                                                                           |
-| --- | ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 230 | Solite annexes: a Solite box shown and operated from Sowel | 📝 Draft | Slices A to E built: an admin attaches a Solite box (`AnnexClient`, mDNS `annexes/discovered`); its rooms, equipments, devices mirrored read-only (`AnnexMirror`, `annexId`, 409); orders go to the box; its recipes and modes shown. Unreleased. |
+| #   | Title                                                      | Status | Summary                                                                                                                                                                                                                                                   |
+| --- | ---------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 230 | Solite annexes: a Solite box shown and operated from Sowel | 🟡     | Slices A to E built: an admin attaches a Solite box (`AnnexClient`, mDNS `annexes/discovered`); its rooms, equipments, devices mirrored read-only (`AnnexMirror`, `annexId`, 409); orders go to the box; its recipes and modes shown. Shipped in v1.93.0. |
 
 ---
 

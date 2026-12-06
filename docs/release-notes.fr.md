@@ -11,6 +11,27 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.93.x : Solite, une dépendance vue depuis Sowel
+
+### v1.93.0 — 2026-12-06 { #v1-93-0 }
+
+Sowel peut désormais rattacher un Solite, le petit boîtier Zigbee qui automatise une dépendance à lui seul (un garage, un atelier, un studio). Ses pièces, équipements et appareils apparaissent dans Sowel, vous pouvez les commander de là, et ses recettes et modes sont listés avec leur état. Solite reste le maître : ce qu'il fait tourner se crée et se modifie sur Solite, et continue de tourner quand le lien tombe.
+
+**Après la mise à jour :**
+
+- **Rien ne change tant que vous ne rattachez pas de Solite.** Sur Solite : Réglages > Lien avec Sowel > Rattacher à Sowel ; dans Sowel : Administration > Solite > Rattacher un Solite, avec le code d'appairage. Voir [Solite](user/annexes.md).
+- **Deux migrations ajoutent les tables `annexes`** et le lien des pièces, équipements et appareils repris vers leur Solite.
+- **Les mises à jour de Solite n'apparaissent dans Sowel que lorsque Solite les connaît.** Tant que Solite ne vérifie pas seul (mchacher/solite#194), activez sa vérification automatique, ou vérifiez à la main sur Solite.
+
+- Nouveauté (core) : **annexes Solite** (spec 230, #1357, #1375). Un admin rattache un Solite par son adresse ou trouvé sur le réseau, avec son code d'appairage. Ses pièces vont sous une zone de votre choix ; ses équipements et appareils sont repris en lecture seule (une modification par l'API répond 409) ; les ordres partent au Solite et sa réponse s'affiche. Ses recettes et modes sont listés avec leur état, et l'état du lien s'affiche sur sa carte.
+- Nouveauté (ui) : **« Solite » partout, et le compte à rebours d'une recette Solite** (#1371, #1372, #1373, #1376). L'entrée de menu est Administration > Solite (`/solite`, les anciens liens `/annexes` redirigent), son vocabulaire reprend le « Lien avec Sowel » de Solite, et une recette Solite en cours avec une minuterie affiche son compte à rebours.
+- Nouveauté (ui) : **les mises à jour de Solite dans Sowel** (#1377, #1378). Une version plus récente de Solite, et les recettes Solite qui ont une version plus récente, s'affichent sur sa carte, par un point sur son entrée de menu et dans la liste des mises à jour de la barre supérieure, chacune avec un lien vers la page de Solite où l'appliquer. `Annex.updates` dans l'API.
+- Nouveauté (ui) : **une icône de partage sur la page d'accès partagé** (#1364). Un appui ouvre la feuille sur « Partager cet accès ».
+- Correction (ws) : **l'application se resynchronise au retour de l'arrière-plan** (#1353). Une application de téléphone suspendue avec une connexion morte recharge toutes ses données après 30 s cachée, et un ping remplace une connexion muette depuis 5 s. Une voiture ne reste plus affichée débranchée pendant des heures.
+- Maintenance : mises à jour de dépendances (#1356, #1358, #1359, #1361 à #1363, #1365 à #1370), dont @fastify/static 11 et les alertes minimatch et glob. Registre : renault 0.3.0 (#1354).
+
+---
+
 ## 1.92.x : Administration et Mon compte
 
 ### v1.92.0 — 2026-11-29 { #v1-92-0 }
