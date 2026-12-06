@@ -2429,7 +2429,7 @@
   "annexes.empty": "No Solite attached. On Solite: Settings, Link with Sowel, Attach to Sowel.",
   "annexes.add": "Attach a Solite",
   "annexes.reattach": "Attach again",
-  "annexes.reattachTitle": "Attach Solite again",
+  "annexes.reattachTitle": "Attach this Solite again",
   "annexes.openBox": "Open Solite",
   "annexes.change": "Change",
   "annexes.changeTitle": "Change {{name}}",

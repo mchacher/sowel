@@ -77,7 +77,7 @@ beforeEach(async () => {
     eventBus: bus,
     logger: silentLogger,
     getClient: (id) => manager.getClient(id),
-    timings: { debounceMs: DEBOUNCE_MS, retryMs: 300 },
+    timings: { debounceMs: DEBOUNCE_MS, maxWaitMs: DEBOUNCE_MS * 4, retryMs: 300 },
   });
   mirror = new AnnexMirror({
     db,
@@ -375,6 +375,25 @@ describe("what runs on an annex: the reads", () => {
     await sleep(DEBOUNCE_MS * 3);
     await settle();
     expect((await getAutomations(annexId)).body.recipeInstances[0].timerExpiresAt).toBeUndefined();
+  });
+
+  it("still reads while the box keeps streaming state changes, within the longest wait", async () => {
+    await attach();
+    const before = reads();
+    // One event every half wait, for eight waits: the wait alone would never end.
+    for (let i = 0; i < 16; i++) {
+      box.pushEvents([
+        {
+          type: "recipe.instance.state.changed",
+          instanceId: RECORDED_AUTOMATION_IDS.motionLight,
+          recipeId: "motion-light",
+        },
+      ]);
+      await sleep(DEBOUNCE_MS / 2);
+    }
+    // Read at least once during the stream (longest wait: four waits).
+    expect(reads().instances).toBeGreaterThan(before.instances);
+    await settle();
   });
 
   it("ignores a deadline that is not a date", async () => {

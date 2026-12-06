@@ -24,6 +24,11 @@ import type { MirrorClient } from "./annex-mirror.js";
 
 /** The wait after the last trigger before reading again (FR12). */
 export const AUTOMATIONS_DEBOUNCE_MS = 2_000;
+/**
+ * The longest a trigger waits for its read, however many follow it (#1373): a
+ * busy box streaming state changes every second still gets read.
+ */
+export const AUTOMATIONS_MAX_WAIT_MS = 10_000;
 /** A read that failed while the link is up is tried again after this long. */
 export const AUTOMATIONS_RETRY_MS = 30_000;
 
@@ -46,6 +51,7 @@ export function automationsTrigger(type: string): "instances" | "modes" | null {
 
 export interface AutomationsTimings {
   debounceMs: number;
+  maxWaitMs: number;
   retryMs: number;
 }
 
@@ -167,6 +173,8 @@ interface AutomationsState {
   /** What the next read reads. */
   pending: Set<Part>;
   debounce: ReturnType<typeof setTimeout> | null;
+  /** When the first trigger not read yet must be read at the latest (epoch ms); null when none waits. */
+  dueBy: number | null;
   retry: ReturnType<typeof setTimeout> | null;
   running: Promise<void> | null;
 }
@@ -181,6 +189,7 @@ export class AnnexAutomationsReader {
     this.logger = deps.logger.child({ module: "annex-automations" });
     this.timings = {
       debounceMs: AUTOMATIONS_DEBOUNCE_MS,
+      maxWaitMs: AUTOMATIONS_MAX_WAIT_MS,
       retryMs: AUTOMATIONS_RETRY_MS,
       ...deps.timings,
     };
@@ -197,6 +206,7 @@ export class AnnexAutomationsReader {
       if (status !== "connected") {
         this.clearTimers(state);
         state.pending.clear();
+        state.dueBy = null;
       }
     } catch (err) {
       this.logger.error({ err, annexId }, "Annex status not applied to its automations");
@@ -341,10 +351,15 @@ export class AnnexAutomationsReader {
 
   private schedule(annexId: string, state: AutomationsState): void {
     this.clearTimer(state, "debounce");
-    state.debounce = setTimeout(() => {
-      state.debounce = null;
-      void this.readNow(annexId);
-    }, this.timings.debounceMs);
+    const now = Date.now();
+    state.dueBy ??= now + this.timings.maxWaitMs;
+    state.debounce = setTimeout(
+      () => {
+        state.debounce = null;
+        void this.readNow(annexId);
+      },
+      Math.max(0, Math.min(this.timings.debounceMs, state.dueBy - now)),
+    );
   }
 
   private async read(annexId: string, state: AutomationsState): Promise<void> {
@@ -355,6 +370,7 @@ export class AnnexAutomationsReader {
     const before = this.signature(state);
     const parts = new Set(state.pending);
     state.pending.clear();
+    state.dueBy = null;
 
     // One after the other: each waits for its answer before the next is queued.
     // A 404 is a box that does not serve the route (an older one): nothing
@@ -496,6 +512,7 @@ export class AnnexAutomationsReader {
         failing: false,
         pending: new Set(),
         debounce: null,
+        dueBy: null,
         retry: null,
         running: null,
       };

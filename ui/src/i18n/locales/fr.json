@@ -2429,7 +2429,7 @@
   "annexes.empty": "Aucun Solite rattaché. Sur Solite : Réglages, Lien avec Sowel, Rattacher à Sowel.",
   "annexes.add": "Rattacher un Solite",
   "annexes.reattach": "Rattacher à nouveau",
-  "annexes.reattachTitle": "Rattacher Solite à nouveau",
+  "annexes.reattachTitle": "Rattacher à nouveau ce Solite",
   "annexes.openBox": "Ouvrir Solite",
   "annexes.change": "Modifier",
   "annexes.changeTitle": "Modifier {{name}}",

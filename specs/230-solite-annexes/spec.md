@@ -330,7 +330,8 @@ Read-only; the settings stay on the box.
   Amended by #1373 (2026-12-06): `recipe.instance.state.changed` reads the instances again too
   (2 s wait as well). The box's event carries no state, and the countdown of a running recipe
   (`state.timerExpiresAt`) is only in `GET /recipe-instances`. A recipe sends it when its timer
-  starts or ends, and the wait turns a burst into one read. (Before: it triggered nothing, except
+  starts or ends, and the wait turns a burst into one read. The wait is bounded: a trigger is read
+  at most 10 s after it, however many follow (a busy box is still read). (Before: it triggered nothing, except
   for an instance in error.)
 - They are kept in memory, per annex; nothing is written to the database.
 - `GET /api/v1/annexes/:id/automations` (any session):
