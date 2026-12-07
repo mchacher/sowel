@@ -259,7 +259,6 @@ export function RoomHistoryPage() {
               groups={shown}
               open={open}
               onToggleDetail={toggleDetail}
-              highlight={highlight}
               from={from}
               to={to}
               end={end}

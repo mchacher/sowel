@@ -38,7 +38,7 @@ asked that its visual charter be followed closely.
 ### Entry points
 
 1. **A pill.** On the room page, a pill whose group has a series opens the page with that group
-   first and its tile highlighted (`?group=<key>`). Such pills carry a thin outline
+   first (`?group=<key>`). Such pills carry a thin outline
    (`border border-border`) so they read as touchable; a pill without history keeps no outline and
    keeps its current behaviour (#1140 offline names line).
 2. **A « History » button** in the room header, shown when at least one group of the room has a
@@ -64,10 +64,10 @@ Desktop (≥ 640 px), inside the usual app shell (sidebar, top bar):
   desktop). A tile is a card (surface, 10 px radius, no border) with: a coloured 8 px square and the
   group name (`text-caption`, secondary); the value at the cursor (`text-lead` 16 px, semibold);
   a sub-line (`text-caption`, tertiary): the setpoint for temperature (« consigne 20 °C »),
-  « {n} équipements, moyenne » for a mean of several, empty otherwise. The highlighted group's tile
-  has the primary-light background and a 1 px primary inset ring.
-- **Plot card**: one card (surface) holding the lanes: labels in a left column (110 px, group name
-  `text-caption`, the highlighted group's label in primary ink, « Détail » / « Replier » link in
+  « moyenne de {n} », « somme de {n} » (power) or « max de {n} » (CO₂) when several equipments make the value, empty otherwise. The tapped pill's tile comes first, with no other marking (a ring was
+  tried and dropped: it said nothing the order did not).
+- **Plot card**: one card (surface) holding the lanes: labels in a left column (150 px, group name
+  `text-caption`, « Détail » / « Replier » link in
   primary ink for groups with several equipments), the plot to the right on the full remaining width.
   No value is printed in the label column or over the lanes.
 - **Footnote** under the card: « Pas encore d'historique : Présence, Lumières » for groups the room
@@ -146,7 +146,7 @@ retention, forward disabled on the current window).
 ## Acceptance criteria
 
 - [x] AC1 — Tapping the temperature pill of a room opens `/home/:zoneId/history?group=temp`, with
-      the temperature lane first and its tile highlighted; the back gesture returns to the room.
+      the temperature lane and tile first; the back gesture returns to the room.
 - [x] AC2 — The « History » button opens the page; it is absent from a room with no series.
 - [x] AC3 — Pills with history carry an outline; pills without do not and keep their behaviour.
 - [x] AC4 — On opening, the cursor is on now and the tiles of temperature, humidity, luminosity,

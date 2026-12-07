@@ -2545,5 +2545,9 @@
   "roomHistory.setpoint": "setpoint {{value}}",
   "roomHistory.meanOf_one": "{{count}} sensor",
   "roomHistory.meanOf_other": "mean of {{count}}",
+  "roomHistory.sumOf_one": "{{count}} meter",
+  "roomHistory.sumOf_other": "sum of {{count}}",
+  "roomHistory.maxOf_one": "{{count}} sensor",
+  "roomHistory.maxOf_other": "highest of {{count}}",
   "roomHistory.notYet": "No history yet: {{groups}}"
 }

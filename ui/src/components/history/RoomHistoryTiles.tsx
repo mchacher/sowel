@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import {
+  CURVE_RULE,
   GROUP_COLOR,
   liveValueOf,
   stepValueAt,
@@ -41,22 +42,17 @@ export function RoomHistoryTiles(props: RoomHistoryTilesProps) {
       {ordered.map((g) => {
         const fromLive = live ? liveValueOf(g.key, zoneData) : null;
         const v: CursorValue = fromLive ?? valueAtCursor(g.aggregate, cursor);
-        const hi = g.key === highlight;
         let sub = "";
         if (g.key === "temp" && g.aggregate.kind === "line" && g.aggregate.overlay?.length) {
           const sp = stepValueAt(g.aggregate.overlay, cursor);
           if (sp !== null) sub = t("roomHistory.setpoint", { value: formatGroupValue("temp", sp) });
         } else if (g.aggregate.kind !== "band" && g.detail.length > 1) {
-          sub = t("roomHistory.meanOf", { count: g.detail.length });
+          // Said by the group's rule: power adds up, CO₂ keeps the worst.
+          const rule = CURVE_RULE[g.key] ?? "mean";
+          sub = t(`roomHistory.${rule}Of`, { count: g.detail.length });
         }
         return (
-          <div
-            key={g.key}
-            // The card's own shadow would replace the highlight ring: a plain tile there.
-            className={`px-2.5 py-2 min-w-0 flex flex-col gap-0.5 ${
-              hi ? "rounded-md bg-primary-light ring-1 ring-inset ring-primary" : "card"
-            }`}
-          >
+          <div key={g.key} className="card px-2.5 py-2 min-w-0 flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5 text-caption text-text-secondary whitespace-nowrap">
               <span
                 aria-hidden="true"

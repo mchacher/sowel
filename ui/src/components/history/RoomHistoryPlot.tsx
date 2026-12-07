@@ -26,8 +26,6 @@ interface RoomHistoryPlotProps {
   /** Groups whose « Detail » is open. */
   open: ReadonlySet<GroupKey>;
   onToggleDetail: (key: GroupKey) => void;
-  /** The group the page was opened on: its label takes the primary ink. */
-  highlight: GroupKey | null;
   from: number;
   to: number;
   /** Where the data stops: min(to, now). */
@@ -61,7 +59,7 @@ const TOP_LABEL = 18;
 const AXIS_H = 26;
 
 export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
-  const { groups, open, onToggleDetail, highlight, from, to, end, nights } = props;
+  const { groups, open, onToggleDetail, from, to, end, nights } = props;
   const { tickMs, dayTicks, cursor, onCursor } = props;
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -237,7 +235,6 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           {rows.map((row) => {
             const { group, lane, child, y: ry, h } = row;
             const label = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
-            const hi = !child && group.key === highlight;
             const showDetail = !child && group.detail.length > 0;
             const labelY = top ? ry - 5 : lane.kind === "band" ? ry + h / 2 + 4 : ry + 12;
             const labelX = top ? 0 : child ? 10 : 0;
@@ -250,9 +247,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                   x={labelX}
                   y={labelY}
                   className={
-                    child
-                      ? "fill-text-tertiary text-micro"
-                      : `${hi ? "fill-primary" : "fill-text-secondary"} text-caption`
+                    child ? "fill-text-tertiary text-micro" : "fill-text-secondary text-caption"
                   }
                 >
                   {shown}

@@ -2545,5 +2545,9 @@
   "roomHistory.setpoint": "consigne {{value}}",
   "roomHistory.meanOf_one": "{{count}} capteur",
   "roomHistory.meanOf_other": "moyenne de {{count}}",
+  "roomHistory.sumOf_one": "{{count}} compteur",
+  "roomHistory.sumOf_other": "somme de {{count}}",
+  "roomHistory.maxOf_one": "{{count}} capteur",
+  "roomHistory.maxOf_other": "max de {{count}}",
   "roomHistory.notYet": "Pas encore d'historique : {{groups}}"
 }
