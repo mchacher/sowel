@@ -30,6 +30,14 @@ export const CATEGORY_DEFAULTS_ON: ReadonlySet<string> = new Set([
   "current",
   "shutter_position",
   "battery",
+  // Spec 231 — the states that explain a room (presence, lights and heaters,
+  // openings), drawn as bands in the room history sheet. Booleans and enums
+  // are written on change only, so the volume they add is small.
+  "motion",
+  "light_state",
+  "pilot_wire_mode",
+  "contact_door",
+  "contact_window",
 ]);
 
 /** Aliases historized ON regardless of category (handles generic bindings). */

@@ -584,6 +584,35 @@ export interface HistoryQueryResult {
   dataType?: string; // "number" | "boolean" | "enum" — helps frontend choose chart style
 }
 
+/** Spec 231 — one series of a zone's room history sheet. */
+export interface ZoneHistorySeries {
+  equipmentId: string;
+  equipmentName: string;
+  equipmentType: EquipmentType;
+  alias: string;
+  category: DataCategory;
+  dataType: DataType;
+  enumValues: string[] | null;
+  unit: string | null;
+  /** Stepped series (boolean, enum, shutter position) carry the state at
+   * `from` and are extended to min(to, now). */
+  points: HistoryPoint[];
+}
+
+/** Spec 231 — `GET /api/v1/history/zone/:zoneId`. */
+export interface ZoneHistoryResult {
+  zoneId: string;
+  from: string;
+  to: string;
+  /** Resolution of the continuous series; stepped ones are always raw. */
+  resolution: "raw" | "1h";
+  /** Sunset to sunrise, clipped to the window. Empty without home coordinates. */
+  nights: { start: string; end: string }[];
+  /** Names of the zone's offline equipments that have a listed series. */
+  offline: string[];
+  series: ZoneHistorySeries[];
+}
+
 export interface OrderBinding {
   id: string;
   equipmentId: string;

@@ -1,0 +1,485 @@
+/**
+ * Spec 231 — the room history sheet's lanes, pure.
+ *
+ * Every series of the zone falls in a group (T°, RH, Lux…). Each group draws
+ * one aggregated lane by default, computed with the zone's own rules (mean,
+ * OR, sum, warmest heater mode…), and keeps one lane per equipment for its
+ * « Detail ». No i18n here: lanes carry keys, the component words them.
+ */
+import type { ZoneHistoryResult, ZoneHistorySeries } from "../../types";
+import { PILOT_WIRE_MODES } from "../../lib/heater-contract";
+
+export type GroupKey =
+  | "temp"
+  | "hum"
+  | "lux"
+  | "co2"
+  | "power"
+  | "presence"
+  | "heating"
+  | "lights"
+  | "openings"
+  | "shutters";
+
+/** Spec §Lanes order. The first five are curves, the rest states. */
+export const GROUP_ORDER: readonly GroupKey[] = [
+  "temp",
+  "hum",
+  "lux",
+  "co2",
+  "power",
+  "presence",
+  "heating",
+  "lights",
+  "openings",
+  "shutters",
+];
+const CURVE_GROUPS: ReadonlySet<GroupKey> = new Set(["temp", "hum", "lux", "co2", "power"]);
+
+export type Point = [number, number];
+
+/** How a band segment is filled: full (on, comfort, motion, open), light (eco), empty. */
+export type BandLevel = "full" | "light" | "empty";
+
+/** A state word key: motion, calm, on, off, open, closed, or a pilot-wire mode. */
+export type BandState = string;
+
+export interface BandSegment {
+  from: number;
+  to: number;
+  level: BandLevel;
+  state: BandState;
+}
+
+export interface CurveLane {
+  kind: "line" | "step";
+  id: string;
+  /** Equipment name on a detail lane, null on the group's aggregate. */
+  name: string | null;
+  points: Point[];
+  /** Thermostat and heater setpoints, dashed over the temperature. */
+  overlay?: Point[];
+  unit: string | null;
+  decimals: number;
+  log?: boolean;
+  comfort?: [number, number];
+}
+
+export interface BandLane {
+  kind: "band";
+  id: string;
+  name: string | null;
+  segments: BandSegment[];
+  /** First time a state is known; before it the lane is hatched. Null: no state at all. */
+  firstKnown: number | null;
+  /** On an aggregate, its members, read at the cursor for « 2 on ». */
+  members?: BandLane[];
+}
+
+export type Lane = CurveLane | BandLane;
+
+export interface LaneGroup {
+  key: GroupKey;
+  aggregate: Lane;
+  /** One lane per equipment; empty when the group has a single one (no « Detail »). */
+  detail: Lane[];
+}
+
+// ============================================================
+// Grouping
+// ============================================================
+
+export function groupOf(s: Pick<ZoneHistorySeries, "category" | "equipmentType">): GroupKey | null {
+  switch (s.category) {
+    case "temperature":
+    case "setpoint":
+      return "temp";
+    case "humidity":
+      return "hum";
+    case "luminosity":
+      return "lux";
+    case "co2":
+      return "co2";
+    case "power":
+      return "power";
+    case "motion":
+      return "presence";
+    case "pilot_wire_mode":
+      return "heating";
+    case "light_state":
+      return s.equipmentType === "heater" ? "heating" : "lights";
+    case "contact_door":
+    case "contact_window":
+      return "openings";
+    case "shutter_position":
+      return "shutters";
+    default:
+      return null;
+  }
+}
+
+const toPoints = (s: ZoneHistorySeries): Point[] =>
+  s.points.map((p) => [Date.parse(p.time), p.value] as Point).sort((a, b) => a[0] - b[0]);
+
+// ============================================================
+// Bands
+// ============================================================
+
+const RUNNING_MODES = new Set(["comfort", "comfort_minus_1", "comfort_minus_2"]);
+
+/** The state word and fill of one recorded value of a band series. */
+export function bandStateOf(
+  s: ZoneHistorySeries,
+  value: number,
+): { state: BandState; level: BandLevel } {
+  switch (groupOf(s)) {
+    case "presence":
+      return value >= 1 ? { state: "motion", level: "full" } : { state: "calm", level: "empty" };
+    case "openings":
+      // A contact reads true when closed: 0 is open (zone aggregator rule).
+      return value >= 1 ? { state: "closed", level: "empty" } : { state: "open", level: "full" };
+    case "lights":
+      return value >= 1 ? { state: "on", level: "full" } : { state: "off", level: "empty" };
+    case "heating": {
+      let mode: string;
+      if (s.category === "pilot_wire_mode") {
+        const values = s.enumValues && s.enumValues.length > 2 ? s.enumValues : PILOT_WIRE_MODES;
+        mode = values[Math.round(value)] ?? "off";
+      } else {
+        // A relay on the pilot wire: ON is eco, OFF is comfort (spec 217).
+        mode = value >= 1 ? "eco" : "comfort";
+      }
+      const level: BandLevel = RUNNING_MODES.has(mode)
+        ? "full"
+        : mode === "eco"
+          ? "light"
+          : "empty";
+      return { state: mode, level };
+    }
+    default:
+      return { state: value >= 1 ? "on" : "off", level: value >= 1 ? "full" : "empty" };
+  }
+}
+
+/**
+ * Segments of a stepped series: each recorded state holds until the next one.
+ * The API carries the state at the window start and extends the last one to
+ * min(to, now), so the last point closes the band. `firstKnown` is the first
+ * point: a series that started recording inside the window is hatched before.
+ */
+export function bandIntervals(s: ZoneHistorySeries): {
+  segments: BandSegment[];
+  firstKnown: number | null;
+} {
+  const pts = toPoints(s);
+  const segments: BandSegment[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (pts[i + 1][0] <= pts[i][0]) continue;
+    const { state, level } = bandStateOf(s, pts[i][1]);
+    const last = segments[segments.length - 1];
+    if (last && last.state === state && last.to === pts[i][0]) last.to = pts[i + 1][0];
+    else segments.push({ from: pts[i][0], to: pts[i + 1][0], level, state });
+  }
+  return { segments, firstKnown: pts.length ? pts[0][0] : null };
+}
+
+function segmentAt(lane: BandLane, t: number): BandSegment | null {
+  return lane.segments.find((g) => t >= g.from && t < g.to) ?? null;
+}
+
+const LEVEL_RANK: Record<BandLevel, number> = { full: 2, light: 1, empty: 0 };
+const MODE_RANK = (state: string) => {
+  const i = PILOT_WIRE_MODES.indexOf(state as (typeof PILOT_WIRE_MODES)[number]);
+  return i < 0 ? PILOT_WIRE_MODES.length : i;
+};
+
+/**
+ * The group's band: OR for presence, lights and openings; the warmest mode
+ * for heating. Recomputed on every member boundary.
+ */
+export function aggregateBands(key: GroupKey, members: BandLane[]): BandLane {
+  const cuts = [...new Set(members.flatMap((m) => m.segments.flatMap((g) => [g.from, g.to])))].sort(
+    (a, b) => a - b,
+  );
+  const segments: BandSegment[] = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const t = cuts[i];
+    const states = members.map((m) => segmentAt(m, t)).filter((g): g is BandSegment => g !== null);
+    if (!states.length) continue;
+    let pick: BandSegment;
+    if (key === "heating") {
+      pick = states.reduce((a, b) => (MODE_RANK(b.state) < MODE_RANK(a.state) ? b : a));
+    } else {
+      pick = states.reduce((a, b) => (LEVEL_RANK[b.level] > LEVEL_RANK[a.level] ? b : a));
+    }
+    const last = segments[segments.length - 1];
+    if (last && last.state === pick.state && last.to === t) last.to = cuts[i + 1];
+    else segments.push({ from: t, to: cuts[i + 1], level: pick.level, state: pick.state });
+  }
+  const known = members.map((m) => m.firstKnown).filter((x): x is number => x !== null);
+  return {
+    kind: "band",
+    id: `agg:${key}`,
+    name: null,
+    segments,
+    firstKnown: known.length ? Math.min(...known) : null,
+    members,
+  };
+}
+
+// ============================================================
+// Curves
+// ============================================================
+
+export type CurveRule = "mean" | "sum" | "max";
+
+export const CURVE_RULE: Partial<Record<GroupKey, CurveRule>> = {
+  temp: "mean",
+  hum: "mean",
+  lux: "mean",
+  co2: "max", // the worst reading is the one that matters
+  power: "sum",
+};
+
+/**
+ * Combine several curves on a common grid: each series is bucketed (mean in
+ * the bucket), then the buckets are combined with `rule`. A series with no
+ * point in a bucket holds its last value there; before its first point it is
+ * left out.
+ */
+export function aggregateCurves(series: Point[][], rule: CurveRule, bucketMs: number): Point[] {
+  if (series.length === 1) return series[0];
+  // Each series' mean per bucket.
+  const own = series.map((pts) => {
+    const m = new Map<number, { sum: number; n: number }>();
+    for (const [t, v] of pts) {
+      const b = Math.floor(t / bucketMs) * bucketMs;
+      const cur = m.get(b) ?? { sum: 0, n: 0 };
+      cur.sum += v;
+      cur.n += 1;
+      m.set(b, cur);
+    }
+    return m;
+  });
+  const buckets = [...new Set(own.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
+  // A series only writes on change (deadband, intervals): between two points
+  // it holds its last value, so it is carried into the buckets it skipped.
+  const held: (number | null)[] = series.map(() => null);
+  const out: Point[] = [];
+  for (const b of buckets) {
+    own.forEach((m, i) => {
+      const cur = m.get(b);
+      if (cur) held[i] = cur.sum / cur.n;
+    });
+    const vals = held.filter((v): v is number => v !== null);
+    const v =
+      rule === "sum"
+        ? vals.reduce((x, y) => x + y, 0)
+        : rule === "max"
+          ? Math.max(...vals)
+          : vals.reduce((x, y) => x + y, 0) / vals.length;
+    out.push([b + bucketMs / 2, v]);
+  }
+  return out;
+}
+
+/** Stepped curves (shutters): the mean of the members' current values at every change. */
+export function aggregateSteps(series: Point[][]): Point[] {
+  if (series.length === 1) return series[0];
+  const cuts = [...new Set(series.flatMap((s) => s.map((p) => p[0])))].sort((a, b) => a - b);
+  const out: Point[] = [];
+  for (const t of cuts) {
+    const vals = series.map((s) => stepValueAt(s, t)).filter((v): v is number => v !== null);
+    if (vals.length) out.push([t, vals.reduce((a, b) => a + b, 0) / vals.length]);
+  }
+  return out;
+}
+
+function stepValueAt(pts: Point[], t: number): number | null {
+  let v: number | null = null;
+  for (const [x, y] of pts) {
+    if (x > t) break;
+    v = y;
+  }
+  return v;
+}
+
+const DECIMALS: Partial<Record<GroupKey, number>> = { temp: 1 };
+
+// ============================================================
+// Building the sheet
+// ============================================================
+
+/**
+ * The sheet's groups, in the spec's order, the highlighted group first among
+ * its kind (curves, then states). Groups with no series are not returned.
+ */
+export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | null): LaneGroup[] {
+  const bucketMs = result.resolution === "raw" ? 5 * 60_000 : 3_600_000;
+  const byGroup = new Map<GroupKey, ZoneHistorySeries[]>();
+  for (const s of result.series) {
+    const g = groupOf(s);
+    if (!g) continue;
+    const list = byGroup.get(g) ?? [];
+    list.push(s);
+    byGroup.set(g, list);
+  }
+
+  const groups: LaneGroup[] = [];
+  for (const key of GROUP_ORDER) {
+    const series = byGroup.get(key);
+    if (!series) continue;
+
+    if (CURVE_GROUPS.has(key)) {
+      const measures = series.filter((s) => s.category !== "setpoint");
+      const setpoints = series.filter((s) => s.category === "setpoint");
+      if (!measures.length) continue; // a setpoint alone has nothing to sit on
+      const unit = measures[0].unit;
+      const decimals = DECIMALS[key] ?? 0;
+      const detail: CurveLane[] = measures.map((s) => ({
+        kind: "line",
+        id: `${s.equipmentId}:${s.alias}`,
+        name: s.equipmentName,
+        points: toPoints(s),
+        unit,
+        decimals,
+        ...(key === "lux" && { log: true }),
+        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
+      }));
+      const aggregate: CurveLane = {
+        kind: "line",
+        id: `agg:${key}`,
+        name: null,
+        points: aggregateCurves(
+          detail.map((d) => d.points),
+          CURVE_RULE[key] ?? "mean",
+          bucketMs,
+        ),
+        unit,
+        decimals,
+        ...(setpoints.length && {
+          overlay: aggregateSteps(setpoints.map(toPoints)),
+        }),
+        ...(key === "lux" && { log: true }),
+        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
+      };
+      groups.push({ key, aggregate, detail: detail.length > 1 ? detail : [] });
+      continue;
+    }
+
+    if (key === "shutters") {
+      const detail: CurveLane[] = series.map((s) => ({
+        kind: "step",
+        id: `${s.equipmentId}:${s.alias}`,
+        name: s.equipmentName,
+        points: toPoints(s),
+        unit: "%",
+        decimals: 0,
+      }));
+      const aggregate: CurveLane = {
+        kind: "step",
+        id: "agg:shutters",
+        name: null,
+        points: aggregateSteps(detail.map((d) => d.points)),
+        unit: "%",
+        decimals: 0,
+      };
+      groups.push({ key, aggregate, detail: detail.length > 1 ? detail : [] });
+      continue;
+    }
+
+    const detail: BandLane[] = series.map((s) => ({
+      kind: "band",
+      id: `${s.equipmentId}:${s.alias}`,
+      name: s.equipmentName,
+      ...bandIntervals(s),
+    }));
+    groups.push({
+      key,
+      aggregate: aggregateBands(key, detail),
+      detail: detail.length > 1 ? detail : [],
+    });
+  }
+
+  if (highlight) {
+    const i = groups.findIndex((g) => g.key === highlight);
+    if (i > 0) {
+      const [g] = groups.splice(i, 1);
+      const curve = CURVE_GROUPS.has(g.key);
+      const at = curve ? 0 : groups.findIndex((x) => !CURVE_GROUPS.has(x.key));
+      groups.splice(at < 0 ? groups.length : at, 0, g);
+    }
+  }
+  return groups;
+}
+
+// ============================================================
+// Reading at the cursor
+// ============================================================
+
+export type CursorValue =
+  | { kind: "number"; value: number }
+  | { kind: "state"; state: BandState; on: number; of: number }
+  | { kind: "noHistory" }
+  | null;
+
+/** A curve's value at `t` (linear between points, stepped for a step lane); a band's state. */
+export function valueAtCursor(lane: Lane, t: number): CursorValue {
+  if (lane.kind === "band") {
+    if (lane.firstKnown === null || t < lane.firstKnown) return { kind: "noHistory" };
+    const seg = segmentAt(lane, t);
+    if (!seg) return null;
+    if (lane.members) {
+      const known = lane.members.filter((m) => m.firstKnown !== null && t >= m.firstKnown);
+      const on = known.filter((m) => {
+        const g = segmentAt(m, t);
+        return g !== null && g.level === "full";
+      }).length;
+      return { kind: "state", state: seg.state, on, of: known.length };
+    }
+    return { kind: "state", state: seg.state, on: seg.level === "full" ? 1 : 0, of: 1 };
+  }
+  const pts = lane.points;
+  if (!pts.length || t < pts[0][0]) return null;
+  if (lane.kind === "step") {
+    const v = stepValueAt(pts, t);
+    return v === null ? null : { kind: "number", value: v };
+  }
+  for (let i = 1; i < pts.length; i++) {
+    if (t <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      return { kind: "number", value: x1 === x0 ? y1 : y0 + ((y1 - y0) * (t - x0)) / (x1 - x0) };
+    }
+  }
+  return { kind: "number", value: pts[pts.length - 1][1] };
+}
+
+/** The latest value of a lane, shown when there is no cursor. */
+export function latestValue(lane: Lane): CursorValue {
+  if (lane.kind === "band") {
+    const last = lane.segments[lane.segments.length - 1];
+    return last ? valueAtCursor(lane, last.to - 1) : { kind: "noHistory" };
+  }
+  const last = lane.points[lane.points.length - 1];
+  return last ? { kind: "number", value: last[1] } : null;
+}
+
+/**
+ * Split a curve where the sensor went quiet: a gap longer than 3× the series'
+ * median interval breaks the line instead of drawing straight across.
+ */
+export function gapSplit(points: Point[]): Point[][] {
+  if (points.length < 3) return points.length ? [points] : [];
+  const gaps = points
+    .slice(1)
+    .map((p, i) => p[0] - points[i][0])
+    .sort((a, b) => a - b);
+  const median = gaps[Math.floor(gaps.length / 2)];
+  const out: Point[][] = [[points[0]]];
+  for (let i = 1; i < points.length; i++) {
+    if (points[i][0] - points[i - 1][0] > 3 * median) out.push([]);
+    out[out.length - 1].push(points[i]);
+  }
+  return out;
+}

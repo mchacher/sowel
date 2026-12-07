@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Thermometer,
@@ -16,6 +16,10 @@ import {
 import { ShutterIcon } from "../icons/ShutterIcons";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { ZoneSparkline } from "../history/ZoneSparkline";
+import { RoomHistorySheet } from "../history/RoomHistorySheet";
+import { groupOf, type GroupKey } from "../history/room-lanes";
+import { useEquipments } from "../../store/useEquipments";
+import { resolveHistorize } from "../../lib/history-defaults";
 import type { ZoneAggregatedData } from "../../types";
 import {
   formatDuration,
@@ -39,6 +43,8 @@ function formatWatts(watts: number): string {
 interface ZoneAggregationPillsProps {
   data: ZoneAggregatedData;
   zoneId?: string;
+  /** Spec 231 — titles the room history sheet a pill opens. */
+  zoneName?: string;
   historyEnabled?: boolean;
 }
 
@@ -59,10 +65,35 @@ interface StatusItem {
   name?: string;
   /** Offline equipments left out of this pill (spec 116, #1134): a marker, named on hover or tap (#1140). */
   unavailable?: string[];
+  /** Spec 231 — the room history group this pill opens, when the zone has a series of it. */
+  historyGroup?: GroupKey;
 }
 
-export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggregationPillsProps) {
+export function ZoneAggregationPills({
+  data,
+  zoneId,
+  zoneName,
+  historyEnabled,
+}: ZoneAggregationPillsProps) {
   const { t } = useTranslation();
+  // Spec 231 — the pill clicked opens the room history sheet on its group.
+  const [sheetGroup, setSheetGroup] = useState<GroupKey | null>(null);
+  const equipments = useEquipments((s) => s.equipments);
+  // The groups the zone's own equipments have a series of: the sheet's data is
+  // not fetched until opened, so the strip decides from the store.
+  const seriesGroups = useMemo(() => {
+    const out = new Set<GroupKey>();
+    if (!historyEnabled || !zoneId) return out;
+    for (const eq of equipments) {
+      if (eq.zoneId !== zoneId || !eq.enabled) continue;
+      for (const b of eq.dataBindings) {
+        if (!resolveHistorize(b.historize ?? null, b.alias, b.category)) continue;
+        const g = groupOf({ category: b.category, equipmentType: eq.type });
+        if (g) out.add(g);
+      }
+    }
+    return out;
+  }, [equipments, zoneId, historyEnabled]);
   const duration = useRelativeTime(data.motionSince);
   // #1140 — the marked pill whose offline names are shown under the strip. A
   // `title` never shows on a touch screen, so a tap opens them inline.
@@ -86,6 +117,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.temperature !== null) {
     sensorPills.push({
       key: "temp",
+      historyGroup: "temp",
       icon: <Thermometer size={14} strokeWidth={1.5} />,
       label: formatTemperature(data.temperature, { style: "compact" }),
       unavailable: unavail("temperature"),
@@ -99,6 +131,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.humidity !== null) {
     sensorPills.push({
       key: "hum",
+      historyGroup: "hum",
       icon: <Droplets size={14} strokeWidth={1.5} />,
       label: formatPercent(data.humidity),
       unavailable: unavail("humidity"),
@@ -112,6 +145,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.luminosity !== null) {
     sensorPills.push({
       key: "lux",
+      historyGroup: "lux",
       icon: <Sun size={14} strokeWidth={1.5} />,
       label: formatWithUnit(data.luminosity, "lx"),
       unavailable: unavail("luminosity"),
@@ -130,6 +164,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     const suffix = duration ? `, ${duration}` : "";
     counterPills.push({
       key: "motion",
+      historyGroup: "presence",
       icon: <PersonStanding size={14} strokeWidth={1.5} />,
       label: `${label}${suffix}`,
       // Mobile: when motion is active, drop the "Mouvement" word but keep the duration.
@@ -146,6 +181,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     const isOn = data.lightsOn > 0;
     counterPills.push({
       key: "lights",
+      historyGroup: "lights",
       icon: <Lightbulb size={14} strokeWidth={1.5} />,
       label: data.lightsTotal > 0 ? `${data.lightsOn}/${data.lightsTotal}` : "–",
       variant: isOn ? "active" : "default",
@@ -158,6 +194,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.shuttersTotal === 0 && offlineShutters) {
     counterPills.push({
       key: "shutters",
+      historyGroup: "shutters",
       icon: <ShutterIcon size={14} strokeWidth={1.5} position={null} />,
       label: "–",
       variant: "default",
@@ -178,6 +215,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
         : "";
     counterPills.push({
       key: "shutters",
+      historyGroup: "shutters",
       icon: <ShutterIcon size={14} strokeWidth={1.5} position={pos} />,
       label: `${data.shuttersOpen}/${data.shuttersTotal}${positionSuffix}`,
       variant: "default",
@@ -228,6 +266,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.powerTotal !== null) {
     counterPills.push({
       key: "power",
+      historyGroup: "power",
       icon: <Zap size={14} strokeWidth={1.5} />,
       label: formatWatts(data.powerTotal),
       // Energy is not "on": a neutral value, never amber.
@@ -243,6 +282,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.openDoors > 0) {
     alertPills.push({
       key: "doors",
+      historyGroup: "openings",
       icon: <DoorOpen size={14} strokeWidth={1.5} />,
       label: t("aggregation.open", { count: data.openDoors }),
       variant: "default",
@@ -254,6 +294,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
   if (data.openWindows > 0) {
     alertPills.push({
       key: "windows",
+      historyGroup: "openings",
       icon: <SquareStack size={14} strokeWidth={1.5} />,
       label: t("aggregation.open", { count: data.openWindows }),
       variant: "default",
@@ -307,6 +348,11 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
                   item={item}
                   zoneId={zoneId}
                   historyEnabled={historyEnabled}
+                  onOpenHistory={
+                    item.historyGroup && seriesGroups.has(item.historyGroup)
+                      ? () => setSheetGroup(item.historyGroup!)
+                      : undefined
+                  }
                   namesId={namesId}
                   namesShown={namesFor === openKey(item.key) && !!shownNames}
                   onToggleNames={() =>
@@ -322,6 +368,14 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
         <p id={namesId} className="px-2 pt-1 pb-0.5 text-caption text-text-secondary">
           {t("zones.aggregate.offline", { names: shownNames.join(", ") })}
         </p>
+      )}
+      {sheetGroup && zoneId && (
+        <RoomHistorySheet
+          zoneId={zoneId}
+          zoneName={zoneName ?? ""}
+          highlight={sheetGroup}
+          onClose={() => setSheetGroup(null)}
+        />
       )}
     </div>
   );
@@ -340,6 +394,8 @@ interface StripPillProps {
   /** Whether that line currently names this pill's offline equipments. */
   namesShown: boolean;
   onToggleNames: () => void;
+  /** Spec 231 — set when the pill opens the room history sheet. */
+  onOpenHistory?: () => void;
 }
 
 function variantClasses(variant: PillVariant): {
@@ -385,6 +441,7 @@ function StripPill({
   namesId,
   namesShown,
   onToggleNames,
+  onOpenHistory,
 }: StripPillProps) {
   const { t } = useTranslation();
   const v = variantClasses(item.variant);
@@ -426,8 +483,24 @@ function StripPill({
     </>
   );
 
-  // #1140 — a marked pill is a button: a tap names its offline equipments under
-  // the strip, where a hover `title` cannot reach on a touch screen.
+  // Spec 231 — a pill with a series opens the room history sheet; an offline
+  // one too, the sheet naming the offline equipments in its header.
+  if (onOpenHistory) {
+    return (
+      <button
+        type="button"
+        className={`${pillClass} cursor-pointer hover:bg-border-light`}
+        title={title}
+        aria-haspopup="dialog"
+        onClick={onOpenHistory}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  // #1140 — without history, a marked pill is a button: a tap names its offline
+  // equipments under the strip, where a hover `title` cannot reach on a touch screen.
   if (offline) {
     return (
       <button

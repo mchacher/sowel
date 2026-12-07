@@ -84,6 +84,21 @@ describe("HistoryWriter.resolveHistorize", () => {
     }
   });
 
+  it("historizes the states that explain a room (spec 231)", () => {
+    const states: DataCategory[] = [
+      "motion",
+      "light_state",
+      "pilot_wire_mode",
+      "contact_door",
+      "contact_window",
+    ];
+    for (const cat of states) {
+      expect(HistoryWriter.resolveHistorize(null, cat, cat)).toBe(true);
+      // An owner's override still wins
+      expect(HistoryWriter.resolveHistorize(0, cat, cat)).toBe(false);
+    }
+  });
+
   // ============================================================
   // Alias exclusions
   // ============================================================

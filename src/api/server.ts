@@ -395,6 +395,8 @@ export async function createServer(deps: ServerDeps) {
     influxClient,
     equipmentManager,
     eventBus,
+    zoneManager,
+    sunlightManager,
     logger,
   });
   registerChartRoutes(app, { chartManager });

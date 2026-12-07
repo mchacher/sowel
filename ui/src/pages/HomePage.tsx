@@ -200,6 +200,7 @@ export function HomePage() {
           <ZoneAggregationPills
             data={aggregationData[zoneId]}
             zoneId={zoneId}
+            zoneName={currentZone.name}
             historyEnabled={historyEnabled}
           />
         )}

@@ -11,7 +11,10 @@ import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../../equipments/recipe-outputs.js";
 import type { InfluxClient } from "../../core/influx-client.js";
 import type { EventBus } from "../../core/event-bus.js";
-import type { DataCategory } from "../../shared/types.js";
+import type { DataCategory, ZoneHistoryResult } from "../../shared/types.js";
+import { queryZoneHistory, resolveZoneHistoryWindow } from "../../history/zone-history.js";
+import type { ZoneManager } from "../../zones/zone-manager.js";
+import type { SunlightManager } from "../../zones/sunlight-manager.js";
 
 export function registerHistoryRoutes(
   app: FastifyInstance,
@@ -20,10 +23,14 @@ export function registerHistoryRoutes(
     influxClient: InfluxClient;
     equipmentManager: EquipmentManager;
     eventBus: EventBus;
+    /** Spec 231 — the room history sheet; the zone route is skipped without them. */
+    zoneManager?: Pick<ZoneManager, "getById">;
+    sunlightManager?: Pick<SunlightManager, "getNights">;
     logger: Logger;
   },
 ) {
   const { historyWriter, influxClient, equipmentManager, eventBus, logger: parentLogger } = deps;
+  const { zoneManager, sunlightManager } = deps;
   const logger = parentLogger.child({ module: "history-routes" });
 
   // ============================================================
@@ -186,6 +193,49 @@ export function registerHistoryRoutes(
       return { values };
     },
   );
+
+  // ============================================================
+  // GET /api/v1/history/zone/:zoneId — spec 231, the room history sheet.
+  // Registered before /:equipmentId/:alias, which would match zone/<id>.
+  // ============================================================
+
+  if (zoneManager) {
+    app.get<{ Params: { zoneId: string }; Querystring: { from?: string; to?: string } }>(
+      "/api/v1/history/zone/:zoneId",
+      async (req, reply) => {
+        const { zoneId } = req.params;
+        if (!zoneManager.getById(zoneId)) {
+          return reply.status(404).send({ error: "Zone not found" });
+        }
+        const window = resolveZoneHistoryWindow(req.query.from, req.query.to, Date.now());
+        if ("error" in window) {
+          return reply.status(400).send({ error: window.error });
+        }
+        if (!influxClient.isConnected()) {
+          const empty: ZoneHistoryResult = {
+            zoneId,
+            from: window.from.toISOString(),
+            to: window.to.toISOString(),
+            resolution: "raw",
+            nights: [],
+            offline: [],
+            series: [],
+          };
+          return empty;
+        }
+        return queryZoneHistory(
+          {
+            influxClient,
+            equipments: equipmentManager.getAllWithDetails(),
+            getNights: (f, t) => sunlightManager?.getNights(f, t) ?? [],
+          },
+          zoneId,
+          window,
+          logger,
+        );
+      },
+    );
+  }
 
   // ============================================================
   // GET /api/v1/history/:equipmentId — list historized aliases

@@ -375,6 +375,12 @@ export async function queryHistory(
      * the last period may not be downsampled yet). The REST route does not pass it.
      */
     rawOnly?: boolean;
+    /**
+     * Spec 231 — treat a numeric series as stepped (a shutter position): raw
+     * points with the #498 carry-in and end extension, like a boolean or enum.
+     * The REST route does not pass it.
+     */
+    stepped?: boolean;
   },
   logger: Logger,
 ): Promise<HistoryQueryResult> {
@@ -386,7 +392,8 @@ export async function queryHistory(
 
   const fromDate = parseFrom(params.from);
   const toDate = params.to ? new Date(params.to) : new Date();
-  const isDiscrete = params.dataType === "boolean" || params.dataType === "enum";
+  const isDiscrete =
+    params.dataType === "boolean" || params.dataType === "enum" || params.stepped === true;
 
   // Boolean/enum types always use raw resolution — mean aggregation is meaningless for state data
   const resolution = isDiscrete

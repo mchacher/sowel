@@ -91,9 +91,22 @@ Dans la vue **Maison**, chaque zone affiche un **bandeau d'état** avec les donn
 - Pastilles **Alerte** pour portes/fenêtres ouvertes, fuites d'eau, fumée
 - Pastille **Puissance** (par ex. « 47 W », ou « 2.4 kW » au-dessus du kilowatt) dès que la zone possède au moins un compteur
 
+#### Historique de la pièce
+
+Avec l'historique activé (InfluxDB), toucher ou cliquer une pastille ouvre l'**historique de la pièce** : ce que la pièce a enregistré sur les dernières 24 heures, sur un seul axe de temps. Les courbes sont en haut (température, humidité, luminosité, CO₂, puissance), les bandes en dessous (présence, chauffage, lumières, portes et fenêtres, volets). La nuit est grisée. Déplacer le pointeur, ou glisser le doigt, lit toutes les lignes au même instant : on voit d'un coup si le chauffage a suivi la présence et ce qu'a fait la température.
+
+Chaque groupe montre une seule ligne pour la pièce, calculée comme la pastille : la moyenne des thermomètres, la présence dès qu'un capteur détecte un mouvement, le chauffage au mode le plus chaud parmi les radiateurs, le nombre de lumières allumées. Quand un groupe compte plusieurs équipements, **Détail** ouvre une ligne par équipement en dessous. La pastille touchée place son groupe en premier.
+
+- **24 h | 7 j** change la période ; les flèches reculent d'une période, jusqu'aux sept jours de données brutes conservés. Sur sept jours, les courbes sont des moyennes horaires et les bandes gardent chaque changement.
+- Les puces sous le titre masquent ou affichent un groupe.
+- Une bande hachurée signifie pas encore d'historique : la présence, les lumières, les modes des radiateurs et les contacts de portes et fenêtres sont enregistrés depuis la mise à jour qui a ajouté cette vue.
+- L'historique est lu à l'ouverture ; fermez et rouvrez-le pour le rafraîchir.
+
+![Historique d'un bureau, curseur à 05:53](../screenshots/room-history-fr.png)
+
 Le lever et le coucher du soleil ne sont pas une pastille de zone : ils figurent dans la barre du haut, sur toutes les pages (par ex. « 07:22 – 17:17 », une lune la nuit). Sur téléphone, ils s'effacent quand deux de ces éléments occupent déjà la barre : pastilles d'alerte, de mise à jour ou de redémarrage, heure de la maison (affichée quand vous êtes dans un autre fuseau), indicateur de connexion.
 
-Quand un équipement est hors ligne, il est retiré des pastilles qu'il alimente, et ces pastilles portent un petit point orange. Touchez la pastille (ou cliquez dessus) pour afficher quels équipements sont hors ligne, sur une ligne sous les pastilles ; touchez-la à nouveau pour les masquer. Sur ordinateur, le survol de la pastille les montre aussi. Une zone dont toutes les lumières (ou tous les volets) sont hors ligne garde la pastille, grisée avec un tiret, pour qu'on puisse suivre le point de la zone parente jusqu'à la pièce d'où il vient. Seules les vraies lumières comptent : une pompe de piscine dont l'état ressemble à celui d'une lumière n'est pas comptée comme lumière hors ligne.
+Quand un équipement est hors ligne, il est retiré des pastilles qu'il alimente, et ces pastilles portent un petit point orange. Sur ordinateur, le survol de la pastille nomme les équipements hors ligne. Avec l'historique activé, toucher la pastille ouvre l'historique de la pièce (ci-dessus), qui les nomme dans son en-tête. Sans historique, toucher la pastille les nomme sur une ligne sous les pastilles ; touchez-la à nouveau pour les masquer. Une zone dont toutes les lumières (ou tous les volets) sont hors ligne garde la pastille, grisée avec un tiret, pour qu'on puisse suivre le point de la zone parente jusqu'à la pièce d'où il vient. Seules les vraies lumières comptent : une pompe de piscine dont l'état ressemble à celui d'une lumière n'est pas comptée comme lumière hors ligne.
 
 Sous le bandeau, les équipements sont regroupés par [famille](equipments.md#families) (Éclairages, Ouvrants, Climat, Eau, Énergie, Capteurs, puis Multimédia, Électroménager, Prises, Commandes et Afficheurs) avec des contrôles intégrés. Chaque panneau (Équipements, Comportements, Activité) porte son titre sur un bloc à part, avec le nombre d'éléments qu'il contient ; chaque famille forme un bloc en dessous, son titre et son icône à la couleur de la famille. Le carré de l'icône d'un équipement prend la teinte pâle de sa famille, et sa couleur pleine quand l'équipement est en marche (une lumière allumée, un radiateur qui chauffe, une vanne ouverte).
 

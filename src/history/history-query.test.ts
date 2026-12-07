@@ -535,6 +535,29 @@ describe("queryHistory — discrete boundaries (#498)", () => {
     ]);
   });
 
+  it("treats a numeric series as stepped when asked (spec 231)", async () => {
+    const influx = makeInflux({
+      rows: [{ _time: "2026-05-01T07:00:00Z", _value: 100 }],
+      lastRows: [{ _time: "2026-04-30T19:00:00Z", _value: 0 }],
+    });
+    const result = await queryHistory(
+      influx,
+      {
+        equipmentId: "eq-1",
+        alias: "shutter_position",
+        from: "2026-05-01T00:00:00Z",
+        to: "2026-05-08T00:00:00Z",
+        dataType: "number",
+        stepped: true,
+      },
+      logger,
+    );
+    expect(result.resolution).toBe("raw"); // not averaged hourly over 7 days
+    expect(result.points[0]).toEqual({ time: "2026-05-01T00:00:00.000Z", value: 0 });
+    expect(result.points[1]).toEqual({ time: "2026-05-01T07:00:00Z", value: 100 });
+    expect(result.points).toHaveLength(3); // extended to min(to, now)
+  });
+
   it("does not issue a carry-in query for a continuous series", async () => {
     const capture: string[] = [];
     const influx = makeInflux({ rows: [{ _time: "2026-05-01T02:00:00Z", _value: 20 }], capture });
