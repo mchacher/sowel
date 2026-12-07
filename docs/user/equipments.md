@@ -317,7 +317,7 @@ Nothing is added until you confirm, so a value you removed on purpose only comes
 
 ### Historization
 
-Each data value is historized to InfluxDB by default based on its category (temperature, humidity, power...). From the detail page, you can override this per binding:
+Each data value is historized to InfluxDB by default based on its category (temperature, humidity, power, motion, light and heater state, pilot-wire mode, door and window contacts...). From the detail page, you can override this per binding:
 
 | Setting       | Effect                      |
 | ------------- | --------------------------- |

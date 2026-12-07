@@ -91,9 +91,22 @@ In the **Home** view, each zone displays a **status header** with aggregated dat
 - **Alert** pills for open doors/windows, water leaks, smoke
 - **Power** pill (e.g., "47 W", or "2.4 kW" above the kilowatt) when the zone has at least one meter
 
+#### Room history
+
+With history enabled (InfluxDB), tapping or clicking a pill opens the **room history**: what the room recorded over the last 24 hours, on one time axis. Curves sit on top (temperature, humidity, light level, CO₂, power), bands below (presence, heating, lights, doors and windows, shutters). Night is shaded. Moving the pointer, or dragging a finger, reads every line at the same moment, so you can see at a glance whether the heating followed the presence and what the temperature did.
+
+Each group shows one line for the whole room, computed like the pill: the mean of the thermometers, presence as soon as one sensor detects motion, heating at the warmest mode among the heaters, the number of lights on. When a group has several equipments, **Detail** opens one line per equipment under it. The pill you tapped puts its group first.
+
+- **24 h | 7 d** switches the period; the arrows step back one period, as far as the seven days of raw data kept. Over seven days, curves are hourly means and bands keep every change.
+- The chips under the title hide or show a group.
+- A hatched band means no history yet: presence, lights, heater modes and door and window contacts are recorded from the update that added this view.
+- The history is read when it opens; close and reopen it to refresh.
+
+![Room history of an office, cursor at 05:53](../screenshots/room-history-en.png)
+
 Today's sunrise and sunset are not a zone pill: they sit in the top bar, on every page (e.g., "07:22 – 17:17", a moon at night). On a phone they give way when two of these already share the bar: alert, update or restart pills, the home time (shown when you are in another time zone), the connection indicator.
 
-When an equipment is offline, it is left out of the pills it would feed, and those pills carry a small orange dot. Tap the pill (or click it) to show which equipments are offline, in a line under the pills; tap it again to hide them. On a computer, hovering the pill shows them too. A zone whose lights (or shutters) are all offline still shows the pill, greyed out with a dash, so you can follow the dot from the parent zone down to the room it comes from. Only real lights count: a pool pump whose state looks like a light's is not counted as an offline light.
+When an equipment is offline, it is left out of the pills it would feed, and those pills carry a small orange dot. Hovering the pill on a computer names the offline equipments. With history enabled, tapping the pill opens the room history (above), which names them in its header. Without history, tapping the pill names them in a line under the pills; tap it again to hide them. A zone whose lights (or shutters) are all offline still shows the pill, greyed out with a dash, so you can follow the dot from the parent zone down to the room it comes from. Only real lights count: a pool pump whose state looks like a light's is not counted as an offline light.
 
 Below the header, equipments are grouped by [family](equipments.md#families) (Lights, Openings, Climate, Water, Energy, Sensors, then Media, Appliances, Plugs, Controls and Displays) with inline controls. Each panel (Equipments, Behaviors, Activity) has its title on a block of its own, with how many items it holds; each family is a block under it, its title and icon in the family's colour. An equipment's icon square takes the pale shade of its family, and its full colour while the equipment runs (a light on, a radiator heating, a valve open).
 

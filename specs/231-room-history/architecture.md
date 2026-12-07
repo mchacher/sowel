@@ -48,7 +48,7 @@ export function selectZoneHistoryBindings(
   equipments: EquipmentWithDetails[], // the zone's own, enabled
   zoneId: string,
 ): SelectedBinding[]; // historized (resolveHistorize or recipe output) ∧ category ∈ set
-// light_state kept only on heater and light_* equipments
+// light_state kept only on light_* and relay heaters (a pilot-wire heater's state is left out, spec 217)
 
 export function resolveZoneHistoryWindow(
   from: string | undefined,
@@ -66,8 +66,8 @@ export async function queryZoneHistory(deps, zoneId, window, logger): Promise<Zo
   it, `queryHistory` gains an optional `stepped?: boolean` param that applies the existing
   discrete carry-in and end extension to a numeric series. The REST `/history/:equipmentId/:alias`
   route does not pass it (unchanged).
-- A failing series query is logged (`warn`, with `{ err, equipmentId, alias }`) and returned with
-  empty points; the request still answers 200.
+- A failing series query is logged by `queryHistory` (`error`, with `{ err, equipmentId, alias }`)
+  and returned with empty points; the request still answers 200.
 - `nights`: `SunlightManager.getNights(from, to)` (new, pure on suncalc `getTimes` with the home
   coordinates) returns sunset → next sunrise intervals clipped to the window; `[]` when the home
   has no coordinates.
@@ -89,7 +89,7 @@ other history reads).
 | `ui/src/api/history.ts`                                | `getZoneHistory(zoneId, { from, to })`                                                                                                                                                                                                                                                                                            |
 | `ui/src/components/history/room-lanes.ts` (new, pure)  | `buildRoomLanes(result, highlight)` → ordered groups, each with its aggregate lane and detail lanes (`aggregateCurves(series, rule, grid)`, `aggregateBands(series, rule)`), (kind `line` / `step` / `band`, colours, log scale, comfort band); `valueAtCursor(lane, t)`; `bandIntervals(points, enumValues)`; `gapSplit(points)` |
 | `ui/src/components/history/RoomHistoryPlot.tsx` (new)  | Custom SVG plot (no Recharts: shared label column, bands and one cursor across lanes do not fit its model). ResizeObserver for width; pointer events on the container, not the SVG (the SVG is redrawn under the pointer)                                                                                                         |
-| `ui/src/components/history/RoomHistorySheet.tsx` (new) | Sheet shell: header, period `SegmentedControl`, arrows, chips, offline names, loading and empty states. Centred dialog ≥ 640 px, bottom sheet below (reuse `BottomSheet` on phone; a centred variant for desktop)                                                                                                                 |
+| `ui/src/components/history/RoomHistorySheet.tsx` (new) | Sheet shell: header, period `SegmentedControl`, arrows, chips, offline names, loading and empty states. Its own portal shell: centred dialog ≥ 640 px, bottom sheet below at 90 % height (`BottomSheet` stops at 60 %)                                                                                                            |
 | `ui/src/components/home/ZoneAggregationPills.tsx`      | Pills with a series become buttons opening the sheet with their group as highlight; the #1140 names line and its toggle are removed; the sheet is mounted once per strip                                                                                                                                                          |
 | `ui/src/components/home/ZoneAggregationPills.test.tsx` | Updated for the removed names line                                                                                                                                                                                                                                                                                                |
 | `ui/src/i18n/locales/{en,fr}.json`                     | Sheet labels (groups, states, periods, « no history », « no data », offline)                                                                                                                                                                                                                                                      |

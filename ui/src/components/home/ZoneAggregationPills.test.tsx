@@ -1,9 +1,18 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, userEvent } from "../../test-utils";
 import i18n from "../../i18n";
 import { ZoneAggregationPills } from "./ZoneAggregationPills";
 import { ROOT_ZONE_ID } from "../../lib/constants";
-import type { ZoneAggregatedData } from "../../types";
+import type { EquipmentWithDetails, ZoneAggregatedData } from "../../types";
+import { useEquipments } from "../../store/useEquipments";
+
+vi.mock("../history/ZoneSparkline", () => ({ ZoneSparkline: () => null }));
+const getZoneHistory = vi.fn();
+vi.mock("../../api/history", async (orig) => ({
+  ...(await orig<typeof import("../../api/history")>()),
+  getZoneHistory: (...args: unknown[]) => getZoneHistory(...args),
+  getZoneSparklineData: async () => ({ values: [] }),
+}));
 
 // #1133 — the sun is back in the top bar on every page and every viewport, so
 // the root zone's strip no longer repeats it.
@@ -171,5 +180,58 @@ describe("ZoneAggregationPills — offline equipments", () => {
     );
     expect(container.querySelector(".bg-warning")).toBeNull();
     expect(screen.queryByTitle(/Hors ligne/)).toBeNull();
+  });
+});
+
+// Spec 231 — a pill with a series opens the room history sheet.
+describe("ZoneAggregationPills — room history sheet", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("fr");
+    getZoneHistory.mockReset();
+    getZoneHistory.mockResolvedValue({
+      zoneId: "zone-bureau",
+      from: new Date(Date.now() - 86_400_000).toISOString(),
+      to: new Date().toISOString(),
+      resolution: "raw",
+      nights: [],
+      offline: [],
+      series: [],
+    });
+    useEquipments.setState({
+      equipments: [
+        {
+          id: "thr",
+          name: "THR",
+          zoneId: "zone-bureau",
+          type: "sensor",
+          enabled: true,
+          dataBindings: [{ alias: "temperature", category: "temperature" }],
+        } as unknown as EquipmentWithDetails,
+      ],
+    });
+  });
+
+  it("opens the sheet from the temperature pill when history is on", async () => {
+    render(
+      <ZoneAggregationPills data={data} zoneId="zone-bureau" zoneName="Bureau" historyEnabled />,
+    );
+    const pill = screen.getByRole("button", { name: /20,5/ });
+    expect(pill.getAttribute("aria-haspopup")).toBe("dialog");
+    await userEvent.click(pill);
+    expect(await screen.findByRole("dialog", { name: "Historique de Bureau" })).toBeTruthy();
+    expect(getZoneHistory).toHaveBeenCalledWith("zone-bureau", expect.anything());
+  });
+
+  it("keeps the pill a plain value without history", () => {
+    render(<ZoneAggregationPills data={data} zoneId="zone-bureau" zoneName="Bureau" />);
+    expect(screen.queryByRole("button", { name: /20,5/ })).toBeNull();
+  });
+
+  it("keeps the pill a plain value when the zone has no series of it", () => {
+    useEquipments.setState({ equipments: [] });
+    render(
+      <ZoneAggregationPills data={data} zoneId="zone-bureau" zoneName="Bureau" historyEnabled />,
+    );
+    expect(screen.queryByRole("button", { name: /20,5/ })).toBeNull();
   });
 });

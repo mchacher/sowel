@@ -1,6 +1,6 @@
 # Spec 231 — Room history sheet
 
-**Status**: Draft 2026-12-07.
+**Status**: Implemented 2026-12-07.
 
 ## Context
 
@@ -88,6 +88,8 @@ under the aggregate; collapsed again on the next opening. A group with one equip
 - Aggregates are computed in the UI from the per-equipment series the API already returns, so the
   detail costs no second request. Curves are aligned on a common grid (raw: 5 min buckets; 7 d: the
   hourly points) before the mean, sum or max; a sensor with no point in a bucket is left out of it.
+- Heater states follow spec 217: a relay on the pilot wire reads ON as eco and OFF as comfort; a
+  pilot-wire module reads its `pilot_wire_mode`, and its on/off `state`, if any, is left out.
 - Curves come first, bands after, in the order of the table; the highlighted group moves to the top
   of its kind.
 - A band row's label sits inside the row, its group name above the rows.
@@ -137,21 +139,21 @@ default with no other change, since they read the same function.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Clicking the temperature pill of a zone opens the sheet with the temperature group
+- [x] AC1 — Clicking the temperature pill of a zone opens the sheet with the temperature group
       first and the last 24 h shown.
-- [ ] AC2 — On a phone, tapping any pill with a series opens the bottom sheet.
-- [ ] AC3 — The cursor shows, at one time, every curve's value and every band row's state.
-- [ ] AC3b — A room with two motion sensors shows one Presence band (OR) by default; « Detail »
+- [x] AC2 — On a phone, tapping any pill with a series opens the bottom sheet.
+- [x] AC3 — The cursor shows, at one time, every curve's value and every band row's state.
+- [x] AC3b — A room with two motion sensors shows one Presence band (OR) by default; « Detail »
       adds one band per sensor; a group with a single equipment has no toggle.
-- [ ] AC4 — `7 d` shows hourly-mean curves and raw state bands over 7 days.
-- [ ] AC5 — The back arrow steps one period earlier and is disabled past 7 days; forward is
+- [x] AC4 — `7 d` shows hourly-mean curves and raw state bands over 7 days.
+- [x] AC5 — The back arrow steps one period earlier and is disabled past 7 days; forward is
       disabled on the current window.
-- [ ] AC6 — A newly created motion, light, heater or contact binding is historized without any
+- [x] AC6 — A newly created motion, light, heater or contact binding is historized without any
       setting; one forced off is not.
-- [ ] AC7 — A band started after the window start is hatched before its first state.
-- [ ] AC8 — An offline pill opens the sheet and the sheet names the offline equipments.
-- [ ] AC9 — Luminosity is drawn on a log scale; humidity shows the 40–60 % comfort band.
-- [ ] AC10 — `GET /api/v1/history/zone/:zoneId` refuses a window longer than 7 days or starting
+- [x] AC7 — A band started after the window start is hatched before its first state.
+- [x] AC8 — An offline pill opens the sheet and the sheet names the offline equipments.
+- [x] AC9 — Luminosity is drawn on a log scale; humidity shows the 40–60 % comfort band.
+- [x] AC10 — `GET /api/v1/history/zone/:zoneId` refuses a window longer than 7 days or starting
       before the raw retention with 400.
 
 ## Docs delta

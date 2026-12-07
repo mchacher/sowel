@@ -76,6 +76,39 @@ export class SunlightManager {
     return this.daylightAt(new Date(atMs), settings);
   }
 
+  /**
+   * Spec 231 — the nights (sunset to the next sunrise, no offsets) that fall in
+   * `[fromMs, toMs]`, clipped to it: the room history sheet shades them. `[]`
+   * when the home has no coordinates; a polar day without sunset or sunrise
+   * adds no night.
+   */
+  getNights(fromMs: number, toMs: number): { start: string; end: string }[] {
+    const settings = this.getSettings();
+    if (!settings || toMs <= fromMs) return [];
+    const nights: { start: string; end: string }[] = [];
+    const noon = (ms: number) => {
+      const d = new Date(ms);
+      d.setHours(12, 0, 0, 0);
+      return d;
+    };
+    // Start the day before `from`: its night may run into the window.
+    for (let day = noon(fromMs - 86_400_000); day.getTime() <= toMs;) {
+      const next = new Date(day);
+      next.setDate(next.getDate() + 1);
+      const sunset = getTimes(day, settings.latitude, settings.longitude).sunset;
+      const sunrise = getTimes(next, settings.latitude, settings.longitude).sunrise;
+      if (sunset && sunrise) {
+        const start = Math.max(sunset.getTime(), fromMs);
+        const end = Math.min(sunrise.getTime(), toMs);
+        if (end > start) {
+          nights.push({ start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+        }
+      }
+      day = next;
+    }
+    return nights;
+  }
+
   private getSettings(): {
     latitude: number;
     longitude: number;

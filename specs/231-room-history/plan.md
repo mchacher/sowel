@@ -2,19 +2,19 @@
 
 ## Tasks
 
-1. [ ] Types: `ZoneHistorySeries`, `ZoneHistoryResult` (backend and UI).
-2. [ ] `CATEGORY_DEFAULTS_ON` += `motion`, `light_state`, `pilot_wire_mode`, `contact_door`,
+1. [x] Types: `ZoneHistorySeries`, `ZoneHistoryResult` (backend and UI).
+2. [x] `CATEGORY_DEFAULTS_ON` += `motion`, `light_state`, `pilot_wire_mode`, `contact_door`,
        `contact_window`; tests of `resolveHistorize`.
-3. [ ] `queryHistory` `stepped` option (carry-in + end extension on a numeric series).
-4. [ ] `SunlightManager.getNights(from, to)`.
-5. [ ] `src/history/zone-history.ts`: selection, window, query; tests.
-6. [ ] Route `GET /api/v1/history/zone/:zoneId`, registered before `/:equipmentId/:alias`.
-7. [ ] UI `room-lanes.ts` (pure): lanes, aggregates per group (spec §Lanes), detail lanes; tests.
-8. [ ] `RoomHistoryPlot`, `RoomHistorySheet`, « Detail » toggle per group (validated mockup v2).
-9. [ ] Pills open the sheet; #1140 names line moved into the sheet; i18n EN/FR.
-10. [ ] Manual check on a throwaway local backend with seeded InfluxDB data (24 h, 7 d, arrows,
+3. [x] `queryHistory` `stepped` option (carry-in + end extension on a numeric series).
+4. [x] `SunlightManager.getNights(from, to)`.
+5. [x] `src/history/zone-history.ts`: selection, window, query; tests.
+6. [x] Route `GET /api/v1/history/zone/:zoneId`, registered before `/:equipmentId/:alias`.
+7. [x] UI `room-lanes.ts` (pure): lanes, aggregates per group (spec §Lanes), detail lanes; tests.
+8. [x] `RoomHistoryPlot`, `RoomHistorySheet`, « Detail » toggle per group (validated mockup v2).
+9. [x] Pills open the sheet; #1140 names line moved into the sheet; i18n EN/FR.
+10. [ ] (Partly: the sheet was rendered locally with production data of one room over 24 h, light, dark and phone; 7 d and the arrows checked by tests only.) Manual check on a throwaway local backend with seeded InfluxDB data (24 h, 7 d, arrows,
         phone width, offline pill), then a check against the production data shape read-only.
-11. [ ] Docs delta (EN + FR), screenshot.
+11. [x] Docs delta (EN + FR), screenshot.
 
 ## Test Plan
 
@@ -42,7 +42,7 @@
 | zone-history     | Disabled equipment, equipment of a sub-zone                                                   | not selected                                                                                                                      |
 | zone-history     | Window 24 h                                                                                   | continuous series queried `raw`                                                                                                   |
 | zone-history     | Window 7 d                                                                                    | continuous `1h`; boolean raw; shutter `stepped` raw                                                                               |
-| zone-history     | One series query throws                                                                       | that series empty, others returned, warn logged                                                                                   |
+| zone-history     | One series query throws                                                                       | that series empty, others returned, error logged by `queryHistory`                                                                |
 | zone-history     | Offline equipment with a series                                                               | its name in `offline`                                                                                                             |
 | zone-history     | `resolveZoneHistoryWindow` no params                                                          | last 24 h ending now                                                                                                              |
 | zone-history     | Window of 8 days / from before retention / to ≤ from / garbage                                | error                                                                                                                             |

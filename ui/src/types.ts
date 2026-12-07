@@ -804,6 +804,30 @@ export interface HistoryQueryResult {
   category?: string;
 }
 
+/** Spec 231 — one series of a zone's room history sheet (mirror of src/shared/types.ts). */
+export interface ZoneHistorySeries {
+  equipmentId: string;
+  equipmentName: string;
+  equipmentType: EquipmentType;
+  alias: string;
+  category: DataCategory;
+  dataType: DataType;
+  enumValues: string[] | null;
+  unit: string | null;
+  points: HistoryPoint[];
+}
+
+/** Spec 231 — `GET /api/v1/history/zone/:zoneId`. */
+export interface ZoneHistoryResult {
+  zoneId: string;
+  from: string;
+  to: string;
+  resolution: "raw" | "1h";
+  nights: { start: string; end: string }[];
+  offline: string[];
+  series: ZoneHistorySeries[];
+}
+
 export interface RetentionStatus {
   buckets: {
     raw: { name: string; retentionSeconds: number } | null;

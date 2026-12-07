@@ -2,6 +2,7 @@ import type {
   HistoryStatus,
   HistoryBindingState,
   HistoryQueryResult,
+  ZoneHistoryResult,
   SavedChart,
   SavedChartConfig,
 } from "../types";
@@ -48,6 +49,15 @@ export async function getZoneSparklineData(
   return fetchJSON<{ values: number[] }>(
     `${API_BASE}/history/sparkline/zone/${zoneId}/${category}`,
   );
+}
+
+/** Spec 231 — every series of a zone's room history sheet over one window. */
+export async function getZoneHistory(
+  zoneId: string,
+  params: { from: string; to: string },
+): Promise<ZoneHistoryResult> {
+  const query = new URLSearchParams({ from: params.from, to: params.to });
+  return fetchJSON<ZoneHistoryResult>(`${API_BASE}/history/zone/${zoneId}?${query}`);
 }
 
 export async function getHistoryData(

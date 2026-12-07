@@ -401,7 +401,7 @@ Rien n'est ajouté tant que vous n'avez pas confirmé : une valeur que vous avie
 
 ### Historisation
 
-Chaque valeur de donnée est historisée vers InfluxDB par défaut, selon sa catégorie (température, humidité, puissance...). Depuis la page de détail, vous pouvez surcharger ce comportement par liaison :
+Chaque valeur de donnée est historisée vers InfluxDB par défaut, selon sa catégorie (température, humidité, puissance, mouvement, état des lumières et des radiateurs, mode fil pilote, contacts de portes et fenêtres...). Depuis la page de détail, vous pouvez surcharger ce comportement par liaison :
 
 - **Défaut** : suit la règle de la catégorie
 - **Forcer ON** : toujours historiser cette valeur

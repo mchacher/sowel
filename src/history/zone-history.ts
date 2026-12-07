@@ -1,0 +1,196 @@
+// ============================================================
+// Spec 231 — room history sheet
+//
+// Every historized series of a zone's own equipments, over one window, for the
+// sheet a zone pill opens. The UI aggregates them per group (mean, OR, sum…)
+// and keeps the per-equipment series for the detail lanes, so one request
+// serves both.
+// ============================================================
+
+import type { Logger } from "../core/logger.js";
+import type { InfluxClient } from "../core/influx-client.js";
+import type {
+  DataBindingWithValue,
+  DataCategory,
+  EquipmentWithDetails,
+  ZoneHistoryResult,
+  ZoneHistorySeries,
+} from "../shared/types.js";
+import { resolveHistorize } from "../shared/history-defaults.js";
+import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
+import { queryHistory } from "./history-query.js";
+import { PILOT_WIRE_DATA_CATEGORY, PILOT_WIRE_ORDER_CATEGORY } from "../shared/heater-contract.js";
+
+/** The categories the sheet draws (spec §Lanes). */
+export const ZONE_HISTORY_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCategory>([
+  "temperature",
+  "setpoint",
+  "humidity",
+  "luminosity",
+  "co2",
+  "power",
+  "motion",
+  "light_state",
+  "pilot_wire_mode",
+  "contact_door",
+  "contact_window",
+  "shutter_position",
+]);
+
+/** Seven days: the raw bucket's retention, past which bands would be gone. */
+export const ZONE_HISTORY_MAX_WINDOW_MS = 7 * 86_400_000;
+const DEFAULT_WINDOW_MS = 86_400_000;
+/** Slack for a client clock a little behind or a request in flight. */
+const RETENTION_SLACK_MS = 5 * 60_000;
+/** Up to this length every series is read raw; longer, continuous ones hourly. */
+const RAW_WINDOW_MAX_MS = 26 * 3_600_000;
+
+export interface SelectedBinding {
+  equipment: EquipmentWithDetails;
+  binding: DataBindingWithValue;
+}
+
+/**
+ * `light_state` belongs to the sheet only on lights (Lights) and relay heaters
+ * (Heating). A pilot-wire heater's mode is its `pilot_wire_mode`; its on/off
+ * `state`, if any, does not mean comfort or eco (spec 217) and is left out.
+ */
+function keepsLightState(eq: EquipmentWithDetails): boolean {
+  if (eq.type.startsWith("light_")) return true;
+  // Pilot-wire as `resolveHeaterState` decides: a mode reading or a mode order.
+  return (
+    eq.type === "heater" &&
+    !eq.dataBindings.some((b) => b.category === PILOT_WIRE_DATA_CATEGORY) &&
+    !eq.orderBindings.some((o) => o.category === PILOT_WIRE_ORDER_CATEGORY)
+  );
+}
+
+function isHistorized(b: DataBindingWithValue): boolean {
+  if (b.id.startsWith(RECIPE_OUTPUT_BINDING_PREFIX)) return true;
+  if (b.id.startsWith("virtual:")) return false;
+  return resolveHistorize(b.historize ?? null, b.alias, b.category);
+}
+
+/**
+ * The bindings the sheet shows: the zone's own enabled equipments (not those
+ * of sub-zones), historized, in one of the sheet's categories.
+ */
+export function selectZoneHistoryBindings(
+  equipments: EquipmentWithDetails[],
+  zoneId: string,
+): SelectedBinding[] {
+  const selected: SelectedBinding[] = [];
+  for (const equipment of equipments) {
+    if (equipment.zoneId !== zoneId || !equipment.enabled) continue;
+    for (const binding of equipment.dataBindings) {
+      if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) continue;
+      if (binding.category === "light_state" && !keepsLightState(equipment)) continue;
+      if (!isHistorized(binding)) continue;
+      selected.push({ equipment, binding });
+    }
+  }
+  return selected;
+}
+
+/**
+ * The window asked for, checked: default the last 24 h; at most 7 days; not
+ * starting before the raw retention; `to` after `from`.
+ */
+export function resolveZoneHistoryWindow(
+  from: string | undefined,
+  to: string | undefined,
+  now: number,
+): { from: Date; to: Date } | { error: string } {
+  const toMs = to ? Date.parse(to) : now;
+  if (Number.isNaN(toMs)) return { error: "Invalid 'to'" };
+  let fromMs: number;
+  if (!from) {
+    fromMs = toMs - DEFAULT_WINDOW_MS;
+  } else {
+    const rel = /^-(\d+)([hd])$/.exec(from);
+    fromMs = rel
+      ? toMs - Number(rel[1]) * (rel[2] === "h" ? 3_600_000 : 86_400_000)
+      : Date.parse(from);
+  }
+  if (Number.isNaN(fromMs)) return { error: "Invalid 'from'" };
+  if (toMs <= fromMs) return { error: "'to' must be after 'from'" };
+  if (toMs - fromMs > ZONE_HISTORY_MAX_WINDOW_MS) return { error: "Window longer than 7 days" };
+  if (fromMs < now - ZONE_HISTORY_MAX_WINDOW_MS - RETENTION_SLACK_MS) {
+    return { error: "Window starts before the raw retention (7 days)" };
+  }
+  return { from: new Date(fromMs), to: new Date(toMs) };
+}
+
+export async function queryZoneHistory(
+  deps: {
+    influxClient: InfluxClient;
+    equipments: EquipmentWithDetails[];
+    getNights: (fromMs: number, toMs: number) => { start: string; end: string }[];
+  },
+  zoneId: string,
+  window: { from: Date; to: Date },
+  logger: Logger,
+): Promise<ZoneHistoryResult> {
+  const selected = selectZoneHistoryBindings(deps.equipments, zoneId);
+  const raw = window.to.getTime() - window.from.getTime() <= RAW_WINDOW_MAX_MS;
+  const fromIso = window.from.toISOString();
+  const toIso = window.to.toISOString();
+
+  const series = await Promise.all(
+    selected.map(async ({ equipment, binding }): Promise<ZoneHistorySeries> => {
+      // queryHistory logs the failure; the series comes back empty, the others stand.
+      let failed = false;
+      const result = await queryHistory(
+        deps.influxClient,
+        {
+          equipmentId: equipment.id,
+          alias: binding.alias,
+          from: fromIso,
+          to: toIso,
+          aggregation: raw ? "raw" : "1h",
+          dataType: binding.type,
+          category: binding.category,
+          stepped: binding.category === "shutter_position",
+          rawOnly: true,
+          onError: () => {
+            failed = true;
+          },
+        },
+        logger,
+      );
+      return {
+        equipmentId: equipment.id,
+        equipmentName: equipment.name,
+        equipmentType: equipment.type,
+        alias: binding.alias,
+        category: binding.category,
+        dataType: binding.type,
+        enumValues: binding.enumValues ?? null,
+        unit: binding.unit ?? null,
+        points: failed ? [] : result.points,
+      };
+    }),
+  );
+
+  // Every offline equipment of the zone feeding one of the sheet's categories,
+  // historized or not: the sheet replaces the #1140 names line under the pills.
+  const offline = deps.equipments
+    .filter(
+      (eq) =>
+        eq.zoneId === zoneId &&
+        eq.enabled &&
+        eq.status === "offline" &&
+        eq.dataBindings.some((b) => ZONE_HISTORY_CATEGORIES.has(b.category)),
+    )
+    .map((eq) => eq.name);
+
+  return {
+    zoneId,
+    from: fromIso,
+    to: toIso,
+    resolution: raw ? "raw" : "1h",
+    nights: deps.getNights(window.from.getTime(), window.to.getTime()),
+    offline,
+    series,
+  };
+}

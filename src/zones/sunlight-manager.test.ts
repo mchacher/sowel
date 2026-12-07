@@ -115,4 +115,38 @@ describe("SunlightManager", () => {
       manager.stop();
     }).not.toThrow();
   });
+
+  describe("getNights (spec 231)", () => {
+    const H = 3_600_000;
+    beforeEach(() => {
+      settings.set("home.latitude", PARIS.lat);
+      settings.set("home.longitude", PARIS.lon);
+    });
+
+    it("returns one night, sunset to sunrise, over a 24 h window from mid-afternoon", () => {
+      const from = Date.parse("2026-12-06T14:00:00Z");
+      const nights = manager.getNights(from, from + 24 * H);
+      expect(nights).toHaveLength(1);
+      // Paris in December: sunset about 15:55 UTC, sunrise about 07:40 UTC
+      expect(Date.parse(nights[0].start)).toBeGreaterThan(Date.parse("2026-12-06T15:30:00Z"));
+      expect(Date.parse(nights[0].start)).toBeLessThan(Date.parse("2026-12-06T16:30:00Z"));
+      expect(Date.parse(nights[0].end)).toBeGreaterThan(Date.parse("2026-12-07T07:00:00Z"));
+      expect(Date.parse(nights[0].end)).toBeLessThan(Date.parse("2026-12-07T08:00:00Z"));
+    });
+
+    it("clips the nights at both ends of a 7-day window starting at midnight", () => {
+      const from = Date.parse("2026-12-01T00:00:00Z");
+      const to = from + 7 * 24 * H;
+      const nights = manager.getNights(from, to);
+      expect(nights).toHaveLength(8); // a clipped one at each end, six whole ones
+      expect(nights[0].start).toBe(new Date(from).toISOString());
+      expect(nights[7].end).toBe(new Date(to).toISOString());
+    });
+
+    it("returns no night without home coordinates", () => {
+      settings.set("home.latitude", "");
+      const from = Date.parse("2026-12-06T14:00:00Z");
+      expect(manager.getNights(from, from + 24 * H)).toEqual([]);
+    });
+  });
 });
