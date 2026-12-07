@@ -11,6 +11,22 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.94.x : Historique de la pièce
+
+### v1.94.0 — 2026-12-07 { #v1-94-0 }
+
+Une pièce a maintenant sa page d'historique. Touchez une pastille de la pièce (température, humidité, luminosité, présence, lumières, volets, puissance) ou le nouveau bouton Historique à côté de son titre : toutes les séries enregistrées de la pièce s'affichent sur un seul axe de temps, les courbes en haut et les bandes en dessous, avec un curseur qui les lit toutes au même instant. On voit d'un coup si le chauffage a suivi la présence, ou pourquoi la pièce était froide ce matin.
+
+**Après la mise à jour :**
+
+- **La présence, les lumières, les radiateurs et les contacts de portes et fenêtres sont désormais enregistrés par défaut.** Le mouvement, l'état des lumières, le relais et le mode fil pilote des radiateurs et les contacts rejoignent la température, l'humidité, la luminosité et la position des volets dans l'historique. Leur historique commence avec cette mise à jour : d'ici là, la page les nomme sous « Pas encore d'historique ». Une liaison que vous avez coupée à la main reste coupée.
+- **L'historique demande InfluxDB.** Sans lui, les pastilles restent comme avant et le bouton Historique n'apparaît pas.
+
+- Nouveauté (zones) : **historique de la pièce** (spec 231, #1380, spec 232, #1383). La page est à l'adresse `/home/<pièce>/history`. En haut, des tuiles donnent la valeur de chaque groupe au curseur ; la page s'ouvre avec le curseur sur maintenant, elles montrent donc d'abord les mêmes valeurs que les pastilles. Chaque groupe trace une seule ligne pour la pièce, calculée comme sa pastille (température moyenne, présence dès qu'un capteur détecte un mouvement, mode de radiateur le plus chaud, nombre de lumières allumées, puissance totale) ; **Détail** ouvre une ligne par équipement. Périodes de 24 h et 7 j, avec des flèches pour remonter les sept jours de données brutes. Les pastilles qui l'ouvrent sont cerclées d'un trait fin. Nouvelle route `GET /api/v1/history/zone/:zoneId`.
+- Documentation : la section « Historique de la pièce » de [Zones](user/zones.md) et la référence de l'API.
+
+---
+
 ## 1.93.x : Solite, une dépendance vue depuis Sowel
 
 ### v1.93.0 — 2026-12-06 { #v1-93-0 }
