@@ -290,6 +290,10 @@ Un `executeOrder` qui réussit signifie que l'ordre a atteint l'intégration, pa
 
 La règle du milieu existe parce qu'un alias n'est pas un vocabulaire. Sur un appareil sous-compté, `power` désigne à la fois le booléen envoyé à l'appareil et la puissance lue par une pince, et comparer les deux ne peut jamais être vrai (issue #901).
 
+#### Une valeur retenue est écrite plus tard
+
+L'enregistreur d'historique écarte les valeurs qui n'apportent rien : une valeur dans la zone morte de sa catégorie, ou une valeur arrivée moins de 30 s après la dernière écriture (`history.minWriteInterval`). Une valeur refusée par cet intervalle est gardée, pas jetée : elle est écrite quand les 30 s sont écoulées, datée de son arrivée, sauf si une valeur plus récente est écrite avant ou si elle tombe alors dans la zone morte. Sans cela, la dernière valeur d'une rafale (un volet qui annonce 97 % puis 0 % 25 s plus tard) se perdait quand rien ne suivait, et l'historique montrait le volet ouvert pendant des heures (#1382). Les valeurs retenues sont aussi écrites à l'arrêt.
+
 #### Les deltas d'énergie sont cumulés, jamais échantillonnés
 
 Un binding `energy` porte un **delta additif** (Wh depuis le tick précédent), pas une mesure. La déduplication qui protège les autres catégories (deadband, intervalle minimum de 30 s) détruirait silencieusement de l'énergie : les compteurs ont des cadences très différentes — un Shelly EM émet un tick par minute, un Tuya PJ-1203A en émet ~30, dont un seul porte le saut de compteur de 10 Wh.

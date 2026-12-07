@@ -38,6 +38,19 @@ const DEADBAND: Record<string, number> = {
 /** Minimum write interval in ms (default 30s). */
 const DEFAULT_MIN_WRITE_INTERVAL = 30_000;
 
+/** What the dedup says of a sample: write it now, drop it, or write it when the min interval is up (#1382). */
+type WriteVerdict = "write" | "skip" | "defer";
+
+/** A sample held back by the min interval, written when it is up (#1382). */
+interface PendingSample {
+  equipmentId: string;
+  alias: string;
+  value: unknown;
+  /** When the sample arrived, in ms: its point is stamped with it. */
+  at: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 /** Maximum interval between writes in ms — forces a write even if value unchanged (default 5 min). */
 const DEFAULT_MAX_WRITE_INTERVAL = 5 * 60_000;
 
@@ -83,6 +96,9 @@ export class HistoryWriter {
 
   /** Last written value per binding for deduplication. */
   private lastWritten: Map<string, LastWritten> = new Map();
+
+  /** #1382 — the latest sample held back by the min interval, per binding. */
+  private pending: Map<string, PendingSample> = new Map();
 
   /** Open energy accumulators (one per live energy-delta binding). */
   private energyBuckets: Map<string, EnergyBucket> = new Map();
@@ -190,6 +206,8 @@ export class HistoryWriter {
       this.energyFlushTimer = null;
     }
     this.flushEnergyBuckets(true);
+    // Held samples are written rather than lost on shutdown.
+    for (const id of [...this.pending.keys()]) this.flushPending(id, true);
   }
 
   /** Get the count of effectively historized bindings. */
@@ -326,7 +344,14 @@ export class HistoryWriter {
     // Skip deduplication for aligned historical writes (e.g. energy 30-min windows).
     // These are idempotent by design (same tags + timestamp = overwrite in InfluxDB).
     if (sourceTimestamp === undefined) {
-      if (!this.shouldWrite(bindingId, meta, value, previous)) return;
+      const verdict = this.shouldWrite(bindingId, meta, value, previous);
+      if (verdict === "defer") {
+        this.deferSample(bindingId, equipmentId, alias, value);
+        return;
+      }
+      if (verdict === "skip") return;
+      // Written now: anything held back is older and dropped.
+      this.dropPending(bindingId);
     }
 
     // #1036 — a rain hour stamped before the current hour came after the hourly
@@ -340,7 +365,18 @@ export class HistoryWriter {
       return;
     }
 
-    // Build and write point
+    this.writeSample(bindingId, meta, equipmentId, alias, value, sourceTimestamp);
+  }
+
+  /** Build and write one equipment_data point, and remember it for the dedup. */
+  private writeSample(
+    bindingId: string,
+    meta: BindingMeta,
+    equipmentId: string,
+    alias: string,
+    value: unknown,
+    sourceTimestamp?: number,
+  ): void {
     const point = new Point("equipment_data")
       .tag("equipmentId", equipmentId)
       .tag("alias", alias)
@@ -379,6 +415,72 @@ export class HistoryWriter {
 
     // Update last written
     this.lastWritten.set(bindingId, { value, timestamp: Date.now() });
+  }
+
+  // ============================================================
+  // Private: samples held back by the min interval (#1382)
+  // ============================================================
+
+  /**
+   * Keep the latest sample the min interval turned down. It is written when
+   * the interval since the last write is up, stamped with its own arrival
+   * time, unless a newer sample is written first. Without this, the last
+   * value of a burst (a shutter reaching 0 % 25 s after 97 %) was lost for
+   * good when nothing came after it.
+   */
+  private deferSample(bindingId: string, equipmentId: string, alias: string, value: unknown): void {
+    const now = Date.now();
+    const held = this.pending.get(bindingId);
+    if (held) {
+      held.value = value;
+      held.at = now;
+      return;
+    }
+    const last = this.lastWritten.get(bindingId);
+    const delay = Math.max((last?.timestamp ?? now) + this.minWriteInterval - now, 0);
+    const timer = setTimeout(() => this.flushPending(bindingId), delay);
+    timer.unref?.();
+    this.pending.set(bindingId, { equipmentId, alias, value, at: now, timer });
+  }
+
+  private dropPending(bindingId: string): void {
+    const held = this.pending.get(bindingId);
+    if (!held) return;
+    clearTimeout(held.timer);
+    this.pending.delete(bindingId);
+  }
+
+  /**
+   * Write a held sample if it still says something the dedup would write.
+   * `force` (shutdown): write it unless it repeats the last written value.
+   */
+  private flushPending(bindingId: string, force = false): void {
+    const held = this.pending.get(bindingId);
+    if (!held) return;
+    this.dropPending(bindingId);
+    try {
+      if (!this.influxClient.isConnected()) return;
+      const meta = this.bindingMeta.get(bindingId);
+      if (!meta || !this.historizedBindings.has(bindingId)) return;
+      // The interval is not checked again: a timer may fire a few ms early (libuv
+      // loop time, a clock step) or a sourceTimestamp write may have moved the
+      // last write. Only the deadband or an unchanged value can still drop it.
+      if (force) {
+        if (this.lastWritten.get(bindingId)?.value === held.value) return;
+      } else if (this.shouldWrite(bindingId, meta, held.value, undefined, true) !== "write") return;
+      // Stamped in seconds (the write precision): a held value that arrived in the
+      // same second as the last written point replaces it, which keeps the final value.
+      this.writeSample(
+        bindingId,
+        meta,
+        held.equipmentId,
+        held.alias,
+        held.value,
+        Math.floor(held.at / 1000),
+      );
+    } catch (err) {
+      this.logger.error({ err, bindingId }, "Error writing a held-back history sample");
+    }
   }
 
   /**
@@ -547,36 +649,40 @@ export class HistoryWriter {
     meta: BindingMeta,
     value: unknown,
     previous: unknown,
-  ): boolean {
+    /** A held sample at its flush: the intervals are settled, only the value rules apply. */
+    held = false,
+  ): WriteVerdict {
     const logCtx = { bindingId, category: meta.category, alias: meta.alias, value };
 
     // Force write on boolean/enum state transitions
     if (meta.type === "boolean" || meta.type === "enum") {
       if (value !== previous) {
         this.logger.trace({ ...logCtx, previous, reason: "state-transition" }, "History write");
-        return true;
+        return "write";
       }
       this.logger.trace({ ...logCtx, reason: "same-value" }, "History skip");
-      return false;
+      return "skip";
     }
 
     const last = this.lastWritten.get(bindingId);
     if (!last) {
       this.logger.trace({ ...logCtx, reason: "first-write" }, "History write");
-      return true;
+      return "write";
     }
 
     // Minimum interval check
     const elapsed = Date.now() - last.timestamp;
-    if (elapsed < this.minWriteInterval) {
-      this.logger.trace({ ...logCtx, elapsedMs: elapsed, reason: "min-interval" }, "History skip");
-      return false;
+    if (!held && elapsed < this.minWriteInterval) {
+      // #1382 — too soon, but the value is kept: written when the interval
+      // is up unless a newer one replaces it, so a final value is never lost.
+      this.logger.trace({ ...logCtx, elapsedMs: elapsed, reason: "min-interval" }, "History defer");
+      return "defer";
     }
 
     // Maximum interval — force write even if value unchanged (keeps charts fresh)
-    if (elapsed > this.maxWriteInterval) {
+    if (!held && elapsed > this.maxWriteInterval) {
       this.logger.trace({ ...logCtx, elapsedMs: elapsed, reason: "max-interval" }, "History write");
-      return true;
+      return "write";
     }
 
     // Deadband check for numeric values
@@ -592,31 +698,31 @@ export class HistoryWriter {
               { ...logCtx, delta, threshold: Math.max(threshold, 1), reason: "deadband-lux" },
               "History skip",
             );
-            return false;
+            return "skip";
           }
         } else {
           if (delta < deadband) {
             this.logger.trace({ ...logCtx, delta, deadband, reason: "deadband" }, "History skip");
-            return false;
+            return "skip";
           }
         }
       }
       // No deadband configured → write on any change
       if (value !== last.value) {
         this.logger.trace({ ...logCtx, reason: "value-changed" }, "History write");
-        return true;
+        return "write";
       }
       this.logger.trace({ ...logCtx, reason: "same-value" }, "History skip");
-      return false;
+      return "skip";
     }
 
     // Default: write on any change
     if (value !== last.value) {
       this.logger.trace({ ...logCtx, reason: "value-changed" }, "History write");
-      return true;
+      return "write";
     }
     this.logger.trace({ ...logCtx, reason: "same-value" }, "History skip");
-    return false;
+    return "skip";
   }
 }
 

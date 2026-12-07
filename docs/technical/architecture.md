@@ -308,6 +308,10 @@ A rain hour that arrives once it is over (a plugin's late poll or backfill, `sou
 
 InfluxDB is optional -- a failed connection is logged and the engine keeps running, with history and energy aggregation degraded. When it does connect, Sowel auto-creates buckets, downsampling tasks, and energy aggregation tasks.
 
+#### A held-back value is written later
+
+The history writer drops samples that add nothing: a value within its category's deadband, or one arriving less than 30 s after the last write (`history.minWriteInterval`). A value turned down by that interval is kept, not dropped: it is written when the 30 s are up, stamped with the time it arrived, unless a newer value is written first or it falls within the deadband by then. Without this, the last value of a burst (a shutter reporting 97 % then 0 % 25 s later) was lost when nothing came after it, and the history showed the shutter open for hours (#1382). Held values are written on shutdown too.
+
 #### Energy deltas are accumulated, never sampled
 
 An `energy` binding carries an **additive delta** (Wh since the previous tick), not a measurement. The deduplication that protects the other categories (deadband, 30 s min-write interval) would silently destroy energy: meters differ wildly in cadence -- a Shelly EM emits one tick a minute, a Tuya PJ-1203A emits ~30, of which a single one carries the 10 Wh counter jump.
