@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   GROUP_COLOR,
+  bandInRange,
+  curveRange,
   gapSplit,
   stepValueAt,
   valueAtCursor,
@@ -456,15 +458,10 @@ function CurveLaneSvg({
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
   const vals = [...pts, ...(lane.overlay ?? [])].map((p) => f(p[1]));
-  let lo = Math.min(...vals);
-  let hi = Math.max(...vals);
-  if (lane.comfort) {
-    lo = Math.min(lo, lane.comfort[0]);
-    hi = Math.max(hi, lane.comfort[1]);
-  }
-  const pad = (hi - lo) * 0.12 || 1;
-  lo -= pad;
-  hi += pad;
+  // #1385 — scaled on the data alone: the comfort band is drawn only where it
+  // falls inside, so a dry room's curve is not squeezed against the bottom.
+  const [lo, hi] = curveRange(vals);
+  const comfort = lane.comfort ? bandInRange(lane.comfort, [lo, hi]) : null;
   const ys = (v: number) => y + h - ((f(v) - lo) / (hi - lo)) * h;
   const cx = (tm: number) => r1(Math.min(Math.max(xs(tm), X0), X1));
   const path = (seg: Point[], stepped: boolean) =>
@@ -487,12 +484,12 @@ function CurveLaneSvg({
 
   return (
     <g>
-      {lane.comfort && (
+      {comfort && (
         <rect
           x={X0}
-          y={ys(lane.comfort[1])}
+          y={ys(comfort[1])}
           width={X1 - X0}
-          height={ys(lane.comfort[0]) - ys(lane.comfort[1])}
+          height={ys(comfort[0]) - ys(comfort[1])}
           fill="var(--color-success)"
           opacity={0.09}
         />

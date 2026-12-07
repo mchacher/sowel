@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
+  bandInRange,
+  curveRange,
   aggregateCurves,
   bandIntervals,
   buildRoomLanes,
@@ -635,5 +637,22 @@ describe("band read at the data end (spec 232)", () => {
       on: 1,
       of: 2,
     });
+  });
+});
+
+describe("humidity range and comfort band (#1385)", () => {
+  it("scales a dry room on its data, leaving the band out", () => {
+    const range = curveRange([32, 35]);
+    expect(range[0]).toBeCloseTo(31.64);
+    expect(range[1]).toBeCloseTo(35.36);
+    expect(bandInRange([40, 60], range)).toBeNull();
+  });
+
+  it("keeps the part of the band inside the range", () => {
+    expect(bandInRange([40, 60], curveRange([38, 48]))).toEqual([40, 49.2]);
+  });
+
+  it("pads a flat series by one unit", () => {
+    expect(curveRange([45, 45])).toEqual([44, 46]);
   });
 });
