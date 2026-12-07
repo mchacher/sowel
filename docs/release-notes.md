@@ -11,6 +11,22 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.94.x: Room history
+
+### v1.94.0 — 2026-12-07 { #v1-94-0 }
+
+A room now has its own history page. Tap a pill of the room (temperature, humidity, light level, presence, lights, shutters, power) or the new History button next to its title: every recorded series of the room shows on one time axis, curves on top and bands below, with one cursor that reads them all at the same moment. You can see at a glance whether the heating followed the presence, or why the room was cold this morning.
+
+**After the update:**
+
+- **Presence, lights, heaters and door and window contacts are now recorded by default.** Motion, light on/off, the heater relay and pilot-wire mode, and door and window contacts join temperature, humidity, light level and shutter position in the history. Their history starts with this update: until then, the page names them under « No history yet ». A binding you turned off by hand stays off.
+- **The history needs InfluxDB.** Without it, the pills stay as they were and the History button does not show.
+
+- Feat (zones): **room history** (spec 231, #1380, spec 232, #1383). The page lives at `/home/<room>/history`. Tiles at the top give each group's value at the cursor; the page opens with the cursor on now, so they first show the same values as the pills. Each group draws one line for the whole room, computed like its pill (mean temperature, presence as soon as one sensor detects motion, the warmest heater mode, the number of lights on, the total power); **Detail** opens one line per equipment. Periods of 24 h and 7 d, with arrows to step back through the seven days of raw data. Pills that open it carry a thin outline. New route `GET /api/v1/history/zone/:zoneId`.
+- Docs: the « Room history » section of [Zones](user/zones.md) and the API reference.
+
+---
+
 ## 1.93.x: Solite, an outbuilding seen from Sowel
 
 ### v1.93.0 — 2026-12-06 { #v1-93-0 }
