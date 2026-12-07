@@ -78,7 +78,9 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
 
   /** Phones: labels above the lanes, the plot on the full width. */
   const top = width > 0 && width < 560;
-  const LW = top ? 0 : 110;
+  // Room for a long group name (« Température », « Luminosité ») and « Détail »
+  // right-aligned beside it, without the two touching.
+  const LW = top ? 0 : 150;
   const X0 = LW;
   const X1 = Math.max(width - 2, X0 + 10);
   const xs = (tm: number) => X0 + ((tm - from) / (to - from)) * (X1 - X0);
@@ -239,7 +241,8 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
             const showDetail = !child && group.detail.length > 0;
             const labelY = top ? ry - 5 : lane.kind === "band" ? ry + h / 2 + 4 : ry + 12;
             const labelX = top ? 0 : child ? 10 : 0;
-            const maxChars = top ? 40 : child ? 14 : 16;
+            // About 6.5 px a character at 12 px: the name stops before « Détail ».
+            const maxChars = top ? 40 : child ? 22 : showDetail ? 13 : 20;
             const shown = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
             return (
               <g key={`${group.key}:${lane.id}`}>
@@ -256,7 +259,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                   {showDetail && top && (
                     <tspan
                       dx={8}
-                      className="fill-primary cursor-pointer"
+                      className="fill-primary cursor-pointer outline-none focus-visible:underline"
                       role="button"
                       tabIndex={0}
                       aria-expanded={open.has(group.key)}
@@ -284,7 +287,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     role="button"
                     tabIndex={0}
                     aria-expanded={open.has(group.key)}
-                    className="fill-primary text-caption cursor-pointer"
+                    className="fill-primary text-caption cursor-pointer outline-none focus-visible:underline"
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleDetail(group.key);
