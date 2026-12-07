@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Thermometer,
@@ -16,10 +16,9 @@ import {
 import { ShutterIcon } from "../icons/ShutterIcons";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { ZoneSparkline } from "../history/ZoneSparkline";
-import { RoomHistorySheet } from "../history/RoomHistorySheet";
-import { groupOf, type GroupKey } from "../history/room-lanes";
-import { useEquipments } from "../../store/useEquipments";
-import { resolveHistorize } from "../../lib/history-defaults";
+import { useNavigate } from "react-router-dom";
+import { type GroupKey } from "../history/room-lanes";
+import { useZoneHistoryGroups } from "../history/useZoneHistoryGroups";
 import type { ZoneAggregatedData } from "../../types";
 import {
   formatDuration,
@@ -43,8 +42,6 @@ function formatWatts(watts: number): string {
 interface ZoneAggregationPillsProps {
   data: ZoneAggregatedData;
   zoneId?: string;
-  /** Spec 231 — titles the room history sheet a pill opens. */
-  zoneName?: string;
   historyEnabled?: boolean;
 }
 
@@ -69,31 +66,11 @@ interface StatusItem {
   historyGroup?: GroupKey;
 }
 
-export function ZoneAggregationPills({
-  data,
-  zoneId,
-  zoneName,
-  historyEnabled,
-}: ZoneAggregationPillsProps) {
+export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggregationPillsProps) {
   const { t } = useTranslation();
-  // Spec 231 — the pill clicked opens the room history sheet on its group.
-  const [sheetGroup, setSheetGroup] = useState<GroupKey | null>(null);
-  const equipments = useEquipments((s) => s.equipments);
-  // The groups the zone's own equipments have a series of: the sheet's data is
-  // not fetched until opened, so the strip decides from the store.
-  const seriesGroups = useMemo(() => {
-    const out = new Set<GroupKey>();
-    if (!historyEnabled || !zoneId) return out;
-    for (const eq of equipments) {
-      if (eq.zoneId !== zoneId || !eq.enabled) continue;
-      for (const b of eq.dataBindings) {
-        if (!resolveHistorize(b.historize ?? null, b.alias, b.category)) continue;
-        const g = groupOf({ category: b.category, equipmentType: eq.type });
-        if (g) out.add(g);
-      }
-    }
-    return out;
-  }, [equipments, zoneId, historyEnabled]);
+  // Spec 232 — the pill clicked opens the room history page on its group.
+  const navigate = useNavigate();
+  const seriesGroups = useZoneHistoryGroups(zoneId, historyEnabled);
   const duration = useRelativeTime(data.motionSince);
   // #1140 — the marked pill whose offline names are shown under the strip. A
   // `title` never shows on a touch screen, so a tap opens them inline.
@@ -350,7 +327,7 @@ export function ZoneAggregationPills({
                   historyEnabled={historyEnabled}
                   onOpenHistory={
                     item.historyGroup && seriesGroups.has(item.historyGroup)
-                      ? () => setSheetGroup(item.historyGroup!)
+                      ? () => navigate(`/home/${zoneId}/history?group=${item.historyGroup}`)
                       : undefined
                   }
                   namesId={namesId}
@@ -369,14 +346,6 @@ export function ZoneAggregationPills({
           {t("zones.aggregate.offline", { names: shownNames.join(", ") })}
         </p>
       )}
-      {sheetGroup && zoneId && (
-        <RoomHistorySheet
-          zoneId={zoneId}
-          zoneName={zoneName ?? ""}
-          highlight={sheetGroup}
-          onClose={() => setSheetGroup(null)}
-        />
-      )}
     </div>
   );
 }
@@ -394,7 +363,7 @@ interface StripPillProps {
   /** Whether that line currently names this pill's offline equipments. */
   namesShown: boolean;
   onToggleNames: () => void;
-  /** Spec 231 — set when the pill opens the room history sheet. */
+  /** Spec 232 — set when the pill opens the room history page. */
   onOpenHistory?: () => void;
 }
 
@@ -483,15 +452,15 @@ function StripPill({
     </>
   );
 
-  // Spec 231 — a pill with a series opens the room history sheet; an offline
-  // one too, the sheet naming the offline equipments in its header.
+  // Spec 232 — a pill with a series opens the room history page; its outline
+  // says it can be touched. An offline one too, the page naming the offline
+  // equipments under its lanes.
   if (onOpenHistory) {
     return (
       <button
         type="button"
-        className={`${pillClass} cursor-pointer hover:bg-border-light`}
+        className={`${pillClass} ring-1 ring-inset ring-border cursor-pointer hover:bg-border-light`}
         title={title}
-        aria-haspopup="dialog"
         onClick={onOpenHistory}
       >
         {content}

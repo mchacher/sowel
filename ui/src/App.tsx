@@ -7,6 +7,7 @@ import { lazyPage } from "./lib/lazy-page";
 import { LoginPage } from "./pages/LoginPage";
 import { SetupPage } from "./pages/SetupPage";
 import { HomePage } from "./pages/HomePage";
+import { RoomHistoryPage } from "./pages/RoomHistoryPage";
 import { DashboardPage } from "./pages/DashboardPage";
 
 // Pages off the first screen load on first visit (#1187): the landing pages
@@ -78,6 +79,7 @@ export default function App() {
             {/* Maison — zone-based view */}
             <Route path="/home" element={<HomePage />} />
             <Route path="/home/:zoneId" element={<HomePage />} />
+            <Route path="/home/:zoneId/history" element={<RoomHistoryPage />} />
 
             {/* Settings pages */}
             {/* Admin-only config pages are wrapped in AdminRoute (standard users

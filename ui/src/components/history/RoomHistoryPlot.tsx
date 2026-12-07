@@ -1,78 +1,68 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  GROUP_COLOR,
   gapSplit,
-  latestValue,
+  stepValueAt,
   valueAtCursor,
   type BandLane,
   type CurveLane,
-  type CursorValue,
   type GroupKey,
   type Lane,
   type LaneGroup,
+  type Point,
 } from "./room-lanes";
-import {
-  currentLocale,
-  formatClockTime,
-  formatNumber,
-  formatPercent,
-  formatPower,
-  formatTemperature,
-} from "../../lib/format";
+import { formatGroupValue } from "./room-format";
+import { currentLocale, formatClockTime, formatNumber } from "../../lib/format";
 
 /**
- * Spec 231 — the room history plot: one shared time axis, curves on top,
- * bands below, one cursor reading every lane. Custom SVG: a shared label
- * column, bands and one cursor across lanes do not fit Recharts' model.
+ * Spec 232 — the room history plot of the page: one shared time axis, curves
+ * on top, bands below, one cursor across every lane. No value is printed over
+ * the lanes: the page's tiles read the cursor. Custom SVG (a shared label
+ * column, bands and one cursor across lanes do not fit Recharts' model).
  */
 interface RoomHistoryPlotProps {
   groups: LaneGroup[];
   /** Groups whose « Detail » is open. */
   open: ReadonlySet<GroupKey>;
   onToggleDetail: (key: GroupKey) => void;
+  /** The group the page was opened on: its label takes the primary ink. */
+  highlight: GroupKey | null;
   from: number;
   to: number;
+  /** Where the data stops: min(to, now). */
+  end: number;
   nights: { start: string; end: string }[];
   /** Tick every this many ms. */
   tickMs: number;
   /** Day ticks (7 d): labelled with the weekday, cut at local midnight. */
   dayTicks: boolean;
-  cursor: number | null;
-  onCursor: (t: number | null) => void;
+  /** The cursor's time, always set (the page opens it on `end`). */
+  cursor: number;
+  onCursor: (t: number) => void;
 }
 
 /** One decimal for SVG coordinates (not a displayed number). */
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Curve heights at scale 1, before the room's scale. */
 const CURVE_H: Partial<Record<GroupKey, number>> = {
-  temp: 120,
-  hum: 80,
-  lux: 100,
-  co2: 80,
-  power: 90,
+  temp: 110,
+  hum: 60,
+  lux: 90,
+  co2: 60,
+  power: 70,
 };
-
-function formatValue(key: GroupKey, v: number): string {
-  switch (key) {
-    case "temp":
-      return formatTemperature(v, { style: "compact" });
-    case "hum":
-    case "shutters":
-      return formatPercent(v);
-    case "lux":
-      return `${formatNumber(v, { decimals: 0 })} lx`;
-    case "co2":
-      return `${formatNumber(v, { decimals: 0 })} ppm`;
-    case "power":
-      return formatPower(v);
-    default:
-      return formatNumber(v, { maxDecimals: 1 });
-  }
-}
+const STEP_H = 36;
+const HEAT_H = 22;
+const BAND_H = 16;
+/** Height of a label line above a lane in the « top » label mode (phones). */
+const TOP_LABEL = 18;
+const AXIS_H = 26;
 
 export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
-  const { groups, open, onToggleDetail, from, to, nights, tickMs, dayTicks, cursor, onCursor } =
-    props;
+  const { groups, open, onToggleDetail, highlight, from, to, end, nights } = props;
+  const { tickMs, dayTicks, cursor, onCursor } = props;
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -86,41 +76,50 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     return () => ro.disconnect();
   }, []);
 
-  const compact = width > 0 && width < 560;
-  const LW = compact ? 118 : 150;
+  /** Phones: labels above the lanes, the plot on the full width. */
+  const top = width > 0 && width < 560;
+  const LW = top ? 0 : 110;
   const X0 = LW;
-  const X1 = Math.max(width - 8, X0 + 10);
+  const X1 = Math.max(width - 2, X0 + 10);
   const xs = (tm: number) => X0 + ((tm - from) / (to - from)) * (X1 - X0);
+  // A room with few groups gets taller curves, a crowded one on a phone smaller.
+  const few = groups.length <= 3;
+  const scale = top ? (few ? 1.4 : 0.65) : few ? 1.5 : 1;
+
+  // The temperature group's setpoint, written in the heating band's segments.
+  const tempGroup = groups.find((g) => g.key === "temp");
+  const setpoint =
+    tempGroup && tempGroup.aggregate.kind === "line" ? tempGroup.aggregate.overlay : undefined;
 
   // ── Rows ───────────────────────────────────────────────────
   interface Row {
     group: LaneGroup;
     lane: Lane;
     child: boolean;
+    /** Top of the lane's own drawing (under its label line in « top » mode). */
     y: number;
     h: number;
   }
   const rows: Row[] = [];
-  let y = 6;
+  let y = 4;
   for (const group of groups) {
     const lanes: { lane: Lane; child: boolean }[] = [{ lane: group.aggregate, child: false }];
     if (open.has(group.key)) for (const d of group.detail) lanes.push({ lane: d, child: true });
-    lanes.forEach(({ lane, child }, i) => {
-      const base =
-        lane.kind === "line" ? (CURVE_H[group.key] ?? 80) : lane.kind === "step" ? 34 : 24;
-      const h = child
-        ? lane.kind === "band"
-          ? 16
-          : Math.round(base * 0.6)
-        : compact && lane.kind === "line"
-          ? Math.round(base * 0.8)
-          : base;
+    lanes.forEach(({ lane, child }) => {
+      let h: number;
+      if (lane.kind === "line")
+        h = Math.round((CURVE_H[group.key] ?? 70) * scale * (child ? 0.5 : 1));
+      else if (lane.kind === "step") h = Math.round(STEP_H * (child ? 0.5 : few ? 1.4 : 1));
+      else h = child ? 10 : group.key === "heating" ? HEAT_H : BAND_H;
+      if (top) y += child ? 14 : TOP_LABEL;
       rows.push({ group, lane, child, y, h });
-      const last = i === lanes.length - 1;
-      y += h + (last ? 12 : 3);
+      y += h + (child ? 6 : 0);
     });
+    y += top ? 10 : 12;
   }
-  const plotH = y + 18;
+  const plotBottom = y - (top ? 10 : 12);
+  const axisY = plotBottom + 16;
+  const svgH = plotBottom + AXIS_H;
 
   // ── Ticks ──────────────────────────────────────────────────
   const ticks: number[] = [];
@@ -142,136 +141,173 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       : formatClockTime(tm).replace(/:00$/, " h");
 
   // ── Cursor ─────────────────────────────────────────────────
+  const cx = xs(cursor);
   const onMove = (clientX: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
-    const cx = clientX - r.left;
-    if (cx < X0 || cx > X1) return;
-    onCursor(from + ((cx - X0) / (X1 - X0)) * (to - from));
+    // The label column (« Detail ») does not move the cursor.
+    if (clientX - r.left < X0) return;
+    const px = Math.min(clientX - r.left, X1);
+    onCursor(Math.min(from + ((px - X0) / (X1 - X0)) * (to - from), end));
   };
+  // A finger moves the cursor only when it goes sideways: scrolling the page
+  // over the plot leaves it where it is. A tap places it (click).
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = touchStart.current;
+    const p = e.touches[0];
+    if (!s || Math.abs(p.clientX - s.x) <= Math.abs(p.clientY - s.y)) return;
+    onMove(p.clientX);
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const step = dayTicks ? 3_600_000 : 5 * 60_000;
+    if (e.key === "ArrowLeft") onCursor(Math.max(cursor - step, from));
+    else if (e.key === "ArrowRight") onCursor(Math.min(cursor + step, end));
+    else return;
+    e.preventDefault();
+  };
+  const cursorTime = dayTicks
+    ? `${new Date(cursor).toLocaleDateString(currentLocale(), { weekday: "short" })} ${formatClockTime(cursor)}`
+    : formatClockTime(cursor);
+  const chipW = dayTicks ? 78 : 48;
+  const chipX = Math.min(Math.max(cx - chipW / 2, X0), X1 - chipW);
 
-  const stateWord = (key: GroupKey, v: CursorValue): string => {
-    if (!v) return "";
-    if (v.kind === "noHistory") return t("roomHistory.noHistory");
-    if (v.kind === "number") return formatValue(key, v.value);
-    const word =
-      key === "heating" ? t(`controls.heater.${v.state}`) : t(`roomHistory.state.${v.state}`);
-    if (v.of > 1 && v.on > 0) {
-      if (key === "heating") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
-      if (key === "lights") return t("roomHistory.lightsOn", { count: v.on });
-      if (key === "openings") return t("aggregation.open", { count: v.on });
-    }
-    return word;
-  };
+  const detailLabel = (key: GroupKey) =>
+    open.has(key) ? t("roomHistory.collapse") : t("roomHistory.detail");
 
   return (
     <div
       ref={hostRef}
-      className="w-full select-none touch-pan-y"
+      className="w-full select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+      tabIndex={0}
+      role="group"
+      aria-label={t("roomHistory.cursorHint")}
       onMouseMove={(e) => onMove(e.clientX)}
-      onMouseLeave={() => onCursor(null)}
-      onTouchStart={(e) => onMove(e.touches[0].clientX)}
-      onTouchMove={(e) => onMove(e.touches[0].clientX)}
+      onClick={(e) => onMove(e.clientX)}
+      onTouchStart={(e) => {
+        touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }}
+      onTouchMove={onTouchMove}
+      onKeyDown={onKey}
     >
       {width > 0 && (
-        <svg width={width} height={plotH} viewBox={`0 0 ${width} ${plotH}`} className="block">
-          <defs>
-            <pattern
-              id="room-hatch"
-              width="5"
-              height="5"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <rect width="5" height="5" fill="var(--color-background)" />
-              <rect width="2" height="5" fill="var(--color-border)" />
-            </pattern>
-          </defs>
+        <svg width={width} height={svgH} viewBox={`0 0 ${width} ${svgH}`} className="block">
           {nights.map((n) => {
-            const a = xs(Date.parse(n.start));
-            const b = xs(Date.parse(n.end));
+            const a = Math.max(xs(Date.parse(n.start)), X0);
+            const b = Math.min(xs(Date.parse(n.end)), X1);
             return (
               <rect
                 key={n.start}
                 x={a}
                 y={0}
                 width={Math.max(b - a, 0)}
-                height={y}
-                fill="var(--color-background)"
+                height={plotBottom}
+                fill="var(--color-room-night)"
               />
             );
           })}
-          {ticks.map((tm) => (
-            <g key={tm}>
-              <line
-                x1={xs(tm)}
-                x2={xs(tm)}
-                y1={0}
-                y2={y}
-                stroke="var(--color-border-light)"
-                strokeDasharray="2 3"
-              />
-              <text
-                x={xs(tm)}
-                y={y + 14}
-                textAnchor="middle"
-                className="fill-text-tertiary text-micro"
-              >
-                {tickLabel(tm)}
-              </text>
-            </g>
-          ))}
+          {ticks.map((tm) => {
+            const x = xs(tm);
+            const underChip = x > chipX - 14 && x < chipX + chipW + 14;
+            return (
+              <g key={tm}>
+                <line
+                  x1={x}
+                  x2={x}
+                  y1={0}
+                  y2={plotBottom}
+                  stroke="var(--color-border-light)"
+                  strokeDasharray="2 3"
+                />
+                {!underChip && (
+                  <text
+                    x={x}
+                    y={axisY}
+                    textAnchor={x > X1 - 14 ? "end" : "middle"}
+                    className="fill-text-tertiary text-micro"
+                  >
+                    {tickLabel(tm)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
           {rows.map((row) => {
             const { group, lane, child, y: ry, h } = row;
-            const v = cursor !== null ? valueAtCursor(lane, cursor) : latestValue(lane);
             const label = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
-            const labY = lane.kind === "line" ? ry + 14 : ry + h / 2 + 4;
+            const hi = !child && group.key === highlight;
+            const showDetail = !child && group.detail.length > 0;
+            const labelY = top ? ry - 5 : lane.kind === "band" ? ry + h / 2 + 4 : ry + 12;
+            const labelX = top ? 0 : child ? 10 : 0;
+            const maxChars = top ? 40 : child ? 14 : 16;
+            const shown = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
             return (
               <g key={`${group.key}:${lane.id}`}>
                 <text
-                  x={child ? 12 : 0}
-                  y={labY}
+                  x={labelX}
+                  y={labelY}
                   className={
                     child
-                      ? "fill-text-secondary text-caption"
-                      : "fill-text text-small font-semibold"
+                      ? "fill-text-tertiary text-micro"
+                      : `${hi ? "fill-primary" : "fill-text-secondary"} text-caption`
                   }
                 >
-                  {label.length > 18 && compact ? `${label.slice(0, 16)}…` : label}
+                  {shown}
+                  {showDetail && top && (
+                    <tspan
+                      dx={8}
+                      className="fill-primary cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={open.has(group.key)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleDetail(group.key);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onToggleDetail(group.key);
+                        }
+                      }}
+                    >
+                      {detailLabel(group.key)}
+                    </tspan>
+                  )}
                 </text>
-                {!child && group.detail.length > 0 && (
+                {showDetail && !top && (
                   <text
-                    x={LW - 12}
-                    y={labY}
+                    x={LW - 10}
+                    y={labelY}
                     textAnchor="end"
                     role="button"
                     tabIndex={0}
                     aria-expanded={open.has(group.key)}
-                    className="fill-primary text-caption font-medium cursor-pointer"
-                    onClick={() => onToggleDetail(group.key)}
+                    className="fill-primary text-caption cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleDetail(group.key);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
+                        e.stopPropagation();
                         onToggleDetail(group.key);
                       }
                     }}
                   >
-                    {compact
-                      ? open.has(group.key)
-                        ? "⌃"
-                        : "⌄"
-                      : `${t("roomHistory.detail")} ${open.has(group.key) ? "▾" : "▸"}`}
+                    {detailLabel(group.key)}
                   </text>
                 )}
-                {lane.kind === "line" && (
-                  <text
-                    x={child ? 12 : 0}
-                    y={labY + (child ? 18 : 24)}
-                    className={`fill-text font-semibold ${child ? "text-small" : compact ? "text-lead" : "text-title"}`}
-                  >
-                    {stateWord(group.key, v)}
-                  </text>
-                )}
+                <rect
+                  x={X0}
+                  y={ry}
+                  width={X1 - X0}
+                  height={h}
+                  fill="var(--color-background)"
+                  opacity={0.55}
+                />
                 {lane.kind === "line" && (
                   <CurveLaneSvg
                     lane={lane}
@@ -281,21 +317,14 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     X0={X0}
                     X1={X1}
                     from={from}
+                    end={end}
                     child={child}
                     groupKey={group.key}
+                    cursor={child ? null : cursor}
                   />
                 )}
                 {lane.kind === "step" && (
-                  <StepLaneSvg lane={lane} y={ry} h={h} xs={xs} X0={X0} X1={X1} to={to} />
-                )}
-                {lane.kind === "step" && !compact && (
-                  <text
-                    x={child ? 12 : 0}
-                    y={ry + h / 2 + 18}
-                    className="fill-text-secondary text-caption"
-                  >
-                    {stateWord(group.key, v)}
-                  </text>
+                  <StepLaneSvg lane={lane} y={ry} h={h} xs={xs} X0={X0} X1={X1} end={end} />
                 )}
                 {lane.kind === "band" && (
                   <BandLaneSvg
@@ -305,35 +334,39 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     xs={xs}
                     X0={X0}
                     X1={X1}
-                    from={from}
                     child={child}
                     groupKey={group.key}
+                    setpoint={setpoint}
                   />
-                )}
-                {lane.kind === "band" && cursor !== null && (
-                  <text
-                    x={X1 - 4}
-                    y={ry + h / 2 + 4}
-                    textAnchor="end"
-                    className="fill-text text-micro font-semibold"
-                    style={{ paintOrder: "stroke", stroke: "var(--color-surface)", strokeWidth: 3 }}
-                  >
-                    {stateWord(group.key, v)}
-                  </text>
                 )}
               </g>
             );
           })}
-          {cursor !== null && (
-            <line
-              x1={xs(cursor)}
-              x2={xs(cursor)}
-              y1={0}
-              y2={y}
-              stroke="var(--color-text)"
-              strokeWidth={1}
-            />
-          )}
+          <line
+            x1={cx}
+            x2={cx}
+            y1={0}
+            y2={plotBottom}
+            stroke="var(--color-primary)"
+            strokeWidth={1.5}
+          />
+          <rect
+            x={chipX}
+            y={axisY - 12}
+            width={chipW}
+            height={17}
+            rx={4}
+            fill="var(--color-primary-fill)"
+          />
+          <text
+            x={chipX + chipW / 2}
+            y={axisY + 1}
+            textAnchor="middle"
+            className="text-micro font-semibold"
+            fill="var(--color-on-primary)"
+          >
+            {cursorTime}
+          </text>
         </svg>
       )}
     </div>
@@ -352,6 +385,31 @@ interface LaneSvgProps {
   X1: number;
 }
 
+/** Two or three round values inside [lo, hi], for a curve's gridlines. */
+function niceTicks(lo: number, hi: number): number[] {
+  const raw = (hi - lo) / 3;
+  if (!(raw > 0)) return [];
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v < hi && out.length < 3; v += step) out.push(v);
+  return out;
+}
+
+/** A label on a gridline, haloed so a curve passing by never hides it. */
+function GridLabel({ x, y, text }: { x: number; y: number; text: string }) {
+  return (
+    <text
+      x={x}
+      y={y}
+      className="fill-text-tertiary text-micro"
+      style={{ paintOrder: "stroke", stroke: "var(--color-surface)", strokeWidth: 3 }}
+    >
+      {text}
+    </text>
+  );
+}
+
 function CurveLaneSvg({
   lane,
   y,
@@ -360,23 +418,43 @@ function CurveLaneSvg({
   X0,
   X1,
   from,
+  end,
   child,
   groupKey,
-}: LaneSvgProps & { lane: CurveLane; from: number; child: boolean; groupKey: GroupKey }) {
+  cursor,
+}: LaneSvgProps & {
+  lane: CurveLane;
+  from: number;
+  end: number;
+  child: boolean;
+  groupKey: GroupKey;
+  cursor: number | null;
+}) {
   const { t } = useTranslation();
-  // An hour of margin on the left (hourly means sit mid-hour); nothing past the window end.
-  const pts = lane.points.filter((p) => p[0] >= from - 3_600_000 && xs(p[0]) <= X1 + 0.5);
+  const color = GROUP_COLOR[groupKey];
+  // An hour of margin on the left (hourly means sit mid-hour); nothing past the data end.
+  let pts = lane.points.filter((p) => p[0] >= from - 3_600_000 && p[0] <= end);
   if (!pts.length) {
     return (
       <text
         x={(X0 + X1) / 2}
-        y={y + h / 2}
+        y={y + h / 2 + 4}
         textAnchor="middle"
-        className="fill-text-tertiary text-caption"
+        className="fill-text-tertiary text-micro"
       >
         {t("roomHistory.noData")}
       </text>
     );
+  }
+  // A stepped series (written on change) holds its value from the window start
+  // to the data end.
+  if (lane.stepped) {
+    const before = stepValueAt(lane.points, from);
+    pts = [
+      ...(before !== null ? [[from, before] as Point] : []),
+      ...pts.filter((p) => p[0] >= from),
+      [end, pts[pts.length - 1][1]] as Point,
+    ];
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
   const vals = [...pts, ...(lane.overlay ?? [])].map((p) => f(p[1]));
@@ -390,101 +468,93 @@ function CurveLaneSvg({
   lo -= pad;
   hi += pad;
   const ys = (v: number) => y + h - ((f(v) - lo) / (hi - lo)) * h;
-  const path = (seg: [number, number][]) =>
-    seg.map((p, i) => `${i ? "L" : "M"}${r1(Math.max(xs(p[0]), X0))} ${r1(ys(p[1]))}`).join(" ");
-  const segments = gapSplit(pts);
-  const mx = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
-  const mn = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
-  const clampX = (x: number) => Math.min(Math.max(x, X0 + 20), X1 - 20);
+  const cx = (tm: number) => r1(Math.min(Math.max(xs(tm), X0), X1));
+  const path = (seg: Point[], stepped: boolean) =>
+    seg
+      .map((p, i) =>
+        i === 0
+          ? `M${cx(p[0])} ${r1(ys(p[1]))}`
+          : stepped
+            ? `L${cx(p[0])} ${r1(ys(seg[i - 1][1]))} L${cx(p[0])} ${r1(ys(p[1]))}`
+            : `L${cx(p[0])} ${r1(ys(p[1]))}`,
+      )
+      .join(" ");
+  const segments = lane.stepped ? [pts] : gapSplit(pts);
+  const grid = lane.log
+    ? [1, 10, 100, 1000, 10000].filter((g) => f(g) > lo && f(g) < hi)
+    : child || h < 50
+      ? []
+      : niceTicks(lo, hi);
+  const cursorValue = cursor !== null ? valueAtCursor(lane, cursor) : null;
 
   return (
     <g>
       {lane.comfort && (
-        <>
-          <rect
-            x={X0}
-            y={ys(lane.comfort[1])}
-            width={X1 - X0}
-            height={ys(lane.comfort[0]) - ys(lane.comfort[1])}
-            fill="var(--color-success)"
-            opacity={0.09}
-          />
-          {!child && (
-            <text
-              x={X1 - 4}
-              y={ys(lane.comfort[1]) + 12}
-              textAnchor="end"
-              className="fill-text-tertiary text-micro"
-            >
-              {t("roomHistory.comfortBand")}
-            </text>
-          )}
-        </>
+        <rect
+          x={X0}
+          y={ys(lane.comfort[1])}
+          width={X1 - X0}
+          height={ys(lane.comfort[0]) - ys(lane.comfort[1])}
+          fill="var(--color-success)"
+          opacity={0.09}
+        />
       )}
-      {lane.log &&
-        [1, 10, 100, 1000, 10000].map((g) =>
-          f(g) > lo && f(g) < hi ? (
-            <g key={g}>
-              <line x1={X0} x2={X1} y1={ys(g)} y2={ys(g)} stroke="var(--color-border-light)" />
-              <text x={X0 + 3} y={ys(g) - 2} className="fill-text-tertiary text-micro">
-                {formatNumber(g)}
-              </text>
-            </g>
-          ) : null,
-        )}
+      {grid.map((g) => (
+        <line
+          key={g}
+          x1={X0}
+          x2={X1}
+          y1={ys(g)}
+          y2={ys(g)}
+          stroke="var(--color-border)"
+          strokeDasharray="2 3"
+        />
+      ))}
       {segments.map((seg, i) => {
-        const d = path(seg);
-        const first = Math.max(xs(seg[0][0]), X0);
-        const last = xs(seg[seg.length - 1][0]);
+        const d = path(seg, !!lane.stepped);
+        const first = cx(seg[0][0]);
+        const last = cx(seg[seg.length - 1][0]);
         return (
           <g key={i}>
-            <path
-              d={`${d} L${last} ${y + h} L${first} ${y + h} Z`}
-              fill="var(--color-primary)"
-              opacity={0.08}
-            />
+            <path d={`${d} L${last} ${y + h} L${first} ${y + h} Z`} fill={color} opacity={0.1} />
             <path
               d={d}
               fill="none"
-              stroke="var(--color-primary)"
-              strokeWidth={child ? 1.5 : 2}
+              stroke={color}
+              strokeWidth={child ? 1.2 : 1.6}
               strokeLinejoin="round"
-              opacity={child ? 0.7 : 1}
+              opacity={child ? 0.75 : 1}
             />
           </g>
         );
       })}
       {lane.overlay && lane.overlay.length > 0 && (
         <path
-          d={path([
-            ...lane.overlay,
-            [Math.max(...pts.map((p) => p[0])), lane.overlay[lane.overlay.length - 1][1]],
-          ])}
+          d={path([...lane.overlay, [end, lane.overlay[lane.overlay.length - 1][1]]], true)}
           fill="none"
-          stroke="var(--color-text-secondary)"
-          strokeWidth={1.5}
+          stroke={color}
+          strokeWidth={1.2}
           strokeDasharray="4 3"
+          opacity={0.65}
         />
       )}
-      {!lane.log && !child && groupKey !== "power" && (
-        <>
-          <text
-            x={clampX(xs(mx[0]))}
-            y={ys(mx[1]) - 6}
-            textAnchor="middle"
-            className="fill-text-tertiary text-micro"
-          >
-            {t("roomHistory.max", { value: formatValue(groupKey, mx[1]) })}
-          </text>
-          <text
-            x={clampX(xs(mn[0]))}
-            y={ys(mn[1]) + 14}
-            textAnchor="middle"
-            className="fill-text-tertiary text-micro"
-          >
-            {t("roomHistory.min", { value: formatValue(groupKey, mn[1]) })}
-          </text>
-        </>
+      {grid.map((g) => (
+        <GridLabel
+          key={g}
+          x={X0 + 4}
+          y={ys(g) - 3}
+          text={lane.log ? formatNumber(g) : formatGroupValue(groupKey, g, true)}
+        />
+      ))}
+      {cursorValue && cursorValue.kind === "number" && (
+        <circle
+          cx={cx(cursor!)}
+          cy={ys(cursorValue.value)}
+          r={3.5}
+          fill={color}
+          stroke="var(--color-surface)"
+          strokeWidth={1.5}
+        />
       )}
     </g>
   );
@@ -497,30 +567,39 @@ function StepLaneSvg({
   xs,
   X0,
   X1,
-  to,
-}: LaneSvgProps & { lane: CurveLane; to: number }) {
-  const pts = lane.points;
+  end,
+}: LaneSvgProps & { lane: CurveLane; end: number }) {
+  const pts = lane.points.filter((p) => p[0] <= end);
   if (!pts.length) return null;
-  const all = [...pts, [Math.min(to, Date.now()), pts[pts.length - 1][1]] as [number, number]];
+  const all = [...pts, [end, pts[pts.length - 1][1]] as Point];
+  const sy = (v: number) => y + h - (v / 100) * (h - 4);
   let d = "";
   for (let i = 0; i < all.length - 1; i++) {
     const a = Math.max(xs(all[i][0]), X0);
     const b = Math.min(xs(all[i + 1][0]), X1);
-    const yy = y + h - (all[i][1] / 100) * h;
-    d += `${i ? "L" : "M"}${a} ${yy} L${b} ${yy} `;
+    d += `${i ? "L" : "M"}${r1(a)} ${r1(sy(all[i][1]))} L${r1(b)} ${r1(sy(all[i][1]))} `;
   }
-  const xEnd = Math.min(xs(all[all.length - 1][0]), X1);
+  const xEnd = Math.min(xs(end), X1);
   const xStart = Math.max(xs(all[0][0]), X0);
   return (
     <g>
       <path
-        d={`${d} L${xEnd} ${y + h} L${xStart} ${y + h} Z`}
-        fill="var(--color-text-tertiary)"
-        opacity={0.22}
+        d={`${d} L${r1(xEnd)} ${y + h} L${r1(xStart)} ${y + h} Z`}
+        fill="var(--color-room-shutter)"
+        opacity={0.18}
       />
-      <path d={d} fill="none" stroke="var(--color-text-tertiary)" strokeWidth={1.5} />
+      <path d={d} fill="none" stroke="var(--color-room-shutter)" strokeWidth={1.5} />
     </g>
   );
+}
+
+/** Rough width of an 11 px label, with its 6 px inset on each side. */
+const fits = (text: string, w: number) => text.length * 6.2 + 12 <= w;
+/** The mode, with the setpoint when there is room and the mode does not carry its own. */
+function label(word: string, sp: number | null, w: number): string {
+  if (sp === null || word.includes("°")) return word;
+  const full = `${word} ${formatGroupValue("temp", sp, true)}`;
+  return fits(full, w) ? full : word;
 }
 
 function BandLaneSvg({
@@ -530,37 +609,61 @@ function BandLaneSvg({
   xs,
   X0,
   X1,
-  from,
   child,
   groupKey,
-}: LaneSvgProps & { lane: BandLane; from: number; child: boolean; groupKey: GroupKey }) {
-  // Amber is for « on / running » only; motion and openings use the primary ink.
-  const color =
-    groupKey === "heating" || groupKey === "lights"
-      ? "var(--color-active)"
-      : "var(--color-primary)";
-  const hatchTo = lane.firstKnown === null ? X1 : Math.min(xs(lane.firstKnown), X1);
+  setpoint,
+}: LaneSvgProps & {
+  lane: BandLane;
+  child: boolean;
+  groupKey: GroupKey;
+  setpoint?: Point[];
+}) {
+  const { t } = useTranslation();
+  const heating = groupKey === "heating";
   return (
     <g>
-      <rect x={X0} y={y} width={X1 - X0} height={h} rx={3} fill="var(--color-background)" />
-      {lane.firstKnown === null || lane.firstKnown > from ? (
-        <rect x={X0} y={y} width={Math.max(hatchTo - X0, 0)} height={h} fill="url(#room-hatch)" />
-      ) : null}
       {lane.segments.map((g) => {
         if (g.level === "empty") return null;
         const xa = Math.max(xs(g.from), X0);
-        const xb = Math.max(Math.min(xs(g.to), X1), xa + 2);
-        const base = g.level === "light" ? 0.4 : 1;
+        const xb = Math.max(Math.min(xs(g.to), X1), xa + 1.5);
+        const w = xb - xa;
+        if (heating) {
+          const eco = g.level === "light";
+          const sp = setpoint ? stepValueAt(setpoint, g.from) : null;
+          const word = t(`controls.heater.${g.state}`);
+          return (
+            <g key={g.from}>
+              <rect
+                x={xa + 0.5}
+                y={y}
+                width={Math.max(w - 1, 1)}
+                height={h}
+                rx={3}
+                fill={eco ? "var(--color-room-eco-bg)" : "var(--color-room-comfort-bg)"}
+              />
+              {!child && h >= 16 && fits(label(word, sp, w), w) && (
+                <text
+                  x={xa + 6}
+                  y={y + h / 2 + 4}
+                  className="text-micro"
+                  fill={eco ? "var(--color-room-eco-ink)" : "var(--color-room-comfort-ink)"}
+                >
+                  {label(word, sp, w)}
+                </text>
+              )}
+            </g>
+          );
+        }
         return (
           <rect
             key={g.from}
             x={xa}
-            y={y + 2}
-            width={xb - xa}
-            height={h - 4}
+            y={y}
+            width={w}
+            height={h}
             rx={2}
-            fill={color}
-            opacity={base * (child ? 0.6 : 1)}
+            fill={GROUP_COLOR[groupKey]}
+            opacity={child ? 0.6 : 0.85}
           />
         );
       })}

@@ -1,0 +1,170 @@
+# Spec 232 — Room history page
+
+**Status**: Implemented 2026-12-07. Amends spec 231 before its release: the sheet becomes a page.
+
+## Context
+
+Spec 231 opens the room history in a centred modal (bottom sheet on a phone). Tested on a shadow of
+production on 2026-12-07, the maintainer found the modal « weird »: it reads as one more card pasted
+on the page, the group chips repeat the lane names, hatched bands for groups never recorded take
+more room than the data, the luminosity curve breaks into fragments, and the number under a lane
+name (last recorded value) differs from the pill (live value). A polished modal (mockup v3) did not
+convince either.
+
+Three directions were then drawn (UX artifact « Historique de pièce, trois pistes », 2026-12-07):
+a right-hand panel, a page with a fixed readout, a story of the day. The maintainer picked
+**direction B, the page**, with the cursor opening on « now », the entry points of the artifact, and
+asked that its visual charter be followed closely.
+
+## Goals
+
+1. The room history is a **page of its own** (`/home/:zoneId/history`), reached from the room page
+   and left with the back gesture, like any other page.
+2. A **fixed readout** at the top (one tile per group, value at the cursor) replaces values floating
+   in the plot: nothing covers the curves.
+3. The page reads well with two groups as with ten, on a 390 px phone as on a desktop.
+
+## Non-Goals
+
+- The « story of the day » sentences (direction C). They can come later as a line above the tiles.
+- Any change to the API, the aggregation rules, the categories historized by default (spec 231
+  stands for all of these).
+- The history writer dropping a value that follows a write by less than 30 s (found during the
+  test: a shutter's final position went missing). A separate issue.
+- Live update of the page while it is open (as in 231: reopening or changing period refreshes).
+
+## Behaviour
+
+### Entry points
+
+1. **A pill.** On the room page, a pill whose group has a series opens the page with that group
+   first and its tile highlighted (`?group=<key>`). Such pills carry a thin outline
+   (`border border-border`) so they read as touchable; a pill without history keeps no outline and
+   keeps its current behaviour (#1140 offline names line).
+2. **A « History » button** in the room header, shown when at least one group of the room has a
+   series. From 1024 px: icon (clock) and label next to the zone title. Below 1024 px, where the
+   title lives in the top bar: an icon-only button (36 px, `aria-label`) at the right end of the pill
+   strip row. It opens the page with no group highlighted (the first group comes first).
+3. **The address.** `/home/:zoneId/history?group=temp` can be bookmarked or shared. An unknown or
+   missing `group` highlights nothing; an unknown zone shows the existing « zone not found » state.
+
+Leaving: the browser back gesture, the « ‹ Bureau » link above the title, or the breadcrumb, which
+reads « Home › … › Bureau › History » on desktop.
+
+### Layout (artifact direction B, validated 2026-12-07)
+
+Desktop (≥ 640 px), inside the usual app shell (sidebar, top bar):
+
+- **Header row**: on the left a back link « ‹ {zone} » (`text-small`, primary ink) above the title
+  « History » (`h1`, 28 px); on the right the window text (« hier 21:08 → aujourd'hui 21:08 »),
+  back and forward arrows, the `24 h | 7 j` segmented control.
+- **Cursor row**: a chip with the cursor time (« aujourd'hui 07:30 », filled primary, white text)
+  and a hint « Glisser sur le tracé pour déplacer le curseur » in `text-caption` tertiary.
+- **Tiles**: one tile per group with data, on one row (as many columns as groups, at least 4 on
+  desktop). A tile is a card (surface, 10 px radius, no border) with: a coloured 8 px square and the
+  group name (`text-caption`, secondary); the value at the cursor (`text-lead` 16 px, semibold);
+  a sub-line (`text-caption`, tertiary): the setpoint for temperature (« consigne 20 °C »),
+  « {n} équipements, moyenne » for a mean of several, empty otherwise. The highlighted group's tile
+  has the primary-light background and a 1 px primary inset ring.
+- **Plot card**: one card (surface) holding the lanes: labels in a left column (110 px, group name
+  `text-caption`, the highlighted group's label in primary ink, « Détail » / « Replier » link in
+  primary ink for groups with several equipments), the plot to the right on the full remaining width.
+  No value is printed in the label column or over the lanes.
+- **Footnote** under the card: « Pas encore d'historique : Présence, Lumières » for groups the room
+  has equipments for but no point in the window (see Empty groups), and the offline line of 231.
+
+Phone (< 640 px):
+
+- **Header bar**: back button (chevron), title « Historique » with the zone name under it in
+  `text-caption`, then arrows and the segmented control on the right.
+- **Cursor row**: the chip and the window text.
+- **Tiles**: 2 columns when the room has 3 groups or fewer, 3 columns otherwise; with more than 3
+  groups the tiles drop the sub-line.
+- **Plot card**: lane labels move above each lane (label on the left, « Détail » next to it), the
+  plot takes the full card width; hour ticks every 6 h.
+- The bottom tab bar stays visible (the page is part of « Maison »).
+
+### Lanes (changes from 231)
+
+- Order, groups, aggregation rules and « Détail » are those of spec 231. The highlighted group still
+  moves to the top of its kind.
+- **Series colours** (artifact charter, new tokens in light and dark): temperature orange, humidity
+  blue, luminosity light blue, presence green, lights amber (on), heating comfort as a warm tint with
+  its label in the band, eco as a neutral tint with its label, shutters slate. Curves keep a 10 %
+  area fill under the line. The setpoint is dashed in the temperature colour.
+- **Heating band** carries the mode's name inside each segment wide enough (« Confort », « Éco »),
+  plus the setpoint when the segment is wider than 110 px.
+- **Luminosity** holds its last value until the next point (stepped) and up to the data end, so it
+  no longer breaks into fragments: it is written on change only (5 % deadband). It starts at its first
+  point inside the window (the sensors re-send at least about hourly, so the gap at the start stays
+  short; the API is unchanged). Its log gridlines (100, 1 000…) are labelled inside the lane at the
+  left edge, on a surface-coloured halo so the curve never covers them.
+- **Night** shading stays, as a faint overlay over every lane.
+- Min/max labels of 231 are dropped (the tiles and the cursor give the values).
+
+### Empty groups
+
+A group whose series all have no point in the window is **not drawn**: it is listed once in the
+footnote « Pas encore d'historique : … ». The hatched band of 231 is removed. A band that started
+recording inside the window is drawn from its first known state, with the part before left empty
+(no hatching).
+
+### Cursor
+
+- The page opens with the cursor on **now** (the window end, which is now on the current window).
+- Hover (desktop) or touch and drag (phone) moves it; it **stays where it was left** (no reset on
+  leaving the plot). A click or tap places it.
+- The cursor is a vertical primary-ink line across every lane, with a dot on each curve, and a chip
+  on the time axis carrying its time; the axis tick under the chip is hidden.
+- Changing period or window puts it back on the window end.
+
+### Tile values
+
+- At the cursor, each tile shows the group's aggregate value (231 `valueAtCursor`): curves
+  interpolated, shutters stepped (« fermé » / « ouvert » when the rounded mean is 0 / 100 %, as on the pill, else « 48 % »),
+  bands as their state word (« présent, 2/2 », « 1/2 allumée », « Confort »), « pas d'historique »
+  before a band's first state.
+- **While the cursor is on now** on the current window, the tiles whose group has a live zone value
+  show that live value, the same as the pill: temperature, humidity, luminosity, power, presence,
+  lights, shutters (mean position). The other groups show their value at the cursor.
+
+### Periods and navigation
+
+Unchanged from 231 (24 h raw, 7 d hourly curves and raw states, back arrow bounded by the raw
+retention, forward disabled on the current window).
+
+## Edge cases
+
+- **Direct link to a zone with no series**: the page shows the header and « Aucun historique pour
+  cette pièce » (the 231 empty text); the History button is not shown on such a room.
+- **Direct link while InfluxDB is disconnected**: the API answers an empty result; same empty state.
+- **`group` naming a group with no data**: nothing is highlighted.
+- **Very long zone name** on the phone header: truncated with an ellipsis.
+- **Seven groups or more on a phone**: tiles wrap on several rows of 3; the plot card follows.
+- **Load error**: the 231 error text in place of the tiles and plot, the header still usable.
+
+## Acceptance criteria
+
+- [x] AC1 — Tapping the temperature pill of a room opens `/home/:zoneId/history?group=temp`, with
+      the temperature lane first and its tile highlighted; the back gesture returns to the room.
+- [x] AC2 — The « History » button opens the page; it is absent from a room with no series.
+- [x] AC3 — Pills with history carry an outline; pills without do not and keep their behaviour.
+- [x] AC4 — On opening, the cursor is on now and the tiles of temperature, humidity, luminosity,
+      power, presence, lights and shutters equal the pills.
+- [x] AC5 — Moving the cursor updates every tile; leaving the plot keeps the cursor where it is.
+- [x] AC6 — A group with no point in the window is absent from tiles and lanes and named in the
+      footnote; no hatched band anywhere.
+- [x] AC7 — The luminosity curve is continuous over a day where the sensor only writes on change.
+- [x] AC8 — The heating band shows « Confort » / « Éco » inside its segments.
+- [x] AC9 — The page renders in light and dark themes with the new series colours, and at 390 px
+      with no horizontal scroll.
+- [x] AC10 — The modal of 231 and its group chips are gone.
+
+## Docs delta
+
+| Page                             | Change                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs/user/zones.md` + `.fr.md`  | « Room history » section rewritten: a page reached from a pill or the History button, tiles at the cursor, cursor on now, empty groups in the footnote. Screenshot retaken (EN, FR). |
+| `docs/specs-index.md` + `.fr.md` | Row 232; row 231 says its sheet was replaced by 232 before release.                                                                                                                  |
+
+No API, data model or architecture change: `docs/technical/*` untouched.

@@ -147,6 +147,17 @@
   --color-series-6: var(--series-6);
   --color-series-7: var(--series-7);
   --color-series-8: var(--series-8);
+  /* Room history page (spec 232): one colour per group, painted in SVG. */
+  --color-room-temp: var(--room-temp);
+  --color-room-hum: var(--room-hum);
+  --color-room-lux: var(--room-lux);
+  --color-room-presence: var(--room-presence);
+  --color-room-shutter: var(--room-shutter);
+  --color-room-comfort-bg: var(--room-comfort-bg);
+  --color-room-comfort-ink: var(--room-comfort-ink);
+  --color-room-eco-bg: var(--room-eco-bg);
+  --color-room-eco-ink: var(--room-eco-ink);
+  --color-room-night: var(--room-night);
 }
 
 /* A card (spec 196, decision pr7-bordures): a surface without a border. In

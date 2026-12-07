@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useNavigate } from "react-router-dom";
-import { Loader2, Home, ChevronRight, Plus, X, Layers, DoorOpen } from "lucide-react";
+import { Loader2, Home, ChevronRight, Plus, X, Layers, DoorOpen, History } from "lucide-react";
 import { useZones } from "../store/useZones";
 import { useEquipments } from "../store/useEquipments";
 import { useAuth } from "../store/useAuth";
@@ -13,6 +13,7 @@ import { Panel } from "../components/home/Panel";
 import { executeZoneOrder, getHistoryStatus } from "../api";
 import { ZoneEquipmentsView } from "../components/home/ZoneEquipmentsView";
 import { ZoneAggregationPills } from "../components/home/ZoneAggregationPills";
+import { useZoneHistoryGroups } from "../components/history/useZoneHistoryGroups";
 import { ZoneHeroLead } from "../components/home/ZoneHeroLead";
 import { ZoneCommands, type ZoneOrder } from "../components/home/ZoneCommands";
 import { zoneHeaterModes, type PilotWireMode } from "../lib/heater-contract";
@@ -53,6 +54,8 @@ export function HomePage() {
 
   // Check if history (InfluxDB) is enabled — used for sparklines
   const [historyEnabled, setHistoryEnabled] = useState(false);
+  // Spec 232 — the History button shows when the room has a series of its own.
+  const historyGroups = useZoneHistoryGroups(zoneId, historyEnabled);
 
   useEffect(() => {
     fetchZones();
@@ -190,19 +193,46 @@ export function HomePage() {
           bar already names the zone, and the zone tree opens from its burger (spec
           196, decision pr1-tablette). */}
       <div className="hidden sm:block max-w-[1200px] mb-3">
-        <h1 className="hidden lg:block">{currentZone.name}</h1>
+        <div className="hidden lg:flex items-center gap-3">
+          <h1 className="flex-1 min-w-0">{currentZone.name}</h1>
+          {historyGroups.size > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate(`/home/${zoneId}/history`)}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm border border-border bg-surface text-small text-text hover:bg-border-light cursor-pointer"
+            >
+              <History size={16} strokeWidth={1.5} />
+              {t("roomHistory.pageTitle")}
+            </button>
+          )}
+        </div>
         <ZoneHeroLead zone={currentZone} aggData={aggData} />
       </div>
 
       {/* Strip pills + zone commands — visible on both mobile and desktop */}
       <div className="max-w-[1200px] mb-5">
         {zoneId && aggregationData[zoneId] && (
-          <ZoneAggregationPills
-            data={aggregationData[zoneId]}
-            zoneId={zoneId}
-            zoneName={currentZone.name}
-            historyEnabled={historyEnabled}
-          />
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0">
+              <ZoneAggregationPills
+                data={aggregationData[zoneId]}
+                zoneId={zoneId}
+                historyEnabled={historyEnabled}
+              />
+            </div>
+            {/* Below lg the title lives in the top bar: the History button is an icon here. */}
+            {historyGroups.size > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate(`/home/${zoneId}/history`)}
+                aria-label={t("roomHistory.pageTitle")}
+                title={t("roomHistory.pageTitle")}
+                className="lg:hidden w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:bg-border-light cursor-pointer"
+              >
+                <History size={18} strokeWidth={1.5} />
+              </button>
+            )}
+          </div>
         )}
         {((aggData && (aggData.lightsTotal > 0 || aggData.shuttersTotal > 0)) ||
           heaterModes.modes.length > 0) && (
