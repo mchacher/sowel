@@ -7,7 +7,6 @@ import { lazyPage } from "./lib/lazy-page";
 import { LoginPage } from "./pages/LoginPage";
 import { SetupPage } from "./pages/SetupPage";
 import { HomePage } from "./pages/HomePage";
-import { RoomHistoryPage } from "./pages/RoomHistoryPage";
 import { DashboardPage } from "./pages/DashboardPage";
 
 // Pages off the first screen load on first visit (#1187): the landing pages
@@ -22,6 +21,8 @@ const EquipmentDetailPage = lazyPage(
   "EquipmentDetailPage",
 );
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage"), "SettingsPage");
+// Spec 232 — opened from a pill: kept out of the entry chunk.
+const RoomHistoryPage = lazyPage(() => import("./pages/RoomHistoryPage"), "RoomHistoryPage");
 const IntegrationsPage = lazyPage(() => import("./pages/IntegrationsPage"), "IntegrationsPage");
 const PluginsPage = lazyPage(() => import("./pages/PluginsPage"), "PluginsPage");
 const ModesPage = lazyPage(() => import("./pages/ModesPage"), "ModesPage");
