@@ -367,6 +367,7 @@ Specs are grouped by theme and annotated with status:
 | 218 | Heaters in zone orders                                                  | 🟡     | Zone order `allHeatersMode` puts every heater of a zone in a mode (relays only comfort/eco), flame menu on the Home view and the zone Heating widget, button action; follows 217. Shipped in v1.91.0.                                                                 |
 | 219 | Mode groups: modes that exclude each other                              | 🟡     | A mode may carry a `group`; activating it deactivates the other modes of its group (page, calendar, buttons, API); grouped radio cards on the Modes page; amends 010. Shipped in v1.91.0.                                                                             |
 | 220 | Administration and My account split                                     | 🟡     | Settings split (#1345): home name, tariff, solar, users and version become grouped Administration pages; Settings becomes « My account » (Profile, Notifications, Security); old `?tab=` links redirect; amends 163 and 206. Shipped in v1.92.0.                      |
+| 231 | Room history sheet                                                      | 🟡     | A zone pill opens a 24 h / 7 d history sheet of the room on one time axis (one aggregated lane per group, per-equipment detail on demand, shared cursor); `GET /history/zone/:zoneId`; those five categories historized by default. Unreleased.                       |
 
 ## Solite annexes (draft)
 

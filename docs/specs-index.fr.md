@@ -346,6 +346,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 218 | Radiateurs dans les ordres de zone                                    | 🟡     | Ordre de zone `allHeatersMode` : tous les radiateurs d'une zone dans un mode (relais : confort/éco seulement), menu flamme dans la vue Maison et le widget Chauffage, action de bouton ; suite de 217. Livrée en v1.91.0.                                                     |
 | 219 | Groupes de modes : des modes qui s'excluent                           | 🟡     | Un mode peut porter un `group` ; l'activer désactive les autres modes du groupe (page, calendrier, boutons, API) ; cartes à boutons radio sur la page Modes ; complète 010. Livrée en v1.91.0.                                                                                |
 | 220 | Administration et Mon compte séparés                                  | 🟡     | Réglages scindés (#1345) : logement, tarif, solaire, utilisateurs et version deviennent des pages d'Administration groupées ; Réglages devient « Mon compte » (Profil, Notifications, Sécurité) ; anciens liens `?tab=` redirigés ; amende 163 et 206. Livrée en v1.92.0.     |
+| 231 | Historique de la pièce                                                | 🟡     | Une pastille de zone ouvre l'historique 24 h / 7 j de la pièce sur un axe commun (une ligne agrégée par groupe, détail par équipement à la demande, curseur unique) ; `GET /history/zone/:zoneId` ; ces cinq catégories historisées par défaut. Non publiée.                  |
 
 ## Annexes Solite (brouillon)
 
