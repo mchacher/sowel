@@ -312,8 +312,16 @@ function TopbarBreadcrumb({ homeName }: { homeName: string | null }) {
   // Spec 196 — an equipment page outside Administration sits in its room:
   // « Home › Room › Equipment ».
   const usageEquipment = useUsageEquipment();
+  // Spec 232 — the room history page: « Home › … › Room › History ».
+  const onRoomHistory = /^\/home\/[^/]+\/history$/.test(location.pathname);
+  const zonePath = zoneMatch ? buildZonePath(zoneMatch[1], tree) : [];
   const path = zoneMatch
-    ? buildZonePath(zoneMatch[1], tree)
+    ? [
+        ...zonePath,
+        ...(onRoomHistory && zonePath.length > 0
+          ? [{ id: "history", name: t("roomHistory.pageTitle") }]
+          : []),
+      ]
     : usageEquipment
       ? [
           ...buildZonePath(usageEquipment.zoneId, tree),

@@ -6,7 +6,7 @@
  * OR, sum, warmest heater mode…), and keeps one lane per equipment for its
  * « Detail ». No i18n here: lanes carry keys, the component words them.
  */
-import type { ZoneHistoryResult, ZoneHistorySeries } from "../../types";
+import type { ZoneAggregatedData, ZoneHistoryResult, ZoneHistorySeries } from "../../types";
 import { PILOT_WIRE_MODES } from "../../lib/heater-contract";
 
 export type GroupKey =
@@ -62,6 +62,8 @@ export interface CurveLane {
   unit: string | null;
   decimals: number;
   log?: boolean;
+  /** Spec 232 — holds its last value until the next point (a series written on change only). */
+  stepped?: boolean;
   comfort?: [number, number];
 }
 
@@ -187,6 +189,17 @@ function segmentAt(lane: BandLane, t: number): BandSegment | null {
   return lane.segments.find((g) => t >= g.from && t < g.to) ?? null;
 }
 
+/**
+ * The segment a reading at `t` falls in. The last segment ends at the data end
+ * (min(to, now)), exclusive: a cursor parked there reads it too (spec 232).
+ */
+function segmentRead(lane: BandLane, t: number): BandSegment | null {
+  const seg = segmentAt(lane, t);
+  if (seg) return seg;
+  const last = lane.segments[lane.segments.length - 1];
+  return last && t >= last.to ? last : null;
+}
+
 const LEVEL_RANK: Record<BandLevel, number> = { full: 2, light: 1, empty: 0 };
 const MODE_RANK = (state: string) => {
   const i = PILOT_WIRE_MODES.indexOf(state as (typeof PILOT_WIRE_MODES)[number]);
@@ -295,7 +308,8 @@ export function aggregateSteps(series: Point[][]): Point[] {
   return out;
 }
 
-function stepValueAt(pts: Point[], t: number): number | null {
+/** The value a stepped series holds at `t`, null before its first point. */
+export function stepValueAt(pts: Point[], t: number): number | null {
   let v: number | null = null;
   for (const [x, y] of pts) {
     if (x > t) break;
@@ -343,7 +357,7 @@ export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | 
         points: toPoints(s),
         unit,
         decimals,
-        ...(key === "lux" && { log: true }),
+        ...(key === "lux" && { log: true, stepped: true }),
         ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       }));
       const aggregate: CurveLane = {
@@ -360,7 +374,7 @@ export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | 
         ...(setpoints.length && {
           overlay: aggregateSteps(setpoints.map(toPoints)),
         }),
-        ...(key === "lux" && { log: true }),
+        ...(key === "lux" && { log: true, stepped: true }),
         ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       };
       groups.push({ key, aggregate, detail: detail.length > 1 ? detail : [] });
@@ -427,12 +441,12 @@ export type CursorValue =
 export function valueAtCursor(lane: Lane, t: number): CursorValue {
   if (lane.kind === "band") {
     if (lane.firstKnown === null || t < lane.firstKnown) return { kind: "noHistory" };
-    const seg = segmentAt(lane, t);
+    const seg = segmentRead(lane, t);
     if (!seg) return null;
     if (lane.members) {
       const known = lane.members.filter((m) => m.firstKnown !== null && t >= m.firstKnown);
       const on = known.filter((m) => {
-        const g = segmentAt(m, t);
+        const g = segmentRead(m, t);
         return g !== null && g.level === "full";
       }).length;
       return { kind: "state", state: seg.state, on, of: known.length };
@@ -441,7 +455,7 @@ export function valueAtCursor(lane: Lane, t: number): CursorValue {
   }
   const pts = lane.points;
   if (!pts.length || t < pts[0][0]) return null;
-  if (lane.kind === "step") {
+  if (lane.kind === "step" || lane.stepped) {
     const v = stepValueAt(pts, t);
     return v === null ? null : { kind: "number", value: v };
   }
@@ -453,16 +467,6 @@ export function valueAtCursor(lane: Lane, t: number): CursorValue {
     }
   }
   return { kind: "number", value: pts[pts.length - 1][1] };
-}
-
-/** The latest value of a lane, shown when there is no cursor. */
-export function latestValue(lane: Lane): CursorValue {
-  if (lane.kind === "band") {
-    const last = lane.segments[lane.segments.length - 1];
-    return last ? valueAtCursor(lane, last.to - 1) : { kind: "noHistory" };
-  }
-  const last = lane.points[lane.points.length - 1];
-  return last ? { kind: "number", value: last[1] } : null;
 }
 
 /**
@@ -482,4 +486,83 @@ export function gapSplit(points: Point[]): Point[][] {
     out[out.length - 1].push(points[i]);
   }
   return out;
+}
+
+// ============================================================
+// Spec 232 — the page
+// ============================================================
+
+/** The colour each group paints its marks with (curves, bands, a tile's square). */
+export const GROUP_COLOR: Record<GroupKey, string> = {
+  temp: "var(--color-room-temp)",
+  hum: "var(--color-room-hum)",
+  lux: "var(--color-room-lux)",
+  co2: "var(--color-primary)",
+  power: "var(--color-primary)",
+  presence: "var(--color-room-presence)",
+  heating: "var(--color-room-comfort-ink)",
+  lights: "var(--color-active)",
+  openings: "var(--color-primary)",
+  shutters: "var(--color-room-shutter)",
+};
+
+/** Whether a group has anything to draw in the window. */
+function hasData(g: LaneGroup): boolean {
+  const a = g.aggregate;
+  return a.kind === "band" ? a.firstKnown !== null : a.points.length > 0;
+}
+
+/**
+ * Groups with data are drawn, in their order; the others (series recorded
+ * nowhere in the window, typically just after an update) are only named.
+ */
+export function splitEmptyGroups(groups: LaneGroup[]): { shown: LaneGroup[]; empty: GroupKey[] } {
+  return {
+    shown: groups.filter(hasData),
+    empty: groups.filter((g) => !hasData(g)).map((g) => g.key),
+  };
+}
+
+/**
+ * A group's live value from the zone aggregate, the one its pill shows. Null
+ * when the zone has none for it: the tile then reads the history at the cursor.
+ */
+export function liveValueOf(key: GroupKey, agg: ZoneAggregatedData | undefined): CursorValue {
+  if (!agg) return null;
+  const num = (v: number | null): CursorValue => (v === null ? null : { kind: "number", value: v });
+  switch (key) {
+    case "temp":
+      return num(agg.temperature);
+    case "hum":
+      return num(agg.humidity);
+    case "lux":
+      return num(agg.luminosity);
+    case "power":
+      return num(agg.powerTotal);
+    case "shutters":
+      return agg.shuttersTotal > 0 ? num(agg.averageShutterPosition) : null;
+    case "presence":
+      return agg.motionSensors > 0
+        ? { kind: "state", state: agg.motion ? "motion" : "calm", on: agg.motion ? 1 : 0, of: 1 }
+        : null;
+    case "lights":
+      return agg.lightsTotal > 0
+        ? {
+            kind: "state",
+            state: agg.lightsOn > 0 ? "on" : "off",
+            on: agg.lightsOn,
+            of: agg.lightsTotal,
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** A shutter position as a word at its ends, compared once rounded as the pill does. */
+export function shutterEnd(position: number): "closed" | "open" | null {
+  const shown = Math.round(position);
+  if (shown === 0) return "closed";
+  if (shown === 100) return "open";
+  return null;
 }

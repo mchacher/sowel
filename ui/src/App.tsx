@@ -21,6 +21,8 @@ const EquipmentDetailPage = lazyPage(
   "EquipmentDetailPage",
 );
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage"), "SettingsPage");
+// Spec 232 — opened from a pill: kept out of the entry chunk.
+const RoomHistoryPage = lazyPage(() => import("./pages/RoomHistoryPage"), "RoomHistoryPage");
 const IntegrationsPage = lazyPage(() => import("./pages/IntegrationsPage"), "IntegrationsPage");
 const PluginsPage = lazyPage(() => import("./pages/PluginsPage"), "PluginsPage");
 const ModesPage = lazyPage(() => import("./pages/ModesPage"), "ModesPage");
@@ -78,6 +80,7 @@ export default function App() {
             {/* Maison — zone-based view */}
             <Route path="/home" element={<HomePage />} />
             <Route path="/home/:zoneId" element={<HomePage />} />
+            <Route path="/home/:zoneId/history" element={<RoomHistoryPage />} />
 
             {/* Settings pages */}
             {/* Admin-only config pages are wrapped in AdminRoute (standard users

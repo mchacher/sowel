@@ -5,11 +5,15 @@ import {
   bandIntervals,
   buildRoomLanes,
   gapSplit,
+  liveValueOf,
+  shutterEnd,
+  splitEmptyGroups,
   valueAtCursor,
   type BandLane,
   type Point,
 } from "./room-lanes";
 import type {
+  ZoneAggregatedData,
   DataCategory,
   DataType,
   EquipmentType,
@@ -490,5 +494,146 @@ describe("gapSplit", () => {
       [210, 1],
     ];
     expect(gapSplit(pts).map((s) => s.length)).toEqual([4, 2]);
+  });
+});
+
+// ============================================================
+// Spec 232 — the page
+// ============================================================
+
+describe("luminosity lane (spec 232)", () => {
+  it("is stepped: between two points it holds the earlier value", () => {
+    const [g] = buildRoomLanes(
+      result([
+        series("PIR", "luminosity", [
+          [0, 100],
+          [60, 2000],
+        ]),
+      ]),
+      null,
+    );
+    expect(g.key).toBe("lux");
+    expect(g.aggregate.kind === "line" && g.aggregate.stepped).toBe(true);
+    expect(valueAtCursor(g.aggregate, T0 + 30 * MIN)).toEqual({ kind: "number", value: 100 });
+  });
+
+  it("leaves temperature interpolated", () => {
+    const [g] = buildRoomLanes(
+      result([
+        series("T", "temperature", [
+          [0, 18],
+          [60, 20],
+        ]),
+      ]),
+      null,
+    );
+    expect(g.aggregate.kind === "line" && g.aggregate.stepped).toBeFalsy();
+    expect(valueAtCursor(g.aggregate, T0 + 30 * MIN)).toEqual({ kind: "number", value: 19 });
+  });
+});
+
+describe("splitEmptyGroups", () => {
+  const groups = buildRoomLanes(
+    result([
+      series("T", "temperature", [[0, 19]]),
+      series("PIR", "motion", [], { dataType: "boolean" }),
+      series("Lamp", "light_state", [[100, 1]], { type: "light_onoff", dataType: "boolean" }),
+    ]),
+    "lights",
+  );
+
+  it("names a group whose series have no point and does not draw it", () => {
+    const { shown, empty } = splitEmptyGroups(groups);
+    expect(empty).toEqual(["presence"]);
+    expect(shown.map((g) => g.key)).not.toContain("presence");
+  });
+
+  it("draws a band with a single known point", () => {
+    expect(splitEmptyGroups(groups).shown.map((g) => g.key)).toContain("lights");
+  });
+
+  it("keeps the order buildRoomLanes gave", () => {
+    const order = groups.map((g) => g.key).filter((k) => k !== "presence");
+    expect(splitEmptyGroups(groups).shown.map((g) => g.key)).toEqual(order);
+  });
+});
+
+describe("liveValueOf", () => {
+  const agg = {
+    temperature: 20.8,
+    humidity: null,
+    luminosity: 2100,
+    motion: false,
+    motionSensors: 1,
+    lightsOn: 1,
+    lightsTotal: 2,
+    shuttersTotal: 2,
+    averageShutterPosition: 48,
+    powerTotal: null,
+  } as unknown as ZoneAggregatedData;
+
+  it("gives the zone's temperature", () => {
+    expect(liveValueOf("temp", agg)).toEqual({ kind: "number", value: 20.8 });
+  });
+  it("gives lights as « 1 of 2 on »", () => {
+    expect(liveValueOf("lights", agg)).toEqual({ kind: "state", state: "on", on: 1, of: 2 });
+  });
+  it("gives presence as calm when no motion", () => {
+    expect(liveValueOf("presence", agg)).toEqual({ kind: "state", state: "calm", on: 0, of: 1 });
+  });
+  it("gives the shutters' mean position", () => {
+    expect(liveValueOf("shutters", agg)).toEqual({ kind: "number", value: 48 });
+  });
+  it("is null where the zone has no value", () => {
+    expect(liveValueOf("hum", agg)).toBeNull();
+    expect(liveValueOf("power", agg)).toBeNull();
+  });
+  it("is null for a group with no live aggregate", () => {
+    expect(liveValueOf("heating", agg)).toBeNull();
+  });
+});
+
+describe("shutterEnd", () => {
+  it("reads the ends as words once rounded, as the pill does", () => {
+    expect(shutterEnd(0.4)).toBe("closed");
+    expect(shutterEnd(99.6)).toBe("open");
+    expect(shutterEnd(1.5)).toBeNull();
+    expect(shutterEnd(48)).toBeNull();
+  });
+});
+
+describe("band read at the data end (spec 232)", () => {
+  it("reads the last state with the cursor parked on the window end", () => {
+    const groups = buildRoomLanes(
+      result([
+        series(
+          "Door",
+          "contact_door",
+          [
+            [0, 1],
+            [600, 0],
+            [1440, 0],
+          ],
+          { dataType: "boolean" },
+        ),
+        series(
+          "Window",
+          "contact_window",
+          [
+            [0, 1],
+            [1440, 1],
+          ],
+          { dataType: "boolean" },
+        ),
+      ]),
+      null,
+    );
+    const g = groups.find((x) => x.key === "openings")!;
+    expect(valueAtCursor(g.aggregate, T0 + 1440 * MIN)).toEqual({
+      kind: "state",
+      state: "open",
+      on: 1,
+      of: 2,
+    });
   });
 });

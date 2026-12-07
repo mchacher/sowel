@@ -1,0 +1,53 @@
+import type { TFunction } from "i18next";
+import { shutterEnd, type CursorValue, type GroupKey } from "./room-lanes";
+import {
+  formatNumber,
+  formatPercent,
+  formatPower,
+  formatTemperature,
+  formatWithUnit,
+} from "../../lib/format";
+
+/**
+ * Spec 231/232 — how the room history words a group's value, shared by the
+ * plot's axis labels and the page's tiles.
+ */
+export function formatGroupValue(key: GroupKey, v: number, short = false): string {
+  switch (key) {
+    case "temp":
+      return short ? formatTemperature(v, { style: "compact" }) : formatTemperature(v);
+    case "hum":
+    case "shutters":
+      return formatPercent(v);
+    case "lux":
+      return formatWithUnit(v, "lx");
+    case "co2":
+      return formatWithUnit(v, "ppm");
+    case "power":
+      return formatPower(v);
+    default:
+      return formatNumber(v, { maxDecimals: 1 });
+  }
+}
+
+/** A value at the cursor (or live) as the tile shows it. Empty when unknown. */
+export function cursorWord(t: TFunction, key: GroupKey, v: CursorValue): string {
+  if (!v) return "–";
+  if (v.kind === "noHistory") return t("roomHistory.noHistory");
+  if (v.kind === "number") {
+    if (key === "shutters") {
+      const end = shutterEnd(v.value);
+      if (end) return t(`roomHistory.state.${end}`);
+    }
+    return formatGroupValue(key, v.value);
+  }
+  const word =
+    key === "heating" ? t(`controls.heater.${v.state}`) : t(`roomHistory.state.${v.state}`);
+  if (v.of > 1 && v.on > 0) {
+    if (key === "heating") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
+    if (key === "lights") return t("roomHistory.lightsOn", { count: v.on, total: v.of });
+    if (key === "openings") return t("aggregation.open", { count: v.on });
+    if (key === "presence") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
+  }
+  return word;
+}

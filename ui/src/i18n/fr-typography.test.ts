@@ -32,10 +32,7 @@ function offenders(test: (value: string) => boolean): string[] {
 
 const SAME_AS_EN = new Set<string>([
   // Spec 231 — room history: symbols and min/max read the same in both.
-  "roomHistory.group.temp",
   "roomHistory.group.co2",
-  "roomHistory.max",
-  "roomHistory.min",
   // Spec 230 (#1371) — « Solite » is a name, the same in both languages.
   "updates.badge.solite",
   // #1377 — « <Solite>, v<from> → v<to> »: names and numbers only.

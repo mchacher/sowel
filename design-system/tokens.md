@@ -209,6 +209,21 @@ The energy charts, the Live diagram and the arbiter paint from these tokens (`--
 | Hybrid | `#1A4F6E` | `#6A7B27` | `#00867A` | `#7C61A8` | `#006574` | `#A0557B` | `#526FB2` | `#915A95` |
 | Dark   | `#7CC0E3` | `#ACBE74` | `#5FC9BC` | `#BEA6EB` | `#44A1B1` | `#E59ABD` | `#95B3F5` | `#D59ED8` |
 
+**Room history palette** (spec 232). The room history page paints one colour per group: marks only (curves, bands, the square of a tile), never a word; tile values and lane labels stay in ink. Lights keep `active` (amber, on); CO₂, power and openings keep `primary`.
+
+| Token                | Light          | Dark          | Use                            |
+| -------------------- | -------------- | ------------- | ------------------------------ |
+| `--room-temp`        | `#C4572E`      | `#F0936B`     | temperature curve and setpoint |
+| `--room-hum`         | `#247EB5`      | `#5DA8F0`     | humidity curve                 |
+| `--room-lux`         | `#3E7FA3`      | `#7FB8D4`     | luminosity curve               |
+| `--room-presence`    | `#13794A`      | `#3DDB89`     | presence band                  |
+| `--room-shutter`     | `#4F5763`      | `#94A3B8`     | shutters line and fill         |
+| `--room-comfort-bg`  | `#FBE7DF`      | `#3E241B`     | heating band, comfort segment  |
+| `--room-comfort-ink` | `#A8441C`      | `#F0936B`     | its label                      |
+| `--room-eco-bg`      | `#E3EBF1`      | `#243240`     | heating band, eco segment      |
+| `--room-eco-ink`     | `#4A545B`      | `#A8B1B7`     | its label                      |
+| `--room-night`       | primary at 6 % | black at 28 % | night shading over every lane  |
+
 ### 1.6 Borders & lines
 
 | Token      | Hybrid               | Dark                    | Usage                                              |
