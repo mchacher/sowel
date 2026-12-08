@@ -154,6 +154,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
     "water_leak",
     "smoke",
     "battery",
+    // Spec 234 — the motion sensor's sensitivity, set from the Configuration card.
+    "motion_sensitivity",
   ],
   button: ["action", "battery"],
   // `power` / `setpoint` / `temperature_outdoor` are the spec 077 standardized
@@ -353,6 +355,8 @@ const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>>
   ev_charger: ["toggle_power", "light_toggle", "set_ev_charge_current"],
   // Spec 217 — the pilot-wire mode, whatever the plugin's key.
   heater: ["set_pilot_wire_mode"],
+  // Spec 234 — a motion sensor's sensitivity, whatever the plugin's key.
+  sensor: ["set_motion_sensitivity"],
   // Spec 183 — wake, start a charge, set the car's charge limit.
   electric_vehicle: ["ev_wake", "ev_charge_start", "set_ev_charge_limit", "ev_refresh"],
 };

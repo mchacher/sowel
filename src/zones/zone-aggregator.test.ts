@@ -342,6 +342,29 @@ describe("ZoneAggregator", () => {
       expect(data?.motionSince).toEqual(expect.any(String));
     });
 
+    it("leaves a motion sensor's sensitivity out of the zone (spec 234)", () => {
+      const zone = zoneManager.create({ name: "Bureau" });
+      const dev = seedDevice(db, {
+        name: "PIR",
+        dataKeys: [
+          { key: "occupancy", type: "boolean", category: "motion", value: "false" },
+          { key: "sensitivity", type: "enum", category: "motion_sensitivity", value: "low" },
+        ],
+      });
+      const eq = equipmentManager.create({ name: "PIR", type: "sensor", zoneId: zone.id });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "occupancy");
+      aggregator.computeAll();
+      const before = JSON.stringify(aggregator.getByZoneId(zone.id));
+
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[1], "sensitivity");
+      aggregator.computeAll();
+
+      const data = aggregator.getByZoneId(zone.id);
+      expect(JSON.stringify(data)).toBe(before);
+      expect(data?.motion).toBe(false);
+      expect(data?.motionSensors).toBe(1);
+    });
+
     it("counts open doors from contact_door category", () => {
       const zone = zoneManager.create({ name: "Entrée" });
 

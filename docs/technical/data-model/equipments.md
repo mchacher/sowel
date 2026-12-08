@@ -388,6 +388,10 @@ A `heater` has one contract module, `src/shared/heater-contract.ts`, and two wir
 
 A device with a pilot-wire point binds its mode and its metering (`power`, `energy`, `voltage`, `current`) only, from the UI and from `createWithAutoBindings` alike. A heater runs in its three comfort modes.
 
+### 2h Motion sensitivity (spec 234)
+
+A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity` order, both under the device's key (`sensitivity` from Zigbee2MQTT). The values are the plugin's enum (`low`, `medium`, `high` for Tuya PIRs); the UI labels those three and shows any other as is. Neither is historized by default nor aggregated by zones. The equipment page's Configuration card shows the row when the order is bound, and waits for the data point to report a pick: a battery sensor takes it at its next wake-up.
+
 ### 3 Per-binding category override
 
 Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an Equipment of type `pool_pump` can re-tag a generic relay's `toggle_power` order as `pool_pump_toggle` without touching the device definition. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.

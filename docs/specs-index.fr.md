@@ -349,6 +349,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 231 | Historique de la pièce                                                | 🟡     | Historique 24 h / 7 j de la pièce sur un axe commun (une ligne agrégée par groupe, détail par équipement, curseur unique) ; `GET /history/zone/:zoneId` ; cinq catégories historisées par défaut ; fenêtre remplacée par la page 232. Livrée en v1.94.0.                      |
 | 232 | Page historique de la pièce                                           | 🟡     | La fenêtre de la spec 231 devient une page `/home/:zoneId/history` : tuiles de lecture au curseur, curseur sur maintenant, bouton Historique près des commandes, humidité à son échelle (#1385), min/max par courbe, groupes vides en pied de page. Livrée en v1.94.0.        |
 | 233 | Zones de présence du thermostat présence                              | 🟡     | Les formulaires de recette affichent un slot `zone` avec `list: true` en cases à cocher ; presence-thermostat 1.3.0 `presenceZones` prend le OU des zones choisies, la PAC à la racine ignore les PIR du sous-sol. Livrée en v1.95.0.                                         |
+| 234 | Sensibilité des détecteurs, appliquée au réveil                       | 🟡     | Catégories `motion_sensitivity` / `set_motion_sensitivity` liées au `sensor`, une ligne Sensibilité dans la carte Configuration de l'équipement, et ordres z2m gardés pour les appareils endormis et renvoyés au réveil. Non publiée.                                         |
 
 ## Annexes Solite (brouillon)
 

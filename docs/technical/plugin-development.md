@@ -935,6 +935,8 @@ interface DiscoveredDevice {
 
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
+**Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
+
 **Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
 
 ### Example (from weather-forecast)

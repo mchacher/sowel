@@ -104,6 +104,8 @@ export type DataCategory =
   // Spec 217 — a heater's pilot-wire order. Closed enum, values in
   // PILOT_WIRE_MODES (heater-contract.ts).
   | "pilot_wire_mode"
+  // Spec 234 — a motion sensor's detection sensitivity (enum, e.g. low/medium/high).
+  | "motion_sensitivity"
   | "generic";
 
 export type OrderCategory =
@@ -119,6 +121,8 @@ export type OrderCategory =
   | "set_operation_mode"
   // Spec 217 — set a heater's pilot-wire order (values: PILOT_WIRE_MODES).
   | "set_pilot_wire_mode"
+  // Spec 234 — set a motion sensor's sensitivity (values: the device's enum).
+  | "set_motion_sensitivity"
   | "gate_trigger"
   | "valve_toggle"
   | "toggle_mute"

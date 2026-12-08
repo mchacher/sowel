@@ -869,6 +869,8 @@ interface DiscoveredDevice {
 
 **Modules fil pilote** (spec 217). Un module qui porte l'ordre d'un fil pilote le publie comme une donnée `enum` de catégorie `pilot_wire_mode` et un ordre `enum` de catégorie `set_pilot_wire_mode`, quelle que soit la clé. Traduisez les valeurs de votre protocole vers `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, dans les payloads, les ordres et `enumValues`, et ne déclarez que les modes acceptés par le module. Un simple relais sur un fil pilote reste un relais : la convention ON = éco appartient à Sowel.
 
+**Sensibilité des détecteurs** (spec 234). Le réglage de sensibilité d'un détecteur de mouvement est une donnée `enum` de catégorie `motion_sensitivity` et un ordre `enum` de catégorie `set_motion_sensitivity`. Un appareil sur pile n'écoute que juste après avoir envoyé un message : si votre protocole n'a pas sa propre file d'attente, gardez ce réglage (jamais un ordre d'actionneur) et renvoyez-le au prochain message de l'appareil, jusqu'à ce que son état porte la valeur (le plugin zigbee2mqtt le fait depuis la 2.11.0).
+
 ### Exemple (depuis weather-forecast)
 
 ```typescript

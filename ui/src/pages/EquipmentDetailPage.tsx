@@ -57,6 +57,7 @@ import { TimedCommandPanel } from "../components/equipments/TimedCommandPanel";
 import { TimedCommandControl } from "../components/equipments/TimedCommandControl";
 import { hasTimedCommandCandidate } from "../../../src/shared/timed-command";
 import { InvertDirectionPanel } from "../components/equipments/InvertDirectionPanel";
+import { MotionSensitivityPanel } from "../components/equipments/MotionSensitivityPanel";
 import { FamilyPanel } from "../components/equipments/FamilyPanel";
 import { MediaPlayerPanel } from "../components/equipments/MediaPlayerPanel";
 import { AppliancePanel } from "../components/equipments/AppliancePanel";
@@ -628,6 +629,11 @@ export function EquipmentDetailPage() {
             to boolean gate triggers per issue #627) */}
           {(isShutterFamily || equipment.type === "pool_cover" || isGate) && (
             <InvertDirectionPanel equipment={equipment} onUpdated={() => void fetchEquipments()} />
+          )}
+
+          {/* A motion sensor — its detection sensitivity, delivered on wake (spec 234) */}
+          {!!findOrderByCategory(equipment.orderBindings, ["set_motion_sensitivity"]) && (
+            <MotionSensitivityPanel equipment={equipment} />
           )}
 
           {/* A plug or relay — the family it belongs to (spec 208) */}
