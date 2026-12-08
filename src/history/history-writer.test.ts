@@ -698,3 +698,124 @@ describe("HistoryWriter — late rain hours (#1036)", () => {
     expect(influx.written).toHaveLength(1);
   });
 });
+
+// ============================================================
+// #1382 — a value the min interval turned down is written later
+// ============================================================
+
+describe("HistoryWriter — value held back by the min interval (#1382)", () => {
+  const logger = createLogger("silent").logger;
+  let bus: EventBus;
+  let influx: StubInfluxClient;
+  let writer: HistoryWriter;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0_MS);
+    bus = new EventBus(logger);
+    influx = new StubInfluxClient();
+    const equipmentManager = {
+      getAll: () => [{ id: EQUIPMENT_ID, enabled: true, zoneId: ZONE_ID }],
+      getDataBindingsWithValues: () => [
+        {
+          id: "shutter-pos",
+          alias: "position",
+          category: "shutter_position",
+          type: "number",
+          historize: 1,
+        },
+      ],
+    } as unknown as EquipmentManager;
+    writer = new HistoryWriter(
+      {} as Database.Database,
+      bus,
+      { get: () => undefined } as unknown as SettingsManager,
+      equipmentManager,
+      influx as unknown as InfluxClient,
+      logger,
+    );
+    writer.init();
+  });
+
+  afterEach(() => {
+    writer.destroy();
+    vi.useRealTimers();
+  });
+
+  function emitPosition(value: number): void {
+    bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: EQUIPMENT_ID,
+      alias: "position",
+      value,
+      previous: null,
+    } as never);
+  }
+  const positions = () => influx.written.filter((p) => p.alias === "position");
+
+  it("writes the final value of a burst once the interval is up, stamped when it arrived", () => {
+    emitPosition(97); // written
+    vi.advanceTimersByTime(25_000);
+    emitPosition(0); // 25 s later: held back
+    expect(positions().map((p) => p.value)).toEqual([97]);
+    vi.advanceTimersByTime(5_000); // the 30 s since the last write are up
+    expect(positions().map((p) => p.value)).toEqual([97, 0]);
+    expect(positions()[1].timestamp).toBe(Math.floor((T0_MS + 25_000) / 1000));
+  });
+
+  it("keeps only the latest held value", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(10_000);
+    emitPosition(50);
+    vi.advanceTimersByTime(10_000);
+    emitPosition(0);
+    vi.advanceTimersByTime(10_000);
+    expect(positions().map((p) => p.value)).toEqual([97, 0]);
+  });
+
+  it("drops a held value when a newer one is written first", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(20_000);
+    emitPosition(50); // held until 30 s
+    vi.advanceTimersByTime(10_000); // 50 written at 30 s
+    vi.advanceTimersByTime(5_000);
+    emitPosition(10); // 5 s after that write: held until 60 s
+    vi.advanceTimersByTime(30_000);
+    expect(positions().map((p) => p.value)).toEqual([97, 50, 10]);
+  });
+
+  it("writes a held value even when its timer fires a little early", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(25_000);
+    emitPosition(0); // held, timer due 5 s later
+    vi.setSystemTime(T0_MS + 25_000 - 50); // the wall clock steps back 50 ms
+    vi.advanceTimersByTime(5_000);
+    expect(positions().map((p) => p.value)).toEqual([97, 0]);
+  });
+
+  it("drops a held value when a newer one is written before its timer runs", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(20_000);
+    emitPosition(50); // held until 30 s
+    vi.setSystemTime(T0_MS + 31_000); // the clock passes 30 s before the timer callback runs
+    emitPosition(10); // written now: the held 50 is older
+    vi.advanceTimersByTime(60_000);
+    expect(positions().map((p) => p.value)).toEqual([97, 10]);
+  });
+
+  it("does not write a held value back to where the series already is", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(10_000);
+    emitPosition(96); // within the 2 % deadband of 97
+    vi.advanceTimersByTime(30_000);
+    expect(positions().map((p) => p.value)).toEqual([97]);
+  });
+
+  it("writes a held value on shutdown", () => {
+    emitPosition(97);
+    vi.advanceTimersByTime(5_000);
+    emitPosition(0);
+    writer.destroy();
+    expect(positions().map((p) => p.value)).toEqual([97, 0]);
+  });
+});
