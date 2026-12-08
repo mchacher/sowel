@@ -585,13 +585,20 @@ export function bandInRange(
   return a < b ? [a, b] : null;
 }
 
-/** The lowest and highest points of a curve inside [from, end]; null when flat or empty. */
+/**
+ * The lowest and highest points of a curve inside [from, end]; null when flat
+ * or empty. A stepped curve also counts the value it holds at `from`, the
+ * level it is drawn at from the window start.
+ */
 export function windowExtremes(
   points: Point[],
   from: number,
   end: number,
+  stepped = false,
 ): { min: Point; max: Point } | null {
   const inside = points.filter((p) => p[0] >= from && p[0] <= end);
+  const held = stepped ? stepValueAt(points, from) : null;
+  if (held !== null && (!inside.length || inside[0][0] > from)) inside.unshift([from, held]);
   if (inside.length < 2) return null;
   let min = inside[0];
   let max = inside[0];

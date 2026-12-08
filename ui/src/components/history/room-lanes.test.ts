@@ -690,6 +690,19 @@ describe("window lowest and highest points", () => {
     ).toEqual([5, 19]);
   });
 
+  it("counts the level a stepped curve holds into the window", () => {
+    // 0 lx written before the window, then 300 and 50 inside it.
+    const lux: [number, number][] = [
+      [-10, 0],
+      [5, 300],
+      [20, 50],
+    ];
+    expect(windowExtremes(lux, 0, 30, true)).toEqual({ min: [0, 0], max: [5, 300] });
+    expect(windowExtremes(lux, 0, 30)).toEqual({ min: [20, 50], max: [5, 300] });
+    // One write inside the window still changes the drawn curve.
+    expect(windowExtremes(lux.slice(0, 2), 0, 30, true)).toEqual({ min: [0, 0], max: [5, 300] });
+  });
+
   it("gives nothing for a flat curve or a single point", () => {
     expect(
       windowExtremes(

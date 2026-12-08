@@ -118,7 +118,8 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       else h = child ? 10 : group.key === "heating" ? HEAT_H : BAND_H;
       if (top) y += child ? 14 : TOP_LABEL;
       rows.push({ group, lane, child, y, h });
-      y += h + (child ? 6 : 0);
+      // A band's detail lines start below its name (desktop), not on it.
+      y += h + (child ? 6 : lane.kind === "band" && open.has(group.key) && !top ? 8 : 0);
     });
     y += top ? 10 : 12;
   }
@@ -314,25 +315,33 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           const name = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
           const expandable = !child && group.detail.length > 0;
           const isOpen = open.has(group.key);
-          const ex = !child && lane.kind === "line" ? windowExtremes(lane.points, from, end) : null;
+          const ex =
+            !child && lane.kind === "line"
+              ? windowExtremes(lane.points, from, end, lane.stepped)
+              : null;
           // The name line: above the lane on a phone, in the label column otherwise.
           const boxTop = top
             ? ry - (child ? 14 : TOP_LABEL)
             : lane.kind === "band"
-              ? ry + h / 2 - 10
+              ? ry + h / 2 - (child ? 8 : 10)
               : ry;
+          const readName = (w: "min" | "max") =>
+            ex
+              ? t(w === "min" ? "roomHistory.lowestAt" : "roomHistory.highestAt", {
+                  value: formatGroupValue(group.key, ex[w][1]),
+                  time: timeWord(ex[w][0]),
+                })
+              : "";
           const readout = ex && (
-            <span className="inline-flex items-center gap-2.5 text-micro text-text-secondary tabular-nums whitespace-nowrap">
+            <span className="inline-flex max-w-full flex-wrap items-center gap-x-2.5 text-micro text-text-secondary tabular-nums">
               {(["min", "max"] as const).map((w) => (
                 <button
                   key={w}
                   type="button"
                   // A tap takes the cursor to the point.
-                  title={t(w === "min" ? "roomHistory.lowestAt" : "roomHistory.highestAt", {
-                    value: formatGroupValue(group.key, ex[w][1]),
-                    time: timeWord(ex[w][0]),
-                  })}
-                  className="inline-flex items-center gap-0.5 rounded-sm px-0.5 hover:text-text hover:bg-border-light cursor-pointer"
+                  title={readName(w)}
+                  aria-label={readName(w)}
+                  className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-sm px-0.5 hover:text-text hover:bg-border-light cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation();
                     onCursor(ex[w][0]);
@@ -352,6 +361,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
             <button
               type="button"
               aria-expanded={isOpen}
+              aria-label={t("roomHistory.detailOf", { name, count: group.detail.length })}
               title={isOpen ? t("roomHistory.collapse") : t("roomHistory.detail")}
               className="inline-flex max-w-full items-center gap-1 -ml-1 pl-0.5 pr-1.5 h-5 rounded-sm text-caption text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0"
               onClick={(e) => {
@@ -504,7 +514,7 @@ function CurveLaneSvg({
       ? []
       : niceTicks(lo, hi);
   const cursorValue = cursor !== null ? valueAtCursor(lane, cursor) : null;
-  const extremes = windowExtremes(lane.points, from, end);
+  const extremes = windowExtremes(lane.points, from, end, lane.stepped);
 
   return (
     <g>
@@ -561,7 +571,11 @@ function CurveLaneSvg({
         // Named at its right end, so the dashed line is not read as a min.
         <text
           x={cx(end) - 10}
-          y={r1(ys(lane.overlay[lane.overlay.length - 1][1])) - 4}
+          y={(() => {
+            const sy = r1(ys(lane.overlay[lane.overlay.length - 1][1]));
+            // Under the line when it runs near the lane top (the name line sits above).
+            return sy - y < 14 ? sy + 11 : sy - 4;
+          })()}
           textAnchor="end"
           className="text-micro"
           style={{

@@ -2547,6 +2547,8 @@
   "roomHistory.highest": "Au plus haut",
   "roomHistory.lowestAt": "Au plus bas, {{value}} à {{time}}",
   "roomHistory.highestAt": "Au plus haut, {{value}} à {{time}}",
+  "roomHistory.detailOf_one": "{{name}}, {{count}} équipement",
+  "roomHistory.detailOf_other": "{{name}}, {{count}} équipements",
   "roomHistory.meanOf_one": "{{count}} capteur",
   "roomHistory.meanOf_other": "moyenne de {{count}}",
   "roomHistory.sumOf_one": "{{count}} compteur",

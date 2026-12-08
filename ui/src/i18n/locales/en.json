@@ -2547,6 +2547,8 @@
   "roomHistory.highest": "Highest",
   "roomHistory.lowestAt": "Lowest, {{value}} at {{time}}",
   "roomHistory.highestAt": "Highest, {{value}} at {{time}}",
+  "roomHistory.detailOf_one": "{{name}}, {{count}} equipment",
+  "roomHistory.detailOf_other": "{{name}}, {{count}} equipments",
   "roomHistory.meanOf_one": "{{count}} sensor",
   "roomHistory.meanOf_other": "mean of {{count}}",
   "roomHistory.sumOf_one": "{{count}} meter",
