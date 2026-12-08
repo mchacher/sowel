@@ -764,6 +764,7 @@
   "category.battery_runtime": "Battery runtime",
   "category.ups_load": "UPS load",
   "category.pilot_wire_mode": "Pilot-wire mode",
+  "category.motion_sensitivity": "Motion sensitivity",
   "category.operation_mode": "Operating mode",
   "category.generic": "Other",
   "weather.outdoor": "Outdoor",

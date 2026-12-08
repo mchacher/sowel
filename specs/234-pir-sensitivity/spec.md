@@ -53,12 +53,14 @@ The z2m plugin already acts on the one moment it knows a sleepy device is awake,
 ### FR4 — Orders delivered on wake (z2m plugin)
 
 - The plugin learns from `bridge/devices` which devices run on battery (`power_source: "Battery"`); those are sleepy end devices.
-- An order on such a device is published at once, as today (the device may be awake), and kept as pending: one pending value per device and order key, the newest replacing an older one. Composite (object) payloads are published at once and not kept.
+- Only settings are kept, never actuator orders: resending a blind's STOP or a valve's setpoint on a later wake-up would undo what happened since. The allowlist is a motion sensor's (a device exposing `occupancy`) `sensitivity` and `keep_time`.
+- Such a setting on a battery device is published at once, as today (the device may be awake), and kept as pending: one pending value per device and key, the newest replacing an older one. Composite (object) payloads are published at once and not kept.
 - On each later state message from that device (it is awake):
   - when the message carries the pending key with the pending value, the order is delivered: the pending entry is dropped and logged at `info`;
   - otherwise, when the last send is older than the resend gap (30 s), the order is published again.
 - A pending order is dropped with a `warn` after 10 sends or 7 days, whichever first.
-- Mains-powered devices keep today's behaviour exactly.
+- Mains-powered devices, and every other order, keep today's behaviour exactly.
+- For a minute after the bridge comes back online, Zigbee2MQTT replays cached states: they confirm, but send nothing.
 - A `bridge/devices` that no longer lists the device drops its pending orders.
 
 ### FR5 — Categories from the plugin (z2m plugin)
@@ -72,12 +74,12 @@ The z2m plugin already acts on the one moment it knows a sleepy device is awake,
 
 ## Acceptance Criteria
 
-- [ ] AC1 — On production, a sensitivity order sent to a sleeping Tuya PIR is delivered at its next motion, and the equipment page then shows the new value, without anyone standing in front of it at the moment of the click.
+- [ ] AC1 — On production, a sensitivity order sent to a sleeping Tuya PIR is delivered at its next motion, and the equipment page then shows the new value, without anyone standing in front of it at the moment of the click. This also checks that Zigbee2MQTT echoes the value after the set for these models (converter state, `optimistic` on).
 - [ ] AC2 — A `sensor` equipment created on a Tuya PIR binds `sensitivity` data and order; an existing one is offered them as new bindings.
 - [ ] AC3 — The Configuration row shows the reported value, the waiting state, and clears it when the value comes back.
 - [ ] AC4 — A ZMS-102, which never reported its sensitivity, shows « Inconnue », then the new value once delivered.
 - [ ] AC5 — A pending order on a sensor that never wakes is dropped after 10 sends or 7 days, with a `warn`.
-- [ ] AC6 — Orders to mains-powered devices are unchanged (published once, not kept).
+- [ ] AC6 — Orders to mains-powered devices, and actuator orders to battery devices, are unchanged (published once, not kept).
 - [ ] AC7 — The user's online Tuya PIRs are set to `low`.
 
 ## Edge Cases
@@ -89,7 +91,7 @@ The z2m plugin already acts on the one moment it knows a sleepy device is awake,
 - **Device removed or renamed**: its pending orders go with the next `bridge/devices`.
 - **Plugin restart**: pending orders are lost; the row then shows the reported (old) value, and the admin sends it again.
 - **MQTT disconnected**: the order fails as today (« MQTT not connected »), nothing is kept.
-- **Equipment with two motion devices**: the row drives the one bound `set_motion_sensitivity` order (the auto-binder binds one per alias).
+- **Equipment with two motion devices**: the second device binds as `sensitivity_2`; the row drives the first `set_motion_sensitivity` order and data it finds. One motion device per equipment is the common case.
 
 ## Docs delta
 

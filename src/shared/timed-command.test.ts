@@ -82,6 +82,17 @@ describe("timed command on an electric vehicle (spec 183)", () => {
   });
 });
 
+describe("timed command on a motion sensor (spec 234)", () => {
+  it("is not offered for its sensitivity setting", () => {
+    const pir = {
+      type: "sensor",
+      ...equipment(["sensitivity"], [{ alias: "sensitivity", category: "motion_sensitivity" }]),
+    };
+    expect(isTimedCommandEligible(pir, "sensitivity")).toBe(false);
+    expect(hasTimedCommandCandidate(pir)).toBe(false);
+  });
+});
+
 describe("hasTimedCommandCandidate", () => {
   it("is what a surface asks before any configuration exists", () => {
     // isTimedCommandEligible answers about ONE named order and would say no on

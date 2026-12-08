@@ -764,6 +764,7 @@
   "category.battery_runtime": "Autonomie",
   "category.ups_load": "Charge de l'onduleur",
   "category.pilot_wire_mode": "Mode fil pilote",
+  "category.motion_sensitivity": "Sensibilité du détecteur",
   "category.operation_mode": "Mode de fonctionnement",
   "category.generic": "Autre",
   "weather.outdoor": "Extérieur",

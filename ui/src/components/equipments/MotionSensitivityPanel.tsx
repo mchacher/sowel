@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ScanEye } from "lucide-react";
 import { executeEquipmentOrder } from "../../api";
@@ -28,9 +28,14 @@ export function MotionSensitivityPanel({ equipment }: { equipment: EquipmentWith
 
   const order = findOrderByCategory(equipment.orderBindings, ["set_motion_sensitivity"]);
   const data = findDataByCategory(equipment.dataBindings, ["motion_sensitivity"]);
+  const reported = reportedSensitivity(data?.value);
+  // Once the sensor reports the pick, the wait is over: from then on the row
+  // follows the reported value, whoever changes it next.
+  useEffect(() => {
+    if (requested !== null && requested === reported) setRequested(null);
+  }, [requested, reported]);
   if (!order) return null;
 
-  const reported = reportedSensitivity(data?.value);
   const state = sensitivityRowState(requested, reported);
   const label = (value: string) =>
     KNOWN_SENSITIVITY_VALUES.includes(value)
@@ -39,13 +44,15 @@ export function MotionSensitivityPanel({ equipment }: { equipment: EquipmentWith
   const values = order.enumValues ?? [...KNOWN_SENSITIVITY_VALUES];
 
   const pick = async (value: string) => {
+    // A failed pick leaves the earlier one waiting in the plugin: keep showing it.
+    const previous = requested;
     setError(null);
     setRequested(value);
     setSending(true);
     try {
       await executeEquipmentOrder(equipment.id, order.alias, value);
     } catch (err) {
-      setRequested(null);
+      setRequested(previous);
       setError(apiErrorText(err, t));
     } finally {
       setSending(false);

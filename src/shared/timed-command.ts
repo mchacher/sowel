@@ -53,6 +53,8 @@ export const TIMED_EXCLUDED_TYPES: ReadonlySet<string> = new Set([
   "ev_charger",
   // Spec 183 — a car's orders are momentary (wake, start) or a setting.
   "electric_vehicle",
+  // Spec 234 — a sensor's only order is a setting (the motion sensitivity).
+  "sensor",
 ]);
 
 interface EquipmentLike {
