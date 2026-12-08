@@ -81,7 +81,7 @@ const names = (sel: ReturnType<typeof selectZoneHistoryBindings>) =>
 
 describe("selectZoneHistoryBindings", () => {
   it("keeps the room's series and leaves out battery and button action", () => {
-    expect(names(selectZoneHistoryBindings(room(), ZONE))).toEqual([
+    expect(names(selectZoneHistoryBindings(room(), new Set([ZONE])))).toEqual([
       "THR.temperature",
       "THR.humidity",
       "PIR.occupancy",
@@ -93,7 +93,7 @@ describe("selectZoneHistoryBindings", () => {
 
   it("leaves out light_state on a switch", () => {
     const eqs = [equipment("Prise", "switch", [binding("state", "light_state", "boolean")])];
-    expect(selectZoneHistoryBindings(eqs, ZONE)).toEqual([]);
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
   it("keeps a pilot-wire heater's mode and leaves out its on/off state", () => {
@@ -103,7 +103,9 @@ describe("selectZoneHistoryBindings", () => {
         binding("pilot_wire_mode", "pilot_wire_mode", "enum"),
       ]),
     ];
-    expect(names(selectZoneHistoryBindings(eqs, ZONE))).toEqual(["NodOn.pilot_wire_mode"]);
+    expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual([
+      "NodOn.pilot_wire_mode",
+    ]);
   });
 
   it("reads a heater with only a pilot-wire order as pilot-wire and leaves out its state", () => {
@@ -112,14 +114,14 @@ describe("selectZoneHistoryBindings", () => {
         orderBindings: [{ alias: "pilot_wire_mode", category: "set_pilot_wire_mode" }] as never,
       }),
     ];
-    expect(selectZoneHistoryBindings(eqs, ZONE)).toEqual([]);
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
   it("leaves out a binding forced off", () => {
     const eqs = [
       equipment("PIR", "sensor", [binding("occupancy", "motion", "boolean", { historize: 0 })]),
     ];
-    expect(selectZoneHistoryBindings(eqs, ZONE)).toEqual([]);
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
   it("leaves out disabled equipments and those of another zone", () => {
@@ -127,7 +129,66 @@ describe("selectZoneHistoryBindings", () => {
       equipment("Off", "sensor", [binding("temperature", "temperature")], { enabled: false }),
       equipment("Child", "sensor", [binding("temperature", "temperature")], { zoneId: "child" }),
     ];
-    expect(selectZoneHistoryBindings(eqs, ZONE)).toEqual([]);
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
+  });
+});
+
+describe("selectZoneHistoryBindings over sub-zones (spec 235)", () => {
+  const ROOT = new Set([ZONE, "floor", "room"]);
+
+  it("keeps a sensor of a grandchild zone, not one of a sibling", () => {
+    const eqs = [
+      equipment("PIR chambre", "sensor", [binding("occupancy", "motion", "boolean")], {
+        zoneId: "room",
+      }),
+      equipment("PIR voisin", "sensor", [binding("occupancy", "motion", "boolean")], {
+        zoneId: "elsewhere",
+      }),
+    ];
+    expect(names(selectZoneHistoryBindings(eqs, ROOT))).toEqual(["PIR chambre.occupancy"]);
+  });
+
+  it("leaves out a disabled equipment of a sub-zone", () => {
+    const eqs = [
+      equipment("PIR", "sensor", [binding("occupancy", "motion", "boolean")], {
+        zoneId: "floor",
+        enabled: false,
+      }),
+    ];
+    expect(selectZoneHistoryBindings(eqs, ROOT)).toEqual([]);
+  });
+
+  it("counts the power of a submeter, never the grid total", () => {
+    const eqs = [
+      equipment("Compteur", "main_energy_meter", [binding("power", "power")]),
+      equipment("Prise", "switch", [binding("power", "power")], { zoneId: "room" }),
+    ];
+    expect(names(selectZoneHistoryBindings(eqs, ROOT))).toEqual(["Prise.power"]);
+  });
+});
+
+describe("queryZoneHistory over sub-zones (spec 235)", () => {
+  it("tags each series with its zone and names a sub-zone's offline equipment", async () => {
+    const eqs = [
+      equipment("PIR", "sensor", [binding("occupancy", "motion", "boolean")], {
+        zoneId: "room",
+        status: "offline",
+      }),
+    ];
+    const to = new Date("2026-12-07T15:00:00Z");
+    const res = await queryZoneHistory(
+      {
+        influxClient: makeInflux([]),
+        equipments: eqs,
+        zoneIds: new Set([ZONE, "room"]),
+        getNights: () => [],
+      },
+      ZONE,
+      { from: new Date(to.getTime() - 24 * H), to },
+      logger,
+    );
+    expect(res.series.map((s) => s.zoneId)).toEqual(["room"]);
+    expect(res.offline).toEqual(["PIR"]);
   });
 });
 
@@ -189,7 +250,12 @@ describe("queryZoneHistory", () => {
     const capture: string[] = [];
     const to = new Date("2026-12-07T15:00:00Z");
     const res = await queryZoneHistory(
-      { influxClient: makeInflux(capture), equipments: room(), getNights: nights },
+      {
+        influxClient: makeInflux(capture),
+        equipments: room(),
+        zoneIds: new Set([ZONE]),
+        getNights: nights,
+      },
       ZONE,
       { from: new Date(to.getTime() - 24 * H), to },
       logger,
@@ -204,7 +270,12 @@ describe("queryZoneHistory", () => {
     const capture: string[] = [];
     const to = new Date("2026-12-07T15:00:00Z");
     const res = await queryZoneHistory(
-      { influxClient: makeInflux(capture), equipments: room(), getNights: nights },
+      {
+        influxClient: makeInflux(capture),
+        equipments: room(),
+        zoneIds: new Set([ZONE]),
+        getNights: nights,
+      },
       ZONE,
       { from: new Date(to.getTime() - 7 * 24 * H), to },
       logger,
@@ -224,7 +295,12 @@ describe("queryZoneHistory", () => {
   it("returns a failing series empty and the others intact", async () => {
     const to = new Date("2026-12-07T15:00:00Z");
     const res = await queryZoneHistory(
-      { influxClient: makeInflux([], "humidity"), equipments: room(), getNights: nights },
+      {
+        influxClient: makeInflux([], "humidity"),
+        equipments: room(),
+        zoneIds: new Set([ZONE]),
+        getNights: nights,
+      },
       ZONE,
       { from: new Date(to.getTime() - 24 * H), to },
       logger,
@@ -250,7 +326,12 @@ describe("queryZoneHistory", () => {
     );
     const to = new Date("2026-12-07T15:00:00Z");
     const res = await queryZoneHistory(
-      { influxClient: makeInflux([]), equipments: eqs, getNights: nights },
+      {
+        influxClient: makeInflux([]),
+        equipments: eqs,
+        zoneIds: new Set([ZONE]),
+        getNights: nights,
+      },
       ZONE,
       { from: new Date(to.getTime() - 24 * H), to },
       logger,

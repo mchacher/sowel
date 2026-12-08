@@ -32,12 +32,13 @@ function series(
   name: string,
   category: DataCategory,
   pts: [number, number][],
-  opts: { type?: EquipmentType; dataType?: DataType; enumValues?: string[] } = {},
+  opts: { type?: EquipmentType; dataType?: DataType; enumValues?: string[]; zoneId?: string } = {},
 ): ZoneHistorySeries {
   return {
     equipmentId: `eq-${name}`,
     equipmentName: name,
     equipmentType: opts.type ?? "sensor",
+    zoneId: opts.zoneId ?? "z",
     alias: category,
     category,
     dataType: opts.dataType ?? "number",
@@ -716,5 +717,89 @@ describe("window lowest and highest points", () => {
     ).toBeNull();
     expect(windowExtremes([[0, 20]], 0, 10)).toBeNull();
     expect(windowExtremes(pts, 100, 200)).toBeNull();
+  });
+});
+
+describe("buildRoomLanes with sub-zone detail (spec 235)", () => {
+  const byZone = (s: ZoneHistorySeries) =>
+    s.zoneId === "z"
+      ? { id: `eq:${s.equipmentId}`, name: s.equipmentName }
+      : { id: `zone:${s.zoneId}`, name: s.zoneId.toUpperCase(), zoneId: s.zoneId };
+  const pir = (name: string, zoneId: string, on: number) =>
+    series(
+      name,
+      "motion",
+      [
+        [0, 0],
+        [on, 1],
+        [on + 10, 0],
+      ],
+      { dataType: "boolean", zoneId },
+    );
+
+  it("draws one presence line per sub-zone, the aggregate on when any is on", () => {
+    const res = result([
+      pir("PIR a", "rdc", 60),
+      pir("PIR b", "rdc", 120),
+      pir("PIR c", "etage", 180),
+    ]);
+    const [presence] = buildRoomLanes(res, null, byZone);
+    expect(presence.detail.map((d) => [d.name, d.zoneId])).toEqual([
+      ["RDC", "rdc"],
+      ["ETAGE", "etage"],
+    ]);
+    const rdc = presence.detail[0] as BandLane;
+    const agg = presence.aggregate as BandLane;
+    const at = (lane: BandLane, m: number) => valueAtCursor(lane, T0 + m * MIN);
+    expect(at(rdc, 65)).toMatchObject({ state: "motion", on: 1, of: 2 });
+    expect(at(agg, 65)).toMatchObject({ state: "motion", on: 1, of: 3 });
+  });
+
+  it("averages the thermometers of one sub-zone into its line", () => {
+    const res = result([
+      series(
+        "T1",
+        "temperature",
+        [
+          [0, 18],
+          [60, 18],
+        ],
+        { zoneId: "rdc" },
+      ),
+      series(
+        "T2",
+        "temperature",
+        [
+          [0, 22],
+          [60, 22],
+        ],
+        { zoneId: "rdc" },
+      ),
+      series(
+        "T3",
+        "temperature",
+        [
+          [0, 15],
+          [60, 15],
+        ],
+        { zoneId: "etage" },
+      ),
+    ]);
+    const [temp] = buildRoomLanes(res, null, byZone);
+    const rdc = temp.detail.find((d) => d.name === "RDC")!;
+    expect(rdc.kind).toBe("line");
+    expect((rdc as { points: Point[] }).points.every(([, v]) => v === 20)).toBe(true);
+  });
+
+  it("keeps one line per series without detailOf", () => {
+    const res = result([pir("PIR a", "rdc", 60), pir("PIR b", "rdc", 120)]);
+    const [presence] = buildRoomLanes(res, null);
+    expect(presence.detail.map((d) => d.name)).toEqual(["PIR a", "PIR b"]);
+  });
+
+  it("shows no detail when everything sits in one sub-zone", () => {
+    const res = result([pir("PIR a", "rdc", 60), pir("PIR b", "rdc", 120)]);
+    const [presence] = buildRoomLanes(res, null, byZone);
+    expect(presence.detail).toEqual([]);
   });
 });

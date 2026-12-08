@@ -28,7 +28,10 @@ async function makeApp(opts: { connected: boolean }) {
     influxClient,
     equipmentManager,
     eventBus: {} as EventBus,
-    zoneManager: { getById: (id: string) => (id === "z1" ? ({ id } as never) : null) },
+    zoneManager: {
+      getById: (id: string) => (id === "z1" ? ({ id } as never) : null),
+      getDescendantIds: (id: string) => [id],
+    },
     sunlightManager: { getNights: () => [] },
     logger,
   });

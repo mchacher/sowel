@@ -56,6 +56,8 @@ export interface CurveLane {
   id: string;
   /** Equipment name on a detail lane, null on the group's aggregate. */
   name: string | null;
+  /** Spec 235 — on a sub-zone's detail line, the sub-zone it opens. */
+  zoneId?: string;
   points: Point[];
   /** Thermostat and heater setpoints, dashed over the temperature. */
   overlay?: Point[];
@@ -71,6 +73,8 @@ export interface BandLane {
   kind: "band";
   id: string;
   name: string | null;
+  /** Spec 235 — on a sub-zone's detail line, the sub-zone it opens. */
+  zoneId?: string;
   segments: BandSegment[];
   /** First time a state is known; before it the lane is hatched. Null: no state at all. */
   firstKnown: number | null;
@@ -324,11 +328,52 @@ const DECIMALS: Partial<Record<GroupKey, number>> = { temp: 1 };
 // Building the sheet
 // ============================================================
 
+/** Spec 235 — the detail line a series belongs to (its equipment, or a sub-zone). */
+export interface DetailLine {
+  id: string;
+  name: string;
+  zoneId?: string;
+}
+
+export type DetailOf = (s: ZoneHistorySeries) => DetailLine;
+
+/**
+ * Spec 235 — fold per-series detail lanes into detail lines: one per sub-zone
+ * (its members computed with the group's rule), one per series of the zone's
+ * own equipments. A line with one member keeps that member's drawing.
+ */
+function foldDetail<L extends Lane>(
+  pairs: { s: ZoneHistorySeries; lane: L }[],
+  detailOf: DetailOf | undefined,
+  merge: (members: L[]) => L,
+): Lane[] {
+  if (!detailOf) return pairs.map((p) => p.lane);
+  const lines = new Map<string, { line: DetailLine; members: L[] }>();
+  for (const { s, lane } of pairs) {
+    const line = detailOf(s);
+    const entry = lines.get(line.id) ?? { line, members: [] };
+    entry.members.push(lane);
+    lines.set(line.id, entry);
+  }
+  return [...lines.values()].map(({ line, members }) => ({
+    ...(members.length === 1 ? members[0] : merge(members)),
+    id: `detail:${line.id}`,
+    name: line.name,
+    ...(line.zoneId !== undefined && { zoneId: line.zoneId }),
+  }));
+}
+
 /**
  * The sheet's groups, in the spec's order, the highlighted group first among
  * its kind (curves, then states). Groups with no series are not returned.
+ * `detailOf` (spec 235) groups the detail lines by sub-zone; without it, one
+ * line per series.
  */
-export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | null): LaneGroup[] {
+export function buildRoomLanes(
+  result: ZoneHistoryResult,
+  highlight: GroupKey | null,
+  detailOf?: DetailOf,
+): LaneGroup[] {
   const bucketMs = result.resolution === "raw" ? 5 * 60_000 : 3_600_000;
   const byGroup = new Map<GroupKey, ZoneHistorySeries[]>();
   for (const s of result.series) {
@@ -377,7 +422,19 @@ export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | 
         ...(key === "lux" && { log: true, stepped: true }),
         ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       };
-      groups.push({ key, aggregate, detail: detail.length > 1 ? detail : [] });
+      const lines = foldDetail(
+        measures.map((s, i) => ({ s, lane: detail[i] })),
+        detailOf,
+        (members) => ({
+          ...members[0],
+          points: aggregateCurves(
+            members.map((m) => m.points),
+            CURVE_RULE[key] ?? "mean",
+            bucketMs,
+          ),
+        }),
+      );
+      groups.push({ key, aggregate, detail: lines.length > 1 ? lines : [] });
       continue;
     }
 
@@ -398,7 +455,12 @@ export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | 
         unit: "%",
         decimals: 0,
       };
-      groups.push({ key, aggregate, detail: detail.length > 1 ? detail : [] });
+      const lines = foldDetail(
+        series.map((s, i) => ({ s, lane: detail[i] })),
+        detailOf,
+        (members) => ({ ...members[0], points: aggregateSteps(members.map((m) => m.points)) }),
+      );
+      groups.push({ key, aggregate, detail: lines.length > 1 ? lines : [] });
       continue;
     }
 
@@ -408,10 +470,15 @@ export function buildRoomLanes(result: ZoneHistoryResult, highlight: GroupKey | 
       name: s.equipmentName,
       ...bandIntervals(s),
     }));
+    const lines = foldDetail(
+      series.map((s, i) => ({ s, lane: detail[i] })),
+      detailOf,
+      (members) => aggregateBands(key, members),
+    );
     groups.push({
       key,
       aggregate: aggregateBands(key, detail),
-      detail: detail.length > 1 ? detail : [],
+      detail: lines.length > 1 ? lines : [],
     });
   }
 

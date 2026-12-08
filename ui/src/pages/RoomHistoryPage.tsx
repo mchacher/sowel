@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { subZoneDetail } from "../components/history/sub-zone-detail";
 import { getZoneHistory } from "../api/history";
 import { useZones } from "../store/useZones";
 import { useZoneAggregation } from "../store/useZoneAggregation";
@@ -104,7 +105,12 @@ export function RoomHistoryPage() {
     };
   }, [zoneId, from, to]);
 
-  const all = useMemo(() => (data ? buildRoomLanes(data, highlight) : []), [data, highlight]);
+  // Spec 235 — under a parent zone, one detail line per direct sub-zone.
+  const detailOf = useMemo(() => subZoneDetail(zoneId, tree), [zoneId, tree]);
+  const all = useMemo(
+    () => (data ? buildRoomLanes(data, highlight, detailOf) : []),
+    [data, highlight, detailOf],
+  );
   const { shown, empty } = useMemo(() => splitEmptyGroups(all), [all]);
 
   const toggleDetail = useCallback(
