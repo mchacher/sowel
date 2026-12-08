@@ -1,6 +1,18 @@
 # Spec 232 — Room history page
 
-**Status**: Implemented 2026-12-07. Amends spec 231 before its release: the sheet becomes a page.
+**Status**: Implemented 2026-12-07, shipped in v1.94.0. Amends spec 231 before its release: the sheet becomes a page.
+
+**Amended 2026-12-07 (after v1.94.0, tested on production):**
+
+- Pills lose their outline: the strip reads as one line of readings again, as before v1.94.0, and a
+  tap still opens the page. The History button leaves the title and the pill row and sits at the far
+  right of the zone commands row (icon alone below 640 px, icon and label above), so it takes no width
+  from the pills (mockup B, artifact « Pastilles et bouton Historique »).
+- #1385: a curve is scaled on its own values; the humidity comfort band is drawn only where it falls
+  inside that scale.
+
+The body below is the spec as shipped; where it describes pill outlines or the button by the title,
+the amendment above supersedes it.
 
 ## Context
 
@@ -148,7 +160,7 @@ retention, forward disabled on the current window).
 - [x] AC1 — Tapping the temperature pill of a room opens `/home/:zoneId/history?group=temp`, with
       the temperature lane and tile first; the back gesture returns to the room.
 - [x] AC2 — The « History » button opens the page; it is absent from a room with no series.
-- [x] AC3 — Pills with history carry an outline; pills without do not and keep their behaviour.
+- [x] AC3 — Pills with history open the page; pills without keep their behaviour (no outline since the amendment).
 - [x] AC4 — On opening, the cursor is on now and the tiles of temperature, humidity, luminosity,
       power, presence, lights and shutters equal the pills.
 - [x] AC5 — Moving the cursor updates every tile; leaving the plot keeps the cursor where it is.

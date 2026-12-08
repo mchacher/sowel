@@ -152,6 +152,9 @@ export function HomePage() {
   const closeDrawer = useUiState((s) => s.closeZoneDrawer);
 
   const loading = zonesLoading || equipmentsLoading;
+  const hasCommands =
+    (!!aggData && (aggData.lightsTotal > 0 || aggData.shuttersTotal > 0)) ||
+    heaterModes.modes.length > 0;
 
   // No zone ID and no zones exist
   if (!zoneId && !zonesLoading && tree.length === 0) {
@@ -193,59 +196,47 @@ export function HomePage() {
           bar already names the zone, and the zone tree opens from its burger (spec
           196, decision pr1-tablette). */}
       <div className="hidden sm:block max-w-[1200px] mb-3">
-        <div className="hidden lg:flex items-center gap-3">
-          <h1 className="flex-1 min-w-0">{currentZone.name}</h1>
-          {historyGroups.size > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate(`/home/${zoneId}/history`)}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm border border-border bg-surface text-small text-text hover:bg-border-light cursor-pointer"
-            >
-              <History size={16} strokeWidth={1.5} />
-              {t("roomHistory.pageTitle")}
-            </button>
-          )}
-        </div>
+        <h1 className="hidden lg:block">{currentZone.name}</h1>
         <ZoneHeroLead zone={currentZone} aggData={aggData} />
       </div>
 
       {/* Strip pills + zone commands — visible on both mobile and desktop */}
       <div className="max-w-[1200px] mb-5">
         {zoneId && aggregationData[zoneId] && (
-          <div className="flex items-start gap-2">
-            <div className="flex-1 min-w-0">
-              <ZoneAggregationPills
-                data={aggregationData[zoneId]}
-                zoneId={zoneId}
-                historyEnabled={historyEnabled}
+          <ZoneAggregationPills
+            data={aggregationData[zoneId]}
+            zoneId={zoneId}
+            historyEnabled={historyEnabled}
+          />
+        )}
+        {/* The zone commands, and at the far right of their row the History
+            button: it takes no width from the pills (mockup B, 2026-12-07). */}
+        {(hasCommands || historyGroups.size > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {hasCommands && (
+              <ZoneCommands
+                hasLights={(aggData?.lightsTotal ?? 0) > 0}
+                hasShutters={(aggData?.shuttersTotal ?? 0) > 0}
+                hasStoppableShutters={hasStoppableShutters}
+                heaterModes={heaterModes.modes}
+                heaterCommonMode={heaterModes.common}
+                loading={commandLoading}
+                onCommand={handleZoneCommand}
               />
-            </div>
-            {/* Below lg the title lives in the top bar: the History button is an icon here. */}
+            )}
             {historyGroups.size > 0 && (
               <button
                 type="button"
                 onClick={() => navigate(`/home/${zoneId}/history`)}
                 aria-label={t("roomHistory.pageTitle")}
                 title={t("roomHistory.pageTitle")}
-                className="lg:hidden w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:bg-border-light cursor-pointer"
+                // Same height as the commands bar beside it (34 px buttons in a 44 px bar).
+                className="inline-flex items-center justify-center gap-1.5 h-11 min-w-11 px-2.5 sm:px-3 flex-shrink-0 ml-auto rounded-sm border border-border bg-surface text-small text-text hover:bg-border-light cursor-pointer"
               >
-                <History size={18} strokeWidth={1.5} />
+                <History size={16} strokeWidth={1.5} className="text-text-secondary" />
+                <span className="hidden sm:inline">{t("roomHistory.pageTitle")}</span>
               </button>
             )}
-          </div>
-        )}
-        {((aggData && (aggData.lightsTotal > 0 || aggData.shuttersTotal > 0)) ||
-          heaterModes.modes.length > 0) && (
-          <div className="mt-3">
-            <ZoneCommands
-              hasLights={(aggData?.lightsTotal ?? 0) > 0}
-              hasShutters={(aggData?.shuttersTotal ?? 0) > 0}
-              hasStoppableShutters={hasStoppableShutters}
-              heaterModes={heaterModes.modes}
-              heaterCommonMode={heaterModes.common}
-              loading={commandLoading}
-              onCommand={handleZoneCommand}
-            />
           </div>
         )}
       </div>

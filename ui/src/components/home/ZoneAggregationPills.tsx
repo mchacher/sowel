@@ -452,14 +452,15 @@ function StripPill({
     </>
   );
 
-  // Spec 232 — a pill with a series opens the room history page; its outline
-  // says it can be touched. An offline one too, the page naming the offline
-  // equipments under its lanes.
+  // Spec 232 — a pill with a series opens the room history page; an offline
+  // one too, the page naming the offline equipments under its lanes. No
+  // outline: the strip reads as one line of readings, as before v1.94, and
+  // the History button by the zone commands says the history is there.
   if (onOpenHistory) {
     return (
       <button
         type="button"
-        className={`${pillClass} ring-1 ring-inset ring-border cursor-pointer hover:bg-border-light`}
+        className={`${pillClass} cursor-pointer hover:bg-border-light`}
         title={title}
         onClick={onOpenHistory}
       >

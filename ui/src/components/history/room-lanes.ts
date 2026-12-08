@@ -566,3 +566,21 @@ export function shutterEnd(position: number): "closed" | "open" | null {
   if (shown === 100) return "open";
   return null;
 }
+
+/** A curve's vertical range: its values with 12 % padding each side (1 when flat). */
+export function curveRange(values: number[]): [number, number] {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const pad = (hi - lo) * 0.12 || 1;
+  return [lo - pad, hi + pad];
+}
+
+/** The part of a band (humidity comfort, 40 to 60 %) inside a range; null when outside. */
+export function bandInRange(
+  band: [number, number],
+  range: [number, number],
+): [number, number] | null {
+  const a = Math.max(band[0], range[0]);
+  const b = Math.min(band[1], range[1]);
+  return a < b ? [a, b] : null;
+}

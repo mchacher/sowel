@@ -201,10 +201,10 @@ describe("ZoneAggregationPills — room history page", () => {
     });
   });
 
-  it("opens the page on the temperature group, the pill outlined", async () => {
+  it("opens the page on the temperature group, the pill without outline", async () => {
     render(<ZoneAggregationPills data={data} zoneId="zone-bureau" historyEnabled />);
     const pill = screen.getByRole("button", { name: /20,5/ });
-    expect(pill.className).toContain("ring-1");
+    expect(pill.className).not.toContain("ring-1");
     await userEvent.click(pill);
     expect(navigate).toHaveBeenCalledWith("/home/zone-bureau/history?group=temp");
   });
