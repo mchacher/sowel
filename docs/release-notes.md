@@ -11,6 +11,20 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.95.x: Presence zones
+
+### v1.95.0 — 2026-12-08 { #v1-95-0 }
+
+A presence thermostat can now count presence in the rooms you choose. A heat pump whose thermostat sits at the root of the house no longer has to heat because someone walked into the garage or a basement sensor fired on its own.
+
+**After the update:** update the Presence Thermostat recipe to 1.3.0 (Plugins), then tick the rooms in its new « Presence zones » field. Left empty, the recipe watches its own zone as before.
+
+- Feat (recipes): **a recipe can ask for a list of zones** (spec 233, #1390). The field shows every zone of the house as checkboxes, in tree order. A zone deleted later drops out of the list on the next save. Presence Thermostat 1.3.0 is the first recipe to use it.
+- Fix (recipes): **eco comes back after the timeout again** (presence-thermostat 1.2.1, #1391; presence-heater 1.0.2, #1392). The countdown restarted on every change of the room's data (temperature, power, lights), not only on motion, so a busy zone never went back to eco. These two recipe updates are already in the plugin store and install on any version.
+- Docs: the zone list slot in [Recipe development](technical/recipe-development.md).
+
+---
+
 ## 1.94.x: Room history
 
 ### v1.94.1 — 2026-12-08 { #v1-94-1 }
