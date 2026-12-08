@@ -791,6 +791,52 @@ describe("buildRoomLanes with sub-zone detail (spec 235)", () => {
     expect((rdc as { points: Point[] }).points.every(([, v]) => v === 20)).toBe(true);
   });
 
+  it("lists the lines in tree order, not in the series' order", () => {
+    const ordered = (s: ZoneHistorySeries) => ({
+      ...byZone(s),
+      order: s.zoneId === "rdc" ? 0 : 1,
+    });
+    const res = result([pir("PIR c", "etage", 180), pir("PIR a", "rdc", 60)]);
+    const [presence] = buildRoomLanes(res, null, ordered);
+    expect(presence.detail.map((d) => d.name)).toEqual(["RDC", "ETAGE"]);
+  });
+
+  it("counts the series, not the lines, and overlays the zone's own setpoints only", () => {
+    const res = result([
+      series(
+        "T1",
+        "temperature",
+        [
+          [0, 18],
+          [60, 18],
+        ],
+        { zoneId: "rdc" },
+      ),
+      series(
+        "T2",
+        "temperature",
+        [
+          [0, 22],
+          [60, 22],
+        ],
+        { zoneId: "rdc" },
+      ),
+      series(
+        "T3",
+        "temperature",
+        [
+          [0, 15],
+          [60, 15],
+        ],
+        { zoneId: "etage" },
+      ),
+      series("Th salon", "setpoint", [[0, 21]], { zoneId: "rdc" }),
+    ]);
+    const [temp] = buildRoomLanes(res, null, byZone);
+    expect(temp.count).toBe(3);
+    expect(temp.aggregate.kind === "line" && temp.aggregate.overlay).toBeFalsy();
+  });
+
   it("keeps one line per series without detailOf", () => {
     const res = result([pir("PIR a", "rdc", 60), pir("PIR b", "rdc", 120)]);
     const [presence] = buildRoomLanes(res, null);

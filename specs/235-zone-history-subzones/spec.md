@@ -24,9 +24,11 @@ The data is there: every sensor's series is recorded under its equipment. Only t
 ### FR1 — Selection (backend)
 
 - `GET /api/v1/history/zone/:zoneId` selects the enabled equipments of the zone and of every descendant zone (`zoneManager.getDescendantIds`), with the existing category, light-state and historize filters.
-- A `power` series counts only when its equipment is a submeter (`isSubmeterEquipment`), the rule the live zone power sum follows: the grid total and the production meters never add to a zone's power. This also applies to a zone's own equipments.
+- The live aggregation's rules apply to every zone, the zone's own equipments included:
+  - a `power` series counts only when its equipment is a submeter (`isSubmeterEquipment`): the grid total and the production meters never add to a zone's power;
+  - a `temperature` counts only under the alias `temperature`: a water heater's `water_temperature` or a stove's own probe stays out of the mean.
 - Each series carries the `zoneId` of its equipment.
-- `offline` names the offline equipments of the zone and its descendants, as the pills' offline dot does (#1134).
+- `offline` names the offline equipments of the zone and its descendants that feed a group under the same rules, as the pills' offline dot does (#1134).
 
 ### FR2 — Lanes (UI)
 
@@ -34,7 +36,11 @@ The data is there: every sensor's series is recorded under its equipment. Only t
 - Detail lines, for a zone with sub-zones:
   - one line per **direct sub-zone** that has series in the group, named after the sub-zone, computed over its series with the group's rule;
   - one line per equipment placed directly in the zone, named after the equipment, as today.
+- The zone's own equipments come first, then the sub-zones in tree order.
 - A zone with no sub-zone keeps today's detail: one line per equipment.
+- The setpoint dashed over the temperature comes from the zone's own setpoints only: under a parent zone, a mean of every room's setpoint is a number no thermostat holds.
+- The tile's « mean of N » / « sum of N » counts series, not detail lines.
+- Following a sub-zone link (or Back) starts that zone's page afresh: window, cursor and open details do not carry over.
 - A sub-zone line's name links to that sub-zone's history on the same group (`/home/<subZoneId>/history?group=<key>`).
 - The detail opens only when it has more than one line, as today.
 
@@ -46,7 +52,7 @@ The data is there: every sensor's series is recorded under its equipment. Only t
 
 - [ ] AC1 — On production, `Maison`'s history shows a presence lane that is on whenever a sensor of the house detected motion, with one detail line per floor.
 - [ ] AC2 — `Maison`'s presence pill opens its history on presence.
-- [ ] AC3 — A room with no sub-zone shows exactly what it showed before.
+- [ ] AC3 — A room with no sub-zone shows what it showed before, except that its power counts the loads only and its temperature the `temperature` aliases only, as its pills do.
 - [ ] AC4 — A zone's power lane never adds the grid total or a production meter.
 - [ ] AC5 — A floor's detail line opens that floor's history.
 
@@ -57,7 +63,7 @@ The data is there: every sensor's series is recorded under its equipment. Only t
 - **Deep trees**: a sub-zone line covers its whole subtree (a floor line includes every room of the floor).
 - **Annex (Solite) zones under a zone**: they are sub-zones like any other.
 - **Many series at the root** (about 90 bindings on production): one request still, queries in parallel as today.
-- **Temperature at the root**: the mean of every thermometer of the house, as the live pill computes it.
+- **Temperature at the root**: the mean of every `temperature` alias of the house, as the live pill computes it.
 
 ## Docs delta
 

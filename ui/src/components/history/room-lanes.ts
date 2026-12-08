@@ -87,8 +87,10 @@ export type Lane = CurveLane | BandLane;
 export interface LaneGroup {
   key: GroupKey;
   aggregate: Lane;
-  /** One lane per equipment; empty when the group has a single one (no « Detail »). */
+  /** One lane per equipment (per sub-zone under a parent, spec 235); empty when there is a single one. */
   detail: Lane[];
+  /** Spec 235 — how many series the aggregate is computed over (« mean of N »). */
+  count: number;
 }
 
 // ============================================================
@@ -333,6 +335,8 @@ export interface DetailLine {
   id: string;
   name: string;
   zoneId?: string;
+  /** Display order: the zone's own equipments first, then the sub-zones in tree order. */
+  order?: number;
 }
 
 export type DetailOf = (s: ZoneHistorySeries) => DetailLine;
@@ -355,12 +359,14 @@ function foldDetail<L extends Lane>(
     entry.members.push(lane);
     lines.set(line.id, entry);
   }
-  return [...lines.values()].map(({ line, members }) => ({
-    ...(members.length === 1 ? members[0] : merge(members)),
-    id: `detail:${line.id}`,
-    name: line.name,
-    ...(line.zoneId !== undefined && { zoneId: line.zoneId }),
-  }));
+  return [...lines.values()]
+    .sort((a, b) => (a.line.order ?? -1) - (b.line.order ?? -1))
+    .map(({ line, members }) => ({
+      ...(members.length === 1 ? members[0] : merge(members)),
+      id: `detail:${line.id}`,
+      name: line.name,
+      ...(line.zoneId !== undefined && { zoneId: line.zoneId }),
+    }));
 }
 
 /**
@@ -391,7 +397,11 @@ export function buildRoomLanes(
 
     if (CURVE_GROUPS.has(key)) {
       const measures = series.filter((s) => s.category !== "setpoint");
-      const setpoints = series.filter((s) => s.category === "setpoint");
+      // Spec 235 — the zone's own setpoints only: under a parent zone, a mean of
+      // every room's setpoint would be a number no thermostat holds.
+      const setpoints = series.filter(
+        (s) => s.category === "setpoint" && s.zoneId === result.zoneId,
+      );
       if (!measures.length) continue; // a setpoint alone has nothing to sit on
       const unit = measures[0].unit;
       const decimals = DECIMALS[key] ?? 0;
@@ -434,7 +444,12 @@ export function buildRoomLanes(
           ),
         }),
       );
-      groups.push({ key, aggregate, detail: lines.length > 1 ? lines : [] });
+      groups.push({
+        key,
+        aggregate,
+        detail: lines.length > 1 ? lines : [],
+        count: measures.length,
+      });
       continue;
     }
 
@@ -460,7 +475,12 @@ export function buildRoomLanes(
         detailOf,
         (members) => ({ ...members[0], points: aggregateSteps(members.map((m) => m.points)) }),
       );
-      groups.push({ key, aggregate, detail: lines.length > 1 ? lines : [] });
+      groups.push({
+        key,
+        aggregate,
+        detail: lines.length > 1 ? lines : [],
+        count: series.length,
+      });
       continue;
     }
 
@@ -479,6 +499,7 @@ export function buildRoomLanes(
       key,
       aggregate: aggregateBands(key, detail),
       detail: lines.length > 1 ? lines : [],
+      count: series.length,
     });
   }
 

@@ -158,6 +158,14 @@ describe("selectZoneHistoryBindings over sub-zones (spec 235)", () => {
     expect(selectZoneHistoryBindings(eqs, ROOT)).toEqual([]);
   });
 
+  it("keeps only the alias `temperature` of a temperature, as the live mean does", () => {
+    const eqs = [
+      equipment("Chauffe-eau", "water_heater", [binding("water_temperature", "temperature")]),
+      equipment("THR", "sensor", [binding("temperature", "temperature")], { zoneId: "room" }),
+    ];
+    expect(names(selectZoneHistoryBindings(eqs, ROOT))).toEqual(["THR.temperature"]);
+  });
+
   it("counts the power of a submeter, never the grid total", () => {
     const eqs = [
       equipment("Compteur", "main_energy_meter", [binding("power", "power")]),
@@ -189,6 +197,27 @@ describe("queryZoneHistory over sub-zones (spec 235)", () => {
     );
     expect(res.series.map((s) => s.zoneId)).toEqual(["room"]);
     expect(res.offline).toEqual(["PIR"]);
+  });
+
+  it("does not name an offline grid meter, whose power is not drawn", async () => {
+    const eqs = [
+      equipment("Compteur", "main_energy_meter", [binding("power", "power")], {
+        status: "offline",
+      }),
+    ];
+    const to = new Date("2026-12-07T15:00:00Z");
+    const res = await queryZoneHistory(
+      {
+        influxClient: makeInflux([]),
+        equipments: eqs,
+        zoneIds: new Set([ZONE]),
+        getNights: () => [],
+      },
+      ZONE,
+      { from: new Date(to.getTime() - 24 * H), to },
+      logger,
+    );
+    expect(res.offline).toEqual([]);
   });
 });
 

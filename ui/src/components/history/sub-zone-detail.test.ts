@@ -18,8 +18,18 @@ describe("subZoneDetail (spec 235)", () => {
 
   it("maps a grandchild's series to the direct child", () => {
     const detailOf = subZoneDetail("maison", tree)!;
-    expect(detailOf(series("salon"))).toEqual({ id: "zone:rdc", name: "RDC", zoneId: "rdc" });
-    expect(detailOf(series("etage"))).toEqual({ id: "zone:etage", name: "ETAGE", zoneId: "etage" });
+    expect(detailOf(series("salon"))).toEqual({
+      id: "zone:rdc",
+      name: "RDC",
+      zoneId: "rdc",
+      order: 0,
+    });
+    expect(detailOf(series("etage"))).toEqual({
+      id: "zone:etage",
+      name: "ETAGE",
+      zoneId: "etage",
+      order: 1,
+    });
   });
 
   it("keeps the zone's own equipment on its own line", () => {

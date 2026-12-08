@@ -44,7 +44,17 @@ function findZone(tree: ZoneWithChildren[], id: string): ZoneWithChildren | null
 const isGroupKey = (v: string | null): v is GroupKey =>
   v !== null && (GROUP_ORDER as readonly string[]).includes(v);
 
+/**
+ * Spec 235 — keyed by the zone: a sub-zone's link (or Back) changes the zone
+ * with the page mounted, and the window, cursor and open details of the
+ * previous zone must not carry over (a stale 7-day window answers 400).
+ */
 export function RoomHistoryPage() {
+  const { zoneId = "" } = useParams();
+  return <RoomHistoryView key={zoneId} />;
+}
+
+function RoomHistoryView() {
   useWsSubscription(["zones"]);
   const { t } = useTranslation();
   const navigate = useNavigate();

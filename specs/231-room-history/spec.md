@@ -31,7 +31,8 @@ them: it keeps 200 items, seven to eight hours in a busy room.
 - Periods past seven days (30 days, a year): past the raw retention, bands would turn into hourly
   rates. A later spec if wanted.
 - Sub-zones: the sheet shows the zone's own equipments, as the sparklines do. A parent zone with no
-  equipment of its own gets the empty state (see Edge cases).
+  equipment of its own gets the empty state (see Edge cases). **Amended by spec 235**: the history
+  includes the sub-zones.
 - Recipe attribution on the bands (« by Presence heating »). The activity feed has it; bands do not.
 - Backfilling history for the newly historized categories: recording starts at the update.
 - Saving the sheet as an Analyse chart, exporting data.
