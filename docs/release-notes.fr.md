@@ -11,6 +11,20 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.95.x : Zones de présence
+
+### v1.95.0 — 2026-12-08 { #v1-95-0 }
+
+Un thermostat présence peut désormais compter la présence dans les pièces de votre choix. Une pompe à chaleur dont le thermostat est à la racine de la maison ne chauffe plus parce que quelqu'un est passé au garage ou qu'un détecteur du sous-sol s'est déclenché tout seul.
+
+**Après la mise à jour :** mettez la recette Thermostat présence en 1.3.0 (Plugins), puis cochez les pièces dans son nouveau champ « Zones de présence ». Laissé vide, la recette surveille sa propre zone, comme avant.
+
+- Feat (recettes) : **une recette peut demander une liste de zones** (spec 233, #1390). Le champ présente toutes les zones de la maison en cases à cocher, dans l'ordre de l'arbre. Une zone supprimée plus tard disparaît de la liste au prochain enregistrement. Thermostat présence 1.3.0 est la première recette à s'en servir.
+- Fix (recettes) : **l'éco revient bien après le délai** (presence-thermostat 1.2.1, #1391 ; presence-heater 1.0.2, #1392). Le décompte repartait à chaque changement des données de la pièce (température, puissance, lumières), pas seulement au mouvement, si bien qu'une zone animée ne repassait jamais en éco. Ces deux mises à jour de recettes sont déjà dans le store et s'installent sur toute version.
+- Docs : le slot liste de zones dans [Développement de recettes](technical/recipe-development.md).
+
+---
+
 ## 1.94.x : Historique de la pièce
 
 ### v1.94.1 — 2026-12-08 { #v1-94-1 }
