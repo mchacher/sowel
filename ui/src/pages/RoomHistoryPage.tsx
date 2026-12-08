@@ -253,6 +253,8 @@ export function RoomHistoryPage() {
             live={live}
             zoneData={zoneData}
             compact={phone}
+            from={from}
+            end={end}
           />
           <div className="card px-3 sm:px-4 pt-3 sm:pt-3.5 pb-1">
             <RoomHistoryPlot

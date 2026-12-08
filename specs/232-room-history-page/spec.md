@@ -11,6 +11,19 @@
 - #1385: a curve is scaled on its own values; the humidity comfort band is drawn only where it falls
   inside that scale.
 
+**Amended 2026-12-08 (maintainer's choice between two mockups, variant B):**
+
+- Min and max are back, without labels on the plot. Each main curve marks its lowest and highest
+  points of the window with a small ring; the values sit by the lane's name (« ↓ 20,1° ↑ 22,5° »),
+  under it on a computer and at the right of the name line on a phone. A tap on a value moves the
+  cursor to that point. The tiles carry the same two values under the cursor value. A flat curve,
+  a detail lane and a band have none. Variant A (labels above the peak and under the trough, in a
+  kept margin) was turned down: 30 px more per curve.
+- The setpoint's dashed line is named at its right end (« consigne 20,0° »), so it is not read as a
+  min line.
+- « Détail » is no longer a blue link beside the name: the name itself is the toggle, with a chevron
+  and the number of equipments (« › Température 2 »). Names are HTML over the plot, not SVG text.
+
 The body below is the spec as shipped; where it describes pill outlines or the button by the title,
 the amendment above supersedes it.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
   bandInRange,
+  windowExtremes,
   curveRange,
   aggregateCurves,
   bandIntervals,
@@ -654,5 +655,66 @@ describe("humidity range and comfort band (#1385)", () => {
 
   it("pads a flat series by one unit", () => {
     expect(curveRange([45, 45])).toEqual([44, 46]);
+  });
+});
+
+describe("window lowest and highest points", () => {
+  const pts: [number, number][] = [
+    [0, 21],
+    [10, 19.5],
+    [20, 22.4],
+    [30, 20],
+    [40, 23],
+  ];
+
+  it("finds the lowest and highest points with their time", () => {
+    expect(windowExtremes(pts, 0, 30)).toEqual({ min: [10, 19.5], max: [20, 22.4] });
+  });
+
+  it("keeps to the window: a point past the data end is left out", () => {
+    expect(windowExtremes(pts, 15, 35)).toEqual({ min: [30, 20], max: [20, 22.4] });
+  });
+
+  it("keeps the first point when a value repeats", () => {
+    expect(
+      windowExtremes(
+        [
+          [0, 20],
+          [5, 19],
+          [9, 19],
+          [12, 21],
+        ],
+        0,
+        20,
+      )?.min,
+    ).toEqual([5, 19]);
+  });
+
+  it("counts the level a stepped curve holds into the window", () => {
+    // 0 lx written before the window, then 300 and 50 inside it.
+    const lux: [number, number][] = [
+      [-10, 0],
+      [5, 300],
+      [20, 50],
+    ];
+    expect(windowExtremes(lux, 0, 30, true)).toEqual({ min: [0, 0], max: [5, 300] });
+    expect(windowExtremes(lux, 0, 30)).toEqual({ min: [20, 50], max: [5, 300] });
+    // One write inside the window still changes the drawn curve.
+    expect(windowExtremes(lux.slice(0, 2), 0, 30, true)).toEqual({ min: [0, 0], max: [5, 300] });
+  });
+
+  it("gives nothing for a flat curve or a single point", () => {
+    expect(
+      windowExtremes(
+        [
+          [0, 20],
+          [5, 20],
+        ],
+        0,
+        10,
+      ),
+    ).toBeNull();
+    expect(windowExtremes([[0, 20]], 0, 10)).toBeNull();
+    expect(windowExtremes(pts, 100, 200)).toBeNull();
   });
 });
