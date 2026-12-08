@@ -96,6 +96,14 @@ const END_STATE_VOCABULARY = new Set(["CLOSED", "OPENING", "CLOSING", "FAULT"]);
  * itself is resolved by the expected state whenever it comes (O6).
  */
 export const LATE_OUTCOME_GRACE_MS = 300_000;
+
+/**
+ * Spec 234 — order categories delivered when a sleepy device next wakes (the
+ * plugin keeps them), never followed to an outcome.
+ */
+export const WAKE_DELIVERED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
+  "set_motion_sensitivity",
+]);
 /** The device key a fault reason is read from (spec 188 O3). */
 const FAULT_REASON_KEY = "why";
 /** Fault reasons the UI words itself (spec 188 O6); others are shown raw. */
@@ -463,6 +471,23 @@ export class OrderConfirmationTracker {
         integrationIds,
         source,
       });
+      return;
+    }
+
+    // Spec 234 — a battery sensor's setting reaches it at its next wake-up,
+    // minutes or hours later, and the plugin keeps it until then: there is no
+    // outcome to wait for here, and one alarm per sensor would be noise.
+    const wakeSetting = this.equipmentManager
+      .getOrderBindingsWithDetails(equipmentId)
+      .some(
+        (b) =>
+          b.alias === alias &&
+          b.category !== undefined &&
+          WAKE_DELIVERED_ORDER_CATEGORIES.has(b.category),
+      );
+    if (wakeSetting) {
+      retirePrevious();
+      if (previous?.alarmRaised) this.resolveAlarm(previous, "superseded by an exempt order");
       return;
     }
 

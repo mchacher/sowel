@@ -72,6 +72,10 @@ The z2m plugin already acts on the one moment it knows a sleepy device is awake,
 
 - After the release of both, the user's Tuya PIRs get the new bindings and are set to `low`, with the user's go for each production write.
 
+### FR7 — No order confirmation alarm (amendment, v1.96.1)
+
+- The order confirmation tracker (spec 141) never follows a `set_motion_sensitivity` order. In v1.96.0 it did: 30 s after the order it raised one « order not confirmed » alarm per sleeping sensor, pushed to the phone, then a « recovered » one at each wake-up (12 alarms on production on 2026-12-08).
+
 ## Acceptance Criteria
 
 - [ ] AC1 — On production, a sensitivity order sent to a sleeping Tuya PIR is delivered at its next motion, and the equipment page then shows the new value, without anyone standing in front of it at the moment of the click. This also checks that Zigbee2MQTT echoes the value after the set for these models (converter state, `optimistic` on).

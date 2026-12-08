@@ -390,7 +390,7 @@ A device with a pilot-wire point binds its mode and its metering (`power`, `ener
 
 ### 2h Motion sensitivity (spec 234)
 
-A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity` order, both under the device's key (`sensitivity` from Zigbee2MQTT). The values are the plugin's enum (`low`, `medium`, `high` for Tuya PIRs); the UI labels those three and shows any other as is. Neither is historized by default nor aggregated by zones. The equipment page's Configuration card shows the row when the order is bound, and waits for the data point to report a pick: a battery sensor takes it at its next wake-up.
+A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity` order, both under the device's key (`sensitivity` from Zigbee2MQTT). The values are the plugin's enum (`low`, `medium`, `high` for Tuya PIRs); the UI labels those three and shows any other as is. Neither is historized by default nor aggregated by zones. The equipment page's Configuration card shows the row when the order is bound, and waits for the data point to report a pick: a battery sensor takes it at its next wake-up. For the same reason the order confirmation tracker (spec 141) never follows a `set_motion_sensitivity` order (`WAKE_DELIVERED_ORDER_CATEGORIES`): it would raise one alarm per sleeping sensor after 30 s.
 
 ### 3 Per-binding category override
 
