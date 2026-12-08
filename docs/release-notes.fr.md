@@ -11,6 +11,22 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.97.x : Historique de la maison et des étages
+
+### v1.97.0 — 2026-12-08 { #v1-97-0 }
+
+L'historique de la maison ou d'un étage montre maintenant ce qui s'est passé en dessous. Sur la page de la maison, la bande présence s'allume dès qu'un capteur détecte un mouvement, où qu'il soit : c'est ce que suit une PAC qui chauffe toute la maison.
+
+- Nouveauté (zones) : **l'historique d'une zone inclut ses sous-zones** (spec 235, #1400).
+  - Chaque bande se calcule sur tous les équipements en dessous de la zone, comme ses pastilles.
+  - Sous une zone parente, le détail montre une ligne par sous-zone (RDC, étage), et le nom d'une sous-zone ouvre son propre historique.
+  - La pastille présence de la maison ouvre maintenant l'historique.
+  - Dans toute zone, la puissance n'additionne que les consommateurs (jamais le compteur général ni la production solaire), et la température laisse de côté la sonde d'un chauffe-eau ou d'un poêle, comme le faisaient déjà les pastilles.
+  - La consigne en pointillé est celle du thermostat de la zone.
+- Docs : [Zones](user/zones.md), section historique de la pièce.
+
+---
+
 ## 1.96.x : Sensibilité des détecteurs
 
 ### v1.96.1 — 2026-12-08 { #v1-96-1 }
