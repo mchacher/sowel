@@ -246,7 +246,7 @@
     "icon": "Thermometer",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-thermostat",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "tags": ["automation", "heating", "thermostat", "presence"],
     "i18n": {
       "fr": {
@@ -256,7 +256,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "ca5271d774601abfc4be985dda5f402d335675cfbaa7df90f1d51daf9465b074"
+    "sha256": "3b4c66d66bd0731851e964ad17732af715b7a58f1b8247baec2635335150dd23"
   },
   {
     "id": "motion-light",
