@@ -584,3 +584,20 @@ export function bandInRange(
   const b = Math.min(band[1], range[1]);
   return a < b ? [a, b] : null;
 }
+
+/** The lowest and highest points of a curve inside [from, end]; null when flat or empty. */
+export function windowExtremes(
+  points: Point[],
+  from: number,
+  end: number,
+): { min: Point; max: Point } | null {
+  const inside = points.filter((p) => p[0] >= from && p[0] <= end);
+  if (inside.length < 2) return null;
+  let min = inside[0];
+  let max = inside[0];
+  for (const p of inside) {
+    if (p[1] < min[1]) min = p;
+    if (p[1] > max[1]) max = p;
+  }
+  return min[1] === max[1] ? null : { min, max };
+}

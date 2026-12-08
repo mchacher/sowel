@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import {
   GROUP_COLOR,
   bandInRange,
   curveRange,
+  windowExtremes,
   gapSplit,
   stepValueAt,
   valueAtCursor,
@@ -86,6 +88,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
   const xs = (tm: number) => X0 + ((tm - from) / (to - from)) * (X1 - X0);
   // A room with few groups gets taller curves, a crowded one on a phone smaller.
   const few = groups.length <= 3;
+  const anyDetail = groups.some((g) => g.detail.length > 0);
   const scale = top ? (few ? 1.4 : 0.65) : few ? 1.5 : 1;
 
   // The temperature group's setpoint, written in the heating band's segments.
@@ -168,19 +171,18 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     else return;
     e.preventDefault();
   };
-  const cursorTime = dayTicks
-    ? `${new Date(cursor).toLocaleDateString(currentLocale(), { weekday: "short" })} ${formatClockTime(cursor)}`
-    : formatClockTime(cursor);
+  const timeWord = (tm: number) =>
+    dayTicks
+      ? `${new Date(tm).toLocaleDateString(currentLocale(), { weekday: "short" })} ${formatClockTime(tm)}`
+      : formatClockTime(tm);
+  const cursorTime = timeWord(cursor);
   const chipW = dayTicks ? 78 : 48;
   const chipX = Math.min(Math.max(cx - chipW / 2, X0), X1 - chipW);
-
-  const detailLabel = (key: GroupKey) =>
-    open.has(key) ? t("roomHistory.collapse") : t("roomHistory.detail");
 
   return (
     <div
       ref={hostRef}
-      className="w-full select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+      className="relative w-full select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
       tabIndex={0}
       role="group"
       aria-label={t("roomHistory.cursorHint")}
@@ -236,70 +238,8 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           })}
           {rows.map((row) => {
             const { group, lane, child, y: ry, h } = row;
-            const label = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
-            const showDetail = !child && group.detail.length > 0;
-            const labelY = top ? ry - 5 : lane.kind === "band" ? ry + h / 2 + 4 : ry + 12;
-            const labelX = top ? 0 : child ? 10 : 0;
-            // About 6.5 px a character at 12 px: the name stops before « Détail ».
-            const maxChars = top ? 40 : child ? 22 : showDetail ? 13 : 20;
-            const shown = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
             return (
               <g key={`${group.key}:${lane.id}`}>
-                <text
-                  x={labelX}
-                  y={labelY}
-                  className={
-                    child ? "fill-text-tertiary text-micro" : "fill-text-secondary text-caption"
-                  }
-                >
-                  {shown}
-                  {showDetail && top && (
-                    <tspan
-                      dx={8}
-                      className="fill-primary cursor-pointer outline-none focus-visible:underline"
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={open.has(group.key)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleDetail(group.key);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onToggleDetail(group.key);
-                        }
-                      }}
-                    >
-                      {detailLabel(group.key)}
-                    </tspan>
-                  )}
-                </text>
-                {showDetail && !top && (
-                  <text
-                    x={LW - 10}
-                    y={labelY}
-                    textAnchor="end"
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={open.has(group.key)}
-                    className="fill-primary text-caption cursor-pointer outline-none focus-visible:underline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleDetail(group.key);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onToggleDetail(group.key);
-                      }
-                    }}
-                  >
-                    {detailLabel(group.key)}
-                  </text>
-                )}
                 <rect
                   x={X0}
                   y={ry}
@@ -369,6 +309,89 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           </text>
         </svg>
       )}
+      {width > 0 &&
+        rows.map(({ group, lane, child, y: ry, h }) => {
+          const name = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
+          const expandable = !child && group.detail.length > 0;
+          const isOpen = open.has(group.key);
+          const ex = !child && lane.kind === "line" ? windowExtremes(lane.points, from, end) : null;
+          // The name line: above the lane on a phone, in the label column otherwise.
+          const boxTop = top
+            ? ry - (child ? 14 : TOP_LABEL)
+            : lane.kind === "band"
+              ? ry + h / 2 - 10
+              : ry;
+          const readout = ex && (
+            <span className="inline-flex items-center gap-2.5 text-micro text-text-secondary tabular-nums whitespace-nowrap">
+              {(["min", "max"] as const).map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  // A tap takes the cursor to the point.
+                  title={t(w === "min" ? "roomHistory.lowestAt" : "roomHistory.highestAt", {
+                    value: formatGroupValue(group.key, ex[w][1]),
+                    time: timeWord(ex[w][0]),
+                  })}
+                  className="inline-flex items-center gap-0.5 rounded-sm px-0.5 hover:text-text hover:bg-border-light cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCursor(ex[w][0]);
+                  }}
+                >
+                  {w === "min" ? (
+                    <ArrowDown size={11} strokeWidth={1.5} />
+                  ) : (
+                    <ArrowUp size={11} strokeWidth={1.5} />
+                  )}
+                  {formatGroupValue(group.key, ex[w][1], true)}
+                </button>
+              ))}
+            </span>
+          );
+          const title = expandable ? (
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              title={isOpen ? t("roomHistory.collapse") : t("roomHistory.detail")}
+              className="inline-flex max-w-full items-center gap-1 -ml-1 pl-0.5 pr-1.5 h-5 rounded-sm text-caption text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleDetail(group.key);
+              }}
+            >
+              <ChevronRight
+                size={14}
+                strokeWidth={1.5}
+                className={`flex-shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`}
+              />
+              <span className="truncate">{name}</span>
+              <span className="flex-shrink-0 rounded-full bg-border-light px-1.5 text-micro text-text-tertiary tabular-nums">
+                {group.detail.length}
+              </span>
+            </button>
+          ) : (
+            <span
+              className={`max-w-full truncate ${
+                child
+                  ? "text-micro text-text-tertiary pl-5"
+                  : `text-caption text-text-secondary ${anyDetail ? "pl-4" : ""}`
+              }`}
+            >
+              {name}
+            </span>
+          );
+          return (
+            <div
+              key={`l:${group.key}:${lane.id}`}
+              className={`absolute flex ${top ? "items-center justify-between gap-2" : "flex-col items-start gap-0.5"}`}
+              style={{ left: 0, top: boxTop, width: top ? X1 : LW - 8 }}
+              onMouseMove={(e) => e.stopPropagation()}
+            >
+              {title}
+              {readout && <span className={top ? "" : anyDetail ? "pl-4" : ""}>{readout}</span>}
+            </div>
+          );
+        })}
     </div>
   );
 }
@@ -481,6 +504,7 @@ function CurveLaneSvg({
       ? []
       : niceTicks(lo, hi);
   const cursorValue = cursor !== null ? valueAtCursor(lane, cursor) : null;
+  const extremes = windowExtremes(lane.points, from, end);
 
   return (
     <g>
@@ -533,6 +557,25 @@ function CurveLaneSvg({
           opacity={0.65}
         />
       )}
+      {!child && lane.overlay && lane.overlay.length > 0 && (
+        // Named at its right end, so the dashed line is not read as a min.
+        <text
+          x={cx(end) - 10}
+          y={r1(ys(lane.overlay[lane.overlay.length - 1][1])) - 4}
+          textAnchor="end"
+          className="text-micro"
+          style={{
+            fill: color,
+            paintOrder: "stroke",
+            stroke: "var(--color-surface)",
+            strokeWidth: 3,
+          }}
+        >
+          {t("roomHistory.setpoint", {
+            value: formatGroupValue(groupKey, lane.overlay[lane.overlay.length - 1][1], true),
+          })}
+        </text>
+      )}
       {grid.map((g) => (
         <GridLabel
           key={g}
@@ -541,6 +584,25 @@ function CurveLaneSvg({
           text={lane.log ? formatNumber(g) : formatGroupValue(groupKey, g, true)}
         />
       ))}
+      {/* The window's lowest and highest points; their values sit by the lane's name. */}
+      {!child &&
+        extremes &&
+        (["max", "min"] as const).map((which) => {
+          const [tm, v] = extremes[which];
+          const px = cx(tm);
+          const py = r1(ys(v));
+          return (
+            <circle
+              key={which}
+              cx={px}
+              cy={py}
+              r={2.6}
+              fill="var(--color-surface)"
+              stroke={color}
+              strokeWidth={1.4}
+            />
+          );
+        })}
       {cursorValue && cursorValue.kind === "number" && (
         <circle
           cx={cx(cursor!)}
