@@ -954,3 +954,60 @@ describe("heater bindings (spec 217)", () => {
     ]);
   });
 });
+
+describe("motion sensor sensitivity (spec 234)", () => {
+  const pir = {
+    id: "dev-1",
+    name: "Tuya_PIR_07",
+    data: [
+      { id: "d1", key: "occupancy", category: "motion", type: "boolean" },
+      { id: "d2", key: "battery", category: "battery", type: "number" },
+      { id: "d3", key: "sensitivity", category: "motion_sensitivity", type: "enum" },
+      { id: "d4", key: "linkquality", category: "generic", type: "number" },
+    ],
+    orders: [
+      { id: "o1", key: "sensitivity", category: "set_motion_sensitivity", type: "enum" },
+      { id: "o2", key: "keep_time", type: "enum" },
+    ],
+  } as unknown as DeviceWithDetails;
+
+  it("plans the sensitivity data and order under `sensitivity`, data not historized", () => {
+    const plan = computeBindingPlan([pir], "sensor");
+    const sens = plan.filter((p) => p.key === "sensitivity");
+    expect(sens.map((p) => [p.kind, p.alias, p.historized])).toEqual([
+      ["data", "sensitivity", false],
+      ["order", "sensitivity", false],
+    ]);
+    expect(plan.some((p) => p.key === "keep_time")).toBe(false);
+  });
+
+  it("offers them as missing on a PIR bound before the categories existed", () => {
+    const bound = (deviceDataId: string, alias: string) =>
+      ({
+        id: `b-${deviceDataId}`,
+        deviceDataId,
+        alias,
+        deviceId: "dev-1",
+      }) as unknown as DataBindingWithValue;
+    const missing = computeMissingBindings(
+      [pir],
+      "sensor",
+      [bound("d1", "occupancy"), bound("d2", "battery")],
+      [],
+    );
+    expect(missing.map((p) => [p.kind, p.key])).toEqual([
+      ["data", "sensitivity"],
+      ["order", "sensitivity"],
+    ]);
+  });
+
+  it("leaves an uncategorised sensitivity order alone (older plugin)", () => {
+    const old = {
+      ...pir,
+      data: pir.data.map((d) => (d.key === "sensitivity" ? { ...d, category: "generic" } : d)),
+      orders: pir.orders.map((o) => ({ ...o, category: undefined })),
+    } as DeviceWithDetails;
+    const plan = computeBindingPlan([old], "sensor");
+    expect(plan.some((p) => p.key === "sensitivity")).toBe(false);
+  });
+});

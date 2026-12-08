@@ -142,6 +142,8 @@ A shutter, an awning and a door can be switched into one another from the equipm
 
 The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
 
+**Motion sensitivity.** When a motion sensor exposes a sensitivity setting, its equipment page shows a **Motion sensitivity** row in the Configuration card (admins only), with Low, Medium and High. A battery sensor sleeps between two detections, so it takes the new value at its next wake-up, that is, the next motion it detects; until then the row says **Waiting for the sensor**. Lower it when a sensor triggers with nobody around.
+
 Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mode](modes.md) toggle through **Administration > Buttons**.
 
 ### Energy

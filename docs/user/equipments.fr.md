@@ -184,6 +184,9 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 
 - **Contrôles :** Affichage en lecture seule avec icônes et unités appropriées
 - **Données typiques :** température, humidité, pression, CO2, COV, luminosité, bruit, batterie
+
+**Sensibilité du détecteur.** Quand un détecteur de mouvement expose un réglage de sensibilité, la page de son équipement affiche une ligne **Sensibilité du détecteur** dans la carte Configuration (admins uniquement), avec Basse, Moyenne et Haute. Un détecteur sur pile dort entre deux détections : il reçoit la nouvelle valeur à son prochain réveil, c'est-à-dire au prochain mouvement détecté, et la ligne affiche **En attente du capteur** d'ici là. Baissez-la quand un détecteur se déclenche sans personne.
+
 - **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
 
 #### Station météo
