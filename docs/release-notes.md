@@ -11,6 +11,20 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.96.x: Motion sensor sensitivity
+
+### v1.96.0 — 2026-12-08 { #v1-96-0 }
+
+A motion sensor that fires with nobody around can now be made less sensitive from Sowel, without standing in front of it while the setting goes out.
+
+**After the update:** update the Zigbee2MQTT plugin to 2.11.0 (Plugins). Then, on each motion sensor's equipment page, accept the two new bindings and pick a value in the « Motion sensitivity » row of the Configuration card. A battery sensor takes it at its next motion, and the row says « Waiting for the sensor » until then.
+
+- Feat (equipments): **motion sensitivity on the equipment page** (spec 234, #1395). The row offers Low, Medium and High, for admins. It is fed by the new `motion_sensitivity` data and `set_motion_sensitivity` order categories, which a `sensor` equipment binds.
+- Feat (plugins): **settings delivered when a battery sensor wakes** (zigbee2mqtt 2.11.0, plugin #31). A battery sensor only listens right after it sent a message, so a setting sent while it sleeps used to be lost. The plugin now keeps the sensitivity and hold time and sends them again at each wake-up, until Zigbee2MQTT confirms them. It gives up after 10 tries or 7 days. Other orders are unchanged. This plugin update installs on any version.
+- Docs: motion sensitivity in [Equipments](user/equipments.md) and in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.95.x: Presence zones
 
 ### v1.95.0 — 2026-12-08 { #v1-95-0 }

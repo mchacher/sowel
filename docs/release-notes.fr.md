@@ -11,6 +11,20 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.96.x : Sensibilité des détecteurs
+
+### v1.96.0 — 2026-12-08 { #v1-96-0 }
+
+Un détecteur de mouvement qui se déclenche sans personne peut maintenant être rendu moins sensible depuis Sowel, sans se planter devant lui au moment de l'envoi.
+
+**Après la mise à jour :** mettez à jour le plugin Zigbee2MQTT en 2.11.0 (Plugins). Ensuite, sur la page de chaque détecteur de mouvement, acceptez les deux nouvelles liaisons et choisissez une valeur dans la ligne « Sensibilité du détecteur » de la carte Configuration. Un détecteur sur pile la prend à son prochain mouvement, et la ligne affiche « En attente du capteur » d'ici là.
+
+- Nouveauté (équipements) : **la sensibilité du détecteur sur la page de l'équipement** (spec 234, #1395). La ligne propose Basse, Moyenne et Haute, pour les admins. Elle s'appuie sur les nouvelles catégories `motion_sensitivity` (donnée) et `set_motion_sensitivity` (ordre), qu'un équipement `sensor` lie.
+- Nouveauté (plugins) : **réglages livrés au réveil d'un capteur sur pile** (zigbee2mqtt 2.11.0, plugin #31). Un capteur sur pile n'écoute que juste après avoir envoyé un message : un réglage envoyé pendant qu'il dort était perdu. Le plugin garde maintenant la sensibilité et la durée de maintien et les renvoie à chaque réveil, jusqu'à ce que Zigbee2MQTT les confirme. Il abandonne après 10 essais ou 7 jours. Les autres ordres ne changent pas. Cette mise à jour du plugin s'installe sur toute version.
+- Docs : la sensibilité des détecteurs dans [Équipements](user/equipments.md) et dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
 ## 1.95.x : Zones de présence
 
 ### v1.95.0 — 2026-12-08 { #v1-95-0 }
