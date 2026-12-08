@@ -1,11 +1,11 @@
 # Spec 235 — Plan
 
-1. [ ] Types: `ZoneHistorySeries.zoneId`.
-2. [ ] Backend selection over the zone and its descendants, power from submeters only, `zoneId` per series, `offline` over the set; route passes the ids; tests.
-3. [ ] UI: `subZoneDetail` helper, `buildRoomLanes` detail folding; tests.
-4. [ ] UI: `useZoneHistoryGroups` over descendants; page and plot wiring; sub-zone line name as a link.
-5. [ ] Docs EN/FR (zones, api-reference).
-6. [ ] Validate, review, PR.
+1. [x] Types: `ZoneHistorySeries.zoneId`.
+2. [x] Backend selection over the zone and its descendants, power from submeters only, `zoneId` per series, `offline` over the set; route passes the ids; tests.
+3. [x] UI: `subZoneDetail` helper, `buildRoomLanes` detail folding; tests.
+4. [x] UI: `useZoneHistoryGroups` over descendants; page and plot wiring; sub-zone line name as a link.
+5. [x] Docs EN/FR (zones, api-reference).
+6. [x] Validate, review, PR.
 7. [ ] Production check after release (AC1, AC2, AC5).
 
 ## Test Plan

@@ -52,8 +52,8 @@ The data is there: every sensor's series is recorded under its equipment. Only t
 
 - [ ] AC1 — On production, `Maison`'s history shows a presence lane that is on whenever a sensor of the house detected motion, with one detail line per floor.
 - [ ] AC2 — `Maison`'s presence pill opens its history on presence.
-- [ ] AC3 — A room with no sub-zone shows what it showed before, except that its power counts the loads only and its temperature the `temperature` aliases only, as its pills do.
-- [ ] AC4 — A zone's power lane never adds the grid total or a production meter.
+- [x] AC3 — A room with no sub-zone shows what it showed before, except that its power counts the loads only and its temperature the `temperature` aliases only, as its pills do.
+- [x] AC4 — A zone's power lane never adds the grid total or a production meter.
 - [ ] AC5 — A floor's detail line opens that floor's history.
 
 ## Edge Cases
