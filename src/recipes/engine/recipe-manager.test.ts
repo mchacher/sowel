@@ -212,6 +212,56 @@ describe("RecipeManager", () => {
   });
 
   // ============================================================
+  // Spec 233 — a zone-list slot is not the instance's zone
+  // ============================================================
+
+  describe("instance zone with a zone-list slot (spec 233)", () => {
+    const zoneSlot: RecipeSlotDef = {
+      id: "zone",
+      name: "Zone",
+      description: "",
+      type: "zone",
+      required: true,
+    };
+    const listSlot: RecipeSlotDef = {
+      id: "presenceZones",
+      name: "Presence zones",
+      description: "",
+      type: "zone",
+      required: false,
+      list: true,
+    };
+
+    function metaOf(slots: RecipeSlotDef[]) {
+      const home = zoneManager.create({ name: "Maison" });
+      const rdc = zoneManager.create({ name: "RDC", parentId: home.id });
+      manager.registerExternal({
+        id: "zones-def",
+        name: "Zones",
+        description: "has a zone list",
+        slots,
+        validate: () => {},
+        createInstance: () => ({ stop: () => {} }),
+      } satisfies RecipeDefinition);
+      const instance = manager.createInstance("zones-def", {
+        zone: home.id,
+        presenceZones: [rdc.id],
+      });
+      return { meta: manager.getInstanceMeta(instance.id), home };
+    }
+
+    it("reads the zone slot declared before the list", () => {
+      const { meta, home } = metaOf([zoneSlot, listSlot]);
+      expect(meta?.zoneId).toBe(home.id);
+    });
+
+    it("reads the zone slot even when the list is declared first", () => {
+      const { meta, home } = metaOf([listSlot, zoneSlot]);
+      expect(meta?.zoneId).toBe(home.id);
+    });
+  });
+
+  // ============================================================
   // Spec 169 — the tile a recipe declares
   // ============================================================
 

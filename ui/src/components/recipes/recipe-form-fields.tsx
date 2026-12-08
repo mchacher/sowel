@@ -518,3 +518,50 @@ export function EquipmentCheckboxList({
     </div>
   );
 }
+
+/**
+ * Checkbox list of a zone-list slot (spec 233): every zone of the house in tree
+ * order, indented by depth, the full path as a tooltip. The value is the
+ * comma-joined ids, like {@link EquipmentCheckboxList}.
+ */
+export function ZoneCheckboxList({
+  zones,
+  value,
+  onChange,
+}: {
+  zones: ZoneOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const selected = value.split(",").filter(Boolean);
+
+  return (
+    <div className="space-y-1">
+      {zones.map((zone) => {
+        const checked = selected.includes(zone.id);
+        return (
+          <label
+            key={zone.id}
+            title={zone.path}
+            className="flex items-center gap-2 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text cursor-pointer hover:bg-border-light/30 transition-colors duration-150"
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() =>
+                onChange(
+                  (checked ? selected.filter((id) => id !== zone.id) : [...selected, zone.id]).join(
+                    ",",
+                  ),
+                )
+              }
+            />
+            <span className="truncate" style={{ paddingLeft: `${zone.depth * 16}px` }}>
+              {zone.name}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}

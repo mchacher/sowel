@@ -35,6 +35,7 @@ import {
   SingleEquipmentZonePicker,
   EquipmentListPicker,
   EquipmentCheckboxList,
+  ZoneCheckboxList,
 } from "./recipe-form-fields";
 import { useZoneOptions } from "./useZoneOptions";
 import { RecipeIconTile } from "./RecipeIconTile";
@@ -552,7 +553,13 @@ export function RecipeSettings({
                               {recipeSlotName(recipe, slot, lang)}
                               {slot.required && <span className="text-error ml-0.5">*</span>}
                             </label>
-                            {slot.type === "equipment" && slot.list ? (
+                            {slot.type === "zone" && slot.list ? (
+                              <ZoneCheckboxList
+                                zones={allZones}
+                                value={editParams[slot.id] ?? ""}
+                                onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
+                              />
+                            ) : slot.type === "equipment" && slot.list ? (
                               <EquipmentCheckboxList
                                 equipments={getEquipmentOptions(slot.id)}
                                 zoneChains={zoneChains}
