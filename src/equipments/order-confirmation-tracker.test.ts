@@ -419,6 +419,18 @@ describe("OrderConfirmationTracker", () => {
     expect(alarmsRaised().length).toBe(0);
   });
 
+  it("never follows a motion sensor's sensitivity setting (spec 234)", () => {
+    const sensitivity = [{ alias: "state", deviceId: "dev-1", category: "set_motion_sensitivity" }];
+    const orders = equipmentManager.getOrderBindingsWithDetails as ReturnType<typeof vi.fn>;
+    orders.mockReturnValueOnce(sensitivity).mockReturnValueOnce(sensitivity);
+    bindingValue = "medium";
+    emitOrder("ON");
+    vi.advanceTimersByTime(600_000);
+
+    expect(unconfirmedEvents().length).toBe(0);
+    expect(alarmsRaised().length).toBe(0);
+  });
+
   it("exempts cross-vocabulary enum orders", () => {
     (equipmentManager.getDataBindingsWithValues as ReturnType<typeof vi.fn>).mockReturnValueOnce([
       { alias: "state", value: "CLOSED", enumValues: ["OPEN", "CLOSED"], deviceId: "dev-1" },
