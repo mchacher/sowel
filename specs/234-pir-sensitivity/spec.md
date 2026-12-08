@@ -75,11 +75,11 @@ The z2m plugin already acts on the one moment it knows a sleepy device is awake,
 ## Acceptance Criteria
 
 - [ ] AC1 — On production, a sensitivity order sent to a sleeping Tuya PIR is delivered at its next motion, and the equipment page then shows the new value, without anyone standing in front of it at the moment of the click. This also checks that Zigbee2MQTT echoes the value after the set for these models (converter state, `optimistic` on).
-- [ ] AC2 — A `sensor` equipment created on a Tuya PIR binds `sensitivity` data and order; an existing one is offered them as new bindings.
-- [ ] AC3 — The Configuration row shows the reported value, the waiting state, and clears it when the value comes back.
+- [x] AC2 — A `sensor` equipment created on a Tuya PIR binds `sensitivity` data and order; an existing one is offered them as new bindings.
+- [x] AC3 — The Configuration row shows the reported value, the waiting state, and clears it when the value comes back.
 - [ ] AC4 — A ZMS-102, which never reported its sensitivity, shows « Inconnue », then the new value once delivered.
-- [ ] AC5 — A pending order on a sensor that never wakes is dropped after 10 sends or 7 days, with a `warn`.
-- [ ] AC6 — Orders to mains-powered devices, and actuator orders to battery devices, are unchanged (published once, not kept).
+- [x] AC5 — A pending order on a sensor that never wakes is dropped after 10 sends or 7 days, with a `warn`.
+- [x] AC6 — Orders to mains-powered devices, and actuator orders to battery devices, are unchanged (published once, not kept).
 - [ ] AC7 — The user's online Tuya PIRs are set to `low`.
 
 ## Edge Cases

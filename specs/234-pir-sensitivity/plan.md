@@ -2,14 +2,14 @@
 
 ## Order
 
-1. [ ] Mockup of the Configuration row, validated by the user.
-2. [ ] Core: categories in `src/shared/types.ts` and `ui/src/types.ts`.
-3. [ ] Core: binding lists in `bindingUtils.ts`; tests.
-4. [ ] Core: `ui/src/lib/motion-sensitivity.ts` helper and tests; `MotionSensitivityPanel`; mount; i18n EN/FR.
-5. [ ] Core: docs (user equipments EN/FR, data-model equipments, plugin-development EN/FR).
-6. [ ] Core: validate, review, PR (branch `feat/234-pir-sensitivity`, worktree `../sowel-234`).
-7. [ ] Plugin: `src/sleepy-orders.ts` and tests; parser wiring; `executeOrder` routing; categories; README; manifest 2.11.0, `sowelVersion`.
-8. [ ] Plugin: PR on `sowel-plugin-zigbee2mqtt`.
+1. [x] Mockup of the Configuration row, validated by the user.
+2. [x] Core: categories in `src/shared/types.ts` and `ui/src/types.ts`.
+3. [x] Core: binding lists in `bindingUtils.ts`; tests.
+4. [x] Core: `ui/src/lib/motion-sensitivity.ts` helper and tests; `MotionSensitivityPanel`; mount; i18n EN/FR.
+5. [x] Core: docs (user equipments EN/FR, data-model equipments, plugin-development EN/FR).
+6. [x] Core: validate, review, PR (branch `feat/234-pir-sensitivity`, worktree `../sowel-234`).
+7. [x] Plugin: `src/sleepy-orders.ts` and tests; parser wiring; `executeOrder` routing; categories; README; manifest 2.11.0, `sowelVersion`.
+8. [x] Plugin: PR on `sowel-plugin-zigbee2mqtt`.
 9. [ ] Merge both with the user's go; core release; plugin release; registry bump PR.
 10. [ ] Production: plugin update, bindings added on the PIR equipments, sensitivity `low` sent, deliveries checked over a day (AC1, AC4, AC7).
 
