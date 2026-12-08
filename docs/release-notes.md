@@ -13,6 +13,18 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.94.x: Room history
 
+### v1.94.1 — 2026-12-08 { #v1-94-1 }
+
+Follow-ups to the room history, after its first day on a real house.
+
+**After the update:** nothing to do.
+
+- Fix (history): **a value that arrives less than 30 s after the previous one is no longer lost** (#1382, #1386). It is written once the 30 s are up, dated when it arrived, unless a newer value replaces it first. A shutter that reported 97 % and then 0 % a few seconds later stayed open in the history for hours. Points already recorded are not changed.
+- Fix (zones): **the room pills are plain readings again** (#1385, #1387). They lose the outline v1.94.0 gave them, so on a phone the strip fits on one line again, and a tap still opens the history. The History button moves to the right end of the room's commands row (a clock icon alone on a phone).
+- Fix (zones): **humidity is scaled on its own values** (#1385). The 40 to 60 % comfort band is tinted only where it falls inside that scale, so a dry room's curve is no longer squeezed against the bottom.
+- Feat (zones): **lowest and highest values in the room history** (#1388). Two small rings mark each curve's lowest and highest points over the window. Their values sit by the curve's name and in the tiles, and a tap on one moves the cursor there. The setpoint's dashed line is named at its right end. A group with several equipments opens its detail from its name, which now carries a chevron and their number.
+- Docs: the « Room history » section of [Zones](user/zones.md), and the history writer in the [architecture](technical/architecture.md) page.
+
 ### v1.94.0 — 2026-12-07 { #v1-94-0 }
 
 A room now has its own history page. Tap a pill of the room (temperature, humidity, light level, presence, lights, shutters, power) or the new History button next to its title: every recorded series of the room shows on one time axis, curves on top and bands below, with one cursor that reads them all at the same moment. You can see at a glance whether the heating followed the presence, or why the room was cold this morning.

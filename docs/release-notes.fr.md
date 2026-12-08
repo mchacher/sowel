@@ -13,6 +13,18 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.94.x : Historique de la pièce
 
+### v1.94.1 — 2026-12-08 { #v1-94-1 }
+
+Suites de l'historique de la pièce, après son premier jour sur une vraie maison.
+
+**Après la mise à jour :** rien à faire.
+
+- Correctif (historique) : **une valeur arrivée moins de 30 s après la précédente n'est plus perdue** (#1382, #1386). Elle est écrite une fois les 30 s écoulées, datée de son arrivée, sauf si une valeur plus récente la remplace avant. Un volet qui annonçait 97 % puis 0 % quelques secondes plus tard restait ouvert dans l'historique pendant des heures. Les points déjà enregistrés ne changent pas.
+- Correctif (zones) : **les pastilles de la pièce redeviennent de simples relevés** (#1385, #1387). Elles perdent le contour ajouté en v1.94.0 : sur téléphone, la bande tient de nouveau sur une ligne, et un appui ouvre toujours l'historique. Le bouton Historique passe tout à droite de la ligne des commandes de la pièce (une icône d'horloge seule sur téléphone).
+- Correctif (zones) : **l'humidité est cadrée sur ses propres valeurs** (#1385). La bande de confort de 40 à 60 % n'est teintée que là où elle entre dans l'échelle : la courbe d'une pièce sèche n'est plus écrasée en bas.
+- Nouveauté (zones) : **valeurs la plus basse et la plus haute dans l'historique de la pièce** (#1388). Deux petits ronds marquent le point le plus bas et le plus haut de chaque courbe sur la fenêtre. Leurs valeurs s'affichent à côté du nom de la courbe et dans les tuiles, et un appui sur l'une y amène le curseur. La ligne pointillée de la consigne est nommée à son extrémité droite. Un groupe de plusieurs équipements ouvre son détail depuis son nom, qui porte désormais un chevron et leur nombre.
+- Docs : la section « Historique de la pièce » de [Zones](user/zones.md), et l'enregistreur d'historique dans la page [architecture](technical/architecture.md).
+
 ### v1.94.0 — 2026-12-07 { #v1-94-0 }
 
 Une pièce a maintenant sa page d'historique. Touchez une pastille de la pièce (température, humidité, luminosité, présence, lumières, volets, puissance) ou le nouveau bouton Historique à côté de son titre : toutes les séries enregistrées de la pièce s'affichent sur un seul axe de temps, les courbes en haut et les bandes en dessous, avec un curseur qui les lit toutes au même instant. On voit d'un coup si le chauffage a suivi la présence, ou pourquoi la pièce était froide ce matin.
