@@ -13,6 +13,10 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.96.x : Sensibilité des détecteurs
 
+### v1.96.1 — 2026-12-08 { #v1-96-1 }
+
+- Correctif (équipements) : **plus d'alarme après un réglage de sensibilité** (spec 234, #1398). Sowel attendait la confirmation du détecteur sous 30 s, mais un détecteur sur pile ne prend le réglage qu'à son prochain mouvement. Chaque détecteur envoyait une notification « ordre non confirmé », puis une « rétabli » à son réveil. Ces réglages ne sont plus suivis.
+
 ### v1.96.0 — 2026-12-08 { #v1-96-0 }
 
 Un détecteur de mouvement qui se déclenche sans personne peut maintenant être rendu moins sensible depuis Sowel, sans se planter devant lui au moment de l'envoi.

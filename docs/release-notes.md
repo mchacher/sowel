@@ -13,6 +13,10 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.96.x: Motion sensor sensitivity
 
+### v1.96.1 — 2026-12-08 { #v1-96-1 }
+
+- Fix (equipments): **no more alarm after setting a motion sensor's sensitivity** (spec 234, #1398). Sowel expected the sensor to confirm within 30 s, but a battery sensor only takes the setting at its next motion. Each sensor sent an « order not confirmed » notification, then a « recovered » one at its next wake-up. These settings are no longer followed.
+
 ### v1.96.0 — 2026-12-08 { #v1-96-0 }
 
 A motion sensor that fires with nobody around can now be made less sensitive from Sowel, without standing in front of it while the setting goes out.
