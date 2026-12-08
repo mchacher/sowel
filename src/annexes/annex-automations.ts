@@ -113,6 +113,7 @@ function parseRecipe(raw: unknown): BoxRecipe | null {
   let zoneSlot: string | null = null;
   for (const slot of Array.isArray(raw.slots) ? raw.slots : []) {
     if (!isObject(slot) || slot.type !== "zone") continue;
+    if (slot.list === true) continue; // a zone list is never the instance's zone (spec 233)
     const crossZone = isObject(slot.constraints) && slot.constraints.crossZone === true;
     if (crossZone) continue;
     zoneSlot = str(slot.id);

@@ -140,15 +140,18 @@ slots: RecipeSlotDef[] = [
 
 **Common slot patterns:**
 
-| Slot type   | UI control     | Value format                       |
-| ----------- | -------------- | ---------------------------------- |
-| `zone`      | Auto-filled    | Zone UUID                          |
-| `equipment` | Dropdown/check | Equipment UUID (or UUID[] if list) |
-| `duration`  | Numeric + min  | `"10m"`, `"30s"`, `"1h"`           |
-| `number`    | Numeric input  | Numeric value                      |
-| `time`      | Time picker    | `"HH:MM"` string (24h)             |
-| `boolean`   | Toggle         | `true` / `false`                   |
-| `select`    | Dropdown       | chosen option `value` (string)     |
+| Slot type   | UI control      | Value format                       |
+| ----------- | --------------- | ---------------------------------- |
+| `zone`      | Auto-filled     | Zone UUID                          |
+| `zone` list | Zone checkboxes | Zone UUID[]                        |
+| `equipment` | Dropdown/check  | Equipment UUID (or UUID[] if list) |
+| `duration`  | Numeric + min   | `"10m"`, `"30s"`, `"1h"`           |
+| `number`    | Numeric input   | Numeric value                      |
+| `time`      | Time picker     | `"HH:MM"` string (24h)             |
+| `boolean`   | Toggle          | `true` / `false`                   |
+| `select`    | Dropdown        | chosen option `value` (string)     |
+
+**Zone list slot (spec 233).** A slot `{ type: "zone", list: true }` lets the user tick any zones of the house, listed in tree order. The value is an array of zone ids, possibly empty. It never stands for the instance's own zone: that stays the non-list `zone` slot, which the core reads to place the instance. Resolve the ids at start with `ctx.zoneManager.getById` and read each zone's data with `ctx.zoneAggregator.getByZoneId`; a zone deleted later returns `null`.
 
 **`select` slot (spec 126).** Provide `options: { value: string; label: string }[]`; `label` is the English fallback. Per-language option labels live in the recipe's i18n under `slots[<id>].options[<value>]`. The chosen option's `value` is stored as the param. Use it for a small closed list of named choices (e.g. "fixed time / sunrise / sunset").
 

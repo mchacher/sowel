@@ -143,11 +143,14 @@ slots: RecipeSlotDef[] = [
 | Slot type   | Contrôle UI       | Format de valeur                      |
 | ----------- | ----------------- | ------------------------------------- |
 | `zone`      | Auto-rempli       | UUID de zone                          |
+| `zone` list | Cases de zones    | UUID[] de zones                       |
 | `equipment` | Liste/cases       | UUID d'équipement (ou UUID[] si list) |
 | `duration`  | Numérique + min   | `"10m"`, `"30s"`, `"1h"`              |
 | `number`    | Saisie numérique  | Valeur numérique                      |
 | `time`      | Sélecteur d'heure | Chaîne `"HH:MM"` (24 h)               |
 | `boolean`   | Bascule           | `true` / `false`                      |
+
+**Slot liste de zones (spec 233).** Un slot `{ type: "zone", list: true }` permet de cocher des zones de la maison, présentées dans l'ordre de l'arbre. La valeur est un tableau d'identifiants de zones, éventuellement vide. Il ne désigne jamais la zone de l'instance : celle-ci reste le slot `zone` non-liste, que le cœur lit pour placer l'instance. Résolvez les identifiants au démarrage avec `ctx.zoneManager.getById` et lisez les données de chaque zone avec `ctx.zoneAggregator.getByZoneId` ; une zone supprimée entre-temps renvoie `null`.
 
 ## Traductions (i18n)
 

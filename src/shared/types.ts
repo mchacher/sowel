@@ -732,6 +732,7 @@ export interface RecipeSlotDef {
     | "data-key"
     | "select";
   required: boolean;
+  /** The value is an array: equipment ids, select values, or zone ids (spec 233). */
   list?: boolean;
   defaultValue?: unknown;
   /** For `type: "select"` — the closed list of choices rendered as a dropdown.

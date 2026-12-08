@@ -29,6 +29,7 @@ import {
   SingleEquipmentZonePicker,
   EquipmentListPicker,
   EquipmentCheckboxList,
+  ZoneCheckboxList,
 } from "./recipe-form-fields";
 import { useZoneOptions } from "./useZoneOptions";
 import { FIELD_LABEL } from "../ui/text-roles";
@@ -430,7 +431,13 @@ export function AddRecipeForm({
                               {recipeSlotName(selectedRecipe, slot, lang)}
                               {slot.required && <span className="text-error ml-0.5">*</span>}
                             </label>
-                            {slot.type === "equipment" && slot.list ? (
+                            {slot.type === "zone" && slot.list ? (
+                              <ZoneCheckboxList
+                                zones={allZones}
+                                value={params[slot.id] ?? ""}
+                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                              />
+                            ) : slot.type === "equipment" && slot.list ? (
                               <EquipmentCheckboxList
                                 equipments={getEquipmentOptions(slot.id)}
                                 zoneChains={zoneChains}

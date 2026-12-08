@@ -316,7 +316,9 @@ export class RecipeManager {
     if (registered) {
       const params = JSON.parse(row.params) as Record<string, unknown>;
       const zoneSlot = registered.info.slots.find(
-        (s) => s.type === "zone" && !s.constraints?.crossZone,
+        // A zone-list slot (spec 233) lists zones the recipe reads, never the
+        // zone the instance lives in.
+        (s) => s.type === "zone" && !s.list && !s.constraints?.crossZone,
       );
       if (zoneSlot && typeof params[zoneSlot.id] === "string") {
         zoneId = params[zoneSlot.id] as string;
