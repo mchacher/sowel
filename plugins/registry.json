@@ -225,7 +225,7 @@
     "icon": "Heater",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-heater",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "tags": ["automation", "heating", "presence", "heater"],
     "i18n": {
       "fr": {
@@ -235,7 +235,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "7423f9f073523ff997483ae9a4a6bcf1c5e3ba15b3a935276ea1152cad9b8a42"
+    "sha256": "bbc14aa00f706f5ec395d3b5fbe28ae300525781021b7bea2ba0c0b6f5126229"
   },
   {
     "id": "presence-thermostat",
