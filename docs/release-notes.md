@@ -11,6 +11,22 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.97.x: House and floor history
+
+### v1.97.0 — 2026-12-08 { #v1-97-0 }
+
+The history of the house or of a floor now shows what happened under it. On the house's page, the presence lane lights up as soon as a sensor anywhere detects motion, which is what a whole-house heat pump follows.
+
+- Feat (zones): **a zone's history includes its sub-zones** (spec 235, #1400).
+  - Each lane is computed over every equipment below the zone, as its pills are.
+  - Under a parent zone, the detail shows one line per sub-zone (ground floor, first floor), and a sub-zone's name opens its own history.
+  - The house's presence pill now opens the history.
+  - In every zone, power adds the loads only (never the house total or the solar production), and the temperature leaves out a water heater's or a stove's own probe, as the pills already did.
+  - The dashed setpoint is the zone's own thermostat's.
+- Docs: [Zones](user/zones.md), room history section.
+
+---
+
 ## 1.96.x: Motion sensor sensitivity
 
 ### v1.96.1 — 2026-12-08 { #v1-96-1 }
