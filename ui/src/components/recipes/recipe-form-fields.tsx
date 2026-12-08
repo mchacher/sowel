@@ -533,7 +533,10 @@ export function ZoneCheckboxList({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const selected = value.split(",").filter(Boolean);
+  // A zone deleted since has no box: drop its id, or every save would send it
+  // back and the user could never remove it.
+  const known = new Set(zones.map((z) => z.id));
+  const selected = value.split(",").filter((id) => id && known.has(id));
 
   return (
     <div className="space-y-1">

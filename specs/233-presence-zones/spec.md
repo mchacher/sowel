@@ -26,7 +26,7 @@ Nothing in the product lets a recipe watch some zones and not others. Excluding 
 
 A recipe slot with `type: "zone"` and `list: true` is a list of zone ids. Its value is stored as `string[]`, like an equipment list slot.
 
-The add form (`AddRecipeForm`) and the settings dialog (`RecipeSettings`) render it as a checkbox list of every zone of the house, each labelled with its zone path (the labels the equipment pickers already use, `flattenZonesWithPath`), in tree order. The instance's own `zone` slot keeps its current handling (auto-filled, not shown).
+The add form (`AddRecipeForm`) and the settings dialog (`RecipeSettings`) render it as a checkbox list of every zone of the house, in tree order, each shown by its name indented by its depth (the tree reads on a phone too), the full path as a tooltip (`flattenZonesWithPath`). An id that no longer matches a zone is dropped from the value. The instance's own `zone` slot keeps its current handling (auto-filled, not shown).
 
 `RecipeManager.getInstanceMeta` keeps reading the instance's zone from the first **non-list** zone slot.
 
@@ -37,7 +37,7 @@ The recipe gains an optional slot `presenceZones` (`type: "zone"`, `list: true`,
 - Empty or missing: the recipe watches its own zone, exactly as today. Existing instances do not change.
 - Set: presence is the OR of `motion` over the listed zones. The eco timer starts when all of them have no motion, and is cancelled as soon as one has motion again.
 - The instance's own zone counts only if it is in the list.
-- Validation at creation and update: every listed zone exists; the listed zones have at least one motion sensor in total (the same rule as today for the single zone).
+- Validation (the core runs it at creation, update and every start): a listed zone that does not exist is skipped with a warning; the list is refused only when none of its zones exists. Listed zones with no motion sensor in total log a warning, as the single zone does today, so a PIR removed later never stops the instance at boot.
 - The recipe log names the zone that brought presence back, e.g. "Motion detected (Séjour) — setpoint → 20 °C (comfort)".
 
 ### FR3 — Versions
@@ -51,7 +51,8 @@ The recipe ships as presence-thermostat 1.3.0 with `sowelVersion` set to the fir
 - [ ] With `presenceZones = [RDC, Etage 1, Etage 2]` on an instance in `Maison`, a motion in `Sous-sol` does not switch to comfort, a motion in `RDC` does.
 - [ ] With two zones listed, the eco timer starts only when both have no motion.
 - [ ] A listed zone that is deleted afterwards is ignored at runtime and logged once at warn; the others keep working.
-- [ ] Creation or update with an unknown zone, or with listed zones holding no motion sensor at all, is refused with a clear error.
+- [ ] A list where no zone exists is refused with a clear error; a deleted zone or a missing motion sensor only warns, and the instance still starts after a reboot.
+- [ ] Presence-thermostat 1.2.1 (shipped first, on its own): the eco timer is armed once when motion ends and not re-armed by zone events that are not motion changes (temperature, power, lights).
 - [ ] `getInstanceMeta` still returns the instance's own zone for a recipe that has both slots.
 
 ## Edge Cases

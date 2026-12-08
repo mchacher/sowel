@@ -36,22 +36,25 @@ UI components are not unit-tested in this project; the picker is checked by hand
 
 ### Scenarios
 
-| Module                       | Scenario                                                     | Expected                                   |
-| ---------------------------- | ------------------------------------------------------------ | ------------------------------------------ |
-| recipe-manager               | Recipe with `zone` then `presenceZones`                      | `getInstanceMeta` returns the `zone` param |
-| recipe-manager               | Recipe with `presenceZones` declared before `zone`           | Still the `zone` param                     |
-| presence-thermostat validate | `presenceZones` with an unknown zone id                      | Throws "Zone not found"                    |
-| presence-thermostat validate | Listed zones with 0 motion sensors in total                  | Throws                                     |
-| presence-thermostat validate | One listed zone with sensors, one without                    | Accepted                                   |
-| presence-thermostat validate | `presenceZones` empty or missing                             | Existing single-zone checks run            |
-| presence-thermostat instance | No `presenceZones`, motion on own zone                       | Comfort, as before (retro-compat)          |
-| presence-thermostat instance | List [A, B], motion on a zone not listed (own zone included) | No change                                  |
-| presence-thermostat instance | List [A, B], motion on A                                     | Comfort; log names A                       |
-| presence-thermostat instance | A and B active, A clears                                     | No eco timer                               |
-| presence-thermostat instance | A and B active, both clear                                   | Eco after timeout                          |
-| presence-thermostat instance | Start with B active                                          | `syncOnStart` → comfort                    |
-| presence-thermostat instance | Listed zone removed (getByZoneId null)                       | Counts as no motion, one warn log          |
-| presence-thermostat instance | Night window, motion on A                                    | Night setpoint kept                        |
+| Module                       | Scenario                                                     | Expected                                        |
+| ---------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
+| recipe-manager               | Recipe with `zone` then `presenceZones`                      | `getInstanceMeta` returns the `zone` param      |
+| recipe-manager               | Recipe with `presenceZones` declared before `zone`           | Still the `zone` param                          |
+| presence-thermostat validate | `presenceZones` with one unknown zone id                     | Accepted, warning                               |
+| presence-thermostat validate | No listed zone exists                                        | Throws                                          |
+| presence-thermostat validate | Listed zones with 0 motion sensors in total                  | Accepted, warning                               |
+| presence-thermostat 1.2.1    | No-motion zone events every 5 min after motion ends          | Eco 30 min after the end of motion              |
+| presence-thermostat 1.2.1    | New motion while the timer runs                              | Timer cancelled, re-armed on the next no-motion |
+| presence-thermostat validate | One listed zone with sensors, one without                    | Accepted                                        |
+| presence-thermostat validate | `presenceZones` empty or missing                             | Existing single-zone checks run                 |
+| presence-thermostat instance | No `presenceZones`, motion on own zone                       | Comfort, as before (retro-compat)               |
+| presence-thermostat instance | List [A, B], motion on a zone not listed (own zone included) | No change                                       |
+| presence-thermostat instance | List [A, B], motion on A                                     | Comfort; log names A                            |
+| presence-thermostat instance | A and B active, A clears                                     | No eco timer                                    |
+| presence-thermostat instance | A and B active, both clear                                   | Eco after timeout                               |
+| presence-thermostat instance | Start with B active                                          | `syncOnStart` → comfort                         |
+| presence-thermostat instance | Listed zone removed (getByZoneId null)                       | Counts as no motion, one warn log               |
+| presence-thermostat instance | Night window, motion on A                                    | Night setpoint kept                             |
 
 Core check on broken code: make the handler use `event.aggregatedData.motion` instead of the OR, and see "A and B active, A clears" fail.
 
