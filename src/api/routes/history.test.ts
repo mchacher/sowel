@@ -11,11 +11,11 @@ import type { EventBus } from "../../core/event-bus.js";
 
 const logger = createLogger("silent").logger;
 
-async function makeApp(opts: { connected: boolean }) {
+async function makeApp(opts: { connected: boolean; equipments?: unknown[] }) {
   const app = Fastify();
   const equipmentManager = {
     getById: () => null,
-    getAllWithDetails: () => [],
+    getAllWithDetails: () => opts.equipments ?? [],
     getDataBindingsWithValues: () => [],
   } as unknown as EquipmentManager;
   const influxClient = {
@@ -28,7 +28,10 @@ async function makeApp(opts: { connected: boolean }) {
     influxClient,
     equipmentManager,
     eventBus: {} as EventBus,
-    zoneManager: { getById: (id: string) => (id === "z1" ? ({ id } as never) : null) },
+    zoneManager: {
+      getById: (id: string) => (id === "z1" ? ({ id } as never) : null),
+      getDescendantIds: (id: string) => (id === "z1" ? ["z1", "z1-child"] : [id]),
+    },
     sunlightManager: { getNights: () => [] },
     logger,
   });
@@ -55,6 +58,25 @@ describe("GET /api/v1/history/zone/:zoneId", () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/history/zone/z1" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ zoneId: "z1", series: [], nights: [], offline: [] });
+  });
+
+  it("reads the equipments of the zone's sub-zones (spec 235)", async () => {
+    const pir = {
+      id: "eq-pir",
+      name: "PIR chambre",
+      zoneId: "z1-child",
+      type: "sensor",
+      enabled: true,
+      status: "offline",
+      dataBindings: [
+        { id: "b1", alias: "occupancy", category: "motion", type: "boolean", historize: 0 },
+      ],
+      orderBindings: [],
+    };
+    const app = await makeApp({ connected: true, equipments: [pir] });
+    const res = await app.inject({ method: "GET", url: "/api/v1/history/zone/z1" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().offline).toEqual(["PIR chambre"]);
   });
 
   it("is not caught by /:equipmentId/:alias", async () => {

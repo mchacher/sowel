@@ -24,7 +24,7 @@ export function registerHistoryRoutes(
     equipmentManager: EquipmentManager;
     eventBus: EventBus;
     /** Spec 231 — the room history sheet; the zone route is skipped without them. */
-    zoneManager?: Pick<ZoneManager, "getById">;
+    zoneManager?: Pick<ZoneManager, "getById" | "getDescendantIds">;
     sunlightManager?: Pick<SunlightManager, "getNights">;
     logger: Logger;
   },
@@ -227,6 +227,7 @@ export function registerHistoryRoutes(
           {
             influxClient,
             equipments: equipmentManager.getAllWithDetails(),
+            zoneIds: new Set(zoneManager.getDescendantIds(zoneId)),
             getNights: (f, t) => sunlightManager?.getNights(f, t) ?? [],
           },
           zoneId,

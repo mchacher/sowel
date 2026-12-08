@@ -19,6 +19,7 @@ import type {
 import { resolveHistorize } from "../shared/history-defaults.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 import { queryHistory } from "./history-query.js";
+import { isSubmeterEquipment } from "../equipments/metering.js";
 import { PILOT_WIRE_DATA_CATEGORY, PILOT_WIRE_ORDER_CATEGORY } from "../shared/heater-contract.js";
 
 /** The categories the sheet draws (spec §Lanes). */
@@ -72,19 +73,39 @@ function isHistorized(b: DataBindingWithValue): boolean {
 }
 
 /**
- * The bindings the sheet shows: the zone's own enabled equipments (not those
- * of sub-zones), historized, in one of the sheet's categories.
+ * The bindings the sheet shows: the enabled equipments of the zone and of its
+ * sub-zones (`zoneIds`, spec 235: like the zone's live aggregation),
+ * historized, in one of the sheet's categories, under the live aggregation's
+ * rules (`feedsSheet`).
  */
+/**
+ * Whether a binding feeds one of the sheet's groups, historized or not. Power
+ * only on a submeter, a temperature only under the alias `temperature`: the
+ * rules of the zone's live aggregation (spec 235), so a water heater's or a
+ * stove's own temperature stays out of the room mean.
+ */
+function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithValue): boolean {
+  if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) return false;
+  if (binding.category === "light_state" && !keepsLightState(equipment)) return false;
+  if (binding.category === "temperature" && binding.alias !== "temperature") return false;
+  if (
+    binding.category === "power" &&
+    !isSubmeterEquipment(equipment.type, equipment.dataBindings)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function selectZoneHistoryBindings(
   equipments: EquipmentWithDetails[],
-  zoneId: string,
+  zoneIds: ReadonlySet<string>,
 ): SelectedBinding[] {
   const selected: SelectedBinding[] = [];
   for (const equipment of equipments) {
-    if (equipment.zoneId !== zoneId || !equipment.enabled) continue;
+    if (!zoneIds.has(equipment.zoneId) || !equipment.enabled) continue;
     for (const binding of equipment.dataBindings) {
-      if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) continue;
-      if (binding.category === "light_state" && !keepsLightState(equipment)) continue;
+      if (!feedsSheet(equipment, binding)) continue;
       if (!isHistorized(binding)) continue;
       selected.push({ equipment, binding });
     }
@@ -125,13 +146,15 @@ export async function queryZoneHistory(
   deps: {
     influxClient: InfluxClient;
     equipments: EquipmentWithDetails[];
+    /** The zone and its descendants (spec 235). */
+    zoneIds: ReadonlySet<string>;
     getNights: (fromMs: number, toMs: number) => { start: string; end: string }[];
   },
   zoneId: string,
   window: { from: Date; to: Date },
   logger: Logger,
 ): Promise<ZoneHistoryResult> {
-  const selected = selectZoneHistoryBindings(deps.equipments, zoneId);
+  const selected = selectZoneHistoryBindings(deps.equipments, deps.zoneIds);
   const raw = window.to.getTime() - window.from.getTime() <= RAW_WINDOW_MAX_MS;
   const fromIso = window.from.toISOString();
   const toIso = window.to.toISOString();
@@ -162,6 +185,7 @@ export async function queryZoneHistory(
         equipmentId: equipment.id,
         equipmentName: equipment.name,
         equipmentType: equipment.type,
+        zoneId: equipment.zoneId,
         alias: binding.alias,
         category: binding.category,
         dataType: binding.type,
@@ -172,15 +196,15 @@ export async function queryZoneHistory(
     }),
   );
 
-  // Every offline equipment of the zone feeding one of the sheet's categories,
+  // Every offline equipment of the zone or a sub-zone feeding one of the sheet's categories,
   // historized or not: the sheet replaces the #1140 names line under the pills.
   const offline = deps.equipments
     .filter(
       (eq) =>
-        eq.zoneId === zoneId &&
+        deps.zoneIds.has(eq.zoneId) &&
         eq.enabled &&
         eq.status === "offline" &&
-        eq.dataBindings.some((b) => ZONE_HISTORY_CATEGORIES.has(b.category)),
+        eq.dataBindings.some((b) => feedsSheet(eq, b)),
     )
     .map((eq) => eq.name);
 

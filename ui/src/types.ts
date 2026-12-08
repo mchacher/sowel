@@ -813,6 +813,8 @@ export interface ZoneHistorySeries {
   equipmentId: string;
   equipmentName: string;
   equipmentType: EquipmentType;
+  /** Spec 235 — the equipment's zone: the zone itself or one of its sub-zones. */
+  zoneId: string;
   alias: string;
   category: DataCategory;
   dataType: DataType;

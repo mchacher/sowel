@@ -48,10 +48,11 @@ export function RoomHistoryTiles(props: RoomHistoryTilesProps) {
       const sp = stepValueAt(g.aggregate.overlay, cursor);
       return sp !== null ? t("roomHistory.setpoint", { value: formatGroupValue("temp", sp) }) : "";
     }
-    if (g.aggregate.kind !== "band" && g.detail.length > 1) {
-      // Said by the group's rule: power adds up, CO₂ keeps the worst.
+    if (g.aggregate.kind !== "band" && g.count > 1) {
+      // Said by the group's rule: power adds up, CO₂ keeps the worst. Counted
+      // in series, not detail lines (one per sub-zone under a parent, spec 235).
       const rule = CURVE_RULE[g.key] ?? "mean";
-      return t(`roomHistory.${rule}Of`, { count: g.detail.length });
+      return t(`roomHistory.${rule}Of`, { count: g.count });
     }
     return "";
   };

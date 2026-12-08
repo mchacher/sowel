@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   GROUP_COLOR,
   bandInRange,
@@ -387,7 +388,18 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                   : `text-caption text-text-secondary ${anyDetail ? "pl-4" : ""}`
               }`}
             >
-              {name}
+              {child && lane.zoneId ? (
+                // Spec 235 — a sub-zone's line opens that sub-zone's history.
+                <Link
+                  to={`/home/${lane.zoneId}/history?group=${group.key}`}
+                  className="hover:text-text hover:underline"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {name}
+                </Link>
+              ) : (
+                name
+              )}
             </span>
           );
           return (
