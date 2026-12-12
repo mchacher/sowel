@@ -218,12 +218,14 @@ R9 (see _Consumers_).
     line under the disc reads « Posez le doigt sur le disque et faites-le glisser vers le haut. »
     (« Put your finger on the disc and slide it upward. »). It plays on every tap, from the first;
     a tap never sends anything. The demonstration gives way to the finger: a finger landing on the
-    disc while it plays takes the disc where it is and the pull goes on. A pull released short is
+    disc while it plays takes the disc where it is and the pull goes on, but the command leaves only
+    once the finger itself has pulled 40 px or more — a disc caught near the top is not opened by a
+    twitch. A finger landing while the disc is still within 10 px of its socket is a tap. A pull released short is
     not a tap: it falls back as before, without the demonstration. The line clears once the disc is
     moved or the command leaves.
     - **Until this phone has opened once**, the disc also jumps a third of its way up and falls
-      back with a small bounce, 0.6 s after the page shows it; the first command sent from the
-      phone ends it for good (remembered on the phone, nothing on the server).
+      back with a small bounce, 0.6 s after the page shows it; the first successful opening
+      from the phone ends it for good (remembered on the phone, nothing on the server).
     - With « reduce motion », nothing moves: the chevrons light up and the line shows.
     - No vibration: Safari on iPhone does not let a page vibrate, and both platforms behave alike.
     - The mock-up validated on 2026-12-12 is `maquette-tap-sur-le-disque.html`.

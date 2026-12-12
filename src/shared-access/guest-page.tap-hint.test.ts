@@ -14,6 +14,8 @@ interface Opts {
   reduce?: boolean;
   opened?: boolean;
   open?: Record<string, unknown>;
+  /** How high (px) a running animation holds the disc when a finger lands on it. */
+  caughtAt?: number;
 }
 
 function page(opts: Opts = {}) {
@@ -38,6 +40,13 @@ function page(opts: Opts = {}) {
   Object.defineProperty(w.navigator, "languages", { get: () => [opts.lang ?? "fr-FR"] });
   w.localStorage.setItem("sowel-shared-access", "tok");
   if (opts.opened) w.localStorage.setItem("sowel-shared-access-opened", "1");
+
+  if (opts.caughtAt !== undefined) {
+    const m42 = -opts.caughtAt;
+    w.DOMMatrix = function () {
+      return { m42 };
+    };
+  }
 
   const played: { el: string; frames: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
   const cancelled: string[] = [];
@@ -106,6 +115,7 @@ function page(opts: Opts = {}) {
     down: (x = 100, y = 300) => fire("pointerdown", x, y),
     move: (x: number, y: number) => fire("pointermove", x, y),
     up: (x = 100, y = 300) => fire("pointerup", x, y),
+    lost: () => fire("lostpointercapture", 0, 0),
     msg: () => doc.getElementById("msg")!,
     chevrons: () => doc.querySelector(".guide")!,
     hint: () => doc.querySelector(".orb .hint")!,
@@ -174,7 +184,7 @@ describe("guest page — a tap on the disc teaches the gesture (R5.25)", () => {
     expect(p.msg().textContent).toBe("");
   });
 
-  it("a finger landing during the demonstration cancels it and is not a tap itself", async () => {
+  it("a finger landing while the disc is still near its socket is a tap: the demonstration starts over", async () => {
     const p = page();
     await p.ready();
     p.down();
@@ -182,7 +192,47 @@ describe("guest page — a tap on the disc teaches the gesture (R5.25)", () => {
     p.down();
     expect(p.cancelled).toEqual(["orb", "finger"]);
     p.up();
+    expect(p.played.filter((a) => a.el === "finger")).toHaveLength(2);
+    expect(p.opens()).toBe(0);
+  });
+
+  it("a finger catching the disc high is not a tap, and a release on the spot sends nothing", async () => {
+    const p = page({ caughtAt: 94 });
+    await p.ready();
+    p.down();
+    p.up();
+    p.down();
+    p.up();
     expect(p.played).toHaveLength(2);
+    expect(p.opens()).toBe(0);
+  });
+
+  it("caught high, a twitch does not open; a pull of the finger's own does", async () => {
+    const p = page({ caughtAt: 94 });
+    await p.ready();
+    p.down();
+    p.up();
+    p.down(100, 300);
+    p.move(100, 270);
+    p.up(100, 270);
+    await p.ready();
+    expect(p.opens()).toBe(0);
+    p.down();
+    p.up();
+    p.down(100, 300);
+    p.move(100, 255);
+    p.up(100, 255);
+    await p.ready();
+    expect(p.opens()).toBe(1);
+  });
+
+  it("the pointer capture lost after the finger lifts is not a second tap", async () => {
+    const p = page();
+    await p.ready();
+    p.down();
+    p.up();
+    p.lost();
+    expect(p.played.filter((a) => a.el === "finger")).toHaveLength(1);
   });
 
   it("a full pull still sends the command, and the line leaves with it", async () => {

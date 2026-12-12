@@ -603,9 +603,12 @@ export const GUEST_JS = `(function () {
 
     var PULL_MAX = 118, TAP_SLOP = 10, startY = 0, startX = 0, base = 0, pullY = 0, active = false, moved = false, interrupted = false;
     var DEMO_Y = Math.round(PULL_MAX * 0.8), PEEK_Y = Math.round(PULL_MAX * 0.36);
-    var anim = null, fingerAnim = null;
+    // A disc caught high in the demonstration still needs a pull of the finger's own to leave.
+    var OWN_PULL = 40;
+    var anim = null, fingerAnim = null, litTimer = 0;
     // R5.25 — the disc shows the way with itself; the page never moves it for good.
     function stopHint() {
+      clearTimeout(litTimer);
       if (anim) { anim.cancel(); anim = null; }
       if (fingerAnim) { fingerAnim.cancel(); fingerAnim = null; }
       guide.classList.remove("lit"); hint.classList.remove("lit");
@@ -628,7 +631,7 @@ export const GUEST_JS = `(function () {
       setHelp();
       guide.classList.add("lit"); hint.classList.add("lit");
       if (reducedMotion() || !orb.animate) {
-        setTimeout(function () { guide.classList.remove("lit"); hint.classList.remove("lit"); }, 900);
+        litTimer = setTimeout(function () { guide.classList.remove("lit"); hint.classList.remove("lit"); }, 900);
         return;
       }
       anim = orb.animate([
@@ -653,10 +656,13 @@ export const GUEST_JS = `(function () {
     orb.addEventListener("pointerdown", function (e) {
       if (busy) return;
       // A finger landing while the disc shows the way takes it where it is.
-      base = 0; interrupted = playing();
-      if (interrupted) {
+      base = 0;
+      if (playing()) {
         try { base = Math.max(0, -new DOMMatrix(getComputedStyle(orb).transform).m42); } catch (x) { base = 0; }
       }
+      // Caught near rest (the arrival jump, the demonstration's first beat), a tap is still a tap.
+      interrupted = base > TAP_SLOP;
+      if (!interrupted) base = 0;
       stopHint();
       active = true; moved = false;
       startY = e.clientY + base; startX = e.clientX; pullY = base;
@@ -671,7 +677,7 @@ export const GUEST_JS = `(function () {
       if (Math.abs(startY - base - e.clientY) > TAP_SLOP || Math.abs(startX - e.clientX) > TAP_SLOP) {
         moved = true; clearHelp();
       }
-      pullY = Math.min(PULL_MAX + 18, Math.max(0, startY - e.clientY));
+      pullY = Math.min(Math.max(PULL_MAX, base + OWN_PULL) + 18, Math.max(0, startY - e.clientY));
       var k = Math.min(1, pullY / PULL_MAX);
       socket.style.borderColor = "rgba(232,150,60," + (0.22 + 0.5 * k) + ")";
       socket.style.borderStyle = k >= 1 ? "solid" : "dashed";
@@ -683,7 +689,7 @@ export const GUEST_JS = `(function () {
       active = false;
       orb.style.transition = ""; orb.style.transform = "";
       socket.classList.remove("on"); socket.style.borderColor = ""; socket.style.borderStyle = "";
-      var done = pullY >= PULL_MAX;
+      var done = pullY >= PULL_MAX && pullY - base >= OWN_PULL;
       var tap = !done && !moved && !interrupted && e && e.type === "pointerup";
       pullY = 0;
       if (done) { clearHelp(); fire(gate, orb, verb, hint, guide, rest); return; }
