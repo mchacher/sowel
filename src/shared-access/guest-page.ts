@@ -173,6 +173,11 @@ body{margin:0;background:var(--night);color:var(--ink);overflow:hidden;
 .orb:focus-visible{outline:3px solid #fff;outline-offset:6px}
 .orb .verb{font-size:18px;font-weight:700;letter-spacing:.06em}
 .orb .hint{font-size:11.5px;opacity:.72;max-width:120px;text-align:center;line-height:1.25}
+.orb .hint.lit{opacity:1;font-weight:700}
+/* R5.25 — the translucent fingertip of the demonstration, inside the disc. */
+.finger{position:absolute;width:46px;height:46px;border-radius:50%;left:50%;top:50%;margin:-23px 0 0 -23px;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,.18) 60%,transparent 72%);
+  box-shadow:0 0 0 2px rgba(255,255,255,.35);opacity:0}
 .orb svg{width:36px;height:36px;margin-bottom:2px}
 .orb.busy,.orb:disabled{filter:saturate(.7) brightness(.7);cursor:default}
 .socket{position:absolute;width:170px;height:170px;border-radius:50%;pointer-events:none;
@@ -187,6 +192,8 @@ body{margin:0;background:var(--night);color:var(--ink);overflow:hidden;
 .guide svg:nth-child(1){opacity:.28;animation:rise 1.9s ease-in-out infinite}
 .guide svg:nth-child(2){opacity:.55;animation:rise 1.9s ease-in-out .18s infinite}
 @keyframes rise{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+.guide.lit svg:nth-child(1){opacity:.7;animation-duration:.7s}
+.guide.lit svg:nth-child(2){opacity:1;animation-duration:.7s}
 .foot{padding:0 24px 18px;display:flex;flex-direction:column;gap:6px}
 .last{margin:0;min-height:19px;font-size:12.5px;color:var(--muted);text-align:center}
 .prog{opacity:0;transition:opacity .25s}
@@ -202,6 +209,7 @@ body{margin:0;background:var(--night);color:var(--ink);overflow:hidden;
 .install .btn{padding:6px 14px;min-height:36px}
 .install .x{position:absolute;top:0;right:0}
 .msg{margin:0;min-height:21px;font-size:14px;color:var(--bad);text-align:center}
+.msg.help{color:var(--glow2)}
 /* R5.22 — a short screen shrinks the disc rather than scroll. */
 @media (max-height:680px){
   .top{padding-top:14px}.brand{font-size:21px;margin-bottom:8px}
@@ -234,7 +242,7 @@ body{margin:0;background:var(--night);color:var(--ink);overflow:hidden;
 .jrow .d{width:6px;height:6px;border-radius:50%;background:var(--glow);flex:0 0 auto;opacity:.8}
 .jrow.bad .d{background:var(--bad)}
 .jrow .t{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.sheet,.sheet.open{transition:none}}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet.open{transition:none}.guide.lit svg{animation:none}}
 .codescreen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px;text-align:center;position:relative}
 .codescreen h1{font-size:22px;margin:0 0 8px;font-weight:600}
 .codescreen p{color:var(--muted);font-size:14px;margin:0 0 26px}
@@ -304,7 +312,8 @@ export const GUEST_JS = `(function () {
     },
     // Spec 188 O8 — what became of this phone's press. Never an invitation to press again.
     confirmed: { open: "Opening confirmed", close: "Closing confirmed" }, noConfirm: "No confirmation",
-    lookFirst: "Look at the gate before trying again: it may have moved."
+    lookFirst: "Look at the gate before trying again: it may have moved.",
+    tapHelp: "Put your finger on the disc and slide it upward."
   } : {
     access: "Accès", enterCode: "Entrez le code qu'on vous a communiqué.", validate: "Valider",
     unknown: "Ce code n'ouvre rien.", tooMany: "Trop d'essais. Réessayez dans un instant.",
@@ -332,7 +341,8 @@ export const GUEST_JS = `(function () {
     },
     // Spec 188 O8 — ce qu'est devenu l'appui de ce téléphone. Jamais une invitation à réappuyer.
     confirmed: { open: "Ouverture confirmée", close: "Fermeture confirmée" }, noConfirm: "Sans confirmation",
-    lookFirst: "Regardez le portail avant de réessayer : il a peut-être bougé."
+    lookFirst: "Regardez le portail avant de réessayer : il a peut-être bougé.",
+    tapHelp: "Posez le doigt sur le disque et faites-le glisser vers le haut."
   };
 
   var token = null;
@@ -348,6 +358,16 @@ export const GUEST_JS = `(function () {
   var session = null;
   var busy = false;
   var pillTimer = null;
+  // R5.25 — the help line shares the message line with the refusals, in a
+  // warmer colour; a refusal or an outcome always replaces it.
+  var OPENED_KEY = "sowel-shared-access-opened";
+  function setMsg(text) { var m = $("msg"); m.className = "msg"; m.textContent = text; }
+  function setHelp() { var m = $("msg"); m.className = "msg help"; m.textContent = T.tapHelp; }
+  function clearHelp() { if ($("msg").className.indexOf("help") >= 0) setMsg(""); }
+  function reducedMotion() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  function hasOpened() { try { return localStorage.getItem(OPENED_KEY) === "1"; } catch (e) { return false; } }
+  function markOpened() { try { localStorage.setItem(OPENED_KEY, "1"); } catch (e) { /* private mode */ } }
+  var peekers = [], arrivalPlayed = false;
   // Spec 188 O8 — the press being followed: every 2 s for 70 s at most.
   var following = null;
   // While its outcome is awaited the disc stays locked, even past the travel
@@ -555,36 +575,102 @@ export const GUEST_JS = `(function () {
     document.title = $("brand").textContent || T.access;
     var discs = $("discs");
     discs.textContent = "";
+    peekers = [];
     discs.className = "discs" + (session.gates.length > 1 ? " many" : "");
     session.gates.forEach(function (g) { discs.appendChild(buildDisc(g, session.gates.length > 1)); });
     restingPill();
     renderJournal();
+    // R5.25 — until this phone has opened once, the disc jumps once to show the gesture.
+    if (!arrivalPlayed && !hasOpened()) {
+      arrivalPlayed = true;
+      var jumps = peekers;
+      setTimeout(function () { jumps.forEach(function (j) { j(); }); }, 600);
+    }
   }
 
   function buildDisc(gate, titled) {
     var arena = document.createElement("div"); arena.className = "arena";
     arena.innerHTML = '<div class="halo"></div><div class="halo h2"></div><div class="socket"></div>' +
       '<div class="guide on" aria-hidden="true">' + CHEVRON + CHEVRON + '</div>' +
-      '<button class="orb" type="button">' + ICON + '<span class="verb"></span><span class="hint"></span></button>' +
+      '<button class="orb" type="button">' + ICON + '<span class="verb"></span><span class="hint"></span><span class="finger"></span></button>' +
       (titled ? '<div class="gname"></div>' : "");
     var orb = arena.querySelector(".orb"), socket = arena.querySelector(".socket"), guide = arena.querySelector(".guide");
-    var verb = arena.querySelector(".verb"), hint = arena.querySelector(".hint");
+    var verb = arena.querySelector(".verb"), hint = arena.querySelector(".hint"), finger = arena.querySelector(".finger");
     if (titled) arena.querySelector(".gname").textContent = gate.name;
     orb.setAttribute("aria-label", (EN ? "Open " : "Ouvrir ") + gate.name);
     function rest() { verb.textContent = T.open; hint.textContent = T.pull; orb.classList.remove("busy"); guide.classList.add("on"); }
     rest();
 
-    var PULL_MAX = 118, startY = 0, pullY = 0, active = false;
+    var PULL_MAX = 118, TAP_SLOP = 10, startY = 0, startX = 0, base = 0, pullY = 0, active = false, moved = false, interrupted = false;
+    var DEMO_Y = Math.round(PULL_MAX * 0.8), PEEK_Y = Math.round(PULL_MAX * 0.36);
+    var anim = null, fingerAnim = null;
+    // R5.25 — the disc shows the way with itself; the page never moves it for good.
+    function stopHint() {
+      if (anim) { anim.cancel(); anim = null; }
+      if (fingerAnim) { fingerAnim.cancel(); fingerAnim = null; }
+      guide.classList.remove("lit"); hint.classList.remove("lit");
+    }
+    function playing() { return !!(anim && orb.animate); }
+    function peek() {
+      if (busy || active || anim || reducedMotion() || !orb.animate) return;
+      guide.classList.add("lit"); hint.classList.add("lit");
+      anim = orb.animate([
+        { transform: "translateY(0)", easing: "cubic-bezier(.2,.8,.3,1)" },
+        { transform: "translateY(-" + PEEK_Y + "px) scale(.98)", offset: .38, easing: "cubic-bezier(.5,0,.75,0)" },
+        { transform: "translateY(0)", offset: .7, easing: "ease-out" },
+        { transform: "translateY(-7px)", offset: .84, easing: "ease-in" },
+        { transform: "translateY(0)" }
+      ], { duration: 720 });
+      anim.onfinish = function () { anim = null; guide.classList.remove("lit"); hint.classList.remove("lit"); };
+    }
+    function demo() {
+      stopHint();
+      setHelp();
+      guide.classList.add("lit"); hint.classList.add("lit");
+      if (reducedMotion() || !orb.animate) {
+        setTimeout(function () { guide.classList.remove("lit"); hint.classList.remove("lit"); }, 900);
+        return;
+      }
+      anim = orb.animate([
+        { transform: "translateY(0)", offset: 0 },
+        { transform: "translateY(0)", offset: .14, easing: "cubic-bezier(.4,0,.2,1)" },
+        { transform: "translateY(-" + DEMO_Y + "px) scale(.96)", offset: .52 },
+        { transform: "translateY(-" + DEMO_Y + "px) scale(.96)", offset: .6, easing: "cubic-bezier(.2,.8,.3,1.2)" },
+        { transform: "translateY(0)", offset: .86 },
+        { transform: "translateY(0)", offset: 1 }
+      ], { duration: 1300, iterations: 2 });
+      fingerAnim = finger.animate([
+        { opacity: 0, transform: "scale(1.4)", offset: 0 },
+        { opacity: 1, transform: "scale(1)", offset: .14 },
+        { opacity: 1, transform: "scale(1)", offset: .55 },
+        { opacity: 0, transform: "scale(1.2)", offset: .66 },
+        { opacity: 0, offset: 1 }
+      ], { duration: 1300, iterations: 2 });
+      anim.onfinish = function () { anim = null; fingerAnim = null; guide.classList.remove("lit"); hint.classList.remove("lit"); };
+    }
+    peekers.push(peek);
+
     orb.addEventListener("pointerdown", function (e) {
       if (busy) return;
-      active = true; startY = e.clientY; pullY = 0;
+      // A finger landing while the disc shows the way takes it where it is.
+      base = 0; interrupted = playing();
+      if (interrupted) {
+        try { base = Math.max(0, -new DOMMatrix(getComputedStyle(orb).transform).m42); } catch (x) { base = 0; }
+      }
+      stopHint();
+      active = true; moved = false;
+      startY = e.clientY + base; startX = e.clientX; pullY = base;
       try { orb.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
-      $("msg").textContent = "";
+      if ($("msg").className.indexOf("help") < 0) setMsg("");
       socket.classList.add("on"); guide.classList.remove("on");
       orb.style.transition = "none";
+      if (base > 0) orb.style.transform = "translateY(" + (-base) + "px)";
     });
     orb.addEventListener("pointermove", function (e) {
       if (!active) return;
+      if (Math.abs(startY - base - e.clientY) > TAP_SLOP || Math.abs(startX - e.clientX) > TAP_SLOP) {
+        moved = true; clearHelp();
+      }
       pullY = Math.min(PULL_MAX + 18, Math.max(0, startY - e.clientY));
       var k = Math.min(1, pullY / PULL_MAX);
       socket.style.borderColor = "rgba(232,150,60," + (0.22 + 0.5 * k) + ")";
@@ -592,14 +678,17 @@ export const GUEST_JS = `(function () {
       orb.style.transform = "translateY(" + (-pullY) + "px) scale(" + (1 - 0.05 * k) + ")";
       hint.textContent = k >= 1 ? T.release : T.pull;
     });
-    function end() {
+    function end(e) {
       if (!active) return;
       active = false;
       orb.style.transition = ""; orb.style.transform = "";
       socket.classList.remove("on"); socket.style.borderColor = ""; socket.style.borderStyle = "";
       var done = pullY >= PULL_MAX;
+      var tap = !done && !moved && !interrupted && e && e.type === "pointerup";
       pullY = 0;
-      if (done) fire(gate, orb, verb, hint, guide, rest); else { hint.textContent = T.pull; guide.classList.add("on"); }
+      if (done) { clearHelp(); fire(gate, orb, verb, hint, guide, rest); return; }
+      hint.textContent = T.pull; guide.classList.add("on");
+      if (tap) demo();
     }
     orb.addEventListener("pointerup", end);
     orb.addEventListener("pointercancel", end);
@@ -622,11 +711,13 @@ export const GUEST_JS = `(function () {
     busy = true;
     following = null; // a new press: the previous one's outcome is no longer this screen's
     awaiting = null; afterOutcome = null;
+    clearHelp();
     orb.classList.add("busy"); verb.textContent = T.sent; hint.textContent = ""; guide.classList.remove("on");
     setPill("run", T.commandSent);
     api("open", "POST", { gate: gate.id }).then(function (r) {
       if (r.status === 401) { saveToken(null); busy = false; showCode(); return; }
       if (r.status === 200 && r.body.ok) {
+        markOpened();
         var tracked = r.body.outcome === "pending";
         if (tracked) follow(gate.id);
         refresh(); runBar(rest, tracked ? r.body.windowS : 0);
@@ -648,7 +739,7 @@ export const GUEST_JS = `(function () {
   function refused(text, rest) {
     busy = false;
     setPill("bad", T.refused);
-    $("msg").textContent = text;
+    setMsg(text);
     rest();
     clearTimeout(pillTimer);
     pillTimer = setTimeout(function () { restingPill(); }, 4200);
@@ -751,10 +842,10 @@ export const GUEST_JS = `(function () {
       var label = T.confirmed[p.expected] || T.confirmed.open;
       if (busy) $("progLeft").textContent = label.toLowerCase();
       setPill("run", label);
-      $("msg").textContent = "";
+      setMsg("");
     } else {
       setPill("bad", T.noConfirm);
-      $("msg").textContent = T.lookFirst;
+      setMsg(T.lookFirst);
     }
     // Held a moment; while the bar runs, its end puts the resting pill back.
     pillUntil = Date.now() + 4200;
