@@ -98,7 +98,7 @@ copiez le lien avec l'icône de lien sur la ligne et envoyez-le comme vous voule
 
 Le lien ouvre une page sombre avec une sphère chaude par portail. Le visiteur **tire la sphère vers
 le haut**, hors de son socle, pour ouvrir ; relâchée trop tôt, elle retombe et rien n'est envoyé. Au
-clavier, **Entrée** deux fois fait la même chose. Sans le lien, la page demande le code.
+clavier, **Entrée** deux fois fait la même chose. Un visiteur qui se contente de **toucher** le disque voit le geste : un doigt le tire vers le haut et une phrase l'explique (rien n'est envoyé), et tant qu'un téléphone n'a jamais ouvert, le disque saute une fois à l'arrivée. Sans le lien, la page demande le code.
 
 La page ne dit jamais si le portail est ouvert ou fermé, à une exception près : le résultat de
 l'appui du visiteur lui-même quand Sowel peut le confirmer (ci-dessous). Elle ne montre que **les

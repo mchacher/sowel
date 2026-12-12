@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Portail — un tap sur le disque apprend le geste</title>
+<style>
+:root{--night:#0a0705;--ink:#f3ece4;--muted:#8d8177;--glow:#e8963c;--glow2:#f5b164;--bad:#f0a79d;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#15110e;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:28px}
+@media(min-width:900px){.wrap{grid-template-columns:380px 1fr;align-items:start}.phonecol{position:sticky;top:20px}}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px;font-weight:600}
+p{margin:0 0 10px}
+.lead{color:#cfc4b9}
+.muted{color:var(--muted);font-size:13.5px}
+ul{margin:0 0 10px;padding-left:20px}li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0 10px}
+td,th{border-top:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.q{background:rgba(255,255,255,.035);border-radius:16px;padding:14px 14px 10px;margin:0 0 12px}
+.q h3{margin:0 0 4px;font-size:15px}
+.q .muted{margin-bottom:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent;min-height:44px}
+.opt:hover{background:rgba(255,255,255,.03)}
+.opt input{margin:3px 0 0;accent-color:var(--glow);width:18px;height:18px;flex:0 0 auto}
+.opt b{font-weight:600}
+.opt:has(input:checked){border-color:rgba(232,150,60,.35);background:rgba(232,150,60,.07)}
+.reco{color:var(--glow2);font-size:12px;font-weight:600;margin-left:4px}
+.copybox{background:#0f0c0a;border:1px solid var(--line);border-radius:12px;padding:12px;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:#ddd}
+.btn{border:1px solid rgba(232,150,60,.45);background:rgba(232,150,60,.12);color:var(--glow2);border-radius:12px;
+  padding:10px 18px;min-height:44px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--glow2);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
+
+/* ---------- the phone: the real guest-page styles ---------- */
+.phone{width:340px;max-width:100%;height:640px;margin:0 auto;border-radius:44px;border:10px solid #000;box-shadow:0 0 0 1px #333,0 30px 60px rgba(0,0,0,.5);overflow:hidden;position:relative;background:var(--night)}
+.screen{position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.screen::before{content:"";position:absolute;inset:-30% -20% auto -20%;height:70%;background:radial-gradient(60% 60% at 50% 40%,rgba(232,150,60,.20),transparent 70%);pointer-events:none}
+.top{position:relative;padding:30px 56px 0;text-align:center}
+.brand{font-size:22px;font-weight:600;margin:0 0 12px}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.pill.run{border-color:rgba(232,150,60,.35);background:rgba(232,150,60,.10);color:var(--glow2)}
+.pill.run .dot{background:var(--glow2)}
+.discs{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.arena{position:relative;width:100%;height:330px;display:flex;align-items:center;justify-content:center}
+.halo{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.05);pointer-events:none;width:280px;height:280px}
+.halo.h2{width:230px;height:230px;border-color:rgba(232,150,60,.10)}
+.orb{position:relative;width:160px;height:160px;border-radius:50%;border:0;cursor:grab;
+  background:radial-gradient(120% 120% at 35% 28%,#f7c07e,#e8963c 46%,#c9701f 100%);color:#2a1704;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 14px 40px rgba(232,150,60,.35),0 0 90px rgba(232,150,60,.22);
+  touch-action:none;-webkit-user-select:none;user-select:none;font-family:inherit;-webkit-tap-highlight-color:transparent;
+  transition:transform .16s ease,filter .16s ease}
+.orb .verb{font-size:18px;font-weight:700;letter-spacing:.06em}
+.orb .hint{font-size:11.5px;opacity:.72;max-width:120px;text-align:center;line-height:1.25;transition:opacity .2s}
+.orb svg{width:34px;height:34px;margin-bottom:2px}
+.orb.busy{filter:saturate(.7) brightness(.7);cursor:default}
+.socket{position:absolute;width:160px;height:160px;border-radius:50%;pointer-events:none;border:1px dashed rgba(232,150,60,.30);opacity:0;transition:opacity .18s}
+.socket.on{opacity:1}
+.guide{position:absolute;bottom:calc(50% + 90px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;opacity:0;transition:opacity .22s}
+.guide.on{opacity:1}
+.guide svg{width:20px;height:20px;color:var(--glow2);margin-bottom:-7px}
+.guide svg:nth-child(1){opacity:.28;animation:rise 1.9s ease-in-out infinite}
+.guide svg:nth-child(2){opacity:.55;animation:rise 1.9s ease-in-out .18s infinite}
+@keyframes rise{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+/* NEW — the chevrons light up while the disc shows the way */
+.guide.lit svg:nth-child(1){opacity:.7;animation-duration:.7s}
+.guide.lit svg:nth-child(2){opacity:1;animation-duration:.7s}
+.orb .hint.lit{opacity:1;font-weight:700}
+/* NEW — the ghost finger */
+.finger{position:absolute;width:46px;height:46px;border-radius:50%;left:50%;top:50%;margin:-23px 0 0 -23px;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,.18) 60%,transparent 72%);
+  box-shadow:0 0 0 2px rgba(255,255,255,.35);opacity:0}
+.foot{padding:0 24px 22px;display:flex;flex-direction:column;gap:6px}
+.msg{margin:0;min-height:42px;font-size:14px;color:var(--glow2);text-align:center;transition:opacity .25s}
+.last{margin:0;font-size:12.5px;color:var(--muted);text-align:center}
+.below{text-align:center;margin-top:12px}
+.counter{font-size:12.5px;color:var(--muted);text-align:center;margin-top:8px;min-height:19px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="phonecol">
+  <div class="phone"><div class="screen">
+    <div class="top"><h1 class="brand" style="font-size:22px">Portail Solio</h1><span class="pill" id="pill"><span class="dot"></span><span id="pilltext">Prêt</span></span></div>
+    <div class="discs"><div class="arena" id="arena">
+      <div class="halo"></div><div class="halo h2"></div><div class="socket" id="socket"></div>
+      <div class="guide on" id="guide" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+      </div>
+      <button class="orb" id="orb" type="button" aria-label="Ouvrir Portail Solio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h8V5l-8 3z"/><path d="M11 21h2V9l-2-1"/><path d="M15 12h6"/><path d="M18 9l3 3-3 3"/></svg>
+        <span class="verb" id="verb">OUVRIR</span><span class="hint" id="hint">tirer vers le haut</span>
+        <span class="finger" id="finger"></span>
+      </button>
+    </div></div>
+    <div class="foot"><p class="msg" id="msg"></p><p class="last">Dernière ouverture demandée à 14:02</p></div>
+  </div></div>
+  <div class="below">
+    <button class="btn" id="reload" type="button">Rouvrir la page</button>
+    <div class="counter" id="counter">Touchez le disque sans le faire glisser.</div>
+  </div>
+</div>
+
+<main>
+  <h1>Portail : un tap sur le disque apprend le geste</h1>
+  <p class="lead">Le voyageur qui <b>touche</b> le disque au lieu de le <b>tirer vers le haut</b> n'a pas compris le geste. Aujourd'hui rien ne se passe : le disque reste immobile et il réessaie, puis abandonne. On veut que ce tap lui <b>montre</b> le geste.</p>
+  <p class="muted">Page voyageur de <code>sowel-core</code> (<code>src/shared-access/guest-page.ts</code>, spec 181, règles R5.x). Le téléphone à gauche reprend ses vrais styles : <b>tirez</b> le disque pour ouvrir, <b>touchez-le</b> pour voir l'aide. Les choix ci-dessous changent son comportement en direct.</p>
+
+  <h2>Ce que font les autres applis</h2>
+  <table>
+    <tr><th>Appli</th><th>Quand on touche au lieu de glisser</th></tr>
+    <tr><td>iPhone, écran verrouillé (icône appareil photo)</td><td>Tout l'écran <b>saute vers le haut puis retombe en rebondissant</b> : il montre le chemin avec l'objet lui-même. C'est la référence du genre.</td></tr>
+    <tr><td>Android, écran verrouillé</td><td>L'écran remonte légèrement et la consigne « Balayez vers le haut » s'affiche.</td></tr>
+    <tr><td>« Slide to unlock » / « Éteindre » (iOS)</td><td>Le curseur <b>avance un peu et revient</b>, le texte brille en continu.</td></tr>
+    <tr><td>Swiggy (« glisser pour payer »)</td><td>Bulles d'aide, texte brillant et nouvelle formulation n'ont <b>pas suffi</b> ; c'est un curseur qui rebondit dans le sens du geste, avec une zone de toucher plus large que le curseur, qui a été retenu.</td></tr>
+    <tr><td>Uber, Bolt, livreurs (« glisser pour confirmer »)</td><td>Le curseur fait un petit bond dans le sens du geste, souvent avec une vibration.</td></tr>
+  </table>
+  <p class="muted">Ce qu'elles ont en commun : <b>c'est l'objet lui-même qui montre le chemin</b> (il part dans la bonne direction et revient), la consigne écrite ne vient qu'en renfort. Le texte seul ne marche pas.</p>
+
+  <h2>Ce qu'on propose</h2>
+  <ul>
+    <li><b>Un tap</b> (doigt levé sans avoir bougé de plus de 10 px) fait <b>sauter le disque d'environ un tiers du trajet vers le haut, puis il retombe avec un léger rebond</b> ; les chevrons s'allument et « tirer vers le haut » passe en gras le temps du saut.</li>
+    <li>Le saut est <b>interruptible</b> : si le doigt se repose pendant l'animation, le disque est repris là où il est et le geste continue normalement.</li>
+    <li>Un glissé commencé mais trop court garde le comportement actuel (retour au repos), sans aide de plus.</li>
+    <li>« Réduire les animations » activé : pas de saut ; les chevrons s'allument et la phrase d'aide s'affiche.</li>
+    <li>Le clavier (Entrée deux fois, R5.21) et la commande envoyée au portail ne changent pas. Rien côté serveur.</li>
+  </ul>
+
+  <h2>Ce qu'on ne fait pas</h2>
+  <ul>
+    <li>Pas d'ouverture au simple tap, même au 3<sup>e</sup> : le geste reste la protection contre l'ouverture dans la poche.</li>
+    <li>Pas de compteur ni de statistique envoyés au serveur.</li>
+  </ul>
+
+  <h2>Risque</h2>
+  <p>Faible : du JavaScript et du CSS sur une seule page, sans changement d'API. Le point à surveiller est le saut qui démarrerait pendant un vrai glissé ; le seuil de 10 px et l'interruption le couvrent, et des tests de la page le vérifieront.</p>
+
+  <h2>Arbitrages</h2>
+
+  <div class="q" data-q="aide">
+    <h3>1. Que se passe-t-il au tap ?</h3>
+    <p class="muted">Touchez le disque plusieurs fois de suite pour voir la progression.</p>
+    <label class="opt"><input type="radio" name="aide" value="saut-puis-doigt" checked><span><b>Saut, puis doigt fantôme dès le 2<sup>e</sup> tap</b><span class="reco">Recommandé</span><br><span class="muted">1<sup>er</sup> tap : le disque saute et retombe. 2<sup>e</sup> tap et suivants : un rond de doigt translucide se pose sur le disque et le tire vers le haut, deux fois, et la phrase « Posez le doigt sur le disque et faites-le glisser vers le haut. » s'affiche.</span></span></label>
+    <label class="opt"><input type="radio" name="aide" value="saut"><span><b>Saut seul, à chaque tap</b><br><span class="muted">Comme l'iPhone. Le plus discret.</span></span></label>
+    <label class="opt"><input type="radio" name="aide" value="doigt"><span><b>Doigt fantôme dès le 1<sup>er</sup> tap</b><br><span class="muted">La démonstration complète tout de suite, avec la phrase.</span></span></label>
+  </div>
+
+  <div class="q" data-q="ouverture">
+    <h3>2. Montrer le geste avant même qu'on touche ?</h3>
+    <p class="muted">Bouton « Rouvrir la page » sous le téléphone pour l'essayer.</p>
+    <label class="opt"><input type="radio" name="ouverture" value="tant-que-jamais-ouvert" checked><span><b>Un saut à l'arrivée sur la page, tant que ce téléphone n'a jamais ouvert</b><span class="reco">Recommandé</span><br><span class="muted">Le premier voyageur voit le disque sauter une fois ; dès sa première ouverture réussie, la page ne le fait plus (mémorisé sur le téléphone).</span></span></label>
+    <label class="opt"><input type="radio" name="ouverture" value="jamais"><span><b>Non, seulement au tap</b><br><span class="muted">Les chevrons qui bougent suffisent au repos.</span></span></label>
+    <label class="opt"><input type="radio" name="ouverture" value="toujours"><span><b>Un saut à chaque arrivée sur la page</b><br><span class="muted">Comme Swiggy. Peut lasser l'habitué qui ouvre le portail tous les jours.</span></span></label>
+  </div>
+
+  <div class="q" data-q="vibration">
+    <h3>3. Une petite vibration au tap ?</h3>
+    <p class="muted">Seulement sur Android : Safari sur iPhone ne laisse pas une page web faire vibrer.</p>
+    <label class="opt"><input type="radio" name="vibration" value="oui" checked><span><b>Oui, une vibration brève sur Android</b><span class="reco">Recommandé</span><br><span class="muted">Le doigt sent que le tap a été vu mais n'a rien fait.</span></span></label>
+    <label class="opt"><input type="radio" name="vibration" value="non"><span><b>Non</b><br><span class="muted">Même comportement sur tous les téléphones.</span></span></label>
+  </div>
+
+  <h2>Résumé des choix</h2>
+  <div class="copybox" id="summary"></div>
+  <div class="row"><button class="btn" id="copy" type="button">Copier</button><span class="tag" id="copied" hidden>Copié</span></div>
+</main>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var orb = $("orb"), socket = $("socket"), guide = $("guide"), hint = $("hint"), verb = $("verb"), msg = $("msg"), finger = $("finger");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var PULL_MAX = 110, TAP_SLOP = 10, busy = false, taps = 0, opened = false, anim = null, fingerAnim = null;
+  var LONG = "Posez le doigt sur le disque et faites-le glisser vers le haut.";
+  function choice(n) { return document.querySelector('input[name="' + n + '"]:checked').value; }
+
+  function stopHint() {
+    if (anim) { anim.cancel(); anim = null; }
+    if (fingerAnim) { fingerAnim.cancel(); fingerAnim = null; }
+    guide.classList.remove("lit"); hint.classList.remove("lit");
+  }
+  function peek() {
+    guide.classList.add("lit"); hint.classList.add("lit");
+    if (reduce) { msg.textContent = LONG; setTimeout(function () { guide.classList.remove("lit"); hint.classList.remove("lit"); }, 900); return; }
+    anim = orb.animate([
+      { transform: "translateY(0)", easing: "cubic-bezier(.2,.8,.3,1)" },
+      { transform: "translateY(-40px) scale(.98)", offset: .38, easing: "cubic-bezier(.5,0,.75,0)" },
+      { transform: "translateY(0)", offset: .7, easing: "ease-out" },
+      { transform: "translateY(-7px)", offset: .84, easing: "ease-in" },
+      { transform: "translateY(0)" }
+    ], { duration: 720 });
+    anim.onfinish = function () { anim = null; guide.classList.remove("lit"); hint.classList.remove("lit"); };
+  }
+  function demo() {
+    msg.textContent = LONG;
+    guide.classList.add("lit"); hint.classList.add("lit");
+    if (reduce) { setTimeout(function () { guide.classList.remove("lit"); hint.classList.remove("lit"); }, 900); return; }
+    var one = [
+      { transform: "translateY(0)", offset: 0 },
+      { transform: "translateY(0)", offset: .14, easing: "cubic-bezier(.4,0,.2,1)" },
+      { transform: "translateY(-88px) scale(.96)", offset: .52 },
+      { transform: "translateY(-88px) scale(.96)", offset: .6, easing: "cubic-bezier(.2,.8,.3,1.2)" },
+      { transform: "translateY(0)", offset: .86 },
+      { transform: "translateY(0)", offset: 1 }
+    ];
+    anim = orb.animate(one, { duration: 1300, iterations: 2 });
+    fingerAnim = finger.animate([
+      { opacity: 0, transform: "scale(1.4)", offset: 0 },
+      { opacity: 1, transform: "scale(1)", offset: .14 },
+      { opacity: 1, transform: "scale(1)", offset: .55 },
+      { opacity: 0, transform: "scale(1.2)", offset: .66 },
+      { opacity: 0, offset: 1 }
+    ], { duration: 1300, iterations: 2 });
+    anim.onfinish = function () { anim = null; fingerAnim = null; guide.classList.remove("lit"); hint.classList.remove("lit"); };
+  }
+  function onTap() {
+    taps++;
+    if (choice("vibration") === "oui" && navigator.vibrate) navigator.vibrate(12);
+    var mode = choice("aide");
+    if (mode === "doigt" || (mode === "saut-puis-doigt" && taps >= 2)) demo(); else peek();
+    $("counter").textContent = "Tap n° " + taps + (navigator.vibrate && choice("vibration") === "oui" ? " (vibration)" : "");
+  }
+
+  var startY = 0, startX = 0, pullY = 0, active = false, moved = false, base = 0;
+  orb.addEventListener("pointerdown", function (e) {
+    if (busy) return;
+    // interruptible: take the disc where the hint left it
+    base = 0;
+    if (anim) { var m = new DOMMatrix(getComputedStyle(orb).transform); base = Math.max(0, -m.m42); }
+    stopHint();
+    active = true; moved = false; startY = e.clientY + base; startX = e.clientX; pullY = base;
+    try { orb.setPointerCapture(e.pointerId); } catch (x) {}
+    socket.classList.add("on"); guide.classList.remove("on");
+    orb.style.transition = "none";
+    orb.style.transform = "translateY(" + (-pullY) + "px)";
+  });
+  orb.addEventListener("pointermove", function (e) {
+    if (!active) return;
+    if (Math.abs(startY - base - e.clientY) > TAP_SLOP || Math.abs(startX - e.clientX) > TAP_SLOP) moved = true;
+    pullY = Math.min(PULL_MAX + 18, Math.max(0, startY - e.clientY));
+    var k = Math.min(1, pullY / PULL_MAX);
+    socket.style.borderColor = "rgba(232,150,60," + (0.22 + 0.5 * k) + ")";
+    socket.style.borderStyle = k >= 1 ? "solid" : "dashed";
+    orb.style.transform = "translateY(" + (-pullY) + "px) scale(" + (1 - 0.05 * k) + ")";
+    hint.textContent = k >= 1 ? "relâcher" : "tirer vers le haut";
+    if (moved) msg.textContent = "";
+  });
+  function end() {
+    if (!active) return;
+    active = false;
+    orb.style.transition = ""; orb.style.transform = "";
+    socket.classList.remove("on"); socket.style.borderColor = ""; socket.style.borderStyle = "";
+    var done = pullY >= PULL_MAX, tap = !moved && base === 0;
+    pullY = 0; guide.classList.add("on"); hint.textContent = "tirer vers le haut";
+    if (done) fire(); else if (tap) onTap();
+  }
+  orb.addEventListener("pointerup", end);
+  orb.addEventListener("pointercancel", end);
+  orb.addEventListener("lostpointercapture", end);
+
+  function fire() {
+    busy = true; opened = true; taps = 0; msg.textContent = "";
+    orb.classList.add("busy"); verb.textContent = "ENVOYÉ"; hint.textContent = ""; guide.classList.remove("on");
+    $("pill").classList.add("run"); $("pilltext").textContent = "Commande envoyée";
+    $("counter").textContent = "Ouvert : ce téléphone ne verra plus le saut d'arrivée (choix 2 recommandé).";
+    setTimeout(function () {
+      busy = false; orb.classList.remove("busy"); verb.textContent = "OUVRIR"; hint.textContent = "tirer vers le haut"; guide.classList.add("on");
+      $("pill").classList.remove("run"); $("pilltext").textContent = "Prêt";
+    }, 2200);
+  }
+
+  function arrive() {
+    stopHint(); taps = 0; msg.textContent = "";
+    var o = choice("ouverture");
+    var show = o === "toujours" || (o === "tant-que-jamais-ouvert" && !opened);
+    $("counter").textContent = show ? "Arrivée sur la page : un saut pour montrer le geste." : "Arrivée sur la page : pas de saut.";
+    if (show) setTimeout(peek, 600);
+  }
+  $("reload").addEventListener("click", arrive);
+
+  var LABELS = {
+    aide: { "saut-puis-doigt": "saut au 1er tap, doigt fantôme + phrase dès le 2e", "saut": "saut seul à chaque tap", "doigt": "doigt fantôme + phrase dès le 1er tap" },
+    ouverture: { "tant-que-jamais-ouvert": "un saut à l'arrivée tant que ce téléphone n'a jamais ouvert", "jamais": "aucun saut à l'arrivée", "toujours": "un saut à chaque arrivée" },
+    vibration: { "oui": "vibration brève au tap sur Android", "non": "pas de vibration" }
+  };
+  function summary() {
+    $("summary").textContent = "Portail — tap sur le disque (spec 181)\n" +
+      "1. Au tap : " + LABELS.aide[choice("aide")] + "\n" +
+      "2. À l'arrivée : " + LABELS.ouverture[choice("ouverture")] + "\n" +
+      "3. Vibration : " + LABELS.vibration[choice("vibration")];
+  }
+  document.querySelectorAll("input[type=radio]").forEach(function (i) { i.addEventListener("change", function () { taps = 0; summary(); }); });
+  summary();
+  $("copy").addEventListener("click", function () {
+    var t = $("summary").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () {
+      var r = document.createRange(); r.selectNodeContents($("summary")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy");
+    }).finally(function () { $("copied").hidden = false; setTimeout(function () { $("copied").hidden = true; }, 1600); });
+  });
+  arrive();
+})();
+</script>
+</body>
+</html>

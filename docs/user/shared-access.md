@@ -94,7 +94,7 @@ with the link icon on the line and send it however you like.
 
 The link opens a dark page with one warm disc per gate. The visitor **pulls the disc upward** out of
 its socket to open; released too early, it falls back and nothing is sent. On a keyboard, **Enter**
-twice does the same. Without the link, the page asks for the code.
+twice does the same. A visitor who only **taps** the disc is shown the gesture: a fingertip pulls the disc up and a line explains it (nothing is sent), and until a phone has opened once, the disc jumps once on arrival. Without the link, the page asks for the code.
 
 The page never says whether the gate is open or closed, with one exception: the outcome of the
 visitor's own press when Sowel can confirm it (below). It shows only **the visitor's own

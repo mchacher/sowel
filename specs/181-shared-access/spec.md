@@ -210,6 +210,26 @@ R9 (see _Consumers_).
       Without an image, the page's own mark — the warm disc on the dark screen — is drawn as a PNG
       by the backend. A phone already installed keeps its old icon until it installs again.
 
+25. **A tap on the disc teaches the gesture instead of doing nothing.** A visitor who touches the
+    disc without moving it — finger lifted within 10 px of where it landed — has not understood that
+    it must be pulled. The page then **shows the gesture with the disc itself**, as the iPhone lock
+    screen does when its camera icon is tapped: a translucent fingertip lands on the disc and pulls
+    it most of the way up, twice, and the disc falls back each time; the chevrons light up and one
+    line under the disc reads « Posez le doigt sur le disque et faites-le glisser vers le haut. »
+    (« Put your finger on the disc and slide it upward. »). It plays on every tap, from the first;
+    a tap never sends anything. The demonstration gives way to the finger: a finger landing on the
+    disc while it plays takes the disc where it is and the pull goes on, but the command leaves only
+    once the finger itself has pulled 40 px or more — a disc caught near the top is not opened by a
+    twitch. A finger landing while the disc is still within 10 px of its socket is a tap. A pull released short is
+    not a tap: it falls back as before, without the demonstration. The line clears once the disc is
+    moved or the command leaves.
+    - **Until this phone has opened once**, the disc also jumps a third of its way up and falls
+      back with a small bounce, 0.6 s after the page shows it; the first successful opening
+      from the phone ends it for good (remembered on the phone, nothing on the server).
+    - With « reduce motion », nothing moves: the chevrons light up and the line shows.
+    - No vibration: Safari on iPhone does not let a page vibrate, and both platforms behave alike.
+    - The mock-up validated on 2026-12-12 is `maquette-tap-sur-le-disque.html`.
+
 The page as it stands, from the mock-up validated on 2026-09-23
 (`visitor-page.html`, which keeps the three gestures that were turned down beside this one):
 
@@ -349,6 +369,7 @@ And what is seen before a code is known: ![](screenshots/visitor-code.png)
 - [x] The phone never receives the gate's state, and what it shows of a command is that
       phone's own presses — with, since spec 188, the outcome of its own tracked press (R4.16).
 - [x] The disc released short of its socket sends nothing; the keyboard confirms instead.
+- [ ] A tap on the disc plays the fingertip demonstration and the line, sends nothing, and gives way to a finger landing on the disc; until the phone has opened once, the disc jumps once when the page shows it (R5.25).
 - [x] « Jusqu'au » cannot be picked before « À partir du »; the server refuses it too.
 - [x] A plugin's external access is idempotent, takes its gates from a profile granted to that
       plugin and never from the plugin itself, and a later update keeps the owner's widening.
