@@ -1,3 +1,4 @@
+import { chmodSync, mkdirSync } from "node:fs";
 import type { Logger } from "../core/logger.js";
 
 // ============================================================
@@ -50,6 +51,8 @@ export async function loadMatterJs(logger: Logger, storageDir: string): Promise<
   loaded ??= await import("@matter/main");
   const matter = loaded;
 
+  prepareStorageDir(storageDir);
+
   // Where the node keeps its fabrics, keys and endpoint numbers. Read lazily
   // each time the storage opens, so it can follow the manager's configuration.
   matter.Environment.default.vars.set("storage.path", storageDir);
@@ -91,4 +94,14 @@ export function quietRootEndpoint(matter: MatterJs): MatterJs["ServerNode"]["Roo
     }
   }
   return matter.ServerNode.RootEndpoint.with(QuietCommissioningServer);
+}
+
+/**
+ * The storage holds the node's fabric keys and the pairing codes: owner only.
+ * `mkdir` applies the mode to a new directory (to the new levels of a nested
+ * path); `chmod` covers a directory that already exists, from an earlier start.
+ */
+export function prepareStorageDir(dir: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
 }
