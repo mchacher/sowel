@@ -45,6 +45,7 @@ const NotificationPublishersPage = lazyPage(
   "NotificationPublishersPage",
 );
 const AnnexesPage = lazyPage(() => import("./pages/AnnexesPage"), "AnnexesPage");
+const MatterPage = lazyPage(() => import("./pages/MatterPage"), "MatterPage");
 const SharedAccessPage = lazyPage(() => import("./pages/SharedAccessPage"), "SharedAccessPage");
 const EnergyPage = lazyPage(() => import("./components/energy/EnergyPage"), "EnergyPage");
 const ProductionPage = lazyPage(
@@ -158,6 +159,14 @@ export default function App() {
               }
             />
             <Route path="/annexes" element={<Navigate to="/solite" replace />} />
+            <Route
+              path="/matter"
+              element={
+                <AdminRoute>
+                  <MatterPage />
+                </AdminRoute>
+              }
+            />
             <Route
               path="/mqtt-publishers"
               element={

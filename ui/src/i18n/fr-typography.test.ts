@@ -38,6 +38,10 @@ const SAME_AS_EN = new Set<string>([
   // #1377 — « <Solite>, v<from> → v<to> »: names and numbers only.
   "updates.sheet.soliteRecipeVersions",
   "nav.annexes",
+  "nav.matter",
+  "matter.title",
+  "matter.list.zone",
+  "activity.source.matter",
   "annexes.mark.tree",
   // Spec 230 — ", <status>" after the annex mark: the status word is translated, the comma is not.
   "annexes.mark.status",

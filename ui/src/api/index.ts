@@ -21,3 +21,4 @@ export * from "./energy";
 export * from "./sharedAccess";
 export * from "./evSessions";
 export * from "./annexes";
+export * from "./matter";

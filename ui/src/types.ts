@@ -1083,6 +1083,8 @@ export interface ActivityItem {
 // ============================================================
 
 export type EngineEvent =
+  | { type: "matter.status.changed"; status: MatterStatus }
+  | { type: "matter.exposure.changed"; equipmentId: string }
   | { type: "annex.created"; annex: Annex }
   | { type: "annex.updated"; annex: Annex }
   | { type: "annex.removed"; annexId: string }
@@ -2339,4 +2341,47 @@ export interface PriceFileStatus {
   pending: PriceFileRow[];
   /** The prices the user set aside for this contract. */
   dismissedCount: number;
+}
+
+// ============================================================
+// Matter bridge (spec 236) — mirrors src/shared/types.ts
+// ============================================================
+
+export type MatterExposableType = "light_onoff" | "switch" | "shutter" | "awning" | "gate";
+
+export type MatterBridgeState = "disabled" | "starting" | "waiting_pairing" | "paired" | "error";
+
+export interface MatterFabricView {
+  fabricIndex: number;
+  label: string;
+  vendorId: number;
+  vendorName?: string;
+}
+
+export interface MatterStatus {
+  enabled: boolean;
+  state: MatterBridgeState;
+  error?: string;
+  port: number;
+  /** Only while the bridge is not paired. `qrSvg` is built server-side (no external resource). */
+  pairing?: { qrPairingCode: string; manualPairingCode: string; qrSvg: string };
+  fabrics: MatterFabricView[];
+  exposedCount: number;
+  shadowMode: boolean;
+}
+
+export interface MatterExposureView {
+  equipmentId: string;
+  equipmentName: string;
+  zoneName: string;
+  type: MatterExposableType;
+  annexName?: string;
+  warning?: "gate_unconfirmed_voice";
+  exposed: boolean;
+  voiceName: string | null;
+  effectiveName: string;
+  truncated: boolean;
+  eligible: boolean;
+  reachable: boolean;
+  collisionWith?: string;
 }

@@ -52,6 +52,8 @@ import { EnergyManagementPanel } from "../components/equipments/EnergyManagement
 import { GateConfirmationPanel } from "../components/equipments/GateConfirmationPanel";
 import { OrderOutcomePanel } from "../components/equipments/OrderOutcomePanel";
 import { ORDER_OUTCOME_TYPES } from "../../../src/shared/order-outcome-tracking";
+import { MatterExposurePanel } from "../components/equipments/MatterExposurePanel";
+import { isMatterExposable } from "../lib/matter";
 import { SharedAccessPanel } from "../components/equipments/SharedAccessPanel";
 import { TimedCommandPanel } from "../components/equipments/TimedCommandPanel";
 import { TimedCommandControl } from "../components/equipments/TimedCommandControl";
@@ -598,6 +600,17 @@ export function EquipmentDetailPage() {
           collapsed row here with a one-line summary, below what the page is used
           for; nothing configures above the chart any more. Spec 230: none for an
           annex's equipment, whose settings are the box's. */}
+      {isAdmin && !!equipment.annexId && isMatterExposable(equipment.type) && (
+        // Spec 236 — the one setting an annex's equipment keeps: exposing it to
+        // voice assistants belongs to this Sowel, not to the box.
+        <div className="card mb-6 divide-y divide-border-light">
+          <div className="flex items-center gap-2 p-4">
+            <Settings size={16} strokeWidth={1.5} className="text-text-tertiary" />
+            <h3 className="text-body font-semibold text-text">{t("equipments.configuration")}</h3>
+          </div>
+          <MatterExposurePanel equipment={equipment} />
+        </div>
+      )}
       {isAdmin && !equipment.annexId && (
         <div className="card mb-6 divide-y divide-border-light">
           <div className="flex items-center gap-2 p-4">
@@ -617,6 +630,9 @@ export function EquipmentDetailPage() {
 
           {/* Gate — shared access (spec 181 R8), hidden while the feature is off */}
           {isGate && <SharedAccessPanel equipmentId={equipment.id} />}
+
+          {/* Voice assistants — expose to Alexa and co. through Matter (spec 236) */}
+          {isMatterExposable(equipment.type) && <MatterExposurePanel equipment={equipment} />}
 
           {/* Timed command — act now, revert after N (spec 174 phase 2). Offered
             only where a hand-revert could end the window early: the equipment

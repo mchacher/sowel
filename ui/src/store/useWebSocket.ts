@@ -20,6 +20,7 @@ import { useActivity } from "./useActivity";
 import { useArbiter } from "./useArbiter";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
+import { useMatter } from "./useMatter";
 import { useAnnexes } from "./useAnnexes";
 
 export type WsTopic =
@@ -315,6 +316,8 @@ function resyncAllStores(): void {
   useRecipes.getState().fetchRecipes();
   useRecipes.getState().fetchInstances();
   useModes.getState().fetchModes();
+  // Spec 236 — the Matter bridge, when a page read it (a no-op for a non-admin: nothing loaded).
+  if (useMatter.getState().loaded) void useMatter.getState().refresh();
   // Spec 230 — the annexes and what runs on their boxes, when a page read them.
   const annexes = useAnnexes.getState();
   if (annexes.loaded) void annexes.refresh();
@@ -649,6 +652,14 @@ function handleEvent(event: EngineEvent): void {
     case "shared_access.opened":
     case "shared_access.refused":
       useSharedAccess.getState().refreshSoon();
+      break;
+    // Spec 236 — the Matter bridge, admin-only events on the `system` topic.
+    case "matter.status.changed":
+      useMatter.getState().setStatus(event.status);
+      useMatter.getState().refreshExposuresSoon();
+      break;
+    case "matter.exposure.changed":
+      useMatter.getState().refreshExposuresSoon();
       break;
     // Spec 230 — annexes, on the `system` topic.
     case "annex.created":
