@@ -222,6 +222,38 @@ export function gateHasStateSensor(data: readonly DataLike[]): boolean {
 }
 
 // ------------------------------------------------------------
+// Which reports matter
+// ------------------------------------------------------------
+
+/**
+ * The aliases of the readings the bridge mirrors for an equipment of this
+ * type: a report on any other alias (signal strength, battery, power) cannot
+ * change what Matter shows, so the bridge does not even look at it. A gate is
+ * mirrored from its derived state (alias `state`, also what the core emits when
+ * it marks the gate "unknown") and from the sensors that state is derived from.
+ */
+export function mirroredAliases(type: EquipmentType, data: readonly DataLike[]): Set<string> {
+  const aliases = new Set<string>();
+  if (type === "light_onoff" || type === "switch") {
+    const binding = findDataByCategory(data, ["light_state"], ["state"]);
+    if (binding) aliases.add(binding.alias);
+  } else if (type === "gate") {
+    aliases.add("state");
+    for (const d of data) {
+      if (d.category === "contact_door" || (d.key !== undefined && d.key.startsWith("RS"))) {
+        aliases.add(d.alias);
+      }
+    }
+  } else {
+    const binding =
+      data.find((d) => d.category === "shutter_position") ??
+      data.find((d) => d.alias === "position");
+    if (binding) aliases.add(binding.alias);
+  }
+  return aliases;
+}
+
+// ------------------------------------------------------------
 // Eligibility (FR3)
 // ------------------------------------------------------------
 

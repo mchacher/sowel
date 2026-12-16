@@ -271,6 +271,31 @@ describe("matter-bridge-manager: endpoints and state", () => {
     await waitFor(() => attributes(manager, light.equipmentId).onOff.onOff === true);
   });
 
+  it("ignores reports of readings Matter does not show, without reading the equipment", async () => {
+    const light = h.seedLight("Lampe");
+    expose(light.equipmentId);
+    const manager = await startedBridge();
+    const read = vi.spyOn(h.equipments, "getByIdWithDetails");
+    h.bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: light.equipmentId,
+      alias: "linkquality",
+      value: 80,
+      previous: 90,
+    });
+    await manager.whenIdle();
+    expect(read).not.toHaveBeenCalled();
+    h.bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: light.equipmentId,
+      alias: "state",
+      value: true,
+      previous: false,
+    });
+    await manager.whenIdle();
+    expect(read).toHaveBeenCalled();
+  });
+
   it("does not write the attribute again when the same value is reported twice", async () => {
     const light = h.seedLight("Lampe");
     expose(light.equipmentId);

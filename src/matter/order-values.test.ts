@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   gateHasStateSensor,
   isEligible,
+  mirroredAliases,
   matterToSowelPosition,
   readCoverPosition,
   readGateState,
@@ -199,6 +200,35 @@ describe("order-values (spec 236 FR4)", () => {
         ]),
       ).toBe(true);
       expect(isEligible("gate", explicit, [])).toBe(true);
+    });
+  });
+
+  describe("mirrored aliases", () => {
+    const reading = (alias: string, category?: string, key?: string) =>
+      ({ alias, category, key: key ?? alias, value: null }) as Parameters<
+        typeof mirroredAliases
+      >[1][number];
+
+    it("a light is mirrored from its state reading only", () => {
+      const data = [reading("lqi"), reading("power", "power"), reading("on", "light_state")];
+      expect([...mirroredAliases("light_onoff", data)]).toEqual(["on"]);
+      expect([...mirroredAliases("switch", [reading("state")])]).toEqual(["state"]);
+    });
+
+    it("a cover is mirrored from its position reading only", () => {
+      const data = [reading("battery"), reading("pos", "shutter_position")];
+      expect([...mirroredAliases("shutter", data)]).toEqual(["pos"]);
+      expect([...mirroredAliases("awning", [reading("position")])]).toEqual(["position"]);
+    });
+
+    it("a gate is mirrored from its derived state and from its sensors, not from signal reports", () => {
+      const data = [
+        reading("contact", "contact_door"),
+        reading("rs1", undefined, "RS1"),
+        reading("rssi"),
+        reading("snr"),
+      ];
+      expect([...mirroredAliases("gate", data)].sort()).toEqual(["contact", "rs1", "state"]);
     });
   });
 });

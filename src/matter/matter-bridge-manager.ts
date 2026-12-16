@@ -18,6 +18,7 @@ import { loadMatterJs, quietRootEndpoint } from "./matter-runtime.js";
 import { EquipmentOrderGateway } from "./equipment-gateway.js";
 import {
   hasCoverPositionReading,
+  mirroredAliases,
   readCoverPosition,
   readGateState,
   readOnOff,
@@ -70,6 +71,8 @@ interface Entry {
   bridged: BridgedEndpoint;
   type: string;
   positionAware: boolean;
+  /** The aliases whose reports can change what Matter shows (the others are not looked at). */
+  stateAliases: Set<string>;
 }
 
 type Phase = "off" | "starting" | "running" | "error";
@@ -400,7 +403,12 @@ export class MatterBridgeManager {
       logger: this.logger,
     });
     await aggregator.add(bridged.endpoint);
-    this.entries.set(equipmentId, { bridged, type: eq.type, positionAware });
+    this.entries.set(equipmentId, {
+      bridged,
+      type: eq.type,
+      positionAware,
+      stateAliases: mirroredAliases(eq.type, eq.dataBindings),
+    });
   }
 
   private async removeEndpoint(equipmentId: string): Promise<void> {
@@ -438,6 +446,7 @@ export class MatterBridgeManager {
     } else if (!entry) {
       await this.addEndpoint(equipmentId);
     } else {
+      entry.stateAliases = mirroredAliases(eq.type, eq.dataBindings);
       await entry.bridged.setLabel(view.effectiveName);
       await entry.bridged.setReachable(eq.status !== "offline");
       await entry.bridged.mirror(this.mirroredStateOf(eq));
@@ -463,6 +472,11 @@ export class MatterBridgeManager {
     try {
       switch (event.type) {
         case "equipment.data.changed":
+          // Only a reading Matter shows is worth a read of the equipment.
+          if (this.entries.get(event.equipmentId)?.stateAliases.has(event.alias)) {
+            this.enqueue(() => this.syncExisting(event.equipmentId), event.type);
+          }
+          break;
         case "equipment.status.changed":
           if (this.entries.has(event.equipmentId)) {
             this.enqueue(() => this.syncExisting(event.equipmentId), event.type);
