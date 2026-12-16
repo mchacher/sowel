@@ -397,6 +397,13 @@ describe("BackupManager", () => {
       ]);
     });
 
+    it("backs up the Matter exposures, restored after the equipments they point to (spec 236)", () => {
+      expect(BACKUP_TABLES).toContain("matter_exposures");
+      expect(BACKUP_TABLES.indexOf("matter_exposures")).toBeGreaterThan(
+        BACKUP_TABLES.indexOf("equipments"),
+      );
+    });
+
     it("carries the annexes through an export and a restore, and clears them before zones (spec 230)", async () => {
       expect(BACKUP_TABLES.indexOf("annexes")).toBeGreaterThan(BACKUP_TABLES.indexOf("zones"));
       db.prepare(
