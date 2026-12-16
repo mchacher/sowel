@@ -141,3 +141,47 @@ export function gatePolicy(
     { blockOpen: context.requireConfirmation },
   );
 }
+
+/** How long after an impulse another one is refused while the gate's state has not changed. */
+export const GATE_IMPULSE_LOCK_MS = 60_000;
+
+/**
+ * An in-flight guard for one gate equipment. The impulse reverses whatever the
+ * gate is doing, and the core only marks the gate "unknown" after the order was
+ * dispatched, for the `command` alias, and clears it on any binding update (an
+ * RSSI report is enough). So the bridge keeps its own rule: decide-and-send is
+ * serialized, and after an impulse a further impulse is refused until the gate
+ * state differs from the one the impulse was decided on, or the lock times out.
+ */
+export class ImpulseGuard {
+  private tail: Promise<unknown> = Promise.resolve();
+  private last: { state: GateState; at: number } | undefined;
+
+  constructor(
+    private readonly lockMs = GATE_IMPULSE_LOCK_MS,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** Run `fn` after every earlier call has finished (a failure does not block the next). */
+  serialize<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(fn, fn);
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Why an impulse decided on `state` must not be sent now, or undefined when it may. */
+  refusal(state: GateState): string | undefined {
+    const last = this.last;
+    if (!last) return undefined;
+    if (last.state !== state || this.now() - last.at >= this.lockMs) {
+      this.last = undefined;
+      return undefined;
+    }
+    return "An impulse was just sent and the gate has not moved yet";
+  }
+
+  /** An impulse decided on `state` has been sent. */
+  record(state: GateState): void {
+    this.last = { state, at: this.now() };
+  }
+}

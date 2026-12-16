@@ -7,8 +7,10 @@ import { WindowCovering } from "@matter/main/clusters/window-covering";
 import { Status, StatusResponseError } from "@matter/main/types";
 import type { Behavior } from "@matter/main";
 import type { CoveringGateway } from "./order-gateway.js";
+import type { GateState } from "./order-values.js";
 import {
   gatePolicy,
+  ImpulseGuard,
   ShutterPolicy,
   type CoveringCommand,
   type CoveringPolicy,
@@ -37,19 +39,23 @@ function policyFor(
   equipmentId: string,
   kind: "cover" | "gate",
   gateway: CoveringGateway,
-): CoveringPolicy {
+): { policy: CoveringPolicy; impulseFrom?: GateState } {
   if (kind === "gate") {
     const control = gateway.gateControl(equipmentId);
     if (!control) {
       throw new StatusResponseError("This gate has no usable trigger", Status.Failure);
     }
-    return gatePolicy(control, gateway.gateContext(equipmentId));
+    const context = gateway.gateContext(equipmentId);
+    return {
+      policy: gatePolicy(control, context),
+      ...(control.mode === "impulse" && { impulseFrom: context.state }),
+    };
   }
   const control = gateway.coverControl(equipmentId);
   if (!control) {
     throw new StatusResponseError("This equipment has no move order", Status.Failure);
   }
-  return new ShutterPolicy(control);
+  return { policy: new ShutterPolicy(control) };
 }
 
 /**
@@ -62,16 +68,23 @@ async function execute(
   kind: "cover" | "gate",
   gateway: CoveringGateway,
   command: CoveringCommand,
+  guard: ImpulseGuard,
 ): Promise<"proceed" | "noop"> {
-  const decision = policyFor(equipmentId, kind, gateway).decide(command);
+  const { policy, impulseFrom } = policyFor(equipmentId, kind, gateway);
+  const decision = policy.decide(command);
   if (decision.kind === "refuse") {
     throw new StatusResponseError(decision.reason, Status.Failure);
   }
   if (decision.kind === "noop") return "noop";
+  if (impulseFrom !== undefined) {
+    const refusal = guard.refusal(impulseFrom);
+    if (refusal) throw new StatusResponseError(refusal, Status.Failure);
+  }
   const result = await gateway.send(equipmentId, decision.alias, decision.value);
   if (!result.success) {
     throw new StatusResponseError(result.error ?? "The device did not respond", Status.Failure);
   }
+  if (impulseFrom !== undefined) guard.record(impulseFrom);
   return "proceed";
 }
 
@@ -101,7 +114,12 @@ export function createSowelCoveringServer(
   gateway: CoveringGateway,
   positionAware: boolean,
 ): Behavior.Type {
-  const run = (command: CoveringCommand) => execute(equipmentId, kind, gateway, command);
+  // Decide-and-send is serialized per gate, so two commands never decide on the same state.
+  const guard = new ImpulseGuard();
+  const run = (command: CoveringCommand) =>
+    kind === "gate"
+      ? guard.serialize(() => execute(equipmentId, kind, gateway, command, guard))
+      : execute(equipmentId, kind, gateway, command, guard);
 
   if (positionAware) {
     return class SowelCoveringServer extends WindowCoveringServer.with(

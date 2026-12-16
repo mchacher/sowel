@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import {
   createMatterHarness,
   loose,
@@ -155,6 +155,46 @@ describe("sowel-covering-server: gate", () => {
     await open();
     await expect(open()).rejects.toBeTruthy();
     expect(h.mqtt).toHaveLength(1);
+  });
+
+  it("two concurrent Open on a closed gate send exactly one impulse", async () => {
+    await gate({ contact: true });
+    const results = await Promise.allSettled([open(), open()]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(h.mqtt).toHaveLength(1);
+  });
+
+  describe("in-flight guard", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("a second Open after a data change that is not the reed moving is refused with a Failure", async () => {
+      await gate({ contact: true });
+      await open();
+      // The core's pending "unknown" is cleared by any binding update; the reed has not moved.
+      h.pushData("Portail", { contact: true });
+      await expect(open()).rejects.toMatchObject({ code: 1 });
+      expect(h.mqtt).toHaveLength(1);
+    });
+
+    it("the guard lets go when the gate state changes", async () => {
+      await gate({ contact: true });
+      await open();
+      h.pushData("Portail", { contact: false });
+      await close();
+      expect(h.mqtt).toHaveLength(2);
+    });
+
+    it("after 60 seconds without a state change another impulse is allowed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await gate({ contact: true });
+      await open();
+      h.pushData("Portail", { contact: true });
+      vi.setSystemTime(Date.now() + 59_000);
+      await expect(open()).rejects.toMatchObject({ code: 1 });
+      vi.setSystemTime(Date.now() + 2_000);
+      await open();
+      expect(h.mqtt).toHaveLength(2);
+    });
   });
 
   it("unknown state + Open / Close: zero impulses and a failure status", async () => {
