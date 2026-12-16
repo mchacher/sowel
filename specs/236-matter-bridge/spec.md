@@ -138,20 +138,22 @@ Gate driven by a single impulse (the common case: an impulse moves it, so the br
 
 ## Acceptance Criteria
 
-- [ ] With `matter.enabled` off (default), nothing listens on 5540 and no mDNS record is announced.
+- [x] With `matter.enabled` off (default), nothing listens on 5540 and no mDNS record is announced.
 - [ ] With it on, the Matter page shows a QR code and an 11-digit manual code; the Alexa app pairs the bridge after the uncertified-device warning.
 - [ ] Only equipments with "Expose" on appear in Alexa, under their effective name.
-- [ ] "Alexa, allume ma chambre" publishes `{"state":"ON"}` on the device's `/set` topic; "éteins" publishes `{"state":"OFF"}`; no Matter action ever sends `TOGGLE`.
-- [ ] Two On in a row leave the lamp on.
-- [ ] Pressing the wall button (TOGGLE binding) changes the state shown in Alexa, and sends no extra order.
-- [ ] A shutter opens, closes, stops and goes to 50 % (with a position order); without a position order, 50 % is refused and open/close work.
-- [ ] "Ouvre le portail" on a closed gate sends one impulse; on an open gate, none; while moving, none and the assistant reports an error; with confirmation before action on, none (refused) while "ferme" still works.
-- [ ] A Solite light, switch and shutter answer the same commands, their orders reaching the box with the same alias and value as from the UI.
-- [ ] A device going offline makes the Alexa device unreachable, and reachable again when it comes back.
-- [ ] Restarting Sowel, renaming the equipment or changing its voice name creates no duplicate in Alexa.
-- [ ] Reset asks for confirmation, then removes the pairing and shows a new code.
-- [ ] A voice name over 32 bytes, or already used by another exposed equipment, is refused with a message.
-- [ ] Shadow mode never starts the bridge.
+- [x] "Alexa, allume ma chambre" publishes `{"state":"ON"}` on the device's `/set` topic; "éteins" publishes `{"state":"OFF"}`; no Matter action ever sends `TOGGLE`.
+- [x] Two On in a row leave the lamp on.
+- [x] Pressing the wall button (TOGGLE binding) changes the state shown in Alexa, and sends no extra order.
+- [x] A shutter opens, closes, stops and goes to 50 % (with a position order); without a position order, 50 % is refused and open/close work.
+- [x] "Ouvre le portail" on a closed gate sends one impulse; on an open gate, none; while moving, none and the assistant reports an error; with confirmation before action on, none (refused) while "ferme" still works.
+- [x] A Solite light, switch and shutter answer the same commands, their orders reaching the box with the same alias and value as from the UI.
+- [x] A device going offline makes the Alexa device unreachable, and reachable again when it comes back.
+- [x] Restarting Sowel, renaming the equipment or changing its voice name creates no duplicate in Alexa.
+- [x] Reset asks for confirmation, then removes the pairing and shows a new code.
+- [x] A voice name over 32 bytes, or already used by another exposed equipment, is refused with a message.
+- [x] Shadow mode never starts the bridge.
+
+Criteria ticked above are covered by automated tests against a real matter.js node (no controller). The two unticked ones, and the Alexa side of the others, are checked by the manual test on a real installation after the release (plan.md, Validation Plan).
 
 ## Edge Cases
 
