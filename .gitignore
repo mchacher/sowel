@@ -2,7 +2,7 @@ node_modules
 dist/
 data/
 # Matter bridge storage (spec 236): pairing keys, never committed
-matter/
+/matter/
 .env
 .env.*
 *.db
