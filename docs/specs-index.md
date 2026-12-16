@@ -372,6 +372,7 @@ Specs are grouped by theme and annotated with status:
 | 233 | Presence zones for the presence thermostat                              | 🟡     | Recipe forms render a `zone` slot with `list: true` as a zone checkbox list; presence-thermostat 1.3.0 `presenceZones` counts motion as the OR of chosen zones, so a root-zone PAC ignores basement PIRs. Shipped in v1.95.0.                                         |
 | 234 | Motion sensor sensitivity, delivered on wake                            | 🟡     | New `motion_sensitivity` / `set_motion_sensitivity` categories bound to `sensor`, a sensitivity row in the equipment Configuration card, and z2m orders kept for sleepy devices and sent again on wake. Shipped in v1.96.0.                                           |
 | 235 | A zone's history includes its sub-zones                                 | 🟡     | `GET /history/zone/:zoneId` reads the zone and its descendants (power from submeters only), lanes computed over all, one detail line per direct sub-zone; amends spec 231's sub-zones non-goal. Shipped in v1.97.0.                                                   |
+| 236 | Local Matter bridge for voice assistants                                | 🟡     | Opt-in `src/matter/` bridge (matter.js) exposing chosen `light_onoff`/`switch` equipments to Alexa on UDP 5540: explicit ON/OFF orders (never TOGGLE), state and reachability mirrored, Matter page with QR and reset (#525). Unreleased. |
 
 ## Solite annexes (draft)
 
