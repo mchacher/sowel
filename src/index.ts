@@ -850,7 +850,8 @@ async function main() {
   // box, so it does not listen for them; its form lists none.
   await runUnlessShadow("annexDiscovery.start()", () => annexDiscovery.start());
   // 17a-quater. Spec 236 — the Matter bridge, when an admin turned it on. A
-  // failure to start is a state on the Matter page, never a failed boot.
+  // start is not awaited (the boot does not wait for the node) and a failure is a
+  // state on the Matter page, never a failed boot.
   await runUnlessShadow("matterBridge.init()", () => matterBridge.init());
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)

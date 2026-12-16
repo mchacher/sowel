@@ -36,6 +36,7 @@ beforeEach(async () => {
     isShadow: () => false,
   });
   await manager.init();
+  await manager.whenIdle();
 
   app = Fastify({ logger: false, ajv: validationAjvOptions });
   installValidationErrorHandler(app);

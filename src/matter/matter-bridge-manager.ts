@@ -104,11 +104,21 @@ export class MatterBridgeManager {
   // Lifecycle
   // ------------------------------------------------------------
 
-  /** Subscribe to Sowel's events and start the bridge when the setting asks for it. */
+  /**
+   * Subscribe to Sowel's events and start the bridge when the setting asks for
+   * it. The start is not awaited: loading matter.js and opening the node takes
+   * seconds, and Sowel's boot must not wait for them. The status reads
+   * `starting` meanwhile and then the result; a failure is logged and shown as
+   * `state: "error"` by `startNode`, never thrown. `whenIdle()` waits for it.
+   */
   async init(): Promise<void> {
     this.enabled = this.deps.settingsManager.get(MATTER_ENABLED_SETTING) === "true";
     this.unsubscribe = this.deps.eventBus.on((event) => this.onEvent(event));
-    if (this.enabled) await this.serial(() => this.startNode());
+    if (this.enabled && !this.deps.isShadow()) {
+      this.phase = "starting";
+      this.publish();
+    }
+    if (this.enabled) this.enqueue(() => this.startNode(), "start");
   }
 
   /** Turn the bridge on or off (the `matter.enabled` setting) without restarting Sowel. */

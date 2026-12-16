@@ -46,6 +46,7 @@ async function startedBridge(): Promise<MatterBridgeManager> {
   h.settings.set(MATTER_ENABLED_SETTING, "true");
   const manager = newManager();
   await manager.init();
+  await manager.whenIdle(); // the start is not awaited by init()
   return manager;
 }
 
@@ -95,6 +96,15 @@ describe("matter-bridge-manager: lifecycle", () => {
     expect(manager.getStatus()).toMatchObject({ state: "disabled", exposedCount: 1 });
     const published = h.events.filter((e) => e.type === "matter.status.changed");
     expect(published.at(-1)).toMatchObject({ status: { exposedCount: 1 } });
+  });
+
+  it("init() does not wait for the node: the status reads starting, then the result", async () => {
+    h.settings.set(MATTER_ENABLED_SETTING, "true");
+    const manager = newManager();
+    await manager.init();
+    expect(manager.getStatus().state).toBe("starting");
+    await manager.whenIdle();
+    expect(manager.getStatus().state).toBe("waiting_pairing");
   });
 
   it("turning it on starts the node and shows the pairing codes and a QR", async () => {
@@ -170,6 +180,7 @@ describe("matter-bridge-manager: lifecycle", () => {
       h.settings.set(MATTER_ENABLED_SETTING, "true");
       const manager = newManager({ port: 45540 });
       await expect(manager.init()).resolves.toBeUndefined();
+      await manager.whenIdle();
       const status = manager.getStatus();
       expect(status.state).toBe("error");
       expect(status.error).toContain("45540");
@@ -189,6 +200,7 @@ describe("matter-bridge-manager: lifecycle", () => {
 
     const second = newManager();
     await second.init();
+    await second.whenIdle();
     expect(second.endpointNumber(light.equipmentId)).toBe(number);
     expect(second.getStatus().pairing?.manualPairingCode).toBe(codes);
   });
