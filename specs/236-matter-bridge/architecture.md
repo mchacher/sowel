@@ -25,7 +25,7 @@
                                        reachable (BridgedDeviceBasicInformation)
 ```
 
-Loop avoidance is structural: orders leave only from the command handlers (`on`, `off`, `toggle`) of `SowelOnOffServer`; the Sowel→Matter direction only writes attributes through `endpoint.set()`, which matter.js does not route to command handlers. No "ignore next change" flag is needed.
+Loop avoidance is structural: orders leave only from the command handlers (`on`, `off`, `toggle` of `SowelOnOffServer`; `handleMovement`, `handleStopMovement` of `SowelCoveringServer`); the Sowel→Matter direction only writes attributes through `endpoint.set()`, which matter.js does not route to command handlers. No "ignore next change" flag is needed.
 
 ## Components
 
@@ -34,8 +34,8 @@ Loop avoidance is structural: orders leave only from the command handlers (`on`,
 Owns the matter.js `ServerNode`. Responsibilities:
 
 - `start()` / `stop()` driven by the `matter.enabled` setting (and never in shadow mode); creation per the `device-bridge-onoff` example (`ServerNode.create` with `network.port`, `commissioning.{passcode, discriminator}`, `productDescription.deviceType = AggregatorEndpoint.deviceType`, `basicInformation`).
-- Builds one endpoint per active exposure: `OnOffLightDevice` or `OnOffPlugInUnitDevice`, `.with(BridgedDeviceBasicInformationServer, SowelOnOffServer)`, id `eq-<uuid without dashes>`, `bridgedDeviceBasicInformation.{nodeLabel, productName, serialNumber = equipmentId, uniqueId = equipmentId, reachable}`, initial `onOff` from the equipment.
-- Subscribes to `equipment.data.changed` (alias `state`), `equipment.status.changed`, `equipment.updated` (rename, type, enabled), `equipment.removed`, and the exposure store's changes; adds, updates or closes endpoints accordingly.
+- Builds one endpoint per active exposure: `OnOffLightDevice` / `OnOffPlugInUnitDevice` `.with(BridgedDeviceBasicInformationServer, SowelOnOffServer)`, or `WindowCoveringDevice.with(BridgedDeviceBasicInformationServer, SowelCoveringServer)` (cover type Rollershade / Awning / Unknown for the gate), id `eq-<uuid without dashes>`, `bridgedDeviceBasicInformation.{nodeLabel, productName, serialNumber = equipmentId, uniqueId = equipmentId, reachable}`, initial state from the equipment.
+- Subscribes to `equipment.data.changed` (state readings of FR7), `equipment.status.changed`, `equipment.updated` (rename, type, enabled), `equipment.removed`, and the exposure store's changes; adds, updates or closes endpoints accordingly.
 - Reads `server.lifecycle.isCommissioned`, `server.state.commissioning.pairingCodes.{qrPairingCode, manualPairingCode}`, `server.state.commissioning.fabrics`, and listens to `lifecycle.commissioned`, `lifecycle.decommissioned`, `lifecycle.online/offline`, `events.commissioning.fabricsChanged` to maintain a `MatterStatus`, emitted as `matter.status.changed`.
 - `reset()`: `server.erase()`, new passcode/discriminator, start again.
 - Every event handler is wrapped (never throws), per the EventBus rules.
@@ -49,6 +49,19 @@ Owns the matter.js `ServerNode`. Responsibilities:
 - `override async toggle()`: reads the Sowel equipment state, `sendOrder(!current)` (unknown → `true`), then sets `onOff` to the sent value. **Never `super.toggle()` towards Sowel, never the string `TOGGLE`.**
 - `sendOrder` calls an injected `OrderGateway` (the manager), which calls `equipmentManager.executeOrder`. A `{ success: false }` throws a matter.js `StatusResponseError` with status `Failure`, so the attribute is not changed and the controller reports an error.
 - The gateway and the equipment id reach the behavior through its state/options (no module-level singleton), so tests can build an endpoint with a fake gateway.
+
+### New: `src/matter/sowel-covering-server.ts`
+
+`class SowelCoveringServer extends WindowCoveringServer.with(Lift, PositionAwareLift)` (or `Lift` only when the equipment has no position reading), pattern of `device-composed-wc-light`:
+
+- `override async handleMovement(type, reversed, direction, targetPercent100ths)`: **never calls `super.handleMovement()`** (the default jumps the position to the target, as the matter.js doc warns). Maps to the order of spec FR6 through a `CoveringPolicy` chosen per equipment: `ShutterPolicy` (OPEN / CLOSE / position / refusal) or `ImpulseGatePolicy` (reads `gate_state`, sends one impulse or nothing, refuses `unknown`, other percentages and stop).
+- `override async handleStopMovement()`: STOP when offered, else failure.
+- The target attribute is set to the requested target; the current position only moves when Sowel reports it (FR7).
+- Policies are plain classes with a `decide(command, state) → { order } | { noop } | { refuse }` method, unit-tested without a node.
+
+### Value builder: `src/matter/order-values.ts`
+
+The UI's rules, server-side: on/off value from `enumValues` (`EquipmentWidget`), cover value (`ShutterControl`), gate single action (`EquipmentWidget` gate tile), position conversion. One pure module, so the bridge sends exactly what a tap sends, for local and Solite equipments alike (a Solite order reaches the box with alias and value untouched, spec 230 slice C).
 
 ### New: `src/matter/matter-exposure-store.ts`
 
@@ -82,7 +95,9 @@ interface MatterStatus {
 
 interface MatterExposureView {
   equipmentId: string; equipmentName: string; zoneName: string;
-  type: "light_onoff" | "switch";
+  type: "light_onoff" | "switch" | "shutter" | "awning" | "gate";
+  annexName?: string;        // Solite box the equipment comes from
+  warning?: "gate_unconfirmed_voice";
   exposed: boolean; voiceName: string | null; effectiveName: string; truncated: boolean;
   eligible: boolean; reachable: boolean; collisionWith?: string;
 }
@@ -130,6 +145,8 @@ Broadcast to admin WebSocket clients (`matter.status.changed`), so the page move
 | Core | `src/config.ts` | `matter.port`, `matter.storageDir` from env |
 | Matter | `src/matter/matter-bridge-manager.ts` (+ test) | New |
 | Matter | `src/matter/sowel-onoff-server.ts` (+ test) | New |
+| Matter | `src/matter/sowel-covering-server.ts` (+ test) | New: shutters, awnings, gate |
+| Matter | `src/matter/order-values.ts` (+ test) | New: UI value rules server-side |
 | Matter | `src/matter/matter-exposure-store.ts` (+ test) | New |
 | Matter | `src/matter/matter-codes.ts` (+ test) | New |
 | Boot | `src/index.ts` | Wire the manager after EquipmentManager, `runUnlessShadow`, stop at shutdown |

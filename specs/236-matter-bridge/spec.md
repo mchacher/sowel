@@ -4,30 +4,43 @@
 
 Sowel users who own a voice assistant (Amazon Echo, and any other Matter controller) cannot drive their Sowel equipments by voice without a third piece of software (Home Assistant, Matterbridge) or a vendor cloud. Issue #525 asked for "Alexa compatibility" without a scope and was closed as not actionable; this spec gives it one.
 
-Matter is a local, standard protocol that recent Echo devices speak natively. A Matter **bridge** is a single Matter node that exposes several devices behind an Aggregator endpoint. Sowel becomes that bridge: the user chooses which equipments it exposes, pairs it once in the Alexa app, and says "Alexa, allume ma chambre". Everything stays on the LAN: no cloud account, no port open to the Internet.
+Matter is a local, standard protocol that recent Echo devices speak natively. A Matter **bridge** is a single Matter node that exposes several devices behind an Aggregator endpoint. Sowel becomes that bridge: the user chooses which equipments it exposes, pairs it once in the Alexa app, and says "Alexa, allume ma chambre" or "Alexa, ferme le volet du salon". Everything stays on the LAN: no cloud account, no port open to the Internet.
 
-First use case: a `light_onoff` equipment whose device is a Zigbee relay managed by the zigbee2mqtt plugin, also driven by a wireless wall button whose button action-binding sends `TOGGLE`. The bridge must not disturb that button.
+First use case: a `light_onoff` equipment whose device is a Zigbee relay managed by the zigbee2mqtt plugin, also driven by a wireless wall button whose action-binding sends `TOGGLE`. The bridge must not disturb that button.
 
-Library: [matter.js](https://github.com/matter-js/matter.js), package `@matter/main`, current stable **0.18.2** (Node ≥ 22.13, Sowel runs Node 24). The design follows the official examples `device-bridge-onoff` (Aggregator + `BridgedDeviceBasicInformationServer`) and `device-onoff-advanced` (command interception by subclassing `OnOffServer`).
+Library: [matter.js](https://github.com/matter-js/matter.js), package `@matter/main`, current stable **0.18.2** (Node ≥ 22.13, Sowel runs Node 24). The design follows the official examples `device-bridge-onoff` (Aggregator + `BridgedDeviceBasicInformationServer`), `device-onoff-advanced` (command interception by subclassing `OnOffServer`) and `device-composed-wc-light` (movement interception by subclassing the window-covering server's `handleMovement`).
 
 ## Goals
 
 1. One Matter bridge per Sowel instance, off by default, switched on by an admin.
 2. An admin exposes an equipment per equipment, hidden by default, with an optional voice name.
-3. Matter On and Off become the explicit Sowel orders ON and OFF. **Matter never makes Sowel send `TOGGLE`.**
+3. Every Matter command becomes an explicit Sowel order with a defined end state. **Matter never makes Sowel send `TOGGLE`**, and the same command twice leaves the equipment in the same state.
 4. The real state of the equipment, whatever changed it (wall button, Sowel UI, recipe, Matter), is mirrored to Matter without a command loop.
 5. An equipment whose devices are offline is reported unreachable to Matter.
 6. A Matter page shows the pairing QR code and manual code, the pairing state, and a reset with confirmation.
 7. Identifiers are stable: a restart, a rename or a voice-name change never creates a duplicate in the controller.
+8. Equipments of an attached Solite box (spec 230) are exposable on the same terms as local ones.
+
+## Scope — exposable equipment types
+
+| Sowel type | Matter device type | Voice examples |
+| --- | --- | --- |
+| `light_onoff` | On/Off Light (0x0100) | "allume / éteins la chambre" |
+| `switch` | On/Off Plug-in Unit (0x010A) | "allume / éteins la cafetière" |
+| `shutter` | Window Covering (0x0202), Lift (+ PositionAwareLift when the equipment has a position) | "ouvre / ferme / arrête le volet", "règle le volet à 50 %" |
+| `awning` | Window Covering (0x0202), same as `shutter`, type Awning | "ouvre / ferme le store" |
+| `gate` | Window Covering (0x0202), Lift + PositionAwareLift, open/closed only | "ouvre / ferme le portail" |
+
+Local equipments and Solite equipments alike.
 
 ## Non-Goals
 
-- Equipment types other than `light_onoff` and `switch` (dimmable/colour lights, shutters, thermostats, sensors): later specs, one family at a time.
-- Annex equipments (spec 230): their orders belong to the box.
-- Opening a second commissioning window for another ecosystem (multi-admin) from Sowel. A controller that supports sharing (Alexa "share with another app") can still do it on its own side.
+- Other types (dimmable/colour lights, thermostats, heaters, sensors, doors, garage doors, pool covers): later specs, one family at a time.
+- Opening a second commissioning window for another ecosystem (multi-admin) from Sowel. A controller that supports sharing can still do it on its own side.
 - Matter over Thread or Bluetooth commissioning: the bridge is IP-only (on-network commissioning).
 - Certification: the bridge uses the Matter test vendor ID; controllers show an "uncertified device" warning the user accepts once.
-- Any change to the wireless button's existing `TOGGLE` action-binding, or to how the UI toggle builds its ON/OFF order.
+- A voice PIN or any confirmation step for the gate: Matter has none Sowel can impose (see FR6 and Risks).
+- Any change to existing action-bindings (`TOGGLE`), to the UI's own order building, or to the gate's auto-close recipe.
 - Firewall changes: documented, never performed by Sowel.
 
 ## Functional Requirements
@@ -49,59 +62,92 @@ Library: [matter.js](https://github.com/matter-js/matter.js), package `@matter/m
 
 ### FR3 — Exposure per equipment
 
-- Eligible: equipments of type `light_onoff` and `switch`, enabled, not from an annex, with an on/off order (categories `light_toggle` / `toggle_power`, alias `state`, resolved the way `light-helpers.ts` resolves it).
+- Eligible: an enabled equipment of a type in the scope table, local or from a Solite box, that has the orders its type needs:
+  - `light_onoff`, `switch`: the on/off order (categories `light_toggle` / `toggle_power`, alias `state`), resolved as `light-helpers.ts` resolves it.
+  - `shutter`, `awning`: the move order (category `shutter_move`, else alias `state`), resolved as `ShutterControl` resolves it. A position order (`set_shutter_position`, else alias `position`) is optional.
+  - `gate`: the trigger order (category `gate_trigger`) **and** a `gate_state` reading other than permanently `unknown` (a gate without a position sensor is not eligible: Sowel could not tell whether an impulse opens or closes it).
 - Per eligible equipment: **Expose to voice assistants** (default off) and **Voice name** (optional).
 - The voice name is trimmed; empty means "use the equipment name". The effective name must be at most 32 bytes in UTF-8 (Matter `NodeLabel` limit): a longer voice name is refused; a longer equipment name used by default is truncated on a character boundary, and the UI shows the truncated result.
-- Two exposed equipments may not share the same effective name (case- and accent-insensitive). The second is refused, with the name of the equipment that already uses it. A voice assistant cannot tell two "Lampes" apart.
-- Device type: `light_onoff` → **On/Off Light (0x0100)**; `switch` → **On/Off Plug-in Unit (0x010A)**.
-- Exposing or hiding takes effect immediately (endpoint added to or closed on the aggregator); the controller sees the device appear or disappear.
+- Two exposed equipments may not share the same effective name (case- and accent-insensitive). The second is refused, with the name of the equipment that already uses it.
+- The voice name of a Solite equipment is stored in Sowel (`matter_exposures`), not on the box: the owners' guard of spec 230 is not involved.
+- Exposing or hiding takes effect immediately (endpoint added to or closed on the aggregator).
 
-### FR4 — Commands from Matter (never TOGGLE)
+### FR4 — Values sent
 
-- Matter **On** → `equipmentManager.executeOrder(equipmentId, "state", true, { kind: "external", channel: "matter" })`, which the core resolves to the device's `valueOn` (`{"state":"ON"}` on `zigbee2mqtt/<name>/set` for a zigbee2mqtt relay).
-- Matter **Off** → the same with `false` (`{"state":"OFF"}`).
-- Matter **Toggle** (some controllers send it) → read the equipment's current state in Sowel and send the explicit opposite, ON or OFF. If the state is unknown, send ON.
-- Two On in a row send two ON orders; the lamp stays on.
-- If the order fails, the Matter command answers a failure status, so the assistant says the device did not respond; the Matter attribute is not changed.
+Matter commands produce the same `alias` and `value` the Sowel UI sends for the same intent, through `equipmentManager.executeOrder(equipmentId, alias, value, { kind: "external", channel: "matter" })`. That is what makes a Solite equipment work unchanged: its order goes to the box with the value as given, exactly as from the UI.
+
+- On/off: alias of the on/off order; value = the order's `enumValues` entry matching `ON` / `OFF` (case-insensitive), else the strings `"ON"` / `"OFF"` (the rule of `EquipmentWidget`). For a zigbee2mqtt relay the core resolves it to `{"state":"ON"}` / `{"state":"OFF"}` on `zigbee2mqtt/<name>/set`.
+- Cover move: alias of the move order; value = the `enumValues` entry matching `OPEN` / `CLOSE` / `STOP`, else those strings (the rule of `ShutterControl`). Spec 154's direction inversion stays where it is, in the core.
+- Cover position: alias of the position order; value = Sowel percent, where Sowel's 100 is open and Matter's 0 is open: `sowel = 100 − round(matter100ths / 100)`.
+- Gate: alias of the trigger order; value = what the UI's gate tile sends for its single action (the order's only `enumValues` entry, e.g. `pulse`, else `null`). A gate whose trigger has several values (open/close/stop) is driven by those values instead (`OPEN` / `CLOSE` matched case-insensitively) and needs no state rule; if it has neither, it is not eligible.
 - The Activity feed shows these orders with the source "Matter".
 
-### FR5 — State from Sowel to Matter (no loop)
+### FR5 — On/off commands (never TOGGLE)
 
-- On `equipment.data.changed` for the exposed equipment's `state`, the bridge writes the Matter `onOff` attribute. This writes state only and never calls the command handlers of FR4, so it sends no order.
+- Matter **On** → ON order; **Off** → OFF order. Two On in a row send two ON; the equipment stays on.
+- Matter **Toggle** → read the equipment's current state in Sowel and send the explicit opposite. Unknown state → ON.
+- If the order fails, the Matter command answers a failure status (the assistant says the device did not respond) and the Matter attribute is not changed.
+
+### FR6 — Covers and gate
+
+Shutter and awning:
+
+- **Up or open** → OPEN; **Down or close** → CLOSE; **Stop motion** → STOP when the move order offers it, else a failure status.
+- **Go to lift percentage**: with a position order → that position (FR4); without one → 0 % (open) is OPEN, 100 % (closed) is CLOSE, anything else is refused (failure status).
+- With a position reading, Matter's current position follows it (FR7); without one, the position stays unknown (null).
+
+Gate with explicit `OPEN` / `CLOSE` trigger values: handled like a shutter without a position order.
+
+Gate driven by a single impulse (the common case: an impulse moves it, so the bridge decides from the state, never blindly):
+
+- **Open** (or go to 0 %): `gate_state` `closed` → one impulse; `open` → nothing is sent, success; `unknown` (moving, or no fresh reading) → nothing is sent, failure status.
+- **Close** (or go to 100 %): `open` → one impulse; `closed` → nothing, success; `unknown` → nothing, failure.
+- Any other percentage, and **Stop**, are refused: an impulse could reverse the gate.
+- Two "ouvre le portail" in a row send at most one impulse.
+- The equipment's `requireConfirmation` (spec 146) is a confirmation Matter cannot show. While it is set, **Open is refused** (failure status, no impulse) and Close still works; to open by voice, the admin unticks it knowingly. (Arbitrage A5 of the mockup; alternatives: always allow, or close only.)
+
+### FR7 — State from Sowel to Matter (no loop)
+
+- On `equipment.data.changed` for the equipment's state reading (on/off `state`; cover `shutter_position`; gate `gate_state`), the bridge writes the Matter attribute (`onOff`; `currentPositionLiftPercent100ths` and `targetPositionLiftPercent100ths`; gate open → 0, closed → 10000, unknown → null). This writes state only and never calls a command handler, so it sends no order.
 - A value equal to the current attribute is not written again.
-- At bridge start, each endpoint starts from the equipment's current value in Sowel (persisted last known value). An unknown value starts as off. A change made while Sowel was stopped shows up at the device's next report.
+- At bridge start, each endpoint starts from the equipment's current value in Sowel (persisted last known value). An unknown value starts as off / null. A change made while Sowel was stopped shows up at the device's next report.
 
-### FR6 — Reachability
+### FR8 — Reachability
 
-- `equipment.status.changed` and the status at start drive `BridgedDeviceBasicInformation.reachable`: `offline` → unreachable; `online` and `degraded` → reachable. For a zigbee2mqtt device this follows Z2M's availability when it is enabled (spec 116).
+- `equipment.status.changed` and the status at start drive `BridgedDeviceBasicInformation.reachable`: `offline` → unreachable; `online` and `degraded` → reachable. For a zigbee2mqtt device this follows Z2M's availability when enabled (spec 116); for a Solite equipment, the box's link (devices marked offline after 60 s unreachable, spec 230).
 - A disabled equipment is removed from the bridge until re-enabled.
 
-### FR7 — Stable identifiers
+### FR9 — Stable identifiers
 
-- Each endpoint's id is `eq-<equipmentId>` (lowercase UUID, no dashes, to fit matter.js id rules). matter.js keeps the endpoint number of an id in its storage, so a restart gives the same number and the controller sees the same device.
+- Each endpoint's id is `eq-<equipmentId>` (UUID without dashes, to fit matter.js id rules). matter.js keeps the endpoint number of an id in its storage, so a restart gives the same number and the controller sees the same device.
 - Renaming the equipment or changing its voice name only updates `nodeLabel` on the same endpoint. Controllers usually keep the name they learned at discovery: the user renames in the controller's app (documented).
-- Deleting an equipment removes its exposure row and closes its endpoint.
+- Deleting an equipment (including a Solite equipment removed by a reconcile or a detach) removes its exposure row and closes its endpoint.
 
-### FR8 — Matter page (Administration > Connections)
+### FR10 — Matter page (Administration > Connections)
 
 - Admin only, entry "Matter" in the Connections group.
-- Shows: on/off switch for the bridge; state (`disabled`, `starting`, `waiting for pairing`, `paired`, `error` + message); when not paired, the QR code (SVG built server-side, no external resource) and the manual pairing code, with a copy button; when paired, the controllers that paired it (fabric label, vendor when known, e.g. "Amazon"); the list of exposed equipments (name, zone, voice name, reachable), each linking to its equipment page; a network checklist (port 5540 UDP, mDNS UDP 5353, IPv6 link-local, same LAN as the controller, host network in Docker).
-- **Reset pairing**: a confirmation sheet that says what is lost (every controller pairing; devices disappear from Alexa; a new QR code), then `erase()`, new passcode and discriminator, restart. Exposure choices are kept.
+- Shows: on/off switch for the bridge; state (`disabled`, `starting`, `waiting for pairing`, `paired`, `error` + message); when not paired, the QR code (SVG built server-side, no external resource) and the manual pairing code, with a copy button; when paired, the controllers that paired it (fabric label, vendor when known, e.g. "Amazon"); the read-only list of exposed equipments (name, zone, Solite box if any, voice name, reachable), each linking to its equipment page; a network checklist.
+- **Reset pairing**: a confirmation sheet that says what is lost, then `erase()`, new passcode and discriminator, restart. Exposure choices are kept.
 
-### FR9 — Equipment page
+### FR11 — Equipment page
 
 - In the equipment's Configuration card (admin), for eligible equipments only, a "Voice assistants (Matter)" row: the switch and the voice-name field with the effective name as placeholder. Refusals (too long, duplicate) show inline, before saving.
-- When the bridge is off, the row stays visible, the switch can still be set, and a note links to the Matter page ("The Matter bridge is off").
+- When the bridge is off, the row stays visible, the switch can still be set, and a note links to the Matter page.
+- For a gate, the row states what the voice may do: "The assistant can only close this gate while confirmation before action is on", or, once it is off, "Anyone heard by the assistant can open this gate, with no confirmation."
+- For a Solite equipment, the row is shown although the equipment's own fields are read-only (the setting belongs to Sowel).
 
 ## Acceptance Criteria
 
 - [ ] With `matter.enabled` off (default), nothing listens on 5540 and no mDNS record is announced.
 - [ ] With it on, the Matter page shows a QR code and an 11-digit manual code; the Alexa app pairs the bridge after the uncertified-device warning.
 - [ ] Only equipments with "Expose" on appear in Alexa, under their effective name.
-- [ ] "Alexa, allume ma chambre" publishes `{"state":"ON"}` on the device's `/set` topic; "éteins" publishes `{"state":"OFF"}`; no Matter action ever publishes `TOGGLE`.
+- [ ] "Alexa, allume ma chambre" publishes `{"state":"ON"}` on the device's `/set` topic; "éteins" publishes `{"state":"OFF"}`; no Matter action ever sends `TOGGLE`.
 - [ ] Two On in a row leave the lamp on.
 - [ ] Pressing the wall button (TOGGLE binding) changes the state shown in Alexa, and sends no extra order.
-- [ ] A device going offline in Z2M makes the Alexa device unreachable, and reachable again when it comes back.
+- [ ] A shutter opens, closes, stops and goes to 50 % (with a position order); without a position order, 50 % is refused and open/close work.
+- [ ] "Ouvre le portail" on a closed gate sends one impulse; on an open gate, none; while moving, none and the assistant reports an error; with confirmation before action on, none (refused) while "ferme" still works.
+- [ ] A Solite light, switch and shutter answer the same commands, their orders reaching the box with the same alias and value as from the UI.
+- [ ] A device going offline makes the Alexa device unreachable, and reachable again when it comes back.
 - [ ] Restarting Sowel, renaming the equipment or changing its voice name creates no duplicate in Alexa.
 - [ ] Reset asks for confirmation, then removes the pairing and shows a new code.
 - [ ] A voice name over 32 bytes, or already used by another exposed equipment, is refused with a message.
@@ -113,23 +159,32 @@ Library: [matter.js](https://github.com/matter-js/matter.js), package `@matter/m
 - **Docker bridge network**: the bridge starts but no controller finds it; the network checklist says why. Host networking is required (as for spec 230's mDNS).
 - **mDNS coexistence**: spec 230's `multicast-dns` socket and matter.js's both bind UDP 5353 with address reuse; both must keep working.
 - **IPv6 link-local only on the host**: supported (same LAN); documented as the first thing to check if pairing times out.
-- **Equipment state unknown at start**: off, reachable per status; corrected at the next report.
-- **Order fails** (plugin disconnected): Matter failure status; Activity shows the failed order.
-- **Equipment type changed** to an ineligible type: endpoint closed, exposure row kept but inactive, shown as "not eligible" on the Matter page.
+- **Equipment state unknown at start**: off / null, reachable per status; corrected at the next report.
+- **Order fails** (plugin disconnected, Solite box unreachable, gate impulse lost): Matter failure status where the failure is known at once; Activity shows the failed order. A gate impulse sent but not followed by a state change (spec 188 outcome) leaves Matter at the state Sowel reads.
+- **Gate opened by Matter and the auto-close recipe**: the order is a Sowel order (`external`, `matter`), so a recipe that closes gates Sowel opened treats it like a tile press.
+- **Equipment type changed** to an ineligible type, or a gate that loses its sensor: endpoint closed, exposure row kept but inactive, shown as "not eligible".
 - **Equipment renamed while its default name now collides** with another exposed one: the exposure stays; the Matter page flags the collision and asks for a voice name (no silent rename).
-- **Controller removes the bridge itself** (Alexa "remove device" on the bridge): `fabricsChanged` → state back to `waiting for pairing` when no fabric remains.
+- **Solite box detached**: its equipments are removed, so their exposures and endpoints go; re-attaching brings new equipments to expose again.
+- **Controller removes the bridge itself**: `fabricsChanged` → state back to `waiting for pairing` when no fabric remains.
 - **Restore of a backup on new hardware**: exposures restored, pairing not; the page shows a fresh code.
+
+## Risks
+
+- **Gate by voice**: Matter window coverings have no voice PIN in Alexa. Anyone the Echo hears (a visitor, a TV) can open the gate. Mitigations: off by default, explicit per-gate choice with a warning, arbitrage A5 (open allowed or close only).
+- **Host networking**: Sowel's container moves to `network_mode: host` (existing pattern of spec 230); the host firewall must allow UDP 5540 and 5353 from the LAN only.
+- **Image size**: `@matter/main` adds weight to the image; measured and stated in the PR.
 
 ## Docs Delta
 
 | Page (EN and FR) | Change |
 | --- | --- |
-| `docs/user/voice-assistants.md` + `.fr.md` (new) | What the bridge does; enable; expose an equipment; pair in the Alexa app (accept the uncertified warning); voice commands; renaming in the Alexa app; troubleshooting (not found, unreachable, re-pair after reset or restore). |
+| `docs/user/voice-assistants.md` + `.fr.md` (new) | What the bridge does; enable; expose an equipment (lights, plugs, shutters, awnings, gate, Solite); pair in the Alexa app (accept the uncertified warning); voice commands; the gate's open/close rule and its risk; renaming in the Alexa app; troubleshooting (not found, unreachable, re-pair after reset or restore). |
 | `docs/user/equipments.md` + `.fr.md` | The "Voice assistants (Matter)" row of the Configuration card. |
+| `docs/user/annexes.md` + `.fr.md` | Solite equipments can be exposed to voice assistants from Sowel. |
 | `docs/technical/deployment.md` + `.fr.md` | Matter networking: host network (extends the spec 230 section), `sowel-matter` volume, port 5540/UDP and 5353/UDP, IPv6 link-local, firewall rules to allow from the LAN only, never from the Internet or a guest network. |
-| `docs/technical/architecture.md` + `.fr.md` | New "Matter bridge (spec 236)" section: flow, loop avoidance, identifiers, storage outside backups. |
+| `docs/technical/architecture.md` + `.fr.md` | New "Matter bridge (spec 236)" section: flow, value rules, gate rule, loop avoidance, identifiers, storage outside backups. |
 | `docs/technical/api-reference.md` + `.fr.md` | `/api/v1/matter*`, `PUT /api/v1/equipments/:id/matter`, WS `matter.status.changed`. |
 | `docs/technical/data-model.md` + `.fr.md` | Table `matter_exposures`, setting `matter.enabled`. |
 | `mkdocs.yml` | Navigation entry for the new user page. |
 
-Screenshots to take: the Matter page (unpaired with QR, paired), the equipment Configuration row.
+Screenshots to take: the Matter page (unpaired with QR, paired), the equipment Configuration row (light, gate with its warning).
