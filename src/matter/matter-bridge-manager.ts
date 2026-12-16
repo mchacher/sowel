@@ -392,6 +392,7 @@ export class MatterBridgeManager {
       positionAware,
       onOff: this.gateway,
       covering: this.gateway,
+      logger: this.logger,
     });
     await aggregator.add(bridged.endpoint);
     this.entries.set(equipmentId, { bridged, type: eq.type, positionAware });

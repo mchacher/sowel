@@ -1,8 +1,11 @@
+import pino from "pino";
+import { Writable } from "node:stream";
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import {
   createMatterHarness,
   loose,
   startTestNode,
+  waitFor,
   type MatterHarness,
   type TestNode,
 } from "../test-helpers/matter.js";
@@ -119,5 +122,75 @@ describe("sowel-onoff-server", () => {
     await bridged.mirror({ kind: "onoff", on: true });
     expect(onOff()).toBe(true);
     expect(h.mqtt).toEqual([]);
+  });
+
+  it.each([
+    ["a light", "light_onoff"],
+    ["a plug", "switch"],
+  ] as const)("%s is a conformant device: Lighting feature on, no violation", async (_n, type) => {
+    await bridged.endpoint.close();
+    h.close();
+    h = createMatterHarness();
+    const eq = h.seedLight("Prise", { type });
+    const other = await nodeBox.addEndpoint(h, {
+      equipmentId: eq.equipmentId,
+      type,
+      label: "Prise",
+      positionAware: false,
+      state: { kind: "onoff", on: false },
+    });
+    bridged = other;
+    expect(loose(other.endpoint).state.onOff.featureMap.lighting).toBe(true);
+    // Loaded now: matter.js fixes its Node.js settings the first time it is imported.
+    const { DeviceTypeConformanceService } = await import("@matter/main/node");
+    const service = nodeBox.node.env.get(DeviceTypeConformanceService);
+    expect(service.violationsOf(other.endpoint)).toEqual([]);
+  });
+
+  it("a timed-off timer whose order is refused is logged with its error and rejects nothing unhandled", async () => {
+    const lines: Record<string, unknown>[] = [];
+    const logger = pino(
+      { level: "debug" },
+      new Writable({
+        write(chunk, _enc, cb) {
+          lines.push(JSON.parse(String(chunk)) as Record<string, unknown>);
+          cb();
+        },
+      }),
+    );
+    await bridged.endpoint.close();
+    bridged = await nodeBox.addEndpoint(h, {
+      equipmentId: id,
+      type: "light_onoff",
+      label: "Lampe",
+      positionAware: false,
+      state: { kind: "onoff", on: false },
+      logger,
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      // Lighting OnWithTimedOff: on now, and the timer turns it off after 0.1 s.
+      await loose(bridged.endpoint).act((agent) =>
+        agent.onOff.onWithTimedOff({
+          onOffControl: { acceptOnlyWhenOn: false },
+          onTime: 1,
+          offWaitTime: 0,
+        }),
+      );
+      expect(sent()).toEqual([{ state: "ON" }]);
+      h.failMqtt.on = true;
+      await waitFor(() => lines.some((l) => l.err !== undefined), 3000);
+      await new Promise((r) => setTimeout(r, 50));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+    expect(lines.find((l) => l.err !== undefined)).toMatchObject({
+      equipmentId: id,
+      on: false,
+      err: { message: expect.stringContaining("MQTT broker unreachable") },
+    });
+    expect(unhandled).toEqual([]);
   });
 });

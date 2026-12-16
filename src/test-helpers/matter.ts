@@ -7,7 +7,7 @@ import { loadMatterJs } from "../matter/matter-runtime.js";
 import type { BridgedEndpoint, BridgedEndpointSpec } from "../matter/matter-endpoints.js";
 import { EquipmentOrderGateway } from "../matter/equipment-gateway.js";
 import type Database from "better-sqlite3";
-import { createLogger } from "../core/logger.js";
+import { createLogger, type Logger } from "../core/logger.js";
 import { EventBus } from "../core/event-bus.js";
 import { SettingsManager } from "../core/settings-manager.js";
 import { DeviceManager } from "../devices/device-manager.js";
@@ -325,7 +325,10 @@ export interface TestNode {
   /** Add a bridged endpoint wired to Sowel through the real gateway. */
   addEndpoint(
     h: MatterHarness,
-    spec: Omit<BridgedEndpointSpec, "onOff" | "covering" | "reachable"> & { reachable?: boolean },
+    spec: Omit<BridgedEndpointSpec, "onOff" | "covering" | "reachable" | "logger"> & {
+      reachable?: boolean;
+      logger?: Logger;
+    },
   ): Promise<BridgedEndpoint>;
   close(): Promise<void>;
 }
@@ -361,6 +364,7 @@ export async function startTestNode(): Promise<TestNode> {
       const gateway = new EquipmentOrderGateway(h.equipments, silentLogger);
       const bridged = createBridgedEndpoint({
         reachable: true,
+        logger: silentLogger,
         ...spec,
         onOff: gateway,
         covering: gateway,

@@ -4,6 +4,7 @@ import { WindowCovering } from "@matter/main/clusters/window-covering";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
+import type { Logger } from "../core/logger.js";
 import type { MatterExposableType } from "../shared/types.js";
 import type { CoveringGateway, OnOffGateway } from "./order-gateway.js";
 import { createSowelOnOffServer } from "./sowel-onoff-server.js";
@@ -34,6 +35,7 @@ export interface BridgedEndpointSpec {
   positionAware: boolean;
   onOff: OnOffGateway;
   covering: CoveringGateway;
+  logger: Logger;
 }
 
 export interface BridgedEndpoint {
@@ -79,7 +81,7 @@ export function createBridgedEndpoint(spec: BridgedEndpointSpec): BridgedEndpoin
   let currentReachable = spec.reachable;
 
   if (type === "light_onoff" || type === "switch") {
-    const server = createSowelOnOffServer(equipmentId, spec.onOff);
+    const server = createSowelOnOffServer(equipmentId, spec.onOff, spec.logger);
     const state = spec.state.kind === "onoff" ? spec.state.on : false;
     endpoint = new Endpoint(
       (type === "light_onoff" ? OnOffLightDevice : OnOffPlugInUnitDevice).with(
