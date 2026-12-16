@@ -75,6 +75,18 @@ afterEach(async () => {
 });
 
 describe("matter-bridge-manager: lifecycle", () => {
+  // matter.js is built for stand-alone programs: left alone it traps the signals Sowel's
+  // shutdown depends on and the errors Sowel handles itself. First in the file, so the
+  // library is loaded here and not by an earlier test.
+  it("loading and starting matter.js adds no process signal or error listener", async () => {
+    const events = ["SIGINT", "SIGTERM", "uncaughtExceptionMonitor", "unhandledRejection"] as const;
+    const counts = () => events.map((e) => process.listenerCount(e));
+    const before = counts();
+    const manager = await startedBridge();
+    expect(manager.getStatus().state).toBe("waiting_pairing");
+    expect(counts()).toEqual(before);
+  });
+
   it("is off by default: no node, state disabled, nothing listening", async () => {
     const manager = newManager();
     await manager.init();

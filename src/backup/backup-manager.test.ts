@@ -280,6 +280,23 @@ describe("BackupManager", () => {
       expect(names).not.toContain(`data/${INSTANCE_MARKER_FILE}`);
     });
 
+    // Spec 236 — the Matter storage holds the node's fabric keys and the pairing codes:
+    // they belong to this machine and never travel in an archive, even when the
+    // operator puts the storage under data/.
+    it("leaves everything under matter/ out of the archive (spec 236)", async () => {
+      mkdirSync(resolve(tmpDir, "matter", "sowel"), { recursive: true });
+      writeFileSync(resolve(tmpDir, "matter", "sowel-codes.json"), '{"passcode":1}');
+      writeFileSync(resolve(tmpDir, "matter", "sowel", "fabrics.json"), "{}");
+      // A neighbouring data file proves the scan still picks files up.
+      writeFileSync(resolve(tmpDir, "tokens.json"), '{"ok":true}');
+
+      const result = await manager.exportToFile("matter.zip");
+      const names = new AdmZip(result.path).getEntries().map((e) => e.entryName);
+
+      expect(names).toContain("data/tokens.json");
+      expect(names.filter((n) => /matter/i.test(n))).toEqual([]);
+    });
+
     it("multiple exports create multiple files", async () => {
       await manager.exportToFile("a.zip");
       await manager.exportToFile("b.zip");

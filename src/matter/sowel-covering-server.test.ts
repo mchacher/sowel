@@ -58,6 +58,8 @@ async function gate(
   return eq;
 }
 
+// Matter's "Failure" status code: a refusal must answer it, not just reject.
+const FAILURE = 1;
 const act = (fn: (agent: any) => unknown) => loose(bridged!.endpoint).act(fn);
 const open = () => act((a) => a.windowCovering.upOrOpen());
 const close = () => act((a) => a.windowCovering.downOrClose());
@@ -88,7 +90,7 @@ describe("sowel-covering-server: shutter and awning", () => {
 
   it("go to 50 % without a position order is refused; 0 % opens and 100 % closes", async () => {
     await shutter({ position: 20 });
-    await expect(goTo(5000)).rejects.toBeTruthy();
+    await expect(goTo(5000)).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toEqual([]);
     await goTo(0);
     await goTo(10000);
@@ -97,7 +99,7 @@ describe("sowel-covering-server: shutter and awning", () => {
 
   it("Stop is refused when the move order offers no STOP", async () => {
     await shutter({ position: 20, moveValues: ["OPEN", "CLOSE"] });
-    await expect(stop()).rejects.toBeTruthy();
+    await expect(stop()).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toEqual([]);
   });
 
@@ -125,7 +127,7 @@ describe("sowel-covering-server: shutter and awning", () => {
   it("a failed order answers a failure", async () => {
     await shutter({ position: 20 });
     h.failMqtt.on = true;
-    await expect(open()).rejects.toBeTruthy();
+    await expect(open()).rejects.toMatchObject({ code: FAILURE });
   });
 
   it("mirroring Sowel's position sends nothing", async () => {
@@ -153,7 +155,7 @@ describe("sowel-covering-server: gate", () => {
   it("two Open in a row on a closed gate send at most one impulse (the second sees the gate moving)", async () => {
     await gate({ contact: true });
     await open();
-    await expect(open()).rejects.toBeTruthy();
+    await expect(open()).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toHaveLength(1);
   });
 
@@ -172,7 +174,7 @@ describe("sowel-covering-server: gate", () => {
       await open();
       // The core's pending "unknown" is cleared by any binding update; the reed has not moved.
       h.pushData("Portail", { contact: true });
-      await expect(open()).rejects.toMatchObject({ code: 1 });
+      await expect(open()).rejects.toMatchObject({ code: FAILURE });
       expect(h.mqtt).toHaveLength(1);
     });
 
@@ -190,7 +192,7 @@ describe("sowel-covering-server: gate", () => {
       await open();
       h.pushData("Portail", { contact: true });
       vi.setSystemTime(Date.now() + 59_000);
-      await expect(open()).rejects.toMatchObject({ code: 1 });
+      await expect(open()).rejects.toMatchObject({ code: FAILURE });
       vi.setSystemTime(Date.now() + 2_000);
       await open();
       expect(h.mqtt).toHaveLength(2);
@@ -199,21 +201,21 @@ describe("sowel-covering-server: gate", () => {
 
   it("unknown state + Open / Close: zero impulses and a failure status", async () => {
     await gate({ contact: null });
-    await expect(open()).rejects.toBeTruthy();
-    await expect(close()).rejects.toBeTruthy();
+    await expect(open()).rejects.toMatchObject({ code: FAILURE });
+    await expect(close()).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toEqual([]);
   });
 
   it("go to 50 % and Stop are refused, zero impulses", async () => {
     await gate({ contact: true });
-    await expect(goTo(5000)).rejects.toBeTruthy();
-    await expect(stop()).rejects.toBeTruthy();
+    await expect(goTo(5000)).rejects.toMatchObject({ code: FAILURE });
+    await expect(stop()).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toEqual([]);
   });
 
   it("with confirmation required, Open is refused with no impulse and Close sends one when open", async () => {
     await gate({ contact: true }, true);
-    await expect(open()).rejects.toBeTruthy();
+    await expect(open()).rejects.toMatchObject({ code: FAILURE });
     expect(h.mqtt).toEqual([]);
     h.pushData("Portail", { contact: false });
     await close();
@@ -225,7 +227,7 @@ describe("sowel-covering-server: gate", () => {
     await open();
     await close();
     await stop();
-    await expect(goTo(5000)).rejects.toBeTruthy();
+    await expect(goTo(5000)).rejects.toMatchObject({ code: FAILURE });
     expect(sent()).toEqual([{ command: "Open" }, { command: "Close" }, { command: "Stop" }]);
   });
 

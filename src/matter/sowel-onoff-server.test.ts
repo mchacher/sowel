@@ -106,7 +106,7 @@ describe("sowel-onoff-server", () => {
   it("a failed order answers a failure and leaves the attribute alone", async () => {
     h.failMqtt.on = true;
     await expect(loose(bridged.endpoint).act((agent) => agent.onOff.on())).rejects.toMatchObject({
-      code: expect.anything(),
+      code: 1, // Matter's Failure status
     });
     expect(h.mqtt).toEqual([]);
     expect(onOff()).toBe(false);
