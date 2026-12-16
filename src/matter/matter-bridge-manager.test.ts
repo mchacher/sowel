@@ -85,6 +85,18 @@ describe("matter-bridge-manager: lifecycle", () => {
     expect(manager.getStatus().pairing).toBeUndefined();
   });
 
+  it("counts the exposed equipments while the bridge is off, and says so when one is added", async () => {
+    const light = h.seedLight("Lampe");
+    const manager = newManager();
+    await manager.init();
+    expect(manager.getStatus()).toMatchObject({ state: "disabled", exposedCount: 0 });
+    expose(light.equipmentId);
+    await manager.whenIdle();
+    expect(manager.getStatus()).toMatchObject({ state: "disabled", exposedCount: 1 });
+    const published = h.events.filter((e) => e.type === "matter.status.changed");
+    expect(published.at(-1)).toMatchObject({ status: { exposedCount: 1 } });
+  });
+
   it("turning it on starts the node and shows the pairing codes and a QR", async () => {
     const manager = newManager();
     await manager.init();

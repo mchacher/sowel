@@ -163,7 +163,9 @@ export class MatterBridgeManager {
     const base = {
       enabled: this.enabled,
       port: this.deps.port,
-      exposedCount: this.entries.size,
+      // The exposed rows that are still eligible, running or not: the page says how many
+      // equipments will be exposed once the bridge is on.
+      exposedCount: this.deps.store.activeEquipmentIds().length,
       shadowMode,
     };
     if (!this.enabled || shadowMode || this.phase === "off") {
@@ -414,7 +416,10 @@ export class MatterBridgeManager {
 
   /** Bring one equipment's endpoint in line with what the store and Sowel say now. */
   private async reconcile(equipmentId: string): Promise<void> {
-    if (!this.node || this.phase !== "running") return;
+    if (!this.node || this.phase !== "running") {
+      this.publish(); // the exposed count changes even while the node is off
+      return;
+    }
     const { store, equipmentManager } = this.deps;
     const eq = equipmentManager.getByIdWithDetails(equipmentId);
     const view = eq ? store.view(equipmentId) : null;
