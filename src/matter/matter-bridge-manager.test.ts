@@ -186,11 +186,22 @@ describe("matter-bridge-manager: lifecycle", () => {
     expose(light.equipmentId, "Chambre");
     const manager = await startedBridge();
     const before = manager.getStatus().pairing?.manualPairingCode;
-    const node = (manager as unknown as { node: { erase: () => Promise<void> } }).node;
-    const erase = vi.spyOn(node, "erase");
+    const node = (
+      manager as unknown as {
+        node: { erase: () => Promise<void>; lifecycle: { isOnline: boolean } };
+      }
+    ).node;
+    // erase() restarts a node that is online: the old code must not be advertised again.
+    const onlineAtErase: boolean[] = [];
+    const realErase = node.erase.bind(node);
+    const erase = vi.spyOn(node, "erase").mockImplementation(async () => {
+      onlineAtErase.push(node.lifecycle.isOnline);
+      await realErase();
+    });
 
     const status = await manager.reset();
     expect(erase).toHaveBeenCalledTimes(1);
+    expect(onlineAtErase).toEqual([false]);
     expect(status.state).toBe("waiting_pairing");
     expect(status.pairing?.manualPairingCode).not.toBe(before);
     expect(status.exposedCount).toBe(1);

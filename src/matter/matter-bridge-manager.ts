@@ -131,6 +131,9 @@ export class MatterBridgeManager {
     await this.serial(async () => {
       if (this.node) {
         try {
+          // Offline first: `erase()` brings an online node back online, which would
+          // advertise the old pairing code until the restart below.
+          await this.node.stop();
           await this.node.erase();
         } catch (err) {
           this.logger.error({ err }, "Matter bridge: factory reset failed");
