@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { registerMatterRoutes } from "./matter.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
-import { isMutationDeniedForStandard } from "../../auth/auth-middleware.js";
 import { MatterBridgeManager, MATTER_ENABLED_SETTING } from "../../matter/matter-bridge-manager.js";
 import {
   createMatterHarness,
@@ -40,15 +39,10 @@ beforeEach(async () => {
 
   app = Fastify({ logger: false, ajv: validationAjvOptions });
   installValidationErrorHandler(app);
-  // The role comes from a test header; the real auth middleware sets it from the session,
-  // and refuses a standard user's mutation unless it is on the usage allowlist.
-  app.addHook("onRequest", async (request: FastifyRequest, reply) => {
+  // The role comes from a test header; only the routes' own admin check is under test.
+  app.addHook("onRequest", async (request: FastifyRequest) => {
     const role = request.headers["x-role"] === "standard" ? "standard" : "admin";
     (request as unknown as { auth: unknown }).auth = { userId: "u", role };
-    const path = request.url.split("?")[0] ?? "";
-    if (isMutationDeniedForStandard(request.method, path, role)) {
-      return reply.code(403).send({ error: "Admin access required" });
-    }
   });
   registerMatterRoutes(app, { matterBridge: manager, matterExposures: h.store });
   await app.ready();
@@ -83,6 +77,20 @@ describe("routes/matter (spec 236)", () => {
     }
     expect(manager.getStatus().enabled).toBe(false);
     expect(h.store.view(equipmentId)?.exposed).toBe(false);
+  });
+
+  it("cannot be reached around the admin check with a percent-encoded path", async () => {
+    const { equipmentId } = h.seedLight("Lampe");
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/v1/equipments/${equipmentId}/%6datter`,
+      headers: standard,
+      payload: { exposed: true },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(h.store.view(equipmentId)?.exposed).toBe(false);
+    const status = await app.inject({ method: "GET", url: "/api/v1/%6datter", headers: standard });
+    expect(status.statusCode).toBe(403);
   });
 
   it("GET /matter says the bridge is off by default", async () => {

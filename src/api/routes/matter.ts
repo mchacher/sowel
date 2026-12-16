@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { pathIsUnder, requireAdmin } from "../../auth/auth-middleware.js";
+import { decodedPath, pathIsUnder, requireAdmin } from "../../auth/auth-middleware.js";
 import type { MatterBridgeManager } from "../../matter/matter-bridge-manager.js";
 import { MatterExposureError } from "../../matter/matter-exposure-store.js";
 import type { MatterExposureStore } from "../../matter/matter-exposure-store.js";
@@ -38,8 +38,11 @@ export function registerMatterRoutes(app: FastifyInstance, deps: MatterRouteDeps
   const { matterBridge, matterExposures } = deps;
 
   app.addHook("onRequest", async (request, reply) => {
-    const path = request.url.split("?")[0] ?? "";
-    if (pathIsUnder(request, "/api/v1/matter") || EQUIPMENT_MATTER_PATH.test(path)) {
+    // The router decodes the path before matching: test the decoded one (`%6datter`).
+    if (
+      pathIsUnder(request, "/api/v1/matter") ||
+      EQUIPMENT_MATTER_PATH.test(decodedPath(request))
+    ) {
       requireAdmin(request, reply);
     }
   });
