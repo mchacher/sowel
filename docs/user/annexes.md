@@ -106,6 +106,11 @@ a device renamed on Solite follows within a few seconds too (a Solite whose soft
 announce a rename yet: the name follows at the next reconnection). Sowel refuses any change of
 these items, whoever asks: "Managed by the Solite "Garage": change it on Solite".
 
+**Voice assistants.** The lights, plugs, shutters, awnings and gates of a Solite can be exposed to
+voice assistants from Sowel, like your own equipments, even though their other fields are
+read-only here. The choice belongs to Sowel, and the order reaches the Solite as a tap on its tile
+would. See [Voice Assistants](voice-assistants.md).
+
 The Sowel settings of a Solite's equipment (history choices, confirmation before an order, energy
 profile) stay at their defaults for now.
 
