@@ -15,7 +15,7 @@ import { createSowelCoveringServer } from "./sowel-covering-server.js";
 // and the three things the bridge does to it after creation: rename it, mark
 // it (un)reachable, and mirror Sowel's state into it. Mirroring writes
 // attributes with `endpoint.set()` only: it never reaches a command handler, so
-// it sends no order, and a value equal to the one last written is not written
+// it sends no order, and a value equal to the one the endpoint holds is not written
 // again.
 // ============================================================
 
@@ -76,7 +76,6 @@ export function createBridgedEndpoint(spec: BridgedEndpointSpec): BridgedEndpoin
   const id = endpointIdFor(equipmentId);
 
   let endpoint: Endpoint;
-  let last: MirroredState = spec.state;
   let currentLabel = spec.label;
   let currentReachable = spec.reachable;
 
@@ -138,18 +137,28 @@ export function createBridgedEndpoint(spec: BridgedEndpointSpec): BridgedEndpoin
       await endpoint.set({ bridgedDeviceBasicInformation: { reachable } } as never);
     },
     async mirror(state) {
-      if (JSON.stringify(state) === JSON.stringify(last)) return false;
-      last = state;
+      // Compared with what the endpoint holds now, not with what was last
+      // mirrored: a Matter command moves the attribute without Sowel's say, and
+      // the next report of Sowel must put it back.
+      const current = endpoint.state as unknown as {
+        onOff?: { onOff: boolean };
+        windowCovering?: { currentPositionLiftPercent100ths: number | null };
+      };
       if (state.kind === "onoff") {
+        if (current.onOff?.onOff === state.on) return false;
         await endpoint.set({ onOff: { onOff: state.on } } as never);
-      } else if (spec.positionAware) {
-        await endpoint.set({
-          windowCovering: {
-            currentPositionLiftPercent100ths: state.percent100ths,
-            targetPositionLiftPercent100ths: state.percent100ths,
-          },
-        } as never);
+        return true;
       }
+      if (!spec.positionAware) return false;
+      if (current.windowCovering?.currentPositionLiftPercent100ths === state.percent100ths) {
+        return false;
+      }
+      await endpoint.set({
+        windowCovering: {
+          currentPositionLiftPercent100ths: state.percent100ths,
+          targetPositionLiftPercent100ths: state.percent100ths,
+        },
+      } as never);
       return true;
     },
   };

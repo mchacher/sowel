@@ -118,6 +118,19 @@ describe("sowel-onoff-server", () => {
     expect(executed).toMatchObject({ source: { kind: "external", channel: "matter" } });
   });
 
+  it("a Matter Off that Sowel never confirms is put back on by the next report of the lamp (still on)", async () => {
+    await bridged.mirror({ kind: "onoff", on: true });
+    // Matter Off accepted (the order left), but no state report follows.
+    await loose(bridged.endpoint).act((agent) => agent.onOff.off());
+    expect(onOff()).toBe(false);
+    h.mqtt.length = 0;
+    // The lamp did not obey: the next Sowel report still says on.
+    h.pushData("Lampe", { state: true });
+    await bridged.mirror({ kind: "onoff", on: true });
+    expect(onOff()).toBe(true);
+    expect(h.mqtt).toEqual([]);
+  });
+
   it("writing the attribute from Sowel's side sends nothing", async () => {
     await bridged.mirror({ kind: "onoff", on: true });
     expect(onOff()).toBe(true);

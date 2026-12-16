@@ -230,6 +230,24 @@ describe("matter-bridge-manager: endpoints and state", () => {
     expect(h.mqtt).toEqual([]);
   });
 
+  it("puts the attribute back when Matter Off was accepted but Sowel still reports the lamp on", async () => {
+    const light = h.seedLight("Lampe", { state: true });
+    expose(light.equipmentId);
+    const manager = await startedBridge();
+    expect(attributes(manager, light.equipmentId).onOff.onOff).toBe(true);
+    await loose(manager.getEndpoint(light.equipmentId)).act((agent) => agent.onOff.off());
+    expect(attributes(manager, light.equipmentId).onOff.onOff).toBe(false);
+    // No state report came: the lamp is still on in Sowel, and an event says so again.
+    h.bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: light.equipmentId,
+      alias: "state",
+      value: true,
+      previous: true,
+    });
+    await waitFor(() => attributes(manager, light.equipmentId).onOff.onOff === true);
+  });
+
   it("does not write the attribute again when the same value is reported twice", async () => {
     const light = h.seedLight("Lampe");
     expose(light.equipmentId);
