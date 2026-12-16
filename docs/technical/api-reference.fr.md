@@ -725,6 +725,20 @@ ceux de Sowel : `GET /api/v1/modes` ne les liste pas.
 
 ---
 
+## Pont Matter (spec 236)
+
+Le pont Matter local pour les assistants vocaux (voir [Assistants vocaux](../user/voice-assistants.md)). **Toutes les routes sont réservées aux admins, lectures comprises** : l'état porte les codes d'appairage.
+
+| Méthode | Chemin                          | Description                                                                                                                                                                                                                                                                                |
+| ------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`   | `/api/v1/matter`                | L'état : `enabled`, `state` (`disabled`, `starting`, `waiting_pairing`, `paired`, `error`), `error`, `port`, `pairing`, `fabrics`, `exposedCount`, `shadowMode`. `pairing` (`qrPairingCode`, `manualPairingCode`, `qrSvg`) n'est présent que tant que le pont n'est pas appairé.           |
+| `PUT`   | `/api/v1/matter`                | Active ou désactive le pont. Corps : `{ enabled }`. Renvoie l'état.                                                                                                                                                                                                                        |
+| `POST`  | `/api/v1/matter/reset`          | Oublie tous les contrôleurs appairés et tire de nouveaux codes. 409 sauf si le pont attend un appairage ou est appairé. Renvoie l'état.                                                                                                                                                    |
+| `GET`   | `/api/v1/matter/exposures`      | Chaque équipement exposable (et ceux restés exposés qui ne sont plus éligibles), avec `exposed`, `voiceName`, `effectiveName`, `reachable`, `eligible` et, pour un portail sans confirmation, `warning: "gate_unconfirmed_voice"`.                                                         |
+| `PUT`   | `/api/v1/equipments/:id/matter` | Expose ou masque un équipement. Corps : `{ exposed, voiceName? }`. 400 si le nom dépasse 32 octets, 404 équipement inconnu, 409 si un autre équipement exposé répond au même nom (le corps le nomme : `conflictEquipmentId`, `conflictName`), 422 si l'équipement ne peut pas être exposé. |
+
+Les événements `matter.status.changed` (`status`) et `matter.exposure.changed` (`equipmentId`) ne vont qu'aux clients admins, sur le topic `system`.
+
 ## MQTT Brokers
 
 Brokers MQTT externes pour la publication sortante.

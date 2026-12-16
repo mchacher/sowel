@@ -73,6 +73,7 @@ Au premier boot, Sowel :
 | --------------- | -------------------- | -------------------------------------------------------------- |
 | `sowel-data`    | `/app/data`          | Base SQLite, logs, secrets, backups, fichiers de données       |
 | `sowel-plugins` | `/app/plugins`       | Fichiers de plugins installés (`dist/`, `manifest.json`, etc.) |
+| `sowel-matter`  | `/app/matter`        | Clés d'appairage et fabrics du pont Matter (spec 236)          |
 | `influxdb-data` | `/var/lib/influxdb2` | Stockage de séries temporelles                                 |
 
 Ce sont des **volumes Docker nommés**, persistants à travers les recréations de conteneurs. Ce sont eux qui font fonctionner l'auto-update et le backup/restore : les données stateful survivent.
@@ -123,6 +124,17 @@ services:
 ```
 
 Sowel répond alors directement sur le port 3000 de l'hôte, et un broker sur l'hôte est `localhost`. Sans l'`INFLUX_URL` et le port d'InfluxDB, Sowel perd son historique et ses écritures d'énergie. Le réseau de l'hôte n'atteint le multicast du LAN que sous Linux : Docker Desktop (macOS, Windows) fait tourner les conteneurs dans une VM qui ne le voit pas. Une socket mDNS qui ne s'ouvre pas donne une ligne `warn` dans les journaux, jamais un arrêt.
+
+### Pont Matter pour les assistants vocaux (spec 236)
+
+Le pont Matter ([Assistants vocaux](../user/voice-assistants.md)) est éteint tant qu'un admin ne l'active pas. Il demande le même réseau de l'hôte que la découverte de Solite ci-dessus, plus deux ouvertures de pare-feu depuis le réseau local uniquement : **UDP 5540** (Matter) et **UDP 5353** (mDNS). Son état (clés d'appairage, contrôleurs appairés) vit dans `/app/matter`, le volume `sowel-matter` du compose fourni, et ne fait **pas** partie des sauvegardes.
+
+| Variable               | Défaut     | Effet                                    |
+| ---------------------- | ---------- | ---------------------------------------- |
+| `SOWEL_MATTER_PORT`    | `5540`     | Port UDP d'écoute du pont.               |
+| `SOWEL_MATTER_STORAGE` | `./matter` | Dossier des clés et des fabrics du pont. |
+
+Un port déjà pris n'arrête pas Sowel : la page Matter affiche l'erreur. Le pont ne démarre jamais en mode fantôme, pour qu'une copie ne réponde jamais à un assistant vocal à la place de l'instance réelle. La bibliothèque ajoute environ 145 Mo à `node_modules` et n'est chargée que quand le pont est activé.
 
 ---
 

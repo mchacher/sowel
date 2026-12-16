@@ -73,6 +73,7 @@ On first boot, Sowel:
 | --------------- | -------------------- | ------------------------------------------------------- |
 | `sowel-data`    | `/app/data`          | SQLite DB, logs, secrets, backups, data files           |
 | `sowel-plugins` | `/app/plugins`       | Installed plugin files (`dist/`, `manifest.json`, etc.) |
+| `sowel-matter`  | `/app/matter`        | Matter bridge pairing keys and fabrics (spec 236)       |
 | `influxdb-data` | `/var/lib/influxdb2` | Time-series storage                                     |
 
 These are **named Docker volumes**, persistent across container recreation. They are what make self-update and backup/restore work — the stateful data survives.
@@ -129,6 +130,17 @@ services:
 ```
 
 Sowel then answers on the host's port 3000 directly, and a broker on the host is `localhost`. Without the `INFLUX_URL` and the InfluxDB port, Sowel loses its history and energy writes. Host networking reaches the LAN's multicast on Linux only: Docker Desktop (macOS, Windows) runs containers in a VM that does not see it. A failure to open the mDNS socket is one `warn` line in the logs, never a stop.
+
+### Matter bridge for voice assistants (spec 236)
+
+The Matter bridge ([Voice Assistants](../user/voice-assistants.md)) is off until an admin turns it on. It needs the same host network as the Solite discovery above, plus two firewall openings from the local network only: **UDP 5540** (Matter) and **UDP 5353** (mDNS). Its state (pairing keys, the paired controllers) lives in `/app/matter`, the `sowel-matter` volume of the shipped compose file, and is **not** part of backups.
+
+| Variable               | Default    | Effect                                           |
+| ---------------------- | ---------- | ------------------------------------------------ |
+| `SOWEL_MATTER_PORT`    | `5540`     | UDP port the bridge listens on.                  |
+| `SOWEL_MATTER_STORAGE` | `./matter` | Directory holding the bridge's keys and fabrics. |
+
+A port already in use does not stop Sowel: the Matter page shows the error. The bridge never starts in shadow mode, so that a copy never answers a voice assistant in place of the live instance. The library adds roughly 145 MB to `node_modules` and is loaded only when the bridge is turned on.
 
 ---
 

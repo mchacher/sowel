@@ -410,6 +410,17 @@ Détails : [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shar
 
 ---
 
+## Pont Matter (spec 236)
+
+`src/matter/` permet à un assistant vocal (Alexa) de piloter des équipements par Matter, sur le réseau local. Il est **éteint par défaut**, ne démarre jamais en mode fantôme, et charge matter.js 0.18.2 (`@matter/main`, `@matter/nodejs`, épinglés exactement) à la demande : une instance dont le pont est éteint ne paie rien.
+
+- **`MatterBridgeManager`** possède le cycle de vie (démarrage, arrêt, réinitialisation), un `ServerNode` avec un agrégateur et un **endpoint ponté par équipement exposé** (id `eq-<id de l'équipement>`, stable malgré les renommages), l'état et son événement `matter.status.changed`. Tout passe par une file série, car le bus d'événements est synchrone. Un échec au démarrage (port déjà pris) devient l'état `error`, jamais un démarrage raté.
+- **`MatterExposureStore`** tient la table `matter_exposures` (migration `050`) : quels équipements sont exposés et leur nom vocal facultatif (32 octets au plus, unique sans tenir compte des majuscules ni des accents).
+- **Les ordres ne partent que des gestionnaires de commandes.** `sowel-onoff-server.ts` et `sowel-covering-server.ts` redéfinissent les commandes Matter et appellent `EquipmentManager.executeOrder` avec `{ kind: "external", channel: "matter" }` et la valeur que calcule `order-values.ts` selon les mêmes règles que la tuile de l'interface (un `ON`/`OFF` explicite, `OPEN`/`CLOSE`/`STOP`, une position ; jamais `TOGGLE`). Les mises à jour de Sowel vers Matter (état, position, joignabilité) passent par `endpoint.set(...)` depuis les événements d'équipement et ne déclenchent jamais d'ordre : pas de boucle.
+- **Le portail** est un volet roulant dont les gestionnaires n'envoient qu'une impulsion, et seulement si elle correspond à l'état connu (`covering-policy.ts`) ; l'ouverture est refusée tant que `requireConfirmation` est actif.
+- **Les codes d'appairage** sont tirés une fois et gardés dans `<stockage>/sowel-codes.json` (mode `0600`) ; le QR code est un SVG dessiné côté serveur. La réinitialisation efface le nœud et tire de nouveaux codes.
+- Les routes sont réservées aux admins (`/api/v1/matter*`, `PUT /api/v1/equipments/:id/matter`), de même que les événements WebSocket `matter.*` : l'état porte les codes d'appairage.
+
 ## Annexes (spec 230)
 
 `src/annexes/` rattache des boîtiers Solite à ce Sowel. Un boîtier Solite automatise seul une

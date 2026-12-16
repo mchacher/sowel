@@ -23,13 +23,13 @@ Library: [matter.js](https://github.com/matter-js/matter.js), package `@matter/m
 
 ## Scope — exposable equipment types
 
-| Sowel type | Matter device type | Voice examples |
-| --- | --- | --- |
-| `light_onoff` | On/Off Light (0x0100) | "allume / éteins la chambre" |
-| `switch` | On/Off Plug-in Unit (0x010A) | "allume / éteins la cafetière" |
-| `shutter` | Window Covering (0x0202), Lift (+ PositionAwareLift when the equipment has a position) | "ouvre / ferme / arrête le volet", "règle le volet à 50 %" |
-| `awning` | Window Covering (0x0202), same as `shutter`, type Awning | "ouvre / ferme le store" |
-| `gate` | Window Covering (0x0202), Lift + PositionAwareLift, open/closed only | "ouvre / ferme le portail" |
+| Sowel type    | Matter device type                                                                     | Voice examples                                             |
+| ------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `light_onoff` | On/Off Light (0x0100)                                                                  | "allume / éteins la chambre"                               |
+| `switch`      | On/Off Plug-in Unit (0x010A)                                                           | "allume / éteins la cafetière"                             |
+| `shutter`     | Window Covering (0x0202), Lift (+ PositionAwareLift when the equipment has a position) | "ouvre / ferme / arrête le volet", "règle le volet à 50 %" |
+| `awning`      | Window Covering (0x0202), same as `shutter`, type Awning                               | "ouvre / ferme le store"                                   |
+| `gate`        | Window Covering (0x0202), Lift + PositionAwareLift, open/closed only                   | "ouvre / ferme le portail"                                 |
 
 Local equipments and Solite equipments alike.
 
@@ -176,15 +176,28 @@ Gate driven by a single impulse (the common case: an impulse moves it, so the br
 
 ## Docs Delta
 
-| Page (EN and FR) | Change |
-| --- | --- |
+| Page (EN and FR)                                 | Change                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/user/voice-assistants.md` + `.fr.md` (new) | What the bridge does; enable; expose an equipment (lights, plugs, shutters, awnings, gate, Solite); pair in the Alexa app (accept the uncertified warning); voice commands; the gate's open/close rule and its risk; renaming in the Alexa app; troubleshooting (not found, unreachable, re-pair after reset or restore). |
-| `docs/user/equipments.md` + `.fr.md` | The "Voice assistants (Matter)" row of the Configuration card. |
-| `docs/user/annexes.md` + `.fr.md` | Solite equipments can be exposed to voice assistants from Sowel. |
-| `docs/technical/deployment.md` + `.fr.md` | Matter networking: host network (extends the spec 230 section), `sowel-matter` volume, port 5540/UDP and 5353/UDP, IPv6 link-local, firewall rules to allow from the LAN only, never from the Internet or a guest network. |
-| `docs/technical/architecture.md` + `.fr.md` | New "Matter bridge (spec 236)" section: flow, value rules, gate rule, loop avoidance, identifiers, storage outside backups. |
-| `docs/technical/api-reference.md` + `.fr.md` | `/api/v1/matter*`, `PUT /api/v1/equipments/:id/matter`, WS `matter.status.changed`. |
-| `docs/technical/data-model.md` + `.fr.md` | Table `matter_exposures`, setting `matter.enabled`. |
-| `mkdocs.yml` | Navigation entry for the new user page. |
+| `docs/user/equipments.md` + `.fr.md`             | The "Voice assistants (Matter)" row of the Configuration card.                                                                                                                                                                                                                                                            |
+| `docs/user/annexes.md` + `.fr.md`                | Solite equipments can be exposed to voice assistants from Sowel.                                                                                                                                                                                                                                                          |
+| `docs/technical/deployment.md` + `.fr.md`        | Matter networking: host network (extends the spec 230 section), `sowel-matter` volume, port 5540/UDP and 5353/UDP, IPv6 link-local, firewall rules to allow from the LAN only, never from the Internet or a guest network.                                                                                                |
+| `docs/technical/architecture.md` + `.fr.md`      | New "Matter bridge (spec 236)" section: flow, value rules, gate rule, loop avoidance, identifiers, storage outside backups.                                                                                                                                                                                               |
+| `docs/technical/api-reference.md` + `.fr.md`     | `/api/v1/matter*`, `PUT /api/v1/equipments/:id/matter`, WS `matter.status.changed`.                                                                                                                                                                                                                                       |
+| `docs/technical/data-model.md` + `.fr.md`        | Table `matter_exposures`, setting `matter.enabled`.                                                                                                                                                                                                                                                                       |
+| `mkdocs.yml`                                     | Navigation entry for the new user page.                                                                                                                                                                                                                                                                                   |
 
 Screenshots to take: the Matter page (unpaired with QR, paired), the equipment Configuration row (light, gate with its warning).
+
+## Implementation notes
+
+Where the build departs from the text above (matter.js 0.18.2 verified against the installed sources):
+
+- **Cover orders leave from the command overrides, not from `handleMovement`.** `WindowCoveringServer` starts `handleMovement` as an un-awaited worker, so an error there cannot become the command's failure status. `sowel-covering-server.ts` overrides `upOrOpen`, `downOrClose`, `stopMotion` and `goToLiftPercentage`, sends the order first, and only then calls the library. `handleMovement` is overridden to settle `operationalStatus` to Stopped and never moves the reported position.
+- **Lock before the library's synchronous write.** After awaiting an order, the command handlers take the endpoint's transaction lock (`transaction.addResources` then `begin`) before calling `super`, because the library's own write can otherwise fail with "Cannot lock ... synchronously" when a state mirror holds the lock.
+- **Pairing codes** are kept in `<storage>/sowel-codes.json` (mode 0600), not in a matter.js storage context: options passed on each start override what the node persisted, and a reset must be able to draw new codes while `erase()` keeps the old ones.
+- **Gate impulse value.** An impulse gate sends `null`, what the dashboard tile sends; the core resolves it to the gate's only enum value. A gate with several values sends the explicit OPEN or CLOSE.
+- **PositionAwareLift** is used when the cover has a position reading or a position order (a superset of "has a position").
+- **`gate_unconfirmed_voice`** is reported only while the gate has no `requireConfirmation`.
+- **Pairing window.** The commissioning window of an unpaired node closes after 48 hours, so a 12-hour refresh re-opens it while the bridge waits for pairing.
+- **Dependencies and loading.** `@matter/nodejs` is an explicit dependency next to `@matter/main` (both pinned to 0.18.2); matter.js is loaded lazily, after `@matter/nodejs/config` has switched off its process-signal, unhandled-error, argv, env and config-file handling, and its log output goes to Sowel's logger.
