@@ -17,6 +17,8 @@ export type MatterJs = typeof import("@matter/main");
 let configured = false;
 let loaded: MatterJs | undefined;
 let loggingInstalled = false;
+/** The logger the matter.js destination writes to: the latest one given to `loadMatterJs`. */
+let currentLog: Logger | undefined;
 
 /** Map matter.js log levels onto pino ones: its INFO is chatty (mDNS, sessions), so it is debug here. */
 const PINO_LEVEL: Record<number, "debug" | "info" | "warn" | "error"> = {
@@ -52,6 +54,7 @@ export async function loadMatterJs(logger: Logger, storageDir: string): Promise<
   // each time the storage opens, so it can follow the manager's configuration.
   matter.Environment.default.vars.set("storage.path", storageDir);
 
+  currentLog = logger.child({ module: "matter" });
   if (!loggingInstalled) {
     const log = logger.child({ module: "matter" });
     const { Logger: MatterLogger, LogDestination, LogLevel } = matter;
@@ -64,10 +67,28 @@ export async function loadMatterJs(logger: Logger, storageDir: string): Promise<
       write(text: string, message: { level: number }) {
         // Drop the "<date> <time> <LEVEL> " prefix: pino stamps and levels it.
         const clean = text.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)? [A-Z]+ /, "");
-        log[PINO_LEVEL[message.level] ?? "debug"](clean);
+        (currentLog ?? log)[PINO_LEVEL[message.level] ?? "debug"](clean);
       },
     });
     loggingInstalled = true;
   }
   return matter;
+}
+
+/**
+ * The root endpoint of the bridge's node: matter.js's own, with a commissioning
+ * behavior that stays silent. By default `initiateCommissioning()` prints the
+ * passcode, discriminator, manual pairing code and an ASCII QR code at NOTICE,
+ * on each start of an unpaired node and on every 12 h pairing-window refresh;
+ * that would copy the pairing secret into Sowel's log files, which are shared
+ * for support. The codes are shown on the Matter page (administrators only).
+ * The method has no other effect: the window itself is opened by the caller.
+ */
+export function quietRootEndpoint(matter: MatterJs): MatterJs["ServerNode"]["RootEndpoint"] {
+  class QuietCommissioningServer extends matter.CommissioningServer {
+    override initiateCommissioning(): void {
+      // Intentionally empty: see above.
+    }
+  }
+  return matter.ServerNode.RootEndpoint.with(QuietCommissioningServer);
 }

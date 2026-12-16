@@ -14,7 +14,7 @@ import type {
 import type { BridgedEndpoint, MirroredState } from "./matter-endpoints.js";
 import type { MatterExposureStore } from "./matter-exposure-store.js";
 import { loadOrCreateCodes, qrSvg, writeNewCodes } from "./matter-codes.js";
-import { loadMatterJs } from "./matter-runtime.js";
+import { loadMatterJs, quietRootEndpoint } from "./matter-runtime.js";
 import { EquipmentOrderGateway } from "./equipment-gateway.js";
 import {
   hasCoverPositionReading,
@@ -227,7 +227,7 @@ export class MatterBridgeManager {
       const codes = loadOrCreateCodes(storageDir);
       const identity = this.deps.instanceId.replace(/-/g, "");
 
-      const node = await matter.ServerNode.create({
+      const node = await matter.ServerNode.create(quietRootEndpoint(matter), {
         id: "sowel",
         network: { port },
         commissioning: { passcode: codes.passcode, discriminator: codes.discriminator },

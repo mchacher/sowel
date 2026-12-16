@@ -1,3 +1,5 @@
+import pino from "pino";
+import { Writable } from "node:stream";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createSocket, type Socket } from "node:dgram";
@@ -22,13 +24,15 @@ let shadow: boolean;
 let managers: MatterBridgeManager[];
 const instanceId = randomUUID();
 
-function newManager(overrides: { port?: number } = {}): MatterBridgeManager {
+function newManager(
+  overrides: { port?: number; logger?: typeof silentLogger } = {},
+): MatterBridgeManager {
   const manager = new MatterBridgeManager({
     eventBus: h.bus,
     settingsManager: h.settings,
     equipmentManager: h.equipments,
     store: h.store,
-    logger: silentLogger,
+    logger: overrides.logger ?? silentLogger,
     instanceId,
     port: overrides.port ?? 0,
     storageDir: dir,
@@ -94,6 +98,43 @@ describe("matter-bridge-manager: lifecycle", () => {
     const off = await manager.setEnabled(false);
     expect(off.state).toBe("disabled");
     expect(h.settings.get(MATTER_ENABLED_SETTING)).toBe("false");
+  });
+
+  it("never writes the pairing codes to the log, at start or on the window refresh", async () => {
+    let output = "";
+    const logger = pino(
+      { level: "debug" },
+      new Writable({
+        write(chunk, _enc, cb) {
+          output += String(chunk);
+          cb();
+        },
+      }),
+    );
+    const manager = newManager({ logger });
+    await manager.init();
+    const status = await manager.setEnabled(true);
+    const node = (
+      manager as unknown as {
+        node: {
+          state: { commissioning: { passcode: number } };
+          act(
+            fn: (agent: { commissioning: { enterCommissionableMode(): unknown } }) => unknown,
+          ): Promise<unknown>;
+        };
+      }
+    ).node;
+    const secrets = [
+      status.pairing?.manualPairingCode,
+      status.pairing?.qrPairingCode,
+      String(node.state.commissioning.passcode),
+    ];
+    expect(secrets.every((v) => typeof v === "string" && v.length > 5)).toBe(true);
+    // The refresh that runs every 12 hours while nobody has paired.
+    await node.act((agent) => agent.commissioning.enterCommissionableMode());
+    expect(output).toContain("Matter bridge started");
+    for (const secret of secrets) expect(output).not.toContain(secret);
+    expect(output).not.toMatch(/uncommissioned|manual pairing code|QR code/i);
   });
 
   it("shadow mode never creates a node, whatever the setting", async () => {
