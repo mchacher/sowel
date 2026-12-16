@@ -157,6 +157,9 @@ export const BACKUP_TABLES = [
   "shared_access_phones",
   "shared_access_journal",
   "shared_access_tombstones",
+  // Spec 236 — after `equipments` (cascade). The pairing identity of the Matter
+  // bridge is deliberately NOT in a backup: it lives in its own directory.
+  "matter_exposures",
   // Spec 200 — the arbiter gain cannot be recomputed (the journal is purged
   // after 7 days). No foreign key, so its place in the order does not matter.
   "arbiter_daily_gain",

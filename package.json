@@ -32,6 +32,8 @@
     "@fastify/swagger": "^9.9.5",
     "@fastify/websocket": "^11.3.8",
     "@influxdata/influxdb-client": "^1.35.0",
+    "@matter/main": "0.18.2",
+    "@matter/nodejs": "0.18.2",
     "@types/archiver": "^8.0.0",
     "adm-zip": "^0.6.1",
     "archiver": "^8.0.0",

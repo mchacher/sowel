@@ -154,5 +154,9 @@ export function loadConfig(): AppConfig {
     shadowMode: envBool("SOWEL_SHADOW_MODE"),
     dataDir,
     takeoverConfirmed: envBool("SOWEL_TAKEOVER"),
+    matter: {
+      port: envInt("SOWEL_MATTER_PORT", 5540),
+      storageDir: resolve(env("SOWEL_MATTER_STORAGE", "./matter")),
+    },
   };
 }
