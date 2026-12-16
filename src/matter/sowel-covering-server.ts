@@ -78,6 +78,19 @@ async function execute(
 const STOPPED = WindowCovering.MovementStatus.Stopped;
 
 /**
+ * After awaiting an order, the library's own state writes are synchronous and
+ * fail if Sowel's mirror (`endpoint.set`, fed by the report the order provoked,
+ * or the gate going "unknown") holds the lock at that instant: take the lock
+ * first, waiting for the writer instead.
+ */
+async function lockForWrite(behavior: {
+  context: { transaction: { addResources(r: never): Promise<void>; begin(): Promise<void> } };
+}): Promise<void> {
+  await behavior.context.transaction.addResources(behavior as never);
+  await behavior.context.transaction.begin();
+}
+
+/**
  * The Window Covering behaviors of one equipment. Two variants because the
  * feature set differs: a cover that knows its position (or can be sent one)
  * is PositionAwareLift, one that only opens and closes is Lift only.
@@ -96,17 +109,29 @@ export function createSowelCoveringServer(
       "PositionAwareLift",
     ) {
       override async upOrOpen() {
-        if ((await run({ kind: "open" })) === "proceed") await super.upOrOpen();
+        if ((await run({ kind: "open" })) === "proceed") {
+          await lockForWrite(this);
+          await super.upOrOpen();
+        }
       }
       override async downOrClose() {
-        if ((await run({ kind: "close" })) === "proceed") await super.downOrClose();
+        if ((await run({ kind: "close" })) === "proceed") {
+          await lockForWrite(this);
+          await super.downOrClose();
+        }
       }
       override async stopMotion() {
-        if ((await run({ kind: "stop" })) === "proceed") await super.stopMotion();
+        if ((await run({ kind: "stop" })) === "proceed") {
+          await lockForWrite(this);
+          await super.stopMotion();
+        }
       }
       override async goToLiftPercentage(request: WindowCovering.GoToLiftPercentageRequest) {
         const decided = await run({ kind: "goto", percent100ths: request.liftPercent100thsValue });
-        if (decided === "proceed") await super.goToLiftPercentage(request);
+        if (decided === "proceed") {
+          await lockForWrite(this);
+          await super.goToLiftPercentage(request);
+        }
       }
       /** Never `super`: the default would set the current position to the target. */
       override handleMovement(
@@ -122,13 +147,22 @@ export function createSowelCoveringServer(
 
   return class SowelLiftOnlyCoveringServer extends WindowCoveringServer.with("Lift") {
     override async upOrOpen() {
-      if ((await run({ kind: "open" })) === "proceed") await super.upOrOpen();
+      if ((await run({ kind: "open" })) === "proceed") {
+        await lockForWrite(this);
+        await super.upOrOpen();
+      }
     }
     override async downOrClose() {
-      if ((await run({ kind: "close" })) === "proceed") await super.downOrClose();
+      if ((await run({ kind: "close" })) === "proceed") {
+        await lockForWrite(this);
+        await super.downOrClose();
+      }
     }
     override async stopMotion() {
-      if ((await run({ kind: "stop" })) === "proceed") await super.stopMotion();
+      if ((await run({ kind: "stop" })) === "proceed") {
+        await lockForWrite(this);
+        await super.stopMotion();
+      }
     }
     override handleMovement(
       _type: MovementType,

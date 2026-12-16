@@ -1,4 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Endpoint, ServerNode } from "@matter/main";
+import { loadMatterJs } from "../matter/matter-runtime.js";
+import type { BridgedEndpoint, BridgedEndpointSpec } from "../matter/matter-endpoints.js";
+import { EquipmentOrderGateway } from "../matter/equipment-gateway.js";
 import type Database from "better-sqlite3";
 import { createLogger } from "../core/logger.js";
 import { EventBus } from "../core/event-bus.js";
@@ -204,6 +211,7 @@ export function createMatterHarness(): MatterHarness {
       const eq = equipments.create({ name, type: opts.type ?? "light_onoff", zoneId: zone.id });
       equipments.addDataBinding(eq.id, dataIds[0]!, "state");
       equipments.addOrderBinding(eq.id, orderIds[0]!, "state");
+      tracker.recompute(); // first observation: seeds the status cache, so a later change is an event
       return { equipmentId: eq.id, deviceName: name };
     },
 
@@ -234,6 +242,7 @@ export function createMatterHarness(): MatterHarness {
       if (hasReading) equipments.addDataBinding(eq.id, dataIds[0]!, "position");
       equipments.addOrderBinding(eq.id, orderIds[0]!, "state");
       if (opts.positionOrder) equipments.addOrderBinding(eq.id, orderIds[1]!, "position");
+      tracker.recompute();
       return { equipmentId: eq.id, deviceName: name };
     },
 
@@ -263,6 +272,7 @@ export function createMatterHarness(): MatterHarness {
       const eq = equipments.create({ name, type: "gate", zoneId: zone.id });
       if (withSensor) equipments.addDataBinding(eq.id, dataIds[0]!, "contact");
       equipments.addOrderBinding(eq.id, orderIds[0]!, "command");
+      tracker.recompute();
       return { equipmentId: eq.id, deviceName: name };
     },
 
@@ -302,3 +312,81 @@ export async function waitFor(check: () => boolean, ms = 4000): Promise<void> {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+
+// ------------------------------------------------------------
+// A real matter.js node, for the tests of the behaviors (no controller needed:
+// a command is invoked through `endpoint.act(...)`).
+// ------------------------------------------------------------
+
+export interface TestNode {
+  node: ServerNode;
+  aggregator: Endpoint;
+  dir: string;
+  /** Add a bridged endpoint wired to Sowel through the real gateway. */
+  addEndpoint(
+    h: MatterHarness,
+    spec: Omit<BridgedEndpointSpec, "onOff" | "covering" | "reachable"> & { reachable?: boolean },
+  ): Promise<BridgedEndpoint>;
+  close(): Promise<void>;
+}
+
+export async function startTestNode(): Promise<TestNode> {
+  const dir = mkdtempSync(join(tmpdir(), "sowel-matter-test-"));
+  const matter = await loadMatterJs(silentLogger, dir);
+  const { AggregatorEndpoint } = await import("@matter/main/endpoints/aggregator");
+  // Loaded only now: matter.js fixes its Node.js settings the first time it is imported.
+  const { createBridgedEndpoint } = await import("../matter/matter-endpoints.js");
+  const node = await matter.ServerNode.create({
+    id: "sowel",
+    network: { port: 0 },
+    commissioning: { passcode: 34970112, discriminator: 1234 },
+    productDescription: { name: "Test bridge", deviceType: AggregatorEndpoint.deviceType },
+    basicInformation: {
+      vendorName: "Sowel",
+      vendorId: matter.VendorId(0xfff1),
+      nodeLabel: "Test bridge",
+      productName: "Test bridge",
+      productId: 0x8000,
+      serialNumber: "test",
+      uniqueId: "test-bridge",
+    },
+  });
+  const aggregator = new matter.Endpoint(AggregatorEndpoint, { id: "aggregator" });
+  await node.add(aggregator);
+  return {
+    node,
+    aggregator,
+    dir,
+    async addEndpoint(h, spec) {
+      const gateway = new EquipmentOrderGateway(h.equipments, silentLogger);
+      const bridged = createBridgedEndpoint({
+        reachable: true,
+        ...spec,
+        onOff: gateway,
+        covering: gateway,
+      });
+      await aggregator.add(bridged.endpoint);
+      return bridged;
+    },
+    async close() {
+      await node.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/**
+ * An endpoint seen without its device type: one test helper serves five kinds
+ * of device, so the typed `agent.onOff` / `agent.windowCovering` are not known.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export interface LooseEndpoint {
+  act<T>(fn: (agent: any) => T): Promise<Awaited<T>>;
+  readonly state: any;
+  readonly number: number;
+}
+
+export function loose(endpoint: unknown): LooseEndpoint {
+  return endpoint as LooseEndpoint;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */

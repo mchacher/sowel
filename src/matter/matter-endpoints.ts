@@ -76,6 +76,7 @@ export function createBridgedEndpoint(spec: BridgedEndpointSpec): BridgedEndpoin
   let endpoint: Endpoint;
   let last: MirroredState = spec.state;
   let currentLabel = spec.label;
+  let currentReachable = spec.reachable;
 
   if (type === "light_onoff" || type === "switch") {
     const server = createSowelOnOffServer(equipmentId, spec.onOff);
@@ -130,6 +131,8 @@ export function createBridgedEndpoint(spec: BridgedEndpointSpec): BridgedEndpoin
       await endpoint.set({ bridgedDeviceBasicInformation: { nodeLabel: label } } as never);
     },
     async setReachable(reachable) {
+      if (currentReachable === reachable) return;
+      currentReachable = reachable;
       await endpoint.set({ bridgedDeviceBasicInformation: { reachable } } as never);
     },
     async mirror(state) {

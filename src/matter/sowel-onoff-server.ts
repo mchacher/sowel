@@ -37,13 +37,26 @@ export function createSowelOnOffServer(equipmentId: string, gateway: OnOffGatewa
   }
 
   return class SowelOnOffServer extends OnOffServer {
+    /**
+     * After awaiting the order, the library's own state write is synchronous
+     * and fails if Sowel's mirror (`endpoint.set`, fed by the very report the
+     * order provoked) holds the lock at that instant: take the lock first,
+     * waiting for the writer instead.
+     */
+    async #lockForWrite() {
+      await this.context.transaction.addResources(this);
+      await this.context.transaction.begin();
+    }
+
     override async on() {
       await sendOrder(true);
+      await this.#lockForWrite();
       await super.on();
     }
 
     override async off() {
       await sendOrder(false);
+      await this.#lockForWrite();
       await super.off();
     }
 
@@ -51,6 +64,7 @@ export function createSowelOnOffServer(equipmentId: string, gateway: OnOffGatewa
     override async toggle() {
       const target = !(gateway.readOnOff(equipmentId) ?? false);
       await sendOrder(target);
+      await this.#lockForWrite();
       if (target) await super.on();
       else await super.off();
     }

@@ -183,6 +183,16 @@ export class MatterBridgeManager {
     };
   }
 
+  /** Resolves once everything queued so far (events included) has been applied. */
+  whenIdle(): Promise<void> {
+    return this.queue.then(() => undefined);
+  }
+
+  /** The matter.js endpoint of an exposed equipment (diagnostics and tests). */
+  getEndpoint(equipmentId: string): Endpoint | undefined {
+    return this.entries.get(equipmentId)?.bridged.endpoint;
+  }
+
   /** The endpoint number matter.js gave an exposed equipment (stable across restarts). */
   endpointNumber(equipmentId: string): number | undefined {
     const entry = this.entries.get(equipmentId);
