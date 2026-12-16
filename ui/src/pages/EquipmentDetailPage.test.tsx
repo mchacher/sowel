@@ -5,10 +5,11 @@ import { EquipmentDetailPage } from "./EquipmentDetailPage";
 import { useEquipments } from "../store/useEquipments";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
+import { useMatter } from "../store/useMatter";
 import { equipmentLinkState } from "../lib/equipment-origin";
 import * as api from "../api";
 import { ApiError } from "../api/client";
-import type { EquipmentWithDetails, ZoneWithChildren } from "../types";
+import type { EquipmentWithDetails, MatterExposureView, ZoneWithChildren } from "../types";
 
 // Spec 196, slice 2b. The page used to re-fetch GET /equipments/:id on every reading
 // the equipment pushed, and to replace a loaded page with « Équipement introuvable »
@@ -247,5 +248,59 @@ describe("EquipmentDetailPage navigation and order", () => {
     expect(
       configuration.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+// Spec 236 FR11 — the voice-assistant row is offered only when the bridge can drive the equipment.
+
+function exposureView(over: Partial<MatterExposureView>): MatterExposureView {
+  return {
+    equipmentId: "eq-s",
+    equipmentName: "Volet salon",
+    zoneName: "Salon",
+    type: "shutter",
+    exposed: false,
+    voiceName: null,
+    effectiveName: "Volet salon",
+    truncated: false,
+    eligible: true,
+    reachable: true,
+    ...over,
+  };
+}
+
+describe("EquipmentDetailPage voice-assistant row", () => {
+  beforeEach(() => {
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue(shutter);
+    useEquipments.setState({ equipments: [sensor, shutter] });
+    useZones.setState({ tree: [], fetchZones: async () => {} });
+    useAuth.setState({ user: { id: "u", username: "admin", role: "admin" } as never });
+    useMatter.getState().reset();
+  });
+
+  it("shows the row when the exposure list has an eligible view for the equipment", async () => {
+    useMatter.setState({ loaded: true, exposures: [exposureView({})] });
+    renderAt({ pathname: "/equipments/eq-s" });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("button", { name: /Voice assistants \(Matter\)/ })).toBeTruthy();
+  });
+
+  it("hides the row for an equipment the bridge cannot drive", async () => {
+    useMatter.setState({
+      loaded: true,
+      exposures: [exposureView({ eligible: false, exposed: true })],
+    });
+    renderAt({ pathname: "/equipments/eq-s" });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("heading", { name: "Configuration" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Voice assistants/ })).toBeNull();
+  });
+
+  it("hides the row when the exposure list has no view for it", async () => {
+    useMatter.setState({ loaded: true, exposures: [] });
+    renderAt({ pathname: "/equipments/eq-s" });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: /Voice assistants/ })).toBeNull();
   });
 });

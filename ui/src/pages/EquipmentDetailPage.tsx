@@ -54,6 +54,7 @@ import { OrderOutcomePanel } from "../components/equipments/OrderOutcomePanel";
 import { ORDER_OUTCOME_TYPES } from "../../../src/shared/order-outcome-tracking";
 import { MatterExposurePanel } from "../components/equipments/MatterExposurePanel";
 import { isMatterExposable } from "../lib/matter";
+import { useMatter } from "../store/useMatter";
 import { SharedAccessPanel } from "../components/equipments/SharedAccessPanel";
 import { TimedCommandPanel } from "../components/equipments/TimedCommandPanel";
 import { TimedCommandControl } from "../components/equipments/TimedCommandControl";
@@ -207,6 +208,18 @@ export function EquipmentDetailPage() {
     status: "online",
   };
   const equipmentState = useEquipmentState(equipment ?? EMPTY);
+
+  // Spec 236 FR11 — the voice-assistant row is offered only to an equipment the
+  // bridge can drive: the exposure list says which (an ineligible one has none).
+  const matterLoaded = useMatter((s) => s.loaded);
+  const refreshMatter = useMatter((s) => s.refresh);
+  const matterEligible = useMatter((s) =>
+    s.exposures.some((v) => v.equipmentId === equipment?.id && v.eligible),
+  );
+  const matterCandidate = isAdmin && !!equipment && isMatterExposable(equipment.type);
+  useEffect(() => {
+    if (matterCandidate && !matterLoaded) void refreshMatter();
+  }, [matterCandidate, matterLoaded, refreshMatter]);
 
   // Eagerly load history bindings so HistoryPanel can render immediately
   const loadHistoryBindings = useCallback(async () => {
@@ -600,7 +613,7 @@ export function EquipmentDetailPage() {
           collapsed row here with a one-line summary, below what the page is used
           for; nothing configures above the chart any more. Spec 230: none for an
           annex's equipment, whose settings are the box's. */}
-      {isAdmin && !!equipment.annexId && isMatterExposable(equipment.type) && (
+      {isAdmin && !!equipment.annexId && isMatterExposable(equipment.type) && matterEligible && (
         // Spec 236 — the one setting an annex's equipment keeps: exposing it to
         // voice assistants belongs to this Sowel, not to the box.
         <div className="card mb-6 divide-y divide-border-light">
@@ -632,7 +645,9 @@ export function EquipmentDetailPage() {
           {isGate && <SharedAccessPanel equipmentId={equipment.id} />}
 
           {/* Voice assistants — expose to Alexa and co. through Matter (spec 236) */}
-          {isMatterExposable(equipment.type) && <MatterExposurePanel equipment={equipment} />}
+          {isMatterExposable(equipment.type) && matterEligible && (
+            <MatterExposurePanel equipment={equipment} />
+          )}
 
           {/* Timed command — act now, revert after N (spec 174 phase 2). Offered
             only where a hand-revert could end the window early: the equipment

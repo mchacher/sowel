@@ -101,7 +101,9 @@ describe("MatterExposurePanel", () => {
   it("shows the refusal of a name another equipment already answers to", async () => {
     seed(view({ exposed: true }));
     vi.mocked(api.setEquipmentMatter).mockRejectedValue(
-      new api.ApiError(409, 'The name "Salon" is already used by "Lampes du salon"'),
+      new api.ApiError(409, "message that is not parsed", {
+        body: { conflictEquipmentId: "e2", conflictName: "Lampes du salon" },
+      }),
     );
     renderPanel();
     await userEvent.type(screen.getByLabelText(/voice name/i), "Salon");
@@ -109,6 +111,27 @@ describe("MatterExposurePanel", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "“Lampes du salon” is already used by another exposed equipment.",
     );
+  });
+
+  it("shows a name collision inline before saving, and does not send the request", async () => {
+    vi.mocked(api.getMatterStatus).mockResolvedValue(status);
+    const other = view({
+      equipmentId: "e2",
+      equipmentName: "Lampes du salon",
+      exposed: true,
+      effectiveName: "Salon",
+    });
+    vi.mocked(api.getMatterExposures).mockResolvedValue([view({ exposed: true }), other]);
+    useMatter.setState({ status, exposures: [view({ exposed: true }), other], loaded: true });
+    renderPanel();
+    await userEvent.type(screen.getByLabelText(/voice name/i), "salon");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "“Lampes du salon” is already used by another exposed equipment.",
+    );
+    expect((screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(api.setEquipmentMatter).not.toHaveBeenCalled();
   });
 
   it("keeps the row with a link to the Matter page while the bridge is off", () => {

@@ -6,17 +6,11 @@ import { ApiError, setEquipmentMatter } from "../../api";
 import type { TFunction } from "i18next";
 import type { EquipmentWithDetails } from "../../types";
 import { useMatter } from "../../store/useMatter";
+import { MAX_VOICE_NAME_BYTES, utf8Length, voiceNameTakenBy } from "../../lib/matter";
 import { ConfigRow } from "./ConfigRow";
 import { InfoTooltip } from "../InfoTooltip";
 import { Switch } from "../ui/Switch";
 import { Refusal, btnPrimary, inputBadCls, inputCls, labelCls } from "../shared-access/ui";
-
-/** The Matter limit for a node label, in UTF-8 bytes. */
-const MAX_VOICE_NAME_BYTES = 32;
-
-function byteLength(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
 
 /**
  * Spec 236 — « Voice assistants (Matter) » row of the Configuration card: expose
@@ -53,8 +47,18 @@ export function MatterExposurePanel({
   const stored = { exposed: view?.exposed ?? false, name: view?.voiceName ?? "" };
   const current = draft ?? stored;
   const trimmed = current.name.trim();
-  const tooLong = byteLength(trimmed) > MAX_VOICE_NAME_BYTES;
-  const shownRefusal = tooLong ? t("matter.exposure.tooLong") : refusal;
+  const tooLong = utf8Length(trimmed) > MAX_VOICE_NAME_BYTES;
+  // Before any request: another exposed equipment already answers to this name.
+  const takenBy =
+    current.exposed && !tooLong
+      ? voiceNameTakenBy(exposures, equipment.id, equipment.name, current.name)
+      : undefined;
+  const blocked = tooLong || takenBy !== undefined;
+  const shownRefusal = tooLong
+    ? t("matter.exposure.tooLong")
+    : takenBy
+      ? t("matter.exposure.taken", { name: takenBy.equipmentName })
+      : refusal;
   const fallbackName = view?.effectiveName ?? equipment.name;
 
   const edit = (patch: Partial<{ exposed: boolean; name: string }>) => {
@@ -64,7 +68,7 @@ export function MatterExposurePanel({
   };
 
   const save = async () => {
-    if (tooLong) return;
+    if (blocked) return;
     setSaving(true);
     setRefusal(null);
     try {
@@ -111,12 +115,12 @@ export function MatterExposurePanel({
           </label>
           <input
             id={`matter-name-${equipment.id}`}
-            className={tooLong ? inputBadCls : inputCls}
+            className={blocked ? inputBadCls : inputCls}
             value={current.name}
             placeholder={equipment.name}
             autoComplete="off"
             disabled={saving}
-            aria-invalid={tooLong}
+            aria-invalid={blocked}
             onChange={(e) => edit({ name: e.target.value })}
           />
           <p className="text-caption text-text-tertiary">
@@ -154,7 +158,7 @@ export function MatterExposurePanel({
         <button
           type="button"
           className={btnPrimary}
-          disabled={saving || draft === null || tooLong}
+          disabled={saving || draft === null || blocked}
           onClick={() => void save()}
         >
           {t("matter.exposure.save")}
@@ -175,8 +179,8 @@ function refusalText(err: unknown, t: TFunction) {
   if (err instanceof ApiError) {
     if (err.status === 400) return t("matter.exposure.tooLong");
     if (err.status === 409) {
-      const other = /already used by "(.*)"$/.exec(err.message)?.[1];
-      return other
+      const other = err.body?.conflictName;
+      return typeof other === "string"
         ? t("matter.exposure.taken", { name: other })
         : t("matter.exposure.takenUnknown");
     }
