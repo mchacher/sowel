@@ -2,7 +2,7 @@
 # ============================================================
 # Sowel container entrypoint
 # ============================================================
-# - If running as root: idempotently chown data/plugins directories
+# - If running as root: idempotently chown data/plugins/matter directories
 #   so the non-root sowel user can write, then drop privileges via gosu.
 # - If running as a non-root user (custom `user:` in compose): exec
 #   the command directly; volume ownership is the operator's job.
@@ -14,7 +14,7 @@ set -e
 
 if [ "$(id -u)" = "0" ]; then
   # Idempotent — instant no-op if the volume is already sowel-owned.
-  chown -R sowel:sowel /app/data /app/plugins 2>/dev/null || true
+  chown -R sowel:sowel /app/data /app/plugins /app/matter 2>/dev/null || true
 
   # If /var/run/docker.sock is bind-mounted (opt-in self-update via
   # docker-compose.override.yml), align the sowel user with the socket's
