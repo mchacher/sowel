@@ -30,10 +30,11 @@ allumée.
 ## Installer
 
 Le pont s'annonce par DNS multicast, qui ne traverse pas le réseau Docker par défaut. Sous Linux,
-lancez Sowel sur le **réseau de l'hôte** et gardez son état Matter sur un volume :
+lancez Sowel sur le **réseau de l'hôte** :
 
-1. Dans votre `docker-compose.yml`, montez le volume `sowel-matter` sur `/app/matter` et activez
-   `network_mode: host` (le fichier fourni contient les deux, le second en commentaire). Avec le
+1. Dans votre `docker-compose.yml`, activez `network_mode: host` (le fichier fourni le contient,
+   en commentaire). L'état d'appairage n'a pas besoin de volume à lui : il est dans le volume
+   `data`. Avec le
    réseau de l'hôte, `ports:` ne s'applique plus et les autres conteneurs s'atteignent sur
    `localhost` ; les commentaires du fichier disent quoi changer pour InfluxDB.
 2. Sur le pare-feu de l'hôte, autorisez **UDP 5540** (Matter) et **UDP 5353** (mDNS) depuis le
@@ -43,7 +44,7 @@ lancez Sowel sur le **réseau de l'hôte** et gardez son état Matter sur un vol
 4. L'assistant vocal doit être sur le même réseau que Sowel.
 
 Le port est `5540`, sauf si la variable d'environnement `SOWEL_MATTER_PORT` en dit autrement, et
-l'état est dans `/app/matter`, sauf si `SOWEL_MATTER_STORAGE` en dit autrement.
+l'état est dans un dossier `matter` du dossier de données de Sowel (`/app/data/matter` sous Docker), sauf si `SOWEL_MATTER_STORAGE` en dit autrement.
 
 ## Mettre en place
 

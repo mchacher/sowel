@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { config as dotenvConfig } from "dotenv";
 import type { AppConfig } from "./shared/types.js";
 
@@ -156,7 +156,7 @@ export function loadConfig(): AppConfig {
     takeoverConfirmed: envBool("SOWEL_TAKEOVER"),
     matter: {
       port: envInt("SOWEL_MATTER_PORT", 5540),
-      storageDir: resolve(env("SOWEL_MATTER_STORAGE", "./matter")),
+      storageDir: resolve(env("SOWEL_MATTER_STORAGE", join(dataDir, "matter"))),
     },
   };
 }

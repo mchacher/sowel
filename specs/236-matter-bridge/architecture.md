@@ -73,13 +73,13 @@ Passcode and discriminator generation (excluding the invalid passcodes listed in
 
 ### New: `src/api/routes/matter.ts`
 
-| Method | Path | Role | Body / response |
-| --- | --- | --- | --- |
-| GET | `/api/v1/matter` | admin | `MatterStatus` (below) |
-| PUT | `/api/v1/matter` | admin | `{ enabled: boolean }` → `MatterStatus` |
-| POST | `/api/v1/matter/reset` | admin | → `MatterStatus` (after erase and restart) |
-| GET | `/api/v1/matter/exposures` | admin | `MatterExposureView[]` (every eligible equipment, exposed or not) |
-| PUT | `/api/v1/equipments/:id/matter` | admin | `{ exposed: boolean, voiceName: string \| null }` → `MatterExposureView`; 400 too long, 409 name collision (`{ conflictEquipmentId, conflictName }`), 422 not eligible, 404 unknown |
+| Method | Path                            | Role  | Body / response                                                                                                                                                                     |
+| ------ | ------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/matter`                | admin | `MatterStatus` (below)                                                                                                                                                              |
+| PUT    | `/api/v1/matter`                | admin | `{ enabled: boolean }` → `MatterStatus`                                                                                                                                             |
+| POST   | `/api/v1/matter/reset`          | admin | → `MatterStatus` (after erase and restart)                                                                                                                                          |
+| GET    | `/api/v1/matter/exposures`      | admin | `MatterExposureView[]` (every eligible equipment, exposed or not)                                                                                                                   |
+| PUT    | `/api/v1/equipments/:id/matter` | admin | `{ exposed: boolean, voiceName: string \| null }` → `MatterExposureView`; 400 too long, 409 name collision (`{ conflictEquipmentId, conflictName }`), 422 not eligible, 404 unknown |
 
 ```ts
 interface MatterStatus {
@@ -94,12 +94,19 @@ interface MatterStatus {
 }
 
 interface MatterExposureView {
-  equipmentId: string; equipmentName: string; zoneName: string;
+  equipmentId: string;
+  equipmentName: string;
+  zoneName: string;
   type: "light_onoff" | "switch" | "shutter" | "awning" | "gate";
-  annexName?: string;        // Solite box the equipment comes from
+  annexName?: string; // Solite box the equipment comes from
   warning?: "gate_unconfirmed_voice";
-  exposed: boolean; voiceName: string | null; effectiveName: string; truncated: boolean;
-  eligible: boolean; reachable: boolean; collisionWith?: string;
+  exposed: boolean;
+  voiceName: string | null;
+  effectiveName: string;
+  truncated: boolean;
+  eligible: boolean;
+  reachable: boolean;
+  collisionWith?: string;
 }
 ```
 
@@ -130,34 +137,34 @@ Broadcast to admin WebSocket clients (`matter.status.changed`), so the page move
 
 ### Deployment
 
-- `Dockerfile`: `RUN mkdir -p data plugins matter`; `docker-entrypoint.sh` chowns `/app/matter` like `data` and `plugins`.
-- `docker-compose.yml`: a `sowel-matter:/app/matter` volume, and a commented host-network block pointing to the deployment doc (the shipped default stays on the bridge network; the bridge is off by default).
+- `Dockerfile` / `docker-entrypoint.sh`: nothing Matter-specific; the storage defaults to `<data dir>/matter`, already created and chowned with `data`.
+- `docker-compose.yml`: no Matter volume (the state sits under the data volume), and a commented host-network block pointing to the deployment doc (the shipped default stays on the bridge network; the bridge is off by default).
 - `.gitignore` and `.dockerignore`: `matter/`.
 - Self-update (spec 060) recreates the container through `docker compose up`, so `network_mode: host` and the volume carry over.
 
 ## Files changed
 
-| Domain | File | Change |
-| --- | --- | --- |
-| Deps | `package.json`, `package-lock.json` | `@matter/main` 0.18.2 (exact pin) |
-| Types | `src/shared/types.ts` | `MatterStatus`, `MatterExposureView`, two `EngineEvent` members |
-| DB | `migrations/050_matter_exposures.sql` | New table |
-| Core | `src/config.ts` | `matter.port`, `matter.storageDir` from env |
-| Matter | `src/matter/matter-bridge-manager.ts` (+ test) | New |
-| Matter | `src/matter/sowel-onoff-server.ts` (+ test) | New |
-| Matter | `src/matter/sowel-covering-server.ts` (+ test) | New: shutters, awnings, gate |
-| Matter | `src/matter/order-values.ts` (+ test) | New: UI value rules server-side |
-| Matter | `src/matter/matter-exposure-store.ts` (+ test) | New |
-| Matter | `src/matter/matter-codes.ts` (+ test) | New |
-| Boot | `src/index.ts` | Wire the manager after EquipmentManager, `runUnlessShadow`, stop at shutdown |
-| Backup | `src/backup/backup-manager.ts` | `matter_exposures` in the exported tables |
-| API | `src/api/routes/matter.ts` (+ test), `src/api/server.ts` | Routes, registration |
-| WS | `src/api/websocket.ts` | Broadcast `matter.status.changed` to admins |
-| UI | `ui/src/pages/MatterPage.tsx` | New page |
-| UI | `ui/src/components/equipments/MatterExposurePanel.tsx` | Row in the Configuration card |
-| UI | `ui/src/pages/EquipmentDetailPage.tsx` | Mount the panel for eligible types |
-| UI | `ui/src/App.tsx`, `ui/src/components/layout/admin-nav-items.ts` | Route `/matter`, Connections entry |
-| UI | `ui/src/api.ts`, `ui/src/types.ts`, `ui/src/store/` | Client, types, status store fed by WS |
-| UI | `ui/src/i18n/locales/{en,fr}.json` | Labels, "Matter" order source |
-| Deploy | `Dockerfile`, `docker-entrypoint.sh`, `docker-compose.yml`, `.gitignore`, `.dockerignore` | Storage directory and volume |
-| Docs | see spec Docs Delta | EN + FR |
+| Domain | File                                                                                      | Change                                                                       |
+| ------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Deps   | `package.json`, `package-lock.json`                                                       | `@matter/main` 0.18.2 (exact pin)                                            |
+| Types  | `src/shared/types.ts`                                                                     | `MatterStatus`, `MatterExposureView`, two `EngineEvent` members              |
+| DB     | `migrations/050_matter_exposures.sql`                                                     | New table                                                                    |
+| Core   | `src/config.ts`                                                                           | `matter.port`, `matter.storageDir` from env                                  |
+| Matter | `src/matter/matter-bridge-manager.ts` (+ test)                                            | New                                                                          |
+| Matter | `src/matter/sowel-onoff-server.ts` (+ test)                                               | New                                                                          |
+| Matter | `src/matter/sowel-covering-server.ts` (+ test)                                            | New: shutters, awnings, gate                                                 |
+| Matter | `src/matter/order-values.ts` (+ test)                                                     | New: UI value rules server-side                                              |
+| Matter | `src/matter/matter-exposure-store.ts` (+ test)                                            | New                                                                          |
+| Matter | `src/matter/matter-codes.ts` (+ test)                                                     | New                                                                          |
+| Boot   | `src/index.ts`                                                                            | Wire the manager after EquipmentManager, `runUnlessShadow`, stop at shutdown |
+| Backup | `src/backup/backup-manager.ts`                                                            | `matter_exposures` in the exported tables                                    |
+| API    | `src/api/routes/matter.ts` (+ test), `src/api/server.ts`                                  | Routes, registration                                                         |
+| WS     | `src/api/websocket.ts`                                                                    | Broadcast `matter.status.changed` to admins                                  |
+| UI     | `ui/src/pages/MatterPage.tsx`                                                             | New page                                                                     |
+| UI     | `ui/src/components/equipments/MatterExposurePanel.tsx`                                    | Row in the Configuration card                                                |
+| UI     | `ui/src/pages/EquipmentDetailPage.tsx`                                                    | Mount the panel for eligible types                                           |
+| UI     | `ui/src/App.tsx`, `ui/src/components/layout/admin-nav-items.ts`                           | Route `/matter`, Connections entry                                           |
+| UI     | `ui/src/api.ts`, `ui/src/types.ts`, `ui/src/store/`                                       | Client, types, status store fed by WS                                        |
+| UI     | `ui/src/i18n/locales/{en,fr}.json`                                                        | Labels, "Matter" order source                                                |
+| Deploy | `Dockerfile`, `docker-entrypoint.sh`, `docker-compose.yml`, `.gitignore`, `.dockerignore` | Storage directory and volume                                                 |
+| Docs   | see spec Docs Delta                                                                       | EN + FR                                                                      |

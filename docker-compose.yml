@@ -22,10 +22,6 @@ services:
     volumes:
       - sowel-data:/app/data
       - sowel-plugins:/app/plugins
-      # Matter bridge state (spec 236): pairing keys and fabrics. Only used when
-      # the bridge is turned on in Administration > Matter. Not part of backups:
-      # after a restore, pair again.
-      - sowel-matter:/app/matter
       # Enables in-app self-update from the Admin UI. The container gets
       # effective control over the host Docker daemon, so a successful
       # RCE against Sowel escalates to root on the host. Remove this
@@ -89,5 +85,4 @@ services:
 volumes:
   sowel-data:
   sowel-plugins:
-  sowel-matter:
   influxdb-data:

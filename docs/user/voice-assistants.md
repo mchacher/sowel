@@ -28,10 +28,10 @@ a toggle on behalf of an assistant, so « turn on » said twice leaves the light
 ## Installing
 
 The bridge announces itself with multicast DNS, which does not cross the default Docker network. On
-Linux, run Sowel on the **host network** and keep its Matter state on a volume:
+Linux, run Sowel on the **host network**:
 
-1. In your `docker-compose.yml`, mount the `sowel-matter` volume on `/app/matter` and enable
-   `network_mode: host` (the file ships with both, the second one commented out). With the host
+1. In your `docker-compose.yml`, enable `network_mode: host` (the file ships with it commented
+   out). The pairing state needs no volume of its own: it sits in the `data` volume. With the host
    network, `ports:` no longer applies and the other containers are reached on `localhost`; the
    comments in the file say what to change for InfluxDB.
 2. On the host's firewall, allow **UDP 5540** (Matter) and **UDP 5353** (mDNS) from your **local
@@ -40,7 +40,7 @@ Linux, run Sowel on the **host network** and keep its Matter state on a volume:
 4. The voice assistant must be on the same network as Sowel.
 
 The port is `5540` unless the `SOWEL_MATTER_PORT` environment variable says otherwise, and the
-state lives in `/app/matter` unless `SOWEL_MATTER_STORAGE` says otherwise.
+state lives in a `matter` folder inside Sowel's data directory (`/app/data/matter` in Docker) unless `SOWEL_MATTER_STORAGE` says otherwise.
 
 ## Setting up
 

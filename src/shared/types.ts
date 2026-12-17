@@ -2804,7 +2804,7 @@ export interface AppConfig {
   /**
    * Spec 236 — the Matter bridge. `port` is 5540 (the only port Alexa discovers;
    * `SOWEL_MATTER_PORT` is for tests and development), `storageDir` holds the
-   * bridge's pairing identity (`SOWEL_MATTER_STORAGE`), outside Sowel backups.
+   * bridge's pairing identity (`SOWEL_MATTER_STORAGE`, default `<data dir>/matter`), outside Sowel backups.
    */
   matter: {
     port: number;

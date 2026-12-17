@@ -922,6 +922,19 @@ describe("BackupManager", () => {
       expect(names).not.toContain("data/sowel.db.bak.1777715864");
     });
 
+    it("never archives the Matter pairing state kept under data/matter", async () => {
+      mkdirSync(resolve(tmpDir, "matter", "sowel"), { recursive: true });
+      writeFileSync(resolve(tmpDir, "matter", "sowel-codes.json"), '{"passcode":1}');
+      writeFileSync(resolve(tmpDir, "matter", "sowel", "fabrics.json"), "{}");
+      writeFileSync(resolve(tmpDir, "keep.json"), "{}");
+
+      const result = await manager.exportToFile("matter.zip");
+      const names = new AdmZip(result.path).getEntries().map((e) => e.entryName);
+
+      expect(names).toContain("data/keep.json");
+      expect(names.filter((n) => n.includes("matter"))).toEqual([]);
+    });
+
     it("round-trips everything it did archive", async () => {
       // The property that matters: whatever comes out of an export goes back
       // in. Before this, an archive could contain entries its own restore

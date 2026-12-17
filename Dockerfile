@@ -62,7 +62,7 @@ COPY plugins/registry.json plugins/registry.json
 COPY package.json ./
 
 # Prepare directories (ownership fixed at runtime by entrypoint)
-RUN mkdir -p data plugins matter
+RUN mkdir -p data plugins
 
 # Entrypoint script: chown data/plugins then drop to sowel user via gosu
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
