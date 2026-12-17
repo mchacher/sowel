@@ -1083,7 +1083,7 @@ export interface ActivityItem {
 // ============================================================
 
 export type EngineEvent =
-  | { type: "matter.status.changed"; status: MatterStatus }
+  | { type: "matter.status.changed"; status: MatterStatusEvent }
   | { type: "matter.exposure.changed"; equipmentId: string }
   | { type: "annex.created"; annex: Annex }
   | { type: "annex.updated"; annex: Annex }
@@ -2369,6 +2369,9 @@ export interface MatterStatus {
   exposedCount: number;
   shadowMode: boolean;
 }
+
+/** What `matter.status.changed` carries: no pairing codes (read `GET /api/v1/matter` for them). */
+export type MatterStatusEvent = Omit<MatterStatus, "pairing">;
 
 export interface MatterExposureView {
   equipmentId: string;

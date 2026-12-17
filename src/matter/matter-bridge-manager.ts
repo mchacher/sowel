@@ -361,7 +361,11 @@ export class MatterBridgeManager {
     const key = JSON.stringify(status);
     if (key === this.lastPublished) return;
     this.lastPublished = key;
-    this.deps.eventBus.emit({ type: "matter.status.changed", status });
+    // The pairing codes stay out of the bus (plugins listen to all of it); the
+    // dedup key above still sees them, so a reset re-emits and the UI re-reads.
+    const publicStatus: MatterStatus = { ...status };
+    delete publicStatus.pairing;
+    this.deps.eventBus.emit({ type: "matter.status.changed", status: publicStatus });
   }
 
   // ------------------------------------------------------------

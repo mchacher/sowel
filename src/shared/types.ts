@@ -2117,7 +2117,7 @@ export type EngineEvent =
   // Spec 230 (FR12) — what runs on the box changed; `GET /annexes/:id/automations` reads it.
   | { type: "annex.automations.changed"; annexId: string }
   // Matter bridge events (spec 236), on the `system` topic, admin clients only
-  | { type: "matter.status.changed"; status: MatterStatus }
+  | { type: "matter.status.changed"; status: MatterStatusEvent }
   | { type: "matter.exposure.changed"; equipmentId: string }
   // MQTT Broker events
   | { type: "mqtt-broker.created"; broker: MqttBroker }
@@ -2737,6 +2737,14 @@ export interface MatterStatus {
   exposedCount: number;
   shadowMode: boolean;
 }
+
+/**
+ * What `matter.status.changed` carries: the status without its pairing codes.
+ * The event bus reaches every plugin, and a pairing code lets anyone on the LAN
+ * add the bridge to their controller. Clients that need the codes read
+ * `GET /api/v1/matter`.
+ */
+export type MatterStatusEvent = Omit<MatterStatus, "pairing">;
 
 export interface MatterExposureView {
   equipmentId: string;

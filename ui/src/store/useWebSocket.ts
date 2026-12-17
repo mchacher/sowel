@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import i18n from "../i18n";
-import type { BatteryAlert, EngineEvent, MatterStatus } from "../types";
+import type { BatteryAlert, EngineEvent } from "../types";
 import {
   getBatteryAlerts,
   getHealth,
@@ -654,7 +654,7 @@ function handleEvent(event: EngineEvent): void {
       break;
     // Spec 236 — the Matter bridge, admin-only events on the `system` topic.
     case "matter.status.changed":
-      matterHooks?.onStatus(event.status);
+      matterHooks?.onStatus();
       break;
     case "matter.exposure.changed":
       matterHooks?.onExposureChanged();
@@ -683,7 +683,7 @@ function handleEvent(event: EngineEvent): void {
  */
 export interface MatterWsHooks {
   onReconnect: () => void;
-  onStatus: (status: MatterStatus) => void;
+  onStatus: () => void;
   onExposureChanged: () => void;
 }
 let matterHooks: MatterWsHooks | null = null;

@@ -797,7 +797,7 @@ The local Matter bridge for voice assistants (see [Voice Assistants](../user/voi
 | `GET`  | `/api/v1/matter/exposures`      | Every equipment that can be exposed (and those still exposed that stopped being eligible), each with its `exposed`, `voiceName`, `effectiveName`, `reachable`, `eligible` and, for a gate with no confirmation, `warning: "gate_unconfirmed_voice"`.                                       |
 | `PUT`  | `/api/v1/equipments/:id/matter` | Expose or hide an equipment. Body: `{ exposed, voiceName? }`. 400 when the name is over 32 bytes, 404 unknown equipment, 409 when another exposed equipment answers to the same name (the body names it: `conflictEquipmentId`, `conflictName`), 422 when the equipment cannot be exposed. |
 
-The `matter.status.changed` (`status`) and `matter.exposure.changed` (`equipmentId`) events go to admin clients only, on the `system` topic.
+The `matter.status.changed` (`status`) and `matter.exposure.changed` (`equipmentId`) events go to admin clients only, on the `system` topic. `status` has no `pairing` block (the codes never travel on the event bus): re-read `GET /api/v1/matter` for them.
 
 ## MQTT Brokers
 

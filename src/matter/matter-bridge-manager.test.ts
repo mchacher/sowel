@@ -110,6 +110,21 @@ describe("matter-bridge-manager: lifecycle", () => {
     expect(published.at(-1)).toMatchObject({ status: { exposedCount: 1 } });
   });
 
+  it("never puts the pairing codes on the event bus", async () => {
+    const manager = newManager();
+    await manager.init();
+    const status = await manager.setEnabled(true);
+    const pairing = status.pairing!;
+    const published = h.events.filter((e) => e.type === "matter.status.changed");
+    expect(published.length).toBeGreaterThan(0);
+    const wire = JSON.stringify(h.events);
+    expect(wire).not.toContain(pairing.manualPairingCode);
+    expect(wire).not.toContain(pairing.qrPairingCode);
+    expect(wire).not.toContain("<svg");
+    for (const e of published) expect(e).not.toHaveProperty("status.pairing");
+    await manager.setEnabled(false);
+  });
+
   it("init() does not wait for the node: the status reads starting, then the result", async () => {
     h.settings.set(MATTER_ENABLED_SETTING, "true");
     const manager = newManager();

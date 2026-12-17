@@ -737,7 +737,7 @@ Le pont Matter local pour les assistants vocaux (voir [Assistants vocaux](../use
 | `GET`   | `/api/v1/matter/exposures`      | Chaque équipement exposable (et ceux restés exposés qui ne sont plus éligibles), avec `exposed`, `voiceName`, `effectiveName`, `reachable`, `eligible` et, pour un portail sans confirmation, `warning: "gate_unconfirmed_voice"`.                                                         |
 | `PUT`   | `/api/v1/equipments/:id/matter` | Expose ou masque un équipement. Corps : `{ exposed, voiceName? }`. 400 si le nom dépasse 32 octets, 404 équipement inconnu, 409 si un autre équipement exposé répond au même nom (le corps le nomme : `conflictEquipmentId`, `conflictName`), 422 si l'équipement ne peut pas être exposé. |
 
-Les événements `matter.status.changed` (`status`) et `matter.exposure.changed` (`equipmentId`) ne vont qu'aux clients admins, sur le topic `system`.
+Les événements `matter.status.changed` (`status`) et `matter.exposure.changed` (`equipmentId`) ne vont qu'aux clients admins, sur le topic `system`. `status` n'a pas de bloc `pairing` (les codes ne circulent jamais sur le bus d'événements) : relisez `GET /api/v1/matter` pour les obtenir.
 
 ## MQTT Brokers
 

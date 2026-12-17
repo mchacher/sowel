@@ -68,9 +68,9 @@ registerMatterWsHooks({
   onReconnect: () => {
     if (useMatter.getState().loaded) void useMatter.getState().refresh();
   },
-  onStatus: (status) => {
-    useMatter.getState().setStatus(status);
-    useMatter.getState().refreshExposuresSoon();
+  // The event carries no pairing codes: re-read the status instead of replacing it.
+  onStatus: () => {
+    if (useMatter.getState().loaded) void useMatter.getState().refresh();
   },
   onExposureChanged: () => useMatter.getState().refreshExposuresSoon(),
 });

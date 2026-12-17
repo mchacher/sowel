@@ -129,11 +129,11 @@ A row exists only once an admin has touched the equipment's Matter row; no row =
 ### Events
 
 ```ts
-| { type: "matter.status.changed"; status: MatterStatus }
+| { type: "matter.status.changed"; status: MatterStatusEvent }  // MatterStatus without `pairing`
 | { type: "matter.exposure.changed"; equipmentId: string }
 ```
 
-Broadcast to admin WebSocket clients (`matter.status.changed`), so the page moves from QR to "paired" live.
+Broadcast to admin WebSocket clients (`matter.status.changed`), so the page moves from QR to "paired" live. The event never carries the pairing codes (the bus reaches every plugin): the UI re-reads `GET /api/v1/matter` when it receives it.
 
 ### Deployment
 
