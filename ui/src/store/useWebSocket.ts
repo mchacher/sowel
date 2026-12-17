@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import i18n from "../i18n";
-import type { BatteryAlert, EngineEvent } from "../types";
+import type { BatteryAlert, EngineEvent, MatterStatus } from "../types";
 import {
   getBatteryAlerts,
   getHealth,
@@ -20,7 +20,6 @@ import { useActivity } from "./useActivity";
 import { useArbiter } from "./useArbiter";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
-import { useMatter } from "./useMatter";
 import { useAnnexes } from "./useAnnexes";
 
 export type WsTopic =
@@ -317,7 +316,7 @@ function resyncAllStores(): void {
   useRecipes.getState().fetchInstances();
   useModes.getState().fetchModes();
   // Spec 236 — the Matter bridge, when a page read it (a no-op for a non-admin: nothing loaded).
-  if (useMatter.getState().loaded) void useMatter.getState().refresh();
+  matterHooks?.onReconnect();
   // Spec 230 — the annexes and what runs on their boxes, when a page read them.
   const annexes = useAnnexes.getState();
   if (annexes.loaded) void annexes.refresh();
@@ -655,11 +654,10 @@ function handleEvent(event: EngineEvent): void {
       break;
     // Spec 236 — the Matter bridge, admin-only events on the `system` topic.
     case "matter.status.changed":
-      useMatter.getState().setStatus(event.status);
-      useMatter.getState().refreshExposuresSoon();
+      matterHooks?.onStatus(event.status);
       break;
     case "matter.exposure.changed":
-      useMatter.getState().refreshExposuresSoon();
+      matterHooks?.onExposureChanged();
       break;
     // Spec 230 — annexes, on the `system` topic.
     case "annex.created":
@@ -676,6 +674,21 @@ function handleEvent(event: EngineEvent): void {
       void useAnnexes.getState().fetchAutomations(event.annexId);
       break;
   }
+}
+
+/**
+ * Spec 236 — the Matter store registers these when its chunk loads (the Matter
+ * page or an equipment page), so it stays out of the first load (#1187). Before
+ * that, no screen shows Matter state and its events have nothing to update.
+ */
+export interface MatterWsHooks {
+  onReconnect: () => void;
+  onStatus: (status: MatterStatus) => void;
+  onExposureChanged: () => void;
+}
+let matterHooks: MatterWsHooks | null = null;
+export function registerMatterWsHooks(hooks: MatterWsHooks): void {
+  matterHooks = hooks;
 }
 
 export const useWebSocket = create<WebSocketState>((set) => ({

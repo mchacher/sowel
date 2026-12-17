@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+// Spec 236 — every table, the Matter texts loaded with their screen included.
+import { ALL_EN as en, ALL_FR as fr } from "./all-locales";
 import type {
   ArbiterDecisionKind,
   ArbiterQuarterState,

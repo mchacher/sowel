@@ -2,6 +2,9 @@ import { create } from "zustand";
 import type { MatterExposureView, MatterStatus } from "../types";
 import { getMatterExposures, getMatterStatus } from "../api";
 import { apiErrorText } from "../lib/api-error";
+import { registerMatterWsHooks } from "./useWebSocket";
+// Spec 236 — the `matter.*` texts load with this chunk, not with the first load.
+import "../i18n/matter";
 
 /**
  * Spec 236 — the Matter bridge's status and its exposed equipments, read on
@@ -60,3 +63,14 @@ export const useMatter = create<MatterStore>((set, get) => ({
 
   reset: () => set({ status: null, exposures: [], loaded: false, error: null }),
 }));
+
+registerMatterWsHooks({
+  onReconnect: () => {
+    if (useMatter.getState().loaded) void useMatter.getState().refresh();
+  },
+  onStatus: (status) => {
+    useMatter.getState().setStatus(status);
+    useMatter.getState().refreshExposuresSoon();
+  },
+  onExposureChanged: () => useMatter.getState().refreshExposuresSoon(),
+});
