@@ -75,8 +75,10 @@ The voice name is what the assistant hears. Left empty, it is the equipment's na
 
 A gate has one button, so a voice command could not tell what it does without looking at the gate.
 Sowel therefore only sends the impulse when it matches the gate's **known state**: « open » on a
-closed gate, « close » on an open one, and nothing when the gate is already where you asked or
-moving. A gate whose state is not known refuses the command.
+closed gate, « close » on an open one, and nothing when the gate is already where you asked.
+A gate whose state is not known refuses the command. After any impulse, from a voice command or
+from anywhere else in Sowel (a tile, a recipe), the gate refuses another voice command for 60
+seconds: it is still travelling, and a second impulse would reverse it.
 
 !!! warning "Anyone who can be heard can open it"
 A visitor, or the television, can say « open the gate ». Matter has no spoken code. Turn on

@@ -142,20 +142,20 @@ export function gatePolicy(
   );
 }
 
-/** How long after an impulse another one is refused while the gate's state has not changed. */
+/** How long after an impulse another one is refused, whatever the gate state reports meanwhile. */
 export const GATE_IMPULSE_LOCK_MS = 60_000;
 
 /**
  * An in-flight guard for one gate equipment. The impulse reverses whatever the
- * gate is doing, and the core only marks the gate "unknown" after the order was
- * dispatched, for the `command` alias, and clears it on any binding update (an
- * RSSI report is enough). So the bridge keeps its own rule: decide-and-send is
- * serialized, and after an impulse a further impulse is refused until the gate
- * state differs from the one the impulse was decided on, or the lock times out.
+ * gate is doing, and a reed / closed contact flips the derived state as soon as
+ * the gate leaves its stop, which is the start of the travel, not its end (the
+ * core also clears its pending "unknown" on any binding update). So the state
+ * cannot tell when the gate is done: after an impulse, from any source, every
+ * further impulse is refused for `lockMs`. Decide-and-send is serialized.
  */
 export class ImpulseGuard {
   private tail: Promise<unknown> = Promise.resolve();
-  private last: { state: GateState; at: number } | undefined;
+  private lastAt: number | undefined;
 
   constructor(
     private readonly lockMs = GATE_IMPULSE_LOCK_MS,
@@ -169,19 +169,18 @@ export class ImpulseGuard {
     return run;
   }
 
-  /** Why an impulse decided on `state` must not be sent now, or undefined when it may. */
-  refusal(state: GateState): string | undefined {
-    const last = this.last;
-    if (!last) return undefined;
-    if (last.state !== state || this.now() - last.at >= this.lockMs) {
-      this.last = undefined;
+  /** Why an impulse must not be sent now, or undefined when it may. */
+  refusal(): string | undefined {
+    if (this.lastAt === undefined) return undefined;
+    if (this.now() - this.lastAt >= this.lockMs) {
+      this.lastAt = undefined;
       return undefined;
     }
-    return "An impulse was just sent and the gate has not moved yet";
+    return "An impulse was just sent and the gate may still be moving";
   }
 
-  /** An impulse decided on `state` has been sent. */
-  record(state: GateState): void {
-    this.last = { state, at: this.now() };
+  /** An impulse has been sent (by the bridge or by any other source). */
+  record(): void {
+    this.lastAt = this.now();
   }
 }

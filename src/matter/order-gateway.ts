@@ -1,3 +1,4 @@
+import type { ImpulseGuard } from "./covering-policy.js";
 import type { CoverControl, GateControl, GateState, OnOffControl } from "./order-values.js";
 
 // ============================================================
@@ -26,4 +27,6 @@ export interface CoveringGateway {
   gateControl(equipmentId: string): GateControl | undefined;
   /** The gate's state in Sowel and whether a press must be confirmed (spec 146). */
   gateContext(equipmentId: string): { state: GateState; requireConfirmation: boolean };
+  /** The gate's impulse guard, shared by every command and armed by orders from any source. */
+  impulseGuard(equipmentId: string): ImpulseGuard;
 }

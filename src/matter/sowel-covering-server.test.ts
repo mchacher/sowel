@@ -178,23 +178,41 @@ describe("sowel-covering-server: gate", () => {
       expect(h.mqtt).toHaveLength(1);
     });
 
-    it("the guard lets go when the gate state changes", async () => {
-      await gate({ contact: true });
-      await open();
-      h.pushData("Portail", { contact: false });
-      await close();
-      expect(h.mqtt).toHaveLength(2);
-    });
-
-    it("after 60 seconds without a state change another impulse is allowed", async () => {
+    it("a Close 5 s after an Open is refused although the reed already reports open", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       await gate({ contact: true });
       await open();
-      h.pushData("Portail", { contact: true });
-      vi.setSystemTime(Date.now() + 59_000);
-      await expect(open()).rejects.toMatchObject({ code: FAILURE });
-      vi.setSystemTime(Date.now() + 2_000);
+      // The gate left its stop: the reed flips, but the travel has just begun.
+      vi.setSystemTime(Date.now() + 1_000);
+      h.pushData("Portail", { contact: false });
+      vi.setSystemTime(Date.now() + 4_000);
+      await expect(close()).rejects.toMatchObject({ code: FAILURE });
+      expect(h.mqtt).toHaveLength(1);
+    });
+
+    it("an impulse sent from another source locks the gate for Matter too", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const eq = await gate({ contact: true });
+      await h.equipments.executeOrder(eq.equipmentId, "command", null, {
+        kind: "external",
+        channel: "dashboard",
+      });
+      expect(h.mqtt).toHaveLength(1);
+      h.pushData("Portail", { contact: false });
+      vi.setSystemTime(Date.now() + 10_000);
+      await expect(close()).rejects.toMatchObject({ code: FAILURE });
+      expect(h.mqtt).toHaveLength(1);
+    });
+
+    it("after 60 seconds another impulse is allowed, whatever the state did", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await gate({ contact: true });
       await open();
+      h.pushData("Portail", { contact: false });
+      vi.setSystemTime(Date.now() + 59_000);
+      await expect(close()).rejects.toMatchObject({ code: FAILURE });
+      vi.setSystemTime(Date.now() + 2_000);
+      await close();
       expect(h.mqtt).toHaveLength(2);
     });
   });

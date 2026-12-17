@@ -79,7 +79,10 @@ Le nom vocal est ce que l'assistant entend. Laissé vide, c'est le nom de l'équ
 Un portail n'a qu'un bouton : une commande vocale ne saurait pas ce qu'il fait sans regarder le
 portail. Sowel n'envoie donc l'impulsion que si elle correspond à l'**état connu** du portail :
 « ouvre » sur un portail fermé, « ferme » sur un portail ouvert, et rien quand le portail est déjà
-où vous l'avez demandé ou en mouvement. Un portail dont l'état est inconnu refuse la commande.
+où vous l'avez demandé. Un portail dont l'état est inconnu refuse la commande. Après une
+impulsion, qu'elle vienne d'une commande vocale ou d'ailleurs dans Sowel (une tuile, une recette),
+le portail refuse toute autre commande vocale pendant 60 secondes : il est encore en route, et une
+seconde impulsion l'inverserait.
 
 !!! warning "Toute personne entendue peut l'ouvrir"
 Un visiteur, ou la télévision, peut dire « ouvre le portail ». Matter n'a pas de code parlé.

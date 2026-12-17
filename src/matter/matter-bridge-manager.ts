@@ -97,7 +97,7 @@ export class MatterBridgeManager {
   constructor(deps: MatterBridgeDeps) {
     this.deps = deps;
     this.logger = deps.logger.child({ module: "matter" });
-    this.gateway = new EquipmentOrderGateway(deps.equipmentManager, this.logger);
+    this.gateway = new EquipmentOrderGateway(deps.equipmentManager, this.logger, deps.eventBus);
   }
 
   // ------------------------------------------------------------
@@ -168,6 +168,7 @@ export class MatterBridgeManager {
     this.stopped = true;
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.gateway.dispose();
     await this.serial(() => this.stopNode());
   }
 

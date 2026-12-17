@@ -1,5 +1,7 @@
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { Logger } from "../core/logger.js";
+import type { EventBus } from "../core/event-bus.js";
+import { ImpulseGuard } from "./covering-policy.js";
 import type { CoveringGateway, OnOffGateway, OrderResult } from "./order-gateway.js";
 import {
   readGateState,
@@ -22,7 +24,33 @@ export class EquipmentOrderGateway implements OnOffGateway, CoveringGateway {
       "executeOrder" | "getOrderBindingsWithDetails" | "getDataBindingsWithValues" | "getById"
     >,
     private readonly logger: Logger,
-  ) {}
+    eventBus?: Pick<EventBus, "onType">,
+  ) {
+    // An impulse sent by the dashboard, a recipe or a button moves the gate too.
+    this.unsubscribe = eventBus?.onType("equipment.order.executed", (e) => {
+      if (e.composite || (e.source?.kind === "external" && e.source.channel === "matter")) return;
+      const guard = this.guards.get(e.equipmentId);
+      if (!guard) return;
+      const control = this.gateControl(e.equipmentId);
+      if (control?.mode === "impulse" && control.alias === e.orderAlias) guard.record();
+    });
+  }
+
+  private readonly guards = new Map<string, ImpulseGuard>();
+  private readonly unsubscribe: (() => void) | undefined;
+
+  dispose(): void {
+    this.unsubscribe?.();
+  }
+
+  impulseGuard(equipmentId: string): ImpulseGuard {
+    let guard = this.guards.get(equipmentId);
+    if (!guard) {
+      guard = new ImpulseGuard();
+      this.guards.set(equipmentId, guard);
+    }
+    return guard;
+  }
 
   async send(equipmentId: string, alias: string, value: unknown): Promise<OrderResult> {
     try {

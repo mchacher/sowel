@@ -361,7 +361,7 @@ export async function startTestNode(): Promise<TestNode> {
     aggregator,
     dir,
     async addEndpoint(h, spec) {
-      const gateway = new EquipmentOrderGateway(h.equipments, silentLogger);
+      const gateway = new EquipmentOrderGateway(h.equipments, silentLogger, h.bus);
       const bridged = createBridgedEndpoint({
         reachable: true,
         logger: silentLogger,
