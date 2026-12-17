@@ -63,7 +63,8 @@ describe("matter-codes (spec 236 FR1)", () => {
   it("draws the QR as a self-contained SVG (no external resource)", async () => {
     const svg = await qrSvg("MT:Y.K9042C00KA0648G00");
     expect(svg.startsWith("<svg")).toBe(true);
-    expect(svg).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+    const urls = svg.split(/["'\s]/).filter((t) => t.includes("://"));
+    expect(urls.every((u) => new URL(u).host === "www.w3.org")).toBe(true);
     expect(svg).not.toContain("<image");
   });
 });
