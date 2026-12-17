@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+// Spec 236 — every table, the Matter texts loaded with their screen included.
+import { ALL_EN as en, ALL_FR as fr } from "./all-locales";
 
 // Spec 196, slice 2a — French typography in fr.json, locked.
 //
@@ -38,6 +38,10 @@ const SAME_AS_EN = new Set<string>([
   // #1377 — « <Solite>, v<from> → v<to> »: names and numbers only.
   "updates.sheet.soliteRecipeVersions",
   "nav.annexes",
+  "nav.matter",
+  "matter.title",
+  "matter.list.zone",
+  "activity.source.matter",
   "annexes.mark.tree",
   // Spec 230 — ", <status>" after the annex mark: the status word is translated, the comma is not.
   "annexes.mark.status",

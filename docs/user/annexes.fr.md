@@ -114,6 +114,11 @@ quelques secondes (un Solite dont le logiciel n'annonce pas encore un renommage 
 reconnexion suivante). Sowel refuse toute modification de ces éléments, quel que soit le
 demandeur : « Géré par le Solite « Garage » : se modifie sur Solite ».
 
+**Assistants vocaux.** Les lampes, prises, volets, stores et portails d'un Solite peuvent être
+exposés aux assistants vocaux depuis Sowel, comme vos propres équipements, même si leurs autres
+champs sont en lecture seule ici. Le choix appartient à Sowel, et l'ordre arrive au Solite comme
+le ferait un appui sur sa tuile. Voir [Assistants vocaux](voice-assistants.fr.md).
+
 Les réglages Sowel d'un équipement d'un Solite (choix d'historique, confirmation avant un ordre,
 profil énergie) restent pour l'instant à leurs valeurs par défaut.
 

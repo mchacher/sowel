@@ -120,6 +120,11 @@ describe("websocket role authorization (S01)", () => {
       expect(isAdminOnlyEvent(ev("notification-publisher.created"))).toBe(true);
     });
 
+    it("flags matter events: their status carries the pairing codes (spec 236)", () => {
+      expect(isAdminOnlyEvent(ev("matter.status.changed"))).toBe(true);
+      expect(isAdminOnlyEvent(ev("matter.exposure.changed"))).toBe(true);
+    });
+
     it("does not flag ordinary data events", () => {
       expect(isAdminOnlyEvent(ev("device.data.updated"))).toBe(false);
       expect(isAdminOnlyEvent(ev("equipment.data.changed"))).toBe(false);

@@ -785,6 +785,20 @@ not list them.
 
 ---
 
+## Matter bridge (spec 236)
+
+The local Matter bridge for voice assistants (see [Voice Assistants](../user/voice-assistants.md)). **Every route is admin-only, reads included**: the status carries the pairing codes.
+
+| Method | Path                            | Description                                                                                                                                                                                                                                                                                |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/matter`                | The status: `enabled`, `state` (`disabled`, `starting`, `waiting_pairing`, `paired`, `error`), `error`, `port`, `pairing`, `fabrics`, `exposedCount`, `shadowMode`. `pairing` (`qrPairingCode`, `manualPairingCode`, `qrSvg`) is present only while not paired.                            |
+| `PUT`  | `/api/v1/matter`                | Turn the bridge on or off. Body: `{ enabled }`. Returns the status.                                                                                                                                                                                                                        |
+| `POST` | `/api/v1/matter/reset`          | Forget every paired controller and draw new codes. 409 unless the bridge is waiting for pairing or paired. Returns the status.                                                                                                                                                             |
+| `GET`  | `/api/v1/matter/exposures`      | Every equipment that can be exposed (and those still exposed that stopped being eligible), each with its `exposed`, `voiceName`, `effectiveName`, `reachable`, `eligible` and, for a gate with no confirmation, `warning: "gate_unconfirmed_voice"`.                                       |
+| `PUT`  | `/api/v1/equipments/:id/matter` | Expose or hide an equipment. Body: `{ exposed, voiceName? }`. 400 when the name is over 32 bytes, 404 unknown equipment, 409 when another exposed equipment answers to the same name (the body names it: `conflictEquipmentId`, `conflictName`), 422 when the equipment cannot be exposed. |
+
+The `matter.status.changed` (`status`) and `matter.exposure.changed` (`equipmentId`) events go to admin clients only, on the `system` topic. `status` has no `pairing` block (the codes never travel on the event bus): re-read `GET /api/v1/matter` for them.
+
 ## MQTT Brokers
 
 External MQTT brokers for outbound publishing.

@@ -533,6 +533,17 @@ Details: [spec 181](https://github.com/mchacher/sowel/tree/main/specs/181-shared
 
 ---
 
+## Matter bridge (spec 236)
+
+`src/matter/` lets a voice assistant (Alexa) drive equipments through Matter, on the local network. It is **off by default**, never starts in shadow mode, and loads matter.js 0.18.2 (`@matter/main`, `@matter/nodejs`, both pinned exactly) lazily, so an instance with the bridge off pays nothing.
+
+- **`MatterBridgeManager`** owns the lifecycle (start, stop, reset), one `ServerNode` with an aggregator and one **bridged endpoint per exposed equipment** (id `eq-<equipment id>`, stable across renames), the status and its `matter.status.changed` event. Everything runs on a serial queue because the event bus is synchronous. A start failure (a port in use) becomes the state `error`, never a failed boot.
+- **`MatterExposureStore`** holds the `matter_exposures` table (migration `050`): which equipments are exposed and their optional voice name (32 bytes at most, unique ignoring case and accents).
+- **Orders leave only from command handlers.** `sowel-onoff-server.ts` and `sowel-covering-server.ts` override the Matter commands and call `EquipmentManager.executeOrder` with `{ kind: "external", channel: "matter" }` and the value `order-values.ts` computes by the same rules as the UI tile (an explicit `ON`/`OFF`, `OPEN`/`CLOSE`/`STOP`, a position; never `TOGGLE`). Sowel to Matter updates (state, position, reachability) use `endpoint.set(...)` from the equipment events and never trigger an order, so there is no loop.
+- **The gate** is a window covering whose command handlers send one impulse only when it matches the known state (`covering-policy.ts`); opening is refused while `requireConfirmation` is set.
+- **Pairing codes** are generated once and kept in `<storage>/sowel-codes.json` (mode `0600`); the QR code is an SVG drawn server-side. Reset erases the node and draws new codes.
+- The routes are admin-only (`/api/v1/matter*`, `PUT /api/v1/equipments/:id/matter`) and so are the `matter.*` WebSocket events: the status carries the pairing codes.
+
 ## Annexes (spec 230)
 
 `src/annexes/` attaches Solite boxes to this Sowel. A Solite box automates an outbuilding on its

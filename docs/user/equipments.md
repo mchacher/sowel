@@ -288,13 +288,17 @@ The page loads the equipment once, then follows its live values without asking t
 
 An equipment brought by a [Solite](annexes.md) is marked **Solite: <name>** on its page. Solite
 owns it: its name, type, room and bindings are set on Solite, so the page has no **Edit**, no
-configuration card and no delete. **Open Solite** leads to Solite's pages. Its values, status and
+configuration card (apart from [Voice assistants](voice-assistants.md), a Sowel-side setting) and no delete. **Open Solite** leads to Solite's pages. Its values, status and
 history are Sowel's as for any equipment, it can go on the dashboard, in a recipe's settings or in
 a mode, and it shows offline when Solite has been unreachable for a minute. Its orders go to
 Solite, which applies its own rules: a refusal shows Solite's reason, and while Solite is
 unreachable an order fails at once with **Solite unreachable** (see
 [Ordering a Solite's equipments](annexes.md#ordering-the-annex)). Its Sowel-only settings (history
 choices, confirmation, energy profile) stay at their defaults for now.
+
+### Voice assistants
+
+An administrator can expose a light, plug or relay, shutter, awning or gate to Alexa and other Matter assistants: **Configuration > Voice assistants (Matter)** on the equipment's page, where you also give an optional voice name. The row stays visible while the bridge is off. An equipment of a [Solite](annexes.md) keeps this one setting, since it belongs to Sowel and not to the box. See [Voice Assistants](voice-assistants.md).
 
 ### Changing the device
 

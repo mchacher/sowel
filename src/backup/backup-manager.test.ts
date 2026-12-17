@@ -280,6 +280,23 @@ describe("BackupManager", () => {
       expect(names).not.toContain(`data/${INSTANCE_MARKER_FILE}`);
     });
 
+    // Spec 236 — the Matter storage holds the node's fabric keys and the pairing codes:
+    // they belong to this machine and never travel in an archive, even when the
+    // operator puts the storage under data/.
+    it("leaves everything under matter/ out of the archive (spec 236)", async () => {
+      mkdirSync(resolve(tmpDir, "matter", "sowel"), { recursive: true });
+      writeFileSync(resolve(tmpDir, "matter", "sowel-codes.json"), '{"passcode":1}');
+      writeFileSync(resolve(tmpDir, "matter", "sowel", "fabrics.json"), "{}");
+      // A neighbouring data file proves the scan still picks files up.
+      writeFileSync(resolve(tmpDir, "tokens.json"), '{"ok":true}');
+
+      const result = await manager.exportToFile("matter.zip");
+      const names = new AdmZip(result.path).getEntries().map((e) => e.entryName);
+
+      expect(names).toContain("data/tokens.json");
+      expect(names.filter((n) => /matter/i.test(n))).toEqual([]);
+    });
+
     it("multiple exports create multiple files", async () => {
       await manager.exportToFile("a.zip");
       await manager.exportToFile("b.zip");
@@ -395,6 +412,13 @@ describe("BackupManager", () => {
         { id: "v1", start_date: null, price_hp: 0.2081 },
         { id: "v2", start_date: "2026-08-01", price_hp: 0.2142 },
       ]);
+    });
+
+    it("backs up the Matter exposures, restored after the equipments they point to (spec 236)", () => {
+      expect(BACKUP_TABLES).toContain("matter_exposures");
+      expect(BACKUP_TABLES.indexOf("matter_exposures")).toBeGreaterThan(
+        BACKUP_TABLES.indexOf("equipments"),
+      );
     });
 
     it("carries the annexes through an export and a restore, and clears them before zones (spec 230)", async () => {
@@ -896,6 +920,19 @@ describe("BackupManager", () => {
       expect(names).toContain("data/keep.json");
       expect(names).not.toContain("data/.shadow-target");
       expect(names).not.toContain("data/sowel.db.bak.1777715864");
+    });
+
+    it("never archives the Matter pairing state kept under data/matter", async () => {
+      mkdirSync(resolve(tmpDir, "matter", "sowel"), { recursive: true });
+      writeFileSync(resolve(tmpDir, "matter", "sowel-codes.json"), '{"passcode":1}');
+      writeFileSync(resolve(tmpDir, "matter", "sowel", "fabrics.json"), "{}");
+      writeFileSync(resolve(tmpDir, "keep.json"), "{}");
+
+      const result = await manager.exportToFile("matter.zip");
+      const names = new AdmZip(result.path).getEntries().map((e) => e.entryName);
+
+      expect(names).toContain("data/keep.json");
+      expect(names.filter((n) => n.includes("matter"))).toEqual([]);
     });
 
     it("round-trips everything it did archive", async () => {

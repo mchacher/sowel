@@ -8,6 +8,7 @@ import {
   Sun,
   Plug,
   Router,
+  Mic,
   Package,
   Send,
   Bell,
@@ -65,6 +66,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { to: "/plugins", labelKey: "nav.plugins", icon: Package, group: "connections", adminOnly: true },
   // Spec 230 — Solite boxes attached to this Sowel.
   { to: "/solite", labelKey: "nav.annexes", icon: Router, group: "connections", adminOnly: true },
+  // Spec 236 — the local Matter bridge for voice assistants.
+  { to: "/matter", labelKey: "nav.matter", icon: Mic, group: "connections", adminOnly: true },
   {
     to: "/mqtt-publishers",
     labelKey: "nav.mqttPublishers",

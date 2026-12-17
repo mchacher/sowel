@@ -351,6 +351,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 233 | Zones de présence du thermostat présence                              | 🟡     | Les formulaires de recette affichent un slot `zone` avec `list: true` en cases à cocher ; presence-thermostat 1.3.0 `presenceZones` prend le OU des zones choisies, la PAC à la racine ignore les PIR du sous-sol. Livrée en v1.95.0.                                         |
 | 234 | Sensibilité des détecteurs, appliquée au réveil                       | 🟡     | Catégories `motion_sensitivity` / `set_motion_sensitivity` liées au `sensor`, une ligne Sensibilité dans la carte Configuration de l'équipement, et ordres z2m gardés pour les appareils endormis et renvoyés au réveil. Livrée en v1.96.0.                                   |
 | 235 | L'historique d'une zone inclut ses sous-zones                         | 🟡     | `GET /history/zone/:zoneId` lit la zone et ses descendantes (puissance des sous-compteurs seulement), lignes calculées sur l'ensemble, une ligne de détail par sous-zone directe ; amende la spec 231. Livrée en v1.97.0.                                                     |
+| 236 | Pont Matter local pour assistants vocaux                              | 🟡     | Pont `src/matter/` (matter.js) optionnel exposant à Alexa lampes, prises, volets, stores et portails choisis (locaux ou Solite) sur UDP 5540 : ordres explicites, jamais TOGGLE ; état recopié ; page Matter, QR (#525). Unreleased. |
 
 ## Annexes Solite (brouillon)
 

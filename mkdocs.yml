@@ -124,6 +124,7 @@ plugins:
             Energy Monitoring: Suivi énergétique
             Shared Access: Accès partagés
             Solite: Solite
+            Voice Assistants: Assistants vocaux
             Remote Access: Accès distant
             Release Notes: Notes de version
 
@@ -143,6 +144,7 @@ nav:
     - Energy Monitoring: user/energy.md
     - Shared Access: user/shared-access.md
     - Solite: user/annexes.md
+    - Voice Assistants: user/voice-assistants.md
     - Remote Access: user/remote-access.md
     - Release Notes: release-notes.md
   - In Depth:

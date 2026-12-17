@@ -29,6 +29,16 @@ services:
       # docker compose up -d`) — the "Update now" button in the UI will
       # be disabled and the prerequisite warning surfaced.
       - /var/run/docker.sock:/var/run/docker.sock
+    # Matter bridge for voice assistants such as Alexa (spec 236). Discovery uses
+    # multicast DNS, which does not cross Docker's default bridge network, so the
+    # bridge needs the host network (Linux only). Switching to it changes how the
+    # other containers are reached: `ports:` is ignored (Sowel listens on the
+    # host's port 3000), and InfluxDB must be published on the host and reached
+    # at localhost instead of its service name (INFLUX_URL=http://localhost:8086,
+    # plus `ports: ["8086:8086"]` on the influxdb service, bound to 127.0.0.1 if
+    # you can). Also allow UDP 5540 (Matter) and UDP 5353 (mDNS) from the local
+    # network only, never from the Internet or a guest Wi-Fi.
+    # network_mode: host
     extra_hosts:
       # Makes the host machine reachable as `host.docker.internal` from
       # inside the Sowel container. Required for MQTT-based plugins

@@ -91,6 +91,8 @@ import { AnnexMirror } from "./annexes/annex-mirror.js";
 import { AnnexAutomationsReader } from "./annexes/annex-automations.js";
 import { AnnexDiscovery } from "./annexes/annex-discovery.js";
 import { createSoliteIntegration } from "./annexes/solite-integration.js";
+import { MatterBridgeManager } from "./matter/matter-bridge-manager.js";
+import { MatterExposureStore } from "./matter/matter-exposure-store.js";
 
 /**
  * Clean up any stale PID file from a previous run.
@@ -712,7 +714,25 @@ async function main() {
     { pricesOn: (day) => pricesOnOrNull(tariffVersionStore.all(), day) },
   );
 
+  // Spec 236 — the Matter bridge (Alexa and other voice assistants, on the LAN).
+  // Built here because the API routes read it; it starts at 17a-quater, off by
+  // default, never in shadow mode.
+  const matterExposures = new MatterExposureStore(db, equipmentManager, zoneManager, eventBus);
+  const matterBridge = new MatterBridgeManager({
+    eventBus,
+    settingsManager,
+    equipmentManager,
+    store: matterExposures,
+    logger,
+    instanceId: identity.instanceId,
+    port: config.matter.port,
+    storageDir: config.matter.storageDir,
+    isShadow: () => config.shadowMode,
+  });
+
   const server = await createServer({
+    matterBridge,
+    matterExposures,
     evSessionTracker,
     timedActionManager,
     sharedAccessManager,
@@ -829,6 +849,10 @@ async function main() {
   // Spec 230 (FR13) — off in shadow mode too: a copy of production attaches no
   // box, so it does not listen for them; its form lists none.
   await runUnlessShadow("annexDiscovery.start()", () => annexDiscovery.start());
+  // 17a-quater. Spec 236 — the Matter bridge, when an admin turned it on. A
+  // start is not awaited (the boot does not wait for the node) and a failure is a
+  // state on the Matter page, never a failed boot.
+  await runUnlessShadow("matterBridge.init()", () => matterBridge.init());
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)
   poolRuntimeTracker.start();
@@ -1005,6 +1029,12 @@ async function main() {
       sharedAccessManager.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping shared access manager");
+    }
+    try {
+      // Spec 236 — closes the Matter node (its sockets and mDNS announcements).
+      await matterBridge.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping Matter bridge");
     }
     try {
       // Spec 230 — closes the sockets and the reconnection timers of the annexes.

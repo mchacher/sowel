@@ -192,7 +192,10 @@ function formatSource(source: OrderSource, t: Translate, recipeLabel: RecipeLabe
     case "button":
       return t("activity.source.button", { buttonLabel: source.buttonLabel ?? source.buttonId });
     case "external":
-      return t("activity.source.external", { channel: source.channel });
+      // Spec 236 — an order from the Matter bridge (a voice assistant).
+      return source.channel === "matter"
+        ? t("activity.source.matter")
+        : t("activity.source.external", { channel: source.channel });
     case "shared_access":
       return t("activity.source.shared_access", { label: source.label });
   }

@@ -370,7 +370,7 @@ La page charge l'équipement une fois, puis suit ses valeurs en direct sans rede
 
 Un équipement venu d'un [Solite](annexes.md) porte la marque **Solite : <nom>** sur sa page.
 Solite en est maître : son nom, son type, sa pièce et ses liaisons se règlent sur Solite, donc la
-page n'a ni **Modifier**, ni carte de configuration, ni suppression. **Ouvrir Solite** mène aux
+page n'a ni **Modifier**, ni carte de configuration (hormis les [assistants vocaux](voice-assistants.md), un réglage propre à Sowel), ni suppression. **Ouvrir Solite** mène aux
 pages de Solite. Ses valeurs, son état et son historique sont ceux de Sowel comme pour tout
 équipement, il peut aller sur le tableau de bord, dans les réglages d'une recette ou dans un mode,
 et il passe hors ligne quand Solite est injoignable depuis une minute. Ses ordres partent à
@@ -379,6 +379,10 @@ que Solite est injoignable un ordre échoue tout de suite avec **Solite injoigna
 [Piloter les équipements d'un Solite](annexes.md#ordering-the-annex)). Ses réglages propres à
 Sowel (choix d'historique, confirmation, profil énergie) restent pour l'instant à leurs valeurs
 par défaut.
+
+### Assistants vocaux
+
+Un administrateur peut exposer une lampe, une prise ou un relais, un volet, un store ou un portail à Alexa et aux autres assistants Matter : **Configuration > Assistants vocaux (Matter)** sur la page de l'équipement, où l'on donne aussi un nom vocal facultatif. La ligne reste visible pendant que le pont est éteint. L'équipement d'un [Solite](annexes.md) garde ce seul réglage, puisqu'il appartient à Sowel et non au boîtier. Voir [Assistants vocaux](voice-assistants.md).
 
 ### Changer le device
 

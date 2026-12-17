@@ -315,6 +315,8 @@ function resyncAllStores(): void {
   useRecipes.getState().fetchRecipes();
   useRecipes.getState().fetchInstances();
   useModes.getState().fetchModes();
+  // Spec 236 — the Matter bridge, when a page read it (a no-op for a non-admin: nothing loaded).
+  matterHooks?.onReconnect();
   // Spec 230 — the annexes and what runs on their boxes, when a page read them.
   const annexes = useAnnexes.getState();
   if (annexes.loaded) void annexes.refresh();
@@ -650,6 +652,13 @@ function handleEvent(event: EngineEvent): void {
     case "shared_access.refused":
       useSharedAccess.getState().refreshSoon();
       break;
+    // Spec 236 — the Matter bridge, admin-only events on the `system` topic.
+    case "matter.status.changed":
+      matterHooks?.onStatus();
+      break;
+    case "matter.exposure.changed":
+      matterHooks?.onExposureChanged();
+      break;
     // Spec 230 — annexes, on the `system` topic.
     case "annex.created":
     case "annex.updated":
@@ -665,6 +674,21 @@ function handleEvent(event: EngineEvent): void {
       void useAnnexes.getState().fetchAutomations(event.annexId);
       break;
   }
+}
+
+/**
+ * Spec 236 — the Matter store registers these when its chunk loads (the Matter
+ * page or an equipment page), so it stays out of the first load (#1187). Before
+ * that, no screen shows Matter state and its events have nothing to update.
+ */
+export interface MatterWsHooks {
+  onReconnect: () => void;
+  onStatus: () => void;
+  onExposureChanged: () => void;
+}
+let matterHooks: MatterWsHooks | null = null;
+export function registerMatterWsHooks(hooks: MatterWsHooks): void {
+  matterHooks = hooks;
 }
 
 export const useWebSocket = create<WebSocketState>((set) => ({

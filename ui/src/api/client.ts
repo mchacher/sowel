@@ -51,16 +51,19 @@ export function getAccessToken(): string | null {
 export class ApiError extends Error {
   readonly status: number;
   readonly fromServer: boolean;
+  /** The JSON body of the refusal, when the server sent one (it may carry fields besides `error`). */
+  readonly body: Record<string, unknown> | undefined;
 
   constructor(
     status: number,
     message: string,
-    options?: { cause?: unknown; fromServer?: boolean },
+    options?: { cause?: unknown; fromServer?: boolean; body?: Record<string, unknown> },
   ) {
     super(message, options);
     this.name = "ApiError";
     this.status = status;
     this.fromServer = options?.fromServer ?? true;
+    this.body = options?.body;
   }
 }
 
@@ -79,7 +82,9 @@ async function failure(response: Response): Promise<ApiError> {
   const body = await response.json().catch(() => ({}));
   const serverText = (body as { error?: unknown }).error;
   if (typeof serverText === "string" && serverText) {
-    return new ApiError(response.status, serverText);
+    return new ApiError(response.status, serverText, {
+      body: body as Record<string, unknown>,
+    });
   }
   return new ApiError(response.status, `HTTP ${response.status}: ${response.statusText}`, {
     fromServer: false,

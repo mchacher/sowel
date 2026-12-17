@@ -27,6 +27,13 @@ describe("config — CORS defaults", () => {
     expect(cfg.cors.origins).not.toContain("*");
   });
 
+  it("keeps the Matter pairing state inside the data directory unless told otherwise", () => {
+    delete process.env["SOWEL_MATTER_STORAGE"];
+    expect(loadConfig().matter.storageDir).toBe(join(tmpDataDir, "matter"));
+    process.env["SOWEL_MATTER_STORAGE"] = join(tmpDataDir, "elsewhere");
+    expect(loadConfig().matter.storageDir).toBe(join(tmpDataDir, "elsewhere"));
+  });
+
   it("honours explicit CORS_ORIGINS", () => {
     process.env["CORS_ORIGINS"] = "https://sowel.exemple.com";
     const cfg = loadConfig();

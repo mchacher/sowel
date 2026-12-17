@@ -358,6 +358,10 @@ index on the pair where `annex_id` is set. An annex's devices need no column: `i
 row with an annex is changed only by the mirror; every other change is 409 `Managed by the annex
 "<name>": change it on the box`. Removing the annex deletes its equipments, zones and devices.
 
+### Matter exposures (spec 236)
+
+`matter_exposures` (migration `050`) holds one row per equipment the admin has set for voice assistants: `equipment_id` (primary key, references `equipments`, deleted with it), `exposed` (0 or 1), `voice_name` (nullable, 32 bytes at most; null means the equipment's own name), `created_at`, `updated_at`. An equipment with no row is not exposed. Whether the bridge itself is on is the setting `matter.enabled` (`true` or `false`, off by default). The table is part of backups; the bridge's keys and pairings (`<storage>/`, never in the database) are not.
+
 ### MQTT / Notification publishers
 
 | Event                                         | Payload                                              |

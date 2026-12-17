@@ -2116,6 +2116,9 @@ export type EngineEvent =
     }
   // Spec 230 (FR12) — what runs on the box changed; `GET /annexes/:id/automations` reads it.
   | { type: "annex.automations.changed"; annexId: string }
+  // Matter bridge events (spec 236), on the `system` topic, admin clients only
+  | { type: "matter.status.changed"; status: MatterStatusEvent }
+  | { type: "matter.exposure.changed"; equipmentId: string }
   // MQTT Broker events
   | { type: "mqtt-broker.created"; broker: MqttBroker }
   | { type: "mqtt-broker.updated"; broker: MqttBroker }
@@ -2707,6 +2710,60 @@ export interface AuditQueryParams {
   offset?: number;
 }
 
+// ============================================================
+// Matter bridge (spec 236)
+// ============================================================
+
+/** Equipment types the Matter bridge can expose to voice assistants. */
+export type MatterExposableType = "light_onoff" | "switch" | "shutter" | "awning" | "gate";
+
+export type MatterBridgeState = "disabled" | "starting" | "waiting_pairing" | "paired" | "error";
+
+export interface MatterFabricView {
+  fabricIndex: number;
+  label: string;
+  vendorId: number;
+  vendorName?: string;
+}
+
+export interface MatterStatus {
+  enabled: boolean;
+  state: MatterBridgeState;
+  error?: string;
+  port: number;
+  /** Only while the bridge is not paired. `qrSvg` is built server-side (no external resource). */
+  pairing?: { qrPairingCode: string; manualPairingCode: string; qrSvg: string };
+  fabrics: MatterFabricView[];
+  exposedCount: number;
+  shadowMode: boolean;
+}
+
+/**
+ * What `matter.status.changed` carries: the status without its pairing codes.
+ * The event bus reaches every plugin, and a pairing code lets anyone on the LAN
+ * add the bridge to their controller. Clients that need the codes read
+ * `GET /api/v1/matter`.
+ */
+export type MatterStatusEvent = Omit<MatterStatus, "pairing">;
+
+export interface MatterExposureView {
+  equipmentId: string;
+  equipmentName: string;
+  zoneName: string;
+  type: MatterExposableType;
+  /** Name of the Solite box the equipment comes from. */
+  annexName?: string;
+  warning?: "gate_unconfirmed_voice";
+  exposed: boolean;
+  voiceName: string | null;
+  effectiveName: string;
+  truncated: boolean;
+  eligible: boolean;
+  reachable: boolean;
+  /** Name of another exposed equipment that now shares the effective name. */
+  collisionWith?: string;
+}
+
 export interface AppConfig {
   sqlite: {
     path: string;
@@ -2752,6 +2809,15 @@ export interface AppConfig {
    * `SOWEL_TAKEOVER=1`.
    */
   takeoverConfirmed: boolean;
+  /**
+   * Spec 236 — the Matter bridge. `port` is 5540 (the only port Alexa discovers;
+   * `SOWEL_MATTER_PORT` is for tests and development), `storageDir` holds the
+   * bridge's pairing identity (`SOWEL_MATTER_STORAGE`, default `<data dir>/matter`), outside Sowel backups.
+   */
+  matter: {
+    port: number;
+    storageDir: string;
+  };
 }
 
 // ============================================================
