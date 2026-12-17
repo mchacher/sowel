@@ -286,10 +286,23 @@ describe("EquipmentDetailPage voice-assistant row", () => {
     expect(screen.getByRole("button", { name: /Voice assistants \(Matter\)/ })).toBeTruthy();
   });
 
-  it("hides the row for an equipment the bridge cannot drive", async () => {
+  it("keeps the row for an exposed equipment that stopped being eligible, to hide it", async () => {
     useMatter.setState({
       loaded: true,
       exposures: [exposureView({ eligible: false, exposed: true })],
+    });
+    renderAt({ pathname: "/equipments/eq-s" });
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByRole("button", { name: /Voice assistants \(Matter\)/ }));
+    expect(screen.getByText(/No longer eligible/)).toBeTruthy();
+    // Only turning it off is left: no voice name to edit.
+    expect(screen.queryByLabelText(/Voice name/)).toBeNull();
+  });
+
+  it("hides the row for an ineligible equipment that is not exposed", async () => {
+    useMatter.setState({
+      loaded: true,
+      exposures: [exposureView({ eligible: false, exposed: false })],
     });
     renderAt({ pathname: "/equipments/eq-s" });
     await screen.findByRole("heading", { level: 1 });

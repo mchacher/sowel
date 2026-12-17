@@ -210,11 +210,12 @@ export function EquipmentDetailPage() {
   const equipmentState = useEquipmentState(equipment ?? EMPTY);
 
   // Spec 236 FR11 — the voice-assistant row is offered only to an equipment the
-  // bridge can drive: the exposure list says which (an ineligible one has none).
+  // bridge can drive: the exposure list says which. An equipment that is exposed
+  // but stopped being eligible keeps the row too, so it can still be hidden.
   const matterLoaded = useMatter((s) => s.loaded);
   const refreshMatter = useMatter((s) => s.refresh);
   const matterEligible = useMatter((s) =>
-    s.exposures.some((v) => v.equipmentId === equipment?.id && v.eligible),
+    s.exposures.some((v) => v.equipmentId === equipment?.id && (v.eligible || v.exposed)),
   );
   const matterCandidate = isAdmin && !!equipment && isMatterExposable(equipment.type);
   useEffect(() => {

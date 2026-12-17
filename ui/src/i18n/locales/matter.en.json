@@ -54,6 +54,7 @@
   "matter.exposure.tooLong": "Too long: 32 bytes at most (an accented letter counts twice).",
   "matter.exposure.taken": "“{{name}}” is already used by another exposed equipment.",
   "matter.exposure.takenUnknown": "This name is already used by another exposed equipment.",
+  "matter.exposure.ineligible": "No longer eligible: it can only be taken off the voice assistants.",
   "matter.exposure.notEligible": "This equipment cannot be exposed.",
   "matter.exposure.bridgeOff": "The Matter bridge is off: the equipment will appear once it is turned on.",
   "matter.exposure.bridgeOffLink": "Matter page",

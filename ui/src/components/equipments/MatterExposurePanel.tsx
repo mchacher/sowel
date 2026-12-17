@@ -59,6 +59,8 @@ export function MatterExposurePanel({
     : takenBy
       ? t("matter.exposure.taken", { name: takenBy.equipmentName })
       : refusal;
+  // Exposed, then stopped being eligible: the only thing left is to hide it.
+  const ineligible = view !== undefined && !view.eligible;
   const fallbackName = view?.effectiveName ?? equipment.name;
 
   const edit = (patch: Partial<{ exposed: boolean; name: string }>) => {
@@ -100,7 +102,7 @@ export function MatterExposurePanel({
       <div className="flex items-center gap-2">
         <Switch
           checked={current.exposed}
-          disabled={saving}
+          disabled={saving || (ineligible && !current.exposed)}
           label={t("matter.exposure.switch")}
           onChange={(next) => edit({ exposed: next })}
         />
@@ -108,7 +110,11 @@ export function MatterExposurePanel({
         <InfoTooltip help align="start" text={t("matter.exposure.help")} label={t("common.help")} />
       </div>
 
-      {current.exposed && (
+      {ineligible && (
+        <p className="mt-3 text-caption text-warning-ink">{t("matter.exposure.ineligible")}</p>
+      )}
+
+      {current.exposed && !ineligible && (
         <div className="mt-3 flex flex-col gap-1 max-w-sm">
           <label className={labelCls} htmlFor={`matter-name-${equipment.id}`}>
             {t("matter.exposure.nameLabel")}
@@ -133,6 +139,7 @@ export function MatterExposurePanel({
 
       {equipment.type === "gate" &&
         current.exposed &&
+        !ineligible &&
         (view?.warning === "gate_unconfirmed_voice" ? (
           <p className="mt-3 text-caption text-warning-ink bg-warning/10 rounded-sm px-2.5 py-1.5">
             {t("matter.exposure.gateWarning")}

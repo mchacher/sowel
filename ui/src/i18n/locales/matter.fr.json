@@ -54,6 +54,7 @@
   "matter.exposure.tooLong": "Trop long : 32 octets au plus (une lettre accentuée compte double).",
   "matter.exposure.taken": "« {{name}} » est déjà utilisé par un autre équipement exposé.",
   "matter.exposure.takenUnknown": "Ce nom est déjà utilisé par un autre équipement exposé.",
+  "matter.exposure.ineligible": "Plus éligible : vous pouvez seulement le retirer des assistants vocaux.",
   "matter.exposure.notEligible": "Cet équipement ne peut pas être exposé.",
   "matter.exposure.bridgeOff": "Le pont Matter est éteint : l'équipement n'apparaîtra qu'une fois le pont activé.",
   "matter.exposure.bridgeOffLink": "Page Matter",

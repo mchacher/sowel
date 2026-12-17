@@ -201,6 +201,21 @@ describe("matter-exposure-store (spec 236 FR3)", () => {
     expect(h.store.activeEquipmentIds()).toEqual([]);
   });
 
+  it("lets an exposed equipment that stopped being eligible be hidden, but not exposed again", () => {
+    const { equipmentId } = h.seedLight("Prise", { type: "switch" });
+    h.store.set(equipmentId, { exposed: true, voiceName: null });
+    h.equipments.update(equipmentId, { enabled: false });
+    expect(() => h.store.set(equipmentId, { exposed: true, voiceName: null })).toThrow(
+      expect.objectContaining({ status: 422 }),
+    );
+    expect(h.store.set(equipmentId, { exposed: false, voiceName: null })).toMatchObject({
+      exposed: false,
+      eligible: false,
+    });
+    // Hidden and ineligible: it drops out of the list.
+    expect(h.store.listViews().map((v) => v.equipmentId)).not.toContain(equipmentId);
+  });
+
   it("emits matter.exposure.changed and cascades with the equipment", () => {
     const { equipmentId } = h.seedLight("Lampe");
     h.store.set(equipmentId, { exposed: true, voiceName: null });

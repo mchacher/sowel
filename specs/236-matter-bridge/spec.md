@@ -132,6 +132,7 @@ Gate driven by a single impulse (the common case: an impulse moves it, so the br
 ### FR11 — Equipment page
 
 - In the equipment's Configuration card (admin), for eligible equipments only, a "Voice assistants (Matter)" row: the switch and the voice-name field with the effective name as placeholder. Refusals (too long, duplicate) show inline, before saving.
+- An equipment that is exposed but stopped being eligible keeps the row, so it can be hidden: the switch can only be turned off, with a line saying it is no longer eligible, and no name field. An ineligible equipment that is not exposed has no row.
 - When the bridge is off, the row stays visible, the switch can still be set, and a note links to the Matter page.
 - For a gate, the row states what the voice may do: "The assistant can only close this gate while confirmation before action is on", or, once it is off, "Anyone heard by the assistant can open this gate, with no confirmation."
 - For a Solite equipment, the row is shown although the equipment's own fields are read-only (the setting belongs to Sowel).

@@ -87,6 +87,27 @@ describe("MatterExposurePanel", () => {
     expect(await screen.findByText("Saved")).toBeTruthy();
   });
 
+  it("an exposed equipment that is no longer eligible can only be turned off", async () => {
+    seed(view({ exposed: true, eligible: false, voiceName: "Ma chambre" }));
+    vi.mocked(api.setEquipmentMatter).mockResolvedValue(view({ eligible: false }));
+    renderPanel();
+    expect(screen.getByText(/no longer eligible/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/voice name/i)).toBeNull();
+
+    await userEvent.click(screen.getByRole("switch", { name: /expose to voice assistants/i }));
+    // Off now: it cannot be turned back on.
+    expect(
+      (screen.getByRole("switch", { name: /expose to voice assistants/i }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(api.setEquipmentMatter).toHaveBeenCalledWith("e1", {
+      exposed: false,
+      voiceName: "Ma chambre",
+    });
+  });
+
   it("refuses a name over 32 bytes without sending it (an accent counts twice)", async () => {
     seed(view({ exposed: true }));
     renderPanel();
