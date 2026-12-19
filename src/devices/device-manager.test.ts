@@ -141,6 +141,39 @@ describe("DeviceManager", () => {
       expect(order?.valueOff).toBe(false);
     });
 
+    it("persists a declared step, ignores a non-positive one, drops it on re-discovery (spec 236)", () => {
+      const thermostat = (step?: number) => ({
+        friendlyName: "supla-426-3081",
+        data: [
+          { key: "temperature_setpoint", type: "number" as const, category: "setpoint" as const },
+        ],
+        orders: [
+          {
+            key: "temperature_setpoint",
+            type: "number" as const,
+            category: "set_setpoint" as const,
+            min: 5,
+            max: 30,
+            ...(step !== undefined ? { step } : {}),
+          },
+        ],
+        rawExpose: [],
+      });
+      const stepOf = () => manager.getDeviceOrders(manager.getAll()[0].id)[0].step;
+
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat(0.1));
+      expect(stepOf()).toBe(0.1);
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat(0));
+      expect(stepOf()).toBeUndefined();
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat(0.1));
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat());
+      expect(stepOf()).toBeUndefined();
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat(Number.NaN));
+      expect(stepOf()).toBeUndefined();
+      manager.upsertFromDiscovery("supla_mqtt", "supla_mqtt", thermostat(-1));
+      expect(stepOf()).toBeUndefined();
+    });
+
     it("leaves wire values undefined when not declared", () => {
       manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", sampleLight);
       const device = manager.getAll()[0];

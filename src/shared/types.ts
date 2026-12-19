@@ -253,6 +253,8 @@ export interface DeviceOrder {
 
   min?: number;
   max?: number;
+  /** Spec 236 — resolution of a numeric order (e.g. 0.1 °C), > 0 when present. */
+  step?: number;
   enumValues?: string[];
   unit?: string;
   // Wire representations for boolean orders (e.g. Z2M binary "ON"/"OFF").
@@ -665,6 +667,8 @@ export interface OrderBindingWithDetails extends OrderBinding {
 
   min?: number;
   max?: number;
+  /** Spec 236 — resolution of a numeric order (e.g. 0.1 °C), > 0 when present. */
+  step?: number;
   enumValues?: string[];
   unit?: string;
 }

@@ -31,6 +31,7 @@ import type {
   DeviceMirrorWriter,
   DiscoveredDevice,
 } from "../devices/device-manager.js";
+import { positiveStep } from "../devices/device-manager.js";
 import type { ZoneMirrorWriter } from "../zones/zone-manager.js";
 import {
   isKnownEquipmentType,
@@ -146,6 +147,7 @@ interface BoxDeviceOrder {
   category?: string;
   min?: number;
   max?: number;
+  step?: number;
   enumValues?: string[];
   unit?: string;
   valueOn?: string | number | boolean;
@@ -264,6 +266,7 @@ function parseDevice(raw: unknown): BoxDevice | null {
       category: str(o.category),
       min: num(o.min),
       max: num(o.max),
+      step: num(o.step),
       enumValues: Array.isArray(o.enumValues)
         ? o.enumValues.filter((e): e is string => typeof e === "string")
         : undefined,
@@ -1127,7 +1130,7 @@ export class AnnexMirror {
       .all(device.id);
     const orders = db
       .prepare(
-        `SELECT key, type, category, min_value, max_value, enum_values, unit, value_on, value_off
+        `SELECT key, type, category, min_value, max_value, step_value, enum_values, unit, value_on, value_off
          FROM device_orders WHERE device_id = ? ORDER BY key`,
       )
       .all(device.id);
@@ -1169,6 +1172,7 @@ function desiredFingerprint(d: DiscoveredDevice, name: string): string {
       category: o.category ?? null,
       min_value: o.min ?? null,
       max_value: o.max ?? null,
+      step_value: positiveStep(o.step),
       enum_values: o.enumValues ? JSON.stringify(o.enumValues) : null,
       unit: o.unit ?? null,
       value_on: json(o.valueOn),

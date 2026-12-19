@@ -599,6 +599,7 @@ interface DiscoveredDevice {
     category?: OrderCategory;
     min?: number;
     max?: number;
+    step?: number;
     enumValues?: string[];
     unit?: string;
     valueOn?: string | number | boolean;
@@ -923,6 +924,7 @@ interface DiscoveredDevice {
     min?: number; // For numeric orders: minimum value
     max?: number; // For numeric orders: maximum value. A set_brightness order's min/max is
     //               the dimmer's scale in the UI; Zigbee's 0–254 only when none is declared (#933)
+    step?: number; // For numeric orders: resolution, > 0 (e.g. 0.1 for a setpoint); setpoint steppers use it, else 0.5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
     unit?: string; // Unit (e.g. "C")
     valueOn?: string | number | boolean; // For boolean orders: wire value for true (e.g. "ON")

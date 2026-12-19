@@ -257,6 +257,27 @@ describe("EquipmentManager", () => {
   // Invert direction (spec 154, issue #614)
   // ============================================================
 
+  describe("order step (spec 236)", () => {
+    it("carries the device order's step to the order binding, none when undeclared", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      const eq = manager.create({ name: "Thermostat", type: "thermostat", zoneId: zone.id });
+      const { orderIds } = seedDevice(db, {
+        name: "Supla",
+        orderKeys: [
+          { key: "temperature_setpoint", type: "number", category: "set_setpoint" },
+          { key: "mode", type: "enum", enumValues: ["auto", "heat", "off"] },
+        ],
+      });
+      db.prepare("UPDATE device_orders SET step_value = 0.1 WHERE id = ?").run(orderIds[0]);
+      manager.addOrderBinding(eq.id, orderIds[0]!, "setpoint");
+      manager.addOrderBinding(eq.id, orderIds[1]!, "mode");
+
+      const bindings = manager.getOrderBindingsWithDetails(eq.id);
+      expect(bindings.find((b) => b.alias === "setpoint")?.step).toBe(0.1);
+      expect(bindings.find((b) => b.alias === "mode")).not.toHaveProperty("step");
+    });
+  });
+
   describe("invert direction", () => {
     function seedShutter(invert: boolean) {
       const zone = zoneManager.create({ name: "Salon" });

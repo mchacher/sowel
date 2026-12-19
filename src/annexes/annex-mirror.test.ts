@@ -230,6 +230,19 @@ describe("the reconcile", () => {
     expect(events).toEqual([]);
   });
 
+  it("takes an order's step from the box and does not rewrite it at the next reconcile (spec 236)", async () => {
+    const lampDevice = box.snapshot.devices.find((d) => d.id === RECORDED_IDS.lampDevice)!;
+    (lampDevice.orders as { step?: number }[])[0].step = 0.1;
+    const annexId = await attach();
+    expect(devices.getDeviceOrders(deviceOf(annexId, RECORDED_IDS.lampDevice)!.id)[0].step).toBe(
+      0.1,
+    );
+
+    const before = writes();
+    await mirror.reconcileNow(annexId);
+    expect(writes()).toBe(before);
+  });
+
   it("follows a room renamed, an equipment added and a device removed on the box", async () => {
     const annexId = await attach();
     boxZone(box.snapshot, RECORDED_IDS.atelier).name = "Atelier bois";
