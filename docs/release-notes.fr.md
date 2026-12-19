@@ -11,6 +11,20 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.98.x : Un geste montré sur la page du portail
+
+### v1.98.0 — 2026-12-19 { #v1-98-0 }
+
+Un visiteur qui tape sur le disque de la page d'accès partagé, au lieu de le faire glisser vers le haut, voit maintenant le geste. Cette version corrige aussi deux défauts de la barre latérale signalés par un utilisateur, @luca95b.
+
+- Nouveauté (accès partagé) : **un tap sur le disque montre le geste** (spec 181 R5.25, #1408). Un doigt fait monter le disque presque en haut, deux fois, les chevrons s'allument et une ligne explique le geste. Un tap n'ouvre jamais rien. Tant que le téléphone n'a pas encore ouvert, le disque sursaute aussi un peu à l'affichage de la page. Avec les animations réduites, rien ne bouge : les chevrons s'allument et la ligne s'affiche.
+- Correction (ui) : **l'entrée Maison de la barre latérale garde son libellé une fois ouverte** (#1415, #1417). Ouverte, elle affichait le nom enregistré de la zone racine, « Maison » quelle que soit la langue de l'interface.
+- Correction (ui) : **seul « Nouveau graphique » est surligné sur la page Analyse vide** (#1419, #1420). L'en-tête Analyse l'était aussi, juste au-dessus.
+- Sécurité (dépendances) : semver 7.8.6, qui corrige un ReDoS dans la lecture des plages de versions (#1418). Mises à jour de dépendances : backend, interface, outillage et GitHub Actions (#1410 à #1414).
+- Docs : la démonstration du tap dans [Accès partagé](user/shared-access.md).
+
+---
+
 ## 1.97.x : Historique de la maison et des étages
 
 ### v1.97.0 — 2026-12-08 { #v1-97-0 }
