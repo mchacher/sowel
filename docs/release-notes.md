@@ -11,6 +11,20 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.98.x: A hint on the gate page
+
+### v1.98.0 — 2026-12-19 { #v1-98-0 }
+
+A visitor who taps the disc on the shared access page, instead of sliding it up, is now shown the gesture. This release also fixes two sidebar glitches reported by a user, @luca95b.
+
+- Feat (shared access): **a tap on the guest disc teaches the gesture** (spec 181 R5.25, #1408). A fingertip pulls the disc most of the way up twice, the chevrons light up and a line explains the gesture. A tap never opens anything. Until the phone has opened once, the disc also jumps a little when the page shows. With reduced motion, nothing moves: the chevrons light up and the line shows.
+- Fix (ui): **the Home entry of the sidebar keeps its label when it opens** (#1415, #1417). Once opened, it showed the root zone's stored name, « Maison » whatever the interface language.
+- Fix (ui): **only « New chart » is highlighted on the empty Analyse page** (#1419, #1420). The Analyse header was highlighted too, just above it.
+- Security (deps): semver 7.8.6, fixing a ReDoS in version range parsing (#1418). Dependency updates: backend, UI, toolchains and GitHub Actions (#1410 to #1414).
+- Docs: the tap demonstration in [Shared access](user/shared-access.md).
+
+---
+
 ## 1.97.x: House and floor history
 
 ### v1.97.0 — 2026-12-08 { #v1-97-0 }
