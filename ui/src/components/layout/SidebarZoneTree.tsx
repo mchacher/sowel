@@ -4,6 +4,7 @@ import { ChevronRight, ChevronDown, Home, Layers, DoorOpen } from "lucide-react"
 import { useTranslation } from "react-i18next";
 import type { ZoneWithChildren } from "../../types";
 import { useZones } from "../../store/useZones";
+import { ROOT_ZONE_ID } from "../../lib/constants";
 
 export function SidebarZoneTree({
   collapsed,
@@ -49,6 +50,7 @@ function SidebarZoneNode({
   depth: number;
   activeZoneId?: string;
 }) {
+  const { t } = useTranslation();
   const { zoneId: routeZoneId } = useParams();
   const zoneId = routeZoneId ?? activeZoneId;
   const [expanded, setExpanded] = useState(depth < 1);
@@ -93,7 +95,9 @@ function SidebarZoneNode({
                 <span
                   className={`text-body font-medium transition-colors truncate ${linkActive ? "text-primary" : "text-text group-hover:text-primary"}`}
                 >
-                  {zone.name}
+                  {/* The root zone keeps the label of the closed "Home" entry it replaces:
+                      its stored name is seeded « Maison » whatever the language (#1415). */}
+                  {zone.id === ROOT_ZONE_ID ? t("nav.maison") : zone.name}
                 </span>
               </>
             );
