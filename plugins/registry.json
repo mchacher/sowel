@@ -770,10 +770,10 @@
     "icon": "Radio",
     "author": "luca95b",
     "repo": "luca95b/sowel-plugin-supla-mqtt",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "tags": ["supla", "mqtt", "thermostat", "sensors"],
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
-    "sha256": "4f83f12938e78914c1f7d8cf90179b09cd649dd4a36aa3632cf665612267bffd"
+    "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56"
   }
 ]
