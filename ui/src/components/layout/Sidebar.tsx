@@ -30,7 +30,7 @@ import { useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
-import { getSectionForPath, type SidebarSection } from "./sidebar-section";
+import { getSectionForPath, isAnalyseSubRoute, type SidebarSection } from "./sidebar-section";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
 import { useEquipments } from "../../store/useEquipments";
 import { useSharedAccess } from "../../store/useSharedAccess";
@@ -87,7 +87,7 @@ export function Sidebar() {
   const modesSubActive =
     !collapsed && expandedSection === "modes" && location.pathname.startsWith("/modes/");
   const analyseSubActive =
-    !collapsed && expandedSection === "analyse" && location.pathname.startsWith("/analyse/");
+    !collapsed && expandedSection === "analyse" && isAnalyseSubRoute(location.pathname);
   const energySubActive = !collapsed && expandedSection === "energy" && energyActive;
   const adminSubActive = !collapsed && expandedSection === "admin" && adminActive;
   // Spec 220 — the update dot sits on Administration, where both updates are

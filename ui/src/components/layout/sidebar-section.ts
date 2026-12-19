@@ -18,3 +18,12 @@ export function getSectionForPath(pathname: string, state?: unknown): SidebarSec
   if (ADMIN_ROUTES.some((r) => pathname.startsWith(r))) return "admin";
   return null;
 }
+
+/**
+ * Whether an Analyse route is carried by an item of the open submenu. The bare
+ * workspace is the « New chart » item, a saved chart its own item: the section
+ * header then takes the parent style, without a highlight of its own (#1419).
+ */
+export function isAnalyseSubRoute(pathname: string): boolean {
+  return pathname === "/analyse" || pathname.startsWith("/analyse/");
+}
