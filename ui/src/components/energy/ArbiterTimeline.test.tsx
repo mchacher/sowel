@@ -47,8 +47,23 @@ function emitArbiterActivity(): void {
   useArbiter.setState((s) => ({ timelineRev: s.timelineRev + 1 }));
 }
 
+/** A phone viewport: no media query matches, so the curve shows its 6 h window.
+ *  jsdom 31.3 implements matchMedia against a 1024 px viewport (the 12 h window). */
+function phoneViewport(): void {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
 describe("ArbiterTimeline live refresh (#514)", () => {
   beforeEach(() => {
+    phoneViewport();
     vi.useFakeTimers();
     mockTimeline.mockReset();
     mockTimeline.mockResolvedValue(timelineData());
@@ -58,6 +73,7 @@ describe("ArbiterTimeline live refresh (#514)", () => {
   afterEach(() => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   async function tick(ms: number): Promise<void> {
