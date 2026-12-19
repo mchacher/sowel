@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getSectionForPath } from "./sidebar-section";
+import { getSectionForPath, isAnalyseSubRoute } from "./sidebar-section";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 
 // Spec 196, slice 9 (pr9-retour) — the sidebar used to open Administration on
@@ -37,5 +37,19 @@ describe("sidebar section", () => {
       expect(getSectionForPath(path), path).toBe("admin");
     }
     expect(getSectionForPath("/settings")).toBeNull();
+  });
+});
+
+// #1419: on the bare /analyse workspace, both the Analyse header and the
+// « New chart » item below it were highlighted, the second one indented.
+describe("Analyse submenu", () => {
+  it("lets a submenu item carry the bare workspace and saved charts", () => {
+    expect(isAnalyseSubRoute("/analyse")).toBe(true);
+    expect(isAnalyseSubRoute("/analyse/chart-1")).toBe(true);
+  });
+
+  it("does not claim other routes", () => {
+    expect(isAnalyseSubRoute("/analyses")).toBe(false);
+    expect(isAnalyseSubRoute("/energy")).toBe(false);
   });
 });
