@@ -26,7 +26,7 @@ A **setpoint** is set the same way everywhere -- a thermostat, a pool heat pump,
 
 On a phone, the thermostat and pool heat pump cards show the setpoint next to the temperature: « 21.0° → 20.0° », or « 21.0° · off » when the unit is off.
 
-A thermostat's panel holds the same controls as its equipment page: the setpoint, the operation mode (auto, heat, cool...) and, folded under **Other settings**, everything else the unit offers, such as a heat pump's fan speed or a stove's profile.
+A thermostat opens its panel when you tap its card on a phone, or click its tile outside the buttons on a computer. The panel holds the same controls as its equipment page: the setpoint, the operation mode (auto, heat, cool...) and, folded under **Other settings**, everything else the unit offers, such as a heat pump's fan speed or a stove's profile.
 
 When a recipe drives the equipment and has a mode, its card shows that mode as a small pill under the title, on the left: « Cocoon » on the stove while presence-thermostat is in cocoon, « Eco » when it falls back. It follows the recipe live, on a computer and on a phone, and disappears when you turn the recipe off. On a computer, click the pill to move to the next mode, as on the zone page. On a phone, the tap opens the equipment's panel, where the same pill sits beside the title and changes the mode. Where a tap acts at once (a socket switches on or off), there is no panel: change the mode from the recipe's tile or the zone page. Only the equipment the recipe drives gets it, never the buttons or sensors it merely reads, and only for recipes that say which equipment their mode applies to (presence-thermostat and smart-socket-heating).
 
