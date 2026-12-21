@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { render, screen, userEvent } from "../../test-utils";
 import { EquipmentDetailSheet } from "./WidgetDetailSheet";
@@ -6,7 +6,13 @@ import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 
 // #1424: a thermostat tile opens its equipment page card, mode and extras included.
 
-function open(type: string, data: object[], orders: object[], computed: object[] = []) {
+function open(
+  type: string,
+  data: object[],
+  orders: object[],
+  computed: object[] = [],
+  enabled = true,
+) {
   const send = vi.fn().mockResolvedValue(undefined);
   render(
     <MemoryRouter>
@@ -18,7 +24,7 @@ function open(type: string, data: object[], orders: object[], computed: object[]
             name: "PAC",
             zoneId: "z",
             type,
-            enabled: true,
+            enabled,
             status: "online",
             dataBindings: data,
             orderBindings: orders,
@@ -48,6 +54,9 @@ const heatPumpOrders = [
 ];
 
 describe("thermostat sheet (#1424)", () => {
+  // Opening « Other settings » is remembered per equipment in localStorage.
+  beforeEach(() => localStorage.clear());
+
   it("offers the operation modes and sends the one tapped", async () => {
     const send = open("thermostat", heatPumpData, heatPumpOrders);
     await userEvent.click(screen.getByRole("button", { name: /Cool/ }));
@@ -68,6 +77,13 @@ describe("thermostat sheet (#1424)", () => {
     expect(screen.getByRole("link", { name: /Open the page/ })).toBeTruthy();
   });
 
+  it("offers no control on a disabled thermostat, like its equipment page", () => {
+    open("thermostat", heatPumpData, heatPumpOrders, [], false);
+    expect(screen.queryByRole("button", { name: /Cool/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Raise the setpoint/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Open the page/ })).toBeTruthy();
+  });
+
   it("leaves the pool heat pump on its own sheet, without mode buttons", () => {
     open(
       "pool_heat_pump",
@@ -83,5 +99,6 @@ describe("thermostat sheet (#1424)", () => {
     );
     expect(screen.queryByRole("button", { name: /Cool/ })).toBeNull();
     expect(screen.getByText(/26[.,]5/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Raise the setpoint/ })).toBeTruthy();
   });
 });

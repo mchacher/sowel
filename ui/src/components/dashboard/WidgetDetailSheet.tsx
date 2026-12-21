@@ -208,7 +208,8 @@ export function EquipmentDetailSheet({
         icon={customIcon}
         aside={modePills}
       >
-        <ThermostatCard equipment={equipment} onExecuteOrder={execOrder} />
+        {/* Like its equipment page: a disabled thermostat offers no control. */}
+        {equipment.enabled && <ThermostatCard equipment={equipment} onExecuteOrder={execOrder} />}
       </BottomSheet>
     );
   }
