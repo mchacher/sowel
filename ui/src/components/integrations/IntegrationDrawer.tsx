@@ -141,6 +141,9 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const hasRefresh = !!integration.polling;
   const missing = integration.settings.filter((s) => s.required && !values[s.key]?.trim());
   const hasRequiredEmpty = missing.length > 0;
+  // #1425: on a stopped integration ready to run, Save also starts it, as it
+  // restarts a connected one. OAuth plugins start through their own Connect.
+  const saveStarts = !isDisabled && !isConnected && !hasRequiredEmpty && !integration.supportsOAuth;
   const missingLabels = missing.map((s) => s.label).join(", ");
   const fieldId = (key: string) => `integration-${integration.id}-${key}`;
   const isMarked = (s: IntegrationSettingDef) =>
@@ -173,6 +176,12 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
       if (isConnected) {
         await restartIntegration(integration.id);
         showMessage("success", t("integrations.savedRestarted"));
+        refreshAfterStart();
+      } else if (saveStarts) {
+        // Restart, not start: a disconnected or failed plugin may still hold its
+        // connector, and start() alone would open a second one (#1425 review).
+        await restartIntegration(integration.id);
+        showMessage("success", t("integrations.savedStarted"));
         refreshAfterStart();
       } else {
         showMessage("success", t("integrations.saved"));
@@ -373,7 +382,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                     loading={actionLoading === "start"}
                     onClick={() => handleAction("start")}
                     primary
-                    disabled={hasRequiredEmpty}
+                    disabled={hasRequiredEmpty || saving}
                   />
                   <ActionButton
                     icon={<Power size={14} />}
@@ -482,7 +491,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
         <div className="p-5 border-t border-border">
           <button
             onClick={handleSave}
-            disabled={saving || !dirty}
+            disabled={saving || !dirty || actionLoading !== null}
             className="w-full px-4 py-2.5 text-body font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
           >
             {saving ? (
@@ -490,6 +499,8 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                 <Loader2 size={14} className="animate-spin" />
                 {t("common.saving")}
               </span>
+            ) : saveStarts ? (
+              t("integrations.saveAndStart")
             ) : (
               t("common.save")
             )}

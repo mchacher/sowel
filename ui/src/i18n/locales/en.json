@@ -1071,6 +1071,8 @@
   "integrations.stop": "Stop",
   "integrations.saved": "Configuration saved",
   "integrations.savedRestarted": "Configuration saved, integration restarted",
+  "integrations.saveAndStart": "Save and start",
+  "integrations.savedStarted": "Configuration saved, integration started",
   "integrations.started": "Integration started",
   "integrations.stopped": "Integration stopped",
   "integrations.refresh": "Refresh",

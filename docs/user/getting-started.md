@@ -119,7 +119,7 @@ Open **Administration > Plugins** in the sidebar to browse the catalogue, then *
 
 ![Integrations page](../screenshots/getting-started-integrations-en.png)
 
-Each integration has its own settings panel. Settings vary: some need an MQTT broker URL (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), some need a cloud account (Panasonic, MCZ), some need OAuth credentials (Netatmo, Legrand, SmartThings). Each one ships with a help text describing what it expects.
+Each integration has its own settings panel. Settings vary: some need an MQTT broker URL (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), some need a cloud account (Panasonic, MCZ), some need OAuth credentials (Netatmo, Legrand, SmartThings). Each one ships with a help text describing what it expects. Once the required fields are filled, **Save and start** at the bottom of the panel saves the settings and starts the integration in one click.
 
 Each integration shows a **connection status indicator** (green = connected). You can start, stop, or reload an integration without restarting the engine.
 
