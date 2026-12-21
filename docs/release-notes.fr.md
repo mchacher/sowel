@@ -11,6 +11,20 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.99.x : Le thermostat complet sur le tableau de bord
+
+### v1.99.0 — 2026-12-21 { #v1-99-0 }
+
+Toucher un thermostat sur le tableau de bord ouvre maintenant tout ce qu'offre sa page équipement, mode de fonctionnement compris. Un appareil peut aussi dire avec quelle finesse sa consigne se règle. Tous les changements de cette version, et deux plugins communautaires, viennent d'un utilisateur, @luca95b.
+
+- Nouveauté (tableau de bord) : **le panneau d'un thermostat est la carte de sa page équipement** (#1424, #1428). Consigne, mode de fonctionnement (auto, chaud, froid…) et, repliés sous **Autres réglages**, les autres réglages de l'appareil, comme la vitesse de ventilation d'une pompe à chaleur ou le profil d'un poêle. Un thermostat désactivé n'offre aucune commande, comme sur sa page. La pompe à chaleur de piscine garde son panneau.
+- Nouveauté (appareils) : **un ordre peut déclarer son pas** (spec 236, #1423). Une intégration peut dire que sa consigne se règle au 0,1 °C, et les boutons − / + le suivent. Sans cela, ils gardent un pas de 0,5 : rien ne change pour les intégrations que vous utilisez déjà.
+- Correction (intégrations) : **Enregistrer démarre une intégration arrêtée dès qu'elle est prête** (#1425, #1427). Sur une intégration activée mais arrêtée, dont les champs obligatoires sont remplis, le bouton devient **Enregistrer et démarrer**. Une intégration désactivée ne fait toujours qu'enregistrer.
+- Registre : deux intégrations communautaires de @luca95b, disponibles depuis leur fusion : **SUPLA MQTT** (canaux SUPLA via MQTT, ordres de thermostat en option, #1422) et **ESPHome** (modules via l'API native, #1426). Le pas de consigne de 0,1 °C de SUPLA MQTT prend effet avec cette version.
+- Docs : le panneau du thermostat dans [Tableau de bord](user/dashboard.md), **Enregistrer et démarrer** dans [Premiers pas](user/getting-started.md), `step` dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
 ## 1.98.x : Un geste montré sur la page du portail
 
 ### v1.98.0 — 2026-12-19 { #v1-98-0 }

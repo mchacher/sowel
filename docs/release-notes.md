@@ -11,6 +11,20 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.99.x: The full thermostat on the dashboard
+
+### v1.99.0 — 2026-12-21 { #v1-99-0 }
+
+Tapping a thermostat on the dashboard now opens everything its equipment page offers, operation mode included. A device can also say how finely its setpoint is set. Every change in this release, and two community plugins, come from a user, @luca95b.
+
+- Feat (dashboard): **a thermostat's panel is its equipment page card** (#1424, #1428). Setpoint, operation mode (auto, heat, cool...) and, folded under **Other settings**, the rest of what the unit offers, such as a heat pump's fan speed or a stove's profile. A disabled thermostat offers no control, as on its page. The pool heat pump keeps its panel.
+- Feat (devices): **an order can declare its step** (spec 236, #1423). An integration can say its setpoint takes 0.1 °C, and the − / + buttons follow it. Without it, they keep stepping by 0.5, so nothing changes for the integrations you already use.
+- Fix (integrations): **Save starts a stopped integration once it is ready** (#1425, #1427). On an enabled integration that is not running, with its required fields filled, the button reads **Save and start**. A disabled integration still only saves.
+- Registry: two community integrations by @luca95b, available since their merge: **SUPLA MQTT** (SUPLA channels over MQTT, thermostat orders optional, #1422) and **ESPHome** (nodes over the native API, #1426). The 0.1 °C setpoint step of SUPLA MQTT takes effect with this release.
+- Docs: the thermostat panel in [Dashboard](user/dashboard.md), **Save and start** in [Getting started](user/getting-started.md), `step` in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.98.x: A hint on the gate page
 
 ### v1.98.0 — 2026-12-19 { #v1-98-0 }
