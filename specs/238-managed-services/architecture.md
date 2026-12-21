@@ -98,7 +98,7 @@ Runs the helper, parses the `/dev/serial/by-id` listing, and recognises known co
 
 ### New: `src/api/routes/services.ts` and `src/api/routes/service-ui-proxy.ts`
 
-Admin-only routes (with `preHandler: requireAdmin` on each route, not a path test). The proxy uses `@fastify/http-proxy` (new dependency) with WebSocket support; the upstream is resolved per request from the instance, Sowel's cookie and `Authorization` are removed, and a closed session closes the proxied sockets.
+Admin-only routes (with `preHandler: requireAdmin` on each route, not a path test). The proxy is one route per path that carries an HTTP handler (`@fastify/reply-from`, new dependency) and a WebSocket handler on Sowel's own `@fastify/websocket`, which relays to the service. `@fastify/http-proxy`'s WebSocket mode cannot be used next to `@fastify/websocket`: both upgrade listeners take the socket and the connection closes, whatever its documentation says (spike of 2026-12-21). The relay builds the upstream request itself, so neither Sowel's cookie nor `Authorization` reaches the service (the proxy's default WebSocket header rewrite forwards the cookie), adds the service's interface token, and keeps the proxied sockets per session to close them when the session ends. The upstream is resolved per request from the instance.
 
 ### New: `services/registry.json` and `scripts/check-services-registry.ts`
 

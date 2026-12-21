@@ -72,6 +72,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 | Ports                        | Declared ports, each with its protocol and whether the admin may publish it on the host. Published only when the admin turns it on.                                                                                                   |
 | Environment and config files | From templates filled with inputs, generated secrets and the values of the capabilities the service requires (FR7). A file is `managed` (rewritten at each recreate) or `seed` (written once, at install, then owned by the service). |
 | Privileges                   | `no-new-privileges`, all Linux capabilities dropped, then only those the manifest lists from a short allowlist (none for the first catalog). Never privileged, never the host's PID or IPC namespace.                                 |
+| User                         | The user and group the container runs as. Preferred to adding capabilities: an image that starts as root only to change file ownership (Mosquitto) runs as its own user instead, with no capability at all.                           |
 | Resources                    | A memory limit, required.                                                                                                                                                                                                             |
 | Health                       | A health check (command, HTTP or TCP) and a start timeout.                                                                                                                                                                            |
 | Backup                       | The paths to include in Sowel's backups, and those to exclude, or `false` (FR10).                                                                                                                                                     |
@@ -97,6 +98,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 ### FR6: Networking
 
 - A `sowel`-network service joins the Docker network Sowel's container is on (found by inspecting it) and Sowel reaches it by container name. Nothing is published on the host unless the admin turns a publishable port on.
+- Names resolve on the network docker compose creates, not on Docker's default bridge (Sowel started with `docker run`). There, Sowel creates a `sowel-services` network and connects itself and its services to it. It connects itself again at every boot, because a recreate of its own container (self-update) drops that connection.
 - A `host`-network service reaches Sowel on `127.0.0.1` and the host port Sowel's container publishes. If Sowel publishes no port, the install is refused with that reason.
 - When Sowel itself runs on the host network, `sowel`-network services go on a network Sowel creates for them, with their ports published on `127.0.0.1` only, so Sowel still reaches them.
 - A host port already in use stops the install before anything is created, and the form proposes the external option (a broker already listens on 1883: use it).
@@ -138,6 +140,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 
 - A service with a web interface (Zigbee2MQTT's frontend) is reached through Sowel at `/services/<instance id>/ui/`, behind an admin session, and opened in a new tab. Its port is never published on the host by this path.
 - The proxy carries HTTP and WebSocket, strips Sowel's session cookie and `Authorization` header before forwarding, and serves the interface under its base path (set in the service's config, Zigbee2MQTT's `frontend.base_url`).
+- Where the service supports it, Sowel also sets a token on the interface (Zigbee2MQTT's `frontend.auth_token`) and adds it to the proxied WebSocket, so another container on the network cannot drive the service through its interface.
 - A session that ends closes the proxied WebSocket.
 
 ### FR12: Logs
@@ -183,8 +186,8 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 
 ### FR19: First catalog
 
-- **Mosquitto** (eclipse-mosquitto 2.x): one instance. Provides `mqtt-broker` with a generated user for Sowel and the services. Input: **Reachable from the local network** (off by default): publishes 1883 and creates a second user for devices (Tasmota, Shelly), shown on the instance page. Backs up its config and password file.
-- **Zigbee2MQTT** (koenkk/zigbee2mqtt 2.x): several instances. Inputs: coordinator (serial device or network address), adapter type, base topic (default `zigbee2mqtt`, then `zigbee2mqtt_2`), Zigbee channel. Requires `mqtt-broker`, provides `zigbee2mqtt`, web interface on 8080. Backs up its data directory (database, coordinator backup, configuration, state) without logs. Broker address, credentials and base topic go through the environment (`ZIGBEE2MQTT_CONFIG_*`), so the configuration file stays the service's own.
+- **Mosquitto** (eclipse-mosquitto 2.x): one instance. Runs as its own user (1883) with no capability. Provides `mqtt-broker` with a generated user for Sowel and the services; Sowel writes the password file itself (Mosquitto 2's `$7$` PBKDF2-SHA512 format), with no command run in the container. Input: **Reachable from the local network** (off by default): publishes 1883 and creates a second user for devices (Tasmota, Shelly), shown on the instance page. Backs up its config and password file.
+- **Zigbee2MQTT** (koenkk/zigbee2mqtt 2.x): several instances. Inputs: coordinator (serial device or network address), adapter type, base topic (default `zigbee2mqtt`, then `zigbee2mqtt_2`), Zigbee channel. Requires `mqtt-broker`, provides `zigbee2mqtt`, web interface on 8080. Backs up its data directory (database, coordinator backup, configuration, state) without logs. Broker address, credentials, base topic, serial port, adapter and frontend settings go through the environment (`ZIGBEE2MQTT_CONFIG_*`). Zigbee2MQTT writes them into `configuration.yaml` at each start, so they always win over the file, and the rest of the file stays the service's own. The broker password is therefore in clear in the instance's volume and in Sowel's backups, as plugin passwords already are in Sowel's database. The onboarding page is off (`Z2M_ONBOARD_NO_SERVER`): with no file, Zigbee2MQTT writes its own from the environment, so Sowel writes no seed file.
 - The Zigbee2MQTT and LoRa2MQTT plugins gain their `requires` block in a minor release.
 - Next entries, each a catalog change and not a spec of the mechanism: the Matter bridge (with spec 236's rework), LoRa2MQTT, a Cloudflare tunnel for remote access, Z-Wave JS UI.
 

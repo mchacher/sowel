@@ -49,12 +49,29 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice G: Web interface proxy
 
-- [ ] G.1 `@fastify/http-proxy` with WebSocket, admin session, header stripping, base path; Zigbee2MQTT's `frontend.base_url` set by the manifest.
+- [ ] G.1 One route per path with an HTTP handler (`@fastify/reply-from`) and a WebSocket relay on `@fastify/websocket`, admin session, header stripping, interface token, sockets closed with the session; Zigbee2MQTT's `frontend.base_url` and `frontend.auth_token` set by the manifest.
 
 ### Slice H: Documentation and real hosts
 
 - [ ] H.1 Docs delta of the spec, EN and FR, screenshots.
 - [ ] H.2 Acceptance run on an amd64 VM and on a Raspberry Pi with a real Zigbee dongle: install, pair, second instance, unplug, update, rollback (bad digest on a test catalog), backup and restore on a fresh host, uninstall, shadow mode.
+
+## De-risk results (2026-12-21)
+
+Run on Docker Desktop (arm64) with Zigbee2MQTT 2.14.4 and Mosquitto 2.1.4, without a Zigbee coordinator. Scripts in the session scratchpad, not kept.
+
+| Question                                                     | Result                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zigbee2MQTT configured by `ZIGBEE2MQTT_CONFIG_*`             | Works. Applied by writing them into `configuration.yaml` at each start (`settings.write()` in the onboarding step), so the env always wins; password in clear in the file.                                                                                                                                      |
+| Zigbee2MQTT with no config file                              | Writes its own from the env when `Z2M_ONBOARD_NO_SERVER=1`; no seed file needed.                                                                                                                                                                                                                                |
+| Zigbee2MQTT with `--cap-drop ALL`, `no-new-privileges`       | Starts normally up to the coordinator connection. Device access to check on a real dongle (slice H).                                                                                                                                                                                                            |
+| Frontend under `/services/<id>/ui/` through a Fastify proxy  | Works in headless Chromium: page, assets (relative paths), WebSocket at `<base>/api` (built from `location`), no failed request.                                                                                                                                                                                |
+| `@fastify/http-proxy` WebSocket next to `@fastify/websocket` | Fails: both take the upgrade, connection closed. Replaced by one route with an HTTP handler (`@fastify/reply-from`) and a `wsHandler` relay: 10 checks pass (auth on HTTP and WS, no cookie or `Authorization` upstream, Sowel's `/ws` unaffected, logout closes the relay, client-to-service messages arrive). |
+| A container created by Sowel reached by name                 | Works on a compose-style network. Fails on the default bridge; works after creating a network and connecting Sowel and the service to it.                                                                                                                                                                       |
+| Mosquitto with `--cap-drop ALL`                              | Crash loop as root (ownership change refused). Works as `--user 1883:1883` with no capability, or as root with CHOWN, SETUID, SETGID. The spec takes the first.                                                                                                                                                 |
+| Mosquitto password file written by Sowel                     | A `$7$` PBKDF2-SHA512 line generated in Node is accepted; a wrong password is refused.                                                                                                                                                                                                                          |
+
+Left for slice H on a Linux host: USB device passthrough and the serial listing helper, a host-network service, the network connection lost when Sowel's container is recreated by self-update, a real coordinator.
 
 ## Test Plan
 
