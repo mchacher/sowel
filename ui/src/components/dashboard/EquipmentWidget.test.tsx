@@ -871,7 +871,7 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
               key: "temperature",
               type: "number",
               category: "temperature",
-              value: 20,
+              value: 19,
             },
             {
               ...base,
@@ -921,7 +921,8 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
 
   it("opens the panel on a click outside the controls, and sends nothing", async () => {
     const { onOpenDetail, onExecuteOrder } = tile("thermostat");
-    await userEvent.click(screen.getByText("PAC"));
+    // The temperature, not the title: on a computer the title links to the page.
+    await userEvent.click(screen.getByText("19.0°"));
     expect(onOpenDetail).toHaveBeenCalledOnce();
     expect(onExecuteOrder).not.toHaveBeenCalled();
   });
@@ -942,6 +943,7 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
   it("leaves the pool heat pump tile without a panel", async () => {
     const { onOpenDetail } = tile("pool_heat_pump");
     await userEvent.click(screen.getByText("PAC"));
+    await userEvent.click(screen.getAllByText(/°/)[0]);
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
 });
