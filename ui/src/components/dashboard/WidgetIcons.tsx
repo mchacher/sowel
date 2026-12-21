@@ -1748,10 +1748,12 @@ export function EnergyMeterIcon() {
 
 export function PoolPumpIcon({ on }: { on: boolean }) {
   // Single static SVG — same geometry in both states. Stroke reflects state
-  // (blue ON, muted grey OFF). All filled shapes use transparent + low-alpha
-  // currentColor tints so the icon reads cleanly on both light and dark
-  // cards (no jarring white fills). Water inside the pipes and the tank is
-  // rendered only when ON, via the same currentColor, so it stays on-theme.
+  // (blue ON, muted grey OFF). Filled shapes use low-alpha currentColor tints
+  // so the icon reads cleanly on both light and dark cards; the dial, the
+  // filter and the junction box sit on a card-coloured underlay so the pipes
+  // drawn before them stop at their edge instead of showing through (#1434).
+  // Water inside the pipes and the tank is rendered only when ON, via the
+  // same currentColor, so it stays on-theme.
   const pipeWaterOpacity = on ? 0.35 : 0;
   const tankWaterExtra = on ? 0.08 : 0;
   return (
@@ -1790,29 +1792,65 @@ export function PoolPumpIcon({ on }: { on: boolean }) {
         );
       })()}
 
-      {/* MANOMETER — needle kept at one static angle */}
+      {/* MANOMETER — a dial sitting on the pipe. Its card-coloured face hides the
+       * pipe behind it; read through, the pipe and the needle made a « no
+       * entry » sign (#1434). Short needle and three ticks read as a gauge. */}
       <circle
         cx="28"
-        cy="10"
-        r="5"
+        cy="11"
+        r="5.5"
         stroke="currentColor"
         strokeWidth="1.6"
-        fill="currentColor"
-        fillOpacity="0.04"
+        style={{ fill: "var(--color-surface)" }}
+      />
+      <circle cx="28" cy="11" r="5.5" fill="currentColor" fillOpacity="0.04" />
+      <line
+        x1="24.8"
+        y1="13.6"
+        x2="25.6"
+        y2="12.9"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+        opacity="0.6"
       />
       <line
         x1="28"
-        y1="10"
-        x2="30.5"
-        y2="7.5"
+        y1="7.3"
+        x2="28"
+        y2="8.3"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+        opacity="0.6"
+      />
+      <line
+        x1="31.2"
+        y1="13.6"
+        x2="30.4"
+        y2="12.9"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+        opacity="0.6"
+      />
+      <line
+        x1="28"
+        y1="11"
+        x2="30"
+        y2="8.6"
         stroke="currentColor"
         strokeWidth="1.3"
         strokeLinecap="round"
       />
-      <circle cx="28" cy="10" r="0.9" fill="currentColor" />
+      <circle cx="28" cy="11" r="0.9" fill="currentColor" />
 
       {/* TANK (3-stages) — subtle currentColor tints throughout; the lower
        * body gets extra opacity when ON to hint at a filled reservoir. */}
+      <path
+        d="M8 16 Q8 14 10 14 L18 14 Q20 14 20 16 L20 18 L8 18 Z"
+        style={{ fill: "var(--color-surface)" }}
+      />
       <path
         d="M8 16 Q8 14 10 14 L18 14 Q20 14 20 16 L20 18 L8 18 Z"
         stroke="currentColor"
@@ -1823,12 +1861,17 @@ export function PoolPumpIcon({ on }: { on: boolean }) {
       />
       <path
         d="M8 18 Q5 21 5 25 L5 28 L23 28 L23 25 Q23 21 20 18 Z"
+        style={{ fill: "var(--color-surface)" }}
+      />
+      <path
+        d="M8 18 Q5 21 5 25 L5 28 L23 28 L23 25 Q23 21 20 18 Z"
         stroke="currentColor"
         strokeWidth="1.5"
         fill="currentColor"
         fillOpacity="0.04"
         strokeLinejoin="round"
       />
+      <rect x="4" y="28" width="20" height="3" rx="0.5" style={{ fill: "var(--color-surface)" }} />
       <rect
         x="4"
         y="28"
@@ -1839,6 +1882,10 @@ export function PoolPumpIcon({ on }: { on: boolean }) {
         strokeWidth="1.5"
         fill="currentColor"
         fillOpacity="0.06"
+      />
+      <path
+        d="M5 31 L5 41 Q5 45 10 45 L18 45 Q23 45 23 41 L23 31 Z"
+        style={{ fill: "var(--color-surface)" }}
       />
       <path
         d="M5 31 L5 41 Q5 45 10 45 L18 45 Q23 45 23 41 L23 31 Z"
@@ -1857,6 +1904,7 @@ export function PoolPumpIcon({ on }: { on: boolean }) {
       />
 
       {/* JUNCTION BOX — transparent body + 4 screws */}
+      <rect x="34" y="20" width="16" height="16" rx="1" style={{ fill: "var(--color-surface)" }} />
       <rect
         x="34"
         y="20"
