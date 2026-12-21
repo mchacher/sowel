@@ -178,7 +178,9 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
         showMessage("success", t("integrations.savedRestarted"));
         refreshAfterStart();
       } else if (saveStarts) {
-        await startIntegration(integration.id);
+        // Restart, not start: a disconnected or failed plugin may still hold its
+        // connector, and start() alone would open a second one (#1425 review).
+        await restartIntegration(integration.id);
         showMessage("success", t("integrations.savedStarted"));
         refreshAfterStart();
       } else {
@@ -380,7 +382,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                     loading={actionLoading === "start"}
                     onClick={() => handleAction("start")}
                     primary
-                    disabled={hasRequiredEmpty}
+                    disabled={hasRequiredEmpty || saving}
                   />
                   <ActionButton
                     icon={<Power size={14} />}
@@ -489,7 +491,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
         <div className="p-5 border-t border-border">
           <button
             onClick={handleSave}
-            disabled={saving || !dirty}
+            disabled={saving || !dirty || actionLoading !== null}
             className="w-full px-4 py-2.5 text-body font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
           >
             {saving ? (

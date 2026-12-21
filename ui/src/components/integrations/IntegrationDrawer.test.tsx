@@ -349,20 +349,23 @@ describe("IntegrationDrawer — Save and start (#1425)", () => {
     vi.mocked(api.restartIntegration).mockClear();
   });
 
+  // Restart (stop, then start): a disconnected or failed plugin may still hold
+  // its connector, and a bare start would open a second one.
   it("saves, then starts a stopped integration once its required fields are filled", async () => {
     open(esphome());
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
     await userEvent.type(screen.getByLabelText(/Host/), "192.168.1.50");
     await userEvent.click(screen.getByRole("button", { name: "Save and start" }));
-    await waitFor(() => expect(api.startIntegration).toHaveBeenCalledWith("esphome"));
+    await waitFor(() => expect(api.restartIntegration).toHaveBeenCalledWith("esphome"));
+    expect(api.startIntegration).not.toHaveBeenCalled();
     const saved = vi.mocked(api.updateSettings).mock.invocationCallOrder[0];
-    const started = vi.mocked(api.startIntegration).mock.invocationCallOrder[0];
+    const started = vi.mocked(api.restartIntegration).mock.invocationCallOrder[0];
     expect(saved).toBeLessThan(started);
     expect(await screen.findByText("Configuration saved, integration started")).toBeTruthy();
   });
 
   it("shows the start error, with the settings saved", async () => {
-    vi.mocked(api.startIntegration).mockRejectedValueOnce(new Error("Host unreachable"));
+    vi.mocked(api.restartIntegration).mockRejectedValueOnce(new Error("Host unreachable"));
     open(esphome({ status: "error" }));
     await userEvent.type(screen.getByLabelText(/Host/), "192.168.1.50");
     await userEvent.click(screen.getByRole("button", { name: "Save and start" }));
@@ -376,6 +379,7 @@ describe("IntegrationDrawer — Save and start (#1425)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
     expect(api.startIntegration).not.toHaveBeenCalled();
+    expect(api.restartIntegration).not.toHaveBeenCalled();
   });
 
   it("speaks French", async () => {
