@@ -849,3 +849,99 @@ describe("EquipmentWidget — heater", () => {
     expect(onExecuteOrder.mock.calls[0].slice(-2)).toEqual(["state", sent]);
   });
 });
+
+// #1432: on a computer, a thermostat tile opens the panel a phone opens (#1424).
+describe("EquipmentWidget — thermostat tile opens its panel", () => {
+  const tile = (type: "thermostat" | "pool_heat_pump") => {
+    const onOpenDetail = vi.fn();
+    const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+    const base = makeEquipment().dataBindings[0];
+    const order = makeEquipment().orderBindings[0];
+    render(
+      <EquipmentWidget
+        widget={makeWidget()}
+        equipment={makeEquipment({
+          name: "PAC",
+          type,
+          dataBindings: [
+            {
+              ...base,
+              id: "db-t",
+              alias: "temperature",
+              key: "temperature",
+              type: "number",
+              category: "temperature",
+              value: 20,
+            },
+            {
+              ...base,
+              id: "db-s",
+              alias: "setpoint",
+              key: "setpoint",
+              type: "number",
+              category: "setpoint",
+              value: 20,
+            },
+            {
+              ...base,
+              id: "db-p",
+              alias: "state",
+              key: "state",
+              type: "boolean",
+              category: "appliance_state",
+              value: true,
+            },
+          ] as EquipmentWithDetails["dataBindings"],
+          orderBindings: [
+            {
+              ...order,
+              id: "ob-s",
+              alias: "setpoint",
+              key: "setpoint",
+              type: "number",
+              min: 16,
+              max: 30,
+            },
+            {
+              ...order,
+              id: "ob-p",
+              alias: "power",
+              key: "power",
+              type: "boolean",
+              category: "toggle_power",
+            },
+          ] as EquipmentWithDetails["orderBindings"],
+        })}
+        onExecuteOrder={onExecuteOrder}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+    return { onOpenDetail, onExecuteOrder };
+  };
+
+  it("opens the panel on a click outside the controls, and sends nothing", async () => {
+    const { onOpenDetail, onExecuteOrder } = tile("thermostat");
+    await userEvent.click(screen.getByText("PAC"));
+    expect(onOpenDetail).toHaveBeenCalledOnce();
+    expect(onExecuteOrder).not.toHaveBeenCalled();
+  });
+
+  it("keeps the power button to itself", async () => {
+    const { onOpenDetail, onExecuteOrder } = tile("thermostat");
+    await userEvent.click(screen.getByTitle("Turn off"));
+    expect(onOpenDetail).not.toHaveBeenCalled();
+    expect(onExecuteOrder.mock.calls[0].slice(-2)).toEqual(["power", false]);
+  });
+
+  it("keeps the setpoint stepper to itself", async () => {
+    const { onOpenDetail } = tile("thermostat");
+    await userEvent.click(screen.getByRole("button", { name: /Raise the setpoint/ }));
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+
+  it("leaves the pool heat pump tile without a panel", async () => {
+    const { onOpenDetail } = tile("pool_heat_pump");
+    await userEvent.click(screen.getByText("PAC"));
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+});

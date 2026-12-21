@@ -210,6 +210,9 @@ function EquipmentWidgetBody({
         equipment={equipment}
         onExecuteOrder={execOrder}
         iconKey={widget.icon}
+        // #1432: a thermostat opens the panel a phone opens (#1424), with its
+        // modes and extras; a pool heat pump's panel adds nothing to its tile.
+        onOpenDetail={isThermostat ? onOpenDetail : undefined}
       />
     );
   if (isGate)
@@ -838,12 +841,15 @@ function ThermostatEquipmentWidget({
   equipment,
   onExecuteOrder,
   iconKey,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
   iconKey?: string;
+  /** A click outside the tile's controls opens the equipment's panel (#1432). */
+  onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
   const [executing, setExecuting] = useState<string | null>(null);
@@ -889,7 +895,12 @@ function ThermostatEquipmentWidget({
   };
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Zone 2: Picto + temp + power */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
         <div />
