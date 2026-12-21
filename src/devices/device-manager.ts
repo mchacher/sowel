@@ -73,6 +73,8 @@ export interface DiscoveredDevice {
     category?: string;
     min?: number;
     max?: number;
+    /** Spec 236 — resolution of a numeric order; anything but a number > 0 is ignored. */
+    step?: number;
     enumValues?: string[];
     unit?: string;
     valueOn?: string | number | boolean;
@@ -167,11 +169,11 @@ export class DeviceManager {
         "SELECT * FROM device_orders WHERE device_id = ? AND key = ?",
       ),
       insertDeviceOrder: this.db.prepare(
-        `INSERT INTO device_orders (id, device_id, key, type, category, min_value, max_value, enum_values, unit, value_on, value_off)
-         VALUES (@id, @deviceId, @key, @type, @category, @min, @max, @enumValues, @unit, @valueOn, @valueOff)`,
+        `INSERT INTO device_orders (id, device_id, key, type, category, min_value, max_value, step_value, enum_values, unit, value_on, value_off)
+         VALUES (@id, @deviceId, @key, @type, @category, @min, @max, @step, @enumValues, @unit, @valueOn, @valueOff)`,
       ),
       updateDeviceOrderDef: this.db.prepare(
-        "UPDATE device_orders SET type = ?, category = ?, min_value = ?, max_value = ?, enum_values = ?, unit = ?, value_on = ?, value_off = ? WHERE id = ?",
+        "UPDATE device_orders SET type = ?, category = ?, min_value = ?, max_value = ?, step_value = ?, enum_values = ?, unit = ?, value_on = ?, value_off = ? WHERE id = ?",
       ),
       deleteDeviceOrderById: this.db.prepare("DELETE FROM device_orders WHERE id = ?"),
       getDeviceOrderIds: this.db.prepare("SELECT id, key FROM device_orders WHERE device_id = ?"),
@@ -392,6 +394,7 @@ export class DeviceManager {
             o.category ?? null,
             o.min ?? null,
             o.max ?? null,
+            positiveStep(o.step),
             o.enumValues ? JSON.stringify(o.enumValues) : null,
             o.unit ?? null,
             o.valueOn !== undefined ? JSON.stringify(o.valueOn) : null,
@@ -407,6 +410,7 @@ export class DeviceManager {
             category: o.category ?? null,
             min: o.min ?? null,
             max: o.max ?? null,
+            step: positiveStep(o.step),
             enumValues: o.enumValues ? JSON.stringify(o.enumValues) : null,
             unit: o.unit ?? null,
             valueOn: o.valueOn !== undefined ? JSON.stringify(o.valueOn) : null,
@@ -1005,10 +1009,16 @@ interface DeviceOrderRow {
   category: string | null;
   min_value: number | null;
   max_value: number | null;
+  step_value: number | null;
   enum_values: string | null;
   unit: string | null;
   value_on: string | null;
   value_off: string | null;
+}
+
+/** Spec 236 — a declared step is stored only when it is a finite number > 0. */
+export function positiveStep(step: unknown): number | null {
+  return typeof step === "number" && Number.isFinite(step) && step > 0 ? step : null;
 }
 
 function rowToDevice(row: DeviceRow): Device {
@@ -1074,6 +1084,7 @@ function rowToDeviceOrder(row: DeviceOrderRow): DeviceOrder {
     category: (row.category as OrderCategory) ?? undefined,
     min: row.min_value ?? undefined,
     max: row.max_value ?? undefined,
+    ...(row.step_value !== null ? { step: row.step_value } : {}),
     enumValues,
     unit: row.unit ?? undefined,
     valueOn: parseWireValue(row.value_on),

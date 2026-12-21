@@ -437,7 +437,7 @@ export class EquipmentManager {
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
-                do2.min_value, do2.max_value,
+                do2.min_value, do2.max_value, do2.step_value,
                 do2.enum_values, do2.unit
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
@@ -448,7 +448,7 @@ export class EquipmentManager {
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
-                do2.min_value, do2.max_value,
+                do2.min_value, do2.max_value, do2.step_value,
                 do2.enum_values, do2.unit, do2.value_on, do2.value_off
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
@@ -2605,6 +2605,7 @@ interface OrderBindingJoinRow {
   category: string | null;
   min_value: number | null;
   max_value: number | null;
+  step_value: number | null;
   enum_values: string | null;
   unit: string | null;
   // Selected by getOrderBindingsByAlias only (order dispatch path).
@@ -2792,6 +2793,7 @@ function rowToOrderBindingWithDetails(row: OrderBindingJoinRow): OrderBindingWit
     category: (row.category as OrderCategory) ?? undefined,
     min: row.min_value ?? undefined,
     max: row.max_value ?? undefined,
+    ...(row.step_value !== null ? { step: row.step_value } : {}),
     enumValues,
     unit: row.unit ?? undefined,
   };

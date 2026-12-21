@@ -14,7 +14,14 @@ import {
 function eq(partial: {
   type?: string;
   data?: { alias: string; value: unknown; category?: string; type?: string }[];
-  orders?: { alias: string; deviceId?: string; category?: string; min?: number; max?: number }[];
+  orders?: {
+    alias: string;
+    deviceId?: string;
+    category?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+  }[];
 }): EquipmentWithDetails {
   return {
     id: "eq",
@@ -71,6 +78,15 @@ describe("resolveSetpoint", () => {
       }),
     );
     expect(s).toEqual({ value: 21, order: "setpoint", min: 5, max: 35, step: 0.5 });
+  });
+
+  it("steps by the order's declared step, else by 0.5 (spec 236)", () => {
+    const step = (o: { step?: number }) =>
+      resolveSetpoint(eq({ orders: [{ alias: "setpoint", ...o }] })).step;
+    expect(step({ step: 0.1 })).toBe(0.1);
+    expect(step({})).toBe(0.5);
+    expect(step({ step: 0 })).toBe(0.5);
+    expect(step({ step: -1 })).toBe(0.5);
   });
 
   it("defaults a thermostat to 16–30 and a pool heat pump to 10–30", () => {

@@ -541,6 +541,7 @@ interface DiscoveredDevice {
     category?: OrderCategory;
     min?: number;
     max?: number;
+    step?: number;
     enumValues?: string[];
     unit?: string;
   }[];
@@ -861,6 +862,7 @@ interface DiscoveredDevice {
     min?: number; // For numeric orders: minimum value
     max?: number; // Ordres numériques : valeur maximale. Le min/max d'un ordre set_brightness est
     //               l'échelle du variateur dans l'UI ; 0–254 (Zigbee) seulement s'il n'en déclare pas (#933)
+    step?: number; // Ordres numériques : résolution, > 0 (ex. 0.1 pour une consigne) ; les steppers de consigne l'utilisent, sinon 0,5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
     unit?: string; // Unit (e.g. "C")
   }[];
