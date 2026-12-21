@@ -62,6 +62,7 @@ import {
 } from "./WidgetIcons";
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
 import { BottomSheet } from "./BottomSheet";
+import { ThermostatCard } from "../equipments/ThermostatCard";
 import { CardModePills } from "./CardModePills";
 import { EQUIPMENT_ZONE_SEPARATOR } from "../../lib/zone-path";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
@@ -195,7 +196,9 @@ export function EquipmentDetailSheet({
     );
   }
 
-  if (isThermostat || isPoolHeatPump) {
+  // #1424: a thermostat's sheet is its equipment page card, so the mode
+  // buttons and extras (spec 177) are one tap away and the two never drift.
+  if (isThermostat) {
     return (
       <BottomSheet
         open
@@ -205,7 +208,22 @@ export function EquipmentDetailSheet({
         icon={customIcon}
         aside={modePills}
       >
-        <ThermostatDetailContent equipment={equipment} onExecuteOrder={execOrder} />
+        <ThermostatCard equipment={equipment} onExecuteOrder={execOrder} />
+      </BottomSheet>
+    );
+  }
+
+  if (isPoolHeatPump) {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={modePills}
+      >
+        <PoolHeatPumpDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
     );
   }
@@ -1427,10 +1445,12 @@ function ShutterDetailContent({
 }
 
 // ============================================================
-// Thermostat detail content
+// Pool heat pump detail content
 // ============================================================
 
-function ThermostatDetailContent({
+// A thermostat's sheet renders ThermostatCard (#1424); the pool heat pump keeps
+// this one until its own page card (PoolHeatPumpControl) is brought here too.
+function PoolHeatPumpDetailContent({
   equipment,
   onExecuteOrder,
 }: {
@@ -1438,60 +1458,34 @@ function ThermostatDetailContent({
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [executing, setExecuting] = useState<string | null>(null);
   // Spec 196, slice 8a: one order after the last tap, flushed if the sheet
   // closes first; the thermometer follows the value the stepper shows.
   const setpoint = resolveSetpoint(equipment);
   const commitDelay = useSetpointCommitDelay(equipment);
   const [shownSetpoint, setShownSetpoint] = useState<number | null>(null);
 
-  const isPoolHeatPump = equipment.type === "pool_heat_pump";
-
+  // No power order: the pump's "on" state is derived from `mode`. The water
+  // temperature shown is the computed `effective_water_temperature`, gated by
+  // filtration and mode so only a representative value appears.
   const modeBinding = equipment.dataBindings.find((b) => b.alias === "mode");
-  const insideTempBinding = equipment.dataBindings.find((b) => b.alias === "temperature");
   const effectiveWaterTemp = equipment.computedData?.find(
     (c) => c.alias === "effective_water_temperature",
   );
-
-  // pool_heat_pump has no power order; its "on" state is derived from `mode`.
-  // The water temperature exposed is the computed `effective_water_temperature`
-  // — gated by filtration / mode so we only show a representative value.
-  const isOn = isPoolHeatPump
-    ? typeof modeBinding?.value === "string" && modeBinding.value.toUpperCase() !== "OFF"
-    : thermostatPowerStateBinding(equipment.dataBindings)?.value === true;
-  const insideTemp = isPoolHeatPump
-    ? typeof effectiveWaterTemp?.value === "number"
-      ? effectiveWaterTemp.value
-      : null
-    : typeof insideTempBinding?.value === "number"
-      ? insideTempBinding.value
-      : null;
+  const isOn = typeof modeBinding?.value === "string" && modeBinding.value.toUpperCase() !== "OFF";
+  const waterTemp = typeof effectiveWaterTemp?.value === "number" ? effectiveWaterTemp.value : null;
   const displaySetpoint = shownSetpoint ?? setpoint.value;
-
-  const hasPowerOrder = !isPoolHeatPump && equipment.orderBindings.some((o) => o.alias === "power");
   const setpointOrder = setpoint.order;
-
   const thermometerLevel = setpointLevel(displaySetpoint, setpoint.min, setpoint.max);
-
-  const exec = async (alias: string, value: unknown) => {
-    if (executing) return;
-    setExecuting(alias);
-    try {
-      await onExecuteOrder(alias, value);
-    } finally {
-      setExecuting(null);
-    }
-  };
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Thermometer + current temp */}
+      {/* Thermometer + water temp */}
       <div className="flex items-center justify-center gap-6">
         <ThermometerIcon warm={isOn} level={thermometerLevel} />
         <div className="flex flex-col items-center">
-          {insideTemp !== null ? (
+          {waterTemp !== null ? (
             <span className="text-value font-semibold text-text tabular-nums leading-none">
-              {formatTemperature(insideTemp)}
+              {formatTemperature(waterTemp)}
             </span>
           ) : (
             <span className="text-value text-text-tertiary">{"\u2013"}</span>
@@ -1513,26 +1507,6 @@ function ThermostatDetailContent({
           onCommit={(v) => onExecuteOrder(setpointOrder, v)}
           onShownChange={setShownSetpoint}
         />
-      )}
-
-      {/* Power toggle */}
-      {hasPowerOrder && equipment.enabled && (
-        <button
-          onClick={() => exec("power", !isOn)}
-          disabled={executing === "power"}
-          className={`h-12 flex items-center justify-center gap-2 rounded-sm text-body font-medium transition-all cursor-pointer ${
-            isOn
-              ? "bg-heat/10 text-heat border border-heat/30 hover:bg-heat/20"
-              : "bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20"
-          }`}
-        >
-          {executing === "power" ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : (
-            <Power size={18} strokeWidth={1.5} />
-          )}
-          {isOn ? t("controls.turnOff") : t("controls.turnOn")}
-        </button>
       )}
     </div>
   );
