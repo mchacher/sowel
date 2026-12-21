@@ -58,6 +58,7 @@ import { usePluginUpdates } from "./usePluginUpdates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
 import { InstallPrompt } from "./InstallPrompt";
+import { MobileZoneDrawer } from "./MobileZoneDrawer";
 import { UpdateOverlay } from "../system/UpdateOverlay";
 import { HomeSetupWizard } from "../setup/HomeSetupWizard";
 import { ROOT_ZONE_ID } from "../../lib/constants";
@@ -276,6 +277,7 @@ export function AppLayout() {
 
           {/* Mobile bottom navigation */}
           <MobileNav drawerOpen={drawerOpen} setDrawerOpen={setDrawerOpen} />
+          <MobileZoneDrawer />
         </div>
 
         {/* PWA install prompt */}

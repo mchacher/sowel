@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useNavigate } from "react-router-dom";
-import { Loader2, Home, ChevronRight, Plus, X, Layers, DoorOpen, History } from "lucide-react";
+import { Loader2, Home, Plus, History } from "lucide-react";
 import { useZones } from "../store/useZones";
 import { useEquipments } from "../store/useEquipments";
 import { useAuth } from "../store/useAuth";
 import { useZoneAggregation } from "../store/useZoneAggregation";
-import { useUiState } from "../store/useUiState";
 import { useRecipes } from "../store/useRecipes";
 import { useModes } from "../store/useModes";
 import { Panel } from "../components/home/Panel";
@@ -148,9 +147,6 @@ export function HomePage() {
     [zoneId],
   );
 
-  const drawerOpen = useUiState((s) => s.zoneDrawerOpen);
-  const closeDrawer = useUiState((s) => s.closeZoneDrawer);
-
   const loading = zonesLoading || equipmentsLoading;
   const hasCommands =
     (!!aggData && (aggData.lightsTotal > 0 || aggData.shuttersTotal > 0)) ||
@@ -179,19 +175,6 @@ export function HomePage() {
 
   return (
     <div className="p-4 sm:p-6">
-      {/* Mobile zone drawer (drawer state shared with AppLayout topbar burger via useUiState) */}
-      {drawerOpen && (
-        <MobileZoneDrawer
-          tree={tree}
-          currentZoneId={zoneId}
-          onSelect={(id) => {
-            navigate(`/home/${id}`);
-            closeDrawer();
-          }}
-          onClose={closeDrawer}
-        />
-      )}
-
       {/* Zone header — lead from 640 px, h1 from 1024 px: below lg the compact top
           bar already names the zone, and the zone tree opens from its burger (spec
           196, decision pr1-tablette). */}
@@ -360,115 +343,6 @@ function ZoneNotFound() {
       >
         {t("home.backToHome")}
       </button>
-    </div>
-  );
-}
-
-function MobileZoneDrawer({
-  tree,
-  currentZoneId,
-  onSelect,
-  onClose,
-}: {
-  tree: ZoneWithChildren[];
-  currentZoneId: string | undefined;
-  onSelect: (id: string) => void;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="fixed inset-0 z-50 lg:hidden">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/30" onClick={onClose} />
-      {/* Drawer panel */}
-      <div className="fixed inset-y-0 left-0 w-[280px] bg-surface border-r border-border shadow-lg animate-slide-left overflow-y-auto">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <div className="flex items-center gap-2">
-            <Home size={18} strokeWidth={1.5} className="text-primary" />
-            <span className="text-lead font-semibold text-text">{t("nav.maison")}</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-sm text-text-tertiary hover:text-text-secondary hover:bg-border-light transition-colors"
-          >
-            <X size={18} strokeWidth={1.5} />
-          </button>
-        </div>
-        <nav className="py-2">
-          {tree.map((zone) => (
-            <ZoneTreeItem
-              key={zone.id}
-              zone={zone}
-              currentZoneId={currentZoneId}
-              onSelect={onSelect}
-              depth={0}
-            />
-          ))}
-        </nav>
-      </div>
-    </div>
-  );
-}
-
-function ZoneTreeItem({
-  zone,
-  currentZoneId,
-  onSelect,
-  depth,
-}: {
-  zone: ZoneWithChildren;
-  currentZoneId: string | undefined;
-  onSelect: (id: string) => void;
-  depth: number;
-}) {
-  const isActive = zone.id === currentZoneId;
-  const hasChildren = zone.children.length > 0;
-  const [expanded, setExpanded] = useState(true);
-  const Icon = hasChildren ? Layers : DoorOpen;
-
-  return (
-    <div>
-      <button
-        onClick={() => {
-          if (hasChildren) {
-            setExpanded(!expanded);
-          }
-          onSelect(zone.id);
-        }}
-        className={`w-full flex items-center gap-2 px-4 py-2.5 text-left transition-colors ${
-          isActive ? "bg-primary/8 text-primary font-medium" : "text-text hover:bg-border-light"
-        }`}
-        style={{ paddingLeft: `${16 + depth * 16}px` }}
-      >
-        {hasChildren && (
-          <ChevronRight
-            size={14}
-            strokeWidth={2}
-            className={`text-text-tertiary transition-transform duration-200 flex-shrink-0 ${expanded ? "rotate-90" : ""}`}
-          />
-        )}
-        {!hasChildren && <span className="w-[14px] flex-shrink-0" />}
-        <Icon
-          size={16}
-          strokeWidth={1.5}
-          className={isActive ? "text-primary" : "text-text-tertiary"}
-        />
-        <span className="text-body truncate">{zone.name}</span>
-      </button>
-      {hasChildren && expanded && (
-        <div>
-          {zone.children.map((child) => (
-            <ZoneTreeItem
-              key={child.id}
-              zone={child}
-              currentZoneId={currentZoneId}
-              onSelect={onSelect}
-              depth={depth + 1}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
