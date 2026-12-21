@@ -775,5 +775,19 @@
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
     "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56"
+  },
+  {
+    "id": "esphome",
+    "type": "integration",
+    "name": "ESPHome",
+    "description": "ESPHome nodes over the native API: one device per sub-device, sensors, switches, buttons and lights",
+    "icon": "Cpu",
+    "author": "luca95b",
+    "repo": "luca95b/sowel-plugin-esphome",
+    "version": "0.2.0",
+    "tags": ["esphome", "esp32", "sensors", "native-api"],
+    "sowelVersion": ">=1.5.1",
+    "owner": "luca95b",
+    "sha256": "0bc2db1ab02dd6fc399477a5f5a1a57b3299516ba40977b99497972e46becee3"
   }
 ]
