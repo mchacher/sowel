@@ -761,5 +761,19 @@
     "sowelVersion": ">=1.90.0",
     "owner": "mchacher",
     "sha256": "84e318b6a5d1b88e2ec3f28f498bc1e0771366fe47a5829fea313dcfe7efa78c"
+  },
+  {
+    "id": "supla_mqtt",
+    "type": "integration",
+    "name": "SUPLA MQTT",
+    "description": "SUPLA channels over MQTT: one device per channel, optional thermostat commands",
+    "icon": "Radio",
+    "author": "luca95b",
+    "repo": "luca95b/sowel-plugin-supla-mqtt",
+    "version": "0.1.1",
+    "tags": ["supla", "mqtt", "thermostat", "sensors"],
+    "sowelVersion": ">=1.5.1",
+    "owner": "luca95b",
+    "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56"
   }
 ]
