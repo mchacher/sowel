@@ -272,7 +272,7 @@ describe("IntegrationDrawer — prefilled defaults", () => {
 
   it("lets the defaults be saved as they are", async () => {
     open(z2m());
-    const save = screen.getByRole("button", { name: "Save" });
+    const save = screen.getByRole("button", { name: "Save and start" });
     expect((save as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(save);
     expect(api.updateSettings).toHaveBeenCalledWith({
@@ -300,7 +300,9 @@ describe("IntegrationDrawer — prefilled defaults", () => {
         settingValues: { mqtt_url: "mqtt://192.168.1.42:1883", base_topic: "zigbee2mqtt" },
       }),
     );
-    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Save and start" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("keeps Save off on a connected plugin with unsaved optional defaults", () => {
@@ -314,5 +316,71 @@ describe("IntegrationDrawer — prefilled defaults", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(screen.getByText("boom")).toBeTruthy());
     expect(api.startIntegration).not.toHaveBeenCalled();
+  });
+});
+
+// #1425: Save on a stopped integration only stored the settings; the user had
+// to find the separate Start button. It now saves, then starts.
+describe("IntegrationDrawer — Save and start (#1425)", () => {
+  function esphome(over: Partial<IntegrationInfo> = {}): IntegrationInfo {
+    return {
+      id: "esphome",
+      name: "ESPHome",
+      description: "ESPHome nodes over the native API",
+      icon: "Cpu",
+      status: "not_configured",
+      configured: false,
+      enabled: true,
+      deviceCount: 0,
+      offlineDeviceCount: 0,
+      settings: [
+        { key: "host", label: "Host", type: "text", required: true },
+        { key: "key", label: "Encryption key", type: "password", required: false },
+      ],
+      settingValues: { host: "" },
+      ...over,
+    };
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.startIntegration)
+      .mockClear()
+      .mockResolvedValue(undefined as never);
+    vi.mocked(api.restartIntegration).mockClear();
+  });
+
+  it("saves, then starts a stopped integration once its required fields are filled", async () => {
+    open(esphome());
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(/Host/), "192.168.1.50");
+    await userEvent.click(screen.getByRole("button", { name: "Save and start" }));
+    await waitFor(() => expect(api.startIntegration).toHaveBeenCalledWith("esphome"));
+    const saved = vi.mocked(api.updateSettings).mock.invocationCallOrder[0];
+    const started = vi.mocked(api.startIntegration).mock.invocationCallOrder[0];
+    expect(saved).toBeLessThan(started);
+    expect(await screen.findByText("Configuration saved, integration started")).toBeTruthy();
+  });
+
+  it("shows the start error, with the settings saved", async () => {
+    vi.mocked(api.startIntegration).mockRejectedValueOnce(new Error("Host unreachable"));
+    open(esphome({ status: "error" }));
+    await userEvent.type(screen.getByLabelText(/Host/), "192.168.1.50");
+    await userEvent.click(screen.getByRole("button", { name: "Save and start" }));
+    expect(await screen.findByText("Host unreachable")).toBeTruthy();
+    expect(api.updateSettings).toHaveBeenCalled();
+  });
+
+  it("only saves a disabled integration", async () => {
+    open(esphome({ enabled: false, settingValues: { host: "" } }));
+    await userEvent.type(screen.getByLabelText(/Host/), "192.168.1.50");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+    expect(api.startIntegration).not.toHaveBeenCalled();
+  });
+
+  it("speaks French", async () => {
+    await i18n.changeLanguage("fr");
+    open(esphome({ settingValues: { host: "192.168.1.50" } }));
+    expect(screen.getByRole("button", { name: "Enregistrer et démarrer" })).toBeTruthy();
   });
 });

@@ -141,6 +141,9 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const hasRefresh = !!integration.polling;
   const missing = integration.settings.filter((s) => s.required && !values[s.key]?.trim());
   const hasRequiredEmpty = missing.length > 0;
+  // #1425: on a stopped integration ready to run, Save also starts it, as it
+  // restarts a connected one. OAuth plugins start through their own Connect.
+  const saveStarts = !isDisabled && !isConnected && !hasRequiredEmpty && !integration.supportsOAuth;
   const missingLabels = missing.map((s) => s.label).join(", ");
   const fieldId = (key: string) => `integration-${integration.id}-${key}`;
   const isMarked = (s: IntegrationSettingDef) =>
@@ -173,6 +176,10 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
       if (isConnected) {
         await restartIntegration(integration.id);
         showMessage("success", t("integrations.savedRestarted"));
+        refreshAfterStart();
+      } else if (saveStarts) {
+        await startIntegration(integration.id);
+        showMessage("success", t("integrations.savedStarted"));
         refreshAfterStart();
       } else {
         showMessage("success", t("integrations.saved"));
@@ -490,6 +497,8 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                 <Loader2 size={14} className="animate-spin" />
                 {t("common.saving")}
               </span>
+            ) : saveStarts ? (
+              t("integrations.saveAndStart")
             ) : (
               t("common.save")
             )}
