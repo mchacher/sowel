@@ -379,6 +379,12 @@ Specs are grouped by theme and annotated with status:
 | --- | ---------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 230 | Solite annexes: a Solite box shown and operated from Sowel | 🟡     | Slices A to E built: an admin attaches a Solite box (`AnnexClient`, mDNS `annexes/discovered`); its rooms, equipments, devices mirrored read-only (`AnnexMirror`, `annexId`, 409); orders go to the box; its recipes and modes shown. Shipped in v1.93.0. |
 
+## Managed services (draft)
+
+| #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                    |
+| --- | -------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 238 | Managed services: packaged services installed from Sowel | 🟡     | An admin installs official services (Mosquitto, Zigbee2MQTT, later Matter) in one click, then Sowel manages them over the Docker socket: plugin settings filled (`requires`), health, updates, backups, integration diagnosis. Unreleased. |
+
 ---
 
 ## How to use this index after context loss
