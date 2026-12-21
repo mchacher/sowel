@@ -119,7 +119,7 @@ Ouvrez **Administration > Plugins** pour parcourir le catalogue, puis **Administ
 
 ![Page intégrations](../screenshots/getting-started-integrations-fr.png)
 
-Chaque intégration a son propre panneau. Les réglages varient : URL d'un broker MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), compte cloud (Panasonic, MCZ), identifiants OAuth (Netatmo, Legrand, SmartThings). Chacune embarque un texte d'aide qui décrit ce qu'elle attend.
+Chaque intégration a son propre panneau. Les réglages varient : URL d'un broker MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), compte cloud (Panasonic, MCZ), identifiants OAuth (Netatmo, Legrand, SmartThings). Chacune embarque un texte d'aide qui décrit ce qu'elle attend. Une fois les champs obligatoires remplis, **Enregistrer et démarrer**, en bas du panneau, enregistre les réglages et démarre l'intégration en un clic.
 
 Chaque intégration affiche un **indicateur de statut de connexion** (vert = connecté). Vous pouvez démarrer, arrêter ou recharger une intégration sans redémarrer le moteur.
 

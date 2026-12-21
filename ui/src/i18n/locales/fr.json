@@ -1071,6 +1071,8 @@
   "integrations.stop": "Arrêter",
   "integrations.saved": "Configuration enregistrée",
   "integrations.savedRestarted": "Configuration enregistrée, intégration redémarrée",
+  "integrations.saveAndStart": "Enregistrer et démarrer",
+  "integrations.savedStarted": "Configuration enregistrée, intégration démarrée",
   "integrations.started": "Intégration démarrée",
   "integrations.stopped": "Intégration arrêtée",
   "integrations.refresh": "Rafraîchir",
