@@ -271,12 +271,15 @@ describe("ModeManager", () => {
       ]);
       manager.setZoneImpact(modeId, "zone-b", [
         { type: "order", equipmentId: "eq-2", orderAlias: "setpoint", value: 12 },
+        { type: "recipe_params", instanceId: "inst-2", params: { light: "eq-3" } },
         { type: "recipe_toggle", instanceId: "inst-1", enabled: false },
       ]);
       manager.activateMode(modeId);
       const disabled = recipeManager.disableInstance.mock.invocationCallOrder[0];
+      const params = recipeManager.updateInstanceParams.mock.invocationCallOrder[0];
+      expect(disabled).toBeLessThan(params);
       for (const order of equipmentManager.executeOrder.mock.invocationCallOrder) {
-        expect(disabled).toBeLessThan(order);
+        expect(params).toBeLessThan(order);
       }
     });
 

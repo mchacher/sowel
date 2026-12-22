@@ -17,7 +17,8 @@ function makePackageManager(overrides: Partial<Record<string, unknown>> = {}) {
     updateFiles: vi.fn(),
     getInstalledByType: vi.fn(() => []),
     getPackageDir: vi.fn((id: string) => `/nonexistent/${id}`),
-    getById: vi.fn(() => undefined),
+    getById: vi.fn(() => ({ enabled: true, manifest: {} })),
+    setEnabled: vi.fn(),
     downloadMissing: vi.fn(),
     ...overrides,
   } as unknown as PackageManager;
@@ -131,6 +132,31 @@ describe("RecipeLoader", () => {
       expect(pm.updateFiles).toHaveBeenCalled();
       expect(rm.registerExternal).toHaveBeenCalled();
       expect(rm.restartInstancesOfRecipe).toHaveBeenCalledWith("temp-recipe");
+    });
+
+    it("runs nothing when the package is disabled, until it is enabled", async () => {
+      const dir = writeRecipePackage("named");
+      tmpDirs.push(dir);
+      const pm = makePackageManager({
+        updateFiles: vi.fn(async () => ({ id: "temp-recipe", version: "2.0.0" })),
+        getPackageDir: vi.fn(() => dir),
+        getById: vi.fn(() => ({ enabled: false, manifest: {} })),
+      });
+      const rm = makeRecipeManager();
+      const loader = new RecipeLoader(pm, rm, logger);
+
+      await loader.update("temp-recipe");
+      expect(rm.registerExternal).not.toHaveBeenCalled();
+      expect(rm.restartInstancesOfRecipe).not.toHaveBeenCalled();
+
+      await loader.enable("temp-recipe");
+      expect(pm.setEnabled).toHaveBeenCalledWith("temp-recipe", true);
+      expect(rm.restartInstancesOfRecipe).toHaveBeenCalledWith("temp-recipe");
+    });
+
+    it("enable reports a load failure", async () => {
+      const loader = new RecipeLoader(makePackageManager(), makeRecipeManager(), logger);
+      await expect(loader.enable("ghost")).rejects.toThrow();
     });
 
     it("does not restart instances if the reload fails after updateFiles", async () => {

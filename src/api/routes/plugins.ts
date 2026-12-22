@@ -528,8 +528,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
 
     try {
       if (packageManager.getById(request.params.id)?.type === "recipe") {
-        packageManager.setEnabled(request.params.id, true);
-        await recipeLoader.loadNewlyInstalled(request.params.id);
+        await recipeLoader.enable(request.params.id);
       } else {
         await pluginLoader.enable(request.params.id);
       }

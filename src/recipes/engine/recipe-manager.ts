@@ -245,11 +245,15 @@ export class RecipeManager {
    * Stop every running instance of a recipe as "disable" (hand the load back)
    * without touching the persisted enabled flag: the package is being removed
    * or switched off, and a reinstall must find the instances as they were.
+   * The recipe is unregistered too.
    */
   stopInstancesOfRecipe(recipeId: string): void {
     for (const [instanceId, running] of [...this.running]) {
       if (running.instance.recipeId === recipeId) this.stopInstance(instanceId, "disable");
     }
+    // As after a reboot: nothing (a mode, a settings save) can start it again
+    // until its package is loaded.
+    this.registry.delete(recipeId);
   }
 
   // ============================================================
@@ -459,7 +463,7 @@ export class RecipeManager {
     // new instance no longer knows an equipment or zone the old one drove, and
     // nobody would hand it back: those updates stop as "disable".
     const reference = (p: Record<string, unknown>, slotId: string): string =>
-      JSON.stringify([p[slotId] ?? []].flat().sort());
+      JSON.stringify([p[slotId]].flat().filter(Boolean).sort());
     const oldParams = rowToInstance(row).params;
     const changesTarget = registered.info.slots.some(
       (slot) =>

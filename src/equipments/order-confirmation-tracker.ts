@@ -415,6 +415,8 @@ export class OrderConfirmationTracker {
     source?: OrderSource,
     startedAt?: number,
   ): void {
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
     const key = `${equipmentId}:${alias}`;
 
@@ -1332,6 +1334,8 @@ export class OrderConfirmationTracker {
     // The existing entry already carries retried=true, so the single-replay
     // guarantee holds.
     if (source?.kind === "external" && source.channel === RETRY_CHANNEL) return;
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
