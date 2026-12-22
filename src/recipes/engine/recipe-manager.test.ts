@@ -357,6 +357,13 @@ describe("RecipeManager", () => {
       expect(reasons).toEqual(["restart", "disable", "disable", "disable"]);
     });
 
+    it("disable on a package removal, and the instance stays enabled", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.stopInstancesOfRecipe("reasoned");
+      expect(reasons).toEqual(["disable"]);
+      expect(manager.getInstances().find((x) => x.id === i.id)?.enabled).toBe(true);
+    });
+
     it("restart on a package update", () => {
       manager.createInstance("reasoned", {});
       manager.restartInstancesOfRecipe("reasoned");

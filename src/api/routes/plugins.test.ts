@@ -55,7 +55,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       opts.removeSource?.(repo);
     },
     getStore: () => [],
-    getById: () => undefined,
+    getById: (id: string) => (id.startsWith("recipe-") ? { type: "recipe" } : undefined),
     getCurrentVersion: () => "1.63.0",
     sources: new Map((opts.personalSources ?? []).map((r) => [r, {}])),
     listPersonalSources: () => [],
@@ -77,6 +77,8 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
         calls.push(["pluginLoader.update", id, o]);
         return { id, version: "1.0.1" };
       },
+      uninstall: async (id: string) => void calls.push(["pluginLoader.uninstall", id]),
+      disable: async (id: string) => void calls.push(["pluginLoader.disable", id]),
     },
     recipeLoader: {
       loadNewlyInstalled: async () => {},
@@ -86,6 +88,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       update: async (id: string, o?: unknown) => {
         calls.push(["recipeLoader.update", id, o]);
       },
+      stopInstances: (id: string) => void calls.push(["recipeLoader.stopInstances", id]),
     },
     integrationRegistry: { getById: (id: string) => opts.integrations?.[id] },
     auditLogger: { log: () => {} },
@@ -478,5 +481,23 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("uninstalling or disabling a recipe package", () => {
+  it.each(["uninstall", "disable"])("stops its running instances before the %s", async (op) => {
+    app = await buildApp();
+    const res = await app.inject({ method: "POST", url: `/api/v1/plugins/recipe-x/${op}` });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([
+      ["recipeLoader.stopInstances", "recipe-x"],
+      [`pluginLoader.${op}`, "recipe-x"],
+    ]);
+  });
+
+  it("leaves recipes alone when the package is an integration", async () => {
+    app = await buildApp();
+    await app.inject({ method: "POST", url: "/api/v1/plugins/some-plugin/uninstall" });
+    expect(calls).toEqual([["pluginLoader.uninstall", "some-plugin"]]);
   });
 });

@@ -400,6 +400,13 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     },
   );
 
+  // A recipe package's instances run from its files: stop them (handing their
+  // load back) before the files go or the package is switched off. Their
+  // enabled flag stays, so a reinstall finds them.
+  const stopRecipeInstances = (id: string): void => {
+    if (packageManager.getById(id)?.type === "recipe") recipeLoader.stopInstances(id);
+  };
+
   // POST /api/v1/plugins/:id/uninstall
   app.post<{ Params: { id: string } }>("/api/v1/plugins/:id/uninstall", async (request, reply) => {
     if (!request.auth || request.auth.role !== "admin") {
@@ -407,6 +414,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.uninstall(request.params.id);
       deps.onUninstalled?.(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin uninstalled via API");
@@ -544,6 +552,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.disable(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin disabled via API");
       auditLogger.log({
