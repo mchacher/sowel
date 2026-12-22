@@ -1364,6 +1364,17 @@ describe("ServiceManager", () => {
       expect(alarms()).toEqual(["system.alarm.raised", "system.alarm.resolved"]);
     });
 
+    it("ends the restart-loop alarm when the service is uninstalled", async () => {
+      const id = await installBroker();
+      await manager.start();
+      for (let i = 0; i < 9; i++) docker.emit("die", id);
+      await vi.waitFor(() => expect(manager.get(id).stateReason).toBe("restart_loop"));
+      await (
+        await manager.uninstall(id)
+      ).done;
+      expect(events.filter((e) => e.type === "system.alarm.resolved")).toHaveLength(1);
+    });
+
     it("does not take a container left without its files for a stopped one", async () => {
       const id = await installBroker();
       db.prepare("UPDATE managed_service_instances SET state = 'installing'").run();
