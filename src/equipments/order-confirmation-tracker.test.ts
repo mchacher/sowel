@@ -644,6 +644,21 @@ describe("OrderConfirmationTracker", () => {
       expect(executeOrderCalls).toHaveLength(1);
     });
 
+    it("resolves an unconfirmed-order alarm when its equipment is removed", () => {
+      emitOrder("ON");
+      vi.advanceTimersByTime(60_000);
+      expect(alarmsRaised()).toHaveLength(1);
+
+      eventBus.emit({
+        type: "equipment.removed",
+        equipmentId: "eq-1",
+        equipmentName: "Lampe",
+        zoneId: "z",
+      });
+      expect(alarmsResolved()).toHaveLength(1);
+      expect(alarmsResolved()[0]).toMatchObject({ alarmId: "order-unconfirmed:eq-1:state" });
+    });
+
     it("releases a stateless order's inherited alarm instead of orphaning it", () => {
       // An alarmed order superseded by one nothing can confirm: the entry is
       // dropped after its replay, so the alarm has to be resolved here or it

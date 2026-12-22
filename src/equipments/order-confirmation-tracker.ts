@@ -362,6 +362,15 @@ export class OrderConfirmationTracker {
           this.logger.error({ err }, "Failed order tracking failed");
         }
       }),
+      // Nothing is left to confirm on an equipment that is gone: end its alarms.
+      this.eventBus.onType("equipment.removed", (event) => {
+        for (const [key, entry] of this.pending) {
+          if (entry.equipmentId !== event.equipmentId) continue;
+          if (entry.timer) clearTimeout(entry.timer);
+          if (entry.alarmRaised) this.resolveAlarm(entry, "equipment removed");
+          this.pending.delete(key);
+        }
+      }),
       this.eventBus.onType("system.integration.connected", (event) => {
         try {
           this.handleIntegrationConnected(event.integrationId);
