@@ -26,7 +26,6 @@ CREATE TABLE managed_service_links (
   consumer_kind TEXT NOT NULL,           -- 'plugin' | 'instance'
   consumer_id TEXT NOT NULL,
   capability TEXT NOT NULL,
-  written TEXT NOT NULL DEFAULT '{}',    -- JSON, settings last given to a plugin
   created_at TEXT NOT NULL,
   UNIQUE (instance_id, consumer_kind, consumer_id, capability)
 );
