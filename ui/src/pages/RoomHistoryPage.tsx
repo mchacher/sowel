@@ -85,7 +85,7 @@ function RoomHistoryView() {
   const [open, setOpen] = useState<Set<GroupKey>>(new Set());
   /** Null: the cursor sits on the data end (now on the current window). */
   const [cursor, setCursor] = useState<number | null>(null);
-  const [stacked, setStacked] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
 
   const span = PERIOD_MS[period];
   const to = now - offset * span;
@@ -96,7 +96,7 @@ function RoomHistoryView() {
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 1023px)");
-    const on = () => setStacked(mq.matches);
+    const on = () => setCompact(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
@@ -244,7 +244,7 @@ function RoomHistoryView() {
           <div className="card px-3 lg:px-4 pb-2">
             <RoomHistoryPlot
               groups={highlightFirst(shown, highlight)}
-              stacked={stacked}
+              compact={compact}
               live={live}
               zoneData={zoneData}
               open={open}

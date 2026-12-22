@@ -25,19 +25,19 @@ import { currentLocale, formatClockTime, formatNumber } from "../../lib/format";
 
 /**
  * Spec 232 — the room history plot of the page: one shared time axis, curves
- * on top, bands below, one cursor across every lane. Custom SVG (a name column,
- * bands and one cursor across lanes do not fit Recharts' model).
+ * on top, bands below, one cursor across every lane. Custom SVG (bands and one
+ * cursor across lanes do not fit Recharts' model).
  *
  * Each lane carries its own value at the cursor (amended 2026-12-22: there are
- * no tiles), above the lane when stacked, in a column on its left otherwise.
+ * no tiles), on the name line above it, so the plot takes the full width.
  * The time axis sits on top and stays there while the lanes scroll. Nothing is
  * written over a curve but the setpoint's name, where the curve leaves room;
  * the scale has its own gutter on the right.
  */
 interface RoomHistoryPlotProps {
   groups: LaneGroup[];
-  /** Below lg: names above the lanes, the plot on the full width, no scale. */
-  stacked: boolean;
+  /** Below lg: lower curves, no scale, values at the right end of the name line. */
+  compact: boolean;
   /** The cursor is on now, on the current window: values are the live ones. */
   live: boolean;
   zoneData: ZoneAggregatedData | undefined;
@@ -63,19 +63,20 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const CURVE_H = 60;
 const TEMP_H = 104;
 const FEW_SCALE = 1.5;
-/** The same, stacked. */
-const STACKED_CURVE_H = 46;
-const STACKED_TEMP_H = 72;
-const STACKED_FEW_SCALE = 1.8;
+/** The same, compact. */
+const COMPACT_CURVE_H = 46;
+const COMPACT_TEMP_H = 72;
+const COMPACT_FEW_SCALE = 1.8;
 const STEP_H = 36;
 const HEAT_H = 22;
 const BAND_H = 16;
 /** Height of the name line of a lane, and of a detail lane. */
 const NAME_H = 26;
 const CHILD_NAME_H = 16;
-/** Side by side: the name column, and the scale's gutter. */
-const NAME_COL = 264;
+/** The scale's gutter, on the right (from lg). */
 const SCALE_GUTTER = 52;
+/** From lg the values line up: the width kept for the names before them. */
+const NAME_W = 112;
 /** Below this plot width the lowest and highest values leave the name line. */
 const READOUT_MIN_W = 290;
 /** Below this plot width, a tick every 6 h rather than 3, and weekdays without their number. */
@@ -84,7 +85,7 @@ const WIDE_PLOT = 520;
 const AXIS_H = 34;
 
 export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
-  const { groups, stacked, live, zoneData, open, onToggleDetail, from, to, end, nights } = props;
+  const { groups, compact, live, zoneData, open, onToggleDetail, from, to, end, nights } = props;
   const { dayTicks, cursor, onCursor } = props;
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -99,16 +100,16 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     return () => ro.disconnect();
   }, []);
 
-  const X0 = stacked ? 0 : NAME_COL;
-  const X1 = Math.max(width - (stacked ? 2 : SCALE_GUTTER), X0 + 10);
-  const wide = X1 - X0 >= WIDE_PLOT;
+  const X0 = 0;
+  const X1 = Math.max(width - (compact ? 2 : SCALE_GUTTER), 10);
+  const wide = X1 >= WIDE_PLOT;
   const xs = (tm: number) => X0 + ((tm - from) / (to - from)) * (X1 - X0);
   // A room with few groups gets taller curves.
   const few = groups.length <= 3;
   const curveH = (key: GroupKey) => {
-    const temp = stacked ? STACKED_TEMP_H : TEMP_H;
-    const other = stacked ? STACKED_CURVE_H : CURVE_H;
-    return (key === "temp" ? temp : other) * (few ? (stacked ? STACKED_FEW_SCALE : FEW_SCALE) : 1);
+    const temp = compact ? COMPACT_TEMP_H : TEMP_H;
+    const other = compact ? COMPACT_CURVE_H : CURVE_H;
+    return (key === "temp" ? temp : other) * (few ? (compact ? COMPACT_FEW_SCALE : FEW_SCALE) : 1);
   };
 
   // The temperature group's setpoint, written in the heating band's segments.
@@ -121,13 +122,13 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     group: LaneGroup;
     lane: Lane;
     child: boolean;
-    /** Top of the lane's own drawing (under its name line when stacked). */
+    /** Top of the lane's own drawing (under its name line). */
     y: number;
     h: number;
   }
-  const gap = stacked ? 10 : 20;
+  const gap = compact ? 10 : 16;
   const rows: Row[] = [];
-  let y = stacked ? 8 : 14;
+  let y = 8;
   for (const group of groups) {
     const lanes: { lane: Lane; child: boolean }[] = [{ lane: group.aggregate, child: false }];
     if (open.has(group.key)) for (const d of group.detail) lanes.push({ lane: d, child: true });
@@ -136,10 +137,9 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       if (lane.kind === "line") h = Math.round(curveH(group.key) * (child ? 0.5 : 1));
       else if (lane.kind === "step") h = Math.round(STEP_H * (child ? 0.5 : few ? 1.4 : 1));
       else h = child ? 10 : group.key === "heating" ? HEAT_H : BAND_H;
-      if (stacked) y += child ? CHILD_NAME_H : NAME_H;
+      y += child ? CHILD_NAME_H : NAME_H;
       rows.push({ group, lane, child, y, h });
-      // Side by side, a band's detail lines start below its name, not on it.
-      y += h + (child ? 6 : !stacked && lanes.length > 1 ? 8 : 0);
+      y += h + (child ? 6 : 0);
     });
     y += gap;
   }
@@ -173,8 +173,6 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
   const onMove = (clientX: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
-    // The name column does not move the cursor.
-    if (clientX - r.left < X0) return;
     const px = Math.min(clientX - r.left, X1);
     onCursor(Math.min(from + ((px - X0) / (X1 - X0)) * (to - from), end));
   };
@@ -205,6 +203,11 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     // Counted in series, not detail lines (one per sub-zone under a parent, spec 235).
     return t(`roomHistory.${CURVE_RULE[g.key] ?? "mean"}Of`, { count: g.count });
   };
+
+  // Two sizes on a name line from lg, the name and its value alike; below lg the
+  // value alone is larger, it is read at arm's length.
+  const nameSize = compact ? "text-small" : "text-body";
+  const noteSize = compact ? "text-micro" : "text-caption";
 
   const nightRects = nights.map((n) => {
     const a = Math.max(xs(Date.parse(n.start)), X0);
@@ -274,7 +277,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     from={from}
                     end={end}
                     child={child}
-                    scale={!stacked}
+                    scale={!compact}
                     groupKey={group.key}
                     cursor={child ? null : cursor}
                   />
@@ -302,23 +305,17 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
         </svg>
       )}
       {width > 0 &&
-        rows.map(({ group, lane, child, y: ry, h }) => {
+        rows.map(({ group, lane, child, y: ry }) => {
           const name = child ? (lane.name ?? "") : t(`roomHistory.group.${group.key}`);
           const expandable = !child && group.detail.length > 0;
           const isOpen = open.has(group.key);
           const ex =
-            !child && lane.kind === "line" && !(stacked && width < READOUT_MIN_W)
+            !child && lane.kind === "line" && !(compact && width < READOUT_MIN_W)
               ? windowExtremes(lane.points, from, end, lane.stepped)
               : null;
-          // The name line: above the lane when stacked, in the column on its left otherwise.
+          // The name line, above the lane.
           const nameH = child ? CHILD_NAME_H : NAME_H;
-          const boxTop =
-            AXIS_H +
-            (stacked
-              ? ry - nameH
-              : lane.kind === "line" && !child
-                ? ry - 3
-                : ry + h / 2 - nameH / 2);
+          const boxTop = AXIS_H + ry - nameH;
           const readName = (w: "min" | "max") =>
             ex
               ? t(w === "min" ? "roomHistory.lowestAt" : "roomHistory.highestAt", {
@@ -327,7 +324,9 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                 })
               : "";
           const readout = ex && (
-            <span className="inline-flex flex-shrink-0 items-center gap-x-1 text-micro text-text-tertiary tabular-nums">
+            <span
+              className={`inline-flex flex-shrink-0 items-center gap-x-1 ${noteSize} text-text-tertiary tabular-nums`}
+            >
               {(["min", "max"] as const).map((w) => (
                 <button
                   key={w}
@@ -364,7 +363,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               aria-expanded={isOpen}
               aria-label={t("roomHistory.detailOf", { name, count: group.detail.length })}
               title={isOpen ? t("roomHistory.collapse") : t("roomHistory.detail")}
-              className="inline-flex max-w-full items-center gap-0.5 h-6 rounded-sm text-small text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0"
+              className={`inline-flex max-w-full items-center gap-0.5 h-6 rounded-sm ${nameSize} text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0`}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleDetail(group.key);
@@ -376,7 +375,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           ) : (
             <span
               className={`max-w-full truncate ${
-                child ? "text-micro text-text-tertiary pl-3" : "text-small text-text-secondary"
+                child ? `${noteSize} text-text-tertiary pl-3` : `${nameSize} text-text-secondary`
               }`}
             >
               {child && lane.zoneId ? (
@@ -393,27 +392,39 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               )}
             </span>
           );
+          const value = !child && (
+            <span
+              className={`flex-shrink-0 font-semibold text-text tabular-nums whitespace-nowrap ${compact ? "text-lead ml-auto" : nameSize}`}
+            >
+              {cursorWord(t, group.key, groupReading(group, cursor, live, zoneData))}
+            </span>
+          );
           return (
             <div
               key={`l:${group.key}:${lane.id}`}
-              className="absolute"
-              style={{ left: 0, top: boxTop, width: stacked ? X1 : X0 - 24 }}
+              className={`absolute flex gap-2 ${compact ? "items-center" : "items-baseline"}`}
+              style={{ left: 0, top: boxTop, width: X1, height: nameH }}
               onMouseMove={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-2" style={{ height: nameH }}>
-                {title}
-                {stacked && readout}
-                {!child && (
-                  <span className="ml-auto flex-shrink-0 text-lead font-semibold text-text tabular-nums whitespace-nowrap">
-                    {cursorWord(t, group.key, groupReading(group, cursor, live, zoneData))}
-                  </span>
-                )}
-              </div>
-              {!stacked && !child && lane.kind === "line" && (
-                <div className="flex items-center justify-between gap-2 -ml-0.5 text-micro text-text-tertiary tabular-nums whitespace-nowrap">
+              {compact || child ? (
+                <>
+                  {title}
                   {readout}
-                  <span className="ml-auto">{subLine(group)}</span>
-                </div>
+                  {value}
+                </>
+              ) : (
+                <>
+                  <span className="flex-shrink-0 flex" style={{ minWidth: NAME_W }}>
+                    {title}
+                  </span>
+                  {value}
+                  {readout && <span className="ml-2">{readout}</span>}
+                  {lane.kind !== "band" && (
+                    <span className="ml-1 text-caption text-text-tertiary whitespace-nowrap">
+                      {subLine(group)}
+                    </span>
+                  )}
+                </>
               )}
             </div>
           );
