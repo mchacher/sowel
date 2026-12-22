@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
@@ -37,6 +39,7 @@ import { imageRef, validateCatalogEntry } from "./manifest.js";
 import { generateSecrets } from "./secrets.js";
 import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
+import { loadServiceData, saveServiceData } from "./service-data.js";
 import { ServiceError } from "./service-error.js";
 import { deriveState, isDeviceMissing, RestartCounter } from "./service-state.js";
 import { ServiceStore } from "./service-store.js";
@@ -110,6 +113,8 @@ export interface ServiceManagerDeps {
   /** Identity of this Sowel: it touches only the containers that carry it. */
   sowelId: string;
   shadowMode: boolean;
+  /** Where the copy of a service's data made before its update is kept. */
+  snapshotDir: string;
   healthPollMs?: number;
 }
 
@@ -317,10 +322,6 @@ export class ServiceManager {
     const links = this.store.requiresOf(instance.id);
     for (const need of manifest.requires)
       requires[need.capability] = links[need.capability] ?? null;
-    const updatable =
-      latest !== null &&
-      this.catalog.isCompatible(latest) &&
-      isNewerVersion(latest.version, version);
     return {
       id: instance.id,
       serviceId: instance.serviceId,
@@ -328,7 +329,7 @@ export class ServiceManager {
       containerName: instance.containerName,
       version,
       upstreamVersion,
-      updateVersion: updatable ? latest.version : null,
+      updateVersion: this.updateOf(instance)?.version ?? null,
       inCatalog: latest !== null,
       inputs: instance.inputs,
       requires,
@@ -991,6 +992,7 @@ export class ServiceManager {
     }
 
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
+      before: () => this.setState(id, "updating", null),
       work: async (step) => {
         const given = this.givenToServices(id);
         const next: Settings = {
@@ -1024,12 +1026,103 @@ export class ServiceManager {
     });
   }
 
+  /**
+   * Move an instance to the catalog's version (FR9). Its data is copied first,
+   * once it is stopped: a new version may rewrite them in a form the previous
+   * one does not read, and going back would then start on nothing it knows.
+   */
+  async update(id: string): Promise<StartedOperation> {
+    const instance = this.require(id);
+    this.requireDocker();
+    if (instance.stateReason === "interrupted") {
+      throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
+    }
+    await this.requireData(instance);
+    const entry = this.updateOf(instance);
+    if (!entry) throw new ServiceError(409, "up_to_date", "There is no newer version");
+    const { architecture } = await this.availability();
+    if (architecture && !entry.architectures.includes(architecture)) {
+      throw new ServiceError(409, "architecture", `Not available for ${architecture}`);
+    }
+    // What the new version no longer asks is dropped; what it newly requires
+    // has to be given first, and is refused here, before anything stops.
+    const known = new Set(entry.manifest.inputs.map((input) => input.key));
+    const inputs = resolveInputs(
+      entry.manifest,
+      Object.fromEntries(Object.entries(instance.inputs).filter(([key]) => known.has(key))),
+    );
+    const links = this.store.requiresOf(id);
+    const sources: Record<string, ServiceRequirementSource> = {};
+    for (const { capability } of entry.manifest.requires) {
+      const provider = links[capability];
+      const values = instance.external[capability];
+      if (provider) sources[capability] = { kind: "instance", instanceId: provider };
+      else if (values) sources[capability] = { kind: "external", values };
+    }
+    const resolved = this.resolveRequires(entry, sources, id);
+
+    return this.operate(id, "update", `${instance.name} update`, {
+      before: () => this.setState(id, "updating", null),
+      work: async (step) => {
+        const given = this.givenToServices(id);
+        const next: Settings = {
+          name: instance.name,
+          entry,
+          inputs,
+          external: resolved.external,
+          secrets: generateSecrets(entry.manifest, instance.secrets),
+        };
+        const state = await this.replace(
+          instance,
+          next,
+          step,
+          () => this.checkDevice({ ...instance, ...next }),
+          resolved.links,
+          "update",
+        );
+        this.store.update(id, { previousEntry: instance.entry });
+        await this.dropImage(instance.previousEntry);
+        if (!isDeepStrictEqual(given, this.givenToServices(id))) {
+          await this.pushToConsumers(id, step);
+        }
+        await this.pushToPlugins(id, step);
+        return state;
+      },
+    });
+  }
+
+  /** The catalog entry an instance can move to, or null. */
+  private updateOf(instance: ServiceInstance): ServiceCatalogEntry | null {
+    const latest = this.catalog.get(instance.serviceId);
+    return latest &&
+      this.catalog.isCompatible(latest) &&
+      isNewerVersion(latest.version, instance.entry.version)
+      ? latest
+      : null;
+  }
+
+  /** Free the disk of an image no instance runs or could go back to. */
+  private async dropImage(entry: ServiceCatalogEntry | null): Promise<void> {
+    if (!entry) return;
+    const ref = imageRef(entry, entry.digest);
+    const used = this.store
+      .list()
+      .flatMap((i) => [i.entry, i.previousEntry])
+      .some((e) => e && imageRef(e, e.digest) === ref);
+    if (!used) await this.docker.removeImage(ref);
+  }
+
+  private snapshotOf(id: string): string {
+    return resolve(this.deps.snapshotDir, id);
+  }
+
   /** Make the container of an instance again: it was removed, or never made. */
   async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
     if (!options.newData) await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+      before: () => this.setState(id, "updating", null),
       work: (step) => {
         if (options.newData) this.store.update(id, { hasData: false });
         return this.replace(instance, instance, step, () => this.checkDevice(instance));
@@ -1048,6 +1141,7 @@ export class ServiceManager {
     step: Step,
     check: () => Promise<void>,
     links: Record<string, string> = this.store.requiresOf(current.id),
+    operation: "reconfigure" | "update" = "reconfigure",
   ): Promise<ServiceState> {
     const previousLinks = this.store.requiresOf(current.id);
     const before = await this.docker.inspect(current.containerName);
@@ -1064,7 +1158,7 @@ export class ServiceManager {
       await this.requireData(this.require(current.id));
       return this.placement();
     });
-    await step("pull", () => this.pull(current.id, "reconfigure", next.entry));
+    await step("pull", () => this.pull(current.id, operation, next.entry));
 
     const put = async (settings: Settings, sources: Record<string, string>): Promise<void> => {
       this.store.update(current.id, {
@@ -1075,13 +1169,32 @@ export class ServiceManager {
         external: settings.external,
       });
       this.store.setRequires(current.id, sources);
+      if (place.loopbackPorts) {
+        const { hostPorts } = this.require(current.id);
+        const all = { ...(await this.allocateHostPorts(settings.entry)), ...hostPorts };
+        this.store.update(current.id, { hostPorts: all });
+      }
       await this.removeOwnContainer(current);
       const instance = this.require(current.id);
       await this.prepareVolumes(instance, []);
       await this.createContainer(instance, place);
     };
 
+    const { backup } = current.entry.manifest;
+    let saved = false;
     try {
+      if (operation === "update" && before && backup) {
+        await step("backup", async () => {
+          if (!wasStopped) await this.docker.stop(current.containerName);
+          await saveServiceData(
+            this.docker,
+            current.containerName,
+            backup,
+            this.snapshotOf(current.id),
+          );
+        });
+        saved = true;
+      }
       await step("create", () => put(next, links));
       if (wasStopped) return "stopped";
       const instance = this.require(current.id);
@@ -1092,6 +1205,14 @@ export class ServiceManager {
       this.logger.warn({ err, instanceId: current.id }, "New settings failed, going back");
       try {
         await put(current, previousLinks);
+        if (saved && backup) {
+          await loadServiceData(
+            this.docker,
+            current.containerName,
+            backup,
+            this.snapshotOf(current.id),
+          );
+        }
         if (!wasStopped) await this.startContainer(this.require(current.id));
       } catch (rollbackErr) {
         this.logger.error({ err: rollbackErr, instanceId: current.id }, "Going back failed");
@@ -1137,6 +1258,7 @@ export class ServiceManager {
         await step("wire", async () => {
           // Without a container, it reads the new values when it is recreated.
           if (!(await this.docker.inspect(consumer.containerName))) return;
+          this.setState(consumerId, "updating", null);
           await this.replace(
             consumer,
             consumer,
@@ -1183,6 +1305,7 @@ export class ServiceManager {
             }
           }
           this.store.delete(id);
+          await rm(this.snapshotOf(id), { recursive: true, force: true });
         });
         this.restarts.clear(id);
         this.alarmed.delete(id);

@@ -112,6 +112,7 @@ describe("ServiceWiring", () => {
       logger,
       sowelId: "me",
       shadowMode: false,
+      snapshotDir: "/nonexistent",
     });
     wiring = new ServiceWiring({
       db,

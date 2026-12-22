@@ -232,6 +232,16 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     },
   );
 
+  app.post<Id>(`${BASE}/instances/:id/update`, options, async (request, reply) => {
+    const { instance } = await serviceManager.update(request.params.id);
+    audit(request, "update", instance.id, {
+      name: instance.name,
+      from: instance.version,
+      to: instance.updateVersion,
+    });
+    return reply.code(202).send(instance);
+  });
+
   // The last lines, asked again by the page to follow them; all of it with
   // `?all=true`, as a file.
   app.get<Id & { Querystring: { all?: string } }>(

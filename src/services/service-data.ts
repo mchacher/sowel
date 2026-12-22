@@ -1,0 +1,93 @@
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, rename, rm } from "node:fs/promises";
+import { posix, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { extract, pack } from "tar-stream";
+import type { ServiceManifest } from "../shared/types.js";
+import type { DockerHost } from "./docker-host.js";
+
+type DataHost = Pick<DockerHost, "getArchive" | "putArchive">;
+type DataPaths = Exclude<ServiceManifest["backup"], false>;
+
+/** Thrown when the data is larger than what the caller accepts. */
+export class ServiceDataTooLargeError extends Error {
+  constructor(public readonly maxBytes: number) {
+    super(`its data is larger than ${Math.round(maxBytes / 1024 / 1024)} MB`);
+    this.name = "ServiceDataTooLargeError";
+  }
+}
+
+const fileOf = (dir: string, index: number): string => resolve(dir, `${index}.tar`);
+
+/**
+ * Copy a service's data out of its container, running or stopped: one tar per
+ * backup path, `0.tar`, `1.tar`… The folder appears whole or not at all, and
+ * is readable by Sowel alone: it carries network keys and passwords.
+ *
+ * Returns the size of the files copied.
+ */
+export async function saveServiceData(
+  docker: DataHost,
+  container: string,
+  { paths, exclude }: DataPaths,
+  dir: string,
+  maxBytes = Infinity,
+): Promise<number> {
+  const partial = `${dir}.partial`;
+  await rm(partial, { recursive: true, force: true });
+  await mkdir(partial, { recursive: true, mode: 0o700 });
+  let total = 0;
+  try {
+    for (const [index, path] of paths.entries()) {
+      // Docker names the entries from the last part of the path asked for.
+      const parent = posix.dirname(path);
+      const excluded = (name: string): boolean => {
+        const full = posix.join(parent, name);
+        return exclude.some((e) => full === e || full.startsWith(`${e}/`));
+      };
+      const from = extract();
+      const to = pack();
+      const source = await docker.getArchive(container, path);
+      await Promise.all([
+        pipeline(source, from),
+        pipeline(to, createWriteStream(fileOf(partial, index), { mode: 0o600 })),
+        (async () => {
+          try {
+            for await (const entry of from) {
+              if (excluded(entry.header.name)) {
+                entry.resume();
+                continue;
+              }
+              total += entry.header.size ?? 0;
+              if (total > maxBytes) throw new ServiceDataTooLargeError(maxBytes);
+              await pipeline(entry, to.entry(entry.header));
+            }
+            to.finalize();
+          } catch (err) {
+            from.destroy(err as Error);
+            to.destroy(err as Error);
+            throw err;
+          }
+        })(),
+      ]);
+    }
+    await rm(dir, { recursive: true, force: true });
+    await rename(partial, dir);
+    return total;
+  } catch (err) {
+    await rm(partial, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+/** Put back what `saveServiceData` copied, over what the container has. */
+export async function loadServiceData(
+  docker: DataHost,
+  container: string,
+  { paths }: DataPaths,
+  dir: string,
+): Promise<void> {
+  for (const [index, path] of paths.entries()) {
+    await docker.putArchive(container, posix.dirname(path), createReadStream(fileOf(dir, index)));
+  }
+}

@@ -19,6 +19,7 @@ function build(role: "admin" | "standard" | null) {
     install: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
     reconfigure: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
     recreate: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
+    update: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
     uninstall: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
     startInstance: vi.fn(async () => view),
     stopInstance: vi.fn(async () => view),
@@ -56,6 +57,7 @@ const ROUTES: Array<[string, string, object?]> = [
   ["POST", `${B}/instances/i1/stop`],
   ["POST", `${B}/instances/i1/restart`],
   ["POST", `${B}/instances/i1/recreate`],
+  ["POST", `${B}/instances/i1/update`],
   ["GET", `${B}/instances/i1/logs`],
   ["POST", `${B}/instances/i1/secrets/reveal`],
   ["GET", "/api/v1/plugins/p/requirements"],
@@ -100,6 +102,7 @@ describe("service routes", () => {
       "service.stop",
       "service.restart",
       "service.recreate",
+      "service.update",
       "service.reveal",
       "service.link",
     ]);
