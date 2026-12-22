@@ -55,6 +55,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       opts.removeSource?.(repo);
     },
     getStore: () => [],
+    setEnabled: (id: string, on: boolean) => void calls.push(["setEnabled", id, on]),
     getById: (id: string) => (id.startsWith("recipe-") ? { type: "recipe" } : undefined),
     getCurrentVersion: () => "1.63.0",
     sources: new Map((opts.personalSources ?? []).map((r) => [r, {}])),
@@ -78,6 +79,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
         return { id, version: "1.0.1" };
       },
       uninstall: async (id: string) => void calls.push(["pluginLoader.uninstall", id]),
+      enable: async (id: string) => void calls.push(["pluginLoader.enable", id]),
       disable: async (id: string) => void calls.push(["pluginLoader.disable", id]),
     },
     recipeLoader: {
@@ -447,6 +449,14 @@ describe("uninstalling or disabling a recipe package", () => {
       ["recipeLoader.stopInstances", "recipe-x"],
       [`pluginLoader.${op}`, "recipe-x"],
     ]);
+  });
+
+  it("loads the recipe again when its package is enabled", async () => {
+    app = await buildApp();
+    const res = await app.inject({ method: "POST", url: "/api/v1/plugins/recipe-x/enable" });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toContainEqual(["setEnabled", "recipe-x", true]);
+    expect(calls.map((c) => c[0])).not.toContain("pluginLoader.enable");
   });
 
   it("leaves recipes alone when the package is an integration", async () => {

@@ -98,6 +98,8 @@ describe("RecipeLoader", () => {
 
       await loader.loadNewlyInstalled("temp-recipe");
       expect(rm.registerExternal).toHaveBeenCalledOnce();
+      // Instances kept through an uninstall or a disable run again.
+      expect(rm.restartInstancesOfRecipe).toHaveBeenCalledWith("temp-recipe");
     });
 
     it("does not register a package missing the createRecipe export", async () => {
