@@ -138,7 +138,6 @@ describe("buildRoomLanes", () => {
   it("draws luminosity on a log scale", () => {
     const groups = buildRoomLanes(result(mixed), null);
     const lux = groups.find((g) => g.key === "lux")!.aggregate;
-    const hum = groups.find((g) => g.key === "hum")!.aggregate;
     expect(lux.kind === "line" && lux.log).toBe(true);
   });
 
