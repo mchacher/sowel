@@ -8,6 +8,7 @@ import {
   unlinkSync,
   mkdtempSync,
   rmSync,
+  renameSync,
   openSync,
   createReadStream,
   createWriteStream,
@@ -324,6 +325,10 @@ export class BackupManager {
    * BEFORE calling this method.
    */
   async buildArchive(archive: Archiver): Promise<void> {
+    // 0. The services first: an update that ends meanwhile then leaves older
+    // data with a newer version, which it can read, and never the reverse.
+    await this.appendServices(archive);
+
     // 1. Collect SQLite data
     const tables: Record<string, unknown[]> = {};
     let totalRows = 0;
@@ -429,8 +434,6 @@ export class BackupManager {
         }
       }
     }
-
-    await this.appendServices(archive);
 
     this.logger.info("Backup export completed — ZIP archive ready");
   }
@@ -945,8 +948,11 @@ export class BackupManager {
     payload: BackupPayload,
     alreadyRestored: number,
   ): RestoreResult["servicesWithoutData"] {
-    const dir = resolve(this.dataDir, SERVICE_RESTORE_SUBDIR);
+    const final = resolve(this.dataDir, SERVICE_RESTORE_SUBDIR);
+    // Written aside, then renamed: a full disk must not leave half a copy.
+    const dir = `${final}.partial`;
     rmSync(dir, { recursive: true, force: true });
+    rmSync(final, { recursive: true, force: true });
     const rows = (payload.tables.managed_service_instances ?? []) as Array<{
       id: string;
       name: string;
@@ -969,6 +975,8 @@ export class BackupManager {
       writeFileSync(resolve(dir, id, file), entry.getData(), { mode: 0o600 });
       withData.add(id);
     }
+
+    renameSync(dir, final);
 
     let report: Array<{ id: string; left: string | null }> = [];
     try {

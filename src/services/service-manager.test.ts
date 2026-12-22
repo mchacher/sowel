@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type Database from "better-sqlite3";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -161,7 +169,11 @@ class FakeDocker {
     tar.finalize();
     return tar;
   };
-  putArchive = async (ref: string, _path: string, source: NodeJS.ReadableStream) => {
+  putArchive: (ref: string, path: string, source: NodeJS.ReadableStream) => Promise<void> = async (
+    ref: string,
+    _path: string,
+    source: NodeJS.ReadableStream,
+  ) => {
     const files = { ...this.content.get(this.find(ref)!.name) };
     const tar = extract();
     source.pipe(tar);
@@ -731,6 +743,46 @@ describe("ServiceManager", () => {
       await run();
       expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "stopped" });
       expect(docker.calls).not.toContain(`start ${NAME}`);
+
+      release("1.2.0", "c");
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "update_unproven" });
+      const works = docker.onStart;
+      docker.onStart = (c) => {
+        docker.content.set(NAME, { "database.db": "migrated" });
+        c.status = "running";
+        c.health = "unhealthy";
+      };
+      expect((await manager.startInstance(id)).state).toBe("unhealthy");
+      docker.onStart = works;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id)).toMatchObject({ version: first.version, state: "stopped" });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
+    });
+
+    it("its first good run after that settles the update", async () => {
+      await manager.stopInstance(id);
+      release("1.1.0", "b");
+      await run();
+      expect((await manager.startInstance(id)).state).toBe("running");
+      release("1.2.0", "c");
+      await run();
+      expect(manager.get(id).version).toBe("1.2.0");
+    });
+
+    it("pulls the previous image again when it was cleaned up", async () => {
+      release("1.1.0", "b");
+      const works = docker.onStart;
+      docker.onStart = (c) => {
+        if (!c.options.Image.includes("b".repeat(64))) return works(c);
+        docker.pulled = [];
+        c.status = "restarting";
+        c.restarts = 5;
+      };
+      await run();
+      expect(docker.pulled).toEqual([`${first.image}@${first.digest}`]);
+      expect(manager.get(id).state).toBe("running");
     });
   });
 
@@ -867,6 +919,83 @@ describe("ServiceManager", () => {
       ).done;
       expect(manager.get(id).state).toBe("running");
       expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+    });
+
+    it("cut short while the data goes in, starts again from the copy", async () => {
+      await elsewhere();
+      const put = docker.putArchive;
+      let reached = () => {};
+      const loading = new Promise<void>((r) => (reached = r));
+      docker.putArchive = (ref, path, source) => {
+        if (!ref.includes("zigbee2mqtt")) return put(ref, path, source);
+        docker.content.set(NAME, { "database.db": "half" });
+        reached();
+        return new Promise(() => {});
+      };
+      void manager.start();
+      await loading;
+      manager.stop();
+      docker.lock = new OperationLock();
+      docker.putArchive = put;
+      docker.content.delete(NAME);
+      manager = make();
+      await manager.start();
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+      expect(manager.get(id).state).toBe("running");
+      expect(existsSync(restoreDir())).toBe(false);
+    });
+
+    it("refuses a damaged copy before it makes anything", async () => {
+      await elsewhere();
+      writeFileSync(join(restoreDir(), id, "0.tar"), "not a tar at all".repeat(60));
+      await manager.start();
+      expect(manager.get(id).state).toBe("error");
+      expect(docker.volumes.has(`${NAME}-data`)).toBe(false);
+      expect(existsSync(join(restoreDir(), id))).toBe(true);
+    });
+
+    it("saves again what still waits to be restored", async () => {
+      await elsewhere();
+      docker.isAvailable = () => false;
+      const report = await manager.exportData(join(snapshotDir, "again"));
+      expect(report.every((r) => r.left === null)).toBe(true);
+      expect(existsSync(join(snapshotDir, "again", id, "0.tar"))).toBe(true);
+    });
+
+    it("on the same machine, a backup from mid-update brings no old data back", async () => {
+      const row = db.prepare("SELECT * FROM managed_service_instances WHERE id = ?").get(id) as any;
+      const before = JSON.parse(row.entry);
+      const entry = entries.find((e) => e.id === "zigbee2mqtt")!;
+      entry.version = "9.0.0";
+      entry.digest = `sha256:${"b".repeat(64)}`;
+      docker.readRunning = false;
+      await (
+        await manager.update(id)
+      ).done;
+      docker.content.set(NAME, { "database.db": "more devices" });
+      const { name, inputs, secrets, external } = row;
+      const rollback = {
+        name,
+        entry: before,
+        inputs: JSON.parse(inputs),
+        secrets: JSON.parse(secrets),
+        external: JSON.parse(external),
+        links: { "mqtt-broker": broker },
+        wasStopped: false,
+      };
+      db.prepare(
+        "UPDATE managed_service_instances SET entry = ?, rollback = ?, state = 'updating' WHERE id = ?",
+      ).run(JSON.stringify({ ...before, version: "8.0.0" }), JSON.stringify(rollback), id);
+      mkdirSync(restoreDir());
+      manager.stop();
+      manager = make();
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({ version: "9.0.0", state: "running" });
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id).version).toBe("9.0.0");
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "more devices" });
     });
 
     it("a restore that fails leaves nothing half done, and can be tried again", async () => {

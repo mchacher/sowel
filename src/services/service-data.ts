@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { cp, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { posix, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { extract, pack } from "tar-stream";
@@ -83,6 +83,14 @@ export async function saveServiceData(
   }
 }
 
+/** Duplicate a copy, unless it is larger than the caller accepts. */
+export async function copyServiceData(from: string, to: string, maxBytes: number): Promise<void> {
+  let total = 0;
+  for (const file of await readdir(from)) total += (await stat(resolve(from, file))).size;
+  if (total > maxBytes) throw new ServiceDataTooLargeError(maxBytes);
+  await cp(from, to, { recursive: true });
+}
+
 /** Read a copy to its end before relying on it: every tar there, and whole. */
 export async function checkServiceData({ paths }: DataPaths, dir: string): Promise<void> {
   for (const index of paths.keys()) {
@@ -104,6 +112,17 @@ export async function loadServiceData(
   dir: string,
 ): Promise<void> {
   for (const [index, path] of paths.entries()) {
-    await docker.putArchive(container, posix.dirname(path), createReadStream(fileOf(dir, index)));
+    // Opened first, and listened to: Docker's client does not hear the errors of
+    // what it is given, and an unheard one would stop Sowel.
+    const file = await open(fileOf(dir, index));
+    const source = file.createReadStream();
+    try {
+      await new Promise<void>((done, failed) => {
+        source.on("error", failed);
+        docker.putArchive(container, posix.dirname(path), source).then(done, failed);
+      });
+    } finally {
+      source.destroy();
+    }
   }
 }

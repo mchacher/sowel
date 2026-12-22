@@ -3,7 +3,7 @@ import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rm, statfs } from "node:fs/promises";
+import { mkdir, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ServiceDataExporter, ServiceExport } from "../backup/backup-manager.js";
@@ -26,6 +26,7 @@ import {
   buildFiles,
   instanceLabels,
   isSerialDevicePath,
+  LABEL_ENTRY,
   LABEL_INSTANCE,
   LABEL_MANAGED,
   LABEL_NAME,
@@ -43,6 +44,7 @@ import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import {
   checkServiceData,
+  copyServiceData,
   loadServiceData,
   saveServiceData,
   ServiceDataTooLargeError,
@@ -281,6 +283,7 @@ export class ServiceManager implements ServiceDataExporter {
       await this.commitUpdate(instance.id);
       return true;
     }
+    if (instance.rollback?.unproven) return true;
     if (instance.state !== "error" && instance.state !== "needs_attention") {
       this.setState(instance.id, "error", "interrupted");
     }
@@ -1083,6 +1086,10 @@ export class ServiceManager implements ServiceDataExporter {
     const instance = this.require(id);
     this.requireDocker();
     this.requireSettled(instance);
+    if (instance.rollback) {
+      // A second copy would replace the one its last update can go back to.
+      throw new ServiceError(409, "update_unproven", "Start it once before updating it again");
+    }
     // Its data can only be copied through its container.
     await this.requireOwnContainer(instance);
     await this.requireData(instance);
@@ -1130,7 +1137,9 @@ export class ServiceManager implements ServiceDataExporter {
           resolved.links,
           "update",
         );
-        await this.commitUpdate(id);
+        const { rollback } = this.require(id);
+        if (state === "running") await this.commitUpdate(id);
+        else if (rollback) this.store.update(id, { rollback: { ...rollback, unproven: true } });
         if (!isDeepStrictEqual(given, this.givenToServices(id))) {
           await this.pushToConsumers(id, step);
         }
@@ -1156,7 +1165,7 @@ export class ServiceManager implements ServiceDataExporter {
     const ref = imageRef(entry, entry.digest);
     const used = this.store
       .list()
-      .flatMap((i) => [i.entry, i.previousEntry])
+      .flatMap((i) => [i.entry, i.previousEntry, i.rollback?.entry])
       .some((e) => e && imageRef(e, e.digest) === ref);
     if (!used) await this.docker.removeImage(ref);
   }
@@ -1170,23 +1179,26 @@ export class ServiceManager implements ServiceDataExporter {
       const { id, name, containerName } = instance;
       const { backup } = instance.entry.manifest;
       const leave = (left: ServiceExport["left"]) => report.push({ id, name, files: [], left });
+      const folder = resolve(dir, id);
+      const waiting = existsSync(this.restoreOf(id));
       if (backup === false) {
         leave("not_saved");
         continue;
       }
-      if (this.deps.shadowMode || !this.docker.isAvailable()) {
+      if (!waiting && (this.deps.shadowMode || !this.docker.isAvailable())) {
         leave("no_container");
         continue;
       }
-      const folder = resolve(dir, id);
-      if (this.busy.has(id) && !instance.rollback) {
+      if (this.busy.has(id) && !waiting && !instance.rollback) {
         leave("busy");
         continue;
       }
       try {
-        if (instance.rollback) {
-          // An update not known to work: the good data are those copied before it.
-          await cp(this.snapshotOf(id), folder, { recursive: true });
+        // The good data are not in the container: still to be put there by a
+        // restore, or copied before an update that is not known to work.
+        const copy = waiting ? this.restoreOf(id) : instance.rollback ? this.snapshotOf(id) : null;
+        if (copy) {
+          await copyServiceData(copy, folder, MAX_BACKUP_BYTES);
           report.push({ id, name, files: await readdir(folder), left: null });
           continue;
         }
@@ -1219,7 +1231,8 @@ export class ServiceManager implements ServiceDataExporter {
     let left = false;
     for (const instance of this.store.list()) {
       try {
-        if (await this.isHere(instance)) {
+        if (!this.restoreStarted(instance.id) && (await this.isHere(instance))) {
+          await this.keepWhatIsHere(instance);
           await rm(this.restoreOf(instance.id), { recursive: true, force: true });
           continue;
         }
@@ -1235,6 +1248,44 @@ export class ServiceManager implements ServiceDataExporter {
     if (!left) await rm(this.deps.restoreDir, { recursive: true, force: true });
   }
 
+  /**
+   * Written before a restore makes its first volume, and taken away once the
+   * data is in: in between, what is in Docker is half done, not the machine's.
+   */
+  private startedMark(id: string): string {
+    return `${this.restoreOf(id)}.started`;
+  }
+
+  private restoreStarted(id: string): boolean {
+    return existsSync(this.startedMark(id));
+  }
+
+  /** The mark first: a copy without it is an old one, dropped at the next boot. */
+  private async forgetRestore(id: string): Promise<void> {
+    await rm(this.startedMark(id), { force: true });
+    await rm(this.restoreOf(id), { recursive: true, force: true });
+  }
+
+  /**
+   * The restored row meets a container that went on since the backup: the
+   * version it runs is the one its data is for, and an update the backup caught
+   * half way is long over. Its snapshot would bring old data back.
+   */
+  private async keepWhatIsHere(instance: ServiceInstance): Promise<void> {
+    const inspect = await this.docker.inspect(instance.containerName);
+    const label = inspect?.Config.Labels?.[LABEL_ENTRY];
+    let entry = instance.entry;
+    try {
+      const own: unknown = label ? JSON.parse(label) : null;
+      if (own && validateCatalogEntry(own).length === 0) entry = own as ServiceCatalogEntry;
+    } catch (err) {
+      this.logger.warn({ err, instanceId: instance.id }, "Version of a container not read");
+    }
+    this.store.update(instance.id, { entry, rollback: null });
+    // `error` was that of the operation cut short in the backup.
+    if (instance.stateReason === "interrupted") this.setState(instance.id, "stopped", null);
+  }
+
   private async isHere(instance: ServiceInstance): Promise<boolean> {
     const inspect = await this.docker.inspect(instance.containerName);
     if (inspect && this.owns(inspect, instance)) return true;
@@ -1245,6 +1296,16 @@ export class ServiceManager implements ServiceDataExporter {
       if (found?.labels[LABEL_INSTANCE] === instance.id) return true;
     }
     return false;
+  }
+
+  /** What a restore that did not end left: its container and its volumes. */
+  private async removeHalfRestored(instance: ServiceInstance): Promise<void> {
+    await this.removeOwnContainer(instance);
+    for (const volume of instance.entry.manifest.volumes) {
+      const name = volumeName(instance.containerName, volume.name);
+      const found = await this.docker.inspectVolume(name);
+      if (found?.labels[LABEL_INSTANCE] === instance.id) await this.docker.removeVolume(name);
+    }
   }
 
   private restore(given: ServiceInstance): StartedOperation {
@@ -1266,7 +1327,10 @@ export class ServiceManager implements ServiceDataExporter {
         try {
           const place = await step("check", async () => {
             const inspect = await this.docker.inspect(instance.containerName);
-            if (inspect) throw this.foreignContainer(instance);
+            if (inspect && !this.owns(inspect, instance)) throw this.foreignContainer(instance);
+            // Read to its end before anything is made or removed.
+            if (backup && hasCopy) await checkServiceData(backup, folder);
+            if (this.restoreStarted(id)) await this.removeHalfRestored(instance);
             // Zigbee2MQTT on an empty volume would form a network of its own.
             if (preciousData && instance.hasData && !hasCopy) {
               throw new ServiceError(409, "data_lost", "Its data is not in the backup");
@@ -1281,6 +1345,7 @@ export class ServiceManager implements ServiceDataExporter {
           });
           await step("pull", () => this.pull(id, "restore", instance.entry));
           await step("prepare", async () => {
+            if (hasCopy) await writeFile(this.startedMark(id), "");
             await this.prepareVolumes(this.require(id), created);
             if (created.length < instance.entry.manifest.volumes.length) {
               // Kept from another instance: two networks must not be mixed.
@@ -1303,7 +1368,7 @@ export class ServiceManager implements ServiceDataExporter {
           }
           throw err;
         }
-        await rm(folder, { recursive: true, force: true });
+        await this.forgetRestore(id);
         await this.pushToPlugins(id, step);
         if (instance.desired === "stopped") return "stopped";
         // From here the data is in place. A dongle not plugged in is told as
@@ -1323,7 +1388,9 @@ export class ServiceManager implements ServiceDataExporter {
   async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
-    if (instance.rollback) {
+    // Asking for new data gives up the copy, and stays on the current version.
+    if (options.newData) this.store.update(id, { rollback: null });
+    else if (instance.rollback) {
       return this.operate(id, "reconfigure", `${instance.name} recreate`, {
         before: () => this.setState(id, "updating", null),
         work: async (step) => {
@@ -1334,8 +1401,11 @@ export class ServiceManager implements ServiceDataExporter {
       });
     }
     // A restore that did not get to its end: the data still waits for it.
-    if (options.newData) await rm(this.restoreOf(id), { recursive: true, force: true });
-    if (existsSync(this.restoreOf(id)) && !(await this.docker.inspect(instance.containerName))) {
+    if (options.newData) await this.forgetRestore(id);
+    if (
+      existsSync(this.restoreOf(id)) &&
+      (this.restoreStarted(id) || !(await this.docker.inspect(instance.containerName)))
+    ) {
       return this.restore(instance);
     }
     if (!options.newData) await this.requireData(instance);
@@ -1391,7 +1461,8 @@ export class ServiceManager implements ServiceDataExporter {
     } catch (err) {
       this.logger.warn({ err, instanceId: current.id }, "New settings failed, going back");
       try {
-        if (this.require(current.id).rollback) await this.goBack(current.id);
+        const undo = operation === "update" && this.require(current.id).rollback;
+        if (undo) await this.goBack(current.id);
         else {
           await this.put(current, current, previousLinks, place);
           if (!wasStopped) await this.startContainer(this.require(current.id));
@@ -1481,6 +1552,8 @@ export class ServiceManager implements ServiceDataExporter {
           .map((v) => volumeName(instance.containerName, v.name))
       : [];
     if (backup) await checkServiceData(backup, this.snapshotOf(id));
+    // The image may have been cleaned up meanwhile: before anything is removed.
+    await this.pull(id, "reconfigure", rollback.entry);
     await this.put(instance, rollback, rollback.links, place, emptied);
     if (backup) {
       await loadServiceData(this.docker, instance.containerName, backup, this.snapshotOf(id));
@@ -1576,7 +1649,7 @@ export class ServiceManager implements ServiceDataExporter {
           }
           this.store.delete(id);
           await rm(this.snapshotOf(id), { recursive: true, force: true });
-          await rm(this.restoreOf(id), { recursive: true, force: true });
+          await this.forgetRestore(id);
         });
         this.restarts.clear(id);
         this.alarmed.delete(id);
@@ -1676,7 +1749,10 @@ export class ServiceManager implements ServiceDataExporter {
 
   /** Refuse to act on an instance whose last operation did not end. */
   private requireSettled(instance: ServiceInstance): void {
-    if (instance.stateReason === "interrupted" || instance.rollback) {
+    if (
+      instance.stateReason === "interrupted" ||
+      (instance.rollback && !instance.rollback.unproven)
+    ) {
       throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
     }
   }
