@@ -337,6 +337,7 @@ describe("ServiceManager", () => {
       await (
         await manager.install(request)
       ).done;
+      console.log("DBG", JSON.stringify(events.filter((e: any) => e.status === "failed")));
       expect(manager.list()).toEqual([]);
 
       const op = await manager.install({ ...request, start: false });
@@ -379,6 +380,7 @@ describe("ServiceManager", () => {
 
   describe("an install that fails leaves nothing", () => {
     const nothingLeft = () => {
+      console.log("DBG", JSON.stringify(events.filter((e: any) => e.status === "failed")));
       expect(manager.list()).toEqual([]);
       expect(docker.containers.size).toBe(0);
       expect(docker.volumes.size).toBe(0);
@@ -446,6 +448,7 @@ describe("ServiceManager", () => {
       ],
     ])("%s", async (_, request, code) => {
       await expect(manager.install(request as any)).rejects.toMatchObject({ code });
+      console.log("DBG", JSON.stringify(events.filter((e: any) => e.status === "failed")));
       expect(manager.list()).toEqual([]);
     });
 
@@ -484,6 +487,7 @@ describe("ServiceManager", () => {
       await expect(manager.install({ serviceId: "mosquitto", name: "M" })).rejects.toThrow(
         /Sowel update/,
       );
+      console.log("DBG", JSON.stringify(events.filter((e: any) => e.status === "failed")));
       expect(manager.list()).toEqual([]);
       release();
     });
@@ -1295,6 +1299,7 @@ describe("ServiceManager", () => {
       await (
         await manager.uninstall(broker, { deleteData: true })
       ).done;
+      console.log("DBG", JSON.stringify(events.filter((e: any) => e.status === "failed")));
       expect(manager.list()).toEqual([]);
       expect([...docker.volumes.keys()]).toEqual(["sowel-zigbee2mqtt-data"]);
     });
@@ -1491,7 +1496,9 @@ describe("ServiceManager", () => {
     });
 
     it("revokes the token of an install that failed", async () => {
-      docker.failPull = true;
+      docker.createContainer = async () => {
+        throw new Error("no room");
+      };
       await (
         await manager.install({ serviceId: "mosquitto", name: "M" })
       ).done;
