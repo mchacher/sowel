@@ -358,6 +358,21 @@ index on the pair where `annex_id` is set. An annex's devices need no column: `i
 row with an annex is changed only by the mirror; every other change is 409 `Managed by the annex
 "<name>": change it on the box`. Removing the annex deletes its equipments, zones and devices.
 
+### Managed services (spec 238)
+
+| Event                        | Payload                                                   |
+| ---------------------------- | --------------------------------------------------------- |
+| `service.status.changed`     | `instanceId, state, reason`                               |
+| `service.removed`            | `instanceId`                                              |
+| `service.operation.progress` | `instanceId, operation, step, status, percent?, message?` |
+
+All three route to the `system` WebSocket topic, for administrators only. Two tables (migrations 051 to 053):
+
+- `managed_service_instances`, one row per installed service: `service_id` (its id in the catalog), `name` and `container_name` (both unique), `entry` (the catalog entry it runs, as JSON: the catalog may move on or drop it), `previous_entry` and `rollback` (an update and its way back), `inputs`, `secrets` (never in an API answer), `external` (capabilities set by hand), `host_ports`, `desired` (`running` or `stopped`, the administrator's choice), `has_data`, `state` and `state_reason`.
+- `managed_service_links`, who takes a capability from which instance: `consumer_kind` (`plugin` or `instance`), `consumer_id`, `capability`, and `written`, the settings the link last gave its plugin. Deleted with the instance.
+
+Both ride in the backup, passwords included.
+
 ### MQTT / Notification publishers
 
 | Event                                         | Payload                                              |

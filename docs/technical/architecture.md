@@ -134,6 +134,7 @@ sowel/
 │   ├── auth/                    # JWT + API tokens, MFA, middleware, user manager, first-run setup
 │   ├── shared-access/           # Shared access (spec 181): codes and links opening a gate, public page
 │   ├── annexes/                 # Annexes (spec 230): Solite boxes attached to this Sowel
+│   ├── services/                # Managed services (spec 238): Mosquitto and Zigbee2MQTT installed and run by Sowel
 │   ├── api/                     # Fastify server, WebSocket handler, route files
 │   │   ├── server.ts            # Server setup and route registration
 │   │   ├── websocket.ts         # WebSocket handler with topic subscriptions
@@ -610,6 +611,25 @@ own and serves a subset of Sowel's API; Sowel is its client. The UI calls it **S
 
 Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite-annexes),
 [user guide](../user/annexes.md), [API](api-reference.md#annexes-spec-230).
+
+---
+
+## Managed services (spec 238)
+
+`src/services/` installs and runs the programs a home needs beside Sowel (Mosquitto, Zigbee2MQTT), through the Docker socket. The UI is **Administration > Services**, route `/services`.
+
+- **`ServiceCatalog`** reads `services/registry.json` from `main`, with a cache and the copy shipped in the image as fallback. An entry is data only: an image pinned by digest, inputs, ports, volumes, files, environment, health, backup, and the capabilities it provides and requires. `manifest.ts` validates it against an allowlist (no privileged container, no host path, official owners only); an entry it refuses is left out.
+- **`DockerHost`** is the only module that talks to Docker, for the services and for self-update. It touches nothing without Sowel's own labels.
+- **`ServiceManager`** holds the instances (table `managed_service_instances`) and runs their operations one at a time: install, reconfigure, update, recreate, uninstall. `container-spec.ts` turns an instance into a container, with `no-new-privileges` and no capability beyond the manifest's. `service-state.ts` derives the state from what Docker reports: Docker's events, and a check at boot and every 60 s.
+- **An update** copies the data, starts the new digest and waits for its health. Otherwise the previous digest and the data come back. The copy is kept until the new version is known to work, across a restart of Sowel.
+- **`ServiceWiring`** links instances to the plugins whose manifest `requires` a capability, and writes the plugin's settings (`integration.<id>.*`). A list such as the base topics changes in place, since its order is part of the devices' identity. It also tells an integration which service keeps it from connecting.
+- **Backup**: `BackupManager` asks the services for their data (`services/<instance id>/` in the archive). A restore leaves it aside for the next boot, where each missing instance is made again.
+- **Web interfaces** go through `/services/<instance id>/ui/` (`service-ui-proxy.ts`), HTTP and WebSocket, for an administrator's session only. Sowel's cookie and `Authorization` are removed before forwarding, and the relay closes with the session.
+- **Shadow mode** lists the instances and changes nothing.
+
+The socket gives control of the machine: whoever controls Sowel controls the host. The services rely on it, as self-update already did.
+
+Details: [spec 238](https://github.com/mchacher/sowel/tree/main/specs/238-managed-services), [user guide](../user/services.md), [API](api-reference.md#managed-services-spec-238), [operations](deployment.md#managed-services-spec-238).
 
 ---
 

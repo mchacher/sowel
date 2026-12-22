@@ -29,6 +29,7 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 - [Settings (Admin)](#settings-admin)
 - [Shared Access](#shared-access-spec-181)
 - [Annexes](#annexes-spec-230)
+- [Managed services](#managed-services-spec-238)
 - [MQTT Brokers](#mqtt-brokers)
 - [MQTT Publishers](#mqtt-publishers)
 - [Notification Publishers](#notification-publishers)
@@ -782,6 +783,38 @@ language. `error` comes from the box's stream only: after a restart of Sowel it 
 the box reports an error again. The event `annex.automations.changed` (`{ annexId }`, `system`
 topic) says when the answer changed. The box's modes are not Sowel's: `GET /api/v1/modes` does
 not list them.
+
+---
+
+## Managed services (spec 238)
+
+Programs Sowel installs and runs beside itself. **Administrators only, reads included**: they carry logs, addresses and, on request, passwords.
+
+| Method   | Path                                            | Description                                                                                                       |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/services/availability`                 | Whether Sowel can install services here, and why not: `{ available, reason, architecture, hostNetwork }`.         |
+| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`.                                                                        |
+| `GET`    | `/api/v1/services/host/serial-devices`          | USB serial devices of the host, with the adapter type when known.                                                 |
+| `GET`    | `/api/v1/services/instances`                    | The installed services.                                                                                           |
+| `GET`    | `/api/v1/services/instances/:id`                | One of them.                                                                                                      |
+| `POST`   | `/api/v1/services/instances`                    | Install. Body: `{ serviceId, name, inputs?, requires?, start?, keptData?, plugins? }`. 202, then progress events. |
+| `PUT`    | `/api/v1/services/instances/:id`                | Change its name, inputs or sources; the container is made again, the data kept. 202.                              |
+| `DELETE` | `/api/v1/services/instances/:id`                | Uninstall. Body: `{ deleteData?, confirmName? }`. The data is kept by default. 202.                               |
+| `POST`   | `/api/v1/services/instances/:id/start`          | Also `/stop` and `/restart`.                                                                                      |
+| `POST`   | `/api/v1/services/instances/:id/recreate`       | Make a missing container again. Body: `{ newData? }`. 202.                                                        |
+| `POST`   | `/api/v1/services/instances/:id/update`         | Move to the catalog's version, with a way back. 202.                                                              |
+| `GET`    | `/api/v1/services/instances/:id/logs`           | The last lines of the log, as text. `?all=true` downloads it whole.                                               |
+| `POST`   | `/api/v1/services/instances/:id/secrets/reveal` | The passwords Sowel made, in clear. Written to the audit log.                                                     |
+| `POST`   | `/api/v1/services/instances/:id/ui-session`     | Open a session for the service's web interface, served under `/services/:id/ui/`.                                 |
+| `POST`   | `/api/v1/services/:id/manual`                   | The files of an install by hand. Body: `{ inputs?, external? }`.                                                  |
+| `GET`    | `/api/v1/plugins/:id/requirements`              | What a plugin needs, and the services linked to it.                                                               |
+| `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Link services to a need. Body: `{ instanceIds }`; an empty list detaches.                                         |
+
+A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+
+An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version.
+
+Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`).
 
 ---
 

@@ -28,6 +28,7 @@ Sowel expose une API REST sous `/api/v1/` et un endpoint WebSocket à `/ws`. Tou
 - [Settings (Admin)](#settings-admin)
 - [Shared Access](#shared-access-spec-181)
 - [Annexes](#annexes-spec-230)
+- [Services gérés](#services-geres-spec-238)
 - [MQTT Brokers](#mqtt-brokers)
 - [MQTT Publishers](#mqtt-publishers)
 - [Notification Publishers](#notification-publishers)
@@ -722,6 +723,38 @@ l'utilisateur. `error` ne vient que du flux du boîtier : après un redémarrage
 `null` jusqu'au prochain signalement d'erreur du boîtier. L'événement `annex.automations.changed`
 (`{ annexId }`, topic `system`) dit quand la réponse a changé. Les modes du boîtier ne sont pas
 ceux de Sowel : `GET /api/v1/modes` ne les liste pas.
+
+---
+
+## Services gérés (spec 238)
+
+Les programmes que Sowel installe et fait tourner à côté de lui. **Administrateurs seulement, lectures comprises** : elles portent des journaux, des adresses et, sur demande, des mots de passe.
+
+| Méthode  | Chemin                                          | Description                                                                                                                         |
+| -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/services/availability`                 | Si Sowel peut installer des services ici, et sinon pourquoi : `{ available, reason, architecture, hostNetwork }`.                   |
+| `GET`    | `/api/v1/services/catalog`                      | Le catalogue, chaque fiche avec `compatible`.                                                                                       |
+| `GET`    | `/api/v1/services/host/serial-devices`          | Les périphériques série USB de l'hôte, avec le type de coordinateur s'il est connu.                                                 |
+| `GET`    | `/api/v1/services/instances`                    | Les services installés.                                                                                                             |
+| `GET`    | `/api/v1/services/instances/:id`                | L'un d'eux.                                                                                                                         |
+| `POST`   | `/api/v1/services/instances`                    | Installer. Corps : `{ serviceId, name, inputs?, requires?, start?, keptData?, plugins? }`. 202, puis des événements de progression. |
+| `PUT`    | `/api/v1/services/instances/:id`                | Changer son nom, ses réglages ou ses sources ; le conteneur est recréé, les données gardées. 202.                                   |
+| `DELETE` | `/api/v1/services/instances/:id`                | Désinstaller. Corps : `{ deleteData?, confirmName? }`. Les données sont gardées par défaut. 202.                                    |
+| `POST`   | `/api/v1/services/instances/:id/start`          | Aussi `/stop` et `/restart`.                                                                                                        |
+| `POST`   | `/api/v1/services/instances/:id/recreate`       | Recréer un conteneur disparu. Corps : `{ newData? }`. 202.                                                                          |
+| `POST`   | `/api/v1/services/instances/:id/update`         | Passer à la version du catalogue, avec retour arrière. 202.                                                                         |
+| `GET`    | `/api/v1/services/instances/:id/logs`           | Les dernières lignes du journal, en texte. `?all=true` le télécharge en entier.                                                     |
+| `POST`   | `/api/v1/services/instances/:id/secrets/reveal` | Les mots de passe créés par Sowel, en clair. Inscrit au journal d'audit.                                                            |
+| `POST`   | `/api/v1/services/instances/:id/ui-session`     | Ouvrir une session pour l'interface web du service, servie sous `/services/:id/ui/`.                                                |
+| `POST`   | `/api/v1/services/:id/manual`                   | Les fichiers d'une installation à la main. Corps : `{ inputs?, external? }`.                                                        |
+| `GET`    | `/api/v1/plugins/:id/requirements`              | Ce dont un plugin a besoin, et les services qui lui sont reliés.                                                                    |
+| `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Relier des services à un besoin. Corps : `{ instanceIds }` ; une liste vide détache.                                                |
+
+Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+
+Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente.
+
+Événements, sur le topic `system`, livrés aux administrateurs seulement : `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) et `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`).
 
 ---
 

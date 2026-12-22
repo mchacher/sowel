@@ -109,6 +109,33 @@ The `manifest.json` file describes the plugin to Sowel. It lives at the root of 
 | `sowelVersion` | string                  | No       | SemVer range of compatible Sowel versions (e.g. `>=0.10.0`). Outside the range, the store button is disabled.                                                                                                    |
 | `settings`     | IntegrationSettingDef[] | No       | Array of setting definitions for the UI configuration form. See [Settings](#settings).                                                                                                                           |
 
+### What the plugin needs beside it (`requires`, spec 238)
+
+A plugin that works with a program Sowel can install declares it. An administrator then links a [managed service](../user/services.md), and Sowel fills the plugin's own settings and restarts the integration. The plugin reads the same settings as when they are typed: it needs no code.
+
+```json
+"requires": [
+  {
+    "capability": "mqtt-broker",
+    "settings": { "url": "mqtt_url", "username": "mqtt_username", "password": "mqtt_password" }
+  },
+  {
+    "capability": "zigbee2mqtt",
+    "settings": { "base_topic": "base_topic" },
+    "combine": "comma-list"
+  }
+]
+```
+
+| Field        | Description                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capability` | `mqtt-broker` (`url`, `username`, `password`) or `zigbee2mqtt` (`base_topic`).                                                                       |
+| `settings`   | Each field of the capability, and the key of the setting it fills. Every key must be declared in `settings`, otherwise the requirement is ignored.   |
+| `combine`    | `single` (default) takes one service. `comma-list` takes several and writes their values separated by commas, without moving those already in place. |
+| `optional`   | `true` when the plugin can do without it.                                                                                                            |
+
+A Sowel older than this feature ignores the field: there is no need to raise `sowelVersion` for it.
+
 **Fields that do NOT exist in the manifest:** `entry`, `integrationId`, `license`, `repository`. Do not include these. Note `repo` above is required and is a different field from `repository`.
 
 ---

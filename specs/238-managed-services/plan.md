@@ -53,7 +53,7 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice H: Documentation and real hosts
 
-- [ ] H.1 Docs delta of the spec, EN and FR, screenshots.
+- [x] H.1 Docs delta of the spec, EN and FR, screenshots.
 - [ ] H.2 Acceptance run, stages 1 to 4 of the real-host test plan below.
 
 ## De-risk results (2026-12-21)
