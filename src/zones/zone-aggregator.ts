@@ -313,6 +313,8 @@ export class ZoneAggregator {
   private directCache = new Map<string, Accumulator>();
   private mergedCache = new Map<string, Accumulator>();
   private publicCache = new Map<string, ZoneAggregatedData>();
+  /** Set at the end of the first computeAll; a cache filled by sunlight.changed does not count. */
+  private filled = false;
 
   constructor(
     zoneManager: ZoneManager,
@@ -392,12 +394,12 @@ export class ZoneAggregator {
    * Recompute every zone from scratch (startup, zone created/updated/removed,
    * equipment moved). Fresh maps are built then swapped in, so a removed zone
    * leaves the cache, and `zone.data.changed` is emitted for each zone whose
-   * aggregate really changed. The very first computation (empty cache) is a
+   * aggregate really changed. The very first computation is a
    * silent initial fill: at boot nothing "changed", and recipes must not fire.
    */
   computeAll(): void {
     const zones = this.zoneManager.getAll();
-    const initialFill = this.publicCache.size === 0;
+    const initialFill = !this.filled;
 
     // Build parent→children map
     const childrenMap = new Map<string | null, Zone[]>();
@@ -452,6 +454,7 @@ export class ZoneAggregator {
     this.directCache = directCache;
     this.mergedCache = mergedCache;
     this.publicCache = publicCache;
+    this.filled = true;
 
     changed.forEach((aggregatedData, i) => {
       this.eventBus.emit({ type: "zone.data.changed", zoneId: changedIds[i], aggregatedData });

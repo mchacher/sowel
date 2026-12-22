@@ -1673,7 +1673,7 @@ describe("ZoneAggregator", () => {
       expect(zoneChanges(b.id)).toHaveLength(1);
     });
 
-    it("drops a removed zone from the cache and emits for zones that really changed", () => {
+    it("drops a removed zone from the cache and stays silent for zones that did not change", () => {
       const parent = zoneManager.create({ name: "Parent" });
       const child = zoneManager.create({ name: "Child", parentId: parent.id });
       const { eq } = motionSensor(child.id);
@@ -1686,6 +1686,24 @@ describe("ZoneAggregator", () => {
 
       expect(aggregator.getByZoneId(child.id)).toBeNull();
       expect(Object.keys(aggregator.getAll())).not.toContain(child.id);
+      expect(zoneChanges(parent.id)).toHaveLength(0);
+    });
+
+    it("stays silent at boot even when sunlight.changed reaches the cache first", () => {
+      zoneManager.ensureRootZone();
+      const zone = zoneManager.create({ name: "Salon" });
+      motionSensor(zone.id);
+      aggregator.destroy();
+      const booting = new ZoneAggregator(zoneManager, equipmentManager, eventBus, logger);
+      try {
+        events.length = 0;
+        eventBus.emit({ type: "sunlight.changed" });
+        events.length = 0;
+        eventBus.emit({ type: "system.started" });
+        expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
+      } finally {
+        booting.destroy();
+      }
     });
 
     it("stays silent on the first computation and on a recompute that changes nothing", () => {
