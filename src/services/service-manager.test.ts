@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type Database from "better-sqlite3";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { buffer } from "node:stream/consumers";
+import { extract, pack } from "tar-stream";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
@@ -75,7 +78,10 @@ class FakeDocker {
       .filter((v) => Object.entries(labels).every(([k, x]) => v.labels[k] === x));
   createVolume = async (name: string, labels: Record<string, string>) =>
     void this.volumes.set(name, labels);
-  removeVolume = async (name: string) => void this.volumes.delete(name);
+  removeVolume = async (name: string) => {
+    this.volumes.delete(name);
+    this.content.delete(name.replace(/-data$/, ""));
+  };
   createContainer = async (options: any) => {
     if (this.containers.has(options.name)) throw new Error("name in use");
     const id = `c${++this.n}`;
@@ -101,7 +107,7 @@ class FakeDocker {
     return {
       Id: c.id,
       RestartCount: c.restarts,
-      Config: { Labels: c.options.Labels },
+      Config: { Labels: c.options.Labels, Image: c.options.Image },
       State: {
         Status: c.status,
         Running: c.status === "running",
@@ -138,6 +144,29 @@ class FakeDocker {
   putFiles = async (ref: string, files: ContainerFile[]) => {
     for (const f of files) this.find(ref)!.c.files.set(f.path, String(f.content));
   };
+  /** What is in each data volume: file name → content. */
+  content = new Map<string, Record<string, string>>();
+  removedImages: string[] = [];
+  removeImage = async (ref: string) => void this.removedImages.push(ref);
+  getArchive = async (ref: string) => {
+    const { name, c } = this.find(ref)!;
+    if (c.status === "running") throw new Error("data read while it is written");
+    const tar = pack();
+    for (const [file, text] of Object.entries(this.content.get(name) ?? {})) {
+      tar.entry({ name: `data/${file}` }, text);
+    }
+    tar.finalize();
+    return tar;
+  };
+  putArchive = async (ref: string, _path: string, source: NodeJS.ReadableStream) => {
+    const files = { ...this.content.get(this.find(ref)!.name) };
+    const tar = extract();
+    source.pipe(tar);
+    for await (const entry of tar) {
+      files[entry.header.name.replace("data/", "")] = (await buffer(entry)).toString();
+    }
+    this.content.set(this.find(ref)!.name, files);
+  };
   readFile = async () => null;
   logs = async () => "the log";
   logTail = async () => "last words";
@@ -156,6 +185,7 @@ describe("ServiceManager", () => {
   let events: EngineEvent[];
   let manager: ServiceManager;
   let entries: ServiceCatalogEntry[];
+  let snapshotDir: string;
 
   const make = (over: { shadowMode?: boolean; sowelId?: string } = {}) =>
     new ServiceManager({
@@ -170,6 +200,7 @@ describe("ServiceManager", () => {
       logger,
       sowelId: "me",
       shadowMode: false,
+      snapshotDir,
       healthPollMs: 1,
       ...over,
     });
@@ -177,6 +208,7 @@ describe("ServiceManager", () => {
   beforeEach(() => {
     db = createMigratedTestDb();
     docker = new FakeDocker();
+    snapshotDir = mkdtempSync(join(tmpdir(), "sowel-services-"));
     bus = new EventBus(logger);
     events = [];
     bus.on((e) => events.push(e));
@@ -187,6 +219,7 @@ describe("ServiceManager", () => {
     manager.stop();
     vi.useRealTimers();
     db.close();
+    rmSync(snapshotDir, { recursive: true, force: true });
   });
 
   const installBroker = async (inputs = {}) => {
@@ -501,6 +534,199 @@ describe("ServiceManager", () => {
       );
       expect(envOf("sowel-zigbee2mqtt").some((e) => e.includes("MQTT_USER"))).toBe(false);
       expect(manager.get(broker).usedBy).toEqual([]);
+    });
+  });
+
+  describe("update", () => {
+    const NAME = "sowel-zigbee2mqtt";
+    let id: string;
+    let first: ServiceCatalogEntry;
+    beforeEach(async () => {
+      const op = await manager.install(z2m(await installBroker()));
+      await op.done;
+      id = op.instance.id;
+      docker.content.set(NAME, { "database.db": "v1", "log/today": "x" });
+      first = structuredClone(entries.find((e) => e.id === "zigbee2mqtt")!);
+      docker.calls = [];
+      events = [];
+    });
+    const release = (version: string, digit: string, change?: (e: ServiceCatalogEntry) => void) => {
+      const entry = entries.find((e) => e.id === "zigbee2mqtt")!;
+      entry.version = version;
+      entry.digest = `sha256:${digit.repeat(64)}`;
+      change?.(entry);
+    };
+    const run = async () => (await manager.update(id)).done;
+    const image = () => docker.containers.get(NAME)!.options.Image as string;
+
+    it("is offered only for a newer version this Sowel can run", async () => {
+      expect(manager.get(id).updateVersion).toBeNull();
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "up_to_date" });
+      release("1.1.0", "b");
+      expect(manager.get(id).updateVersion).toBe("1.1.0");
+      release("1.2.0", "b", (e) => (e.sowelVersion = ">=99.0.0"));
+      expect(manager.get(id).updateVersion).toBeNull();
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "up_to_date" });
+    });
+
+    it("pulls before it stops anything, copies the data, keeps the secrets", async () => {
+      release("1.1.0", "b");
+      await run();
+      expect(steps().filter((s) => s.endsWith("done"))).toEqual(
+        ["check", "pull", "backup", "create", "start", "health"].map((s) => `${s} done`),
+      );
+      expect(image()).toContain("b".repeat(64));
+      expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "running" });
+      expect(existsSync(join(snapshotDir, id, "0.tar"))).toBe(true);
+      expect(docker.volumes.size).toBe(2);
+      expect(docker.removedImages).toEqual([]);
+    });
+
+    it("frees the image of two versions ago, not the previous one", async () => {
+      release("1.1.0", "b");
+      await run();
+      release("1.2.0", "c");
+      await run();
+      expect(docker.removedImages).toEqual([`${first.image}@${first.digest}`]);
+    });
+
+    it("goes back to the previous version and its data when the new one fails", async () => {
+      release("1.1.0", "b");
+      const works = docker.onStart;
+      docker.onStart = (c) => {
+        if (!c.options.Image.includes("b".repeat(64))) return works(c);
+        docker.content.set(NAME, { "database.db": "migrated", "database.db-wal": "new" });
+        c.status = "restarting";
+        c.restarts = 5;
+      };
+      await run();
+      expect(steps()).toContain("health failed");
+      expect(image()).toContain(first.digest);
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
+      expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+    });
+
+    it("leaves the service running when the pull or the copy fails", async () => {
+      release("1.1.0", "b");
+      docker.failPull = true;
+      await run();
+      expect(docker.calls).toEqual([]);
+      docker.failPull = false;
+      docker.getArchive = async () => {
+        throw new Error("disk full");
+      };
+      await run();
+      expect(steps()).toContain("backup failed");
+      expect(image()).toContain(first.digest);
+      expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+    });
+
+    it("is refused before anything stops when the new version asks for more", async () => {
+      release("1.1.0", "b", (e) => {
+        const model = e.manifest.inputs.find((i) => i.type === "text")!;
+        e.manifest.inputs.push({ ...model, key: "added", required: true, default: undefined });
+      });
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "invalid_input" });
+      expect(docker.calls).toEqual([]);
+      await (
+        await manager.update(id, { inputs: { added: "given" } })
+      ).done;
+      expect(manager.get(id)).toMatchObject({ version: "1.1.0", inputs: { added: "given" } });
+    });
+
+    it("is refused without a container: its data could not be copied", async () => {
+      release("1.1.0", "b");
+      docker.containers.delete(NAME);
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "container_missing" });
+    });
+
+    describe("cut short", () => {
+      /** Sowel stops while the new version starts, its data already migrated. */
+      const cut = async (status: string, health: string) => {
+        release("1.1.0", "b");
+        let reached = () => {};
+        const started = new Promise<void>((r) => (reached = r));
+        const works = docker.onStart;
+        docker.onStart = (c) => {
+          docker.content.set(NAME, { "database.db": "migrated" });
+          c.status = status;
+          c.health = health;
+          docker.onStart = works;
+          reached();
+        };
+        docker.inspect = ((inspect) => async (ref: string) => {
+          // The operation of the Sowel that stopped never sees the end.
+          if (hang) await new Promise(() => {});
+          return inspect(ref);
+        })(docker.inspect);
+        let hang = false;
+        void manager.update(id);
+        await started;
+        hang = true;
+        await new Promise((r) => setTimeout(r, 5));
+        manager.stop();
+        hang = false;
+        docker.lock = new OperationLock();
+        manager = make();
+        await manager.start();
+      };
+
+      it("keeps the new version when it turns out to work", async () => {
+        await cut("running", "healthy");
+        expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "running" });
+        release("1.2.0", "c");
+        await run();
+        expect(docker.content.get(NAME)).toEqual({ "database.db": "migrated" });
+      });
+
+      it("otherwise starts nothing, and goes back with its data on Retry", async () => {
+        await cut("exited", "");
+        expect(manager.get(id)).toMatchObject({ state: "error", stateReason: "interrupted" });
+        const code = "interrupted";
+        await expect(manager.startInstance(id)).rejects.toMatchObject({ code });
+        await expect(manager.update(id)).rejects.toMatchObject({ code });
+        await expect(manager.reconfigure(id, { name: "x" })).rejects.toMatchObject({ code });
+        await (
+          await manager.recreate(id)
+        ).done;
+        expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+        expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
+      });
+    });
+
+    it("a way back that fails can be taken again, the good copy intact", async () => {
+      release("1.1.0", "b");
+      const works = docker.onStart;
+      docker.onStart = (c) => {
+        docker.content.set(NAME, { "database.db": "migrated" });
+        c.status = "restarting";
+        c.restarts = 5;
+      };
+      const put = docker.putArchive;
+      docker.putArchive = async () => {
+        throw new Error("disk full");
+      };
+      await run();
+      expect(manager.get(id).state).toBe("error");
+      await manager.reconcile();
+      expect(manager.get(id).state).toBe("error");
+      await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "interrupted" });
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "interrupted" });
+      docker.putArchive = put;
+      docker.onStart = works;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
+    });
+
+    it("leaves a stopped service stopped", async () => {
+      await manager.stopInstance(id);
+      release("1.1.0", "b");
+      await run();
+      expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "stopped" });
+      expect(docker.calls).not.toContain(`start ${NAME}`);
     });
   });
 

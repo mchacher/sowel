@@ -3416,6 +3416,8 @@ export interface ServiceInstance {
   entry: ServiceCatalogEntry;
   /** The entry before the last update, for its rollback. */
   previousEntry: ServiceCatalogEntry | null;
+  /** Set while an update is not known to work: its data copy is the good one. */
+  rollback: ServiceRollback | null;
   inputs: Record<string, ServiceInputValue>;
   /** Never leaves the backend, except through the audited reveal. */
   secrets: Record<string, string>;
@@ -3431,6 +3433,15 @@ export interface ServiceInstance {
   stateReason: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What an update in progress goes back to if it fails or is cut short. */
+export interface ServiceRollback extends Pick<
+  ServiceInstance,
+  "name" | "entry" | "inputs" | "secrets" | "external"
+> {
+  links: Record<string, string>;
+  wasStopped: boolean;
 }
 
 /** An instance as the API gives it. */

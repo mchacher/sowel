@@ -476,7 +476,11 @@ export class DockerHost {
     await this.putArchive(container, "/", Buffer.concat(chunks));
   }
 
-  async putArchive(container: string, path: string, tar: Buffer): Promise<void> {
+  async putArchive(
+    container: string,
+    path: string,
+    tar: Buffer | NodeJS.ReadableStream,
+  ): Promise<void> {
     await (await this.client()).getContainer(container).putArchive(tar, { path });
   }
 

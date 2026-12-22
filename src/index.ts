@@ -697,6 +697,7 @@ async function main() {
     logger,
     sowelId: identity.instanceId,
     shadowMode: config.shadowMode,
+    snapshotDir: resolve(config.dataDir, "service-snapshots"),
   });
   const serviceWiring = new ServiceWiring({
     db,

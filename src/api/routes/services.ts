@@ -7,6 +7,7 @@ import type {
   InstallRequest,
   ReconfigureRequest,
   ServiceManager,
+  UpdateRequest,
 } from "../../services/service-manager.js";
 import type { ServiceWiring } from "../../services/service-wiring.js";
 import { buildManualInstall } from "../../services/manual-install.js";
@@ -66,6 +67,11 @@ const reconfigureSchema = {
   type: "object",
   additionalProperties: false,
   properties: { name: nameSchema, inputs: valuesSchema, requires: requiresSchema },
+};
+const updateSchema = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: { inputs: valuesSchema, requires: requiresSchema },
 };
 const uninstallSchema = {
   type: ["object", "null"],
@@ -228,6 +234,20 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
       const newData = request.body?.newData === true;
       const { instance } = await serviceManager.recreate(request.params.id, { newData });
       audit(request, "recreate", instance.id, { name: instance.name, newData });
+      return reply.code(202).send(instance);
+    },
+  );
+
+  app.post<Id & { Body: UpdateRequest | null }>(
+    `${BASE}/instances/:id/update`,
+    { ...options, schema: { body: updateSchema } },
+    async (request, reply) => {
+      const { instance } = await serviceManager.update(request.params.id, request.body ?? {});
+      audit(request, "update", instance.id, {
+        name: instance.name,
+        from: instance.version,
+        to: instance.updateVersion,
+      });
       return reply.code(202).send(instance);
     },
   );

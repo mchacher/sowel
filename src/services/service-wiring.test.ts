@@ -75,6 +75,7 @@ describe("ServiceWiring", () => {
         containerName: `sowel-${id}`,
         entry: catalog.find((e) => e.id === serviceId)!,
         previousEntry: null,
+        rollback: null,
         inputs: {},
         secrets: { sowel: "pw" },
         external: {},
@@ -112,6 +113,7 @@ describe("ServiceWiring", () => {
       logger,
       sowelId: "me",
       shadowMode: false,
+      snapshotDir: "/nonexistent",
     });
     wiring = new ServiceWiring({
       db,

@@ -9,6 +9,7 @@ interface InstanceRow {
   container_name: string;
   entry: string;
   previous_entry: string | null;
+  rollback: string | null;
   inputs: string;
   secrets: string;
   external: string;
@@ -36,6 +37,7 @@ const COLUMNS = {
   name: "name",
   entry: "entry",
   previousEntry: "previous_entry",
+  rollback: "rollback",
   inputs: "inputs",
   secrets: "secrets",
   external: "external",
@@ -57,6 +59,7 @@ const toInstance = (row: InstanceRow): ServiceInstance => ({
   previousEntry: row.previous_entry
     ? (JSON.parse(row.previous_entry) as ServiceInstance["entry"])
     : null,
+  rollback: row.rollback ? (JSON.parse(row.rollback) as ServiceInstance["rollback"]) : null,
   inputs: JSON.parse(row.inputs) as ServiceInstance["inputs"],
   secrets: JSON.parse(row.secrets) as ServiceInstance["secrets"],
   external: JSON.parse(row.external) as ServiceInstance["external"],
