@@ -3365,8 +3365,8 @@ export interface ServiceManifest {
   /** Data nobody can rebuild: deleting it asks for the instance's name. */
   preciousData?: boolean;
   /**
-   * The service calls Sowel's API (spec 240): it gets `{{sowel.url}}` and
-   * `{{sowel.token}}`, an API token made at install. Off, neither exists.
+   * The service calls Sowel's API (spec 240): its env and files may use
+   * `{{sowel.url}}`. Off, the placeholder does not exist.
    */
   sowelApi?: boolean;
   ui?: {
