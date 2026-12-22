@@ -148,6 +148,7 @@ interface ServerDeps {
   };
   sunlightManager: SunlightManager;
   eventBus: EventBus;
+  activeAlarms?: import("../core/active-alarms.js").ActiveAlarmTracker;
   integrationRegistry: IntegrationRegistry;
   logBuffer: LogRingBuffer;
   activityBuffer: ActivityBuffer;
@@ -215,6 +216,7 @@ export async function createServer(deps: ServerDeps) {
     tzInfo,
     sunlightManager,
     eventBus,
+    activeAlarms,
     integrationRegistry,
     logBuffer,
     activityBuffer,
@@ -371,7 +373,13 @@ export async function createServer(deps: ServerDeps) {
   app.get("/api/v1/openapi.json", async () => app.swagger());
 
   // Register routes
-  registerHealthRoutes(app, { deviceManager, integrationRegistry, authService, logger });
+  registerHealthRoutes(app, {
+    deviceManager,
+    integrationRegistry,
+    authService,
+    activeAlarms,
+    logger,
+  });
   // Set further down, with the services: a logout also ends their interfaces.
   let endServiceUis: (userId: string) => void = () => {};
   registerAuthRoutes(app, {

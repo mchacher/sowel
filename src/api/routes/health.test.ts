@@ -2,6 +2,8 @@ import Fastify from "fastify";
 import { describe, it, expect } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerHealthRoutes } from "./health.js";
+import { EventBus } from "../../core/event-bus.js";
+import { ActiveAlarmTracker } from "../../core/active-alarms.js";
 import type { JwtPayload } from "../../auth/auth-service.js";
 
 // Issue #926 — `/api/v1/health` stays in PUBLIC_ROUTES so readiness probes and
@@ -25,6 +27,15 @@ const authService = {
 
 function buildApp() {
   const app = Fastify({ logger: false });
+  const bus = new EventBus(logger);
+  const activeAlarms = new ActiveAlarmTracker(bus);
+  bus.emit({
+    type: "system.alarm.raised",
+    alarmId: "order-fail:eq1",
+    level: "error",
+    source: "order-confirmation",
+    message: "Order failed",
+  });
   registerHealthRoutes(app, {
     deviceManager: {
       getStatusCounts: () => ({ online: 100, offline: 4, unknown: 6 }),
@@ -37,6 +48,7 @@ function buildApp() {
       ],
     } as never,
     authService,
+    activeAlarms,
     logger,
   });
   return app;
@@ -63,6 +75,7 @@ describe("GET /api/v1/health", () => {
     expect(body).not.toHaveProperty("version");
     expect(body).not.toHaveProperty("integrations");
     expect(body).not.toHaveProperty("devices");
+    expect(body).not.toHaveProperty("alarms");
   });
 
   it("serves the full payload to a JWT caller", async () => {
@@ -77,6 +90,9 @@ describe("GET /api/v1/health", () => {
       "somfy-rts": { status: "connected" },
     });
     expect(body.devices).toEqual({ total: 110, online: 100, offline: 4, unknown: 6 });
+    expect(body.alarms).toEqual([
+      expect.objectContaining({ alarmId: "order-fail:eq1", source: "order-confirmation" }),
+    ]);
   });
 
   it("serves the full payload to an API-token caller", async () => {
