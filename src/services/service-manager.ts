@@ -958,8 +958,12 @@ export class ServiceManager implements ServiceDataExporter {
     if (!hasClosedPort(await this.docker.inspect(instance.containerName))) return;
     // Only a new container opens it; the data are in the volumes.
     this.logger.warn({ instanceId: instance.id }, "Service port closed, container made again");
+    const place = await this.placement();
+    // Cut short from here, the container may lack its files: a restart of Sowel
+    // must find it interrupted, not merely stopped.
+    this.setState(instance.id, "updating", null);
     await this.removeOwnContainer(instance);
-    await this.createContainer(instance, await this.placement());
+    await this.createContainer(instance, place);
     await this.startOrExplain(instance);
   }
 

@@ -33,12 +33,20 @@
         {
           "path": "/mosquitto/config/mosquitto.conf",
           "mode": "managed",
-          "content": "listener 1883\nallow_anonymous {{inputs.anonymous}}\npassword_file /mosquitto/config/passwd\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n"
+          "content": "listener 1883\nallow_anonymous false\npassword_file /mosquitto/config/passwd\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n",
+          "when": { "input": "anonymous", "is": false }
         },
         {
           "path": "/mosquitto/config/passwd",
           "mode": "managed",
-          "content": "sowel:{{secrets.sowel.hash}}\ndevices:{{secrets.devices.hash}}\n"
+          "content": "sowel:{{secrets.sowel.hash}}\ndevices:{{secrets.devices.hash}}\n",
+          "when": { "input": "anonymous", "is": false }
+        },
+        {
+          "path": "/mosquitto/config/mosquitto.conf",
+          "mode": "managed",
+          "content": "listener 1883\nallow_anonymous true\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n",
+          "when": { "input": "anonymous", "is": true }
         }
       ],
       "inputs": [
@@ -64,8 +72,8 @@
             "fr": "Accepter les appareils sans mot de passe"
           },
           "help": {
-            "en": "To take over from a broker that asked for none. Anyone who can reach this broker can then read and control your devices.",
-            "fr": "Pour remplacer un broker qui n'en demandait pas. Toute personne qui atteint ce broker peut alors lire et commander vos appareils."
+            "en": "To take over from a broker that asked for none: no password is checked any more, even a wrong one. Anyone who can reach this broker can then read and control your devices.",
+            "fr": "Pour remplacer un broker qui n'en demandait pas : plus aucun mot de passe n'est vérifié, même faux. Toute personne qui atteint ce broker peut alors lire et commander vos appareils."
           }
         }
       ],

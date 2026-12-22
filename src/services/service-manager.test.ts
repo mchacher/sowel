@@ -361,7 +361,15 @@ describe("ServiceManager", () => {
     await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "port_taken" });
     docker.portsTaken = false;
 
+    // Cut while the container is made again, it would lack its files.
+    const createContainer = docker.createContainer;
+    let during = "";
+    docker.createContainer = async (options) => {
+      during = manager.get(id).state;
+      return createContainer(options);
+    };
     expect((await manager.startInstance(id)).state).toBe("running");
+    expect(during).toBe("updating");
     const inspect = await docker.inspect("sowel-mosquitto");
     expect(inspect!.Id).not.toBe(first);
     expect(inspect!.NetworkSettings.Ports["1883/tcp"]).toHaveLength(1);

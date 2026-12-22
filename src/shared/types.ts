@@ -3317,6 +3317,8 @@ export interface ServiceFileDef {
   /** `managed`: rewritten at each recreate. `seed`: written once, at install. */
   mode: "managed" | "seed";
   content: string;
+  /** Written only when this toggle has this value. */
+  when?: { input: string; is: boolean };
 }
 
 export interface ServiceProvideDef {

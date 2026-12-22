@@ -70,6 +70,14 @@ describe("validateManifest: the allowlist", () => {
     ["no memory limit", (m) => delete m.memoryMb, /memoryMb/],
     ["no health check", (m) => delete m.health, /health/],
     ["no backup answer", (m) => delete m.backup, /backup/],
+    [
+      "a file that depends on something else than a toggle",
+      (m) =>
+        (m.files = [
+          { path: "/c", mode: "managed", content: "", when: { input: "nope", is: true } },
+        ]),
+      /when\.input/,
+    ],
     ["an unknown placeholder", (m) => (m.env.FOO = "{{secrets.nope}}"), /secrets\.nope/],
     [
       "a port published without the admin's toggle",
