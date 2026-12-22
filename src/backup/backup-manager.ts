@@ -192,7 +192,60 @@ export const BACKUP_TABLES = [
   // secrets ride with them, as an integration's credentials do.
   "managed_service_instances",
   "managed_service_links",
+  // Added after the archive format shipped (see LATE_TABLES). After `users`,
+  // which the first three reference. TOTP secrets are stored in clear in the
+  // table (no encryption key), so they ride with it like API tokens do: a
+  // restore that dropped them would silently remove a second factor.
+  "user_mfa_totp",
+  "user_mfa_backup_codes",
+  "push_subscriptions",
+  // No foreign keys: not rebuildable from anything else.
+  "plugin_sources",
+  "ev_charge_sessions",
+  "ev_vehicle_daily_driving",
+  "ev_vehicle_leg_state",
+  "weather_temp_extremes",
 ] as const;
+
+/**
+ * Tables left out of a backup ON PURPOSE. Together with BACKUP_TABLES (and
+ * the log/session tables below) this must cover every table the migrations
+ * create: a test fails when a new migration adds one that is in neither list.
+ */
+export const BACKUP_EXCLUDED_TABLES: Record<string, string> = {
+  refresh_tokens: "sessions: a restored token could revive a revoked session (#1309)",
+  mfa_trusted_devices: "trusted browsers skip MFA: restoring one could revive a revoked device",
+  timed_actions:
+    "stale by nature: restored days later, an expired deadline fires its revert order (e.g. on a gate)",
+  pool_runtime_state: "runtime counter of the current day, rebuilt from live states",
+  pool_water_temp_state: "last live sample, rebuilt from the next reading",
+  submeter_integrator_state: "integrator accumulator, restarts from the next sample",
+  battery_alerts: "transient alert, raised again on the next low-battery report",
+  recipe_log: "diagnostic log",
+  activity_log: "diagnostic log (activity feed)",
+  audit_log: "diagnostic log, kept on the instance that produced it",
+  arbiter_decision_log: "diagnostic log (purged after 7 days anyway)",
+  arbiter_surplus_log: "diagnostic log (purged after 7 days anyway)",
+  arbiter_daily_home_metrics: "diagnostic rollup of the arbiter, not configuration",
+  arbiter_daily_load_metrics: "diagnostic rollup of the arbiter, not configuration",
+};
+
+/**
+ * Tables added to BACKUP_TABLES after archives were already in circulation. An
+ * older archive does not carry them: the restore leaves the live rows alone
+ * (wiping them would, for MFA, silently remove a second factor) and only drops
+ * the ones whose parent the archive no longer has.
+ */
+const LATE_TABLES = new Set<string>([
+  "user_mfa_totp",
+  "user_mfa_backup_codes",
+  "push_subscriptions",
+  "plugin_sources",
+  "ev_charge_sessions",
+  "ev_vehicle_daily_driving",
+  "ev_vehicle_leg_state",
+  "weather_temp_extremes",
+]);
 
 // Sessions are not part of a backup (#1309). A refresh token restored from an
 // archive taken before a revocation (#1305: password change, disable, role
@@ -711,6 +764,7 @@ export class BackupManager {
 
       const restore = this.db.transaction(() => {
         for (const table of DELETE_ORDER) {
+          if (LATE_TABLES.has(table) && !(table in payload.tables)) continue;
           this.db.prepare(`DELETE FROM ${table}`).run();
         }
 
@@ -722,12 +776,20 @@ export class BackupManager {
           if (skipped.length > 0) columnsSkipped.push({ table, columns: skipped });
         }
 
-        const violations = this.db.pragma("foreign_key_check") as {
-          table: string;
-          rowid: number;
-          parent: string;
-          fkid: number;
-        }[];
+        type FkViolation = { table: string; rowid: number; parent: string; fkid: number };
+        let violations = this.db.pragma("foreign_key_check") as FkViolation[];
+
+        // Rows of tables the archive does not carry (excluded ones, late ones)
+        // may point at a parent it no longer has: drop those orphans. Rows of
+        // tables the archive DID carry stay violations: that is a bad archive.
+        const orphans = violations.filter((v) => !(v.table in payload.tables));
+        for (const v of orphans) {
+          this.db.prepare(`DELETE FROM ${v.table} WHERE rowid = ?`).run(v.rowid);
+        }
+        if (orphans.length > 0) {
+          this.logger.warn({ orphans: orphans.length }, "Dropped orphan rows after restore");
+          violations = this.db.pragma("foreign_key_check") as FkViolation[];
+        }
 
         if (violations.length > 0) {
           const details = violations
