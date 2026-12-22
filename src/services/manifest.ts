@@ -12,6 +12,7 @@ const FORBIDDEN_PATHS = ["/proc", "/sys", "/dev", "/run", "/var/run"];
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+const IMAGE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)+[a-z]{2,}$/;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
 const IMAGE = /^[a-z0-9.-]+(:\d+)?(\/[a-z0-9._-]+)+$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -344,7 +345,7 @@ function checkManifest(check: Check, value: unknown): void {
   const ui = value.ui;
   if (
     ui !== undefined &&
-    check.object(ui, `${m}.ui`, ["port", "path", "websocket", "tokenSecret"])
+    check.object(ui, `${m}.ui`, ["port", "path", "websocket", "tokenSecret", "imageOrigins"])
   ) {
     if (check.integer(ui.port, `${m}.ui.port`, 1, 65535) && !ports.has(ui.port)) {
       check.fail(`${m}.ui.port`, "is not a declared port");
@@ -354,6 +355,10 @@ function checkManifest(check: Check, value: unknown): void {
     if (ui.tokenSecret !== undefined && !secrets.includes(ui.tokenSecret as string)) {
       check.fail(`${m}.ui.tokenSecret`, "is not a declared secret");
     }
+    // Goes as is in a Content-Security-Policy: whole sites named in full.
+    check
+      .list(ui.imageOrigins ?? [], `${m}.ui.imageOrigins`)
+      .forEach((origin, i) => check.text(origin, `${m}.ui.imageOrigins[${i}]`, IMAGE_ORIGIN));
   }
 }
 

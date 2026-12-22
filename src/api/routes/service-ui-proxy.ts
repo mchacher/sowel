@@ -196,8 +196,9 @@ export function registerServiceUiProxy(
         .send("This service does not answer. Check its state in Sowel.");
     };
     let address: string;
+    let imageOrigins: string[];
     try {
-      ({ address } = targetOf(request));
+      ({ address, imageOrigins } = targetOf(request));
     } catch (err) {
       unavailable(err);
       return reply;
@@ -216,6 +217,7 @@ export function registerServiceUiProxy(
           const value = response.headers[name];
           if (value !== undefined) reply.header(name, value);
         }
+        allowImages(reply, imageOrigins);
         // A redirect may only stay inside the interface.
         const { location } = response.headers;
         const base = uiPath((request.params as { id: string }).id);
@@ -291,6 +293,18 @@ export function registerServiceUiProxy(
   }
 
   return (userId) => endWhere((s) => s.userId === userId);
+}
+
+/** Sowel's own policy, plus the sites this interface takes its pictures from (#1447). */
+function allowImages(reply: FastifyReply, origins: string[]): void {
+  const policy = reply.getHeader("content-security-policy");
+  if (origins.length === 0 || typeof policy !== "string") return;
+  reply.header(
+    "content-security-policy",
+    policy.replace(/(^|;)(\s*img-src [^;]*)/, (_, start: string, rule: string) =>
+      [start + rule, ...origins].join(" "),
+    ),
+  );
 }
 
 /** 1005 and 1006 say how a socket ended, and cannot be sent. */

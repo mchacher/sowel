@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import helmet from "@fastify/helmet";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
@@ -19,10 +20,12 @@ describe("service interface proxy", () => {
   let revoke: (userId: string) => void;
   let logout: (userId: string) => void;
   let address: string;
+  let imageOrigins: string[];
 
   let tokenKind: "jwt" | "api_token";
   beforeEach(async () => {
     tokenKind = "jwt";
+    imageOrigins = [];
     seen = [];
     role = "admin";
     user = { role: "admin", enabled: true };
@@ -47,6 +50,12 @@ describe("service interface proxy", () => {
     address = `127.0.0.1:${(upstream.address() as AddressInfo).port}`;
 
     app = Fastify();
+    await app.register(helmet, {
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", "data:"], scriptSrc: ["'self'"] },
+      },
+    });
     await app.register(websocket);
     app.addHook("onRequest", async (request) => {
       if (request.url.startsWith("/api/")) {
@@ -58,7 +67,7 @@ describe("service interface proxy", () => {
       serviceManager: {
         uiTarget: (id: string) => {
           if (id === "none") throw new ServiceError(404, "no_ui", "No interface");
-          return { address, websocket: true, token: "s3cret" };
+          return { address, websocket: true, token: "s3cret", imageOrigins };
         },
         get: () => ({ name: "Maison" }),
       } as never,
@@ -134,14 +143,30 @@ describe("service interface proxy", () => {
     expect(seen).toEqual([]);
   });
 
+  it("lets the interface load its declared pictures, and changes nothing else (#1447)", async () => {
+    const { res: api, cookie } = await open();
+    const own = "default-src 'self';img-src 'self' data:;script-src 'self'";
+    const policy = async () =>
+      (await get("/services/i1/ui/", cookie)).headers.get("content-security-policy");
+    expect(await policy()).toBe(own);
+    imageOrigins = ["https://www.example.org", "https://img.example.org"];
+    expect(await policy()).toBe(
+      "default-src 'self';img-src 'self' data: https://www.example.org https://img.example.org;script-src 'self'",
+    );
+    expect(api.headers["content-security-policy"]).toBe(own);
+    expect((await open()).res.headers["content-security-policy"]).toBe(own);
+  });
+
   it("forwards the page, without Sowel's credentials one way or its rights the other", async () => {
     const { cookie } = await open();
     const res = await get("/services/i1/ui/a.js?v=1", cookie);
     expect(await res.text()).toBe("<p>service</p>");
     expect(res.headers.get("content-type")).toBe("text/html");
-    for (const name of ["set-cookie", "service-worker-allowed", "content-security-policy"]) {
+    for (const name of ["set-cookie", "service-worker-allowed"]) {
       expect(res.headers.get(name)).toBeNull();
     }
+    // Sowel's own policy, not the service's "default-src *".
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(seen[0].url).toBe("/services/i1/ui/a.js?v=1");
     expect(seen[0].headers.cookie).toBeUndefined();
     expect(seen[0].headers.authorization).toBeUndefined();
