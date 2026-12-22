@@ -241,6 +241,17 @@ export class RecipeManager {
     return restarted;
   }
 
+  /**
+   * Stop every running instance of a recipe as "disable" (hand the load back)
+   * without touching the persisted enabled flag: the package is being removed
+   * or switched off, and a reinstall must find the instances as they were.
+   */
+  stopInstancesOfRecipe(recipeId: string): void {
+    for (const [instanceId, running] of [...this.running]) {
+      if (running.instance.recipeId === recipeId) this.stopInstance(instanceId, "disable");
+    }
+  }
+
   // ============================================================
   // Init — restore instances from DB
   // ============================================================

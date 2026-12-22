@@ -23,6 +23,11 @@ export class RecipeLoader {
     this.logger = logger.child({ module: "recipe-loader" });
   }
 
+  /** Stop (not disable) every running instance of a recipe: its package is going away or off. */
+  stopInstances(recipeId: string): void {
+    this.recipeManager.stopInstancesOfRecipe(recipeId);
+  }
+
   /**
    * Install a recipe from GitHub — download, register, and load immediately.
    */
