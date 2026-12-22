@@ -1668,6 +1668,8 @@ export interface UserPreferences {
 export interface ApiToken {
   id: string;
   name: string;
+  /** Spec 241 — `null` = the owner's full role. */
+  scope: "assistant" | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;

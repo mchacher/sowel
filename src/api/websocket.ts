@@ -135,6 +135,7 @@ interface ClientState {
   /** Issue #1307 — whose sockets to close when that user's sessions are revoked. */
   userId: string;
   role: UserRole;
+  scope?: "assistant";
   topics: Set<WsTopic>;
   pending: EngineEvent[];
   logUnsubscribe?: () => void;
@@ -183,10 +184,16 @@ export function isAdminOnlyEvent(event: EngineEvent): boolean {
  * `system` is always included; admin-only topics are silently dropped for
  * non-admin clients so they cannot subscribe to privileged streams.
  */
-export function resolveSubscribedTopics(requested: string[], role: UserRole): Set<WsTopic> {
+export function resolveSubscribedTopics(
+  requested: string[],
+  role: UserRole,
+  scope?: "assistant",
+): Set<WsTopic> {
   const result = new Set<WsTopic>(["system"]);
   for (const t of requested) {
     if (!VALID_TOPICS.has(t as WsTopic)) continue;
+    // Spec 241 — an assistant token follows equipments, nothing else.
+    if (scope === "assistant" && t !== "equipments") continue;
     if (ADMIN_ONLY_TOPICS.has(t as WsTopic) && role !== "admin") continue;
     result.add(t as WsTopic);
   }
@@ -414,6 +421,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
       socket,
       userId: verified.payload.userId,
       role,
+      scope: verified.payload.scope,
       topics: new Set(["system"]),
       pending: [],
     };
@@ -432,7 +440,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
         }
         if (msg.type === "subscribe" && Array.isArray(msg.topics)) {
           // Drops admin-only topics for non-admin clients (security audit S01).
-          const newTopics = resolveSubscribedTopics(msg.topics, state.role);
+          const newTopics = resolveSubscribedTopics(msg.topics, state.role, state.scope);
 
           // Handle logs topic subscription/unsubscription
           const hadLogs = state.topics.has("logs");

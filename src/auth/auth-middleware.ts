@@ -166,6 +166,23 @@ const STANDARD_WRITE_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = 
   { method: "DELETE", re: /^\/api\/v1\/me\/mfa\/trusted-devices\/[^/]+$/ },
 ];
 
+/**
+ * Spec 241 — the ONLY (method, path) pairs an `assistant`-scoped API token may
+ * call. Fail-closed: a route not listed here is refused, whatever the owner's
+ * role. The owner's role still applies on top (role gate below).
+ */
+const ASSISTANT_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = [
+  { method: "GET", re: /^\/api\/v1\/equipments$/ },
+  { method: "GET", re: /^\/api\/v1\/equipments\/[^/]+$/ },
+  // Equipments reference a zone by id; the bridge needs the name (room).
+  { method: "GET", re: /^\/api\/v1\/zones$/ },
+  { method: "POST", re: /^\/api\/v1\/equipments\/[^/]+\/intent$/ },
+];
+
+export function isAssistantAllowed(method: string, path: string): boolean {
+  return ASSISTANT_ALLOWLIST.some((e) => e.method === method.toUpperCase() && e.re.test(path));
+}
+
 /** True if a non-admin (`standard`) may perform this mutating request. */
 export function isStandardWriteAllowed(method: string, path: string): boolean {
   return STANDARD_WRITE_ALLOWLIST.some((e) => e.method === method && e.re.test(path));
@@ -233,6 +250,13 @@ export function registerAuthMiddleware(
 
     request.tokenKind = result.kind;
     request.auth = result.payload;
+
+    // Spec 241 — a scoped token is cut down to its allowlist before anything else.
+    if (result.payload.scope === "assistant" && !isAssistantAllowed(request.method, path)) {
+      return reply
+        .code(403)
+        .send({ error: "This token is limited to equipment intents", code: "token_scope" });
+    }
 
     // Role gate (spec 131): a non-admin may only run the allowlisted usage
     // mutations (actuate + own account); every other write is admin-only.
