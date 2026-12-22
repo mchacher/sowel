@@ -80,6 +80,7 @@ Le bus d'événements est un `EventEmitter` typé qui utilise les unions discrim
 
 - Tous les handlers doivent être non bloquants et ne jamais lever d'exception.
 - Les événements sont batchés (intervalle de 200 ms) avant d'être envoyés aux clients WebSocket.
+- Les agrégats de zone sont recalculés sur les données, le statut (un capteur hors ligne sort de la moyenne) et les changements de zone ; `zone.data.changed` n'est émis que pour les zones dont l'agrégat a vraiment changé. Le premier calcul au démarrage est silencieux. `EquipmentStatusTracker` ne revérifie que les équipements liés à un appareil qui rapporte, plus un passage complet à chaque changement d'équipement et chaque minute.
 - Les événements de données à haute fréquence (`device.data.updated`, `equipment.data.changed`, `zone.data.changed`) sont dédupliqués par batch : seule la dernière valeur par clé est envoyée.
 
 ### Types d'événements
