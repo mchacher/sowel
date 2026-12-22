@@ -15,6 +15,7 @@ function build(role: "admin" | "standard" | null) {
     get: vi.fn(() => view),
     serialDevices: vi.fn(async () => []),
     logs: vi.fn(async () => "log"),
+    logEntries: vi.fn(async () => ({ entries: [], routine: 0 })),
     revealSecrets: vi.fn(() => ({ sowel: "s3cret" })),
     install: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
     reconfigure: vi.fn(async () => ({ instance: view, done: Promise.resolve() })),
@@ -59,6 +60,7 @@ const ROUTES: Array<[string, string, object?]> = [
   ["POST", `${B}/instances/i1/recreate`],
   ["POST", `${B}/instances/i1/update`],
   ["GET", `${B}/instances/i1/logs`],
+  ["GET", `${B}/instances/i1/log-entries`],
   ["POST", `${B}/instances/i1/secrets/reveal`],
   ["GET", "/api/v1/plugins/p/requirements"],
   ["PUT", "/api/v1/plugins/p/requirements/mqtt-broker", { instanceIds: ["i1"] }],
@@ -133,6 +135,16 @@ describe("service routes", () => {
       expect(res.statusCode).toBe(400);
     }
     expect(manager.install).not.toHaveBeenCalled();
+  });
+
+  it("reads the log on from a line, and from nothing else than a time", async () => {
+    const { app, manager } = start("admin");
+    const since = "2026-12-22T15:59:11.592959244Z";
+    const url = `${B}/instances/i1/log-entries`;
+    expect((await app.inject({ url: `${url}?since=${since}` })).statusCode).toBe(200);
+    expect(manager.logEntries).toHaveBeenLastCalledWith("i1", since);
+    expect((await app.inject({ url: `${url}?since=yesterday` })).statusCode).toBe(400);
+    expect(manager.logEntries).toHaveBeenCalledTimes(1);
   });
 
   it("gives a refusal its status and a code", async () => {

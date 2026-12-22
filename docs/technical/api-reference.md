@@ -803,6 +803,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | `POST`   | `/api/v1/services/instances/:id/start`          | Also `/stop` and `/restart`.                                                                                      |
 | `POST`   | `/api/v1/services/instances/:id/recreate`       | Make a missing container again. Body: `{ newData? }`. 202.                                                        |
 | `POST`   | `/api/v1/services/instances/:id/update`         | Move to the catalog's version, with a way back. 202.                                                              |
+| `GET`    | `/api/v1/services/instances/:id/log-entries`    | The log made readable: `{ entries, routine }`. `?since=<time of an entry>` gives what came after.                 |
 | `GET`    | `/api/v1/services/instances/:id/logs`           | The last lines of the log, as text. `?all=true` downloads it whole.                                               |
 | `POST`   | `/api/v1/services/instances/:id/secrets/reveal` | The passwords Sowel made, in clear. Written to the audit log.                                                     |
 | `POST`   | `/api/v1/services/instances/:id/ui-session`     | Open a session for the service's web interface, served under `/services/:id/ui/`.                                 |

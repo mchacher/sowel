@@ -12,6 +12,7 @@ import type {
 import type { ServiceWiring } from "../../services/service-wiring.js";
 import { buildManualInstall } from "../../services/manual-install.js";
 import { OperationInProgressError } from "../../services/operation-lock.js";
+import { LOG_TIME } from "../../services/log-entries.js";
 import { ServiceError } from "../../services/service-error.js";
 import { buildActor } from "../audit-context.js";
 
@@ -20,6 +21,10 @@ import { buildActor } from "../audit-context.js";
 
 const BASE = "/api/v1/services";
 const LOG_LINES = 500;
+const logEntriesQuery = {
+  type: "object",
+  properties: { since: { type: "string", pattern: LOG_TIME.source } },
+};
 
 const valuesSchema = {
   type: "object",
@@ -252,8 +257,14 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     },
   );
 
-  // The last lines, asked again by the page to follow them; all of it with
-  // `?all=true`, as a file.
+  // What the page shows, then asks again from its last line to follow it.
+  app.get<Id & { Querystring: { since?: string } }>(
+    `${BASE}/instances/:id/log-entries`,
+    { ...options, schema: { querystring: logEntriesQuery } },
+    async (request) => serviceManager.logEntries(request.params.id, request.query.since),
+  );
+
+  // The last lines as the service wrote them; all of it with `?all=true`, as a file.
   app.get<Id & { Querystring: { all?: string } }>(
     `${BASE}/instances/:id/logs`,
     options,

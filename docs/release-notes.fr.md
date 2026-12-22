@@ -18,7 +18,7 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 Pour le Zigbee, il fallait installer un broker et Zigbee2MQTT à côté de Sowel, dans un terminal. Sowel s'en charge maintenant, en quelques clics, et s'en occupe ensuite.
 
 - Feat (services) : **Mosquitto et Zigbee2MQTT s'installent depuis Sowel** (spec 238, #1429, #1438 à #1445), dans la nouvelle page **Administration > Services**. Vous choisissez la clé USB dans une liste, Sowel fait le reste.
-  - Sowel montre leur état et leur journal, les démarre, les arrête et les met à jour. Une mise à jour qui ne démarre pas revient à la version d'avant, avec ses données.
+  - Sowel montre leur état et un journal lisible, sans les valeurs que les appareils envoient en continu. Il les démarre, les arrête et les met à jour. Une mise à jour qui ne démarre pas revient à la version d'avant, avec ses données.
   - L'interface de Zigbee2MQTT s'ouvre à travers Sowel, avec les photos des appareils (#1447, #1451), pour les administrateurs seulement. Rien n'est ouvert sur votre réseau.
   - La sauvegarde de Sowel les comprend : le réseau Zigbee et ses appareils appairés reviennent avec une restauration.
   - Un plugin qui ne se connecte pas dit quel service est en cause, et propose de le démarrer.
