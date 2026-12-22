@@ -68,10 +68,18 @@ export interface InstallRequest {
   plugins?: string[];
 }
 
+/** Where an instance takes what it requires from. */
+export interface ServiceSources {
+  links: Record<string, string>;
+  external: ServiceInstance["external"];
+}
+
 /** What the manager asks of the wiring (FR7). */
 export interface PluginWiring {
   /** Give every value this instance provides to the plugins linked to it. */
   push(instanceId: string): Promise<void>;
+  /** The instance changed its sources: its plugins may have to do the same. */
+  follow(instanceId: string, before: ServiceSources): Promise<void>;
   /** Link a plugin to an instance, for every capability both know. */
   linkAll(pluginId: string, instanceId: string): Promise<void>;
 }
@@ -1010,7 +1018,7 @@ export class ServiceManager {
           resolved.links,
         );
         if (!same(given, this.givenToServices(id))) await this.pushToConsumers(id, step);
-        await this.pushToPlugins(id, step);
+        await this.pushToPlugins(id, step, { links, external: instance.external });
         return state;
       },
     });
@@ -1096,11 +1104,12 @@ export class ServiceManager {
    * The plugins that read this one's values, or those of a service that takes
    * them from it, get them again. The wiring restarts only those it changes.
    */
-  private async pushToPlugins(id: string, step: Step): Promise<void> {
+  private async pushToPlugins(id: string, step: Step, before?: ServiceSources): Promise<void> {
     if (!this.wiring) return;
     const wiring = this.wiring;
     try {
       await step("wire", async () => {
+        if (before) await wiring.follow(id, before);
         for (const instanceId of [id, ...this.consumersOf(id)]) await wiring.push(instanceId);
       });
     } catch (err) {

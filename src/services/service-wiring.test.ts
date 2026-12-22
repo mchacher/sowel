@@ -16,7 +16,7 @@ import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceStore } from "./service-store.js";
-import { ServiceWiring } from "./service-wiring.js";
+import { mergeList, ServiceWiring } from "./service-wiring.js";
 
 const logger = createLogger("silent").logger;
 const catalog = JSON.parse(
@@ -175,8 +175,68 @@ describe("ServiceWiring", () => {
 
     await wiring.link("zigbee2mqtt", "mqtt-broker", []);
     settings.set("integration.zigbee2mqtt.mqtt_url", "mqtt://10.0.0.9:1883");
-    await wiring.linkAll("zigbee2mqtt", "a");
+    await expect(wiring.linkAll("zigbee2mqtt", "a")).rejects.toMatchObject({
+      code: "source_differs",
+    });
+    expect(need("mqtt-broker").differsFrom).toEqual(["a"]);
     expect(value("mqtt_url")).toBe("mqtt://10.0.0.9:1883");
+  });
+
+  it("a topic taken over from a hand install keeps its place, push after push", async () => {
+    settings.set("integration.zigbee2mqtt.base_topic", "zigbee2mqtt, maison2");
+    z2m("a", "zigbee2mqtt");
+    await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["a"]);
+    await wiring.push("a");
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    expect(value("base_topic")).toBe("zigbee2mqtt, maison2");
+  });
+
+  it("follows a Zigbee2MQTT that moves to another broker, and back", async () => {
+    const external = { "mqtt-broker": { url: "mqtt://10.0.0.9:1883" } };
+    const managed = { links: { "mqtt-broker": "broker" }, external: {} };
+    z2m("a", "za");
+    await wiring.linkAll("zigbee2mqtt", "a");
+    store.setRequires("a", {});
+    store.update("a", { external });
+    await wiring.follow("a", managed);
+    expect(value("mqtt_url")).toBe("mqtt://10.0.0.9:1883");
+    expect(value("mqtt_password")).toBe("");
+    expect(need("mqtt-broker")).toMatchObject({ instances: [], met: true, differsFrom: [] });
+
+    store.setRequires("a", { "mqtt-broker": "broker" });
+    store.update("a", { external: {} });
+    await wiring.follow("a", { links: {}, external });
+    expect(value("mqtt_url")).toBe("mqtt://sowel-broker:1883");
+  });
+
+  it("does not follow when another of its services stays on the broker", async () => {
+    z2m("a", "za");
+    z2m("b", "zb");
+    await wiring.linkAll("zigbee2mqtt", "a");
+    await wiring.linkAll("zigbee2mqtt", "b");
+    store.setRequires("a", {});
+    store.update("a", { external: { "mqtt-broker": { url: "mqtt://10.0.0.9:1883" } } });
+    await wiring.follow("a", { links: { "mqtt-broker": "broker" }, external: {} });
+    expect(value("mqtt_url")).toBe("mqtt://sowel-broker:1883");
+    expect(need("mqtt-broker").differsFrom).toEqual(["a"]);
+  });
+
+  it("does not wait for ever for a plugin that hangs", async () => {
+    vi.useFakeTimers();
+    integration.stop.mockImplementationOnce(() => new Promise(() => {}));
+    const linked = wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await linked;
+    vi.useRealTimers();
+  });
+
+  it("detaches a requirement the plugin no longer declares, and does not blame it", async () => {
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    store.update("broker", { state: "stopped" });
+    manifests = [{ ...plugin, requires: [] }];
+    expect(wiring.diagnose("zigbee2mqtt")).toBeNull();
+    await wiring.link("zigbee2mqtt", "mqtt-broker", []);
+    expect(store.links()).toEqual([]);
   });
 
   it("refuses what the plugin does not ask, or the service does not give", async () => {
@@ -244,4 +304,30 @@ describe("ServiceWiring", () => {
       expect(wiring.diagnose("zigbee2mqtt")).toMatchObject({ state, action });
     });
   });
+});
+
+describe("mergeList", () => {
+  it.each([
+    ["adds at the end", "x", [["", "a"]], "x, a"],
+    ["changes in place", "a, x", [["a", "b"]], "b, x"],
+    ["keeps an alias", "x, a:etage", [["a", "b"]], "x, b:etage"],
+    ["recognises an aliased entry already there", "a:etage, x", [["", "a"]], "a:etage, x"],
+    ["removes only its own", "x, a, ab", [["a", null]], "x, ab"],
+    [
+      "swaps",
+      "a, b",
+      [
+        ["a", "b"],
+        ["b", "a"],
+      ],
+      "b, a",
+    ],
+    ["adds again what was taken out by hand", "x", [["a", "a"]], "x, a"],
+  ] as Array<[string, string, Array<[string, string | null]>, string]>)(
+    "%s",
+    (_, current, changes, expected) => {
+      const given = changes.map(([before, now]) => ({ before, now }));
+      expect(mergeList(current, given)).toBe(expected);
+    },
+  );
 });

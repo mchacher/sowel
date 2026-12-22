@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
@@ -9,9 +10,10 @@ import type {
   PluginRequirementView,
   ServiceInstance,
   ServiceIssue,
+  ServiceRequirementSource,
 } from "../shared/types.js";
 import { ServiceError } from "./service-error.js";
-import type { PluginWiring, ServiceManager } from "./service-manager.js";
+import type { PluginWiring, ServiceManager, ServiceSources } from "./service-manager.js";
 import { ServiceStore, type ServiceLink } from "./service-store.js";
 
 export interface ServiceWiringDeps {
@@ -25,11 +27,41 @@ export interface ServiceWiringDeps {
   logger: Logger;
 }
 
+/** A plugin that takes longer to restart goes on by itself. */
+const RESTART_TIMEOUT_MS = 30_000;
+
 const splitList = (text: string): string[] =>
   text
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
+
+/**
+ * Change in a list only what the links wrote there, in place. The order counts:
+ * the Zigbee2MQTT plugin names the devices of the first topic without a prefix,
+ * so a topic that moved would rename every device. An entry may also carry an
+ * alias after a colon (`topic:alias`), which stays.
+ *
+ * `changes`: what each link wrote before (empty the first time), and what it
+ * gives now (null when the link is gone).
+ */
+export function mergeList(
+  current: string,
+  changes: Array<{ before: string; now: string | null }>,
+): string {
+  const parts: Array<string | null> = splitList(current);
+  const indexOf = (value: string): number =>
+    value === "" ? -1 : parts.findIndex((p) => p === value || p?.startsWith(`${value}:`));
+  // Every place is found before any is changed: two links may swap values.
+  const placed = changes.map((change) => ({ ...change, at: indexOf(change.before) }));
+  for (const { before, now, at } of placed) {
+    if (at >= 0) parts[at] = now ? now + parts[at]!.slice(before.length) : null;
+  }
+  for (const { now, at } of placed) {
+    if (now && at < 0 && indexOf(now) < 0) parts.push(now);
+  }
+  return [...new Set(parts.filter((part) => part !== null))].join(", ");
+}
 
 /** The requirements of a manifest, or none of what is malformed: it is a plugin's file. */
 export function requirementsOf(manifest: PluginManifest): PluginRequirement[] {
@@ -80,6 +112,7 @@ export class ServiceWiring implements PluginWiring {
 
   requirements(pluginId: string): PluginRequirementView[] {
     const manifest = this.manifest(pluginId);
+    const linked = [...new Set(this.linksOf(pluginId).map((link) => link.instanceId))];
     return requirementsOf(manifest).map((need) => {
       const instances = this.linksOf(pluginId, need.capability).map((link) => link.instanceId);
       const keys = Object.values(need.settings);
@@ -96,6 +129,10 @@ export class ServiceWiring implements PluginWiring {
         settings: keys,
         instances,
         met: instances.length > 0 || (filled && anyValue),
+        differsFrom: linked.filter((id) => {
+          const source = this.sourceOf(id, need.capability);
+          return source !== null && !this.uses(pluginId, need, source);
+        }),
       };
     });
   }
@@ -110,6 +147,11 @@ export class ServiceWiring implements PluginWiring {
    */
   async link(pluginId: string, capability: string, instanceIds: string[]): Promise<void> {
     const need = requirementsOf(this.manifest(pluginId)).find((n) => n.capability === capability);
+    if (!need && instanceIds.length === 0 && this.linksOf(pluginId, capability).length > 0) {
+      // Left by a former version of the plugin.
+      for (const link of this.linksOf(pluginId, capability)) this.store.removeLink(link);
+      return;
+    }
     if (!need) {
       throw new ServiceError(404, "unknown_requirement", `${capability}: not required`);
     }
@@ -122,28 +164,36 @@ export class ServiceWiring implements PluginWiring {
         throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
       }
     }
-    const left = this.linksOf(pluginId, capability).filter(
-      (link) => !instanceIds.includes(link.instanceId),
-    );
-    for (const link of left) this.store.removeLink(link);
-    for (const instanceId of instanceIds) {
-      this.store.addLink({ instanceId, consumerKind: "plugin", consumerId: pluginId, capability });
-    }
+    const keys = this.deps.db.transaction(() => {
+      const left = this.linksOf(pluginId, capability).filter(
+        (link) => !instanceIds.includes(link.instanceId),
+      );
+      for (const link of left) this.store.removeLink(link);
+      for (const instanceId of instanceIds) {
+        this.store.addLink({
+          instanceId,
+          consumerKind: "plugin",
+          consumerId: pluginId,
+          capability,
+        });
+      }
+      return this.fill(pluginId, left);
+    })();
     this.logger.info({ pluginId, capability, instanceIds }, "Plugin requirement linked");
-    if (this.fill(pluginId, left)) await this.restart(pluginId);
+    await this.applied(pluginId, keys);
   }
 
   /**
    * Add an instance to every requirement of a plugin it can meet. What the
    * instance itself uses comes along when the plugin has nothing for it yet: a
-   * plugin given a Zigbee2MQTT needs the same broker.
+   * plugin given a Zigbee2MQTT needs the same broker. When the plugin already
+   * has another one, it is left alone and the difference is told.
    */
   async linkAll(pluginId: string, instanceId: string): Promise<void> {
     const provided = this.store.get(instanceId)?.entry.manifest.provides ?? [];
-    const behind = this.store.requiresOf(instanceId);
     for (const need of this.requirements(pluginId)) {
-      const provider = behind[need.capability];
-      if (provider && !need.met) await this.link(pluginId, need.capability, [provider]);
+      const source = this.sourceOf(instanceId, need.capability);
+      if (source && !need.met) await this.adopt(pluginId, need.capability, source);
     }
     for (const need of requirementsOf(this.manifest(pluginId))) {
       if (!provided.some((p) => p.capability === need.capability)) continue;
@@ -152,20 +202,96 @@ export class ServiceWiring implements PluginWiring {
         need.combine === "comma-list" ? [...new Set([...current, instanceId])] : [instanceId];
       await this.link(pluginId, need.capability, next);
     }
+    const differs = this.requirements(pluginId).find((r) => r.differsFrom.includes(instanceId));
+    if (differs) {
+      throw new ServiceError(
+        409,
+        "source_differs",
+        `${pluginId} is linked, but uses another ${differs.capability}`,
+      );
+    }
   }
 
   async push(instanceId: string): Promise<void> {
-    const plugins = new Set(
-      this.store
-        .links()
-        .filter((link) => link.instanceId === instanceId && link.consumerKind === "plugin")
-        .map((link) => link.consumerId),
-    );
-    for (const pluginId of plugins) {
-      // Uninstalled meanwhile: its links go with the next change of the plugin.
-      if (!this.deps.manifests().some((m) => m.id === pluginId)) continue;
-      if (this.fill(pluginId)) await this.restart(pluginId);
+    for (const pluginId of this.pluginsOf(instanceId)) {
+      await this.applied(pluginId, this.deps.db.transaction(() => this.fill(pluginId))());
     }
+  }
+
+  /**
+   * An instance changed where it takes a capability from: a plugin that took it
+   * from the same place goes along, unless another of its services stayed there.
+   */
+  async follow(instanceId: string, before: ServiceSources): Promise<void> {
+    for (const pluginId of this.pluginsOf(instanceId)) {
+      const others = this.linksOf(pluginId)
+        .map((link) => link.instanceId)
+        .filter((id) => id !== instanceId);
+      for (const need of requirementsOf(this.manifest(pluginId))) {
+        const old = sourceIn(before, need.capability);
+        const now = this.sourceOf(instanceId, need.capability);
+        if (!old || !now || isDeepStrictEqual(old, now)) continue;
+        const shared = others.some((id) =>
+          isDeepStrictEqual(this.sourceOf(id, need.capability), old),
+        );
+        if (!shared && this.uses(pluginId, need, old)) {
+          await this.adopt(pluginId, need.capability, now);
+        }
+      }
+    }
+  }
+
+  /** The installed plugins linked to an instance. */
+  private pluginsOf(instanceId: string): string[] {
+    const linked = this.store
+      .links()
+      .filter((link) => link.instanceId === instanceId && link.consumerKind === "plugin")
+      .map((link) => link.consumerId);
+    const installed = new Set(this.deps.manifests().map((m) => m.id));
+    return [...new Set(linked)].filter((id) => installed.has(id));
+  }
+
+  /** Where an instance takes a capability from, or null when it needs none. */
+  private sourceOf(instanceId: string, capability: string): ServiceRequirementSource | null {
+    const external = this.store.get(instanceId)?.external ?? {};
+    return sourceIn({ links: this.store.requiresOf(instanceId), external }, capability);
+  }
+
+  /** Whether a plugin takes a capability from this very source. */
+  private uses(
+    pluginId: string,
+    need: PluginRequirement,
+    source: ServiceRequirementSource,
+  ): boolean {
+    const links = this.linksOf(pluginId, need.capability);
+    if (source.kind === "instance") return links.some((l) => l.instanceId === source.instanceId);
+    return (
+      links.length === 0 &&
+      Object.entries(need.settings).every(
+        ([field, key]) => this.setting(pluginId, key) === (source.values[field] ?? ""),
+      )
+    );
+  }
+
+  /** Give a plugin the source an instance uses: a link, or the values typed for it. */
+  private async adopt(
+    pluginId: string,
+    capability: string,
+    source: ServiceRequirementSource,
+  ): Promise<void> {
+    if (source.kind === "instance") return this.link(pluginId, capability, [source.instanceId]);
+    const need = requirementsOf(this.manifest(pluginId)).find((n) => n.capability === capability);
+    if (!need) return;
+    const keys = this.deps.db.transaction(() => {
+      for (const link of this.linksOf(pluginId, capability)) this.store.removeLink(link);
+      return this.write(
+        pluginId,
+        Object.fromEntries(
+          Object.entries(need.settings).map(([field, key]) => [key, source.values[field] ?? ""]),
+        ),
+      );
+    })();
+    await this.applied(pluginId, keys);
   }
 
   /** Forget a plugin that was uninstalled. The services stay. */
@@ -174,16 +300,15 @@ export class ServiceWiring implements PluginWiring {
   }
 
   /**
-   * Write the settings of a plugin from its links. True when one changed.
-   * `left`: links just taken away, whose values go out of the lists.
+   * Write the settings of a plugin from its links, and give the keys changed.
+   * `left`: links just taken away, whose values go out of the lists. Called in
+   * a transaction: what a link wrote and the setting it wrote go together.
    */
-  private fill(pluginId: string, left: ServiceLink[] = []): boolean {
-    const { settingsManager, serviceManager, eventBus } = this.deps;
+  private fill(pluginId: string, left: ServiceLink[] = []): string[] {
     const entries: Record<string, string> = {};
     for (const need of requirementsOf(this.manifest(pluginId))) {
-      const links = this.linksOf(pluginId, need.capability);
-      const given = links.map((link) => {
-        const values = serviceManager.provided(link.instanceId, need.capability, "sowel");
+      const given = this.linksOf(pluginId, need.capability).map((link) => {
+        const values = this.deps.serviceManager.provided(link.instanceId, need.capability, "sowel");
         const written: Record<string, string> = {};
         for (const [field, key] of Object.entries(need.settings)) {
           written[key] = values[field] ?? "";
@@ -191,46 +316,55 @@ export class ServiceWiring implements PluginWiring {
         return { link, written };
       });
       if (given.length === 0) continue;
+      const gone = left.filter((link) => link.capability === need.capability);
       for (const key of Object.values(need.settings)) {
-        if (need.combine !== "comma-list") {
-          entries[key] = given[0].written[key];
-          continue;
-        }
-        // Only what these links wrote is theirs to change: the list may also
-        // name a Zigbee2MQTT installed by hand, whose devices would go silent.
-        const before = new Set(
-          [...links, ...left.filter((link) => link.capability === need.capability)]
-            .map((link) => link.written[key])
-            .filter(Boolean),
-        );
-        const kept = splitList(this.setting(pluginId, key)).filter((part) => !before.has(part));
-        const values = given.map((g) => g.written[key]).filter(Boolean);
-        entries[key] = [...new Set([...kept, ...values])].join(", ");
+        entries[key] =
+          need.combine === "comma-list"
+            ? mergeList(this.setting(pluginId, key), [
+                ...given.map((g) => ({ before: g.link.written[key] ?? "", now: g.written[key] })),
+                ...gone.map((link) => ({ before: link.written[key] ?? "", now: null })),
+              ])
+            : given[0].written[key];
       }
       for (const { link, written } of given) this.store.setWritten(link, written);
     }
+    return this.write(pluginId, entries);
+  }
 
+  private write(pluginId: string, entries: Record<string, string>): string[] {
     const changed = Object.entries(entries)
       .filter(([key, value]) => this.setting(pluginId, key) !== value)
       .map(([key, value]) => [`integration.${pluginId}.${key}`, value] as const);
-    if (changed.length === 0) return false;
-    settingsManager.setMany(Object.fromEntries(changed));
-    const keys = changed.map(([key]) => key);
-    this.logger.info({ pluginId, keys }, "Plugin settings filled from its services");
-    eventBus.emit({ type: "settings.changed", keys });
-    return true;
+    if (changed.length > 0) this.deps.settingsManager.setMany(Object.fromEntries(changed));
+    return changed.map(([key]) => key);
   }
 
-  private async restart(pluginId: string): Promise<void> {
+  /** Tell the settings changed, and restart the integration that reads them. */
+  private async applied(pluginId: string, keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    this.logger.info({ pluginId, keys }, "Plugin settings filled from its services");
+    this.deps.eventBus.emit({ type: "settings.changed", keys });
     const plugin = this.deps.integrationRegistry.getById(pluginId);
     if (!plugin) return; // disabled: it reads its settings when enabled
-    try {
-      await plugin.stop();
-      if (plugin.isConfigured()) await plugin.start();
-      this.logger.info({ integrationId: pluginId }, "Integration restarted with new settings");
-    } catch (err) {
-      this.logger.error({ err, integrationId: pluginId }, "Integration restart failed");
+    const restart = (async () => {
+      try {
+        await plugin.stop();
+        if (plugin.isConfigured()) await plugin.start();
+        this.logger.info({ integrationId: pluginId }, "Integration restarted with new settings");
+      } catch (err) {
+        this.logger.error({ err, integrationId: pluginId }, "Integration restart failed");
+      }
+    })();
+    // The caller holds the Docker lock: a plugin that never answers must not
+    // keep every service waiting.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), RESTART_TIMEOUT_MS);
+    });
+    if ((await Promise.race([restart, late])) === "late") {
+      this.logger.warn({ integrationId: pluginId }, "Integration still restarting, not waited for");
     }
+    clearTimeout(timer);
   }
 
   // ── Diagnosis ─────────────────────────────────────────────
@@ -252,7 +386,11 @@ export class ServiceWiring implements PluginWiring {
       const instance = this.store.get(instanceId);
       return instance && instance.state !== "running" ? instance : null;
     };
-    for (const link of this.linksOf(pluginId)) {
+    const manifest = this.deps.manifests().find((m) => m.id === pluginId);
+    if (!manifest) return null;
+    // A link may outlive the requirement, when an update of the plugin drops it.
+    const needs = new Set(requirementsOf(manifest).map((need) => need.capability));
+    for (const link of this.linksOf(pluginId).filter((l) => needs.has(l.capability))) {
       const found = look(link.instanceId);
       if (found) {
         return {
@@ -266,6 +404,15 @@ export class ServiceWiring implements PluginWiring {
     }
     return null;
   }
+}
+
+function sourceIn(
+  { links, external }: ServiceSources,
+  capability: string,
+): ServiceRequirementSource | null {
+  if (links[capability]) return { kind: "instance", instanceId: links[capability] };
+  if (external[capability]) return { kind: "external", values: external[capability] };
+  return null;
 }
 
 function actionFor(instance: ServiceInstance): ServiceIssue["action"] {

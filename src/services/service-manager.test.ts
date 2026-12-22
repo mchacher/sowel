@@ -604,7 +604,8 @@ describe("ServiceManager", () => {
       throw new Error("unknown plugin");
     });
     const push = vi.fn(async () => {});
-    manager.attachWiring({ linkAll, push });
+    const follow = vi.fn(async () => {});
+    manager.attachWiring({ linkAll, push, follow });
     const op = await manager.install({
       serviceId: "mosquitto",
       name: "Mosquitto",

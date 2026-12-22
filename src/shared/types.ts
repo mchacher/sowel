@@ -2359,6 +2359,9 @@ export interface PluginRequirementView {
   settings: string[];
   /** Managed instances linked to it; empty when met by hand or not at all. */
   instances: string[];
+  /** Linked services that take this capability from elsewhere: nothing would
+   * pass between them and the plugin. */
+  differsFrom: string[];
   /** True when linked, or when its required settings have a value. */
   met: boolean;
 }
