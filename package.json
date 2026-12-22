@@ -50,6 +50,7 @@
     "pino-roll": "^4.0.0",
     "qrcode": "^1.5.4",
     "suncalc": "^2.1.4",
+    "tar-stream": "^3.3.0",
     "tz-lookup": "^6.1.25",
     "web-push": "^4.0.0",
     "ws": "^8.23.2"
@@ -66,6 +67,7 @@
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "@types/suncalc": "^1.9.2",
+    "@types/tar-stream": "^3.1.5",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",

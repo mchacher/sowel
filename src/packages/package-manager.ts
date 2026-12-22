@@ -24,7 +24,7 @@ import type {
   PackageSource,
   PluginSource,
 } from "../shared/types.js";
-import { isNewerVersion } from "../shared/version.js";
+import { isNewerVersion, satisfiesMinVersion } from "../shared/version.js";
 import {
   type RegistryEntry,
   type RecipeCategory,
@@ -85,22 +85,6 @@ export type StoreEntry = PluginManifest & {
   /** Free-form registry tags — feed the UI search index (spec 137). */
   tags?: string[];
 };
-
-/** Simple semver ">=" check: returns true if current >= required. */
-function semverSatisfiesGte(current: string, required: string): boolean {
-  const parse = (v: string) =>
-    v
-      .replace(/^[>=<^~\s]+/, "")
-      .split(".")
-      .map(Number);
-  const c = parse(current);
-  const r = parse(required);
-  for (let i = 0; i < 3; i++) {
-    if ((c[i] ?? 0) > (r[i] ?? 0)) return true;
-    if ((c[i] ?? 0) < (r[i] ?? 0)) return false;
-  }
-  return true; // equal
-}
 
 /**
  * What a package id may contain. Matches the ids the official registry
@@ -168,7 +152,7 @@ export class PackageManager {
   /** Check if a sowelVersion constraint is compatible with the current version. */
   isCompatible(sowelVersion?: string): boolean {
     if (!sowelVersion) return true; // No constraint = compatible
-    return semverSatisfiesGte(this.getCurrentVersion(), sowelVersion);
+    return satisfiesMinVersion(this.getCurrentVersion(), sowelVersion);
   }
 
   /** Ensure plugins directory exists */
