@@ -148,7 +148,7 @@ Quand un plugin n'arrive pas à se connecter, son panneau dans **Administration 
 
 Un seul coordinateur Zigbee suffit à la plupart des maisons. Un deuxième devient nécessaire quand le bâtiment est trop grand pour un seul maillage, quand une dépendance est hors de portée, ou quand vous atteignez la limite d'appareils du coordinateur.
 
-Avec les [Services](services.md#plusieurs-cles), Sowel installe un Zigbee2MQTT par coordinateur et ajoute son topic de base au plugin. La suite de cette section concerne les instances que vous faites tourner vous-même ; les conseils sur les base topics et les canaux valent dans les deux cas.
+Avec les [Services](services.md#plusieurs-cles), Sowel installe un Zigbee2MQTT par coordinateur, et ajoute son topic de base au plugin une fois relié. La suite de cette section concerne les instances que vous faites tourner vous-même ; les conseils sur les base topics et les canaux valent dans les deux cas.
 
 Zigbee2MQTT pilote **un coordinateur par instance**. Deux coordinateurs, c'est donc deux instances Z2M — mais toujours **un seul broker MQTT**, et **un seul** plugin Zigbee2MQTT dans Sowel.
 

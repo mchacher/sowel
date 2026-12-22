@@ -29,10 +29,10 @@ Sowel doit avoir accès au Docker de sa machine. Le `docker-compose.yml` officie
 
 1. Branchez la clé sur la machine qui fait tourner Sowel.
 2. Dans **Administration > Plugins**, installez le plugin **Zigbee2MQTT**, ou mettez-le à jour si vous l'avez déjà.
-3. Dans **Administration > Services**, sur la carte Zigbee2MQTT, choisissez **Installer**.
+3. Ouvrez son panneau, sous **Administration > Intégrations**. Sous **Services utilisés**, choisissez **Installer Zigbee2MQTT**.
 4. Choisissez la clé dans la liste. Sowel reconnaît les plus courantes et remplit leur type.
 5. Pour le broker, choisissez **Un nouveau Mosquitto, installé d'abord**, ou celui que vous avez déjà.
-6. Choisissez **Installer**. Vous pouvez fermer le panneau, l'installation continue.
+6. Choisissez **Installer**. Vous pouvez fermer le panneau, l'installation continue. Le plugin reçoit ensuite ses réglages tout seul.
 
 ![Le formulaire d'installation de Zigbee2MQTT](../screenshots/services-install-fr.png)
 
@@ -44,7 +44,7 @@ Quand les deux services sont **En marche**, appairez vos appareils depuis l'inte
 
 ### Plusieurs clés
 
-Sur la carte Zigbee2MQTT, choisissez **Ajouter un autre**, avec un autre nom, un autre **topic de base** et un autre canal. Un seul broker et un seul plugin suffisent pour toutes les clés. Voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee) pour le choix des canaux.
+Dans **Administration > Services**, sur la carte Zigbee2MQTT, choisissez **Ajouter un autre**, avec un autre nom, un autre **topic de base** et un autre canal. Ouvrez ensuite le panneau du plugin et choisissez **Relier à**, suivi de ce nom. Un seul broker et un seul plugin suffisent pour toutes les clés. Voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee) pour le choix des canaux.
 
 ---
 
@@ -84,7 +84,7 @@ Un service qui redémarre sans arrêt déclenche aussi une alarme.
 
 ## Les plugins et les services
 
-Un plugin qui peut utiliser un service montre une partie **Services utilisés** dans son panneau, sous **Administration > Intégrations**. Une fois relié, Sowel remplit l'adresse du broker, l'utilisateur, le mot de passe et le topic de base, et suit leurs changements. Ces champs sont alors verrouillés : **Détacher** vous les rend, avec leurs dernières valeurs.
+Un plugin qui peut utiliser un service montre une partie **Services utilisés** dans son panneau, sous **Administration > Intégrations**. Installez un service depuis cet endroit, ou choisissez **Relier à** pour un service qui tourne déjà : un service installé depuis la page **Services** n'est pas relié tout seul. Une fois relié, Sowel remplit l'adresse du broker, l'utilisateur, le mot de passe et le topic de base, et suit leurs changements. Ces champs sont alors verrouillés : **Détacher** vous les rend, avec leurs dernières valeurs.
 
 Si cette partie n'apparaît pas, mettez le plugin à jour. Un plugin qui ne la propose pas se règle à la main : l'adresse du broker est `mqtt://sowel-mosquitto:1883`, avec l'utilisateur **sowel** et le mot de passe affiché sous **Utilisateurs du broker**.
 
