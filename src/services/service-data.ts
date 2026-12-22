@@ -1,6 +1,6 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { cp, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
-import { posix, resolve } from "node:path";
+import { posix, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { extract, pack } from "tar-stream";
 import type { ServiceManifest } from "../shared/types.js";
@@ -81,6 +81,20 @@ export async function saveServiceData(
     await rm(partial, { recursive: true, force: true });
     throw err;
   }
+}
+
+const INSTANCE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * The folder of an instance under `root`: the one place its id becomes a path.
+ * Folders made here are removed with all they hold, and an id can come from a
+ * restored backup.
+ */
+export function instanceFolder(root: string, id: string): string {
+  if (!INSTANCE_ID.test(id)) throw new Error("Invalid service instance id");
+  const folder = resolve(root, id);
+  if (!folder.startsWith(resolve(root) + sep)) throw new Error("Invalid service instance id");
+  return folder;
 }
 
 /** Duplicate a copy, unless it is larger than the caller accepts. */
