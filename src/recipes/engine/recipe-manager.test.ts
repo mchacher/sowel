@@ -304,6 +304,55 @@ describe("RecipeManager", () => {
   });
 
   // ============================================================
+  // Stop reason handed to the recipe
+  // ============================================================
+
+  describe("stop reason", () => {
+    let reasons: (string | undefined)[];
+    beforeEach(() => {
+      reasons = [];
+      manager.registerExternal({
+        id: "reasoned",
+        name: "reasoned",
+        description: "",
+        slots: [],
+        validate: () => {},
+        createInstance: () => ({ stop: (reason) => void reasons.push(reason) }),
+      });
+    });
+
+    it("restart on a param update", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.updateInstance(i.id, { x: 1 });
+      expect(reasons).toEqual(["restart"]);
+    });
+
+    it("restart on a package update", () => {
+      manager.createInstance("reasoned", {});
+      manager.restartInstancesOfRecipe("reasoned");
+      expect(reasons).toEqual(["restart"]);
+    });
+
+    it("disable when the instance is switched off", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.disableInstance(i.id);
+      expect(reasons).toEqual(["disable"]);
+    });
+
+    it("delete when the instance is removed", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.deleteInstance(i.id);
+      expect(reasons).toEqual(["delete"]);
+    });
+
+    it("shutdown when the engine stops", () => {
+      manager.createInstance("reasoned", {});
+      manager.stopAll();
+      expect(reasons).toEqual(["shutdown"]);
+    });
+  });
+
+  // ============================================================
   // Spec 198 — the manifest icon
   // ============================================================
 

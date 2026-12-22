@@ -8,6 +8,7 @@ import type {
   RecipeActionDef,
   RecipeLangPack,
   RecipeHelpers,
+  RecipeStopReason,
 } from "../../shared/types.js";
 import type { RecipeStateStore } from "./recipe-state-store.js";
 
@@ -59,9 +60,10 @@ export abstract class Recipe {
 
   /**
    * Stop the recipe instance. Unsubscribe events, clear timers.
-   * Must be idempotent.
+   * Must be idempotent. `reason` tells why (see RecipeStopReason); recipes
+   * written before it existed simply ignore it.
    */
-  abstract stop(): void;
+  abstract stop(reason?: RecipeStopReason): void;
 
   /**
    * Handle an action sent from UI or mode impact.
