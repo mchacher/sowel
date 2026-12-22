@@ -907,7 +907,14 @@ describe("the annex itself", () => {
     expect(devices.getAll().map((d) => d.name)).toEqual(["local-plug"]);
     const types = new Set(events.map((e) => e.type));
     expect(types).toEqual(
-      new Set(["equipment.removed", "zone.removed", "device.removed", "annex.removed"]),
+      new Set([
+        "equipment.removed",
+        "zone.removed",
+        "device.removed",
+        "annex.removed",
+        // The parent zones' aggregates lose what the annex counted for.
+        "zone.data.changed",
+      ]),
     );
   });
 });
