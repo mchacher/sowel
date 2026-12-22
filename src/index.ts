@@ -409,7 +409,6 @@ async function main() {
 
   // 11a. Create History Writer (passive observer — subscribes to events, writes to InfluxDB)
   const historyWriter = new HistoryWriter(
-    db,
     eventBus,
     settingsManager,
     equipmentManager,

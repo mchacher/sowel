@@ -188,11 +188,6 @@ export class TariffClassifier {
       return null;
     }
   }
-
-  /** Get the window duration in seconds (for testing/external use). */
-  static get WINDOW_DURATION_S(): number {
-    return HALF_HOUR_S;
-  }
 }
 
 /** Parse "HH:MM" to minutes since midnight. */

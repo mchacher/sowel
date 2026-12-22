@@ -14,7 +14,6 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type Database from "better-sqlite3";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { HistoryWriter } from "../history/history-writer.js";
@@ -95,7 +94,6 @@ describe("HistoryWriter + SelfConsumptionWriter — one authority per series", (
   function start(opts: { withSolar: boolean }): void {
     const equipmentManager = makeEquipmentManager(opts);
     historyWriter = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -242,7 +240,6 @@ describe("HistoryWriter + SelfConsumptionWriter — one authority per series", (
     } as unknown as EquipmentManager;
 
     historyWriter = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
