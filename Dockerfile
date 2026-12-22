@@ -23,6 +23,8 @@ COPY design-system/ /app/design-system/
 # ../../../src/shared/ (spec 150) — same out-of-ui/ situation as the design
 # system: copy it explicitly so tsc/vite resolve it inside this stage.
 COPY src/shared/ /app/src/shared/
+# The UI's test fixtures read the services catalog, and tsc checks them too.
+COPY services/registry.json /app/services/registry.json
 COPY ui/ ./
 RUN npm run build
 
