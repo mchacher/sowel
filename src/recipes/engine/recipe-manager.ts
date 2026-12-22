@@ -444,8 +444,18 @@ export class RecipeManager {
     }
     this.assertPublishable(instanceId, registered.info, params);
 
-    // Stop running instance (it starts again below with the new params)
-    this.stopInstance(instanceId, "restart");
+    // Stop running instance (it starts again below with the new params). The
+    // new instance no longer knows an equipment or zone the old one drove, and
+    // nobody would hand it back: those updates stop as "disable".
+    const reference = (p: Record<string, unknown>, slotId: string): string =>
+      JSON.stringify([p[slotId] ?? []].flat().sort());
+    const oldParams = rowToInstance(row).params;
+    const changesTarget = registered.info.slots.some(
+      (slot) =>
+        (slot.type === "equipment" || slot.type === "zone") &&
+        reference(oldParams, slot.id) !== reference(params, slot.id),
+    );
+    this.stopInstance(instanceId, changesTarget ? "disable" : "restart");
 
     // Update params in DB
     this.stmts.updateInstanceParams.run(JSON.stringify(params), instanceId);
