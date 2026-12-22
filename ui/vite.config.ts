@@ -34,7 +34,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        // Spec 238 — a service's web interface is its own page, not Sowel's.
+        navigateFallbackDenylist: [/^\/api\//, /^\/services\/[^/]+\/ui(\/|$)/],
         // Spec 127 — Web Push: pull in the push + notificationclick handlers
         // (the generated SW only does caching). File lives in public/.
         importScripts: ["push-handler.js"],

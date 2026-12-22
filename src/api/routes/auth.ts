@@ -169,6 +169,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
         action: "auth.logout",
         ip: request.ip,
       });
+      onLogout?.(request.auth.userId);
     }
     return reply.code(204).send();
   });

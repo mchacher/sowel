@@ -911,17 +911,35 @@ export class ServiceManager implements ServiceDataExporter {
     const { manifest } = instance.entry;
     const provide = manifest.provides.find((p) => p.capability === capability);
     if (!provide) throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
-    const address = (port: number): string => {
-      const bound = instance.hostPorts[String(port)];
-      if (consumer === "service" || !bound) return `${instance.containerName}:${port}`;
-      const publish = manifest.ports.find((p) => p.port === port)?.publish;
-      const open = publish && instance.inputs[publish.input] === true;
-      return `127.0.0.1:${open ? publish.hostPort : bound}`;
-    };
+    const address = (port: number): string =>
+      consumer === "service"
+        ? `${instance.containerName}:${port}`
+        : this.addressForSowel(instance, port);
     const values = templateValues(instance, this.capabilitiesFor(instance), address, manifest);
     return Object.fromEntries(
       Object.entries(provide.values).map(([key, text]) => [key, fillTemplate(text, values)]),
     );
+  }
+
+  private addressForSowel(instance: ServiceInstance, port: number): string {
+    const bound = instance.hostPorts[String(port)];
+    if (!bound) return `${instance.containerName}:${port}`;
+    const publish = instance.entry.manifest.ports.find((p) => p.port === port)?.publish;
+    const open = publish && instance.inputs[publish.input] === true;
+    return `127.0.0.1:${open ? publish.hostPort : bound}`;
+  }
+
+  /** Where the web interface of an instance answers, for Sowel's proxy (FR11). */
+  uiTarget(id: string): { address: string; websocket: boolean; token: string | null } {
+    const instance = this.require(id);
+    const { ui } = instance.entry.manifest;
+    if (this.deps.shadowMode) throw this.unavailable("shadow");
+    if (!ui) throw new ServiceError(404, "no_ui", "This service has no web interface");
+    return {
+      address: this.addressForSowel(instance, ui.port),
+      websocket: ui.websocket,
+      token: ui.tokenSecret ? (instance.secrets[ui.tokenSecret] ?? null) : null,
+    };
   }
 
   private async startContainer(instance: ServiceInstance): Promise<void> {

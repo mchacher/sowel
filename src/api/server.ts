@@ -77,6 +77,7 @@ import { registerServiceRoutes } from "./routes/services.js";
 import type { AuditLogger } from "../core/audit-logger.js";
 import type { PvForecaster } from "../energy/pv/pv-forecaster.js";
 import { registerWebSocket } from "./websocket.js";
+import { registerServiceUiProxy } from "./routes/service-ui-proxy.js";
 import { installValidationErrorHandler, validationAjvOptions } from "./error-handler.js";
 
 interface ServerDeps {
