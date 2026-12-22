@@ -361,9 +361,9 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Services gérés (brouillon)
 
-| #   | Titre                                                         | Statut | Résumé                                                                                                                                                                                                                                      |
-| --- | ------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 238 | Services gérés : des services packagés installés depuis Sowel | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Non publiée. |
+| #   | Titre                                                         | Statut | Résumé                                                                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 238 | Services gérés : des services packagés installés depuis Sowel | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Livrée en v1.100.0. |
 
 ---
 

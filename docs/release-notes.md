@@ -19,12 +19,16 @@ To use Zigbee, you had to install a broker and Zigbee2MQTT beside Sowel, in a te
 
 - Feat (services): **Mosquitto and Zigbee2MQTT are installed from Sowel** (spec 238, #1429, #1438 to #1445), in the new page **Administration > Services**. You choose the USB dongle in a list, Sowel does the rest.
   - Sowel shows their state and their log, starts, stops and updates them. An update that does not start goes back to the version before, with its data.
-  - Zigbee2MQTT's own interface opens through Sowel, for administrators only. Nothing is opened on your network.
+  - Zigbee2MQTT's own interface opens through Sowel, with its device photos (#1447, #1451), for administrators only. Nothing is opened on your network.
   - Sowel's backup includes them: the Zigbee network and its paired devices come back with a restore.
   - A plugin that does not connect says which service is at fault, and offers to start it.
 - **You already have your own Mosquitto or Zigbee2MQTT?** Nothing changes, they keep working. If you want Sowel to take over, the guide explains how, without pairing any device again.
 - **What it needs**: access to Docker, which the official `docker-compose.yml` already gives. Without it, Sowel prepares the files to run by hand.
-- Docs: the new [Services](user/services.md) page, [Managed services](technical/deployment.md#managed-services-spec-238) in Deployment, and `requires` in [Plugin development](technical/plugin-development.md).
+- Feat (dashboard): **on a computer, a click on a thermostat tile opens its panel** (#1432, #1433), as on a phone: setpoint, operation mode and other settings, without leaving the dashboard. The power button and the − / + buttons still act directly. The pool heat pump's tile opens nothing.
+- Fix (ui): **the menu button works on a room's history page** (#1436, #1437), by @luca95b. On a phone, it did nothing there. The menu also closes when the page changes.
+- Fix (ui): **the pool pump icon is readable again** (#1434, #1435). Its pressure gauge looked like a « no entry » sign, mostly in dark mode.
+- Plugins: seven integrations now say they need a broker, so Sowel can fill in its address and password when you install or link the service from their panel: Zigbee2MQTT 2.12.0, LoRa2MQTT 2.4.0, Shelly MQTT 1.4.0, Tasmota 1.2.0, Somfy RTS Bridge 1.3.0, Sowel Displays 0.4.0 and APsystems 0.4.0 (#1449). Update them from the Plugins page. Settings you entered yourself are kept.
+- Docs: the new [Services](user/services.md) page, the thermostat tile in [Dashboard](user/dashboard.md), the menu in [Zones](user/zones.md), [Managed services](technical/deployment.md#managed-services-spec-238) in Deployment, and `requires` in [Plugin development](technical/plugin-development.md).
 
 ---
 

@@ -19,12 +19,16 @@ Pour le Zigbee, il fallait installer un broker et Zigbee2MQTT à côté de Sowel
 
 - Feat (services) : **Mosquitto et Zigbee2MQTT s'installent depuis Sowel** (spec 238, #1429, #1438 à #1445), dans la nouvelle page **Administration > Services**. Vous choisissez la clé USB dans une liste, Sowel fait le reste.
   - Sowel montre leur état et leur journal, les démarre, les arrête et les met à jour. Une mise à jour qui ne démarre pas revient à la version d'avant, avec ses données.
-  - L'interface de Zigbee2MQTT s'ouvre à travers Sowel, pour les administrateurs seulement. Rien n'est ouvert sur votre réseau.
+  - L'interface de Zigbee2MQTT s'ouvre à travers Sowel, avec les photos des appareils (#1447, #1451), pour les administrateurs seulement. Rien n'est ouvert sur votre réseau.
   - La sauvegarde de Sowel les comprend : le réseau Zigbee et ses appareils appairés reviennent avec une restauration.
   - Un plugin qui ne se connecte pas dit quel service est en cause, et propose de le démarrer.
 - **Vous avez déjà votre Mosquitto ou votre Zigbee2MQTT ?** Rien ne change, ils continuent de fonctionner. Si vous voulez que Sowel prenne le relais, le guide explique comment faire, sans réappairer aucun appareil.
 - **Ce qu'il faut** : l'accès à Docker, que le `docker-compose.yml` officiel donne déjà. Sans lui, Sowel prépare les fichiers à lancer à la main.
-- Docs : la nouvelle page [Services](user/services.md), [Services gérés](technical/deployment.md#services-geres-spec-238) dans Déploiement, et `requires` dans [Développement de plugins](technical/plugin-development.md).
+- Feat (tableau de bord) : **sur ordinateur, un clic sur la tuile d'un thermostat ouvre son panneau** (#1432, #1433), comme sur téléphone : consigne, mode de fonctionnement et autres réglages, sans quitter le tableau de bord. Le bouton marche/arrêt et les boutons − / + agissent toujours directement. La tuile de la pompe à chaleur de piscine n'ouvre rien.
+- Fix (ui) : **le bouton du menu fonctionne sur la page d'historique d'une pièce** (#1436, #1437), par @luca95b. Sur téléphone, il n'y faisait rien. Le menu se ferme aussi quand on change de page.
+- Fix (ui) : **l'icône de la pompe de piscine redevient lisible** (#1434, #1435). Son manomètre ressemblait à un sens interdit, surtout en mode sombre.
+- Plugins : sept intégrations disent maintenant qu'elles ont besoin d'un broker. Sowel peut donc remplir son adresse et son mot de passe quand vous installez ou reliez le service depuis leur panneau : Zigbee2MQTT 2.12.0, LoRa2MQTT 2.4.0, Shelly MQTT 1.4.0, Tasmota 1.2.0, Somfy RTS Bridge 1.3.0, Sowel Displays 0.4.0 et APsystems 0.4.0 (#1449). Mettez-les à jour depuis la page Plugins. Les réglages que vous avez saisis vous-même sont gardés.
+- Docs : la nouvelle page [Services](user/services.md), la tuile du thermostat dans [Tableau de bord](user/dashboard.md), le menu dans [Zones](user/zones.md), [Services gérés](technical/deployment.md#services-geres-spec-238) dans Déploiement, et `requires` dans [Développement de plugins](technical/plugin-development.md).
 
 ---
 
