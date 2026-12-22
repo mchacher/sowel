@@ -134,3 +134,42 @@ describe("validateManifest: where an interface takes its pictures (#1447)", () =
     expect(errorsWith("https://www.example.org")).toMatch(/imageOrigins/);
   });
 });
+
+describe("sowelApi (spec 240)", () => {
+  const withEnv = (sowelApi?: unknown) =>
+    changed((m) => {
+      m.env = { ...m.env, SOWEL_URL: "{{sowel.url}}" };
+      if (sowelApi !== undefined) m.sowelApi = sowelApi;
+    });
+
+  it("allows the placeholder only to an entry that asks for the API", () => {
+    expect(validateManifest(withEnv(true))).toEqual([]);
+    expect(validateManifest(withEnv()).join()).toMatch(/unknown placeholder \{\{sowel\.url\}\}/);
+    expect(validateManifest(withEnv(false)).join()).toMatch(/sowel\.url/);
+  });
+
+  it("has no token placeholder", () => {
+    const token = changed((m) => {
+      m.sowelApi = true;
+      m.env = { ...m.env, T: "{{sowel.token}}" };
+    });
+    expect(validateManifest(token).join()).toMatch(/unknown placeholder \{\{sowel\.token\}\}/);
+  });
+
+  it("allows it in files, never in provides", () => {
+    const inFile = changed((m) => {
+      m.sowelApi = true;
+      m.files = [...m.files, { path: "/data/x.json", mode: "managed", content: "{{sowel.url}}" }];
+    });
+    expect(validateManifest(inFile)).toEqual([]);
+    const inProvides = changed((m) => {
+      m.sowelApi = true;
+      m.provides = [{ capability: "mqtt-broker", values: { url: "{{sowel.url}}" } }];
+    });
+    expect(validateManifest(inProvides).join()).toMatch(/only for env and files, not for provides/);
+  });
+
+  it("wants a boolean", () => {
+    expect(validateManifest(withEnv("yes")).join()).toMatch(/sowelApi/);
+  });
+});

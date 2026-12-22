@@ -699,6 +699,7 @@ async function main() {
     shadowMode: config.shadowMode,
     snapshotDir: resolve(config.dataDir, "service-snapshots"),
     restoreDir: resolve(config.dataDir, SERVICE_RESTORE_SUBDIR),
+    sowelPort: config.api.port,
   });
   const serviceWiring = new ServiceWiring({
     db,

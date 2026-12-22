@@ -14,6 +14,7 @@ import type {
   ServiceCatalogEntry,
   ServiceInstance,
   ServiceInstanceView,
+  ServiceManifest,
   ServiceLog,
   ServiceOperation,
   ServiceOperationStep,
@@ -136,7 +137,13 @@ export interface ServiceManagerDeps {
   /** Where a restored backup leaves the data of the services. */
   restoreDir: string;
   healthPollMs?: number;
+  /** Port of Sowel's API inside its own container (spec 240). */
+  sowelPort?: number;
 }
+
+/** A published port answers on the host's loopback when bound to every address or to 127.0.0.1 (spec 240). */
+const onLoopback = (hostIp?: string): boolean =>
+  !hostIp || ["0.0.0.0", "::", "127.0.0.1"].includes(hostIp);
 
 /**
  * Installs, watches and removes the services Sowel runs beside itself
@@ -159,6 +166,9 @@ export class ServiceManager implements ServiceDataExporter {
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
+  /** How Sowel reaches the host, learned from its own container; null until then (spec 240). */
+  private hostAddress: string | null = null;
+
   constructor(private deps: ServiceManagerDeps) {
     this.store = new ServiceStore(deps.db);
     this.docker = deps.docker;
@@ -177,6 +187,8 @@ export class ServiceManager implements ServiceDataExporter {
   async start(): Promise<void> {
     if (this.deps.shadowMode) return;
     if (this.timer) return;
+    // The proxy needs the host's address before the first request.
+    if (this.docker.isAvailable()) await this.refreshHost();
     for (const instance of this.store.list()) {
       // The API answers before this runs: an operation may already be at work.
       if (this.busy.has(instance.id)) continue;
@@ -345,6 +357,7 @@ export class ServiceManager implements ServiceDataExporter {
       const engine = await this.docker.engineInfo();
       if (engine.osType !== "linux") return no("not_linux");
       const self = await this.docker.self();
+      this.learnHost(self);
       const reachable =
         !self ||
         self.networkMode === "host" ||
@@ -724,6 +737,7 @@ export class ServiceManager implements ServiceDataExporter {
   /** The Docker network of the services, with Sowel on it when it can be. */
   private async placement(): Promise<ServicePlacement> {
     const self = await this.docker.self();
+    this.learnHost(self);
     const labels = { [LABEL_MANAGED]: "true", [LABEL_SOWEL_ID]: this.deps.sowelId };
     if (!self || self.networkMode === "host") {
       await this.docker.ensureNetwork(SERVICES_NETWORK, labels);
@@ -884,11 +898,13 @@ export class ServiceManager implements ServiceDataExporter {
     placement: ServicePlacement,
   ): Promise<void> {
     const { manifest } = instance.entry;
+    const sowelUrl = manifest.sowelApi ? await this.sowelUrl(manifest) : undefined;
     const values = templateValues(
       instance,
       this.capabilitiesFor(instance),
       (port) => `${instance.containerName}:${port}`,
       manifest,
+      sowelUrl,
     );
     const spec = buildContainerSpec({
       manifest,
@@ -905,6 +921,31 @@ export class ServiceManager implements ServiceDataExporter {
       files.push(file);
     }
     await this.docker.putFiles(id, files);
+  }
+
+  /** How a container of this service reaches Sowel's API (spec 240), or why it cannot. */
+  private async sowelUrl(manifest: ServiceManifest): Promise<string> {
+    const apiPort = this.deps.sowelPort ?? 3000;
+    const unreachable = (why: string) => new ServiceError(409, "sowel_unreachable", why);
+    const self = await this.docker.self();
+    this.learnHost(self);
+    if (manifest.network === "host") {
+      // The host's own loopback: Sowel's published port, or its port when it is on the host network.
+      if (!self || self.networkMode === "host") return `http://127.0.0.1:${apiPort}`;
+      const published = self.publishedPorts.find(
+        (p) => p.protocol === "tcp" && p.container === apiPort && onLoopback(p.hostIp),
+      );
+      if (!published) {
+        throw unreachable(`Sowel's port ${apiPort} is not published on the host's loopback`);
+      }
+      return `http://127.0.0.1:${published.host}`;
+    }
+    if (!self) throw unreachable("Sowel is not in Docker: no address to give");
+    // On the host network Sowel is on none of the services' networks: its name means nothing to them.
+    if (self.networkMode === "host" || !self.name) {
+      throw unreachable("Sowel is on the host network: a bridge service cannot reach it by name");
+    }
+    return `http://${self.name}:${apiPort}`;
   }
 
   /** The values of everything an instance requires, seen from a service. */
@@ -939,7 +980,33 @@ export class ServiceManager implements ServiceDataExporter {
     );
   }
 
+  /** The host as Sowel sees it: its network's gateway, or itself on the host network. */
+  private learnHost(self: Awaited<ReturnType<DockerHost["self"]>>): void {
+    this.hostAddress =
+      self && self.networkMode !== "host" && self.gateway ? self.gateway : "127.0.0.1";
+  }
+
+  private async refreshHost(): Promise<void> {
+    try {
+      this.learnHost(await this.docker.self());
+    } catch (err) {
+      this.logger.warn({ err }, "Could not learn how Sowel reaches the host");
+    }
+  }
+
   private addressForSowel(instance: ServiceInstance, port: number): string {
+    // A host-network container has no name on Docker's DNS and binds no port.
+    if (instance.entry.manifest.network === "host") {
+      if (this.hostAddress === null) {
+        void this.refreshHost();
+        throw new ServiceError(
+          503,
+          "host_unknown",
+          "Sowel does not know yet how to reach the host",
+        );
+      }
+      return `${this.hostAddress}:${port}`;
+    }
     const bound = instance.hostPorts[String(port)];
     if (!bound) return `${instance.containerName}:${port}`;
     const publish = instance.entry.manifest.ports.find((p) => p.port === port)?.publish;

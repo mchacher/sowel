@@ -364,6 +364,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | #   | Titre                                                         | Statut | Résumé                                                                                                                                                                                                                                             |
 | --- | ------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 238 | Services gérés : des services packagés installés depuis Sowel | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Livrée en v1.100.1. |
+| 240 | Services en réseau host et API de Sowel pour les services     | 🟡     | Un service en réseau host est joignable (passerelle ou `127.0.0.1`), et un manifeste avec `sowelApi` reçoit `{{sowel.url}}`, l'adresse de Sowel telle que ce service la joint.                                                                     |
 
 ---
 

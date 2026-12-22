@@ -3364,6 +3364,11 @@ export interface ServiceManifest {
   backup: false | { paths: string[]; exclude: string[] };
   /** Data nobody can rebuild: deleting it asks for the instance's name. */
   preciousData?: boolean;
+  /**
+   * The service calls Sowel's API (spec 240): its env and files may use
+   * `{{sowel.url}}`. Off, the placeholder does not exist.
+   */
+  sowelApi?: boolean;
   ui?: {
     port: number;
     path: string;
