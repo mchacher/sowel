@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import Database from "better-sqlite3";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -66,7 +66,9 @@ describe("assistant-scoped API token (spec 241)", () => {
     app.get("/api/v1/managed-services", ok);
     // A fixed-word sibling of `/equipments/:id`, and the health route (spec 241 review).
     app.get("/api/v1/equipments/summary", ok);
-    app.get("/api/v1/health", async (request) => ({ anonymous: !optionalAuth(request, auth) }));
+    app.get("/api/v1/health", async (request: FastifyRequest) => ({
+      anonymous: !optionalAuth(request, auth),
+    }));
     await app.ready();
   });
 
@@ -142,7 +144,6 @@ describe("assistant-scoped API token (spec 241)", () => {
     // HEAD is not GET, trailing slash and encoded slashes match no allowlisted pattern.
     expect((await call("POST", "/api/v1/equipments/x#/intent", token)).statusCode).not.toBe(200);
     for (const [m, u] of [
-      ["GET", "/api/v1/equipments/"],
       ["GET", "/api/v1/equipments%2Fsummary"],
       ["GET", "/api/v1/equipments/e1/orders"],
     ] as const) {

@@ -155,7 +155,7 @@ describe("websocket role authorization (S01)", () => {
       const client = {
         role: "admin",
         scope: "assistant",
-        topics: new Set(["system", "equipments"]),
+        topics: resolveSubscribedTopics(["equipments"], "admin"),
       } as const;
       for (const type of [
         "notification-publisher.updated",
