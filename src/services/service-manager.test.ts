@@ -9,6 +9,7 @@ import {
   mkdirSync,
   writeFileSync,
 } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -116,6 +117,8 @@ class FakeDocker {
       Id: c.id,
       RestartCount: c.restarts,
       Config: { Labels: c.options.Labels, Image: c.options.Image },
+      HostConfig: c.options.HostConfig,
+      NetworkSettings: { Ports: this.portsOf(c) },
       State: {
         Status: c.status,
         Running: c.status === "running",
@@ -125,9 +128,25 @@ class FakeDocker {
       },
     };
   };
+  /** Something else listens on the ports: Docker refuses the start, and never
+   *  opens them again for that container. */
+  portsTaken = false;
+  private closed = new Set<string>();
+  private portsOf = (c: FakeContainer) =>
+    Object.fromEntries(
+      Object.entries(c.options.HostConfig?.PortBindings ?? {}).map(([port, want]) => [
+        port,
+        this.closed.has(c.id) ? [] : want,
+      ]),
+    );
   start = async (ref: string) => {
     const { c, name } = this.find(ref)!;
     this.calls.push(`start ${name}`);
+    if (this.portsTaken) {
+      this.closed.add(c.id);
+      c.error = "failed to bind host port: address already in use";
+      throw new Error(c.error);
+    }
     const missing = (c.options.HostConfig.Devices ?? []).some(
       (d: any) => !this.plugged.includes(d.PathOnHost),
     );
@@ -303,6 +322,50 @@ describe("ServiceManager", () => {
     expect(manager.get(op.instance.id).state).toBe("stopped");
     expect(docker.calls).not.toContain("start sowel-zigbee2mqtt");
     expect((await manager.startInstance(op.instance.id)).state).toBe("running");
+  });
+
+  it("installs stopped beside the broker it will replace, still on the port", async () => {
+    const old = createServer().listen(0, "127.0.0.1");
+    await new Promise((done) => old.once("listening", done));
+    try {
+      docker.self_!.gateway = "127.0.0.1";
+      const publish = entries.find((e) => e.id === "mosquitto")!.manifest.ports[0].publish!;
+      publish.hostPort = (old.address() as AddressInfo).port;
+      const request = { serviceId: "mosquitto", name: "Mosquitto", inputs: { lan: true } };
+
+      await (
+        await manager.install(request)
+      ).done;
+      expect(manager.list()).toEqual([]);
+
+      const op = await manager.install({ ...request, start: false });
+      await op.done;
+      expect(manager.get(op.instance.id).state).toBe("stopped");
+    } finally {
+      old.close();
+    }
+  });
+
+  it("opens the port again after a start refused because it was taken", async () => {
+    const op = await manager.install({
+      serviceId: "mosquitto",
+      name: "Mosquitto",
+      inputs: { lan: true },
+      start: false,
+    });
+    await op.done;
+    const id = op.instance.id;
+    const first = docker.containers.get("sowel-mosquitto")!.id;
+
+    docker.portsTaken = true;
+    await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "port_taken" });
+    docker.portsTaken = false;
+
+    expect((await manager.startInstance(id)).state).toBe("running");
+    const inspect = await docker.inspect("sowel-mosquitto");
+    expect(inspect!.Id).not.toBe(first);
+    expect(inspect!.NetworkSettings.Ports["1883/tcp"]).toHaveLength(1);
+    expect(docker.volumes.has("sowel-mosquitto-data")).toBe(true);
   });
 
   describe("an install that fails leaves nothing", () => {
@@ -1368,5 +1431,19 @@ describe("deriveState", () => {
     [{ Status: "exited", ExitCode: 137 }, "stopped"],
   ])("%j is %s", (inspect, expected) => {
     expect(state(inspect).state).toBe(expected);
+  });
+
+  it("never says running with a port that did not open", () => {
+    const seen = (ports: object) =>
+      deriveState(
+        {
+          State: { Status: "running", Health: { Status: "healthy" } },
+          HostConfig: { PortBindings: { "1883/tcp": [{ HostPort: "1883" }] } },
+          NetworkSettings: { Ports: ports },
+        } as any,
+        false,
+      );
+    expect(seen({ "1883/tcp": [] })).toEqual({ state: "unhealthy", reason: "port_closed" });
+    expect(seen({ "1883/tcp": [{ HostPort: "1883" }] }).state).toBe("running");
   });
 });

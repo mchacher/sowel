@@ -33,7 +33,7 @@
         {
           "path": "/mosquitto/config/mosquitto.conf",
           "mode": "managed",
-          "content": "listener 1883\nallow_anonymous false\npassword_file /mosquitto/config/passwd\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n"
+          "content": "listener 1883\nallow_anonymous {{inputs.anonymous}}\npassword_file /mosquitto/config/passwd\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n"
         },
         {
           "path": "/mosquitto/config/passwd",
@@ -53,6 +53,19 @@
           "help": {
             "en": "For devices that publish to the broker themselves, such as Tasmota or Shelly. They sign in with the user \"devices\".",
             "fr": "Pour les appareils qui publient eux-mêmes sur le broker, comme Tasmota ou Shelly. Ils se connectent avec l'utilisateur « devices »."
+          }
+        },
+        {
+          "key": "anonymous",
+          "type": "toggle",
+          "default": false,
+          "label": {
+            "en": "Accept devices without a password",
+            "fr": "Accepter les appareils sans mot de passe"
+          },
+          "help": {
+            "en": "To take over from a broker that asked for none. Anyone who can reach this broker can then read and control your devices.",
+            "fr": "Pour remplacer un broker qui n'en demandait pas. Toute personne qui atteint ce broker peut alors lire et commander vos appareils."
           }
         }
       ],

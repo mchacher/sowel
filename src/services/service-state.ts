@@ -16,11 +16,23 @@ export interface ObservedState {
   reason: string | null;
 }
 
+type Inspected = Pick<Dockerode.ContainerInspectInfo, "State"> &
+  Partial<Pick<Dockerode.ContainerInspectInfo, "HostConfig" | "NetworkSettings">>;
+
+/**
+ * A running container whose port never opened on the machine. Docker leaves one
+ * like that once a start was refused because the port was taken: every later
+ * start succeeds, with the port closed, until the container is made again.
+ */
+export function hasClosedPort(inspect: Inspected | null): boolean {
+  if (inspect?.State.Status !== "running") return false;
+  const asked = (inspect.HostConfig?.PortBindings ?? {}) as Record<string, unknown[] | null>;
+  const open = inspect.NetworkSettings?.Ports ?? {};
+  return Object.entries(asked).some(([port, want]) => want?.length && !open[port]?.length);
+}
+
 /** The state of an instance from what Docker says of its container. Pure. */
-export function deriveState(
-  inspect: Pick<Dockerode.ContainerInspectInfo, "State"> | null,
-  restartLoop: boolean,
-): ObservedState {
+export function deriveState(inspect: Inspected | null, restartLoop: boolean): ObservedState {
   if (!inspect) return { state: "missing", reason: null };
   const { Status, Error: error, ExitCode, Health } = inspect.State;
   if (Status !== "running" && isDeviceMissing(error)) {
@@ -29,6 +41,7 @@ export function deriveState(
   if (restartLoop) return { state: "unhealthy", reason: "restart_loop" };
   switch (Status) {
     case "running":
+      if (hasClosedPort(inspect)) return { state: "unhealthy", reason: "port_closed" };
       if (Health?.Status === "starting") return { state: "starting", reason: null };
       if (Health?.Status === "unhealthy") return { state: "unhealthy", reason: "health_check" };
       return { state: "running", reason: null };

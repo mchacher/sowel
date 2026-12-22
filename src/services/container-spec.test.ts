@@ -130,6 +130,17 @@ describe("the first catalog, filled", () => {
     expect(String(files[1].content)).toMatch(/^sowel:\$7\$101\$.+\ndevices:\$7\$101\$.+\n$/);
     expect(String(files[1].content)).not.toContain(instance.secrets.sowel);
   });
+
+  it("lets devices in without a password only when the admin asks for it", () => {
+    const conf = (inputs: Record<string, unknown>) => {
+      const { entry, values } = spec("mosquitto", inputs);
+      return String(buildFiles(entry.manifest, values)[0].content);
+    };
+    expect(conf({ lan: true })).toContain("allow_anonymous false\n");
+    expect(conf({ lan: true, anonymous: true })).toContain("allow_anonymous true\n");
+    // Those who sign in are still checked.
+    expect(conf({ anonymous: true })).toContain("password_file");
+  });
 });
 
 describe("resolveInputs", () => {
