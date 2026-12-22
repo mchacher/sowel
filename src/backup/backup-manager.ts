@@ -952,13 +952,24 @@ export class BackupManager {
     // Written aside, then renamed: a full disk must not leave half a copy.
     const dir = `${final}.partial`;
     rmSync(dir, { recursive: true, force: true });
-    rmSync(final, { recursive: true, force: true });
     const rows = (payload.tables.managed_service_instances ?? []) as Array<{
       id: string;
       name: string;
     }>;
+    // A restore cut short left half filled volumes: what says so must outlive
+    // its copy, or they would pass for this machine's own data.
+    const marks = rows
+      .map((row) => `${row.id}.started`)
+      .filter((mark) => existsSync(resolve(final, mark)));
+    rmSync(final, { recursive: true, force: true });
+    const keepMarks = (folder: string): void => {
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      for (const mark of marks) writeFileSync(resolve(folder, mark), "", { mode: 0o600 });
+    };
     if (rows.length === 0) return [];
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // In place at once: this archive may still be refused below.
+    if (marks.length > 0) keepMarks(final);
+    keepMarks(dir);
 
     let bytes = alreadyRestored;
     const withData = new Set<string>();
@@ -976,6 +987,7 @@ export class BackupManager {
       withData.add(id);
     }
 
+    rmSync(final, { recursive: true, force: true });
     renameSync(dir, final);
 
     let report: Array<{ id: string; left: string | null }> = [];

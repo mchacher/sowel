@@ -1748,6 +1748,17 @@ describe("managed services in a backup (spec 238)", () => {
     expect(readdirSync(resolve(dataDir, "service-restore", ID))).toEqual(["0.tar"]);
   });
 
+  it.each([undefined, 5])("remembers a restore cut short before it (cap %s)", async (cap) => {
+    const zip = await exported();
+    const mark = resolve(dataDir, "service-restore", `${ID}.started`);
+    mkdirSync(resolve(dataDir, "service-restore"));
+    writeFileSync(mark, "");
+    await manager(cap)
+      .restoreFromBuffer(zip.toBuffer())
+      .catch(() => {});
+    expect(existsSync(mark)).toBe(true);
+  });
+
   it("stops at the size cap", async () => {
     const zip = await exported();
     await expect(manager(5).restoreFromBuffer(zip.toBuffer())).rejects.toThrow(

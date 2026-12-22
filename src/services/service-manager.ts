@@ -277,9 +277,10 @@ export class ServiceManager implements ServiceDataExporter {
     inspect: Dockerode.ContainerInspectInfo | null,
     state: ServiceState,
   ): Promise<boolean> {
-    const updated = instance.entry.digest !== instance.rollback?.entry.digest;
-    const image = imageRef(instance.entry, instance.entry.digest);
-    if (updated && state === "running" && inspect?.Config.Image === image) {
+    // By version, not by image: an update may change the manifest alone.
+    const updated = instance.entry.version !== instance.rollback?.entry.version;
+    const runs = inspect ? this.entryOf(inspect, instance.id) : null;
+    if (updated && state === "running" && runs?.version === instance.entry.version) {
       await this.commitUpdate(instance.id);
       return true;
     }
@@ -911,17 +912,35 @@ export class ServiceManager implements ServiceDataExporter {
     const { manifest } = instance.entry;
     const provide = manifest.provides.find((p) => p.capability === capability);
     if (!provide) throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
-    const address = (port: number): string => {
-      const bound = instance.hostPorts[String(port)];
-      if (consumer === "service" || !bound) return `${instance.containerName}:${port}`;
-      const publish = manifest.ports.find((p) => p.port === port)?.publish;
-      const open = publish && instance.inputs[publish.input] === true;
-      return `127.0.0.1:${open ? publish.hostPort : bound}`;
-    };
+    const address = (port: number): string =>
+      consumer === "service"
+        ? `${instance.containerName}:${port}`
+        : this.addressForSowel(instance, port);
     const values = templateValues(instance, this.capabilitiesFor(instance), address, manifest);
     return Object.fromEntries(
       Object.entries(provide.values).map(([key, text]) => [key, fillTemplate(text, values)]),
     );
+  }
+
+  private addressForSowel(instance: ServiceInstance, port: number): string {
+    const bound = instance.hostPorts[String(port)];
+    if (!bound) return `${instance.containerName}:${port}`;
+    const publish = instance.entry.manifest.ports.find((p) => p.port === port)?.publish;
+    const open = publish && instance.inputs[publish.input] === true;
+    return `127.0.0.1:${open ? publish.hostPort : bound}`;
+  }
+
+  /** Where the web interface of an instance answers, for Sowel's proxy (FR11). */
+  uiTarget(id: string): { address: string; websocket: boolean; token: string | null } {
+    const instance = this.require(id);
+    const { ui } = instance.entry.manifest;
+    if (this.deps.shadowMode) throw this.unavailable("shadow");
+    if (!ui) throw new ServiceError(404, "no_ui", "This service has no web interface");
+    return {
+      address: this.addressForSowel(instance, ui.port),
+      websocket: ui.websocket,
+      token: ui.tokenSecret ? (instance.secrets[ui.tokenSecret] ?? null) : null,
+    };
   }
 
   private async startContainer(instance: ServiceInstance): Promise<void> {
@@ -1273,17 +1292,25 @@ export class ServiceManager implements ServiceDataExporter {
    */
   private async keepWhatIsHere(instance: ServiceInstance): Promise<void> {
     const inspect = await this.docker.inspect(instance.containerName);
-    const label = inspect?.Config.Labels?.[LABEL_ENTRY];
-    let entry = instance.entry;
-    try {
-      const own: unknown = label ? JSON.parse(label) : null;
-      if (own && validateCatalogEntry(own).length === 0) entry = own as ServiceCatalogEntry;
-    } catch (err) {
-      this.logger.warn({ err, instanceId: instance.id }, "Version of a container not read");
-    }
+    const entry = (inspect && this.entryOf(inspect, instance.id)) || instance.entry;
     this.store.update(instance.id, { entry, rollback: null });
     // `error` was that of the operation cut short in the backup.
     if (instance.stateReason === "interrupted") this.setState(instance.id, "stopped", null);
+  }
+
+  /** The catalog entry a container was made from, as its label says. */
+  private entryOf(
+    inspect: Pick<Dockerode.ContainerInspectInfo, "Config">,
+    instanceId: string,
+  ): ServiceCatalogEntry | null {
+    const label = inspect.Config.Labels?.[LABEL_ENTRY];
+    try {
+      const own: unknown = label ? JSON.parse(label) : null;
+      if (own && validateCatalogEntry(own).length === 0) return own as ServiceCatalogEntry;
+    } catch (err) {
+      this.logger.warn({ err, instanceId }, "Version of a container not read");
+    }
+    return null;
   }
 
   private async isHere(instance: ServiceInstance): Promise<boolean> {
@@ -1324,13 +1351,17 @@ export class ServiceManager implements ServiceDataExporter {
         const created: string[] = [];
         const folder = this.restoreOf(id);
         const hasCopy = existsSync(folder);
+        let marked = false;
         try {
           const place = await step("check", async () => {
             const inspect = await this.docker.inspect(instance.containerName);
             if (inspect && !this.owns(inspect, instance)) throw this.foreignContainer(instance);
             // Read to its end before anything is made or removed.
             if (backup && hasCopy) await checkServiceData(backup, folder);
-            if (this.restoreStarted(id)) await this.removeHalfRestored(instance);
+            if (this.restoreStarted(id)) {
+              await this.removeHalfRestored(instance);
+              await rm(this.startedMark(id), { force: true });
+            }
             // Zigbee2MQTT on an empty volume would form a network of its own.
             if (preciousData && instance.hasData && !hasCopy) {
               throw new ServiceError(409, "data_lost", "Its data is not in the backup");
@@ -1346,6 +1377,7 @@ export class ServiceManager implements ServiceDataExporter {
           await step("pull", () => this.pull(id, "restore", instance.entry));
           await step("prepare", async () => {
             if (hasCopy) await writeFile(this.startedMark(id), "");
+            marked = hasCopy;
             await this.prepareVolumes(this.require(id), created);
             if (created.length < instance.entry.manifest.volumes.length) {
               // Kept from another instance: two networks must not be mixed.
@@ -1363,6 +1395,8 @@ export class ServiceManager implements ServiceDataExporter {
           try {
             await this.removeOwnContainer(instance);
             for (const volume of created) await this.docker.removeVolume(volume);
+            // Left behind, it would have the next try remove a volume not its own.
+            if (marked) await rm(this.startedMark(id), { force: true });
           } catch (cleanupErr) {
             this.logger.error({ err: cleanupErr, instanceId: id }, "Failed restore not cleaned up");
           }
@@ -1388,9 +1422,19 @@ export class ServiceManager implements ServiceDataExporter {
   async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
-    // Asking for new data gives up the copy, and stays on the current version.
-    if (options.newData) this.store.update(id, { rollback: null });
-    else if (instance.rollback) {
+    if (options.newData) {
+      return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+        before: () => this.setState(id, "updating", null),
+        work: async (step) => {
+          // Gives up the copies, and stays on the current version. Only here,
+          // under the lock: a refused request must leave them.
+          this.store.update(id, { rollback: null, hasData: false });
+          await this.forgetRestore(id);
+          return this.replace(instance, instance, step, () => this.checkDevice(instance));
+        },
+      });
+    }
+    if (instance.rollback) {
       return this.operate(id, "reconfigure", `${instance.name} recreate`, {
         before: () => this.setState(id, "updating", null),
         work: async (step) => {
@@ -1401,20 +1445,16 @@ export class ServiceManager implements ServiceDataExporter {
       });
     }
     // A restore that did not get to its end: the data still waits for it.
-    if (options.newData) await this.forgetRestore(id);
     if (
       existsSync(this.restoreOf(id)) &&
       (this.restoreStarted(id) || !(await this.docker.inspect(instance.containerName)))
     ) {
       return this.restore(instance);
     }
-    if (!options.newData) await this.requireData(instance);
+    await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
       before: () => this.setState(id, "updating", null),
-      work: (step) => {
-        if (options.newData) this.store.update(id, { hasData: false });
-        return this.replace(instance, instance, step, () => this.checkDevice(instance));
-      },
+      work: (step) => this.replace(instance, instance, step, () => this.checkDevice(instance)),
     });
   }
 
