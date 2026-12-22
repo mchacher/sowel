@@ -232,6 +232,8 @@ An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Serv
 
 Backups capture SQLite, InfluxDB data, and all dynamic `data/*` files into a single ZIP.
 
+Everything that cannot be rebuilt is saved, MFA enrolments (TOTP secrets and backup codes) included. Left out on purpose: trusted MFA devices (a restored one could revive a revoked browser), pending timed actions (restored days later they could fire an order), logs and runtime counters. Restoring an archive made before a table existed leaves that table's live rows alone.
+
 Sessions are not saved: after a restore, everyone signs in again. This keeps a restore from bringing back a session ended since the backup by a password change, a disable or a role change (issue #1309).
 
 ### Manual backup (export)
