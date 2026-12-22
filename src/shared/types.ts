@@ -710,7 +710,35 @@ export interface TimedAction {
   nextDurationMs: number | null;
 }
 
+// Spec 239 — what a caller asks of an equipment; the core picks the order.
+export const EQUIPMENT_INTENTS = [
+  "turn_on",
+  "turn_off",
+  "toggle",
+  "open",
+  "close",
+  "stop",
+  "set_position",
+] as const;
+export type EquipmentIntent = (typeof EQUIPMENT_INTENTS)[number];
+
+export type IntentRefusalReason =
+  | "unsupported" // no such capability on this equipment
+  | "state_unknown" // the state needed to decide is unknown (moving, sensor offline)
+  | "impulse_lock" // an impulse went to this gate less than 60 s ago
+  | "confirmation_required" // spec 146: opening needs a confirmation an intent cannot give
+  | "unreachable" // the order could not be delivered
+  | "disabled" // the equipment is disabled
+  | "invalid"; // bad intent or position
+
+export type IntentResult =
+  | { result: "sent"; alias: string; value: unknown }
+  | { result: "noop" }
+  | { result: "refused"; reason: IntentRefusalReason };
+
 export interface EquipmentWithDetails extends Equipment {
+  /** Spec 239 — the intents `POST /equipments/:id/intent` accepts for this equipment. Set by the API. */
+  intents?: EquipmentIntent[];
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   /** Computed data not backed by device bindings (e.g. energy aggregator cumuls). */

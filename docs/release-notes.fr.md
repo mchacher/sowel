@@ -11,6 +11,17 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.101.x : Les intentions
+
+### v1.101.0 — 2026-12-22 { #v1-101-0 }
+
+Un assistant ou un pont devait savoir comment chaque appareil est câblé pour agir dessus. Il peut maintenant dire ce qu'il veut, et Sowel choisit l'ordre.
+
+- Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop` ou `set_position` ; Sowel envoie le bon ordre et répond `sent`, `noop` ou `refused` avec une raison. Les routes d'ordres existantes ne changent pas.
+  - Il n'envoie jamais `TOGGLE` : allumer et éteindre envoient la valeur explicite, et la bascule envoie l'inverse de l'état connu.
+  - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention est refusée pendant 60 s. L'ouverture est refusée quand le portail demande une confirmation.
+  - `GET /api/v1/equipments` liste, pour chaque équipement, les intentions qu'il accepte.
+
 ## 1.100.x : Des services installés par Sowel
 
 ### v1.100.1 — 2026-12-22 { #v1-100-1 }

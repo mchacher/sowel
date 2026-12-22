@@ -45,6 +45,7 @@ import { registerDeviceRoutes } from "./routes/devices.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerZoneRoutes } from "./routes/zones.js";
 import { registerEquipmentRoutes } from "./routes/equipments.js";
+import { IntentService } from "../equipments/intents.js";
 import { registerCameraRoutes } from "./routes/camera.js";
 import { registerRecipeRoutes } from "./routes/recipes.js";
 import { registerAuthRoutes } from "./routes/auth.js";
@@ -385,7 +386,12 @@ export async function createServer(deps: ServerDeps) {
   registerUserRoutes(app, { userManager, authService, mfaService, auditLogger, logger });
   registerDeviceRoutes(app, { deviceManager, batteryMonitor, logger });
   registerZoneRoutes(app, { zoneManager, zoneAggregator, equipmentManager, logger });
-  registerEquipmentRoutes(app, { equipmentManager, timedActionManager, logger });
+  registerEquipmentRoutes(app, {
+    equipmentManager,
+    timedActionManager,
+    intentService: new IntentService(equipmentManager, eventBus, logger),
+    logger,
+  });
   registerCameraRoutes(app, { equipmentManager, logger });
   registerRecipeRoutes(app, { recipeManager, logger });
   registerModeRoutes(app, { modeManager, buttonActionManager, auditLogger, userManager, logger });
