@@ -164,22 +164,22 @@ Both tables join `BACKUP_TABLES`. Secrets stay in SQLite in clear, as plugin pas
 
 ## API
 
-| Method and path                                                            | Role                                                                     |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `GET /api/v1/services/availability`                                        | Docker available, reason, host network supported, architecture           |
-| `GET /api/v1/services/catalog`                                             | Catalog entries, with installable or not and why                         |
-| `GET /api/v1/services/instances`                                           | Installed instances (views)                                              |
-| `POST /api/v1/services/instances`                                          | Install: `{ serviceId, name, inputs, requires }`, 202 with the operation |
-| `GET /api/v1/services/instances/:id`                                       | One instance, its links and capabilities                                 |
-| `PUT /api/v1/services/instances/:id`                                       | Reconfigure                                                              |
-| `POST /api/v1/services/instances/:id/{start,stop,restart,update,recreate}` | Actions                                                                  |
-| `DELETE /api/v1/services/instances/:id`                                    | Uninstall: `{ deleteData, confirmName }`                                 |
-| `GET /api/v1/services/instances/:id/logs`                                  | Tail, follow (streamed), download                                        |
-| `POST /api/v1/services/instances/:id/secrets/reveal`                       | Reveal the secrets, audited                                              |
-| `GET /api/v1/services/host/serial-devices`                                 | Serial devices of the host                                               |
-| `POST /api/v1/services/:serviceId/manual`                                  | The manual path: compose snippet and files for given inputs              |
-| `PUT /api/v1/plugins/:id/requirements/:capability`                         | Link to an instance, or detach                                           |
-| `/services/:instanceId/ui/*`                                               | Proxied web interface (HTTP and WebSocket)                               |
+| Method and path                                                            | Role                                                                                                        |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/services/availability`                                        | Docker available, reason, host network supported, architecture                                              |
+| `GET /api/v1/services/catalog`                                             | Catalog entries, with installable or not and why                                                            |
+| `GET /api/v1/services/instances`                                           | Installed instances (views)                                                                                 |
+| `POST /api/v1/services/instances`                                          | Install: `{ serviceId, name, inputs, requires, start? }` (`start` defaults to true), 202 with the operation |
+| `GET /api/v1/services/instances/:id`                                       | One instance, its links and capabilities                                                                    |
+| `PUT /api/v1/services/instances/:id`                                       | Reconfigure                                                                                                 |
+| `POST /api/v1/services/instances/:id/{start,stop,restart,update,recreate}` | Actions                                                                                                     |
+| `DELETE /api/v1/services/instances/:id`                                    | Uninstall: `{ deleteData, confirmName }`                                                                    |
+| `GET /api/v1/services/instances/:id/logs`                                  | Tail, follow (streamed), download                                                                           |
+| `POST /api/v1/services/instances/:id/secrets/reveal`                       | Reveal the secrets, audited                                                                                 |
+| `GET /api/v1/services/host/serial-devices`                                 | Serial devices of the host                                                                                  |
+| `POST /api/v1/services/:serviceId/manual`                                  | The manual path: compose snippet and files for given inputs                                                 |
+| `PUT /api/v1/plugins/:id/requirements/:capability`                         | Link to an instance, or detach                                                                              |
+| `/services/:instanceId/ui/*`                                               | Proxied web interface (HTTP and WebSocket)                                                                  |
 
 ## Boot order
 

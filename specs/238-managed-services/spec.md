@@ -85,6 +85,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 - From a plugin: when a plugin that declares requirements (FR7) is installed or opened and a requirement is unmet, its panel says so and offers to install the service, or to enter an external value.
 - Secrets (broker passwords) are generated, never typed, and never shown again unless the admin reveals them.
 - The install runs in steps, each reported live: check (port free, device present, disk space), pull, create volume, write config files, create container, start, wait for health, wire. A step that fails stops the install, removes what this install created (container, and the volume when it was new), and shows the reason with the last lines of the container's log.
+- **Install without starting**, an option of the form (off by default): the install stops once the container is created and wired, and the instance is `stopped`. The admin can then put existing data in its volume before the first start. Zigbee2MQTT needs it: started on an empty volume, it forms a new Zigbee network on the dongle. Reconcile and a Sowel restart leave the instance stopped.
 - One operation at a time per instance. No service operation starts while a Sowel self-update runs, and the reverse.
 - Every install, reconfigure, update, start, stop and uninstall is written to the audit log with the admin who asked.
 
@@ -209,6 +210,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 - [ ] An update to a new catalog digest keeps the paired devices; an update whose container never gets healthy rolls back to the previous digest and says so.
 - [ ] A backup restored on a fresh host brings Mosquitto and Zigbee2MQTT back with their data after the admin picks the dongle; the devices answer without re-pairing.
 - [ ] Uninstall keeps the data by default; a reinstall finds the network. Deleting the data asks for the instance name.
+- [ ] An instance installed without starting stays `stopped` through a Sowel restart; an existing Zigbee2MQTT data directory copied into its volume is used at the first start, and the devices answer without pairing again.
 - [ ] Mosquitto cannot be uninstalled while a Zigbee2MQTT instance requires it.
 - [ ] With Mosquitto stopped, the Zigbee2MQTT integration's panel says that Mosquitto is stopped and offers to start it; starting it from there brings the integration back.
 - [ ] Without the Docker socket, each service shows only the manual path, with a compose snippet that works as given.

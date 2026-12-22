@@ -16,7 +16,7 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 - [ ] B.1 Types, events, migration (two tables), backup tables.
 - [ ] B.2 `templates.ts` and `buildContainerSpec`.
-- [ ] B.3 `ServiceManager`: install pipeline with cleanup on failure, start, stop, restart, reconfigure, uninstall (data kept or deleted), recreate.
+- [ ] B.3 `ServiceManager`: install pipeline with cleanup on failure and the install without starting, start, stop, restart, reconfigure, uninstall (data kept or deleted), recreate.
 - [ ] B.4 State machine, Docker events, reconcile at boot and every 60 s, restart counting and the one notification.
 - [ ] B.5 Shadow mode gate, label and instance id checks, refusal of foreign containers and names.
 - [ ] B.6 Serial devices helper and known coordinators.
@@ -54,7 +54,7 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 ### Slice H: Documentation and real hosts
 
 - [ ] H.1 Docs delta of the spec, EN and FR, screenshots.
-- [ ] H.2 Acceptance run on an amd64 VM and on a Raspberry Pi with a real Zigbee dongle: install, pair, second instance, unplug, update, rollback (bad digest on a test catalog), backup and restore on a fresh host, uninstall, shadow mode.
+- [ ] H.2 Acceptance run, stages 1 to 4 of the real-host test plan below.
 
 ## De-risk results (2026-12-21)
 
@@ -96,6 +96,7 @@ Left for slice H on a Linux host: USB device passthrough and the serial listing 
 | catalog              | Entry with a non-official owner, or an invalid manifest                                                  | Ignored, one warning                                                                                                               |
 | catalog              | `sowelVersion` not satisfied                                                                             | Listed, not installable                                                                                                            |
 | service-manager      | Install nominal                                                                                          | Steps in order, progress events, state `running`, audit entry                                                                      |
+| service-manager      | Install with `start: false`, then reconcile and a Sowel restart                                          | Container created and wired, never started, state `stopped`; a later start works                                                   |
 | service-manager      | Pull fails, health never comes                                                                           | Stops at the step, container removed, new volume removed, existing volume kept, log tail in the message                            |
 | service-manager      | Container name taken by a foreign container                                                              | Refused before any creation                                                                                                        |
 | service-manager      | Host port in use                                                                                         | Refused before any creation                                                                                                        |
@@ -139,4 +140,73 @@ Left for slice H on a Linux host: USB device passthrough and the serial listing 
 
 - `npm run validate`
 - `check-specs-complete`, `check-specs-index folders`, `check-docs-parity`, `check-docs-impact`, `check-services-registry`
-- Slice H acceptance run on real hosts, amd64 and arm64, with a real dongle, before the release that makes the Services page visible.
+- The real-host test plan below. The Services page ships without its menu entry, reachable by its URL only, until stage 3 has passed.
+
+## Real-host test plan
+
+The only Zigbee dongle available is the production one, so everything that does not need it is tested on a separate VM first. Shadow mode cannot serve here: it changes nothing in Docker.
+
+### Stage 1: test VM, no dongle
+
+A blank Debian amd64 VM with Docker and the shipped compose file, never a copy of production (same address, same tunnel). Run at each slice.
+
+| Slice | Checks                                                                                                                                                                                                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A     | A real self-update from one candidate image to the next, since its Docker code moves.                                                                                                                       |
+| B     | Mosquitto installed, stopped, restarted, killed from the host, uninstalled with data kept then deleted; pull failure; Sowel restarted mid-install; install without starting; a foreign container untouched. |
+| C     | The Zigbee2MQTT plugin wired to Mosquitto, detached, wired again; the diagnosis with Mosquitto stopped.                                                                                                     |
+| D     | Update, and rollback with a bad digest on a test catalog; services still reachable after Sowel's own self-update.                                                                                           |
+| E     | Backup, then restore on a second blank VM; the missing dongle gives `needs_attention`.                                                                                                                      |
+| F, G  | The whole path from the interface; the service's web interface with and without an admin session.                                                                                                           |
+
+Zigbee2MQTT is also started there on a copy of the production data directory, with an isolated broker: its configuration, database and external converters must load up to the opening of the serial port, which fails as expected.
+
+### Stage 2: production, nothing attached
+
+1. Update to the release that carries the feature. The house runs as before, and the next self-update works.
+2. Install a managed Mosquitto, port not published, linked to nothing. The broker installed by hand keeps its role.
+3. After 48 h with no restart: stop, start, uninstall with its data.
+
+### Stage 3: production, Zigbee2MQTT moved to a managed instance
+
+One evening, with the existing broker kept as an external one.
+
+**Before**
+
+- A few days earlier, bring the Zigbee2MQTT installed by hand to the catalog's version, so that only one thing changes that evening.
+- Identify the dongle by the `serial.port` of the running configuration, not from memory.
+- Put the house in a safe state: valves closed, water heater and heating relays as they should stay without Zigbee.
+- Back up the whole VM. Note how many devices are online.
+
+**Move**
+
+1. Install the managed instance without starting it: same base topic, dongle, adapter and channel.
+2. Stop **and disable** the old service, so that a reboot does not start both on one dongle.
+3. Copy its data directory off the VM (safety copy, with `coordinator_backup.json`), then into the instance's volume, owned by the instance's user.
+4. Start the instance and link it to the plugin.
+
+**Check, 30 minutes**
+
+- The log shows the existing network resumed, not a new one formed.
+- The mains-powered devices are back, close to the number noted before.
+- One order per kind of device (light, shutter, relay, valve) works, and one battery sensor reports.
+- No duplicate device in Sowel; equipments, recipes and history unchanged.
+- The Zigbee2MQTT interface opens through Sowel.
+
+**Back out** when a check fails and the cause is not found within the 30 minutes:
+
+1. Stop the managed instance, detach the plugin and put back its previous settings.
+2. Enable and start the old service, whose data was not touched.
+3. Only if the dongle lost its network: the old service restores it from `coordinator_backup.json`. The backup is a safety net, not a step of the test, and the dongle is never erased on purpose.
+
+### Stage 4: production, one week
+
+- No unexplained restart, no device lost, battery devices all seen again.
+- A VM reboot and a Sowel self-update: Zigbee comes back alone.
+- A Sowel backup holds the instance's data; a service update goes through from the updates panel.
+- Then the menu entry is shown, and the old service can be removed.
+
+### Not covered
+
+- Two dongles on one host, and unplugging the dongle beyond one short try in stage 4.
+- arm64 with a real dongle: images and lifecycle are checked on Docker Desktop (arm64), the dongle is not. Ask a contributor with a Raspberry Pi before announcing arm64 support.
