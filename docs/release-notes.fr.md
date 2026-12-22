@@ -11,6 +11,18 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.101.x : Des services sur le réseau host
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+Un service qui a besoin du réseau host, comme un pont Matter, peut maintenant être géré par Sowel et rappeler Sowel.
+
+- Feat (services) : **les services en réseau host sont joignables** (spec 240). Sowel ouvre leur interface web et remplit leurs adresses par la passerelle de son réseau, ou `127.0.0.1` quand il tourne sur le réseau host.
+- Feat (services) : **une entrée du catalogue peut demander l'API de Sowel** (spec 240, `sowelApi`) : elle reçoit l'URL de Sowel et un jeton d'API, créé à l'installation, gardé aux mises à jour et révoqué à la désinstallation. Mosquitto et Zigbee2MQTT n'en demandent pas.
+- Docs : [Services gérés](technical/deployment.md#services-geres-spec-238) dans Déploiement.
+
+---
+
 ## 1.100.x : Des services installés par Sowel
 
 ### v1.100.1 — 2026-12-22 { #v1-100-1 }

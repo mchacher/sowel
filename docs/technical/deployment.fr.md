@@ -218,6 +218,8 @@ Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Se
 - **Les mises à jour** viennent du catalogue sur `main`, pas des releases de Sowel. Les images sont tirées par empreinte.
 - **Sauvegarde** : les données de chaque service vont dans l'archive de Sowel, jusqu'à 200 Mo par service ; au-delà, le service est laissé de côté et signalé. L'archive contient alors des identifiants et des clés de réseau Zigbee.
 - **Revenir à un Sowel antérieur à cette fonction** : les conteneurs continuent de tourner, mais Sowel ne les affiche plus, ne les met plus à jour et ne les sauvegarde plus.
+- **Les services en réseau host** (`"network": "host"`, spec 240) n'ont pas de nom de conteneur dans le DNS de Docker : Sowel les joint sur la passerelle de son réseau, ou sur `127.0.0.1` quand il tourne sur le réseau host ou hors de Docker.
+- **Les services qui appellent Sowel** (`"sowelApi": true` dans le manifeste, spec 240) peuvent utiliser `{{sowel.url}}` (`http://127.0.0.1:<port>` pour un service en réseau host, `http://<conteneur Sowel>:<port>` sinon) et `{{sowel.token}}`, un jeton d'API nommé `service: <nom de l'instance>`, qui appartient au premier administrateur actif (un jeton a le rôle de son propriétaire). Il est créé une fois, gardé aux mises à jour et aux recréations, révoqué à la désinstallation, et jamais affiché dans l'interface ni les logs. Sans le drapeau, les deux placeholders sont refusés.
 - **Les instances shadow** listent les services et n'y touchent jamais.
 
 ---

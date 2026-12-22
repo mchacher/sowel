@@ -11,6 +11,18 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.101.x: Services on the host network
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+A service that needs the host network, such as a Matter bridge, can now be managed by Sowel and can call Sowel back.
+
+- Feat (services): **services on the host network are reachable** (spec 240). Sowel opens their web interface and fills their addresses through its network's gateway, or `127.0.0.1` when it runs on the host network.
+- Feat (services): **a catalog entry can ask for Sowel's API** (spec 240, `sowelApi`): it receives Sowel's URL and an API token, made at install, kept across updates and revoked at uninstall. Mosquitto and Zigbee2MQTT do not ask for one.
+- Docs: [Managed services](technical/deployment.md#managed-services-spec-238) in Deployment.
+
+---
+
 ## 1.100.x: Services installed by Sowel
 
 ### v1.100.1 — 2026-12-22 { #v1-100-1 }
