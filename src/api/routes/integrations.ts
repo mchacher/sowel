@@ -80,6 +80,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         settingValues,
         ...(loaded?.polling ? { polling: loaded.polling } : {}),
         ...(loaded?.statusDetail ? { statusDetail: loaded.statusDetail } : {}),
+        ...(loaded?.serviceIssue ? { serviceIssue: loaded.serviceIssue } : {}),
         deviceCount: allDevices.filter((d) => d.integrationId === id).length,
         offlineDeviceCount: allDevices.filter(
           (d) => d.integrationId === id && d.status === "offline",

@@ -8,6 +8,7 @@ import type {
   ReconfigureRequest,
   ServiceManager,
 } from "../../services/service-manager.js";
+import type { ServiceWiring } from "../../services/service-wiring.js";
 import { buildManualInstall } from "../../services/manual-install.js";
 import { OperationInProgressError } from "../../services/operation-lock.js";
 import { ServiceError } from "../../services/service-error.js";
@@ -58,6 +59,7 @@ const installSchema = {
     requires: requiresSchema,
     start: { type: "boolean" },
     keptData: { type: "string", minLength: 1, maxLength: 128 },
+    plugins: { type: "array", maxItems: 10, items: { type: "string", maxLength: 64 } },
   },
 };
 const reconfigureSchema = {
@@ -74,6 +76,14 @@ const recreateSchema = {
   type: ["object", "null"],
   additionalProperties: false,
   properties: { newData: { type: "boolean" } },
+};
+const linkSchema = {
+  type: "object",
+  required: ["instanceIds"],
+  additionalProperties: false,
+  properties: {
+    instanceIds: { type: "array", maxItems: 20, items: { type: "string", maxLength: 64 } },
+  },
 };
 const manualSchema = {
   type: "object",
@@ -95,6 +105,7 @@ const manualSchema = {
 export interface ServiceRoutesDeps {
   serviceManager: ServiceManager;
   serviceCatalog: ServiceCatalog;
+  serviceWiring: ServiceWiring;
   auditLogger: AuditLogger;
   userManager: UserManager;
 }
@@ -102,7 +113,7 @@ export interface ServiceRoutesDeps {
 type Id = { Params: { id: string } };
 
 export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesDeps): void {
-  const { serviceManager, serviceCatalog, auditLogger, userManager } = deps;
+  const { serviceManager, serviceCatalog, serviceWiring, auditLogger, userManager } = deps;
 
   // On each route rather than on a path prefix: nothing to bypass by encoding.
   const preHandler = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -257,6 +268,23 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
         (request.body.inputs ?? {}) as Record<string, unknown>,
         request.body.external ?? {},
       );
+    },
+  );
+
+  // ── What a plugin needs (FR7) ──
+  app.get<Id>("/api/v1/plugins/:id/requirements", options, async (request) =>
+    serviceWiring.requirements(request.params.id),
+  );
+
+  app.put<{ Params: { id: string; capability: string }; Body: { instanceIds: string[] } }>(
+    "/api/v1/plugins/:id/requirements/:capability",
+    { ...options, schema: { body: linkSchema } },
+    async (request) => {
+      const { id, capability } = request.params;
+      const { instanceIds } = request.body;
+      await serviceWiring.link(id, capability, instanceIds);
+      audit(request, instanceIds.length > 0 ? "link" : "detach", id, { capability, instanceIds });
+      return serviceWiring.requirements(id);
     },
   );
 }

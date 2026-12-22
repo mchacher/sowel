@@ -2294,6 +2294,8 @@ export interface IntegrationInfo {
   polling?: { lastPollAt: string; intervalMs: number };
   /** Spec 216: why the integration is not connected, from the plugin. */
   statusDetail?: string;
+  /** Spec 238: the managed service at fault, when there is one. */
+  serviceIssue?: ServiceIssue;
   deviceCount: number;
   offlineDeviceCount: number;
   /** True if the integration supports OAuth 2.0 authorization flow */
@@ -2333,6 +2335,45 @@ export interface PluginManifest {
   author?: string;
   sowelVersion?: string;
   settings?: IntegrationSettingDef[];
+  /** Spec 238 — what the plugin needs beside itself, that Sowel can install. */
+  requires?: PluginRequirement[];
+}
+
+/** A capability a plugin needs, and which of its settings it fills (spec 238). */
+export interface PluginRequirement {
+  /** e.g. "mqtt-broker", "zigbee2mqtt". */
+  capability: string;
+  /** Field of the capability → key of the plugin's own setting. */
+  settings: Record<string, string>;
+  /** How several instances share a setting. Default: one instance only. */
+  combine?: "single" | "comma-list";
+  optional?: boolean;
+}
+
+/** A requirement of an installed plugin, as the API gives it. */
+export interface PluginRequirementView {
+  capability: string;
+  optional: boolean;
+  multiple: boolean;
+  /** Setting keys it fills. */
+  settings: string[];
+  /** Managed instances linked to it; empty when met by hand or not at all. */
+  instances: string[];
+  /** Linked services that take this capability from elsewhere: nothing would
+   * pass between them and the plugin. */
+  differsFrom: string[];
+  /** True when linked, or when its required settings have a value. */
+  met: boolean;
+}
+
+/** The managed service that keeps an integration from connecting (FR20). */
+export interface ServiceIssue {
+  instanceId: string;
+  name: string;
+  state: ServiceState;
+  reason: string | null;
+  /** What fixes it, when Sowel can. */
+  action: "start" | "restart" | "recreate" | "choose_device" | null;
 }
 
 /** Raw package data from DB — no runtime info */
@@ -3408,6 +3449,8 @@ export interface ServiceInstanceView {
   provides: string[];
   /** Instances that take a capability from this one. */
   usedBy: string[];
+  /** Plugins whose settings it fills. */
+  plugins: string[];
   hasUi: boolean;
   preciousData: boolean;
   /** An operation is running on it. */

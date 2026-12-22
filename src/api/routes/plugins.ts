@@ -15,6 +15,8 @@ interface PluginsDeps {
   pluginLoader: PluginLoader;
   recipeLoader: RecipeLoader;
   integrationRegistry: IntegrationRegistry;
+  /** Called once a plugin is gone, to forget what was linked to it. */
+  onUninstalled?: (pluginId: string) => void;
   auditLogger: AuditLogger;
   userManager: UserManager;
   logger: Logger;
@@ -401,6 +403,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
 
     try {
       await pluginLoader.uninstall(request.params.id);
+      deps.onUninstalled?.(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin uninstalled via API");
       auditLogger.log({
         ...buildActor(request, userManager),

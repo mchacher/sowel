@@ -57,6 +57,7 @@ import { UpdateManager } from "./core/update-manager.js";
 import { DockerHost } from "./services/docker-host.js";
 import { ServiceCatalog } from "./services/service-catalog.js";
 import { ServiceManager } from "./services/service-manager.js";
+import { ServiceWiring } from "./services/service-wiring.js";
 import { BackupManager } from "./backup/backup-manager.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
@@ -697,6 +698,17 @@ async function main() {
     sowelId: identity.instanceId,
     shadowMode: config.shadowMode,
   });
+  const serviceWiring = new ServiceWiring({
+    db,
+    serviceManager,
+    settingsManager,
+    integrationRegistry,
+    manifests: () => packageManager.getInstalledByType("integration").map((p) => p.manifest),
+    eventBus,
+    logger,
+  });
+  serviceManager.attachWiring(serviceWiring);
+  integrationRegistry.setServiceDiagnosis((id) => serviceWiring.diagnose(id));
 
   // 15. Start Fastify server BEFORE integrations (UI available immediately)
   // Integrations start in background with staggered polling
@@ -737,6 +749,7 @@ async function main() {
     annexDiscovery,
     serviceManager,
     serviceCatalog,
+    serviceWiring,
     pvForecaster,
     db,
     deviceManager,

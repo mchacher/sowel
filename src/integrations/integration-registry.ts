@@ -5,6 +5,7 @@ import type {
   IntegrationStatus,
   IntegrationSettingDef,
   Device,
+  ServiceIssue,
 } from "../shared/types.js";
 
 // ============================================================
@@ -90,6 +91,24 @@ export function normalizeStatusDetail(value: unknown): string | undefined {
   return text.length > STATUS_DETAIL_MAX ? `${text.slice(0, STATUS_DETAIL_MAX - 1)}…` : text;
 }
 
+/** The issue in one English sentence, for clients that do not word it themselves. */
+export function describeServiceIssue(issue: ServiceIssue): string {
+  if (issue.reason === "device_missing") return `The USB device of ${issue.name} is not plugged in`;
+  if (issue.reason === "restart_loop") return `${issue.name} keeps restarting`;
+  switch (issue.state) {
+    case "stopped":
+      return `${issue.name} is stopped`;
+    case "missing":
+      return `The container of ${issue.name} was removed`;
+    case "installing":
+    case "starting":
+    case "updating":
+      return `${issue.name} is starting`;
+    default:
+      return `${issue.name} does not work`;
+  }
+}
+
 // ============================================================
 // IntegrationRegistry
 // ============================================================
@@ -110,9 +129,25 @@ export class IntegrationRegistry {
   /** Last sampled status per plugin id — the baseline for transition detection. */
   private lastStatus: Map<string, IntegrationStatus> = new Map();
   private statusTimer: NodeJS.Timeout | null = null;
+  private diagnose: ((integrationId: string) => ServiceIssue | null) | null = null;
 
   constructor(logger: Logger) {
     this.logger = logger.child({ module: "integration-registry" });
+  }
+
+  /** Spec 238 — who to ask whether a managed service explains a disconnection. */
+  setServiceDiagnosis(diagnose: (integrationId: string) => ServiceIssue | null): void {
+    this.diagnose = diagnose;
+  }
+
+  /** Never lets the diagnosis break the list of integrations. */
+  private serviceIssueOf(integrationId: string): ServiceIssue | null {
+    try {
+      return this.diagnose?.(integrationId) ?? null;
+    } catch (err) {
+      this.logger.warn({ err, integrationId }, "Service diagnosis failed");
+      return null;
+    }
   }
 
   /**
@@ -259,17 +294,24 @@ export class IntegrationRegistry {
   getAllInfo(): IntegrationInfo[] {
     return this.getAll().map((plugin) => {
       const polling = plugin.getPollingInfo?.() ?? undefined;
-      const statusDetail = normalizeStatusDetail(plugin.getStatusDetail?.());
+      const status = plugin.getStatus();
+      // The service at fault says more than the plugin, which only sees that
+      // nobody answers.
+      const serviceIssue = status === "connected" ? null : this.serviceIssueOf(plugin.id);
+      const statusDetail = serviceIssue
+        ? describeServiceIssue(serviceIssue)
+        : normalizeStatusDetail(plugin.getStatusDetail?.());
       return {
         id: plugin.id,
         name: plugin.name,
         description: plugin.description,
         icon: plugin.icon,
-        status: plugin.getStatus(),
+        status,
         settings: plugin.getSettingsSchema(),
         configured: plugin.isConfigured(),
         polling,
         ...(statusDetail ? { statusDetail } : {}),
+        ...(serviceIssue ? { serviceIssue } : {}),
         deviceCount: 0,
         offlineDeviceCount: 0,
         supportsOAuth: typeof plugin.getOAuthUrl === "function",
