@@ -402,7 +402,7 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
   const CB = "/api/v1/plugins/tesla/oauth/callback";
   /** Starts the flow as the admin would and returns the state the provider will echo. */
   async function start(): Promise<string> {
-    const res = await app.inject({ method: "GET", url: "/api/v1/plugins/tesla/oauth/url" });
+    const res = await app!.inject({ method: "GET", url: "/api/v1/plugins/tesla/oauth/url" });
     return new URL(res.json().url).searchParams.get("state")!;
   }
   const tesla = (handle: (c: string) => Promise<void>) => ({
