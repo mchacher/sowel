@@ -7,6 +7,7 @@ import type { IntegrationInfo } from "../types";
 import { IntegrationRow } from "../components/integrations/IntegrationRow";
 import { IntegrationDrawer } from "../components/integrations/IntegrationDrawer";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { useServices } from "../store/useServices";
 
 export function IntegrationsPage() {
   const { t } = useTranslation();
@@ -30,13 +31,19 @@ export function IntegrationsPage() {
     }
   }, []);
 
+  // Spec 238: a service that starts or stops changes what an integration says.
+  const services = useServices((s) => s.instances);
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, services]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.has("oauth_success")) {
+    if (params.has("open")) {
+      // Spec 238: from the page of a service it uses, or from the Plugins page.
+      setSelectedId(params.get("open"));
+      window.history.replaceState({}, "", window.location.pathname);
+    } else if (params.has("oauth_success")) {
       // Spec 212: the callback names the plugin; its name is read once loaded.
       setOauthPlugin(params.get("plugin"));
       setOauthMessage({ type: "success", text: "" });

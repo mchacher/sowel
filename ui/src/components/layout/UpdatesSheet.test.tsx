@@ -12,6 +12,8 @@ import { act, fireEvent, render, screen, waitFor } from "../../test-utils";
 import { UpdatesSheet } from "./UpdatesSheet";
 import { useWebSocket } from "../../store/useWebSocket";
 import { useAnnexes } from "../../store/useAnnexes";
+import { useServices } from "../../store/useServices";
+import { instanceOf, mosquitto } from "../services/fixtures";
 import * as api from "../../api";
 import type { Annex, PluginInfo } from "../../types";
 
@@ -19,6 +21,8 @@ vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
   getPlugins: vi.fn(),
   updatePlugin: vi.fn(),
+  updateService: vi.fn(),
+  getServiceInstances: vi.fn(),
   triggerSystemUpdate: vi.fn(),
 }));
 
@@ -177,5 +181,32 @@ describe("UpdatesSheet — the attached Solite's updates (#1377)", () => {
       "http://192.168.1.42/#/version",
       "http://192.168.1.42/#/plugins",
     ]);
+  });
+});
+
+describe("UpdatesSheet, managed services (spec 238)", () => {
+  const old = instanceOf(mosquitto, { updateVersion: "1.1.0", updateUpstreamVersion: "2.2.0" });
+  beforeEach(() => {
+    vi.mocked(api.getPlugins).mockResolvedValue([]);
+    useServices.setState({ instances: [old] });
+    vi.mocked(api.updateService).mockResolvedValue({ ...old, busy: true });
+  });
+  afterEach(() => useServices.setState({ instances: [] }));
+
+  it("updates a service, and its row goes", async () => {
+    vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+    const waiting = clickUpdate();
+    await waiting;
+    expect(api.updateService).toHaveBeenCalledWith("mosquitto-1");
+    // The event of its end makes the list read again.
+    await act(() => useServices.getState().refresh());
+    expect(await screen.findByText("Everything's up to date.")).toBeTruthy();
+  });
+
+  it("says so when Sowel went back to the version before", async () => {
+    vi.mocked(api.getServiceInstances).mockResolvedValue([old]);
+    await clickUpdate();
+    await act(() => useServices.getState().refresh());
+    expect((await screen.findByRole("alert")).textContent).toMatch(/update failed/);
   });
 });

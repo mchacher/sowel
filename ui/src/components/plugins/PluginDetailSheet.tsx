@@ -43,6 +43,8 @@ export interface PluginDetailSheetProps {
   onUpdate: () => void;
   onToggle: () => void;
   onUninstall: () => void;
+  /** Spec 238 — the services it still misses, when it does. */
+  needs?: ReactNode;
 }
 
 export function PluginDetailSheet(props: PluginDetailSheetProps) {
@@ -179,6 +181,7 @@ function DetailBody({
   onUpdate,
   onToggle,
   onUninstall,
+  needs,
 }: PluginDetailSheetProps) {
   const { t } = useTranslation();
   const busy = actionLoading !== null;
@@ -186,6 +189,7 @@ function DetailBody({
   return (
     <div className="space-y-4">
       {description && <p className="text-small text-text-secondary">{description}</p>}
+      {needs}
 
       <dl className="border-y border-border-light divide-y divide-border-light">
         <IdentityRow label={t("plugins.detail.installedVersion")} value={installedVersion} mono />

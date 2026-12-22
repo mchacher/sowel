@@ -1097,6 +1097,14 @@ export type EngineEvent =
       statusDetail: string | null;
     }
   | { type: "annex.automations.changed"; annexId: string }
+  | {
+      type: "service.status.changed";
+      instanceId: string;
+      state: ServiceState;
+      reason: string | null;
+    }
+  | { type: "service.removed"; instanceId: string }
+  | ({ type: "service.operation.progress" } & ServiceProgress)
   | { type: "device.discovered"; device: Device }
   | { type: "device.removed"; deviceId: string; deviceName: string }
   | {
@@ -1896,6 +1904,8 @@ export interface IntegrationInfo {
   polling?: { lastPollAt: string; intervalMs: number };
   /** Spec 216: why the integration is not connected, from the plugin. */
   statusDetail?: string;
+  /** Spec 238: the managed service at fault, when there is one. */
+  serviceIssue?: ServiceIssue;
   deviceCount: number;
   offlineDeviceCount: number;
   pluginVersion?: string;
@@ -2343,4 +2353,191 @@ export interface PriceFileStatus {
   pending: PriceFileRow[];
   /** The prices the user set aside for this contract. */
   dismissedCount: number;
+}
+
+// ============================================================
+// Managed services (spec 238)
+// ============================================================
+
+/** A sentence in the two languages of the UI. */
+export interface LocalizedText {
+  en: string;
+  fr: string;
+}
+
+export type ServiceInputValue = string | boolean;
+
+export interface ServiceInputDef {
+  key: string;
+  /** `serial`: a serial device of the host, or `tcp://host:port`. */
+  type: "text" | "toggle" | "choice" | "serial";
+  label: LocalizedText;
+  help?: LocalizedText;
+  default?: ServiceInputValue;
+  required?: boolean;
+  /** Two instances of the service cannot share a value (base topic, dongle). */
+  unique?: boolean;
+  /** `text` only: regular expression the whole value must match. */
+  pattern?: string;
+  /** `choice` only. */
+  options?: Array<{ value: string; label: LocalizedText }>;
+}
+
+export interface ServiceRequireDef {
+  capability: string;
+  /** The values it must carry, checked for an external entry. */
+  fields: Array<{ key: string; label: LocalizedText; secret?: boolean; required?: boolean }>;
+}
+
+/** What an instance is doing, as Docker and Sowel see it (spec 238, FR8). */
+export type ServiceState =
+  | "installing"
+  | "starting"
+  | "running"
+  | "unhealthy"
+  | "stopped"
+  | "updating"
+  | "error"
+  | "needs_attention"
+  | "missing";
+
+export type ServiceOperation = "install" | "update" | "reconfigure" | "uninstall" | "restore";
+
+export type ServiceOperationStep =
+  "check" | "backup" | "pull" | "prepare" | "create" | "start" | "health" | "wire" | "remove";
+
+/** Where a service or a plugin takes a capability from. */
+export type ServiceRequirementSource =
+  { kind: "instance"; instanceId: string } | { kind: "external"; values: Record<string, string> };
+
+/** What a form asks: the settings of a service, and what it needs from others. */
+export interface ServiceFormDef {
+  inputs: ServiceInputDef[];
+  requires: ServiceRequireDef[];
+}
+
+/** A service of the catalog; the page reads this much of its manifest. */
+export interface ServiceCatalogItem {
+  id: string;
+  name: string;
+  description: LocalizedText;
+  icon: string;
+  version: string;
+  upstreamVersion: string;
+  architectures: string[];
+  sowelVersion?: string;
+  documentation: string;
+  changelog: string;
+  manifest: ServiceFormDef & {
+    multiple: boolean;
+    network: "sowel" | "host";
+    provides: { capability: string }[];
+    preciousData?: boolean;
+  };
+  /** This Sowel is recent enough for it. */
+  compatible: boolean;
+}
+
+/** An instance as the API gives it. */
+export interface ServiceInstanceView {
+  id: string;
+  serviceId: string;
+  /** The catalog's name and icon, beside the admin's own name for it. */
+  serviceName: string;
+  icon: string;
+  name: string;
+  containerName: string;
+  version: string;
+  upstreamVersion: string;
+  updateVersion: string | null;
+  /** Version of the packaged software that update brings, for display. */
+  updateUpstreamVersion: string | null;
+  changelog: string;
+  /**
+   * An update that is not over: `unproven` waits for a first start, `undo` was
+   * cut short and goes back to the version before with a recreate.
+   */
+  pendingUpdate: "unproven" | "undo" | null;
+  /** What its settings form asks, in the version it runs. */
+  form: ServiceFormDef;
+  inCatalog: boolean;
+  inputs: Record<string, ServiceInputValue>;
+  /** Capability → the instance it comes from, or null when it is external. */
+  requires: Record<string, string | null>;
+  provides: string[];
+  /** Instances that take a capability from this one. */
+  usedBy: string[];
+  /** Plugins whose settings it fills. */
+  plugins: string[];
+  hasUi: boolean;
+  preciousData: boolean;
+  /** An operation is running on it. */
+  busy: boolean;
+  state: ServiceState;
+  stateReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceAvailability {
+  available: boolean;
+  reason: "shadow" | "no_socket" | "unreachable" | "not_linux" | null;
+  architecture: string | null;
+  /** False on Docker Desktop, or when Sowel publishes no port. */
+  hostNetwork: boolean;
+}
+
+export interface SerialDevice {
+  /** Stable path, `/dev/serial/by-id/…`. */
+  path: string;
+  /** Readable name, taken from the USB descriptors. */
+  name: string;
+  /** `10c4:ea60`, when known. */
+  usbId: string | null;
+  /** Zigbee adapter type of a known coordinator. */
+  adapter: string | null;
+  /** Name of the instance already using it. */
+  usedBy: string | null;
+}
+
+/** A requirement of an installed plugin, as the API gives it. */
+export interface PluginRequirementView {
+  capability: string;
+  optional: boolean;
+  multiple: boolean;
+  /** Setting keys it fills. */
+  settings: string[];
+  /** Managed instances linked to it; empty when met by hand or not at all. */
+  instances: string[];
+  /** Linked services that take this capability from elsewhere: nothing would
+   * pass between them and the plugin. */
+  differsFrom: string[];
+  /** True when linked, or when its required settings have a value. */
+  met: boolean;
+}
+
+/** The managed service that keeps an integration from connecting (FR20). */
+export interface ServiceIssue {
+  instanceId: string;
+  name: string;
+  state: ServiceState;
+  reason: string | null;
+  /** What fixes it, when Sowel can. */
+  action: "start" | "restart" | "recreate" | "choose_device" | null;
+}
+
+/** The same service to install by hand (FR14). */
+export interface ManualInstall {
+  compose: string;
+  files: { path: string; content: string }[];
+  provides: { capability: string; values: Record<string, string> }[];
+}
+
+export interface ServiceProgress {
+  instanceId: string;
+  operation: ServiceOperation;
+  step: ServiceOperationStep;
+  status: "running" | "done" | "failed";
+  percent?: number;
+  message?: string;
 }

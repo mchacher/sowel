@@ -370,6 +370,7 @@ export class ServiceManager implements ServiceDataExporter {
   private view(instance: ServiceInstance): ServiceInstanceView {
     const { manifest, version, upstreamVersion } = instance.entry;
     const latest = this.catalog.get(instance.serviceId);
+    const update = this.updateOf(instance);
     const requires: Record<string, string | null> = {};
     const links = this.store.requiresOf(instance.id);
     for (const need of manifest.requires)
@@ -377,11 +378,17 @@ export class ServiceManager implements ServiceDataExporter {
     return {
       id: instance.id,
       serviceId: instance.serviceId,
+      serviceName: instance.entry.name,
+      icon: instance.entry.icon,
       name: instance.name,
       containerName: instance.containerName,
       version,
       upstreamVersion,
-      updateVersion: this.updateOf(instance)?.version ?? null,
+      updateVersion: update?.version ?? null,
+      updateUpstreamVersion: update?.upstreamVersion ?? null,
+      changelog: (update ?? instance.entry).changelog,
+      pendingUpdate: instance.rollback ? (instance.rollback.unproven ? "unproven" : "undo") : null,
+      form: { inputs: manifest.inputs, requires: manifest.requires },
       inCatalog: latest !== null,
       inputs: instance.inputs,
       requires,

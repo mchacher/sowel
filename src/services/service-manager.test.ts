@@ -580,6 +580,7 @@ describe("ServiceManager", () => {
       await expect(manager.update(id)).rejects.toMatchObject({ code: "up_to_date" });
       release("1.1.0", "b");
       expect(manager.get(id).updateVersion).toBe("1.1.0");
+      expect(manager.get(id).pendingUpdate).toBeNull();
       release("1.2.0", "b", (e) => (e.sowelVersion = ">=99.0.0"));
       expect(manager.get(id).updateVersion).toBeNull();
       await expect(manager.update(id)).rejects.toMatchObject({ code: "up_to_date" });
@@ -745,6 +746,7 @@ describe("ServiceManager", () => {
       expect(docker.calls).not.toContain(`start ${NAME}`);
 
       release("1.2.0", "c");
+      expect(manager.get(id).pendingUpdate).toBe("unproven");
       await expect(manager.update(id)).rejects.toMatchObject({ code: "update_unproven" });
       const works = docker.onStart;
       docker.onStart = (c) => {

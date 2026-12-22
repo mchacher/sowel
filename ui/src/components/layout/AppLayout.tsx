@@ -56,6 +56,7 @@ import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
+import { useServiceUpdates } from "./useServiceUpdates";
 import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
 import { InstallPrompt } from "./InstallPrompt";
 import { UpdateOverlay } from "../system/UpdateOverlay";
@@ -101,6 +102,7 @@ export function AppLayout() {
   const pluginUpdateCount = usePluginUpdates(user?.role === "admin");
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(user?.role === "admin");
+  const serviceUpdates = useServiceUpdates(user?.role === "admin");
   const sowelUpdateAvailable = useUpdateAvailable();
   const restartRequired = useWebSocket((s) => s.restartRequired);
   const fetchTimezone = useTimezone((s) => s.fetch);
@@ -115,7 +117,9 @@ export function AppLayout() {
   // sheet trigger) from standard users. pluginUpdateCount is already 0 for
   // non-admins, but the core update flag is not role-scoped, so gate here.
   const totalUpdates =
-    user?.role === "admin" ? pluginUpdateCount + soliteUpdates + (sowelUpdateAvailable ? 1 : 0) : 0;
+    user?.role === "admin"
+      ? pluginUpdateCount + soliteUpdates + serviceUpdates + (sowelUpdateAvailable ? 1 : 0)
+      : 0;
   // What shares the bar with the title below lg: the sun gives way to it on
   // phones (#1133). The home time and the link indicator count too.
   const homeTime = useHomeTimeShown().shown;
@@ -547,6 +551,7 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   if (pathname.startsWith("/calendar")) return [t("nav.calendar")];
   if (pathname.startsWith("/integrations")) return [t("nav.integrations")];
   if (pathname.startsWith("/plugins")) return [t("nav.plugins")];
+  if (pathname.startsWith("/services")) return [t("nav.services")];
   if (pathname.startsWith("/solite")) return [t("nav.annexes")];
   if (pathname.startsWith("/mqtt-publishers")) return [t("nav.mqttPublishers")];
   if (pathname.startsWith("/notification-publishers")) return [t("nav.notificationPublishers")];
@@ -615,6 +620,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
+  const serviceUpdates = useServiceUpdates(isAdmin ?? false);
   // AppLayout already runs useUpdateAvailable(); read its result rather than
   // asking the server again each time the drawer opens.
   const sowelUpdateAvailable = useWebSocket((s) => s.updateAvailable !== null);
@@ -708,7 +714,8 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                     const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
                     const showDot =
                       (item.to === "/version" && sowelUpdateAvailable) ||
-                      (item.to === "/solite" && soliteUpdates > 0);
+                      (item.to === "/solite" && soliteUpdates > 0) ||
+                      (item.to === "/services" && serviceUpdates > 0);
                     return (
                       <DrawerLink
                         key={item.to}

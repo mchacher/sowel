@@ -24,6 +24,7 @@ import {
   type PersonalConfirmInfo,
 } from "../components/plugins/PersonalConfirm";
 import { PluginIcon } from "../components/plugins/PluginIcon";
+import { PluginNeedsHint } from "../components/services/PluginNeeds";
 import {
   getPlugins,
   getPluginStore,
@@ -656,6 +657,9 @@ function PluginRow({
         onUpdate={() => handleUpdate()}
         onToggle={() => void handleToggle()}
         onUninstall={() => void handleUninstall()}
+        needs={
+          sheetOpen && !isRecipe ? <PluginNeedsHint pluginId={plugin.manifest.id} /> : undefined
+        }
       />
 
       {/* Personal plugin TOFU re-confirmation modal (spec 136) */}

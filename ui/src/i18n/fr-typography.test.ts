@@ -31,6 +31,13 @@ function offenders(test: (value: string) => boolean): string[] {
 }
 
 const SAME_AS_EN = new Set<string>([
+  // Spec 238 — « Services » and « version » are the same words, the rest is names.
+  "nav.services",
+  "updates.badge.service",
+  "services.title",
+  "services.version",
+  "services.versionLabel",
+  "services.capability.zigbee2mqtt",
   // Spec 231 — room history: symbols and min/max read the same in both.
   "roomHistory.group.co2",
   // Spec 230 (#1371) — « Solite » is a name, the same in both languages.

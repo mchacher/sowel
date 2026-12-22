@@ -10,6 +10,7 @@ import {
   Router,
   Package,
   Send,
+  Server,
   Bell,
   Users,
   CircleArrowUp,
@@ -63,6 +64,14 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     adminOnly: true,
   },
   { to: "/plugins", labelKey: "nav.plugins", icon: Package, group: "connections", adminOnly: true },
+  // Spec 238 — the services Sowel runs beside itself.
+  {
+    to: "/services",
+    labelKey: "nav.services",
+    icon: Server,
+    group: "connections",
+    adminOnly: true,
+  },
   // Spec 230 — Solite boxes attached to this Sowel.
   { to: "/solite", labelKey: "nav.annexes", icon: Router, group: "connections", adminOnly: true },
   {
