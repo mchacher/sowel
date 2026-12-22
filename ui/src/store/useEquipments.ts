@@ -11,7 +11,6 @@ import {
   addOrderBinding as apiAddOrderBinding,
   removeOrderBinding as apiRemoveOrderBinding,
 } from "../api";
-import { useOrderTiming } from "./useOrderTiming";
 import { coalesceCalls } from "../lib/coalesce-calls";
 import { apiErrorText } from "../lib/api-error";
 
@@ -95,7 +94,6 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
   },
 
   executeOrder: async (equipmentId, alias, value) => {
-    useOrderTiming.getState().markSent(equipmentId, alias);
     await apiExecuteOrder(equipmentId, alias, value);
   },
 
@@ -130,7 +128,6 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
     refetchEquipments();
   },
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
-    useOrderTiming.getState().markReceived(equipmentId, alias);
     const now = new Date().toISOString();
     set((state) => ({
       equipments: state.equipments.map((eq) => {
