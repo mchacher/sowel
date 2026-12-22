@@ -1,0 +1,121 @@
+name: Services
+
+# Spec 238: keep `services/registry.json` in step with the programs it installs
+# (Mosquitto, Zigbee2MQTT). Every week, one pull request per service that has a
+# newer version. NOTHING is merged here: the instances read the catalog from
+# `main` and offer the update at once, so a maintainer tests it first.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1" # Monday 05:23 UTC, off the hour
+  workflow_dispatch:
+
+concurrency:
+  group: services
+  cancel-in-progress: false
+
+# The default token only reads. The pull requests are opened with
+# TARIFFS_PR_TOKEN, handed to the last step alone (see there).
+permissions:
+  contents: read
+
+env:
+  # `npm ci` would install the repository's git hooks on the runner (`husky`),
+  # and the push below would then run `npm run validate`.
+  HUSKY: 0
+
+jobs:
+  update:
+    name: Look for new versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # No credential is left in .git/config while `npm ci` and the script run.
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Ask the image registries
+        id: ask
+        run: |
+          mkdir -p "$RUNNER_TEMP/moves"
+          # A registry that does not answer fails the run, at the end only: the
+          # services that did answer still get their pull request.
+          npx tsx scripts/services/update.ts > "$RUNNER_TEMP/ids" || echo "failed=true" >> "$GITHUB_OUTPUT"
+          while read -r id; do
+            if npx tsx scripts/services/update.ts "$id" > "$RUNNER_TEMP/moves/$id.meta" &&
+              npx tsx scripts/services/check.ts; then
+              cp services/registry.json "$RUNNER_TEMP/moves/$id.json"
+            else
+              echo "failed=true" >> "$GITHUB_OUTPUT"
+            fi
+            git checkout --quiet -- services/registry.json
+          done < "$RUNNER_TEMP/ids"
+      - name: Open the pull requests
+        env:
+          # Shared with the Tariffs workflow: fine-grained, this repository
+          # only, contents and pull requests: write. A pull request opened with
+          # the default token would not start the checks `main` requires.
+          TARIFFS_PR_TOKEN: ${{ secrets.TARIFFS_PR_TOKEN }}
+        run: |
+          shopt -s nullglob
+          moves=("$RUNNER_TEMP"/moves/*.json)
+          if [ ${#moves[@]} -eq 0 ]; then echo "Nothing to propose."; exit 0; fi
+          if [ -z "$TARIFFS_PR_TOKEN" ]; then
+            echo "::error::A service has a new version, but the secret TARIFFS_PR_TOKEN is not set: no pull request can be opened."
+            exit 1
+          fi
+          export GH_TOKEN="$TARIFFS_PR_TOKEN"
+          remote="https://x-access-token:${TARIFFS_PR_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base="$(git rev-parse HEAD)"
+
+          for move in "${moves[@]}"; do
+            id="$(basename "$move" .json)"
+            meta="$RUNNER_TEMP/moves/$id.meta"
+            name="$(jq -r .name "$meta")"
+            from="$(jq -r .from "$meta")"
+            to="$(jq -r .to "$meta")"
+            branch="chore/service-$id-$to"
+            title="chore(registry): $name $from to $to"
+
+            # One pull request per version: open, it waits for its review;
+            # closed on purpose, it is not proposed again.
+            seen="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state all \
+              --json number,isCrossRepository -q '[.[] | select(.isCrossRepository | not)][0].number // empty')"
+            if [ -n "$seen" ]; then echo "$name $to: already proposed in #$seen."; continue; fi
+
+            # The branch without a pull request: an earlier run stopped halfway.
+            if ! git ls-remote --exit-code "$remote" "refs/heads/$branch" > /dev/null; then
+              git checkout --quiet -B "$branch" "$base"
+              cp "$move" services/registry.json
+              git commit --quiet -m "$title" -- services/registry.json
+              git push --quiet "$remote" "HEAD:refs/heads/$branch"
+            fi
+
+            body="$RUNNER_TEMP/body.md"
+            {
+              echo "$name $to is out. The catalog offers $from."
+              echo
+              echo "Release notes: $(jq -r .changelog "$meta")"
+              echo
+              echo "Merging this offers the update to every instance at once, without a Sowel release. Before that:"
+              echo
+              echo "- [ ] Read the release notes: configuration changes, and anything the plugin that uses this service relies on."
+              echo "- [ ] Install $from on a test instance, update it to $to, and check that it starts and keeps its data."
+              echo "- [ ] Unless it fixes a security flaw, let the version age one or two weeks."
+              echo
+              echo "Closed without merging, this version is not proposed again. Opened by the weekly Services workflow (spec 238)."
+            } > "$body"
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$body"
+          done
+      - name: Say when a registry did not answer
+        if: steps.ask.outputs.failed == 'true'
+        run: |
+          echo "::error::At least one service could not be checked: see the step that asks the image registries."
+          exit 1

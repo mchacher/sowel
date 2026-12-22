@@ -285,6 +285,19 @@ Quand vous ajoutez ou modifiez des composants UI, suivez ces design tokens :
 
 ---
 
+## Catalogue des services gérés
+
+`services/registry.json` liste les services que Sowel installe en un clic (spec 238). Une fiche décrit un programme publié ailleurs : son image, figée par son empreinte, les questions posées, les ports, les volumes et les fichiers à générer. Elle ne contient pas de code. Les instances lisent ce fichier depuis `main` : ce qui y est mergé est proposé aussitôt à tous les foyers, sans release de Sowel.
+
+- **Trois valeurs changent ensemble** pour une nouvelle version : `upstreamVersion` (celle du programme), `digest` (l'index de l'image, jamais une seule architecture) et `version` (celle de la fiche, qui déclenche la proposition de mise à jour).
+- **Chaque lundi**, le workflow `Services` interroge les registres d'images et ouvre une pull request par service qui a une version plus récente, avec ces trois valeurs modifiées. Rien n'est mergé automatiquement : lire les notes de version, essayer la mise à jour depuis la version précédente, puis merger. Sauf faille de sécurité, laisser passer une ou deux semaines.
+- Une pull request fermée sans être mergée n'est pas rouverte pour la même version.
+- **À la main** : `npx tsx scripts/services/update.ts` liste les services qui ont une version plus récente, et `npx tsx scripts/services/update.ts <id>` modifie la fiche. `npx tsx scripts/services/check.ts` vérifie le fichier, et tourne en CI quand il change.
+- Une image dont les tags portent plus que la version (`2.1.4-alpine`) a besoin de son suffixe dans `TAG_SUFFIX`, dans `update.ts`. Le script échoue s'il ne trouve pas la version actuelle, plutôt que d'annoncer que tout est à jour.
+- Le workflow utilise le même secret que le fichier de prix, `TARIFFS_PR_TOKEN`.
+
+---
+
 ## Variables d'environnement
 
 Tous les réglages sont optionnels avec des valeurs par défaut raisonnables, Sowel tourne sans configuration. Surchargez via `.env` au besoin :
