@@ -29,10 +29,10 @@ Sowel must have access to Docker on its machine. The official `docker-compose.ym
 
 1. Plug the dongle into the machine that runs Sowel.
 2. In **Administration > Plugins**, install the **Zigbee2MQTT** plugin, or update it if you already have it.
-3. In **Administration > Services**, on the Zigbee2MQTT card, choose **Install**.
+3. Open its panel, under **Administration > Integrations**. Under **Services used**, choose **Install Zigbee2MQTT**.
 4. Choose the dongle in the list. Sowel recognises the common ones and fills in their type.
 5. For the broker, choose **A new Mosquitto, installed first**, or the one you already have.
-6. Choose **Install**. You can close the panel, the install goes on.
+6. Choose **Install**. You can close the panel, the install goes on. The plugin then gets its settings by itself.
 
 ![The Zigbee2MQTT install form](../screenshots/services-install-en.png)
 
@@ -44,7 +44,7 @@ Once both services are **Running**, pair your devices from Zigbee2MQTT's own int
 
 ### Several dongles
 
-On the Zigbee2MQTT card, choose **Add another**, with another name, another **base topic** and another channel. One broker and one plugin serve them all. See [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators) for the choice of channels.
+In **Administration > Services**, on the Zigbee2MQTT card, choose **Add another**, with another name, another **base topic** and another channel. Then open the plugin's panel and choose **Link to**, followed by that name. One broker and one plugin serve them all. See [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators) for the choice of channels.
 
 ---
 
@@ -84,7 +84,7 @@ A service that keeps restarting also raises an alarm.
 
 ## Plugins and services
 
-A plugin that can use a service shows a **Services used** section in its panel, under **Administration > Integrations**. Once linked, Sowel fills in the broker address, the user, the password and the base topic, and follows any change. These fields are then locked: **Detach** gives them back to you, with their last values.
+A plugin that can use a service shows a **Services used** section in its panel, under **Administration > Integrations**. Install a service from there, or choose **Link to** for one that already runs: a service installed from the **Services** page is not linked by itself. Once linked, Sowel fills in the broker address, the user, the password and the base topic, and follows any change. These fields are then locked: **Detach** gives them back to you, with their last values.
 
 If the section is missing, update the plugin. A plugin that does not offer it is set by hand: the broker address is `mqtt://sowel-mosquitto:1883`, with the user **sowel** and the password shown under **Broker users**.
 
