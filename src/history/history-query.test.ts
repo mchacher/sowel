@@ -231,6 +231,12 @@ describe("buildFluxQuery", () => {
       expect(flux).not.toContain("fn: sum");
     });
 
+    it("keeps the most recent raw points, not the oldest", () => {
+      const flux = buildFluxQuery({ ...baseParams, resolution: "raw" });
+      expect(flux).toContain("tail(n: 2500)");
+      expect(flux).not.toContain("limit(");
+    });
+
     it("includes the equipmentId and alias filters", () => {
       const flux = buildFluxQuery({
         ...baseParams,
@@ -259,12 +265,12 @@ describe("buildFluxQuery", () => {
   describe("raw result limits", () => {
     it("caps continuous raw data at 2500 points", () => {
       const flux = buildFluxQuery({ ...baseParams, resolution: "raw" });
-      expect(flux).toContain("limit(n: 2500)");
+      expect(flux).toContain("tail(n: 2500)");
     });
 
     it("caps discrete (state) raw data at 2000 points", () => {
       const flux = buildFluxQuery({ ...baseParams, resolution: "raw", isDiscrete: true });
-      expect(flux).toContain("limit(n: 2000)");
+      expect(flux).toContain("tail(n: 2000)");
     });
   });
 });
@@ -341,7 +347,7 @@ describe("queryHistory", () => {
     );
     expect(res.resolution).toBe("raw");
     expect(capture[0]).toContain("value_number");
-    expect(capture[0]).toContain("limit(n: 2000)"); // discrete raw limit
+    expect(capture[0]).toContain("tail(n: 2000)"); // discrete raw limit
   });
 
   it("aggregated path pivots mean/min/max into points", async () => {
