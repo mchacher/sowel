@@ -11,6 +11,7 @@ import { detectTimezone, probeTimezone, readHomeCoordinatesRaw } from "./core/ti
 import { ActiveAlarmTracker } from "./core/active-alarms.js";
 import { EventBus } from "./core/event-bus.js";
 import { DeviceManager } from "./devices/device-manager.js";
+import { IntegrationOutageWatch } from "./devices/integration-outage-watch.js";
 import { ZoneManager } from "./zones/zone-manager.js";
 import { EquipmentManager } from "./equipments/equipment-manager.js";
 import { EquipmentStatusTracker } from "./equipments/equipment-status-tracker.js";
@@ -978,6 +979,12 @@ async function main() {
   // type existed and plugins were allowed to emit it, but nothing in core did,
   // so nothing could depend on it. The order confirmation tracker now does.
   integrationRegistry.startStatusWatch(eventBus);
+  const integrationOutageWatch = new IntegrationOutageWatch(
+    deviceManager,
+    integrationRegistry,
+    activeAlarms,
+    logger,
+  );
 
   // Graceful shutdown — each step is isolated so one failure doesn't block the rest
   let shuttingDown = false;
@@ -1013,6 +1020,12 @@ async function main() {
       priceFileSync.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping price file sync");
+    }
+    try {
+      integrationOutageWatch.stop();
+      activeAlarms.destroy();
+    } catch (err) {
+      logger.error({ err }, "Error stopping integration outage watch");
     }
     try {
       versionChecker.stop();
