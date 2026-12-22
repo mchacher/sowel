@@ -6,6 +6,7 @@ import type {
   ServiceProgress,
 } from "../types";
 import {
+  ApiError,
   getServiceAvailability,
   getServiceCatalog,
   getServiceInstances,
@@ -31,6 +32,21 @@ export interface InstallRun {
   status: "running" | "done" | "failed";
   /** Why it was refused before it began, when it was. */
   refusal: string | null;
+  /** Service id → the instance made for it: a second try takes it as it is. */
+  made: Record<string, string>;
+  /** The data an uninstalled service left, when the refusal asks what to do. */
+  kept: KeptData[];
+}
+
+export interface KeptData {
+  containerName: string;
+  name: string;
+}
+
+/** What a `kept_data` refusal lists; nothing for any other error. */
+export function keptDataOf(err: unknown): KeptData[] {
+  const kept = err instanceof ApiError ? err.body.kept : undefined;
+  return Array.isArray(kept) ? (kept as KeptData[]) : [];
 }
 
 /**
@@ -153,6 +169,7 @@ export const useServices = create<ServicesStore>((set, get) => ({
 
   runInstall: async (steps) => {
     const serviceIds = steps.map((s) => s.serviceId);
+    const made: Record<string, string> = {};
     const begin = async (index: number, previousId: string | null): Promise<string> => {
       const instance = await installService(steps[index].request(previousId));
       get().upsert(instance);
@@ -163,6 +180,8 @@ export const useServices = create<ServicesStore>((set, get) => ({
           instanceId: instance.id,
           status: "running",
           refusal: null,
+          made: { ...made },
+          kept: [],
         },
       });
       return instance.id;
@@ -172,13 +191,22 @@ export const useServices = create<ServicesStore>((set, get) => ({
       let id = first;
       let ok = await get().waitForEnd(id);
       for (let i = 1; ok && i < steps.length; i++) {
+        made[steps[i - 1].serviceId] = id;
         try {
           id = await begin(i, id);
           ok = await get().waitForEnd(id);
         } catch (err) {
           const refusal = serviceErrorText(err, i18n.t.bind(i18n));
           set({
-            install: { serviceIds, current: i, instanceId: null, status: "failed", refusal },
+            install: {
+              serviceIds,
+              current: i,
+              instanceId: null,
+              status: "failed",
+              refusal,
+              made: { ...made },
+              kept: keptDataOf(err),
+            },
           });
           return;
         }

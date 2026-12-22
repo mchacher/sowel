@@ -160,6 +160,60 @@ describe("ServicesPage (spec 238)", () => {
     await waitFor(() => expect(api.installService).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.installService).mock.calls[1][0].keptData).toBe("sowel-zigbee2mqtt");
   });
+
+  const refusedAfterTheBroker = () => {
+    vi.mocked(api.installService)
+      .mockImplementationOnce(async () => {
+        vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+        return instanceOf(mosquitto);
+      })
+      .mockRejectedValueOnce(
+        new api.ApiError(409, "kept", {
+          body: { code: "kept_data", kept: [{ containerName: "sowel-zigbee2mqtt", name: "Old" }] },
+        }),
+      );
+  };
+  const installBoth = async () => {
+    show("/services", []);
+    await user().click((await screen.findAllByRole("button", { name: "Install" })).at(-1)!);
+    await user().selectOptions(await screen.findByLabelText("Zigbee coordinator"), DONGLE.path);
+    await user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
+  };
+
+  it("goes on with the broker just installed when the second part is refused", async () => {
+    refusedAfterTheBroker();
+    await installBoth();
+    await click("Back to the form");
+    await user().click(await screen.findByRole("radio", { name: /Take over the data of "Old"/ }));
+    vi.mocked(api.installService).mockResolvedValue(instanceOf(zigbee2mqtt, { busy: true }));
+    await user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
+    await waitFor(() => expect(api.installService).toHaveBeenCalledTimes(3));
+    expect(vi.mocked(api.installService).mock.calls[2][0]).toMatchObject({
+      serviceId: "zigbee2mqtt",
+      keptData: "sowel-zigbee2mqtt",
+      requires: { "mqtt-broker": { kind: "instance", instanceId: "mosquitto-1" } },
+    });
+  });
+
+  it("tells an install that failed once its panel was closed", async () => {
+    show("/services", []);
+    await screen.findByText("Zigbee2MQTT");
+    useServices.setState({
+      install: {
+        serviceIds: ["mosquitto", "zigbee2mqtt"],
+        current: 1,
+        instanceId: null,
+        status: "failed",
+        refusal: "Another operation is under way.",
+        made: {},
+        kept: [],
+      },
+    });
+    expect(await screen.findByText("Zigbee2MQTT could not be installed.")).toBeTruthy();
+    expect(screen.getByText("Another operation is under way.")).toBeTruthy();
+    await click("Close");
+    expect(screen.queryByText("Zigbee2MQTT could not be installed.")).toBeNull();
+  });
 });
 
 describe("ServiceInstancePage (spec 238)", () => {
@@ -204,6 +258,23 @@ describe("ServiceInstancePage (spec 238)", () => {
       name: "Zigbee2MQTT",
       inputs: { ...inputs, channel: "15" },
     });
+  });
+
+  it("leaves that broker alone once another was looked at and put back", async () => {
+    const inputs = {
+      coordinator: DONGLE.path,
+      adapter: "zstack",
+      base_topic: "zigbee2mqtt",
+      channel: "11",
+    };
+    showOne({ inputs }, [instanceOf(mosquitto)]);
+    vi.mocked(api.reconfigureService).mockResolvedValue(instanceOf(zigbee2mqtt));
+    await click("Edit");
+    const broker = await screen.findByLabelText("MQTT broker");
+    await user().selectOptions(broker, "i:mosquitto-1");
+    await user().selectOptions(broker, "keep");
+    await click("Save and restart");
+    expect(vi.mocked(api.reconfigureService).mock.calls[0][1]).not.toHaveProperty("requires");
   });
 
   it("asks what a new version needs before updating", async () => {

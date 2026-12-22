@@ -65,9 +65,10 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const [triedSave, setTriedSave] = useState(false);
   // Spec 238: the services it uses, and the settings they fill.
   const { needs, filledBy, reload: reloadNeeds } = usePluginNeeds(integration?.id);
+  const filledKeys = [...filledBy.keys()].sort().join(",");
   // What was typed and not saved, on which integration: a list read again
   // because a service changed must not wipe it.
-  const typedOn = useRef<string | null>(null);
+  const typed = useRef({ id: "", values: new Map<string, string>() });
 
   // Reset form when integration changes, filling defaults into empty fields.
   // A filled default is not saved yet: on a plugin not running, the form
@@ -75,9 +76,13 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   // fresh Zigbee2MQTT install). A connected plugin already runs on its code
   // defaults: a lit Save there would only look like a pending edit (#1328).
   useEffect(() => {
-    if (!integration) typedOn.current = null;
-    if (integration && typedOn.current !== integration.id) {
-      typedOn.current = null;
+    if (typed.current.id !== integration?.id) {
+      typed.current = { id: integration?.id ?? "", values: new Map() };
+    }
+    if (integration) {
+      const kept = typed.current.values;
+      // A service fills it now: what was typed there is over, also once detached.
+      for (const key of filledKeys.split(",")) kept.delete(key);
       const merged = { ...integration.settingValues };
       let filled = false;
       for (const s of integration.settings) {
@@ -86,11 +91,11 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
           filled = true;
         }
       }
-      setValues(merged);
-      setDirty(filled && integration.status !== "connected");
-      setMessage(null);
+      setValues({ ...merged, ...Object.fromEntries(kept) });
+      setDirty(kept.size > 0 || (filled && integration.status !== "connected"));
+      if (kept.size === 0) setMessage(null);
     }
-  }, [integration]);
+  }, [integration, filledKeys]);
 
   // Spec 212 review: the list reloads after a save and hands a new object for
   // the same integration; the marks of that form must survive it.
@@ -165,7 +170,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const handleFieldChange = (key: string, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
-    typedOn.current = integration.id;
+    typed.current.values.set(key, value);
   };
 
   /** Writes the form; shared by Save and by Save-and-connect (spec 212). */
@@ -180,7 +185,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
     }
     await updateSettings(entries);
     setDirty(false);
-    typedOn.current = null;
+    typed.current.values.clear();
   };
 
   const handleSave = async () => {

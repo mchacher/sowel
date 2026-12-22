@@ -31,6 +31,8 @@ export function PluginNeeds({
   const instances = useServices((s) => s.instances);
   const catalog = useServices((s) => s.catalog);
   const usable = useServices((s) => s.availability?.available === true);
+  // A shadow copy only shows them (FR17).
+  const shadow = useServices((s) => s.availability?.reason === "shadow");
   const [panel, setPanel] = useState<ServicePanelTarget | null>(null);
   const { running, error, run } = useServiceActions("");
 
@@ -72,7 +74,7 @@ export function PluginNeeds({
                   <button
                     type="button"
                     className={btnLink}
-                    disabled={running !== null}
+                    disabled={running !== null || shadow}
                     aria-label={t("services.needs.detachName", { name: instance.name })}
                     onClick={() =>
                       link(
@@ -117,13 +119,13 @@ export function PluginNeeds({
                       key={instance.id}
                       type="button"
                       className={need.met ? btnSecondary : btnPrimary}
-                      disabled={running !== null}
+                      disabled={running !== null || shadow}
                       onClick={() => link(need.capability, [...need.instances, instance.id])}
                     >
                       {t("services.action.linkTo", { name: instance.name })}
                     </button>
                   ))}
-                {!need.met && others.length === 0 && (
+                {!need.met && !shadow && others.length === 0 && (
                   <>
                     {installable.map((service) => (
                       <button
@@ -168,6 +170,7 @@ export function ServiceIssueNotice({ issue }: { issue: ServiceIssue }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { running, error, act } = useServiceActions(issue.instanceId);
+  const blocked = useServices((s) => s.availability?.available === false);
   const { action, name } = issue;
   const page = `/services/${issue.instanceId}`;
   return (
@@ -178,7 +181,7 @@ export function ServiceIssueNotice({ issue }: { issue: ServiceIssue }) {
         title={serviceReasonText(issue, issue.reason, t)}
         actions={
           <>
-            {(action === "start" || action === "restart") && (
+            {!blocked && (action === "start" || action === "restart") && (
               <button
                 type="button"
                 className={btnPrimary}
@@ -188,7 +191,7 @@ export function ServiceIssueNotice({ issue }: { issue: ServiceIssue }) {
                 {t(`services.issue.${action}`, { name })}
               </button>
             )}
-            {action === "choose_device" && (
+            {!blocked && action === "choose_device" && (
               <button
                 type="button"
                 className={btnPrimary}

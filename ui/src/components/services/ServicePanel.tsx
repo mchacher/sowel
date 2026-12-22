@@ -12,14 +12,13 @@ import type {
   ServiceRequirementSource,
 } from "../../types";
 import {
-  ApiError,
   getSerialDevices,
   prepareManualInstall,
   reconfigureService,
   updateService,
   type ServiceSettings,
 } from "../../api";
-import { useServices, type InstallStep } from "../../store/useServices";
+import { keptDataOf, useServices, type InstallStep, type KeptData } from "../../store/useServices";
 import {
   defaultSource,
   freeName,
@@ -43,11 +42,6 @@ export type ServicePanelTarget =
   | { mode: "edit"; instance: ServiceInstanceView }
   /** The new version asks something the instance has no answer for. */
   | { mode: "update"; instance: ServiceInstanceView; service: ServiceCatalogItem };
-
-interface KeptData {
-  containerName: string;
-  name: string;
-}
 
 const NEW_DATA = "new";
 
@@ -141,8 +135,29 @@ export function ServicePanel({
       <InstallProgress
         icon={service!.icon}
         name={service!.name}
-        onClose={onClose}
-        onBack={() => setFollowing(false)}
+        onClose={() => {
+          // Read here: the page has no need to tell it again.
+          if (run.status !== "running") useServices.getState().clearInstall();
+          onClose();
+        }}
+        onBack={() => {
+          // What the first part installed is there: the next try uses it.
+          setSources((before) =>
+            Object.fromEntries(
+              Object.entries(before).map(([capability, source]) => {
+                const id = source.kind === "new" ? run.made[source.serviceId] : undefined;
+                return [capability, id ? { kind: "instance", instanceId: id } : source];
+              }),
+            ),
+          );
+          if (run.kept.length > 0) {
+            setKept(run.kept);
+            setKeptChoice(null);
+            setTried(false);
+          }
+          setFollowing(false);
+          useServices.getState().clearInstall();
+        }}
       />
     );
   }
@@ -208,7 +223,9 @@ export function ServicePanel({
 
   const settings = (): ServiceSettings => {
     const moved = form.requires.some(
-      (need) => sources[need.capability] !== initialSources[need.capability],
+      (need) =>
+        JSON.stringify(sources[need.capability]) !==
+        JSON.stringify(initialSources[need.capability]),
     );
     return {
       ...(target.mode === "edit" ? { name: name.trim() } : {}),
@@ -244,8 +261,8 @@ export function ServicePanel({
         setFollowing(true);
       }
     } catch (err) {
-      const found = err instanceof ApiError ? err.body.kept : undefined;
-      if (Array.isArray(found)) setKept(found as KeptData[]);
+      const found = keptDataOf(err);
+      if (found.length > 0) setKept(found);
       else setError(serviceErrorText(err, t));
     } finally {
       setBusy(false);

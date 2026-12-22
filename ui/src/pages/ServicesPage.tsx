@@ -27,6 +27,8 @@ export function ServicesPage() {
   const { t } = useTranslation();
   const { instances, loaded, error, availability, catalog, refresh, loadCatalog } = useServices();
   const [panel, setPanel] = useState<ServicePanelTarget | null>(null);
+  const install = useServices((s) => s.install);
+  const clearInstall = useServices((s) => s.clearInstall);
 
   useEffect(() => {
     void refresh();
@@ -64,6 +66,24 @@ export function ServicesPage() {
                 </button>
               }
             />
+          )}
+          {/* Its panel was closed meanwhile: nobody else would say it. */}
+          {!panel && install?.status === "failed" && (
+            <Notice
+              kind="error"
+              title={t("services.install.failedOf", {
+                name:
+                  catalog.find((s) => s.id === install.serviceIds[install.current])?.name ??
+                  install.serviceIds[install.current],
+              })}
+              actions={
+                <button type="button" className={btnSecondary} onClick={clearInstall}>
+                  {t("common.close")}
+                </button>
+              }
+            >
+              {install.refusal ?? t("services.install.noReason")}
+            </Notice>
           )}
           {availability && !usable && (
             <Notice kind="info" title={t(`services.unavailable.${availability.reason}`)}>

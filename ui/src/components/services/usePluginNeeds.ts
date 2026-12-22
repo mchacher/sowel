@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PluginRequirementView } from "../../types";
-import { getPluginRequirements } from "../../api";
+import { ApiError, getPluginRequirements } from "../../api";
 import { useServices } from "../../store/useServices";
 
 /** What a plugin needs from the services, read again when one of them changes. */
@@ -14,9 +14,14 @@ export function usePluginNeeds(pluginId: string | undefined) {
 
   const reload = useCallback(async () => {
     if (!pluginId) return;
-    // A plugin without a manifest on disk has none to tell.
-    const needs = await getPluginRequirements(pluginId).catch(() => []);
-    setRead({ pluginId, needs });
+    try {
+      const needs = await getPluginRequirements(pluginId);
+      setRead({ pluginId, needs });
+    } catch (err) {
+      // A plugin without a manifest on disk has none to tell. Any other failure
+      // says nothing new: forgetting them would unlock the settings they fill.
+      if (err instanceof ApiError && err.status === 404) setRead({ pluginId, needs: [] });
+    }
   }, [pluginId]);
 
   useEffect(() => {

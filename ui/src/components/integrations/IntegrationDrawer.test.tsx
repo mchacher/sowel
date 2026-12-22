@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, userEvent } from "../../test-utils";
+import { act, render, screen, waitFor, userEvent } from "../../test-utils";
 import i18n from "../../i18n";
 import { IntegrationDrawer } from "./IntegrationDrawer";
 import { MemoryRouter } from "react-router-dom";
 import * as api from "../../api";
-import { instanceOf, mosquitto } from "../services/fixtures";
+import { useServices } from "../../store/useServices";
+import { available, instanceOf, mosquitto } from "../services/fixtures";
 import type { IntegrationInfo } from "../../types";
 
 vi.mock("../../api", async (orig) => ({
@@ -462,6 +463,49 @@ describe("IntegrationDrawer, managed services (spec 238)", () => {
     await userEvent.type(field(/Base topic/), "2");
     update(plugin({ status: "error" }));
     expect(field(/Base topic/).value).toBe("z2m2");
+  });
+
+  it("shows the address of the service after a detach, not one typed before it", async () => {
+    const met = await api.getPluginRequirements("zigbee2mqtt");
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([{ ...met[0], instances: [] }]);
+    const update = show(plugin({ settingValues: { mqtt_url: "", base_topic: "z2m" } }));
+    await userEvent.type(field(/Broker URL/), "mqtt://old");
+    await userEvent.type(field(/Base topic/), "2");
+    vi.mocked(api.getPluginRequirements).mockResolvedValue(met);
+    await userEvent.click(await screen.findByRole("button", { name: "Link to Mosquitto" }));
+    expect(await screen.findByText(/Set by Mosquitto/)).toBeTruthy();
+    update(plugin());
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([{ ...met[0], instances: [] }]);
+    await userEvent.click(screen.getByRole("button", { name: "Detach Mosquitto" }));
+    await waitFor(() => expect(field(/Broker URL/).readOnly).toBe(false));
+    expect(field(/Broker URL/).value).toBe("mqtt://sowel-mosquitto:1883");
+    expect(field(/Base topic/).value).toBe("z2m2");
+  });
+
+  it("keeps the settings locked when the needs cannot be read again", async () => {
+    show(plugin());
+    await screen.findByText(/Set by Mosquitto/);
+    const reads = vi.mocked(api.getPluginRequirements).mock.calls.length;
+    vi.mocked(api.getPluginRequirements).mockRejectedValue(new api.ApiError(0, "offline"));
+    act(() => useServices.setState({ instances: [instanceOf(mosquitto)] }));
+    await waitFor(() =>
+      expect(vi.mocked(api.getPluginRequirements).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await act(async () => {});
+    expect(field(/Broker URL/).readOnly).toBe(true);
+  });
+
+  it("only shows them on a shadow copy", async () => {
+    vi.mocked(api.getServiceAvailability).mockResolvedValue({
+      ...available,
+      available: false,
+      reason: "shadow",
+    });
+    show(plugin());
+    const detach = await screen.findByRole("button", { name: "Detach Mosquitto" });
+    await waitFor(() => expect((detach as HTMLButtonElement).disabled).toBe(true));
+    vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
+    useServices.setState({ availability: null });
   });
 
   it("names the service at fault, and starts it", async () => {
