@@ -136,6 +136,8 @@ interface ClientState {
   userId: string;
   role: UserRole;
   scope?: "assistant";
+  /** Set when opened with an API token: closed when that token is deleted. */
+  tokenId?: string;
   topics: Set<WsTopic>;
   pending: EngineEvent[];
   logUnsubscribe?: () => void;
@@ -248,8 +250,12 @@ export const REDACTED_FOR_ROLE = "[redacted]";
  * Returns the event untouched for admins and for every type not listed above,
  * so this costs one map lookup on the hot path.
  */
-export function redactForRole(event: EngineEvent, role: UserRole): EngineEvent {
-  if (role === "admin") return event;
+export function redactForRole(
+  event: EngineEvent,
+  role: UserRole,
+  scope?: "assistant",
+): EngineEvent {
+  if (role === "admin" && !scope) return event;
   const fields = FREE_FORM_SYSTEM_FIELDS.get(event.type);
   if (!fields) return event;
   const copy: Record<string, unknown> = { ...event };
@@ -262,8 +268,11 @@ export function redactForRole(event: EngineEvent, role: UserRole): EngineEvent {
 /** True when a client with the given role and subscriptions should receive the event. */
 export function canReceiveEvent(
   event: EngineEvent,
-  client: { role: UserRole; topics: Set<WsTopic> },
+  client: { role: UserRole; scope?: "assistant"; topics: Set<WsTopic> },
 ): boolean {
+  // Spec 241 — an assistant token gets equipment events and nothing else, whatever its
+  // owner's role: `system` carries secrets (publisher configs, shared access, failures).
+  if (client.scope && getEventTopic(event) !== "equipments") return false;
   if (isAdminOnlyEvent(event) && client.role !== "admin") return false;
   return client.topics.has(getEventTopic(event));
 }
@@ -343,7 +352,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
 
     for (const [, state] of clients) {
       if (canReceiveEvent(event, state)) {
-        state.pending.push(redactForRole(event, state.role));
+        state.pending.push(redactForRole(event, state.role, state.scope));
       }
     }
   });
@@ -422,6 +431,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
       userId: verified.payload.userId,
       role,
       scope: verified.payload.scope,
+      tokenId: verified.payload.tokenId,
       topics: new Set(["system"]),
       pending: [],
     };
@@ -501,9 +511,24 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
     if (closed > 0) logger.info({ userId, closed }, "Closed WebSockets of a revoked user");
   });
 
+  // A deleted API token must not keep a socket it opened.
+  const stopTokenRevocationWatch = authService.onApiTokenRevoked((tokenId) => {
+    for (const [socket, state] of clients) {
+      if (state.tokenId !== tokenId) continue;
+      unsubscribeFromLogs(state);
+      clients.delete(socket);
+      try {
+        socket.close(WS_CLOSE_SESSION_REVOKED, "Token revoked");
+      } catch (err) {
+        logger.warn({ err, tokenId }, "Failed to close a WebSocket of a deleted token");
+      }
+    }
+  });
+
   // Cleanup on server close
   app.addHook("onClose", () => {
     clearInterval(batchTimer);
     stopRevocationWatch();
+    stopTokenRevocationWatch();
   });
 }

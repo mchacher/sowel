@@ -31,6 +31,8 @@ export interface JwtPayload {
   tv?: number;
   /** Spec 241 — set by an API token with a restricted scope; absent = the owner's full role. */
   scope?: ApiTokenScope;
+  /** Set for an API token: lets the WebSocket close sockets opened with a token that is then deleted. */
+  tokenId?: string;
 }
 
 interface MfaPendingPayload {
@@ -64,6 +66,7 @@ export class AuthService {
   private logger: Logger;
   private stmts: ReturnType<typeof this.prepareStatements>;
   private revocationListeners = new Set<(userId: string) => void>();
+  private tokenRevocationListeners = new Set<(tokenId: string) => void>();
 
   constructor(
     db: Database.Database,
@@ -244,6 +247,14 @@ export class AuthService {
     };
   }
 
+  /** Be told when an API token is deleted, so a WebSocket opened with it can end itself. */
+  onApiTokenRevoked(listener: (tokenId: string) => void): () => void {
+    this.tokenRevocationListeners.add(listener);
+    return () => {
+      this.tokenRevocationListeners.delete(listener);
+    };
+  }
+
   /**
    * Issue #1305 — a fresh session for the caller after their own sessions were
    * revoked (password change), so the browser that made the change stays in
@@ -322,7 +333,10 @@ export class AuthService {
     scope: ApiTokenScope | null = null,
   ): { token: string; id: string } {
     const id = randomUUID();
-    const rawToken = `swl_${randomBytes(32).toString("hex")}`;
+    // A scoped token gets its own prefix: Sowel 1.100 and older only know `swl_`, so after a
+    // rollback (or a backup restored on an older version) `swa_` is refused instead of being
+    // read as a token with the owner's full role.
+    const rawToken = `${scope ? "swa_" : "swl_"}${randomBytes(32).toString("hex")}`;
     const tokenHash = sha256(rawToken);
 
     this.stmts.insertApiToken.run({
@@ -354,9 +368,13 @@ export class AuthService {
     // Update last used
     this.stmts.updateApiTokenUsed.run(row.id);
 
-    return row.scope
-      ? { userId: user.id, role: user.role, scope: row.scope }
-      : { userId: user.id, role: user.role };
+    // `swa_` always carries a scope; one whose row has none is refused. (A `swl_` token whose
+    // row has a scope is simply treated by that scope.)
+    if (token.startsWith("swa_") && !row.scope) return null;
+
+    const payload: JwtPayload = { userId: user.id, role: user.role, tokenId: row.id };
+    if (row.scope) payload.scope = row.scope;
+    return payload;
   }
 
   getUserApiTokens(userId: string): Array<{
@@ -387,7 +405,15 @@ export class AuthService {
 
   deleteApiToken(tokenId: string, userId: string): boolean {
     const result = this.stmts.deleteApiToken.run(tokenId, userId);
-    return result.changes > 0;
+    if (result.changes === 0) return false;
+    for (const listener of this.tokenRevocationListeners) {
+      try {
+        listener(tokenId);
+      } catch (err) {
+        this.logger.error({ err, tokenId }, "API token revocation listener failed");
+      }
+    }
+    return true;
   }
 }
 

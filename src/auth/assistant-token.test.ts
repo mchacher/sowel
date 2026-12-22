@@ -7,7 +7,12 @@ import { AuthService } from "./auth-service.js";
 import { MfaService } from "./mfa-service.js";
 import { UserManager } from "./user-manager.js";
 import { registerMeRoutes } from "../api/routes/me.js";
-import { registerAuthMiddleware } from "./auth-middleware.js";
+import {
+  registerAuthMiddleware,
+  optionalAuth,
+  isStandardWriteAllowed,
+  isAssistantAllowed,
+} from "./auth-middleware.js";
 import { resolveSubscribedTopics } from "../api/websocket.js";
 import { createLogger } from "../core/logger.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
@@ -59,6 +64,9 @@ describe("assistant-scoped API token (spec 241)", () => {
       logger,
     } as never);
     app.get("/api/v1/managed-services", ok);
+    // A fixed-word sibling of `/equipments/:id`, and the health route (spec 241 review).
+    app.get("/api/v1/equipments/summary", ok);
+    app.get("/api/v1/health", async (request) => ({ anonymous: !optionalAuth(request, auth) }));
     await app.ready();
   });
 
@@ -125,6 +133,64 @@ describe("assistant-scoped API token (spec 241)", () => {
     const scoped = created.json().token;
     expect((await call("GET", "/api/v1/equipments", scoped)).statusCode).toBe(200);
     expect((await call("GET", "/api/v1/me/tokens", scoped)).statusCode).toBe(403);
+  });
+
+  it("matches the route pattern, not the spelling of the path", async () => {
+    const { token } = auth.createAssistantToken(userId, "matter");
+    // A static route that shares the `/equipments/` prefix is not `/equipments/:id`.
+    expect((await call("GET", "/api/v1/equipments/summary", token)).statusCode).toBe(403);
+    // HEAD is not GET, trailing slash and encoded slashes match no allowlisted pattern.
+    expect((await call("POST", "/api/v1/equipments/x#/intent", token)).statusCode).not.toBe(200);
+    for (const [m, u] of [
+      ["GET", "/api/v1/equipments/"],
+      ["GET", "/api/v1/equipments%2Fsummary"],
+      ["GET", "/api/v1/equipments/e1/orders"],
+    ] as const) {
+      expect((await call(m, u, token)).statusCode, `${m} ${u}`).not.toBe(200);
+    }
+    const head = await app.inject({
+      method: "HEAD",
+      url: "/api/v1/equipments",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(head.statusCode).toBe(403);
+    expect(isAssistantAllowed("GET", undefined)).toBe(false);
+  });
+
+  it("uses the swa_ prefix, and refuses it when the row carries no scope", async () => {
+    const { token, id } = auth.createAssistantToken(userId, "matter");
+    expect(token.startsWith("swa_")).toBe(true);
+    expect(auth.createApiToken(userId, "plain", null).token.startsWith("swl_")).toBe(true);
+    expect((await call("GET", "/api/v1/equipments", token)).statusCode).toBe(200);
+    db.prepare("UPDATE api_tokens SET scope = NULL WHERE id = ?").run(id);
+    expect((await call("GET", "/api/v1/equipments", token)).statusCode).toBe(401);
+  });
+
+  it("treats a swl_ token whose row has a scope by that scope", async () => {
+    const { token, id } = auth.createApiToken(userId, "plain", null);
+    db.prepare("UPDATE api_tokens SET scope = 'assistant' WHERE id = ?").run(id);
+    expect((await call("GET", "/api/v1/settings", token)).statusCode).toBe(403);
+    expect((await call("GET", "/api/v1/equipments", token)).statusCode).toBe(200);
+  });
+
+  it("refuses every route for a scope this version does not know", async () => {
+    const { token, id } = auth.createApiToken(userId, "future", null);
+    db.prepare("UPDATE api_tokens SET scope = 'read-only' WHERE id = ?").run(id);
+    for (const u of ["/api/v1/equipments", "/api/v1/settings"]) {
+      expect((await call("GET", u, token)).statusCode, u).toBe(403);
+    }
+  });
+
+  it("answers GET /health as anonymous to a scoped token, not to a plain one", async () => {
+    const scoped = auth.createAssistantToken(userId, "matter").token;
+    const plain = auth.createApiToken(userId, "plain", null).token;
+    expect((await call("GET", "/api/v1/health", scoped)).json()).toEqual({ anonymous: true });
+    expect((await call("GET", "/api/v1/health", plain)).json()).toEqual({ anonymous: false });
+  });
+
+  it("keeps the role gate behind the allowlist: every allowed write is one a standard user may do", () => {
+    // The gate runs after the allowlist; it can only be satisfied by a standard-allowed write.
+    expect(isStandardWriteAllowed("POST", "/api/v1/equipments/e1/intent")).toBe(true);
   });
 
   it("leaves a normal token unchanged", async () => {

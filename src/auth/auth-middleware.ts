@@ -59,8 +59,13 @@ export type BearerVerification =
  */
 export function verifyBearerToken(token: string, authService: AuthService): BearerVerification {
   try {
-    // API token (swl_ = current, wch_ and cbl_ = legacy)
-    if (token.startsWith("swl_") || token.startsWith("wch_") || token.startsWith("cbl_")) {
+    // API token (swl_ = current, swa_ = scoped (spec 241), wch_ and cbl_ = legacy)
+    if (
+      token.startsWith("swl_") ||
+      token.startsWith("swa_") ||
+      token.startsWith("wch_") ||
+      token.startsWith("cbl_")
+    ) {
       const payload = authService.verifyApiToken(token);
       if (!payload) return { ok: false, reason: "invalid_api_token" };
       return { ok: true, payload, kind: "api_token" };
@@ -80,7 +85,8 @@ export function optionalAuth(request: FastifyRequest, authService: AuthService):
   if (!header || !header.startsWith("Bearer ")) return null;
 
   const result = verifyBearerToken(header.slice(7), authService);
-  return result.ok ? result.payload : null;
+  // A scoped token is not a full caller: public routes answer it as anonymous.
+  return result.ok && !result.payload.scope ? result.payload : null;
 }
 
 // ============================================================
@@ -167,20 +173,22 @@ const STANDARD_WRITE_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = 
 ];
 
 /**
- * Spec 241 — the ONLY (method, path) pairs an `assistant`-scoped API token may
- * call. Fail-closed: a route not listed here is refused, whatever the owner's
- * role. The owner's role still applies on top (role gate below).
+ * Spec 241 — the ONLY (method, route pattern) pairs an `assistant`-scoped API
+ * token may call. Matched on the pattern the router chose (`routeOptions.url`),
+ * never on the raw path, so no spelling of a URL can reach another route.
+ * Fail-closed: no pattern (404) or an unlisted one is refused, whatever the
+ * owner's role. The owner's role still applies on top (role gate below).
  */
-const ASSISTANT_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = [
-  { method: "GET", re: /^\/api\/v1\/equipments$/ },
-  { method: "GET", re: /^\/api\/v1\/equipments\/[^/]+$/ },
+const ASSISTANT_ALLOWLIST: ReadonlySet<string> = new Set([
+  "GET /api/v1/equipments",
+  "GET /api/v1/equipments/:id",
   // Equipments reference a zone by id; the bridge needs the name (room).
-  { method: "GET", re: /^\/api\/v1\/zones$/ },
-  { method: "POST", re: /^\/api\/v1\/equipments\/[^/]+\/intent$/ },
-];
+  "GET /api/v1/zones",
+  "POST /api/v1/equipments/:id/intent",
+]);
 
-export function isAssistantAllowed(method: string, path: string): boolean {
-  return ASSISTANT_ALLOWLIST.some((e) => e.method === method.toUpperCase() && e.re.test(path));
+export function isAssistantAllowed(method: string, routePattern: string | undefined): boolean {
+  return routePattern !== undefined && ASSISTANT_ALLOWLIST.has(`${method} ${routePattern}`);
 }
 
 /** True if a non-admin (`standard`) may perform this mutating request. */
@@ -252,7 +260,12 @@ export function registerAuthMiddleware(
     request.auth = result.payload;
 
     // Spec 241 — a scoped token is cut down to its allowlist before anything else.
-    if (result.payload.scope === "assistant" && !isAssistantAllowed(request.method, path)) {
+    // Any scope this version does not know is refused outright (fail-closed).
+    const scope: string | undefined = result.payload.scope;
+    if (
+      scope !== undefined &&
+      (scope !== "assistant" || !isAssistantAllowed(request.method, request.routeOptions?.url))
+    ) {
       return reply
         .code(403)
         .send({ error: "This token is limited to equipment intents", code: "token_scope" });

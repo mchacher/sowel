@@ -14,10 +14,12 @@ An API token takes its owner's full role. A bridge that only has to read equipme
 ## Rules
 
 1. Created with `POST /api/v1/me/tokens` and `{ scope: "assistant" }`, or by `AuthService.createAssistantToken(userId, name)` for the managed-services catalog.
-2. An assistant token may call only: `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent`. Any other route answers 403 `{ code: "token_scope" }`, including the token routes themselves.
-3. On `/ws` it keeps the `equipments` topic (and `system`, which every client has). Other topics are dropped silently.
-4. The owner's account still applies: a disabled owner invalidates the token; a role gate still runs after the allowlist.
-5. `GET /me/tokens` lists the `scope` (`null` or `"assistant"`).
+2. An assistant token may call only: `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent`. Any other route answers 403 `{ code: "token_scope" }`, including the token routes themselves. The match is on the route pattern the router chose, not on the raw path; no pattern (404) is refused. A scope this version does not know refuses every route.
+3. A scoped token starts with `swa_` (a plain one with `swl_`). A `swa_` token whose row has no scope is refused.
+4. On `/ws` it subscribes to `equipments` only and receives only `equipment.*` events, whatever its owner's role: no `system` event is delivered to it. Deleting the token closes its sockets (1008).
+5. The owner's account still applies: a disabled owner invalidates the token; a role gate still runs after the allowlist.
+6. `GET /health` answers it as an anonymous caller.
+7. `GET /me/tokens` lists the `scope` (`null` or `"assistant"`).
 
 ## Not covered
 
