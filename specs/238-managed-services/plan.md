@@ -6,39 +6,39 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice A: Docker host and catalog
 
-- [ ] A.1 Extract `DockerHost` from `UpdateManager` (socket check, self container, helpers, log tail); `UpdateManager` uses it. No behavior change: the self-update tests pass unchanged.
-- [ ] A.2 `self()` (networks, published ports, compose project, network mode), pull by digest with progress, volumes, create, start, stop, remove, inspect, put and get archive, logs, event stream, shared operation lock.
-- [ ] A.3 Manifest types and `validateManifest` (allowlist of FR3).
-- [ ] A.4 `ServiceCatalog` (remote, cache, bundled fallback, official owners, validation).
-- [ ] A.5 `services/registry.json` with Mosquitto and Zigbee2MQTT, `scripts/check-services-registry.ts`, CI job.
+- [x] A.1 Extract `DockerHost` from `UpdateManager` (socket check, self container, helpers, log tail); `UpdateManager` uses it. No behavior change: the self-update tests pass unchanged.
+- [x] A.2 `self()` (networks, published ports, compose project, network mode), pull by digest with progress, volumes, create, start, stop, remove, inspect, put and get archive, logs, event stream, shared operation lock.
+- [x] A.3 Manifest types and `validateManifest` (allowlist of FR3).
+- [x] A.4 `ServiceCatalog` (remote, cache, bundled fallback, official owners, validation).
+- [x] A.5 `services/registry.json` with Mosquitto and Zigbee2MQTT, `scripts/services/check.ts`, CI job.
 
 ### Slice B: Instances and lifecycle
 
-- [ ] B.1 Types, events, migration (two tables), backup tables.
-- [ ] B.2 `templates.ts` and `buildContainerSpec`.
-- [ ] B.3 `ServiceManager`: install pipeline with cleanup on failure and the install without starting, start, stop, restart, reconfigure, uninstall (data kept or deleted), recreate.
-- [ ] B.4 State machine, Docker events, reconcile at boot and every 60 s, restart counting and the one notification.
-- [ ] B.5 Shadow mode gate, label and instance id checks, refusal of foreign containers and names.
-- [ ] B.6 Serial devices helper and known coordinators.
-- [ ] B.7 Routes (admin only, `preHandler`), WebSocket events, audit log entries.
+- [x] B.1 Types, events, migration (two tables), backup tables.
+- [x] B.2 `templates.ts` and `buildContainerSpec`.
+- [x] B.3 `ServiceManager`: install pipeline with cleanup on failure and the install without starting, start, stop, restart, reconfigure, uninstall (data kept or deleted), recreate.
+- [x] B.4 State machine, Docker events, reconcile at boot and every 60 s, restart counting and the one notification.
+- [x] B.5 Shadow mode gate, label and instance id checks, refusal of foreign containers and names.
+- [x] B.6 Serial devices helper and known coordinators.
+- [x] B.7 Routes (admin only, `preHandler`), WebSocket events, audit log entries.
 
 ### Slice C: Wiring
 
-- [ ] C.1 Plugin manifest `requires`, read by `PackageManager`.
-- [ ] C.2 `ServiceWiring`: capabilities, links, settings written, integration restarted, comma list, detach, values pushed again on change.
-- [ ] C.3 Service-to-service requirements (Zigbee2MQTT on Mosquitto) and the uninstall guard.
-- [ ] C.4 Diagnosis (FR20): `diagnose()` down the chain, status detail and `serviceIssue` in `IntegrationRegistry`, re-evaluation on `service.status.changed`.
+- [x] C.1 Plugin manifest `requires`, read by `PackageManager`.
+- [x] C.2 `ServiceWiring`: capabilities, links, settings written, integration restarted, comma list, detach, values pushed again on change.
+- [x] C.3 Service-to-service requirements (Zigbee2MQTT on Mosquitto) and the uninstall guard.
+- [x] C.4 Diagnosis (FR20): `diagnose()` down the chain, status detail and `serviceIssue` in `IntegrationRegistry`, re-evaluation on `service.status.changed`.
 - [ ] C.5 Zigbee2MQTT and LoRa2MQTT plugins: `requires` block, minor releases, registry bumps (their own repos).
 
 ### Slice D: Updates
 
-- [ ] D.1 Update detection against the catalog, rows in the updates panel.
-- [ ] D.2 Update pipeline: backup, pull, recreate, health wait, rollback on the previous digest.
+- [ ] D.1 Update detection against the catalog (done, `updateVersion` on each instance), rows in the updates panel (with slice F).
+- [x] D.2 Update pipeline: backup, pull, recreate, health wait, rollback on the previous digest.
 
 ### Slice E: Backup and restore
 
-- [ ] E.1 Export of backup paths into `services/<instance id>/`, cap and report.
-- [ ] E.2 Restore at boot: recreate, data put back, `needs_attention` for a missing device or a foreign container.
+- [x] E.1 Export of backup paths into `services/<instance id>/`, cap and report.
+- [x] E.2 Restore at boot: recreate, data put back, `needs_attention` for a missing device or a foreign container.
 
 ### Slice F: Interface
 
@@ -49,7 +49,7 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice G: Web interface proxy
 
-- [ ] G.1 One route per path with an HTTP handler (`@fastify/reply-from`) and a WebSocket relay on `@fastify/websocket`, admin session, header stripping, interface token, sockets closed with the session; Zigbee2MQTT's `frontend.base_url` and `frontend.auth_token` set by the manifest.
+- [x] G.1 One route per path with an HTTP handler and a WebSocket relay on `@fastify/websocket`, admin session, header stripping, interface token, sockets closed with the session; Zigbee2MQTT's `frontend.base_url` and `frontend.auth_token` set by the manifest.
 
 ### Slice H: Documentation and real hosts
 
@@ -77,7 +77,7 @@ Left for slice H on a Linux host: USB device passthrough and the serial listing 
 
 ### Modules to test
 
-`manifest.ts`, `container-spec.ts`, `templates.ts`, `service-catalog.ts`, `service-manager.ts`, `service-wiring.ts`, `service-backup.ts`, `serial-devices.ts`, `docker-host.ts` (against a fake daemon), `update-manager.ts` (unchanged behavior), the routes and the proxy. Docker is faked by a recording `DockerHost`; one opt-in integration suite runs against a real daemon when `SOWEL_TEST_DOCKER=1` (not in CI).
+`manifest.ts`, `container-spec.ts`, `templates.ts`, `service-catalog.ts`, `service-manager.ts`, `service-wiring.ts`, `service-data.ts`, `serial-devices.ts`, `docker-host.ts` (against a fake daemon), `update-manager.ts` (unchanged behavior), the routes and the proxy. Docker is faked by a recording `DockerHost`; one opt-in integration suite runs against a real daemon when `SOWEL_TEST_DOCKER=1` (not in CI).
 
 ### Scenarios
 
@@ -139,7 +139,7 @@ Left for slice H on a Linux host: USB device passthrough and the serial listing 
 ## Validation Plan
 
 - `npm run validate`
-- `check-specs-complete`, `check-specs-index folders`, `check-docs-parity`, `check-docs-impact`, `check-services-registry`
+- `check-specs-complete`, `check-specs-index folders`, `check-docs-parity`, `check-docs-impact`, `scripts/services/check.ts`
 - The real-host test plan below. The Services page ships without its menu entry, reachable by its URL only, until stage 3 has passed.
 
 ## Real-host test plan

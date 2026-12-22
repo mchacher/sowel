@@ -66,7 +66,7 @@ Fetches `services/registry.json` (remote with a 1 h cache, bundled copy as fallb
 
 ### New: `src/services/manifest.ts`
 
-The manifest types and `validateManifest(manifest)`: the allowlist of FR3. Used by the catalog at runtime and by `scripts/check-services-registry.ts` in CI, so both apply the same rules.
+The manifest types and `validateManifest(manifest)`: the allowlist of FR3. Used by the catalog at runtime and by `scripts/services/check.ts` in CI, so both apply the same rules.
 
 ### New: `src/services/container-spec.ts`
 
@@ -82,15 +82,23 @@ Owns instances: the SQLite rows, the per-instance operation queue, the install, 
 
 ### New: `src/services/service-wiring.ts`
 
-Capabilities and links (FR7): the values an instance provides, the `requires` of installed plugins (read from their manifests through `PackageManager`), writing a linked plugin's settings with the settings manager and restarting it through `IntegrationRegistry`, `combine: "comma-list"` for several instances, detach.
+Capabilities and links (FR7): the values an instance provides, the `requires` of installed plugins (read from their manifests through `PackageManager`), writing a linked plugin's settings with the settings manager and restarting it through `IntegrationRegistry`, `combine: "comma-list"` for several instances, detach. In a list, only what a link wrote is changed, in place: the Zigbee2MQTT plugin names the devices of the first topic without a prefix, so a topic that moves renames devices. When a Zigbee2MQTT moves to another broker, the plugin that used the same one follows; `differsFrom` names the services that use another.
 
 ### Diagnosis (FR20): `ServiceWiring.diagnose(pluginId)`
 
-Walks the links of a plugin's requirements, then the requirements of those instances, and returns the first instance that is not `running`, with its state, reason and the action that fixes it. `IntegrationRegistry`, where spec 216 normalises a plugin's `getStatusDetail()`, asks it first for a disconnected integration and puts the result in `statusDetail` with a structured `serviceIssue { instanceId, state, action }` beside it, so the UI renders the action and the link. A `service.status.changed` re-evaluates the integrations that depend on that instance, so the panel follows without waiting for the next sample.
+Walks the links of a plugin's requirements, then the requirements of those instances, and returns the first instance that is not `running`, with its state, reason and the action that fixes it. `IntegrationRegistry`, where spec 216 normalises a plugin's `getStatusDetail()`, asks it first for a disconnected integration and puts the result in `statusDetail` with a structured `serviceIssue { instanceId, state, action }` beside it, so the UI renders the action and the link. It is computed at each read, never stored; the UI reads again on `service.status.changed`.
 
-### New: `src/services/service-backup.ts`
+### New: `src/services/service-data.ts`
 
-Hooks into `BackupManager`: at export, reads each instance's backup paths through `getArchive` into `services/<instance id>/`; at import, keeps them aside for the restore at boot. The 200 MB cap per instance.
+Copies a service's data out of its container and back, one tar per backup path, in a folder only Sowel reads. Three uses: the copy an update makes before the new version runs (`data/service-snapshots/<id>/`), Sowel's backup (`services/<id>/<n>.tar` in the ZIP, 200 MB per instance, with a report of what was left out), and the restore (`data/service-restore/<id>/`, taken at the next boot). `BackupManager` asks the service manager for the data; it knows nothing of Docker.
+
+### Never losing a Zigbee network
+
+- **Update**: from the copy to the first healthy run of the new version, what to go back to is in the instance row (`rollback`). Sowel may stop at any point: the instance then refuses to start or update until the new version proves healthy, or until the admin recreates it, which goes back.
+- **Restore**: a `.started` mark is written before the first volume is made and removed once the data is in. While it is there, what Docker holds is half done and is made again from the copy.
+- **Same machine**: a service already there keeps its data, and the version its container runs (label `org.sowel.entry`).
+- **Uninstall then install**: data kept by a service that cannot rebuild it is never reused silently. The install answers `kept_data` with the choices, and takes `keptData`: the container name it belonged to, or `new`.
+- **Lost volume**: recreate answers `data_lost` until the admin asks for new data (`newData`).
 
 ### New: `src/services/serial-devices.ts`
 
@@ -98,9 +106,11 @@ Runs the helper, parses the `/dev/serial/by-id` listing, and recognises known co
 
 ### New: `src/api/routes/services.ts` and `src/api/routes/service-ui-proxy.ts`
 
-Admin-only routes (with `preHandler: requireAdmin` on each route, not a path test). The proxy is one route per path that carries an HTTP handler (`@fastify/reply-from`, new dependency) and a WebSocket handler on Sowel's own `@fastify/websocket`, which relays to the service. `@fastify/http-proxy`'s WebSocket mode cannot be used next to `@fastify/websocket`: both upgrade listeners take the socket and the connection closes, whatever its documentation says (spike of 2026-12-21). The relay builds the upstream request itself, so neither Sowel's cookie nor `Authorization` reaches the service (the proxy's default WebSocket header rewrite forwards the cookie), adds the service's interface token, and keeps the proxied sockets per session to close them when the session ends. The upstream is resolved per request from the instance.
+Admin-only routes (with `preHandler: requireAdmin` on each route, not a path test). The proxy is one route that carries an HTTP handler (Node's own HTTP client, `GET` only: Zigbee2MQTT's interface does everything else through its WebSocket) and a WebSocket handler on Sowel's own `@fastify/websocket`, which relays to the service. `@fastify/http-proxy`'s WebSocket mode cannot be used next to `@fastify/websocket`: both upgrade listeners take the socket and the connection closes, whatever its documentation says (spike of 2026-12-21). The relay builds the upstream request itself, so neither Sowel's cookie nor `Authorization` reaches the service (the proxy's default WebSocket header rewrite forwards the cookie), adds the service's interface token, and keeps the proxied sockets per session to close them when the session ends. The upstream is resolved per request from the instance.
 
-### New: `services/registry.json` and `scripts/check-services-registry.ts`
+Sowel's session is a bearer token, which a new tab does not send. The page first asks `POST …/ui-session`, and gets a cookie limited to that interface's path (`HttpOnly`, `SameSite=Strict`, 12 h). The interface runs under Sowel's origin, so a script in it could read what Sowel's page stores: Sowel's own content security policy is kept on it (no inline script), the service's cookies and headers are dropped, and only official images pinned by digest are in the catalog.
+
+### New: `services/registry.json` and `scripts/services/check.ts`
 
 The catalog, and its CI check: owner, digest resolving to an index with amd64 and arm64, `validateManifest`. A new job in the PR workflow, like the registry bump integrity job.
 
@@ -119,19 +129,23 @@ interface PluginRequirement {
 
 ## Data model
 
-Migration: next free number when implemented (050 is claimed by two open PRs at the time of writing).
+Migrations 051 (both tables), 052 (`written`) and 053 (`rollback`), one per slice so that a release between two slices stays valid.
 
 ```sql
 CREATE TABLE managed_service_instances (
-  id TEXT PRIMARY KEY,               -- UUID v4
-  service_id TEXT NOT NULL,          -- catalog id
-  name TEXT NOT NULL,                -- admin's name, unique
+  id TEXT PRIMARY KEY,                    -- UUID v4
+  service_id TEXT NOT NULL,               -- catalog id
+  name TEXT NOT NULL UNIQUE,              -- admin's name
   container_name TEXT NOT NULL UNIQUE,
-  catalog_version TEXT NOT NULL,
-  image_digest TEXT NOT NULL,
-  previous_digest TEXT,              -- kept for the rollback of a failed update
-  inputs TEXT NOT NULL,              -- JSON
-  secrets TEXT NOT NULL,             -- JSON, redacted from the API
+  entry TEXT NOT NULL,                    -- JSON, the catalog entry it runs: the catalog may move on
+  previous_entry TEXT,                    -- JSON, its image is kept until the next update
+  inputs TEXT NOT NULL DEFAULT '{}',      -- JSON
+  secrets TEXT NOT NULL DEFAULT '{}',     -- JSON, never in an API answer
+  external TEXT NOT NULL DEFAULT '{}',    -- JSON, capabilities met by hand
+  host_ports TEXT NOT NULL DEFAULT '{}',  -- JSON, ports bound on 127.0.0.1
+  desired TEXT NOT NULL DEFAULT 'running',-- the admin's choice, for when there is no container
+  has_data INTEGER NOT NULL DEFAULT 0,    -- its volumes were made once
+  rollback TEXT,                          -- JSON, an update not yet known to work
   state TEXT NOT NULL,
   state_reason TEXT,
   created_at TEXT NOT NULL,
@@ -141,9 +155,10 @@ CREATE TABLE managed_service_instances (
 CREATE TABLE managed_service_links (
   id TEXT PRIMARY KEY,
   instance_id TEXT NOT NULL REFERENCES managed_service_instances(id) ON DELETE CASCADE,
-  consumer_kind TEXT NOT NULL,       -- 'plugin' | 'instance'
+  consumer_kind TEXT NOT NULL,            -- 'plugin' | 'instance'
   consumer_id TEXT NOT NULL,
   capability TEXT NOT NULL,
+  written TEXT NOT NULL DEFAULT '{}',     -- JSON, settings last given to a plugin
   created_at TEXT NOT NULL,
   UNIQUE (instance_id, consumer_kind, consumer_id, capability)
 );
@@ -156,7 +171,8 @@ Both tables join `BACKUP_TABLES`. Secrets stay in SQLite in clear, as plugin pas
 `ServiceManifest`, `ServiceCatalogEntry`, `ServiceInstance`, `ServiceInstanceView` (secrets out), `ServiceState`, `ServiceOperationStep`, `CapabilityValues`, `ServiceAvailability`. Events:
 
 ```ts
-| { type: "service.status.changed"; instanceId: string; state: ServiceState; reason?: string }
+| { type: "service.status.changed"; instanceId: string; state: ServiceState; reason: string | null }
+| { type: "service.removed"; instanceId: string }
 | { type: "service.operation.progress"; instanceId: string; operation: "install" | "update" | "reconfigure" | "uninstall" | "restore"; step: ServiceOperationStep; status: "running" | "done" | "failed"; message?: string }
 ```
 
@@ -164,22 +180,24 @@ Both tables join `BACKUP_TABLES`. Secrets stay in SQLite in clear, as plugin pas
 
 ## API
 
-| Method and path                                                            | Role                                                                                                        |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/services/availability`                                        | Docker available, reason, host network supported, architecture                                              |
-| `GET /api/v1/services/catalog`                                             | Catalog entries, with installable or not and why                                                            |
-| `GET /api/v1/services/instances`                                           | Installed instances (views)                                                                                 |
-| `POST /api/v1/services/instances`                                          | Install: `{ serviceId, name, inputs, requires, start? }` (`start` defaults to true), 202 with the operation |
-| `GET /api/v1/services/instances/:id`                                       | One instance, its links and capabilities                                                                    |
-| `PUT /api/v1/services/instances/:id`                                       | Reconfigure                                                                                                 |
-| `POST /api/v1/services/instances/:id/{start,stop,restart,update,recreate}` | Actions                                                                                                     |
-| `DELETE /api/v1/services/instances/:id`                                    | Uninstall: `{ deleteData, confirmName }`                                                                    |
-| `GET /api/v1/services/instances/:id/logs`                                  | Tail, follow (streamed), download                                                                           |
-| `POST /api/v1/services/instances/:id/secrets/reveal`                       | Reveal the secrets, audited                                                                                 |
-| `GET /api/v1/services/host/serial-devices`                                 | Serial devices of the host                                                                                  |
-| `POST /api/v1/services/:serviceId/manual`                                  | The manual path: compose snippet and files for given inputs                                                 |
-| `PUT /api/v1/plugins/:id/requirements/:capability`                         | Link to an instance, or detach                                                                              |
-| `/services/:instanceId/ui/*`                                               | Proxied web interface (HTTP and WebSocket)                                                                  |
+| Method and path                                                            | Role                                                                                                                             |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/services/availability`                                        | Docker available, reason, host network supported, architecture                                                                   |
+| `GET /api/v1/services/catalog`                                             | Catalog entries, with installable or not and why                                                                                 |
+| `GET /api/v1/services/instances`                                           | Installed instances (views)                                                                                                      |
+| `POST /api/v1/services/instances`                                          | Install: `{ serviceId, name, inputs, requires, start?, keptData?, plugins? }` (`start` defaults to true), 202 with the operation |
+| `GET /api/v1/services/instances/:id`                                       | One instance, its links and capabilities                                                                                         |
+| `PUT /api/v1/services/instances/:id`                                       | Reconfigure                                                                                                                      |
+| `POST /api/v1/services/instances/:id/{start,stop,restart,update,recreate}` | Actions                                                                                                                          |
+| `DELETE /api/v1/services/instances/:id`                                    | Uninstall: `{ deleteData, confirmName }`                                                                                         |
+| `GET /api/v1/services/instances/:id/logs`                                  | Last 500 lines, read again by the page to follow; `?all=true` to download                                                        |
+| `POST /api/v1/services/instances/:id/secrets/reveal`                       | Reveal the secrets, audited                                                                                                      |
+| `GET /api/v1/services/host/serial-devices`                                 | Serial devices of the host                                                                                                       |
+| `POST /api/v1/services/:serviceId/manual`                                  | The manual path: compose snippet and files for given inputs                                                                      |
+| `PUT /api/v1/plugins/:id/requirements/:capability`                         | Link to an instance, or detach                                                                                                   |
+| `GET /api/v1/plugins/:id/requirements`                                     | What a plugin needs, and what meets it                                                                                           |
+| `POST /api/v1/services/instances/:id/ui-session`                           | Opens the web interface: sets its cookie                                                                                         |
+| `/services/:instanceId/ui/*`                                               | Proxied web interface (HTTP and WebSocket)                                                                                       |
 
 ## Boot order
 
@@ -194,11 +212,11 @@ After `PackageManager` and `PluginLoader` have loaded the installed plugins (wir
 | Core                  | `src/index.ts`                                                                                                                                                                                              | Builds and starts the service manager; shutdown closes the event stream    |
 | Packages              | `src/packages/package-manager.ts`, `src/shared/plugin-api.ts`                                                                                                                                               | Manifest `requires`                                                        |
 | Integrations          | `src/integrations/integration-registry.ts`, `src/api/routes/integrations.ts`                                                                                                                                | Status detail from the service chain, `serviceIssue` (FR20)                |
-| Backup                | `src/backup/backup-manager.ts`                                                                                                                                                                              | New tables; `services/` entries through `service-backup`                   |
+| Backup                | `src/backup/backup-manager.ts`                                                                                                                                                                              | New tables; `services/` entries through `service-data`                     |
 | API                   | `src/api/routes/services.ts`, `service-ui-proxy.ts`, `server.ts`, `websocket.ts`                                                                                                                            | Routes, proxy, admin-only events                                           |
-| DB                    | `migrations/0NN_managed_services.sql`                                                                                                                                                                       | Two tables                                                                 |
+| DB                    | `migrations/051` to `053`                                                                                                                                                                                   | Two tables                                                                 |
 | Types                 | `src/shared/types.ts`                                                                                                                                                                                       | Types and events                                                           |
 | UI                    | `ui/src/pages/ServicesPage.tsx`, `ServiceInstancePage.tsx`, `ui/src/components/services/*`, `ui/src/store/useServices.ts`, `ui/src/api/services.ts`, admin navigation, plugin panel, updates panel, locales | New page, instance page, install form, uninstall sheet, requirements panel |
-| Catalog               | `services/registry.json`, `scripts/check-services-registry.ts`, `.github/workflows/*`                                                                                                                       | Catalog and its CI job                                                     |
+| Catalog               | `services/registry.json`, `scripts/services/check.ts`, `.github/workflows/*`                                                                                                                                | Catalog and its CI job                                                     |
 | Plugins (other repos) | `sowel-plugin-zigbee2mqtt`, `sowel-plugin-lora2mqtt` manifests                                                                                                                                              | `requires` block, minor release, registry bump                             |
 | Docs                  | see the spec's Docs Delta                                                                                                                                                                                   |                                                                            |

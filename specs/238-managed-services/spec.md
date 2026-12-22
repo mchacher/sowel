@@ -59,7 +59,7 @@ Managing is the larger half of the gain. Because Sowel knows which service feeds
 - The catalog is `services/registry.json` in the Sowel repository, fetched from `main` with a cache and a copy bundled in the image as fallback, like the plugin registry (specs 059, 066). A catalog change never needs a Sowel release.
 - An entry carries: `id`, name and description (EN and FR), icon, the service version (of the entry) and the upstream version, the image reference **and its digest** (the multi-architecture index digest), the architectures (amd64 and arm64 are required), `sowelVersion`, `owner`, documentation and changelog links, and the service's manifest (FR3).
 - `owner` must be in `OFFICIAL_OWNERS`. Sowel ignores an entry with another owner, with a warning log.
-- A bump is a pull request `chore(services): bump <service> to <version>`, checked in CI by `scripts/check-services-registry.sh`: digest present and resolving to an index that lists both architectures, owner official, manifest within the allowlist of FR3.
+- A bump is a pull request `chore(services): bump <service> to <version>`, checked in CI by `scripts/services/check.ts`: digest present and resolving to an index that lists both architectures, owner official, manifest within the allowlist of FR3.
 
 ### FR3: What a service may ask (manifest allowlist)
 
