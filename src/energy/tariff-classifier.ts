@@ -156,10 +156,10 @@ export class TariffClassifier {
       return { hp: totalWh, hc: 0 };
     }
 
-    return {
-      hp: Math.round((totalWh * hpMinutes) / totalMinutes),
-      hc: Math.round((totalWh * hcMinutes) / totalMinutes),
-    };
+    // No rounding: windows are one minute, so whole Wh would turn 2.5 into 3.
+    // hc is the remainder, so hp + hc is exactly totalWh (negatives included).
+    const hp = (totalWh * hpMinutes) / totalMinutes;
+    return { hp, hc: totalWh - hp };
   }
 
   /** Get the current tariff config from settings (cached). */
