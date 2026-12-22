@@ -24,7 +24,6 @@ import type {
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
-import { supportedIntents } from "../../equipments/intent-handlers.js";
 import { EQUIPMENT_INTENTS } from "../../shared/types.js";
 import type { EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
 
@@ -199,7 +198,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   // Spec 239 — read from the same handlers the intent route runs, so a caller
   // never copies the eligibility rules.
   const withIntents = (eq: EquipmentWithDetails): EquipmentWithDetails =>
-    intentService ? { ...eq, intents: supportedIntents(eq) } : eq;
+    intentService ? { ...eq, intents: intentService.capabilities(eq) } : eq;
 
   // GET /api/v1/equipments — List all equipments with bindings and current data.
   // Optional ?type=<EquipmentType> narrows the response to a single type.

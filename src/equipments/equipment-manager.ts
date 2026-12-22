@@ -1978,6 +1978,17 @@ export class EquipmentManager {
     return { success: true };
   }
 
+  /**
+   * Spec 239 — whether what this device last said still holds: it is not
+   * offline, and neither is its integration. A device stays « online » when its
+   * integration goes down, since nothing is left to say otherwise.
+   */
+  isDeviceReachable(deviceId: string): boolean {
+    const device = this.deviceManager.getById(deviceId);
+    if (!device || device.status === "offline") return false;
+    return this.integrationRegistry.getById(device.integrationId)?.getStatus() === "connected";
+  }
+
   // ============================================================
   // Zone-level order execution
   // ============================================================

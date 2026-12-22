@@ -3,13 +3,20 @@ import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type {
   EquipmentIntent,
+  IntentCapability,
   IntentFailureReason,
   IntentOrder,
   IntentResult,
   OrderSource,
 } from "../shared/types.js";
 import { EquipmentError, type EquipmentManager } from "./equipment-manager.js";
-import { gateImpulseAlias, intentHandlers, parseIntentValue } from "./intent-handlers.js";
+import {
+  intentHandlers,
+  isGateImpulse,
+  parseIntentValue,
+  supportedIntents,
+  type IntentSubject,
+} from "./intent-handlers.js";
 
 // ============================================================
 // Spec 239 (issue #1430) — the intents layer. A caller says "open" or "turn
@@ -26,7 +33,11 @@ const lockKey = (equipmentId: string): string => `gate.impulse_lock.${equipmentI
 interface IntentServiceDeps {
   equipmentManager: Pick<
     EquipmentManager,
-    "executeOrder" | "getById" | "getByIdWithDetails" | "getOrderBindingsWithDetails"
+    | "executeOrder"
+    | "getById"
+    | "getByIdWithDetails"
+    | "getOrderBindingsWithDetails"
+    | "isDeviceReachable"
   >;
   eventBus: Pick<EventBus, "onType">;
   /** Keeps the gate lock across a restart, which forgets that a gate is moving. */
@@ -47,7 +58,7 @@ export class IntentService {
     // STARTS: one still in flight, or one whose ack was lost, may have moved
     // the gate.
     deps.eventBus.onType("equipment.order.started", (e) => {
-      if (!this.isGateImpulse(e.equipmentId, e.orderAlias)) return;
+      if (!this.movesGate(e.equipmentId, e.orderAlias)) return;
       // Memory first: the lock must hold even if the database cannot be written.
       const at = this.now();
       this.lastImpulseAt.set(e.equipmentId, at);
@@ -57,6 +68,19 @@ export class IntentService {
       this.lastImpulseAt.delete(e.equipmentId);
       deps.settings.delete(lockKey(e.equipmentId));
     });
+  }
+
+  /**
+   * What the equipment accepts now, for the read API. Never throws: one order a
+   * plugin declared badly must not take the whole equipment list down.
+   */
+  capabilities(eq: IntentSubject & { id: string }): IntentCapability[] {
+    try {
+      return supportedIntents(eq);
+    } catch (err) {
+      this.logger.warn({ equipmentId: eq.id, err }, "Could not read the intents of an equipment");
+      return [];
+    }
   }
 
   /** Throws EquipmentError 404 for an unknown equipment, like an order. */
@@ -89,7 +113,9 @@ export class IntentService {
     if (!parsed.ok) return { result: "refused", reason: "invalid_value" };
     if (handler.blocked) return { result: "refused", reason: handler.blocked };
 
-    const decision = handler.decide(parsed.value);
+    const decision = handler.decide(parsed.value, (deviceId) =>
+      this.deps.equipmentManager.isDeviceReachable(deviceId),
+    );
     if (decision.kind === "noop") return { result: "noop" };
     if (decision.kind === "refuse") return { result: "refused", reason: decision.reason };
     if (decision.impulse && this.isLocked(equipmentId)) {
@@ -122,10 +148,10 @@ export class IntentService {
     }
   }
 
-  private isGateImpulse(equipmentId: string, alias: string): boolean {
+  private movesGate(equipmentId: string, alias: string): boolean {
     const { equipmentManager } = this.deps;
     if (equipmentManager.getById(equipmentId)?.type !== "gate") return false;
-    return gateImpulseAlias(equipmentManager.getOrderBindingsWithDetails(equipmentId)) === alias;
+    return isGateImpulse(equipmentManager.getOrderBindingsWithDetails(equipmentId), alias);
   }
 
   private isLocked(equipmentId: string): boolean {

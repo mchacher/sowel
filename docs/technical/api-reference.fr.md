@@ -191,12 +191,12 @@ Un équipement n'annonce que ce que ses ordres savent faire. Un nombre est arron
 
 La réponse est 200 dans tous les cas, et `result` dit lequel :
 
-| `result`  | Sens                                                                                        | Autres champs      |
-| --------- | ------------------------------------------------------------------------------------------- | ------------------ |
-| `sent`    | Les ordres sont partis                                                                      | `orders`           |
-| `noop`    | Le portail est déjà là où vous le demandez                                                  |                    |
-| `refused` | Sowel n'a rien envoyé                                                                       | `reason`           |
-| `failed`  | Au moins un des ordres n'est pas passé ; les autres oui, et l'appareil a pu agir quand même | `reason`, `orders` |
+| `result`  | Sens                                                                       | Autres champs      |
+| --------- | -------------------------------------------------------------------------- | ------------------ |
+| `sent`    | Les ordres sont partis                                                     | `orders`           |
+| `noop`    | Le portail est déjà là où vous le demandez                                 |                    |
+| `refused` | Sowel n'a rien envoyé                                                      | `reason`           |
+| `failed`  | Au moins un des `orders` n'est pas passé ; l'appareil a pu agir quand même | `reason`, `orders` |
 
 | `reason`                | Avec      | Quand                                                                                       |
 | ----------------------- | --------- | ------------------------------------------------------------------------------------------- |
@@ -204,10 +204,12 @@ La réponse est 200 dans tous les cas, et `result` dit lequel :
 | `disabled`              | `refused` | L'équipement est désactivé                                                                  |
 | `invalid_value`         | `refused` | `value` manque, n'est pas attendue, n'a pas le bon type ou sort de ce que `intents` déclare |
 | `confirmation_required` | `refused` | Ouvrir ce portail demande une confirmation, qu'une intention ne peut pas donner             |
-| `state_unknown`         | `refused` | Le portail bouge, ou son capteur est hors ligne ou périmé                                   |
+| `state_unknown`         | `refused` | Le portail bouge, ou ses capteurs sont hors ligne, muets ou en désaccord                    |
 | `impulse_lock`          | `refused` | Ce portail a reçu une impulsion il y a moins de 60 s                                        |
 | `unreachable`           | `failed`  | L'intégration ou l'appareil n'a pas pris l'ordre                                            |
 | `invalid_order`         | `failed`  | Le cœur a rejeté l'ordre : les liaisons de l'équipement sont à vérifier                     |
+
+Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais.
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 

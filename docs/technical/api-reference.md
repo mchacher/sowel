@@ -223,12 +223,12 @@ An equipment only announces what its orders can do. A number is rounded to the n
 
 The answer is 200 whatever the outcome, and `result` says which:
 
-| `result`  | Meaning                                                                                            | Other fields       |
-| --------- | -------------------------------------------------------------------------------------------------- | ------------------ |
-| `sent`    | The orders went out                                                                                | `orders`           |
-| `noop`    | The gate is already where you asked                                                                |                    |
-| `refused` | Sowel sent nothing                                                                                 | `reason`           |
-| `failed`  | At least one of the orders did not go through; the others did, and the device may still have acted | `reason`, `orders` |
+| `result`  | Meaning                                                                      | Other fields       |
+| --------- | ---------------------------------------------------------------------------- | ------------------ |
+| `sent`    | The orders went out                                                          | `orders`           |
+| `noop`    | The gate is already where you asked                                          |                    |
+| `refused` | Sowel sent nothing                                                           | `reason`           |
+| `failed`  | At least one of `orders` did not go through; the device may still have acted | `reason`, `orders` |
 
 | `reason`                | With      | When                                                                                   |
 | ----------------------- | --------- | -------------------------------------------------------------------------------------- |
@@ -236,10 +236,12 @@ The answer is 200 whatever the outcome, and `result` says which:
 | `disabled`              | `refused` | The equipment is disabled                                                              |
 | `invalid_value`         | `refused` | `value` is missing, not expected, of the wrong type or outside what `intents` declares |
 | `confirmation_required` | `refused` | Opening this gate asks for a confirmation, which an intent cannot give                 |
-| `state_unknown`         | `refused` | The gate is moving, or its sensor is offline or stale                                  |
+| `state_unknown`         | `refused` | The gate is moving, or its sensors are offline, silent or disagree                     |
 | `impulse_lock`          | `refused` | This gate got an impulse less than 60 s ago                                            |
 | `unreachable`           | `failed`  | The integration or the device did not take the order                                   |
 | `invalid_order`         | `failed`  | The core rejected the order: the equipment's bindings need a look                      |
+
+An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is.
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 

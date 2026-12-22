@@ -53,6 +53,7 @@ describe("IntentService on the real EquipmentManager", () => {
   let sent: Record<string, unknown>[];
   /** What the integration does with an order; replaced to make it fail. */
   let dispatch: (key: string) => Promise<void>;
+  let integrationStatus: string;
 
   const newService = () =>
     new IntentService({
@@ -71,7 +72,8 @@ describe("IntentService on the real EquipmentManager", () => {
     settings = new SettingsManager(db);
     sent = [];
     dispatch = async () => {};
-    const integration = { id: "z", getStatus: () => "connected", getPollingInfo: () => null };
+    integrationStatus = "connected";
+    const integration = { id: "z", getStatus: () => integrationStatus, getPollingInfo: () => null };
     const registry = {
       getById: () => integration,
       dispatchOrder: async (_id: string, _device: unknown, key: string, value: unknown) => {
@@ -270,6 +272,12 @@ describe("IntentService on the real EquipmentManager", () => {
     expect(sent).toEqual(byZone);
   });
 
+  it("one badly declared equipment does not take the read API down", () => {
+    const eq = manager.getByIdWithDetails(equip("switch", relay("toggle_power")))!;
+    expect(service.capabilities(eq)).toHaveLength(3);
+    expect(service.capabilities({ ...eq, orderBindings: null as never })).toEqual([]);
+  });
+
   describe("answers", () => {
     it("sent carries every order that went out", async () => {
       expect(await run(equip("light_onoff", TWO_CHANNELS), "turn_off")).toEqual({
@@ -396,6 +404,31 @@ describe("IntentService on the real EquipmentManager", () => {
       expect((await run(gate, "open")).result).toBe("sent");
       settle(false);
       expect(await run(gate, "close")).toEqual(LOCKED);
+    });
+
+    it("a second trigger locks too", async () => {
+      const id = equip(
+        "gate",
+        [...IMPULSE_GATE.orders, { key: "R2", alias: "command_2", category: "gate_trigger" }],
+        IMPULSE_GATE.data,
+      );
+      await manager.executeOrder(id, "command_2", null, source);
+      expect(await run(id, "open")).toEqual(LOCKED);
+    });
+
+    it("no impulse on a state nothing backs any more", async () => {
+      const UNKNOWN = { result: "refused", reason: "state_unknown" };
+      integrationStatus = "error";
+      expect(await run(gate, "open")).toEqual(UNKNOWN);
+      integrationStatus = "connected";
+      db.prepare("UPDATE devices SET status = 'offline'").run();
+      expect(await run(gate, "open")).toEqual(UNKNOWN);
+      const reed = equip("gate", IMPULSE_GATE.orders, [
+        { key: "RS1", type: "number", category: "generic", value: null },
+      ]);
+      expect(await run(reed, "open")).toEqual(UNKNOWN);
+      expect(await run(reed, "close")).toEqual(UNKNOWN);
+      expect(sent).toEqual([]);
     });
 
     it("leaves no setting behind when the gate is deleted", async () => {

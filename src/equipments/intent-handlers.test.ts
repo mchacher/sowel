@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { EquipmentIntent, IntentCapability } from "../shared/types.js";
 import {
-  gateImpulseAlias,
   intentHandlers,
+  isGateImpulse,
   parseIntentValue,
   supportedIntents,
   type IntentSubject,
@@ -18,13 +18,18 @@ const equipment = (
   orderBindings: unknown[],
   dataBindings: unknown[] = [],
   extra: object = {},
-) => ({ type, enabled: true, status: "online", orderBindings, dataBindings, ...extra }) as never;
+) => ({ type, enabled: true, orderBindings, dataBindings, ...extra }) as never;
 
 const names = (eq: IntentSubject) => supportedIntents(eq).map((c) => c.intent);
-const decide = (eq: IntentSubject, intent: EquipmentIntent, value?: number | string) => {
+const decide = (
+  eq: IntentSubject,
+  intent: EquipmentIntent,
+  value?: number | string,
+  isReachable = (_deviceId: string) => true,
+) => {
   const handler = intentHandlers(eq).find((h) => h.capability.intent === intent);
   if (!handler) throw new Error(`no handler for ${intent}`);
-  return handler.decide(value);
+  return handler.decide(value, isReachable);
 };
 const sends = (...orders: [string, unknown][]) => ({
   kind: "send",
@@ -62,6 +67,8 @@ describe("on / off", () => {
   });
 
   it("an enum with no on/off words, or a number, is no on/off", () => {
+    const numeric = order("state", "enum", undefined, { enumValues: [0, 1] });
+    expect(names(equipment("switch", [numeric]))).toEqual([]);
     expect(
       names(equipment("switch", [order("state", "enum", undefined, values("a", "b"))])),
     ).toEqual([]);
@@ -98,11 +105,6 @@ describe("on / off", () => {
     expect(decide(light(false, false), "toggle")).toEqual(sends(["l1", true], ["l2", true]));
   });
 
-  it("two devices under one alias take one order: the core dispatches it to both", () => {
-    const o = order("state", "boolean", "light_toggle");
-    expect(decide(equipment("light_onoff", [o, o]), "turn_on")).toEqual(sends(["state", "ON"]));
-  });
-
   it("the solar channel is the arbiter's: never the main on/off (spec 152)", () => {
     const solar = order("solar", "boolean", "solar_toggle");
     expect(names(equipment("water_heater", [solar]))).toEqual([]);
@@ -131,6 +133,22 @@ describe("on / off", () => {
     ).toEqual(off);
     expect(decide(thermostat(datum("power", "power", true)), "toggle")).toEqual(off);
     expect(decide(thermostat(datum("power", "power", 1)), "toggle")).toEqual(on);
+  });
+
+  it("a thermostat and a TV take booleans even under the alias `state`", () => {
+    for (const type of ["thermostat", "media_player"]) {
+      const eq = equipment(type, [order("state", "boolean", "toggle_power")]);
+      expect(decide(eq, "turn_off")).toEqual(sends(["state", false]));
+    }
+  });
+
+  it("a relay read under its own key, uncategorised, still toggles off", () => {
+    const eq = equipment(
+      "switch",
+      [order("state", "boolean", "toggle_power", { key: "pump", deviceId: "d1" })],
+      [datum("pump", "generic", true)],
+    );
+    expect(decide(eq, "toggle")).toEqual(sends(["state", "OFF"]));
   });
 
   it("a TV and a charger read their own on/off", () => {
@@ -238,17 +256,25 @@ describe("gate", () => {
 
   it("a state its sensors no longer back is unknown", () => {
     const unknown = { kind: "refuse", reason: "state_unknown" };
-    const gate = (extra: object, sensor = {}) =>
-      equipment("gate", [impulse], sensed("closed", sensor), extra);
-    const offline = (name: string) => ({
-      status: "degraded",
-      statusReason: { offlineDevices: [name], staleBindings: [] },
+    const gate = (...data: unknown[]) =>
+      equipment(
+        "gate",
+        [impulse],
+        [...data, datum("state", "gate_state", "closed", { deviceId: "" })],
+      );
+    const contact = (value: unknown, extra = {}) => datum("contact", "contact_door", value, extra);
+    expect(decide(gate(contact(true)), "open")).toMatchObject({ kind: "send" });
+    // its device or integration is down; another device being down changes nothing
+    expect(decide(gate(contact(true)), "open", undefined, (id) => id !== "d1")).toEqual(unknown);
+    expect(decide(gate(contact(true)), "open", undefined, (id) => id === "d1")).toMatchObject({
+      kind: "send",
     });
-    expect(decide(gate({ status: "offline" }), "open")).toEqual(unknown);
-    expect(decide(gate(offline("Sensor")), "open")).toEqual(unknown);
-    expect(decide(gate({}, { stale: true }), "open")).toEqual(unknown);
-    // the controller alone is down: the state still holds
-    expect(decide(gate(offline("Controller")), "open")).toMatchObject({ kind: "send" });
+    expect(decide(gate(contact(true, { stale: true })), "open")).toEqual(unknown);
+    // never reported, contact or reed
+    expect(decide(gate(contact(null)), "open")).toEqual(unknown);
+    expect(decide(gate(datum("RS1", "generic", null)), "close")).toEqual(unknown);
+    // two leaves that disagree
+    expect(decide(gate(contact(true), contact(false)), "close")).toEqual(unknown);
   });
 
   it("confirmation required: open is blocked and not announced, close stays (spec 146)", () => {
@@ -261,11 +287,14 @@ describe("gate", () => {
     }
   });
 
-  it("gateImpulseAlias names the alias that reverses the gate", () => {
-    expect(gateImpulseAlias([impulse])).toBe("command");
-    expect(gateImpulseAlias([order("command", "boolean", "light_toggle")])).toBe("command");
-    expect(gateImpulseAlias([explicit])).toBeNull();
-    expect(gateImpulseAlias([])).toBeNull();
+  it("isGateImpulse: every trigger that moves it blindly, and nothing else", () => {
+    const second = order("command_2", "boolean", "gate_trigger");
+    const light = order("lamp", "boolean", "light_toggle");
+    const orders = [impulse, second, light];
+    expect(isGateImpulse(orders, "command")).toBe(true);
+    expect(isGateImpulse(orders, "command_2")).toBe(true);
+    expect(isGateImpulse(orders, "lamp")).toBe(false);
+    expect(isGateImpulse([explicit], "command")).toBe(false);
   });
 });
 
@@ -283,6 +312,16 @@ describe("brightness", () => {
     );
     expect(decide(light({ min: 1, max: 255 }), "set_brightness", 100)).toEqual(
       sends(["brightness", 255]),
+    );
+  });
+
+  it("reaches every dimmer of the light, each on its own scale", () => {
+    const eq = equipment("light_dimmable", [
+      order("brightness", "number", "set_brightness"),
+      order("brightness_2", "number", "set_brightness", { min: 0, max: 100 }),
+    ]);
+    expect(decide(eq, "set_brightness", 50)).toEqual(
+      sends(["brightness", 127], ["brightness_2", 50]),
     );
   });
 
@@ -355,6 +394,7 @@ describe("supportedIntents", () => {
     expect(names(equipment("light_onoff", o, [], { enabled: false }))).toEqual([]);
     expect(names(equipment("light_onoff", o, [], { annexId: "a1" }))).toEqual([]);
     expect(names(equipment("sensor", o))).toEqual([]);
+    expect(names(equipment("a_type_from_a_newer_version", o))).toEqual([]);
   });
 });
 

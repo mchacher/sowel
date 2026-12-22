@@ -32,9 +32,12 @@ import { findDataByCategory, findOrderByCategory } from "./binding-resolver.js";
 /** What the handlers read of an equipment. */
 export type IntentSubject = Pick<
   EquipmentWithDetails,
-  "type" | "enabled" | "status" | "orderBindings" | "dataBindings"
+  "type" | "enabled" | "orderBindings" | "dataBindings"
 > &
-  Partial<Pick<EquipmentWithDetails, "annexId" | "requireConfirmation" | "statusReason">>;
+  Partial<Pick<EquipmentWithDetails, "annexId" | "requireConfirmation">>;
+
+/** Whether a device's readings can be trusted: it is online and so is its integration. */
+export type IsReachable = (deviceId: string) => boolean;
 
 export type IntentDecision =
   /** `impulse`: one press that reverses a gate, so the 60 s lock applies. */
@@ -47,7 +50,7 @@ export interface IntentHandler {
   /** The equipment has the capability but does not accept it now: not announced, always refused. */
   blocked?: IntentRefusalReason;
   /** `value` has been through `parseIntentValue`. */
-  decide(value: number | string | undefined): IntentDecision;
+  decide(value: number | string | undefined, isReachable: IsReachable): IntentDecision;
 }
 
 type Resolver = (eq: IntentSubject) => IntentHandler[];
@@ -55,14 +58,17 @@ type Orders = readonly OrderBindingWithDetails[];
 type Data = readonly DataBindingWithValue[];
 
 const send = (...orders: IntentOrder[]): IntentDecision => ({ kind: "send", orders });
-const plain = (intent: PlainIntent, decide: () => IntentDecision): IntentHandler => ({
+const plain = (
+  intent: PlainIntent,
+  decide: (isReachable: IsReachable) => IntentDecision,
+): IntentHandler => ({
   capability: { intent },
-  decide,
+  decide: (_value, isReachable) => decide(isReachable),
 });
 
-/** The entry of `values` that is `word`, whatever its case. */
-const matching = (values: readonly string[] | undefined, word: string): string | undefined =>
-  values?.find((v) => v.toLowerCase() === word.toLowerCase());
+/** The entry of `values` that is `word`, whatever its case. A plugin may declare non-strings. */
+const matching = (values: readonly unknown[] | undefined, word: string): string | undefined =>
+  values?.find((v): v is string => typeof v === "string" && v.toLowerCase() === word.toLowerCase());
 
 /**
  * A point of a contract type (thermostat, EV charger): its alias is its
@@ -83,28 +89,45 @@ const ON_OFF_CATEGORIES: readonly OrderCategory[] = [
   "valve_toggle",
 ];
 
-/** The explicit on and off values of an order, or null when it has none. */
-function onOffValues(order: OrderBindingWithDetails): { on: unknown; off: unknown } | null {
+interface OnOffValues {
+  on: unknown;
+  off: unknown;
+}
+const TRUE_FALSE: OnOffValues = { on: true, off: false };
+
+/**
+ * The explicit on and off values of an order, or null when it has none. A
+ * relay's boolean `state` takes the historical "ON" / "OFF" the UI sends it,
+ * which its integration maps to the wire.
+ */
+function relayValues(order: OrderBindingWithDetails): OnOffValues | null {
   if (order.type !== "boolean" && order.type !== "enum") return null;
   const on = matching(order.enumValues, "on");
   const off = matching(order.enumValues, "off");
   if (on !== undefined && off !== undefined) return { on, off };
   if (order.type === "enum" && order.enumValues?.length) return null;
-  // A relay's `state` keeps the historical strings the UI sends; the
-  // integration maps them to the wire.
   return order.type === "boolean" && order.alias !== "state"
-    ? { on: true, off: false }
+    ? TRUE_FALSE
     : { on: "ON", off: "OFF" };
 }
+
+/**
+ * A thermostat or a TV takes real booleans under any alias, as the UI and the
+ * zone orders send them: to its plugin, "OFF" would be a truthy value.
+ */
+const applianceValues = (order: OrderBindingWithDetails): OnOffValues | null =>
+  order.type === "boolean" ? TRUE_FALSE : relayValues(order);
 
 const isOn = (value: unknown): boolean =>
   value === true || value === 1 || (typeof value === "string" && value.toUpperCase() === "ON");
 
-function onOff(orders: Orders, isOnNow: () => boolean): IntentHandler[] {
-  const channels = orders.flatMap((o, i) => {
-    // One order reaches every device bound under its alias: once per alias.
-    if (orders.findIndex((other) => other.alias === o.alias) < i) return [];
-    const values = onOffValues(o);
+function onOff(
+  orders: Orders,
+  valuesOf: (order: OrderBindingWithDetails) => OnOffValues | null,
+  isOnNow: () => boolean,
+): IntentHandler[] {
+  const channels = orders.flatMap((o) => {
+    const values = valuesOf(o);
     return values ? [{ alias: o.alias, ...values }] : [];
   });
   if (channels.length === 0) return [];
@@ -120,27 +143,33 @@ function onOff(orders: Orders, isOnNow: () => boolean): IntentHandler[] {
 
 const one = <T>(item: T | undefined): T[] => (item === undefined ? [] : [item]);
 
-const relayOnOff: Resolver = ({ orderBindings, dataBindings }) =>
-  onOff(one(findOrderByCategory(orderBindings, ON_OFF_CATEGORIES, ["state"])), () =>
-    isOn(findDataByCategory(dataBindings, ["light_state"], ["state"])?.value),
-  );
+const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
+  const order = findOrderByCategory(orderBindings, ON_OFF_CATEGORIES, ["state"]);
+  return onOff(one(order), relayValues, () => {
+    const reading =
+      findDataByCategory(dataBindings, ["light_state"], ["state"]) ??
+      // Some integrations publish the reading uncategorised, under the order's own key.
+      dataBindings.find((d) => d.deviceId === order?.deviceId && d.key === order.key);
+    return isOn(reading?.value);
+  });
+};
 
 /** A light with several channels is one light, on when any channel is on (#1140). */
 const lightOnOff: Resolver = (eq) => {
   const channels = eq.orderBindings.filter((o) => o.category === "light_toggle");
   if (channels.length < 2) return relayOnOff(eq);
-  return onOff(channels, () =>
+  return onOff(channels, relayValues, () =>
     eq.dataBindings.some((d) => d.category === "light_state" && isOn(d.value)),
   );
 };
 
 const evChargerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
-  onOff(one(contractOrder(orderBindings, "state", "toggle_power")), () =>
+  onOff(one(contractOrder(orderBindings, "state", "toggle_power")), relayValues, () =>
     isOn(dataBindings.find((d) => d.alias === "state")?.value),
   );
 
 const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
-  onOff(one(contractOrder(orderBindings, "power", "toggle_power")), () => {
+  onOff(one(contractOrder(orderBindings, "power", "toggle_power")), applianceValues, () => {
     const state = dataBindings.find((d) => d.alias === "state");
     // Without a `state`, a legacy boolean `power`; never a wattage (spec 176).
     return state
@@ -150,7 +179,7 @@ const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
 
 /** A TV reports on/off on `power`; it may have a `state` that means something else. */
 const mediaPlayerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
-  onOff(one(findOrderByCategory(orderBindings, ["toggle_power"], ["power"])), () =>
+  onOff(one(findOrderByCategory(orderBindings, ["toggle_power"], ["power"])), applianceValues, () =>
     isOn(dataBindings.find((d) => d.alias === "power")?.value),
   );
 
@@ -206,16 +235,18 @@ const awning = cover({ open: "CLOSE", close: "OPEN" });
 // Gate
 // ------------------------------------------------------------
 
-const gateTrigger = (orders: Orders) => findOrderByCategory(orders, ["gate_trigger"], ["command"]);
+const isGateTrigger = (order: OrderBindingWithDetails): boolean =>
+  order.category === "gate_trigger" || order.alias === "command";
 
 const isImpulse = (trigger: OrderBindingWithDetails): boolean =>
   (trigger.enumValues?.length ?? 0) <= 1;
 
-/** The alias whose order reverses the gate, or null when its trigger has explicit values. */
-export function gateImpulseAlias(orders: Orders): string | null {
-  const trigger = gateTrigger(orders);
-  return trigger && isImpulse(trigger) ? trigger.alias : null;
-}
+/**
+ * Whether an order under this alias moves the gate blindly. Any trigger counts,
+ * not only the one intents use: a second relay may open one leaf.
+ */
+export const isGateImpulse = (orders: Orders, alias: string): boolean =>
+  orders.some((o) => o.alias === alias && isGateTrigger(o) && isImpulse(o));
 
 /** The physical readings behind the virtual `gate_state`: reed switches and contacts. */
 const gateSensors = (data: Data) =>
@@ -224,23 +255,24 @@ const gateSensors = (data: Data) =>
   );
 
 /**
- * The gate state, or null when it cannot be trusted. The equipment is
- * `offline` only when ALL its devices are, and a contact reading is never
- * stale: a dead sensor beside a live controller leaves an old « closed », so
- * the sensors are judged themselves.
+ * The gate state, or null when it cannot be trusted. `gate_state` alone is not
+ * enough before an impulse: it reads « closed » from a reed switch that never
+ * spoke, keeps the last word of a dead sensor, and follows the first of two
+ * contacts that disagree.
  */
-function knownGateState(eq: IntentSubject): "open" | "closed" | null {
-  const offline = eq.statusReason?.offlineDevices ?? [];
-  if (eq.status === "offline") return null;
-  if (gateSensors(eq.dataBindings).some((d) => d.stale || offline.includes(d.deviceName))) {
+function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
+  const sensors = gateSensors(dataBindings);
+  if (sensors.some((d) => d.stale || (d.value ?? null) === null || !isReachable(d.deviceId))) {
     return null;
   }
-  const state = eq.dataBindings.find((d) => d.category === "gate_state")?.value;
+  const contacts = sensors.filter((d) => d.category === "contact_door");
+  if (new Set(contacts.map((d) => d.value)).size > 1) return null;
+  const state = dataBindings.find((d) => d.category === "gate_state")?.value;
   return state === "open" || state === "closed" ? state : null;
 }
 
 const gate: Resolver = (eq) => {
-  const trigger = gateTrigger(eq.orderBindings);
+  const trigger = findOrderByCategory(eq.orderBindings, ["gate_trigger"], ["command"]);
   if (!trigger) return [];
   const { alias } = trigger;
   // Spec 146 — an intent cannot show the confirmation. Closing stays allowed.
@@ -263,13 +295,15 @@ const gate: Resolver = (eq) => {
   // known state says it moves the gate the requested way, so a gate no sensor
   // watches has no intent.
   if (gateSensors(eq.dataBindings).length === 0) return [];
-  const reach = (target: "open" | "closed") => (): IntentDecision => {
-    const state = knownGateState(eq);
-    if (state === null) return { kind: "refuse", reason: "state_unknown" };
-    if (state === target) return { kind: "noop" };
-    // null: what the tile sends, resolved by the core to the order's own value.
-    return { kind: "send", orders: [{ alias, value: null }], impulse: true };
-  };
+  const reach =
+    (target: "open" | "closed") =>
+    (isReachable: IsReachable): IntentDecision => {
+      const state = knownGateState(eq, isReachable);
+      if (state === null) return { kind: "refuse", reason: "state_unknown" };
+      if (state === target) return { kind: "noop" };
+      // null: what the tile sends, resolved by the core to the order's own value.
+      return { kind: "send", orders: [{ alias, value: null }], impulse: true };
+    };
   return [guard(plain("open", reach("open"))), plain("close", reach("closed"))];
 };
 
@@ -277,15 +311,23 @@ const gate: Resolver = (eq) => {
 // Values: brightness, setpoint, mode
 // ------------------------------------------------------------
 
-/** Always a percentage; the order's own scale (0–254, 0–100…) stays inside. */
+/** Always a percentage; each order's own scale (0–254, 0–100…) stays inside. */
 const brightness: Resolver = ({ orderBindings }) => {
-  const order = findOrderByCategory(orderBindings, ["set_brightness"], ["brightness"]);
-  if (order?.type !== "number") return [];
+  const categorised = orderBindings.filter((o) => o.category === "set_brightness");
+  const dimmers = (
+    categorised.length > 0 ? categorised : orderBindings.filter((o) => o.alias === "brightness")
+  ).filter((o) => o.type === "number");
+  if (dimmers.length === 0) return [];
   return [
     {
       capability: { intent: "set_brightness", min: 0, max: 100, step: 1, unit: "%" },
       decide: (value) =>
-        send({ alias: order.alias, value: brightnessRaw(Number(value), brightnessScale(order)) }),
+        send(
+          ...dimmers.map((o) => ({
+            alias: o.alias,
+            value: brightnessRaw(Number(value), brightnessScale(o)),
+          })),
+        ),
     },
   ];
 };
@@ -410,7 +452,8 @@ const RESOLVERS: Readonly<Record<EquipmentType, readonly Resolver[]>> = {
  */
 export function intentHandlers(eq: IntentSubject): IntentHandler[] {
   if (eq.annexId) return [];
-  return RESOLVERS[eq.type].flatMap((resolve) => resolve(eq));
+  // A database written by a newer version may hold a type this one does not know.
+  return (RESOLVERS[eq.type] ?? []).flatMap((resolve) => resolve(eq));
 }
 
 /** What the POST accepts for this equipment now: the `intents` of the read API. */

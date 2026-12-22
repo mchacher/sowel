@@ -44,6 +44,7 @@ describe("equipment intents routes", () => {
       getById: (id: string) => all[id] ?? null,
       getOrderBindingsWithDetails: (id: string) => all[id]?.orderBindings ?? [],
       executeOrder,
+      isDeviceReachable: () => true,
     } as never;
     app = Fastify({ logger: false, ajv: validationAjvOptions });
     installValidationErrorHandler(app);
