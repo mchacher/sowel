@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
+  CURVE_RULE,
   GROUP_COLOR,
-  bandInRange,
   curveRange,
   freeLabelSpot,
   groupReading,
@@ -25,18 +25,19 @@ import { currentLocale, formatClockTime, formatNumber } from "../../lib/format";
 
 /**
  * Spec 232 — the room history plot of the page: one shared time axis, curves
- * on top, bands below, one cursor across every lane. No value is printed over
- * the lanes: the page's tiles read the cursor. Custom SVG (a shared label
- * column, bands and one cursor across lanes do not fit Recharts' model).
+ * on top, bands below, one cursor across every lane. Custom SVG (a name column,
+ * bands and one cursor across lanes do not fit Recharts' model).
  *
- * On a phone (amended 2026-12-22) there are no tiles: a lane's name line
- * carries its value at the cursor, the time axis sits on top and stays there
- * while the lanes scroll, and a lane holds its curve, the night and the
- * setpoint, nothing else.
+ * Each lane carries its own value at the cursor (amended 2026-12-22: there are
+ * no tiles), above the lane when stacked, in a column on its left otherwise.
+ * The time axis sits on top and stays there while the lanes scroll. Nothing is
+ * written over a curve but the setpoint's name, where the curve leaves room;
+ * the scale has its own gutter on the right.
  */
 interface RoomHistoryPlotProps {
   groups: LaneGroup[];
-  phone: boolean;
+  /** Below lg: names above the lanes, the plot on the full width, no scale. */
+  stacked: boolean;
   /** The cursor is on now, on the current window: values are the live ones. */
   live: boolean;
   zoneData: ZoneAggregatedData | undefined;
@@ -48,8 +49,6 @@ interface RoomHistoryPlotProps {
   /** Where the data stops: min(to, now). */
   end: number;
   nights: { start: string; end: string }[];
-  /** Tick every this many ms. */
-  tickMs: number;
   /** Day ticks (7 d): labelled with the weekday, cut at local midnight. */
   dayTicks: boolean;
   /** The cursor's time, always set (the page opens it on `end`). */
@@ -60,33 +59,33 @@ interface RoomHistoryPlotProps {
 /** One decimal for SVG coordinates (not a displayed number). */
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Curve heights at scale 1, before the room's scale. */
-const CURVE_H: Partial<Record<GroupKey, number>> = {
-  temp: 110,
-  hum: 60,
-  lux: 90,
-  co2: 60,
-  power: 70,
-};
-/** Curve heights on a phone; a room with few groups gets them taller. */
-const PHONE_CURVE_H = 46;
-const PHONE_TEMP_H = 72;
-const PHONE_FEW_SCALE = 1.8;
+/** Curve heights, before the room's scale. */
+const CURVE_H = 60;
+const TEMP_H = 104;
+const FEW_SCALE = 1.5;
+/** The same, stacked. */
+const STACKED_CURVE_H = 46;
+const STACKED_TEMP_H = 72;
+const STACKED_FEW_SCALE = 1.8;
 const STEP_H = 36;
 const HEAT_H = 22;
 const BAND_H = 16;
-/** Height of the name line above a lane, and above a detail lane (phones). */
-const TOP_LABEL = 26;
-const TOP_CHILD_LABEL = 16;
+/** Height of the name line of a lane, and of a detail lane. */
+const NAME_H = 26;
+const CHILD_NAME_H = 16;
+/** Side by side: the name column, and the scale's gutter. */
+const NAME_COL = 264;
+const SCALE_GUTTER = 52;
 /** Below this plot width the lowest and highest values leave the name line. */
 const READOUT_MIN_W = 290;
-const AXIS_H = 26;
-/** The phone's time axis, on top of the lanes. */
-const AXIS_TOP_H = 34;
+/** Below this plot width, a tick every 6 h rather than 3, and weekdays without their number. */
+const WIDE_PLOT = 520;
+/** The time axis, on top of the lanes. */
+const AXIS_H = 34;
 
 export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
-  const { groups, phone, live, zoneData, open, onToggleDetail, from, to, end, nights } = props;
-  const { tickMs, dayTicks, cursor, onCursor } = props;
+  const { groups, stacked, live, zoneData, open, onToggleDetail, from, to, end, nights } = props;
+  const { dayTicks, cursor, onCursor } = props;
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -100,19 +99,17 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     return () => ro.disconnect();
   }, []);
 
-  // Room for a long group name (« Température », « Luminosité ») and « Détail »
-  // right-aligned beside it, without the two touching.
-  const LW = phone ? 0 : 150;
-  const X0 = LW;
-  const X1 = Math.max(width - 2, X0 + 10);
+  const X0 = stacked ? 0 : NAME_COL;
+  const X1 = Math.max(width - (stacked ? 2 : SCALE_GUTTER), X0 + 10);
+  const wide = X1 - X0 >= WIDE_PLOT;
   const xs = (tm: number) => X0 + ((tm - from) / (to - from)) * (X1 - X0);
   // A room with few groups gets taller curves.
   const few = groups.length <= 3;
-  const anyDetail = groups.some((g) => g.detail.length > 0);
-  const curveH = (key: GroupKey) =>
-    phone
-      ? (key === "temp" ? PHONE_TEMP_H : PHONE_CURVE_H) * (few ? PHONE_FEW_SCALE : 1)
-      : (CURVE_H[key] ?? 70) * (few ? 1.5 : 1);
+  const curveH = (key: GroupKey) => {
+    const temp = stacked ? STACKED_TEMP_H : TEMP_H;
+    const other = stacked ? STACKED_CURVE_H : CURVE_H;
+    return (key === "temp" ? temp : other) * (few ? (stacked ? STACKED_FEW_SCALE : FEW_SCALE) : 1);
+  };
 
   // The temperature group's setpoint, written in the heating band's segments.
   const tempGroup = groups.find((g) => g.key === "temp");
@@ -124,12 +121,13 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     group: LaneGroup;
     lane: Lane;
     child: boolean;
-    /** Top of the lane's own drawing (under its name line on a phone). */
+    /** Top of the lane's own drawing (under its name line when stacked). */
     y: number;
     h: number;
   }
+  const gap = stacked ? 10 : 20;
   const rows: Row[] = [];
-  let y = phone ? 8 : 4;
+  let y = stacked ? 8 : 14;
   for (const group of groups) {
     const lanes: { lane: Lane; child: boolean }[] = [{ lane: group.aggregate, child: false }];
     if (open.has(group.key)) for (const d of group.detail) lanes.push({ lane: d, child: true });
@@ -138,16 +136,14 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       if (lane.kind === "line") h = Math.round(curveH(group.key) * (child ? 0.5 : 1));
       else if (lane.kind === "step") h = Math.round(STEP_H * (child ? 0.5 : few ? 1.4 : 1));
       else h = child ? 10 : group.key === "heating" ? HEAT_H : BAND_H;
-      if (phone) y += child ? TOP_CHILD_LABEL : TOP_LABEL;
+      if (stacked) y += child ? CHILD_NAME_H : NAME_H;
       rows.push({ group, lane, child, y, h });
-      // A band's detail lines start below its name (desktop), not on it.
-      y += h + (child ? 6 : lane.kind === "band" && open.has(group.key) && !phone ? 8 : 0);
+      // Side by side, a band's detail lines start below its name, not on it.
+      y += h + (child ? 6 : !stacked && lanes.length > 1 ? 8 : 0);
     });
-    y += phone ? 10 : 12;
+    y += gap;
   }
-  const plotBottom = y - (phone ? 10 : 12);
-  const axisY = plotBottom + 16;
-  const svgH = plotBottom + (phone ? 4 : AXIS_H);
+  const svgH = y - gap + 4;
 
   // ── Ticks ──────────────────────────────────────────────────
   const ticks: number[] = [];
@@ -159,16 +155,16 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
   } else {
     const d = new Date(from);
     d.setMinutes(0, 0, 0);
-    const stepH = tickMs / 3_600_000;
+    const stepH = wide ? 3 : 6;
     while (d.getTime() <= from || d.getHours() % stepH !== 0) d.setHours(d.getHours() + 1);
     for (; d.getTime() < to; d.setHours(d.getHours() + stepH)) ticks.push(d.getTime());
   }
   const tickLabel = (tm: number) =>
     dayTicks
-      ? // Seven « mer. 16 » do not fit a phone's width; the weekday is enough over seven days.
+      ? // Seven « mer. 16 » do not fit a phone; the weekday is enough over seven days.
         new Date(tm).toLocaleDateString(currentLocale(), {
           weekday: "short",
-          ...(!phone && { day: "numeric" }),
+          ...(wide && { day: "numeric" }),
         })
       : formatClockTime(tm).replace(/:00$/, " h");
 
@@ -177,7 +173,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
   const onMove = (clientX: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
-    // The label column (« Detail ») does not move the cursor.
+    // The name column does not move the cursor.
     if (clientX - r.left < X0) return;
     const px = Math.min(clientX - r.left, X1);
     onCursor(Math.min(from + ((px - X0) / (X1 - X0)) * (to - from), end));
@@ -203,8 +199,12 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       ? `${new Date(tm).toLocaleDateString(currentLocale(), { weekday: "short" })} ${formatClockTime(tm)}`
       : formatClockTime(tm);
   const cursorTime = timeWord(cursor);
-  const chipW = dayTicks ? 78 : 48;
-  const chipX = Math.min(Math.max(cx - chipW / 2, X0), X1 - chipW);
+  /** The rule the value follows when several equipments make it. */
+  const subLine = (g: LaneGroup): string => {
+    if (g.count < 2) return "";
+    // Counted in series, not detail lines (one per sub-zone under a parent, spec 235).
+    return t(`roomHistory.${CURVE_RULE[g.key] ?? "mean"}Of`, { count: g.count });
+  };
 
   const nightRects = nights.map((n) => {
     const a = Math.max(xs(Date.parse(n.start)), X0);
@@ -230,12 +230,13 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       onTouchMove={onTouchMove}
       onKeyDown={onKey}
     >
-      {phone && width > 0 && (
-        <PhoneAxis
+      {width > 0 && (
+        <TimeAxis
           ticks={ticks.map((tm) => ({ x: xs(tm), label: tickLabel(tm) }))}
           cursorX={cx}
           cursorLabel={cursorTime}
-          width={width}
+          left={X0}
+          right={X1}
         />
       )}
       {width > 0 && (
@@ -243,74 +244,25 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           width={width}
           height={svgH}
           viewBox={`0 0 ${width} ${svgH}`}
-          className={`block ${phone ? "overflow-visible" : ""}`}
+          className="block overflow-visible"
         >
-          {!phone &&
-            nightRects.map((n) => (
-              <rect
-                key={n.key}
-                x={n.x}
-                y={0}
-                width={n.width}
-                height={plotBottom}
-                fill="var(--color-room-night)"
-              />
-            ))}
-          {!phone &&
-            ticks.map((tm) => {
-              const x = xs(tm);
-              const underChip = x > chipX - 14 && x < chipX + chipW + 14;
-              return (
-                <g key={tm}>
-                  <line
-                    x1={x}
-                    x2={x}
-                    y1={0}
-                    y2={plotBottom}
-                    stroke="var(--color-border-light)"
-                    strokeDasharray="2 3"
-                  />
-                  {!underChip && (
-                    <text
-                      x={x}
-                      y={axisY}
-                      textAnchor={x > X1 - 14 ? "end" : "middle"}
-                      className="fill-text-tertiary text-micro"
-                    >
-                      {tickLabel(tm)}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
           {rows.map((row) => {
             const { group, lane, child, y: ry, h } = row;
             return (
               <g key={`${group.key}:${lane.id}`}>
-                {phone ? (
-                  nightRects.map((n) => (
-                    <rect
-                      key={n.key}
-                      x={n.x}
-                      y={ry}
-                      width={n.width}
-                      height={h}
-                      fill="var(--color-room-night)"
-                    />
-                  ))
-                ) : (
+                {nightRects.map((n) => (
                   <rect
-                    x={X0}
+                    key={n.key}
+                    x={n.x}
                     y={ry}
-                    width={X1 - X0}
+                    width={n.width}
                     height={h}
-                    fill="var(--color-background)"
-                    opacity={0.55}
+                    fill="var(--color-room-night)"
                   />
-                )}
-                {/* On a phone the cursor stays inside the lanes, off the names; under a
-                    curve, so its dot stays whole, over a band, which would hide it. */}
-                {phone && lane.kind === "line" && cursorLine(ry, ry + h)}
+                ))}
+                {/* The cursor stays inside the lanes, off the names; under a curve, so its
+                    dot stays whole, over a band, which would hide it. */}
+                {lane.kind === "line" && cursorLine(ry, ry + h)}
                 {lane.kind === "line" && (
                   <CurveLaneSvg
                     lane={lane}
@@ -322,22 +274,13 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     from={from}
                     end={end}
                     child={child}
-                    plain={phone}
+                    scale={!stacked}
                     groupKey={group.key}
                     cursor={child ? null : cursor}
                   />
                 )}
                 {lane.kind === "step" && (
-                  <StepLaneSvg
-                    lane={lane}
-                    y={ry}
-                    h={h}
-                    xs={xs}
-                    X0={X0}
-                    X1={X1}
-                    end={end}
-                    plain={phone}
-                  />
+                  <StepLaneSvg lane={lane} y={ry} h={h} xs={xs} X0={X0} X1={X1} end={end} />
                 )}
                 {lane.kind === "band" && (
                   <BandLaneSvg
@@ -352,32 +295,10 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     setpoint={setpoint}
                   />
                 )}
-                {phone && lane.kind !== "line" && cursorLine(ry, ry + h)}
+                {lane.kind !== "line" && cursorLine(ry, ry + h)}
               </g>
             );
           })}
-          {!phone && (
-            <>
-              {cursorLine(0, plotBottom)}
-              <rect
-                x={chipX}
-                y={axisY - 12}
-                width={chipW}
-                height={17}
-                rx={4}
-                fill="var(--color-primary-fill)"
-              />
-              <text
-                x={chipX + chipW / 2}
-                y={axisY + 1}
-                textAnchor="middle"
-                className="text-micro font-semibold"
-                fill="var(--color-on-primary)"
-              >
-                {cursorTime}
-              </text>
-            </>
-          )}
         </svg>
       )}
       {width > 0 &&
@@ -386,15 +307,18 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           const expandable = !child && group.detail.length > 0;
           const isOpen = open.has(group.key);
           const ex =
-            !child && lane.kind === "line" && !(phone && width < READOUT_MIN_W)
+            !child && lane.kind === "line" && !(stacked && width < READOUT_MIN_W)
               ? windowExtremes(lane.points, from, end, lane.stepped)
               : null;
-          // The name line: above the lane on a phone, in the label column otherwise.
-          const boxTop = phone
-            ? AXIS_TOP_H + ry - (child ? TOP_CHILD_LABEL : TOP_LABEL)
-            : lane.kind === "band"
-              ? ry + h / 2 - (child ? 8 : 10)
-              : ry;
+          // The name line: above the lane when stacked, in the column on its left otherwise.
+          const nameH = child ? CHILD_NAME_H : NAME_H;
+          const boxTop =
+            AXIS_H +
+            (stacked
+              ? ry - nameH
+              : lane.kind === "line" && !child
+                ? ry - 3
+                : ry + h / 2 - nameH / 2);
           const readName = (w: "min" | "max") =>
             ex
               ? t(w === "min" ? "roomHistory.lowestAt" : "roomHistory.highestAt", {
@@ -403,13 +327,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                 })
               : "";
           const readout = ex && (
-            <span
-              className={`inline-flex items-center text-micro tabular-nums ${
-                phone
-                  ? "flex-shrink-0 gap-x-1 text-text-tertiary"
-                  : "max-w-full flex-wrap gap-x-2.5 text-text-secondary"
-              }`}
-            >
+            <span className="inline-flex flex-shrink-0 items-center gap-x-1 text-micro text-text-tertiary tabular-nums">
               {(["min", "max"] as const).map((w) => (
                 <button
                   key={w}
@@ -446,37 +364,19 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               aria-expanded={isOpen}
               aria-label={t("roomHistory.detailOf", { name, count: group.detail.length })}
               title={isOpen ? t("roomHistory.collapse") : t("roomHistory.detail")}
-              className={`inline-flex max-w-full items-center rounded-sm text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0 ${
-                phone ? "gap-0.5 h-6 text-small" : "gap-1 -ml-1 pl-0.5 pr-1.5 h-5 text-caption"
-              }`}
+              className="inline-flex max-w-full items-center gap-0.5 h-6 rounded-sm text-small text-text-secondary hover:text-text hover:bg-border-light cursor-pointer min-w-0"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleDetail(group.key);
               }}
             >
-              {phone ? (
-                <>
-                  <span className="truncate">{name}</span>
-                  {chevron}
-                </>
-              ) : (
-                <>
-                  {chevron}
-                  <span className="truncate">{name}</span>
-                  <span className="flex-shrink-0 rounded-full bg-border-light px-1.5 text-micro text-text-tertiary tabular-nums">
-                    {group.detail.length}
-                  </span>
-                </>
-              )}
+              <span className="truncate">{name}</span>
+              {chevron}
             </button>
           ) : (
             <span
               className={`max-w-full truncate ${
-                child
-                  ? `text-micro text-text-tertiary ${phone ? "pl-3" : "pl-5"}`
-                  : phone
-                    ? "text-small text-text-secondary"
-                    : `text-caption text-text-secondary ${anyDetail ? "pl-4" : ""}`
+                child ? "text-micro text-text-tertiary pl-3" : "text-small text-text-secondary"
               }`}
             >
               {child && lane.zoneId ? (
@@ -496,22 +396,24 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
           return (
             <div
               key={`l:${group.key}:${lane.id}`}
-              className={`absolute flex ${phone ? "items-center gap-2" : "flex-col items-start gap-0.5"}`}
-              style={{
-                left: 0,
-                top: boxTop,
-                width: phone ? X1 : LW - 8,
-                ...(phone && { height: child ? TOP_CHILD_LABEL : TOP_LABEL }),
-              }}
+              className="absolute"
+              style={{ left: 0, top: boxTop, width: stacked ? X1 : X0 - 24 }}
               onMouseMove={(e) => e.stopPropagation()}
             >
-              {title}
-              {readout &&
-                (phone ? readout : <span className={anyDetail ? "pl-4" : ""}>{readout}</span>)}
-              {phone && !child && (
-                <span className="ml-auto flex-shrink-0 text-lead font-semibold text-text tabular-nums whitespace-nowrap">
-                  {cursorWord(t, group.key, groupReading(group, cursor, live, zoneData))}
-                </span>
+              <div className="flex items-center gap-2" style={{ height: nameH }}>
+                {title}
+                {stacked && readout}
+                {!child && (
+                  <span className="ml-auto flex-shrink-0 text-lead font-semibold text-text tabular-nums whitespace-nowrap">
+                    {cursorWord(t, group.key, groupReading(group, cursor, live, zoneData))}
+                  </span>
+                )}
+              </div>
+              {!stacked && !child && lane.kind === "line" && (
+                <div className="flex items-center justify-between gap-2 -ml-0.5 text-micro text-text-tertiary tabular-nums whitespace-nowrap">
+                  {readout}
+                  <span className="ml-auto">{subLine(group)}</span>
+                </div>
               )}
             </div>
           );
@@ -521,29 +423,32 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
 }
 
 /**
- * The phone's time axis: on top of the lanes, and held under the top bar while
- * they scroll, so the time read is always on screen.
+ * The time axis: on top of the lanes, and held under the top bar while they
+ * scroll, so the time read is always on screen.
  */
-function PhoneAxis({
+function TimeAxis({
   ticks,
   cursorX,
   cursorLabel,
-  width,
+  left,
+  right,
 }: {
   ticks: { x: number; label: string }[];
   cursorX: number;
   cursorLabel: string;
-  width: number;
+  /** The plot's ends, which no label passes. */
+  left: number;
+  right: number;
 }) {
   // Rough half widths, at 12 px semibold with the chip's inset, and 11 px.
   const half = (text: string, char: number, inset: number) => (text.length * char) / 2 + inset;
   const chipHalf = half(cursorLabel, 7, 8);
-  const place = (x: number, h: number) => Math.min(Math.max(x, h), width - h);
+  const place = (x: number, h: number) => Math.min(Math.max(x, left + h), right - h);
   const chipX = place(cursorX, chipHalf);
   return (
     <div
-      className="sticky top-0 z-10 -mx-3 px-3 bg-surface rounded-t-md border-b border-border-light"
-      style={{ height: AXIS_TOP_H }}
+      className="sticky top-0 z-10 -mx-3 px-3 lg:-mx-4 lg:px-4 bg-surface rounded-t-md border-b border-border-light"
+      style={{ height: AXIS_H }}
     >
       <div className="relative h-full tabular-nums whitespace-nowrap">
         {ticks.map(({ x, label }) => {
@@ -594,20 +499,6 @@ function niceTicks(lo: number, hi: number): number[] {
   return out;
 }
 
-/** A label on a gridline, haloed so a curve passing by never hides it. */
-function GridLabel({ x, y, text }: { x: number; y: number; text: string }) {
-  return (
-    <text
-      x={x}
-      y={y}
-      className="fill-text-tertiary text-micro"
-      style={{ paintOrder: "stroke", stroke: "var(--color-surface)", strokeWidth: 3 }}
-    >
-      {text}
-    </text>
-  );
-}
-
 function CurveLaneSvg({
   lane,
   y,
@@ -618,7 +509,7 @@ function CurveLaneSvg({
   from,
   end,
   child,
-  plain,
+  scale,
   groupKey,
   cursor,
 }: LaneSvgProps & {
@@ -626,8 +517,8 @@ function CurveLaneSvg({
   from: number;
   end: number;
   child: boolean;
-  /** Phones: the curve and its setpoint alone (no fill, gridline or comfort band). */
-  plain: boolean;
+  /** Gridlines, with their values in the gutter on the right. */
+  scale: boolean;
   groupKey: GroupKey;
   cursor: number | null;
 }) {
@@ -659,10 +550,8 @@ function CurveLaneSvg({
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
   const vals = [...pts, ...(lane.overlay ?? [])].map((p) => f(p[1]));
-  // #1385 — scaled on the data alone: the comfort band is drawn only where it
-  // falls inside, so a dry room's curve is not squeezed against the bottom.
+  // #1385 — scaled on the data alone.
   const [lo, hi] = curveRange(vals);
-  const comfort = lane.comfort && !plain ? bandInRange(lane.comfort, [lo, hi]) : null;
   const ys = (v: number) => y + h - ((f(v) - lo) / (hi - lo)) * h;
   const cx = (tm: number) => r1(Math.min(Math.max(xs(tm), X0), X1));
   const path = (seg: Point[], stepped: boolean) =>
@@ -676,12 +565,11 @@ function CurveLaneSvg({
       )
       .join(" ");
   const segments = lane.stepped ? [pts] : gapSplit(pts);
-  const grid = plain
-    ? []
-    : lane.log
-      ? [1, 10, 100, 1000, 10000].filter((g) => f(g) > lo && f(g) < hi)
-      : child || h < 50
-        ? []
+  const grid =
+    !scale || child
+      ? []
+      : lane.log
+        ? [1, 10, 100, 1000, 10000].filter((g) => f(g) > lo && f(g) < hi)
         : niceTicks(lo, hi);
   const cursorValue = cursor !== null ? valueAtCursor(lane, cursor) : null;
   const extremes = windowExtremes(lane.points, from, end, lane.stepped);
@@ -695,12 +583,7 @@ function CurveLaneSvg({
   const setpointSpot = (() => {
     if (!overlay) return null;
     const last = overlay[overlay.length - 1];
-    if (!plain) {
-      // At the right end; under the line when it runs near the lane top (the name line sits above).
-      const sy = r1(ys(last[1]));
-      return { right: cx(end) - 10, baseline: sy - y < 14 ? sy + 11 : sy - 4 };
-    }
-    // Phones: on the current setpoint's own stretch, wherever the curve leaves room.
+    // On the current setpoint's own stretch, wherever the curve leaves room.
     const px = (p: Point): Point => [xs(p[0]), ys(p[1])];
     const since = [...overlay].reverse().find((p) => p[1] !== last[1]);
     const start = since ? overlay[overlay.indexOf(since) + 1][0] : from;
@@ -714,41 +597,18 @@ function CurveLaneSvg({
 
   return (
     <g>
-      {comfort && (
-        <rect
-          x={X0}
-          y={ys(comfort[1])}
-          width={X1 - X0}
-          height={ys(comfort[0]) - ys(comfort[1])}
-          fill="var(--color-success)"
-          opacity={0.09}
-        />
-      )}
       {grid.map((g) => (
-        <line
-          key={g}
-          x1={X0}
-          x2={X1}
-          y1={ys(g)}
-          y2={ys(g)}
-          stroke="var(--color-border)"
-          strokeDasharray="2 3"
-        />
+        <line key={g} x1={X0} x2={X1} y1={ys(g)} y2={ys(g)} stroke="var(--color-border-light)" />
       ))}
       {segments.map((seg, i) => {
         const d = path(seg, !!lane.stepped);
-        const first = cx(seg[0][0]);
-        const last = cx(seg[seg.length - 1][0]);
         return (
           <g key={i}>
-            {!plain && (
-              <path d={`${d} L${last} ${y + h} L${first} ${y + h} Z`} fill={color} opacity={0.1} />
-            )}
             <path
               d={d}
               fill="none"
               stroke={color}
-              strokeWidth={child ? 1.2 : plain ? 2 : 1.6}
+              strokeWidth={child ? 1.2 : 2}
               strokeLinejoin="round"
               opacity={child ? 0.75 : 1}
             />
@@ -783,12 +643,9 @@ function CurveLaneSvg({
         </text>
       )}
       {grid.map((g) => (
-        <GridLabel
-          key={g}
-          x={X0 + 4}
-          y={ys(g) - 3}
-          text={lane.log ? formatNumber(g) : formatGroupValue(groupKey, g, true)}
-        />
+        <text key={g} x={X1 + 8} y={ys(g) + 4} className="fill-text-tertiary text-micro">
+          {lane.log ? formatNumber(g) : formatGroupValue(groupKey, g, true)}
+        </text>
       ))}
       {/* The window's lowest and highest points; their values sit by the lane's name. */}
       {!child &&
@@ -831,8 +688,7 @@ function StepLaneSvg({
   X0,
   X1,
   end,
-  plain,
-}: LaneSvgProps & { lane: CurveLane; end: number; plain: boolean }) {
+}: LaneSvgProps & { lane: CurveLane; end: number }) {
   const pts = lane.points.filter((p) => p[0] <= end);
   if (!pts.length) return null;
   const all = [...pts, [end, pts[pts.length - 1][1]] as Point];
@@ -843,18 +699,9 @@ function StepLaneSvg({
     const b = Math.min(xs(all[i + 1][0]), X1);
     d += `${i ? "L" : "M"}${r1(a)} ${r1(sy(all[i][1]))} L${r1(b)} ${r1(sy(all[i][1]))} `;
   }
-  const xEnd = Math.min(xs(end), X1);
-  const xStart = Math.max(xs(all[0][0]), X0);
   return (
     <g>
-      {!plain && (
-        <path
-          d={`${d} L${r1(xEnd)} ${y + h} L${r1(xStart)} ${y + h} Z`}
-          fill="var(--color-room-shutter)"
-          opacity={0.18}
-        />
-      )}
-      <path d={d} fill="none" stroke="var(--color-room-shutter)" strokeWidth={plain ? 2 : 1.5} />
+      <path d={d} fill="none" stroke="var(--color-room-shutter)" strokeWidth={2} />
     </g>
   );
 }
