@@ -270,7 +270,13 @@ function checkManifest(check: Check, value: unknown): void {
 
   check.list(value.files, `${m}.files`).forEach((file, i) => {
     const where = `${m}.files[${i}]`;
-    if (!check.object(file, where, ["path", "mode", "content"])) return;
+    if (!check.object(file, where, ["path", "mode", "content", "when"])) return;
+    if (file.when !== undefined && check.object(file.when, `${where}.when`, ["input", "is"])) {
+      check.bool(file.when.is, `${where}.when.is`);
+      if (inputs.get(file.when.input as string) !== "toggle") {
+        check.fail(`${where}.when.input`, "must be a toggle of this service");
+      }
+    }
     if (file.mode !== "managed" && file.mode !== "seed") {
       check.fail(`${where}.mode`, 'must be "managed" or "seed"');
     }

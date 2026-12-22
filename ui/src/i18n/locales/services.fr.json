@@ -41,6 +41,7 @@
   "services.reason.interrupted": "Sowel s'est arrêté pendant une opération sur {{name}}.",
   "services.reason.data_lost": "Les données de {{name}} ont disparu.",
   "services.reason.foreign_container": "Un autre conteneur porte déjà le nom de {{name}}, et Sowel ne l'a pas créé.",
+  "services.reason.port_closed": "{{name}} tourne, mais son port est fermé : les appareils ne peuvent pas le joindre. Redémarrez-le.",
   "services.reason.port_taken": "Un port dont {{name}} a besoin est déjà utilisé sur cette machine.",
   "services.reason.disk_full": "Il n'y a pas assez de place sur le disque pour {{name}}.",
   "services.reason.volume_taken": "Le stockage de {{name}} contient des données que Sowel n'y a pas mises.",

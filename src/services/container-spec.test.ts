@@ -130,6 +130,21 @@ describe("the first catalog, filled", () => {
     expect(String(files[1].content)).toMatch(/^sowel:\$7\$101\$.+\ndevices:\$7\$101\$.+\n$/);
     expect(String(files[1].content)).not.toContain(instance.secrets.sowel);
   });
+
+  it("checks no password at all once the admin lets devices in without one", () => {
+    const files = (inputs: Record<string, unknown>) => {
+      const { entry, values } = spec("mosquitto", inputs);
+      return buildFiles(entry.manifest, values);
+    };
+    expect(files({ lan: true })).toHaveLength(2);
+    expect(String(files({ lan: true })[0].content)).toContain("allow_anonymous false\n");
+
+    // A password file would still refuse a device that sends an old login.
+    const open = files({ lan: true, anonymous: true });
+    expect(open.map((f) => f.path)).toEqual(["/mosquitto/config/mosquitto.conf"]);
+    expect(String(open[0].content)).toContain("allow_anonymous true\n");
+    expect(String(open[0].content)).not.toContain("password_file");
+  });
 });
 
 describe("resolveInputs", () => {

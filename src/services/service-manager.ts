@@ -50,7 +50,7 @@ import {
   ServiceDataTooLargeError,
 } from "./service-data.js";
 import { ServiceError } from "./service-error.js";
-import { deriveState, isDeviceMissing, RestartCounter } from "./service-state.js";
+import { deriveState, hasClosedPort, isDeviceMissing, RestartCounter } from "./service-state.js";
 import { ServiceStore } from "./service-store.js";
 import { fillTemplate } from "./templates.js";
 
@@ -512,7 +512,9 @@ export class ServiceManager implements ServiceDataExporter {
           const placement = await step("check", async () => {
             await this.checkDevice(instance);
             const place = await this.placement();
-            await this.checkPublishedPorts(entry, inputs);
+            // Installed stopped, it may be waiting for the one it replaces to
+            // free the port: Docker refuses at the start if it is still taken.
+            if (request.start !== false) await this.checkPublishedPorts(entry, inputs);
             if (place.loopbackPorts) {
               instance.hostPorts = await this.allocateHostPorts(entry);
               this.store.update(instance.id, { hostPorts: instance.hostPorts });
@@ -952,6 +954,20 @@ export class ServiceManager implements ServiceDataExporter {
 
   private async startContainer(instance: ServiceInstance): Promise<void> {
     this.restarts.clear(instance.id);
+    await this.startOrExplain(instance);
+    if (!hasClosedPort(await this.docker.inspect(instance.containerName))) return;
+    // Only a new container opens it; the data are in the volumes.
+    this.logger.warn({ instanceId: instance.id }, "Service port closed, container made again");
+    const place = await this.placement();
+    // Cut short from here, the container may lack its files: a restart of Sowel
+    // must find it interrupted, not merely stopped.
+    this.setState(instance.id, "updating", null);
+    await this.removeOwnContainer(instance);
+    await this.createContainer(instance, place);
+    await this.startOrExplain(instance);
+  }
+
+  private async startOrExplain(instance: ServiceInstance): Promise<void> {
     try {
       await this.docker.start(instance.containerName);
     } catch (err) {

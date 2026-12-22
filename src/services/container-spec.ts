@@ -233,12 +233,14 @@ export function buildFiles(
   values: TemplateValues,
 ): Array<ContainerFile & { mode: number; seed: boolean }> {
   const [uid, gid] = (manifest.user ?? "0:0").split(":").map(Number);
-  return manifest.files.map((file) => ({
-    path: file.path,
-    content: fillTemplate(file.content, values),
-    mode: 0o600,
-    uid,
-    gid,
-    seed: file.mode === "seed",
-  }));
+  return manifest.files
+    .filter(({ when }) => !when || values[`inputs.${when.input}`] === String(when.is))
+    .map((file) => ({
+      path: file.path,
+      content: fillTemplate(file.content, values),
+      mode: 0o600,
+      uid,
+      gid,
+      seed: file.mode === "seed",
+    }));
 }
