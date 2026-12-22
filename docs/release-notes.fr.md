@@ -13,7 +13,7 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.100.x : Des services installés par Sowel
 
-### v1.100.0 — 2026-12-22 { #v1-100-0 }
+### v1.100.1 — 2026-12-22 { #v1-100-1 }
 
 Pour le Zigbee, il fallait installer un broker et Zigbee2MQTT à côté de Sowel, dans un terminal. Sowel s'en charge maintenant, en quelques clics, et s'en occupe ensuite.
 

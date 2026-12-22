@@ -13,7 +13,7 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.100.x: Services installed by Sowel
 
-### v1.100.0 — 2026-12-22 { #v1-100-0 }
+### v1.100.1 — 2026-12-22 { #v1-100-1 }
 
 To use Zigbee, you had to install a broker and Zigbee2MQTT beside Sowel, in a terminal. Sowel now does it for you, in a few clicks, and looks after them from then on.
 
