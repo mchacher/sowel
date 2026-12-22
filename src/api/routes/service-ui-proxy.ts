@@ -20,6 +20,10 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 /** What the browser may send before the service has answered. */
 const MAX_PENDING_BYTES = 1024 * 1024;
+/** Sent by the service and not read by a stalled tab. */
+const MAX_UNREAD_BYTES = 16 * 1024 * 1024;
+/** Tabs and browsers of one administrator on one interface; the oldest ends. */
+const MAX_SESSIONS = 10;
 const WS_CLOSE_SESSION_ENDED = 1008;
 
 /** Asked by the browser and meaningful to the service; the rest stays here. */
@@ -52,7 +56,8 @@ interface UiSession {
   userId: string;
   instanceId: string;
   expiresAt: number;
-  sockets: Set<WebSocket>;
+  /** Ends each open socket, both sides. */
+  sockets: Set<() => void>;
 }
 
 export interface ServiceUiProxyDeps {
@@ -85,7 +90,7 @@ export function registerServiceUiProxy(
 
   const end = (token: string, session: UiSession): void => {
     sessions.delete(token);
-    for (const socket of session.sockets) socket.close(WS_CLOSE_SESSION_ENDED, "Session ended");
+    for (const close of session.sockets) close();
   };
   const endWhere = (match: (session: UiSession) => boolean): void => {
     for (const [token, session] of sessions) if (match(session)) end(token, session);
@@ -119,6 +124,10 @@ export function registerServiceUiProxy(
       preHandler: async (request, reply) => {
         requireAdmin(request, reply);
         if (reply.sent) return reply;
+        // Nothing would end the page when the token is deleted.
+        if (request.tokenKind === "api_token") {
+          return reply.code(403).send({ error: "Sign in to open a service's interface" });
+        }
       },
       errorHandler: (err, _, reply) => {
         if (!(err instanceof ServiceError)) throw err;
@@ -128,9 +137,12 @@ export function registerServiceUiProxy(
     async (request, reply) => {
       const { id } = request.params;
       serviceManager.uiTarget(id);
+      const { userId } = request.auth!;
+      const open = [...sessions].filter(([, s]) => s.userId === userId && s.instanceId === id);
+      if (open.length >= MAX_SESSIONS) end(...open[0]);
       const token = randomBytes(32).toString("base64url");
       sessions.set(token, {
-        userId: request.auth!.userId,
+        userId,
         instanceId: id,
         expiresAt: Date.now() + SESSION_MS,
         sockets: new Set(),
@@ -244,7 +256,12 @@ export function registerServiceUiProxy(
     // Built from nothing: neither Sowel's cookie nor its token goes through.
     const upstream = new WebSocket(url, { handshakeTimeout: UPSTREAM_TIMEOUT_MS });
 
-    session.sockets.add(socket);
+    // The service's side at once: a browser may take its time to close its own.
+    const endSocket = (): void => {
+      upstream.terminate();
+      socket.close(WS_CLOSE_SESSION_ENDED, "Session ended");
+    };
+    session.sockets.add(endSocket);
     const pending: Array<{ data: Buffer; binary: boolean }> = [];
     let pendingBytes = 0;
     socket.on("message", (data, binary) => {
@@ -259,14 +276,16 @@ export function registerServiceUiProxy(
       for (const { data, binary } of pending.splice(0)) upstream.send(data, { binary });
     });
     upstream.on("message", (data, binary) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(data as Buffer, { binary });
+      if (socket.readyState !== WebSocket.OPEN) return;
+      if (socket.bufferedAmount > MAX_UNREAD_BYTES) return socket.terminate();
+      socket.send(data as Buffer, { binary });
     });
     upstream.on("close", (code, reason) => socket.close(sendable(code), reason.toString()));
     // `close` follows, on both sides.
     upstream.on("error", (err) => logger.warn({ err }, "Service interface socket failed"));
     socket.on("error", (err) => logger.debug({ err }, "Browser socket failed"));
     socket.on("close", () => {
-      session.sockets.delete(socket);
+      session.sockets.delete(endSocket);
       upstream.close();
     });
   }

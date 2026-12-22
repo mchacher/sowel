@@ -771,6 +771,19 @@ describe("ServiceManager", () => {
       expect(manager.get(id).version).toBe("1.2.0");
     });
 
+    it("a version that changes only its manifest settles too", async () => {
+      await manager.stopInstance(id);
+      release("1.1.0", "b", (e) => (e.digest = first.digest));
+      await run();
+      await manager.startInstance(id);
+      docker.content.set(NAME, { "database.db": "more devices" });
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id).version).toBe("1.1.0");
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "more devices" });
+    });
+
     it("pulls the previous image again when it was cleaned up", async () => {
       release("1.1.0", "b");
       const works = docker.onStart;
@@ -996,6 +1009,45 @@ describe("ServiceManager", () => {
       ).done;
       expect(manager.get(id).version).toBe("9.0.0");
       expect(docker.content.get(NAME)).toEqual({ "database.db": "more devices" });
+    });
+
+    it("asking for new data while another operation runs gives up nothing", async () => {
+      await elsewhere();
+      docker.failPull = true;
+      await manager.start();
+      const release = docker.lock.acquire("another service");
+      await expect(manager.recreate(id, { newData: true })).rejects.toThrow();
+      release();
+      docker.failPull = false;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+    });
+
+    it("a volume found after a clean failure is never taken for a half restore", async () => {
+      await elsewhere();
+      const labels = { "org.sowel.instance": id };
+      events = [];
+      // Docker did not see it at boot, nor at the first look.
+      const inspectVolume = docker.inspectVolume;
+      docker.inspectVolume = async (name) => {
+        const preparing = events.some(
+          (e) =>
+            e.type === "service.operation.progress" && e.instanceId === id && e.step === "prepare",
+        );
+        return preparing || !name.startsWith(NAME) ? inspectVolume(name) : null;
+      };
+      docker.volumes.set(`${NAME}-data`, labels);
+      docker.content.set(NAME, { "database.db": "newer" });
+      await manager.start();
+      expect(manager.get(id).state).toBe("error");
+      expect(existsSync(join(restoreDir(), `${id}.started`))).toBe(false);
+      docker.inspectVolume = inspectVolume;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "newer" });
     });
 
     it("a restore that fails leaves nothing half done, and can be tried again", async () => {

@@ -201,6 +201,8 @@ export function registerUserRoutes(app: FastifyInstance, deps: UsersDeps): void 
       return reply.code(400).send({ error: "Cannot delete the last admin" });
     }
 
+    // First: it also closes what a session holds open (WebSocket, service pages).
+    authService.revokeUserSessions(request.params.id);
     userManager.deleteUser(request.params.id);
     auditLogger.log({
       ...buildActor(request, userManager),

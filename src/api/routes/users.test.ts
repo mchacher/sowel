@@ -177,12 +177,14 @@ describe("last enabled admin and self-disable guards (issue #1308)", () => {
   let users: U[];
   let updates: string[];
   let deletes: string[];
+  let revoked: string[];
 
   function buildGuardApp(callerId: string) {
     updates = [];
     deletes = [];
+    revoked = [];
     const deps = {
-      authService: { revokeUserSessions: () => 0 },
+      authService: { revokeUserSessions: (id: string) => revoked.push(id) },
       userManager: {
         getAll: () => users,
         getById: (id: string) => users.find((u) => u.id === id) ?? null,
@@ -263,6 +265,13 @@ describe("last enabled admin and self-disable guards (issue #1308)", () => {
     app = buildGuardApp("a-1");
     await app.ready();
     expect((await put("a-1", { displayName: "Me", enabled: true })).statusCode).toBe(200);
+  });
+
+  it("a deleted user's sessions end with the account", async () => {
+    users = [user("a-1", "admin"), user("u-2", "standard")];
+    app = buildGuardApp("a-1");
+    expect((await del("u-2")).statusCode).toBe(204);
+    expect(revoked).toEqual(["u-2"]);
   });
 
   it("a disabled admin is not the last admin: it can be demoted or deleted", async () => {

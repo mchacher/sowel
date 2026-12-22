@@ -20,7 +20,9 @@ describe("service interface proxy", () => {
   let logout: (userId: string) => void;
   let address: string;
 
+  let tokenKind: "jwt" | "api_token";
   beforeEach(async () => {
+    tokenKind = "jwt";
     seen = [];
     role = "admin";
     user = { role: "admin", enabled: true };
@@ -47,7 +49,10 @@ describe("service interface proxy", () => {
     app = Fastify();
     await app.register(websocket);
     app.addHook("onRequest", async (request) => {
-      if (request.url.startsWith("/api/")) request.auth = { userId: "u1", role } as never;
+      if (request.url.startsWith("/api/")) {
+        request.auth = { userId: "u1", role } as never;
+        request.tokenKind = tokenKind;
+      }
     });
     logout = registerServiceUiProxy(app, {
       serviceManager: {
@@ -168,6 +173,34 @@ describe("service interface proxy", () => {
     (how === "revoked" ? revoke : logout)("u1");
     expect(await closed).toBe(1008);
     expect((await get("/services/i1/ui/", cookie)).status).toBe(401);
+  });
+
+  it("is not opened with an API token, which could not end it", async () => {
+    tokenKind = "api_token";
+    expect((await open()).res.statusCode).toBe(403);
+  });
+
+  it("ends the oldest session past the limit", async () => {
+    const first = (await open()).cookie;
+    const { socket, closed } = connect(first);
+    await echo(socket, "x");
+    for (let i = 0; i < 9; i++) await open();
+    expect((await get("/services/i1/ui/", first)).status).toBe(200);
+    await open();
+    expect(await closed).toBe(1008);
+    expect((await get("/services/i1/ui/", first)).status).toBe(401);
+  });
+
+  it("stops relaying at once, even if the browser does not close", async () => {
+    const { cookie } = await open();
+    const { socket } = connect(cookie);
+    await echo(socket, "x");
+    const [service] = sockets.clients;
+    const ended = new Promise((r) => service.once("close", r));
+    socket.pause();
+    revoke("u1");
+    await ended;
+    socket.terminate();
   });
 
   it("says so when the service does not answer", async () => {
