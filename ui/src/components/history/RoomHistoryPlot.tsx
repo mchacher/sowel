@@ -8,6 +8,7 @@ import {
   curveRange,
   freeLabelSpot,
   groupReading,
+  sharedValues,
   windowExtremes,
   gapSplit,
   stepValueAt,
@@ -586,12 +587,8 @@ function CurveLaneSvg({
     ];
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
-  const scaled = siblings
-    ? siblings.flatMap((l) =>
-        l.kind === "band" ? [] : l.points.filter((p) => p[0] >= from && p[0] <= end),
-      )
-    : [...pts, ...(lane.overlay ?? [])];
-  const vals = [...pts, ...scaled].map((p) => f(p[1]));
+  const own = [...pts, ...(lane.overlay ?? [])].map((p) => p[1]);
+  const vals = [...own, ...(siblings ? sharedValues(siblings, from, end) : [])].map(f);
   // #1385 — scaled on the data alone.
   const [lo, hi] = curveRange(vals);
   const ys = (v: number) => y + h - ((f(v) - lo) / (hi - lo)) * h;

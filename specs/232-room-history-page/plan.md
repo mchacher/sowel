@@ -13,9 +13,10 @@
 - [x] 8. i18n EN/FR.
 - [x] 9. Docs: `zones.md` / `.fr.md` section and screenshots; specs index rows 231 and 232.
 - [x] 10. Visual check against the shadow data (24 h, 7 d, phone, light and dark).
-- [x] 11. Phone layout (amended 2026-12-22): `highlightFirst`, `groupReading`, `freeLabelSpot` in
-      `room-lanes.ts` with tests; `RoomHistoryPlot` phone mode (axis on top, values in the name line);
-      page header; `zones.md` / `.fr.md`.
+- [x] 11. One row per measure (amended 2026-12-22): `highlightFirst`, `groupReading`, `freeLabelSpot`,
+      `sharedValues` in `room-lanes.ts` with tests; `RoomHistoryPlot` (axis on top, values in the name
+      line, scale gutter from `lg`); `RoomHistoryTiles` deleted; page header; `zones.md` / `.fr.md`
+      and screenshots.
 
 ## Test Plan
 
@@ -42,16 +43,17 @@
 | pills      | A pill with a series is a button that navigates to `/home/z/history?group=temp` | `navigate` called with that path                             |
 | pills      | A pill without a series is not a button and has no outline                      | Rendered as a `div`                                          |
 
-Amendment of 2026-12-22 (phone layout):
+Amendment of 2026-12-22 (one row per measure):
 
-| Module     | Scenario                                                            | Expected                                   |
-| ---------- | ------------------------------------------------------------------- | ------------------------------------------ |
-| room-lanes | `highlightFirst` with a tapped band                                 | The band before the curves                 |
-| room-lanes | `highlightFirst` with no group, or one the room lacks               | Order kept                                 |
-| room-lanes | `groupReading` with the cursor on now                               | Live value                                 |
-| room-lanes | `groupReading` with the cursor moved, or no live value              | History at the cursor                      |
-| room-lanes | `freeLabelSpot`, curve above / just under the line                  | Label under / above, at the right end      |
-| room-lanes | `freeLabelSpot`, curve crossing the line at the right end           | Label further left                         |
-| room-lanes | `freeLabelSpot`, no free place, or a stretch shorter than the label | `null`                                     |
-| room-lanes | `freeLabelSpot`, setpoint changing inside the label                 | Label on one side of the change            |
-| page       | 390 px, 320 px, 1280 px; 24 h and 7 d; light, dark; French, English | Checked by eye on captures (no React test) |
+| Module     | Scenario                                                                       | Expected                                   |
+| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------ |
+| room-lanes | `highlightFirst` with a tapped band                                            | The band before the curves                 |
+| room-lanes | `highlightFirst` with no group, or one the room lacks                          | Order kept                                 |
+| room-lanes | `groupReading` with the cursor on now                                          | Live value                                 |
+| room-lanes | `groupReading` with the cursor moved, or no live value                         | History at the cursor                      |
+| room-lanes | `freeLabelSpot`, curve above / just under the line                             | Label under / above, at the right end      |
+| room-lanes | `freeLabelSpot`, curve crossing the line at the right end                      | Label further left                         |
+| room-lanes | `freeLabelSpot`, no free place, or a stretch shorter than the label            | `null`                                     |
+| room-lanes | `freeLabelSpot`, setpoint changing inside the label                            | Label on one side of the change            |
+| room-lanes | `sharedValues` over two sensors, one with a point outside the window           | Both sensors' values, inside the window    |
+| page       | 320, 390, 768, 1024, 1280, 1440 px; 24 h and 7 d; light, dark; French, English | Checked by eye on captures (no React test) |

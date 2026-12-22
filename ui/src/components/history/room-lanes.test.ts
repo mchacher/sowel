@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
-  bandInRange,
   windowExtremes,
   curveRange,
   freeLabelSpot,
   groupReading,
+  sharedValues,
   highlightFirst,
   aggregateCurves,
   bandIntervals,
@@ -135,12 +135,11 @@ describe("buildRoomLanes", () => {
     expect(keys).toContain("lights");
   });
 
-  it("draws luminosity on a log scale and humidity with the 40–60 comfort band", () => {
+  it("draws luminosity on a log scale", () => {
     const groups = buildRoomLanes(result(mixed), null);
     const lux = groups.find((g) => g.key === "lux")!.aggregate;
     const hum = groups.find((g) => g.key === "hum")!.aggregate;
     expect(lux.kind === "line" && lux.log).toBe(true);
-    expect(hum.kind === "line" && hum.comfort).toEqual([40, 60]);
   });
 
   it("gives a single-equipment group no detail lanes", () => {
@@ -645,16 +644,11 @@ describe("band read at the data end (spec 232)", () => {
   });
 });
 
-describe("humidity range and comfort band (#1385)", () => {
-  it("scales a dry room on its data, leaving the band out", () => {
+describe("curve range (#1385)", () => {
+  it("scales a dry room on its data", () => {
     const range = curveRange([32, 35]);
     expect(range[0]).toBeCloseTo(31.64);
     expect(range[1]).toBeCloseTo(35.36);
-    expect(bandInRange([40, 60], range)).toBeNull();
-  });
-
-  it("keeps the part of the band inside the range", () => {
-    expect(bandInRange([40, 60], curveRange([38, 48]))).toEqual([40, 49.2]);
   });
 
   it("pads a flat series by one unit", () => {
@@ -1001,5 +995,34 @@ describe("freeLabelSpot (spec 232, phone layout)", () => {
         60,
       ),
     ).toBeNull();
+  });
+});
+
+describe("sharedValues (spec 232, detail on one scale)", () => {
+  it("gathers every lane's values inside the window, bands left out", () => {
+    const [temp, presence] = buildRoomLanes(
+      result([
+        series("a", "temperature", [
+          [0, 19],
+          [10, 20],
+        ]),
+        series("b", "temperature", [
+          [0, 23],
+          [10, 24],
+          [60, 99],
+        ]),
+        series("m", "motion", [
+          [0, 0],
+          [10, 1],
+        ]),
+        series("n", "motion", [
+          [0, 0],
+          [10, 1],
+        ]),
+      ]),
+      null,
+    );
+    expect(sharedValues(temp.detail, T0, T0 + 30 * MIN).sort()).toEqual([19, 20, 23, 24]);
+    expect(sharedValues(presence.detail, T0, T0 + 30 * MIN)).toEqual([]);
   });
 });

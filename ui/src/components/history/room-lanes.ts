@@ -66,7 +66,6 @@ export interface CurveLane {
   log?: boolean;
   /** Spec 232 — holds its last value until the next point (a series written on change only). */
   stepped?: boolean;
-  comfort?: [number, number];
 }
 
 export interface BandLane {
@@ -413,7 +412,6 @@ export function buildRoomLanes(
         unit,
         decimals,
         ...(key === "lux" && { log: true, stepped: true }),
-        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       }));
       const aggregate: CurveLane = {
         kind: "line",
@@ -430,7 +428,6 @@ export function buildRoomLanes(
           overlay: aggregateSteps(setpoints.map(toPoints)),
         }),
         ...(key === "lux" && { log: true, stepped: true }),
-        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       };
       const lines = foldDetail(
         measures.map((s, i) => ({ s, lane: detail[i] })),
@@ -663,16 +660,6 @@ export function curveRange(values: number[]): [number, number] {
   return [lo - pad, hi + pad];
 }
 
-/** The part of a band (humidity comfort, 40 to 60 %) inside a range; null when outside. */
-export function bandInRange(
-  band: [number, number],
-  range: [number, number],
-): [number, number] | null {
-  const a = Math.max(band[0], range[0]);
-  const b = Math.min(band[1], range[1]);
-  return a < b ? [a, b] : null;
-}
-
 /**
  * The lowest and highest points of a curve inside [from, end]; null when flat
  * or empty. A stepped curve also counts the value it holds at `from`, the
@@ -718,6 +705,16 @@ export function groupReading(
   agg: ZoneAggregatedData | undefined,
 ): CursorValue {
   return (live ? liveValueOf(g.key, agg) : null) ?? valueAtCursor(g.aggregate, cursor);
+}
+
+/**
+ * The values a group's detail lanes are scaled on together, inside the window:
+ * side by side, 19° and 23° must not draw the same curve.
+ */
+export function sharedValues(lanes: Lane[], from: number, end: number): number[] {
+  return lanes.flatMap((l) =>
+    l.kind === "band" ? [] : l.points.filter((p) => p[0] >= from && p[0] <= end).map((p) => p[1]),
+  );
 }
 
 /** Room a label needs on each side of its line, and between it and the curve (px). */
