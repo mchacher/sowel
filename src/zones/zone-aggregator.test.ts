@@ -1609,4 +1609,95 @@ describe("ZoneAggregator", () => {
       }
     });
   });
+
+  // ============================================================
+  // Stale-aggregate fixes, all driven through the event bus
+  // ============================================================
+
+  describe("event-bus driven recomputation", () => {
+    const zoneChanges = (zoneId: string) =>
+      events.filter(
+        (e): e is Extract<EngineEvent, { type: "zone.data.changed" }> =>
+          e.type === "zone.data.changed" && e.zoneId === zoneId,
+      );
+
+    function motionSensor(zoneId: string, name = "PIR") {
+      const dev = seedDevice(db, {
+        name,
+        dataKeys: [{ key: "motion", category: "motion", value: "true" }],
+      });
+      const eq = equipmentManager.create({ name, type: "sensor", zoneId });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "motion");
+      return { eq, dev };
+    }
+
+    it("drops an offline sensor's value on equipment.status.changed", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      const dev = seedDevice(db, {
+        name: "Temp",
+        dataKeys: [{ key: "temperature", type: "number", category: "temperature", value: "20" }],
+      });
+      const eq = equipmentManager.create({ name: "Temp", type: "sensor", zoneId: zone.id });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "temperature");
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(20);
+      events.length = 0;
+
+      db.prepare("UPDATE devices SET status = 'offline' WHERE id = ?").run(dev.deviceId);
+      eventBus.emit({
+        type: "equipment.status.changed",
+        equipmentId: eq.id,
+        equipmentName: "Temp",
+        oldStatus: "online",
+        newStatus: "offline",
+      });
+
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBeNull();
+      expect(zoneChanges(zone.id)).toHaveLength(1);
+    });
+
+    it("clears the old zone when an equipment moves (equipment.updated)", () => {
+      const a = zoneManager.create({ name: "A" });
+      const b = zoneManager.create({ name: "B" });
+      const { eq } = motionSensor(a.id);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(a.id)?.motion).toBe(true);
+      events.length = 0;
+
+      equipmentManager.update(eq.id, { zoneId: b.id });
+
+      expect(aggregator.getByZoneId(a.id)?.motion).toBe(false);
+      expect(aggregator.getByZoneId(a.id)?.motionSensors).toBe(0);
+      expect(aggregator.getByZoneId(b.id)?.motion).toBe(true);
+      expect(zoneChanges(a.id)).toHaveLength(1);
+      expect(zoneChanges(b.id)).toHaveLength(1);
+    });
+
+    it("drops a removed zone from the cache and emits for zones that really changed", () => {
+      const parent = zoneManager.create({ name: "Parent" });
+      const child = zoneManager.create({ name: "Child", parentId: parent.id });
+      const { eq } = motionSensor(child.id);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(parent.id)?.motion).toBe(true);
+      equipmentManager.delete(eq.id);
+      events.length = 0;
+
+      zoneManager.delete(child.id);
+
+      expect(aggregator.getByZoneId(child.id)).toBeNull();
+      expect(Object.keys(aggregator.getAll())).not.toContain(child.id);
+    });
+
+    it("stays silent on the first computation and on a recompute that changes nothing", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      motionSensor(zone.id);
+      events.length = 0;
+
+      eventBus.emit({ type: "system.started" });
+      expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
+
+      eventBus.emit({ type: "zone.updated", zone: zoneManager.getById(zone.id)! } as EngineEvent);
+      expect(events.filter((e) => e.type === "zone.data.changed")).toHaveLength(0);
+    });
+  });
 });

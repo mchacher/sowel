@@ -389,10 +389,15 @@ export class ZoneAggregator {
   }
 
   /**
-   * Compute aggregation for all zones (called on startup).
+   * Recompute every zone from scratch (startup, zone created/updated/removed,
+   * equipment moved). Fresh maps are built then swapped in, so a removed zone
+   * leaves the cache, and `zone.data.changed` is emitted for each zone whose
+   * aggregate really changed. The very first computation (empty cache) is a
+   * silent initial fill: at boot nothing "changed", and recipes must not fire.
    */
   computeAll(): void {
     const zones = this.zoneManager.getAll();
+    const initialFill = this.publicCache.size === 0;
 
     // Build parent→children map
     const childrenMap = new Map<string | null, Zone[]>();
@@ -402,46 +407,60 @@ export class ZoneAggregator {
       childrenMap.set(zone.parentId, siblings);
     }
 
-    // Compute direct accumulators for all zones
+    const directCache = new Map<string, Accumulator>();
+    const mergedCache = new Map<string, Accumulator>();
+    const publicCache = new Map<string, ZoneAggregatedData>();
+    const changed: ZoneAggregatedData[] = [];
+    const changedIds: string[] = [];
+
     for (const zone of zones) {
-      this.directCache.set(zone.id, this.computeDirectAccumulator(zone.id));
+      directCache.set(zone.id, this.computeDirectAccumulator(zone.id));
     }
 
     // Compute merged accumulators bottom-up (process leaves first)
-    const computed = new Set<string>();
+    const now = new Date().toISOString();
     const computeZone = (zoneId: string): void => {
-      if (computed.has(zoneId)) return;
+      if (mergedCache.has(zoneId)) return;
 
-      // Compute children first
       const children = childrenMap.get(zoneId) ?? [];
       for (const child of children) {
         computeZone(child.id);
       }
 
-      // Merge direct + all children
-      let merged = this.directCache.get(zoneId) ?? emptyAccumulator();
+      let merged = directCache.get(zoneId) ?? emptyAccumulator();
       for (const child of children) {
-        const childMerged = this.mergedCache.get(child.id);
-        if (childMerged) {
-          merged = mergeAccumulators(merged, childMerged);
-        }
+        const childMerged = mergedCache.get(child.id);
+        if (childMerged) merged = mergeAccumulators(merged, childMerged);
       }
 
-      this.mergedCache.set(zoneId, merged);
+      mergedCache.set(zoneId, merged);
       const pub = accumulatorToPublic(merged);
       const oldPub = this.publicCache.get(zoneId);
       pub.motionSince = resolveMotionSince(pub, oldPub, now);
       this.injectSunlightData(zoneId, pub);
-      this.publicCache.set(zoneId, pub);
-      computed.add(zoneId);
+      publicCache.set(zoneId, pub);
+      if (!initialFill && (!oldPub || !aggregatedDataEqual(oldPub, pub))) {
+        changedIds.push(zoneId);
+        changed.push(pub);
+      }
     };
 
-    const now = new Date().toISOString();
     for (const zone of zones) {
       computeZone(zone.id);
     }
 
-    this.logger.info({ zoneCount: zones.length }, "Zone aggregation computed for all zones");
+    this.directCache = directCache;
+    this.mergedCache = mergedCache;
+    this.publicCache = publicCache;
+
+    changed.forEach((aggregatedData, i) => {
+      this.eventBus.emit({ type: "zone.data.changed", zoneId: changedIds[i], aggregatedData });
+    });
+
+    this.logger.debug(
+      { zoneCount: zones.length, changed: changedIds.length },
+      "Zone aggregation computed for all zones",
+    );
   }
 
   // ============================================================
@@ -456,8 +475,15 @@ export class ZoneAggregator {
             this.handleEquipmentDataChanged(event.equipmentId);
             break;
           case "equipment.created":
-          case "equipment.updated":
             this.handleEquipmentChanged(event.equipment.zoneId);
+            break;
+          case "equipment.updated":
+            // The event carries no previous zone, so a moved equipment would
+            // leave its old zone stale: rebuild everything (rare, user-driven).
+            this.computeAll();
+            break;
+          case "equipment.status.changed":
+            this.handleEquipmentDataChanged(event.equipmentId);
             break;
           case "equipment.removed":
             this.recomputeZoneChain(event.zoneId);
