@@ -5,8 +5,9 @@
  * On trigger, queries InfluxDB (single source of truth) to compute cumuls:
  *   - hour: sum of raw points in current hour
  *   - day: sum of hourly points today
- *   - month: sum of daily points this month + today's hourly
- *   - year: sum of daily points this year + today's hourly
+ *   - month: sum of hourly points from the 1st (local midnight) to today's
+ *     midnight, + today's total
+ *   - year: same, from 1 January
  * Emits equipment.data.changed events for cumul values → WebSocket → UI.
  *
  * Generic: works for any integration that writes energy data (Legrand, Shelly, etc.)
@@ -25,8 +26,22 @@ interface QueryRow {
   tableMeta: { toObject(values: string[]): unknown };
 }
 
-/** Minimum interval between two InfluxDB refreshes per equipment (ms). */
-const DEBOUNCE_MS = 5_000;
+/**
+ * Minimum interval between two InfluxDB refreshes per equipment (ms). The data
+ * is written once a minute, so refreshing more often reads the same points.
+ */
+const DEBOUNCE_MS = 60_000;
+
+/** How long the month/year "previous days" sums are reused (ms). */
+const PREV_DAYS_TTL_MS = 10 * 60_000;
+
+/** Sums of the whole days of the month / year before today, cached per local day. */
+interface PrevDaysSums {
+  day: string;
+  at: number;
+  month: number;
+  year: number;
+}
 
 interface EnergyCumuls {
   energyHourWh: number;
@@ -45,7 +60,9 @@ export class EnergyAggregator {
   private cumuls = new Map<string, EnergyCumuls>();
   /** Set of equipment IDs that have energy data — discovered dynamically. */
   private energyEquipmentIds = new Set<string>();
-  /** Debounce timers per equipment. */
+  /** Month/year sums before today, per equipment (queried at most every 10 min). */
+  private prevDays = new Map<string, PrevDaysSums>();
+  /** Throttle timers per equipment (first event arms it, later ones wait for it). */
   private pendingRefresh = new Map<string, ReturnType<typeof setTimeout>>();
   /** Hour-aligned timer that recomputes every enrolled equipment (#618). */
   private rolloverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -252,12 +269,16 @@ export class EnergyAggregator {
   |> filter(fn: (r) => r._field == "value_number")
   |> sum()`;
 
+    // One row per series: zoneId is a tag, so an equipment moved to another zone
+    // has several. Add them all, then floor the net at 0 — a counter is never
+    // shown negative, and a negative correction in one series still offsets the
+    // others, as it does in the buckets' own sums.
     let total = 0;
     for await (const { values, tableMeta } of queryApi.iterateRows(flux)) {
       const row = tableMeta.toObject(values) as { _value: number };
-      if (row._value > 0) total = row._value;
+      if (typeof row._value === "number") total += row._value;
     }
-    return total;
+    return Math.max(0, total);
   }
 
   /** Query InfluxDB to compute all cumuls for an equipment, then emit to UI. */
@@ -280,7 +301,6 @@ export class EnergyAggregator {
 
     const rawBucket = config.bucket;
     const hourlyBucket = `${config.bucket}-energy-hourly`;
-    const dailyBucket = `${config.bucket}-energy-daily`;
     const monthFirst = new Date(now.getFullYear(), now.getMonth(), 1);
     const jan1 = new Date(now.getFullYear(), 0, 1);
 
@@ -305,21 +325,25 @@ export class EnergyAggregator {
     );
     const energyDayWh = energyDayPrevHoursWh + energyHourWh;
 
-    // Month and year: daily points before today, plus today's own total below.
-    const monthPrevDays = await this.sumEnergy(
-      queryApi,
-      dailyBucket,
-      equipmentId,
-      monthFirst,
-      todayMidnight,
-    );
-    const yearPrevDays = await this.sumEnergy(
-      queryApi,
-      dailyBucket,
-      equipmentId,
-      jan1,
-      todayMidnight,
-    );
+    // Month and year: the whole days before today, plus today's own total below.
+    // Read from the hourly bucket on local midnights: the daily bucket cuts its
+    // days at UTC midnight, so in Paris its last point spills into today and the
+    // first local hours would be counted twice. UTC offsets are whole hours here,
+    // so a local midnight falls on an hour point boundary. The sums change only
+    // when a day closes, hence cached 10 min, per local day.
+    const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    let prev = this.prevDays.get(equipmentId);
+    if (!prev || prev.day !== dayKey || now.getTime() - prev.at >= PREV_DAYS_TTL_MS) {
+      prev = {
+        day: dayKey,
+        at: now.getTime(),
+        month: await this.sumEnergy(queryApi, hourlyBucket, equipmentId, monthFirst, todayMidnight),
+        year: await this.sumEnergy(queryApi, hourlyBucket, equipmentId, jan1, todayMidnight),
+      };
+      this.prevDays.set(equipmentId, prev);
+    }
+    const monthPrevDays = prev.month;
+    const yearPrevDays = prev.year;
 
     const cumul: EnergyCumuls = {
       energyHourWh,

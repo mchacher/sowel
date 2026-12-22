@@ -19,7 +19,7 @@ function offlineInflux(): InfluxClient {
 /**
  * Connected InfluxDB whose current-hour raw sum is driven by `hourWh()`. The
  * hour query reads the raw `bucket`; the day-prev / month / year queries read
- * the `-energy-hourly` / `-energy-daily` buckets and return nothing here, so
+ * the `-energy-hourly` bucket and return nothing here, so
  * energy_day resolves to exactly the current-hour value. Lets a test flip the
  * live consumption and assert the cached cumul follows.
  */
@@ -28,7 +28,7 @@ function influxWithHour(hourWh: () => number): InfluxClient {
     async *iterateRows(flux: string) {
       // Only the raw-bucket (current hour) query yields a value; the derived
       // buckets are addressed by their suffixed names.
-      if (flux.includes("-energy-hourly") || flux.includes("-energy-daily")) return;
+      if (flux.includes("-energy-hourly")) return;
       const value = hourWh();
       yield {
         values: [],
@@ -95,7 +95,7 @@ describe("EnergyAggregator submeter enrolment (#527)", () => {
   let bus: EventBus;
 
   beforeEach(() => {
-    // scheduleRefresh arms a real 5s setTimeout; fake timers keep it from leaking.
+    // scheduleRefresh arms a real 60s setTimeout; fake timers keep it from leaking.
     vi.useFakeTimers();
     bus = new EventBus(logger);
   });
@@ -278,7 +278,7 @@ describe("EnergyAggregator empty ranges (#620)", () => {
       value: 1,
       previous: null,
     });
-    await vi.advanceTimersByTimeAsync(6_000);
+    await vi.advanceTimersByTimeAsync(61_000);
     agg.stop();
   }
 
@@ -318,5 +318,140 @@ describe("EnergyAggregator empty ranges (#620)", () => {
     // once in the window, so compare distinct queries).
     expect(new Set(queries).size).toBe(4);
     for (const [start, stop] of rangesOf(queries)) expect(start).not.toBe(stop);
+  });
+});
+
+describe("EnergyAggregator sums, month/year source and throttle", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** InfluxDB answering each query with the given per-series rows (by bucket suffix). */
+  function influxRows(queries: string[], rows: (flux: string) => number[]): InfluxClient {
+    const queryApi = {
+      async *iterateRows(flux: string) {
+        queries.push(flux);
+        for (const v of rows(flux)) {
+          yield { values: [], tableMeta: { toObject: () => ({ _value: v }) } } as never;
+        }
+      },
+    };
+    return {
+      getClient: vi.fn(() => ({ getQueryApi: () => queryApi })),
+      getConfig: vi.fn(() => ({ org: "org", bucket: "sowel" })),
+    } as unknown as InfluxClient;
+  }
+
+  function cumulOf(agg: EnergyAggregator, alias: string): number | undefined {
+    return agg.getComputedDataForEquipment("eq-1").find((e) => e.alias === alias)?.value;
+  }
+
+  async function start(influx: InfluxClient, bus: EventBus) {
+    const agg = new EnergyAggregator(
+      managerWith([{ id: "eq-1", type: "energy_meter", dataBindings: energy }]),
+      influx,
+      bus,
+      logger,
+    );
+    await agg.start();
+    return agg;
+  }
+
+  const ping = (bus: EventBus) =>
+    bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: "eq-1",
+      alias: "energy",
+      value: 1,
+      previous: null,
+    });
+
+  it("adds the series of an equipment that changed zone, and never goes negative", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 20, 14, 0, 0));
+    const bus = new EventBus(logger);
+    const hourly = await start(
+      influxRows([], (f) => (f.includes("-energy-hourly") ? [] : [100, 50])),
+      bus,
+    );
+    expect(cumulOf(hourly, "energy_hour")).toBe(150);
+    hourly.stop();
+
+    const negative = await start(
+      influxRows([], (f) => (f.includes("-energy-hourly") ? [] : [-30])),
+      bus,
+    );
+    expect(cumulOf(negative, "energy_hour")).toBe(0);
+    negative.stop();
+  });
+
+  it("sums month and year from the hourly bucket on local midnights", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 20, 0, 30, 0));
+    const queries: string[] = [];
+    const agg = await start(
+      influxRows(queries, () => [10]),
+      new EventBus(logger),
+    );
+    agg.stop();
+
+    expect(queries.some((q) => q.includes("-energy-daily"))).toBe(false);
+    const midnight = new Date(2026, 7, 20).toISOString();
+    const month = queries.find((q) => q.includes(`start: ${new Date(2026, 7, 1).toISOString()}`));
+    const year = queries.find((q) => q.includes(`start: ${new Date(2026, 0, 1).toISOString()}`));
+    for (const q of [month, year]) {
+      expect(q).toContain('from(bucket: "sowel-energy-hourly")');
+      expect(q).toContain(`stop: ${midnight}`);
+    }
+  });
+
+  it("throttles to one refresh per minute under constant events, and caches the previous days", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 20, 14, 0, 0));
+    const queries: string[] = [];
+    const bus = new EventBus(logger);
+    const agg = await start(
+      influxRows(queries, () => [1]),
+      bus,
+    );
+    queries.length = 0;
+
+    // An event every second for 3 minutes: the timer fires at 60 s, 120 s, 180 s
+    // even though it is never quiet.
+    for (let i = 0; i < 180; i++) {
+      ping(bus);
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    const hourQueries = queries.filter((q) => q.includes('from(bucket: "sowel")'));
+    expect(hourQueries.length).toBe(3);
+    // month + year read once at start; 3 min < 10 min TTL so none since.
+    expect(
+      queries.filter((q) => q.includes("start: " + new Date(2026, 0, 1).toISOString())),
+    ).toHaveLength(0);
+
+    // Past the TTL the sums are read again.
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    ping(bus);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(
+      queries.filter((q) => q.includes("start: " + new Date(2026, 0, 1).toISOString())).length,
+    ).toBeGreaterThan(0);
+    agg.stop();
+  });
+
+  it("drops the cached previous days when the local day changes", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 20, 23, 50, 0));
+    const queries: string[] = [];
+    const agg = await start(
+      influxRows(queries, () => [1]),
+      new EventBus(logger),
+    );
+    const yearStart = `start: ${new Date(2026, 0, 1).toISOString()}`;
+    const before = queries.filter((q) => q.includes(yearStart)).length;
+    expect(before).toBe(1);
+
+    // The hourly rollover at midnight refreshes everything, well inside the TTL.
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    expect(queries.filter((q) => q.includes(yearStart)).length).toBe(2);
+    agg.stop();
   });
 });
