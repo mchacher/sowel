@@ -19,6 +19,7 @@ import {
   readFileSync,
   writeFileSync,
   symlinkSync,
+  readdirSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -662,7 +663,20 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
 
     expect(getRow("mytest")).toBeUndefined();
     expect(existsSync(resolve(pluginsDir, "mytest"))).toBe(false);
-    expect(existsSync(resolve(pluginsDir, ".tmp"))).toBe(false);
+    expect(readdirSync(pluginsDir).filter((e) => e.startsWith(".tmp"))).toEqual([]);
+  });
+
+  it("gives each operation its own scratch dir and sweeps crash leftovers at boot", () => {
+    const make = () => (manager as unknown as { makeTmpDir(): string }).makeTmpDir();
+    const a = make();
+    const b = make();
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/\.tmp-[^/]+$/);
+    mkdirSync(resolve(pluginsDir, ".tmp"), { recursive: true });
+
+    manager.ensureDir();
+
+    expect(readdirSync(pluginsDir).filter((e) => e.startsWith(".tmp"))).toEqual([]);
   });
 
   it("confirmed personal install without expectedSha256 is refused", async () => {
