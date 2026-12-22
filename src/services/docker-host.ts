@@ -35,6 +35,8 @@ export interface PublishedPort {
   container: number;
   protocol: "tcp" | "udp";
   host: number;
+  /** The address it is bound to on the host, when Docker says (spec 240). */
+  hostIp?: string;
 }
 
 /** What Sowel knows of its own container. */
@@ -204,10 +206,14 @@ export class DockerHost {
     const publishedPorts: PublishedPort[] = [];
     for (const [key, bindings] of Object.entries(data.NetworkSettings?.Ports ?? {})) {
       const [port, protocol] = key.split("/");
-      for (const binding of (bindings ?? []) as Array<{ HostPort?: string }>) {
+      for (const binding of (bindings ?? []) as Array<{ HostPort?: string; HostIp?: string }>) {
         const host = Number(binding.HostPort);
         const known = publishedPorts.some(
-          (p) => p.host === host && p.container === Number(port) && p.protocol === protocol,
+          (p) =>
+            p.host === host &&
+            p.container === Number(port) &&
+            p.protocol === protocol &&
+            p.hostIp === (binding.HostIp || undefined),
         );
         // Docker lists the IPv4 and the IPv6 binding of one port separately.
         if (!host || known) continue;
@@ -215,6 +221,7 @@ export class DockerHost {
           container: Number(port),
           protocol: protocol === "udp" ? "udp" : "tcp",
           host,
+          hostIp: binding.HostIp || undefined,
         });
       }
     }

@@ -298,6 +298,8 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
         entry,
         (request.body.inputs ?? {}) as Record<string, unknown>,
         request.body.external ?? {},
+        // The address the admin reached Sowel by; the Host header is theirs, not a secret.
+        request.headers.host ? `${request.protocol}://${request.headers.host}` : undefined,
       );
     },
   );

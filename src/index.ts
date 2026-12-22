@@ -701,17 +701,6 @@ async function main() {
     restoreDir: resolve(config.dataDir, SERVICE_RESTORE_SUBDIR),
     sowelPort: config.api.port,
   });
-  // A service that asks for `sowelApi` gets a token of the first administrator
-  // (spec 240): tokens carry their owner's role, there is no lower one for orders.
-  serviceManager.attachTokens({
-    create: (name) => {
-      const owner = userManager.getAll().find((u) => u.role === "admin" && u.enabled);
-      if (!owner) throw new Error("No administrator to own the service token");
-      return authService.createApiToken(owner.id, name, null);
-    },
-    isValid: (token) => authService.verifyApiToken(token) !== null,
-    revoke: (id) => void db.prepare("DELETE FROM api_tokens WHERE id = ?").run(id),
-  });
   const serviceWiring = new ServiceWiring({
     db,
     serviceManager,

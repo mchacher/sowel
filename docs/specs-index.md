@@ -385,7 +385,7 @@ Specs are grouped by theme and annotated with status:
 | #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                             |
 | --- | -------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 238 | Managed services: packaged services installed from Sowel | 🟡     | An admin installs official services (Mosquitto, Zigbee2MQTT, later Matter) in one click, then Sowel manages them over the Docker socket: plugin settings filled (`requires`), health, updates, backups, integration diagnosis. Shipped in v1.100.1. |
-| 240 | Host-network services and the Sowel API for services     | 🟡     | A host-network service is reachable (gateway or `127.0.0.1`), and a manifest with `sowelApi` gets `{{sowel.url}}` and `{{sowel.token}}`, an API token made at install and revoked at uninstall.                                                     |
+| 240 | Host-network services and the Sowel API for services     | 🟡     | A host-network service is reachable (gateway or `127.0.0.1`), and a manifest with `sowelApi` gets `{{sowel.url}}`, Sowel's address as that service reaches it.                                                                                      |
 
 ---
 

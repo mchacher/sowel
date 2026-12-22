@@ -138,7 +138,7 @@ function checkManifest(check: Check, value: unknown): void {
 
   // Every placeholder a template may use, collected as the manifest declares it.
   const known = new Set(["instance.id", "instance.name"]);
-  if (value.sowelApi === true) known.add("sowel.url").add("sowel.token");
+  if (value.sowelApi === true) known.add("sowel.url");
 
   const volumePaths: string[] = [];
   const volumeNames: string[] = [];
@@ -253,13 +253,16 @@ function checkManifest(check: Check, value: unknown): void {
   });
 
   // ── Everything below may use placeholders ──
-  const template = (text: unknown, where: string): void => {
+  const template = (text: unknown, where: string, sowelAllowed = true): void => {
     if (typeof text !== "string") {
       check.fail(where, "must be a text");
       return;
     }
     for (const name of placeholdersOf(text)) {
-      if (!known.has(name)) check.fail(where, `unknown placeholder {{${name}}}`);
+      if (!sowelAllowed && name.startsWith("sowel.")) {
+        // `provides` is read by Sowel and by plugins, outside any container: no address to give.
+        check.fail(where, `{{${name}}} is only for env and files, not for provides`);
+      } else if (!known.has(name)) check.fail(where, `unknown placeholder {{${name}}}`);
     }
   };
 
@@ -308,7 +311,7 @@ function checkManifest(check: Check, value: unknown): void {
     }
     for (const [key, text] of Object.entries(values)) {
       if (!KEY.test(key)) check.fail(`${where}.values`, `"${key}" is not valid`);
-      template(text, `${where}.values.${key}`);
+      template(text, `${where}.values.${key}`, false);
     }
   });
   check.unique(provided, `${m}.provides`);

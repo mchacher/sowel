@@ -220,4 +220,26 @@ describe("buildManualInstall", () => {
     expect(compose).toContain('"ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD=p$$1"');
     expect(compose).toContain(`"${DONGLE}:${DONGLE}"`);
   });
+
+  describe("an entry that asks for Sowel's API (spec 240)", () => {
+    const sowelEntry = () => {
+      const entry = entryOf("mosquitto");
+      entry.manifest.sowelApi = true;
+      entry.manifest.env = { SOWEL_URL: "{{sowel.url}}" };
+      return entry;
+    };
+    it("is filled with the address the admin reached Sowel by", () => {
+      const { compose } = buildManualInstall(
+        sowelEntry(),
+        { lan: true },
+        {},
+        "http://sowel.lan:3000",
+      );
+      expect(compose).toContain('"SOWEL_URL=http://sowel.lan:3000"');
+    });
+    it("leaves a marker to fill by hand when nobody knows it", () => {
+      const { compose } = buildManualInstall(sowelEntry(), { lan: true }, {});
+      expect(compose).toContain('"SOWEL_URL=<sowel-url>"');
+    });
+  });
 });

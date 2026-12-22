@@ -33,8 +33,6 @@ import {
   LABEL_NAME,
   LABEL_SERVICE,
   LABEL_SOWEL_ID,
-  SOWEL_TOKEN,
-  SOWEL_TOKEN_ID,
   resolveInputs,
   templateValues,
   volumeName,
@@ -143,12 +141,9 @@ export interface ServiceManagerDeps {
   sowelPort?: number;
 }
 
-/** What a service that asks for `sowelApi` gets from Sowel's auth (spec 240). */
-export interface ServiceTokens {
-  create(name: string): { token: string; id: string };
-  isValid(token: string): boolean;
-  revoke(id: string): void;
-}
+/** A published port answers on the host's loopback when bound to every address or to 127.0.0.1 (spec 240). */
+const onLoopback = (hostIp?: string): boolean =>
+  !hostIp || ["0.0.0.0", "::", "127.0.0.1"].includes(hostIp);
 
 /**
  * Installs, watches and removes the services Sowel runs beside itself
@@ -171,9 +166,8 @@ export class ServiceManager implements ServiceDataExporter {
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  private tokens: ServiceTokens | null = null;
-  /** How Sowel reaches the host, learned from its own container (spec 240). */
-  private hostAddress = "127.0.0.1";
+  /** How Sowel reaches the host, learned from its own container; null until then (spec 240). */
+  private hostAddress: string | null = null;
 
   constructor(private deps: ServiceManagerDeps) {
     this.store = new ServiceStore(deps.db);
@@ -188,21 +182,13 @@ export class ServiceManager implements ServiceDataExporter {
     this.wiring = wiring;
   }
 
-  attachTokens(tokens: ServiceTokens): void {
-    this.tokens = tokens;
-  }
-
   // ── Boot and watching ─────────────────────────────────────
 
   async start(): Promise<void> {
     if (this.deps.shadowMode) return;
     if (this.timer) return;
     // The proxy needs the host's address before the first request.
-    if (this.docker.isAvailable())
-      await this.docker.self().then(
-        (s) => this.learnHost(s),
-        () => {},
-      );
+    if (this.docker.isAvailable()) await this.refreshHost();
     for (const instance of this.store.list()) {
       // The API answers before this runs: an operation may already be at work.
       if (this.busy.has(instance.id)) continue;
@@ -467,9 +453,7 @@ export class ServiceManager implements ServiceDataExporter {
   /** The secrets of an instance, without the hashes derived from them. */
   revealSecrets(id: string): Record<string, string> {
     return Object.fromEntries(
-      Object.entries(this.require(id).secrets).filter(
-        ([key]) => !key.endsWith(".hash") && !key.startsWith("$"),
-      ),
+      Object.entries(this.require(id).secrets).filter(([key]) => !key.endsWith(".hash")),
     );
   }
 
@@ -579,7 +563,6 @@ export class ServiceManager implements ServiceDataExporter {
             );
             throw err;
           }
-          this.revokeToken(this.store.get(instance.id) ?? instance);
           this.store.delete(instance.id);
           this.eventBus.emit({ type: "service.removed", instanceId: instance.id });
           throw err;
@@ -915,15 +898,13 @@ export class ServiceManager implements ServiceDataExporter {
     placement: ServicePlacement,
   ): Promise<void> {
     const { manifest } = instance.entry;
-    const sowel = manifest.sowelApi
-      ? { url: await this.sowelUrl(manifest), ...this.ensureToken(instance) }
-      : undefined;
+    const sowelUrl = manifest.sowelApi ? await this.sowelUrl(manifest) : undefined;
     const values = templateValues(
       instance,
       this.capabilitiesFor(instance),
       (port) => `${instance.containerName}:${port}`,
       manifest,
-      sowel,
+      sowelUrl,
     );
     const spec = buildContainerSpec({
       manifest,
@@ -942,42 +923,29 @@ export class ServiceManager implements ServiceDataExporter {
     await this.docker.putFiles(id, files);
   }
 
-  /** How a container of this service reaches Sowel's API (spec 240). */
+  /** How a container of this service reaches Sowel's API (spec 240), or why it cannot. */
   private async sowelUrl(manifest: ServiceManifest): Promise<string> {
     const apiPort = this.deps.sowelPort ?? 3000;
+    const unreachable = (why: string) => new ServiceError(409, "sowel_unreachable", why);
     const self = await this.docker.self();
+    this.learnHost(self);
     if (manifest.network === "host") {
       // The host's own loopback: Sowel's published port, or its port when it is on the host network.
       if (!self || self.networkMode === "host") return `http://127.0.0.1:${apiPort}`;
       const published = self.publishedPorts.find(
-        (p) => p.protocol === "tcp" && p.container === apiPort,
+        (p) => p.protocol === "tcp" && p.container === apiPort && onLoopback(p.hostIp),
       );
-      return `http://127.0.0.1:${published?.host ?? apiPort}`;
+      if (!published) {
+        throw unreachable(`Sowel's port ${apiPort} is not published on the host's loopback`);
+      }
+      return `http://127.0.0.1:${published.host}`;
     }
-    if (!self?.name) {
-      throw new ServiceError(
-        409,
-        "sowel_unreachable",
-        "Sowel is not in Docker: no address to give",
-      );
+    if (!self) throw unreachable("Sowel is not in Docker: no address to give");
+    // On the host network Sowel is on none of the services' networks: its name means nothing to them.
+    if (self.networkMode === "host" || !self.name) {
+      throw unreachable("Sowel is on the host network: a bridge service cannot reach it by name");
     }
     return `http://${self.name}:${apiPort}`;
-  }
-
-  /** The instance's API token: made once, kept across recreate, made again if it is gone. */
-  private ensureToken(instance: ServiceInstance): { token: string } {
-    if (!this.tokens) throw new ServiceError(503, "no_tokens", "API tokens are not available");
-    const known = instance.secrets[SOWEL_TOKEN];
-    if (known && this.tokens.isValid(known)) return { token: known };
-    const { token, id } = this.tokens.create(`service: ${instance.name}`);
-    instance.secrets = { ...instance.secrets, [SOWEL_TOKEN]: token, [SOWEL_TOKEN_ID]: id };
-    this.store.update(instance.id, { secrets: instance.secrets });
-    return { token };
-  }
-
-  private revokeToken(instance: ServiceInstance): void {
-    const id = instance.secrets[SOWEL_TOKEN_ID];
-    if (id) this.tokens?.revoke(id);
   }
 
   /** The values of everything an instance requires, seen from a service. */
@@ -1018,9 +986,27 @@ export class ServiceManager implements ServiceDataExporter {
       self && self.networkMode !== "host" && self.gateway ? self.gateway : "127.0.0.1";
   }
 
+  private async refreshHost(): Promise<void> {
+    try {
+      this.learnHost(await this.docker.self());
+    } catch (err) {
+      this.logger.warn({ err }, "Could not learn how Sowel reaches the host");
+    }
+  }
+
   private addressForSowel(instance: ServiceInstance, port: number): string {
     // A host-network container has no name on Docker's DNS and binds no port.
-    if (instance.entry.manifest.network === "host") return `${this.hostAddress}:${port}`;
+    if (instance.entry.manifest.network === "host") {
+      if (this.hostAddress === null) {
+        void this.refreshHost();
+        throw new ServiceError(
+          503,
+          "host_unknown",
+          "Sowel does not know yet how to reach the host",
+        );
+      }
+      return `${this.hostAddress}:${port}`;
+    }
     const bound = instance.hostPorts[String(port)];
     if (!bound) return `${instance.containerName}:${port}`;
     const publish = instance.entry.manifest.ports.find((p) => p.port === port)?.publish;
@@ -1805,7 +1791,6 @@ export class ServiceManager implements ServiceDataExporter {
               }
             }
           }
-          this.revokeToken(this.require(id));
           this.store.delete(id);
           await rm(this.snapshotOf(id), { recursive: true, force: true });
           await this.forgetRestore(id);

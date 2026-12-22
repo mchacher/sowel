@@ -89,7 +89,10 @@ describe("DockerHost.self", () => {
     expect(self).toMatchObject({
       compose: { projectName: "sowel" },
       networks: ["sowel_default"],
-      publishedPorts: [{ container: 3000, protocol: "tcp", host: 3000 }],
+      publishedPorts: [
+        { container: 3000, protocol: "tcp", host: 3000, hostIp: "0.0.0.0" },
+        { container: 3000, protocol: "tcp", host: 3000, hostIp: "::" },
+      ],
     });
   });
 
