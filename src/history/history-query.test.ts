@@ -225,7 +225,9 @@ describe("buildFluxQuery", () => {
         category: "energy",
         isDownsampled: true,
       });
-      expect(flux).toContain('_field == "mean"');
+      // The energy buckets hold value_number (sum written through to()), not mean.
+      expect(flux).toContain('_field == "value_number"');
+      expect(flux).not.toContain('_field == "mean"');
       expect(flux).not.toContain("fn: sum");
     });
 

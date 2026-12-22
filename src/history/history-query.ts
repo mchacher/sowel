@@ -189,12 +189,14 @@ from(bucket: "${bucket}")
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
     }
+    // The energy buckets are written by `to()` after a sum: their field is still
+    // value_number, there is no mean.
     return `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
-  |> filter(fn: (r) => r._field == "mean")
+  |> filter(fn: (r) => r._field == "${category === "energy" ? "value_number" : "mean"}")
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
   }
