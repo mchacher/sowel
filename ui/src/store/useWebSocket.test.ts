@@ -229,6 +229,45 @@ describe("connect", () => {
     expect(s.alarms.size).toBe(0);
   });
 
+  it("on open: restores an active core alarm and drops one resolved while the socket was down", async () => {
+    // A stale alarm from before the disconnect, resolved meanwhile (no event seen).
+    useWebSocket.setState({
+      alarms: new Map([
+        [
+          "order-fail:gone",
+          { alarmId: "order-fail:gone", level: "error", source: "order-confirmation" },
+        ],
+      ]) as never,
+    });
+    api.getHealth.mockResolvedValue({
+      integrations: {},
+      alarms: [
+        { alarmId: "order-fail:eq1", level: "error", source: "order-confirmation", message: "x" },
+      ],
+    });
+    connect().simulateOpen();
+
+    await vi.waitFor(() => {
+      expect(useWebSocket.getState().alarms.has("order-fail:eq1")).toBe(true);
+    });
+    expect(useWebSocket.getState().alarms.has("order-fail:gone")).toBe(false);
+  });
+
+  it("on open: keeps the alarms it had when health answers without the alarm list", async () => {
+    useWebSocket.setState({
+      alarms: new Map([
+        ["order-fail:eq1", { alarmId: "order-fail:eq1", level: "error", source: "o" }],
+      ]) as never,
+    });
+    api.getHealth.mockResolvedValue({ status: "ok" });
+    connect().simulateOpen();
+
+    await vi.waitFor(() => expect(api.getHealth).toHaveBeenCalled());
+    await vi.waitFor(() => {
+      expect(useWebSocket.getState().alarms.has("order-fail:eq1")).toBe(true);
+    });
+  });
+
   it("on open: keeps the known statuses when health answers without integrations (#926)", async () => {
     // An access token expired past its 15 min TTL now gets the anonymous
     // payload as a plain 200, not a 401, so `fetchJSON` has nothing to refresh
