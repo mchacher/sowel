@@ -123,7 +123,12 @@ const ADMIN_ONLY_TOPICS = new Set<WsTopic>(["mqtt-publishers", "logs"]);
 // purpose: an opening is an order, and the Activity feed attributes an order to
 // its source (R4.15, `OrderSource.label`), as it does for a recipe or a user.
 // The shared-access alarms carry no label.
-const ADMIN_ONLY_EVENT_PREFIXES = new Set<string>(["notification-publisher", "shared_access"]);
+const ADMIN_ONLY_EVENT_PREFIXES = new Set<string>([
+  "notification-publisher",
+  "shared_access",
+  // Spec 238 — a failure quotes the tail of a container's log.
+  "service",
+]);
 
 interface ClientState {
   socket: WebSocket;

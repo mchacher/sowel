@@ -164,6 +164,10 @@ export const BACKUP_TABLES = [
   // before it has no such table: the restore leaves it empty and the next
   // startup creates the first version again from `energy.tariff`.
   "tariff_versions",
+  // Spec 238 — the instances, then their links, which cascade from them. The
+  // secrets ride with them, as an integration's credentials do.
+  "managed_service_instances",
+  "managed_service_links",
 ] as const;
 
 // Sessions are not part of a backup (#1309). A refresh token restored from an

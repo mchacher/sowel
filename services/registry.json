@@ -118,6 +118,7 @@
           "key": "coordinator",
           "type": "serial",
           "required": true,
+          "unique": true,
           "label": { "en": "Zigbee coordinator", "fr": "Coordinateur Zigbee" },
           "help": {
             "en": "The USB dongle, or tcp://address:port for a network coordinator.",
@@ -158,6 +159,7 @@
           "key": "base_topic",
           "type": "text",
           "required": true,
+          "unique": true,
           "default": "zigbee2mqtt",
           "pattern": "[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*",
           "label": { "en": "Base topic", "fr": "Topic de base" },

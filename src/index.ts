@@ -55,6 +55,8 @@ import { RecipeLoader } from "./recipes/recipe-loader.js";
 import { VersionChecker } from "./core/version-checker.js";
 import { UpdateManager } from "./core/update-manager.js";
 import { DockerHost } from "./services/docker-host.js";
+import { ServiceCatalog } from "./services/service-catalog.js";
+import { ServiceManager } from "./services/service-manager.js";
 import { BackupManager } from "./backup/backup-manager.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
@@ -683,6 +685,19 @@ async function main() {
   await updateManager.refreshComposeContext();
   const versionChecker = new VersionChecker(eventBus, updateManager, logger);
 
+  // 14e. Managed services (spec 238). The manager keeps itself inert in shadow
+  // mode; the catalog fetches only when someone reads it.
+  const serviceCatalog = new ServiceCatalog(packageManager.getCurrentVersion(), logger);
+  const serviceManager = new ServiceManager({
+    db,
+    docker: dockerHost,
+    catalog: serviceCatalog,
+    eventBus,
+    logger,
+    sowelId: identity.instanceId,
+    shadowMode: config.shadowMode,
+  });
+
   // 15. Start Fastify server BEFORE integrations (UI available immediately)
   // Integrations start in background with staggered polling
   // PV production forecaster (spec 160). Inert until an equipment declares a
@@ -720,6 +735,8 @@ async function main() {
     sharedAccessManager,
     annexManager,
     annexDiscovery,
+    serviceManager,
+    serviceCatalog,
     pvForecaster,
     db,
     deviceManager,
@@ -831,6 +848,13 @@ async function main() {
   // Spec 230 (FR13) — off in shadow mode too: a copy of production attaches no
   // box, so it does not listen for them; its form lists none.
   await runUnlessShadow("annexDiscovery.start()", () => annexDiscovery.start());
+
+  // 17a-quater. Spec 238 — before the integrations: a broker or Zigbee2MQTT run
+  // by Sowel is followed again, on a network Sowel has joined. Not awaited: a
+  // slow Docker daemon must not hold the house back.
+  void runUnlessShadow("serviceManager.start()", () => serviceManager.start()).catch((err) =>
+    logger.error({ err }, "Managed services start failed"),
+  );
 
   // 17b. Start pool runtime tracker (subscribes to equipment.data.changed)
   poolRuntimeTracker.start();
@@ -1007,6 +1031,11 @@ async function main() {
       sharedAccessManager.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping shared access manager");
+    }
+    try {
+      serviceManager.stop(); // the services themselves keep running
+    } catch (err) {
+      logger.error({ err }, "Error stopping service manager");
     }
     try {
       // Spec 230 — closes the sockets and the reconnection timers of the annexes.
