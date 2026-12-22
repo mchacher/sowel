@@ -306,6 +306,14 @@ export class DockerHost {
     }
   }
 
+  async listVolumes(
+    labels: Record<string, string>,
+  ): Promise<Array<{ name: string; labels: Record<string, string> }>> {
+    const filters = { label: Object.entries(labels).map(([key, value]) => `${key}=${value}`) };
+    const { Volumes } = await (await this.client()).listVolumes({ filters });
+    return (Volumes ?? []).map((v) => ({ name: v.Name, labels: v.Labels ?? {} }));
+  }
+
   async createVolume(name: string, labels: Record<string, string>): Promise<void> {
     await (await this.client()).createVolume({ Name: name, Labels: labels });
   }

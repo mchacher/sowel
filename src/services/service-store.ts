@@ -13,6 +13,8 @@ interface InstanceRow {
   secrets: string;
   external: string;
   host_ports: string;
+  desired: string;
+  has_data: number;
   state: string;
   state_reason: string | null;
   created_at: string;
@@ -34,6 +36,8 @@ const COLUMNS = {
   secrets: "secrets",
   external: "external",
   hostPorts: "host_ports",
+  desired: "desired",
+  hasData: "has_data",
   state: "state",
   stateReason: "state_reason",
 } as const;
@@ -53,6 +57,8 @@ const toInstance = (row: InstanceRow): ServiceInstance => ({
   secrets: JSON.parse(row.secrets) as ServiceInstance["secrets"],
   external: JSON.parse(row.external) as ServiceInstance["external"],
   hostPorts: JSON.parse(row.host_ports) as ServiceInstance["hostPorts"],
+  desired: row.desired as ServiceInstance["desired"],
+  hasData: row.has_data === 1,
   state: row.state as ServiceInstance["state"],
   stateReason: row.state_reason,
   createdAt: row.created_at,
@@ -82,8 +88,8 @@ export class ServiceStore {
         .prepare(
           `INSERT INTO managed_service_instances
              (id, service_id, name, container_name, entry, previous_entry, inputs, secrets,
-              external, host_ports, state, state_reason, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              external, host_ports, desired, has_data, state, state_reason, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           instance.id,
@@ -96,6 +102,8 @@ export class ServiceStore {
           JSON.stringify(instance.secrets),
           JSON.stringify(instance.external),
           JSON.stringify(instance.hostPorts),
+          instance.desired,
+          instance.hasData ? 1 : 0,
           instance.state,
           instance.stateReason,
           instance.createdAt,
@@ -112,6 +120,7 @@ export class ServiceStore {
     if (keys.length === 0) return;
     const values = keys.map((key) => {
       const value = patch[key];
+      if (typeof value === "boolean") return value ? 1 : 0;
       return typeof value === "object" && value !== null ? JSON.stringify(value) : value;
     });
     this.db

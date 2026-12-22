@@ -57,6 +57,7 @@ const installSchema = {
     inputs: valuesSchema,
     requires: requiresSchema,
     start: { type: "boolean" },
+    keptData: { type: "string", minLength: 1, maxLength: 128 },
   },
 };
 const reconfigureSchema = {
@@ -68,6 +69,11 @@ const uninstallSchema = {
   type: ["object", "null"],
   additionalProperties: false,
   properties: { deleteData: { type: "boolean" }, confirmName: { type: "string", maxLength: 60 } },
+};
+const recreateSchema = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: { newData: { type: "boolean" } },
 };
 const manualSchema = {
   type: "object",
@@ -106,7 +112,7 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
 
   const errorHandler = (err: unknown, _: FastifyRequest, reply: FastifyReply) => {
     if (err instanceof ServiceError) {
-      return reply.code(err.status).send({ error: err.message, code: err.code });
+      return reply.code(err.status).send({ error: err.message, code: err.code, ...err.details });
     }
     if (err instanceof OperationInProgressError) {
       return reply.code(409).send({ error: err.message, code: "busy", holder: err.holder });
@@ -204,11 +210,16 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     });
   }
 
-  app.post<Id>(`${BASE}/instances/:id/recreate`, options, async (request, reply) => {
-    const { instance } = await serviceManager.recreate(request.params.id);
-    audit(request, "recreate", instance.id, { name: instance.name });
-    return reply.code(202).send(instance);
-  });
+  app.post<Id & { Body: { newData?: boolean } | null }>(
+    `${BASE}/instances/:id/recreate`,
+    { ...options, schema: { body: recreateSchema } },
+    async (request, reply) => {
+      const newData = request.body?.newData === true;
+      const { instance } = await serviceManager.recreate(request.params.id, { newData });
+      audit(request, "recreate", instance.id, { name: instance.name, newData });
+      return reply.code(202).send(instance);
+    },
+  );
 
   // The last lines, asked again by the page to follow them; all of it with
   // `?all=true`, as a file.

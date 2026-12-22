@@ -11,6 +11,8 @@ CREATE TABLE managed_service_instances (
   secrets TEXT NOT NULL DEFAULT '{}',    -- JSON, never in an API answer
   external TEXT NOT NULL DEFAULT '{}',   -- JSON, capabilities met by hand
   host_ports TEXT NOT NULL DEFAULT '{}', -- JSON, ports bound on 127.0.0.1
+  desired TEXT NOT NULL DEFAULT 'running', -- 'running' | 'stopped', the admin's choice
+  has_data INTEGER NOT NULL DEFAULT 0,   -- 1 once its volumes were made
   state TEXT NOT NULL,
   state_reason TEXT,
   created_at TEXT NOT NULL,

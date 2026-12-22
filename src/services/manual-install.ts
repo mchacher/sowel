@@ -11,7 +11,10 @@ import { generateSecrets } from "./secrets.js";
 import { fillEnv, fillTemplate } from "./templates.js";
 
 export interface ManualInstall {
-  /** A `docker-compose.yml` to save as it is. */
+  /**
+   * A `docker-compose.override.yml` to save beside Sowel's own compose file:
+   * compose merges the two, so Sowel reaches the service by its name.
+   */
   compose: string;
   /** Config files to create beside it. */
   files: Array<{ path: string; content: string }>;
@@ -53,6 +56,8 @@ export function buildManualInstall(
   );
 
   const lines = [
+    "# Save as docker-compose.override.yml, beside the docker-compose.yml of Sowel.",
+    "# If you already have one, add this service and this volume to it.",
     "services:",
     `  ${entry.id}:`,
     `    image: ${imageRef(entry, entry.digest)}`,

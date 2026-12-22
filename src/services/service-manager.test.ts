@@ -69,6 +69,10 @@ class FakeDocker {
     void this.calls.push(`connect ${id} ${name}`);
   inspectVolume = async (name: string) =>
     this.volumes.has(name) ? { labels: this.volumes.get(name)! } : null;
+  listVolumes = async (labels: Record<string, string>) =>
+    [...this.volumes]
+      .map(([name, own]) => ({ name, labels: own }))
+      .filter((v) => Object.entries(labels).every(([k, x]) => v.labels[k] === x));
   createVolume = async (name: string, labels: Record<string, string>) =>
     void this.volumes.set(name, labels);
   removeVolume = async (name: string) => void this.volumes.delete(name);
@@ -500,6 +504,126 @@ describe("ServiceManager", () => {
     });
   });
 
+  describe("a change that does not concern the others", () => {
+    it("a new name touches no container", async () => {
+      const id = await installBroker();
+      docker.calls = [];
+      await (
+        await manager.reconfigure(id, { name: "Broker" })
+      ).done;
+      expect(manager.get(id).name).toBe("Broker");
+      expect(docker.calls).toEqual([]);
+    });
+
+    it("opening the broker to the LAN leaves Zigbee2MQTT running", async () => {
+      const broker = await installBroker();
+      await (
+        await manager.install(z2m(broker))
+      ).done;
+      docker.calls = [];
+      await (
+        await manager.reconfigure(broker, { inputs: { lan: true } })
+      ).done;
+      expect(docker.calls.some((c) => c.includes("zigbee2mqtt"))).toBe(false);
+    });
+
+    it("a refused change keeps the previous name", async () => {
+      const op = await manager.install(z2m(await installBroker()));
+      await op.done;
+      docker.plugged = [];
+      await (
+        await manager.reconfigure(op.instance.id, { name: "New", inputs: { adapter: "ember" } })
+      ).done;
+      expect(manager.get(op.instance.id).name).toBe("Maison");
+    });
+  });
+
+  describe("data that cannot be rebuilt", () => {
+    const uninstalled = async () => {
+      const broker = await installBroker();
+      const op = await manager.install(z2m(broker));
+      await op.done;
+      await (
+        await manager.uninstall(op.instance.id)
+      ).done;
+      return broker;
+    };
+
+    it("is never reused without asking", async () => {
+      const broker = await uninstalled();
+      await expect(manager.install(z2m(broker))).rejects.toMatchObject({
+        code: "kept_data",
+        details: { kept: [{ containerName: "sowel-zigbee2mqtt", name: "Maison" }] },
+      });
+      await expect(manager.install(z2m(broker, { keptData: "other" }))).rejects.toMatchObject({
+        code: "unknown_kept_data",
+      });
+      const fresh = await manager.install(z2m(broker, { keptData: "new" }));
+      await fresh.done;
+      expect(fresh.instance.containerName).toBe("sowel-zigbee2mqtt-2");
+      expect(docker.volumes.size).toBe(3);
+    });
+
+    it("comes back when it is chosen", async () => {
+      const broker = await uninstalled();
+      const op = await manager.install(z2m(broker, { keptData: "sowel-zigbee2mqtt" }));
+      await op.done;
+      expect(op.instance.containerName).toBe("sowel-zigbee2mqtt");
+      expect(docker.volumes.size).toBe(2);
+    });
+
+    it("once lost, is not replaced by an empty volume without a word", async () => {
+      const op = await manager.install(z2m(await installBroker()));
+      await op.done;
+      const id = op.instance.id;
+      docker.containers.delete("sowel-zigbee2mqtt");
+      docker.volumes.delete("sowel-zigbee2mqtt-data");
+      await expect(manager.recreate(id)).rejects.toMatchObject({ code: "data_lost" });
+      expect(docker.volumes.has("sowel-zigbee2mqtt-data")).toBe(false);
+      await (
+        await manager.recreate(id, { newData: true })
+      ).done;
+      expect(manager.get(id).state).toBe("running");
+    });
+
+    it("an instance never started is not started by a recreate", async () => {
+      const op = await manager.install(z2m(await installBroker(), { start: false }));
+      await op.done;
+      docker.containers.delete("sowel-zigbee2mqtt");
+      docker.calls = [];
+      await (
+        await manager.recreate(op.instance.id)
+      ).done;
+      expect(manager.get(op.instance.id).state).toBe("stopped");
+      expect(docker.calls).not.toContain("start sowel-zigbee2mqtt");
+    });
+  });
+
+  it("keeps a failed install it could not clean up, with its first cause", async () => {
+    docker.onStart = () => {
+      throw new Error("port is already allocated");
+    };
+    docker.remove = async () => {
+      throw new Error("daemon restarting");
+    };
+    const id = await installBroker();
+    expect(manager.get(id)).toMatchObject({ state: "stopped" });
+    expect(steps()).toContain("start failed");
+    expect(docker.volumes.size).toBe(1);
+  });
+
+  it("refuses an entry a backup was edited to carry", async () => {
+    const id = await installBroker();
+    const entry = { ...entries.find((e) => e.id === "mosquitto")!, owner: "someone" };
+    db.prepare("UPDATE managed_service_instances SET entry = ?").run(JSON.stringify(entry));
+    docker.calls = [];
+    await (
+      await manager.recreate(id)
+    ).done;
+    expect(steps()).toContain("pull failed");
+    expect(docker.calls).toEqual([]);
+  });
+
   describe("uninstall", () => {
     it("is refused while another service uses it, and names it", async () => {
       const broker = await installBroker();
@@ -580,6 +704,34 @@ describe("ServiceManager", () => {
       await vi.advanceTimersByTimeAsync(11 * 60_000);
       await manager.reconcile();
       expect(alarms()).toEqual(["system.alarm.raised", "system.alarm.resolved"]);
+    });
+
+    it("does not take a container left without its files for a stopped one", async () => {
+      const id = await installBroker();
+      db.prepare("UPDATE managed_service_instances SET state = 'installing'").run();
+      docker.containers.get("sowel-mosquitto")!.status = "created";
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({ state: "error", stateReason: "interrupted" });
+      await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "interrupted" });
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id).state).toBe("running");
+    });
+
+    it("follows the services once a late Docker answers", async () => {
+      const id = await installBroker();
+      vi.useFakeTimers();
+      const info = docker.engineInfo;
+      docker.engineInfo = async () => {
+        throw new Error("not yet");
+      };
+      await manager.start();
+      docker.containers.get("sowel-mosquitto")!.status = "exited";
+      expect(manager.get(id).state).toBe("running");
+      docker.engineInfo = info;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(manager.get(id).state).toBe("stopped");
     });
 
     it("says an install was interrupted, and can make it again", async () => {

@@ -6,6 +6,8 @@ export class ServiceError extends Error {
     public readonly code: string,
     message: string,
     options?: ErrorOptions,
+    /** What the admin has to choose from. */
+    public readonly details?: Record<string, unknown>,
   ) {
     super(message, options);
     this.name = "ServiceError";

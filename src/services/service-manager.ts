@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
+import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type {
@@ -23,6 +24,7 @@ import {
   isSerialDevicePath,
   LABEL_INSTANCE,
   LABEL_MANAGED,
+  LABEL_NAME,
   LABEL_SERVICE,
   LABEL_SOWEL_ID,
   resolveInputs,
@@ -31,7 +33,7 @@ import {
   type ServicePlacement,
 } from "./container-spec.js";
 import type { DockerHost } from "./docker-host.js";
-import { imageRef } from "./manifest.js";
+import { imageRef, validateCatalogEntry } from "./manifest.js";
 import { generateSecrets } from "./secrets.js";
 import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
@@ -57,6 +59,11 @@ export interface InstallRequest {
   requires?: Record<string, ServiceRequirementSource>;
   /** False: created and wired, never started, to put existing data in first. */
   start?: boolean;
+  /**
+   * For a service whose data cannot be rebuilt, when an uninstalled one left
+   * some: the container name it belonged to, or "new" to leave it alone.
+   */
+  keptData?: string;
 }
 
 export interface ReconfigureRequest {
@@ -72,7 +79,7 @@ export interface StartedOperation {
 }
 
 /** What changes when an instance's container is replaced. */
-type Settings = Pick<ServiceInstance, "entry" | "inputs" | "secrets" | "external">;
+type Settings = Pick<ServiceInstance, "name" | "entry" | "inputs" | "secrets" | "external">;
 
 type Step = <T>(step: ServiceOperationStep, work: () => Promise<T>) => Promise<T>;
 
@@ -120,35 +127,49 @@ export class ServiceManager {
 
   async start(): Promise<void> {
     if (this.deps.shadowMode) return;
+    if (this.timer) return;
     for (const instance of this.store.list()) {
+      // The API answers before this runs: an operation may already be at work.
+      if (this.busy.has(instance.id)) continue;
       // Sowel stopped in the middle: nothing is retried on its own (spec, edge
       // cases). The admin gets Retry and Remove.
       if (instance.state === "installing" || instance.state === "updating") {
         this.setState(instance.id, "error", "interrupted");
       }
     }
-    const { available, reason } = await this.availability();
-    if (!available) {
+    // Without a socket there will be none until Sowel is started again. A Docker
+    // that does not answer may only be late: it is asked again.
+    if (!this.docker.isAvailable()) {
       if (this.store.list().length > 0) {
-        this.logger.warn({ reason }, "Docker not available, managed services are not followed");
+        this.logger.warn("No Docker socket, managed services are not followed");
       }
       return;
     }
-    if (this.store.list().length > 0) {
-      try {
-        // A recreate of Sowel's own container drops the network it had joined.
-        await this.placement();
-      } catch (err) {
-        this.logger.error({ err }, "Could not join the network of the managed services");
+    this.timer = setInterval(() => void this.follow(), RECONCILE_INTERVAL_MS);
+    this.timer.unref();
+    await this.follow();
+  }
+
+  /** Watch Docker's events, from the first time it answers, and look at every state. */
+  private async follow(): Promise<void> {
+    if (!this.stopWatching) {
+      const { available } = await this.availability();
+      // Stopped, or watched by an earlier call, while Docker answered.
+      if (!available || !this.timer || this.stopWatching) return;
+      this.stopWatching = this.docker.watchEvents(
+        { [LABEL_MANAGED]: "true", [LABEL_SOWEL_ID]: this.deps.sowelId },
+        (event) => this.onDockerEvent(event.action, event.attributes[LABEL_INSTANCE]),
+        () => void this.reconcile(),
+      );
+      if (this.store.list().length > 0) {
+        try {
+          // A recreate of Sowel's own container drops the network it had joined.
+          await this.placement();
+        } catch (err) {
+          this.logger.error({ err }, "Could not join the network of the managed services");
+        }
       }
     }
-    this.stopWatching = this.docker.watchEvents(
-      { [LABEL_MANAGED]: "true", [LABEL_SOWEL_ID]: this.deps.sowelId },
-      (event) => this.onDockerEvent(event.action, event.attributes[LABEL_INSTANCE]),
-      () => void this.reconcile(),
-    );
-    this.timer = setInterval(() => void this.reconcile(), RECONCILE_INTERVAL_MS);
-    this.timer.unref();
     await this.reconcile();
   }
 
@@ -185,7 +206,10 @@ export class ServiceManager {
       const seen = deriveState(mine, looping);
       // A failed operation left no container: its reason says more than "missing".
       const explained = instance.state === "error" || instance.state === "needs_attention";
-      if (!(seen.state === "missing" && explained)) {
+      // Cut short, its container may lack its files: only one that was started
+      // is known to be whole.
+      const unfinished = instance.stateReason === "interrupted" && !mine?.State.Running;
+      if (!unfinished && !(seen.state === "missing" && explained)) {
         this.setState(instanceId, seen.state, seen.reason);
       }
       this.updateAlarm(instance, looping, seen.state);
@@ -364,13 +388,15 @@ export class ServiceManager {
       id: randomUUID(),
       serviceId: entry.id,
       name,
-      containerName: await this.pickContainerName(entry.id),
+      containerName: await this.pickContainerName(entry, request.keptData),
       entry,
       previousEntry: null,
       inputs,
       secrets: generateSecrets(entry.manifest),
       external,
       hostPorts: {},
+      desired: request.start === false ? "stopped" : "running",
+      hasData: false,
       state: "installing",
       stateReason: null,
       createdAt: now,
@@ -408,10 +434,19 @@ export class ServiceManager {
           await step("health", () => this.waitHealthy(instance));
           return "running";
         } catch (err) {
-          await this.removeOwnContainer(instance);
-          // Only what this install created: a volume found from a previous one
-          // carries data.
-          for (const volume of createdVolumes) await this.docker.removeVolume(volume);
+          try {
+            await this.removeOwnContainer(instance);
+            // Only what this install created: a volume found from a previous one
+            // carries data.
+            for (const volume of createdVolumes) await this.docker.removeVolume(volume);
+          } catch (cleanupErr) {
+            // The instance stays, in error, so the admin can remove the rest.
+            this.logger.error(
+              { err: cleanupErr, instanceId: instance.id },
+              "Failed install not cleaned up",
+            );
+            throw err;
+          }
           this.store.delete(instance.id);
           this.eventBus.emit({ type: "service.removed", instanceId: instance.id });
           throw err;
@@ -509,11 +544,38 @@ export class ServiceManager {
     return { links, external };
   }
 
-  private async pickContainerName(serviceId: string): Promise<string> {
+  /**
+   * The name of a new container, and so of its volumes. Data that cannot be
+   * rebuilt and that an uninstalled instance left is never taken silently: on
+   * another dongle, the wrong Zigbee network would come back.
+   */
+  private async pickContainerName(
+    entry: ServiceCatalogEntry,
+    keptData: string | undefined,
+  ): Promise<string> {
     const prefix = (await this.docker.self())?.compose?.projectName ?? "sowel";
     const taken = new Set(this.store.list().map((i) => i.containerName));
-    let name = `${prefix}-${serviceId}`;
-    for (let n = 2; taken.has(name); n++) name = `${prefix}-${serviceId}-${n}`;
+    const kept = entry.manifest.preciousData ? await this.keptData(entry, taken) : [];
+    if (kept.length > 0 && keptData === undefined) {
+      throw new ServiceError(
+        409,
+        "kept_data",
+        `Data of an uninstalled ${entry.name} was kept: reuse it or start anew`,
+        undefined,
+        { kept },
+      );
+    }
+    let name: string;
+    if (keptData !== undefined && keptData !== "new") {
+      if (!kept.some((k) => k.containerName === keptData)) {
+        throw new ServiceError(400, "unknown_kept_data", "This data is not there any more");
+      }
+      name = keptData;
+    } else {
+      for (const { containerName } of kept) taken.add(containerName);
+      name = `${prefix}-${entry.id}`;
+      for (let n = 2; taken.has(name); n++) name = `${prefix}-${entry.id}-${n}`;
+    }
     const existing = await this.docker.inspect(name);
     if (existing) {
       throw new ServiceError(
@@ -523,6 +585,29 @@ export class ServiceManager {
       );
     }
     return name;
+  }
+
+  /** What uninstalled instances of a service left, by the container it was for. */
+  private async keptData(
+    entry: ServiceCatalogEntry,
+    taken: Set<string>,
+  ): Promise<Array<{ containerName: string; name: string }>> {
+    const volumes = await this.docker.listVolumes({
+      [LABEL_SOWEL_ID]: this.deps.sowelId,
+      [LABEL_SERVICE]: entry.id,
+    });
+    const kept = new Map<string, string>();
+    for (const volume of volumes) {
+      const suffix = entry.manifest.volumes
+        .map((v) => volumeName("", v.name))
+        .find((end) => volume.name.endsWith(end));
+      if (!suffix) continue;
+      const containerName = volume.name.slice(0, -suffix.length);
+      if (!taken.has(containerName)) {
+        kept.set(containerName, volume.labels[LABEL_NAME] ?? containerName);
+      }
+    }
+    return [...kept].map(([containerName, name]) => ({ containerName, name }));
   }
 
   /** The Docker network of the services, with Sowel on it when it can be. */
@@ -625,6 +710,11 @@ export class ServiceManager {
     operation: ServiceOperation,
     entry: ServiceCatalogEntry,
   ): Promise<void> {
+    // The entry comes from the database, which a restored backup may have written.
+    const errors = validateCatalogEntry(entry);
+    if (errors.length > 0) {
+      throw new ServiceError(409, "manifest_refused", `Service refused: ${errors[0]}`);
+    }
     const ref = imageRef(entry, entry.digest);
     if (await this.docker.hasImage(ref)) return;
     await this.docker.pull(ref, (percent) => {
@@ -657,8 +747,24 @@ export class ServiceManager {
         this.logger.info({ volume: name }, "Data of a previous install found, reused");
         continue;
       }
-      await this.docker.createVolume(name, instanceLabels(this.deps.sowelId, instance));
+      await this.docker.createVolume(name, {
+        ...instanceLabels(this.deps.sowelId, instance),
+        [LABEL_NAME]: instance.name,
+      });
       created.push(name);
+    }
+    this.store.update(instance.id, { hasData: true });
+  }
+
+  /** Refuse to start on empty volumes a service whose data is gone. */
+  private async requireData(instance: ServiceInstance): Promise<void> {
+    const { manifest } = instance.entry;
+    if (!manifest.preciousData || !instance.hasData) return;
+    for (const volume of manifest.volumes) {
+      const name = volumeName(instance.containerName, volume.name);
+      if (!(await this.docker.inspectVolume(name))) {
+        throw new ServiceError(409, "data_lost", `Its data is gone: the volume ${name} is missing`);
+      }
     }
   }
 
@@ -772,11 +878,15 @@ export class ServiceManager {
   // ── Everyday actions ──────────────────────────────────────
 
   startInstance(id: string): Promise<ServiceInstanceView> {
-    return this.act(id, "start", (instance) => this.startContainer(instance));
+    return this.act(id, "start", async (instance) => {
+      this.store.update(id, { desired: "running" });
+      await this.startContainer(instance);
+    });
   }
 
   stopInstance(id: string): Promise<ServiceInstanceView> {
     return this.act(id, "stop", async (instance) => {
+      this.store.update(id, { desired: "stopped" });
       await this.docker.stop(instance.containerName);
       this.restarts.clear(id);
     });
@@ -784,6 +894,7 @@ export class ServiceManager {
 
   restartInstance(id: string): Promise<ServiceInstanceView> {
     return this.act(id, "restart", async (instance) => {
+      this.store.update(id, { desired: "running" });
       // Stop then start, so a missing device is told as it is for a start.
       await this.docker.stop(instance.containerName);
       await this.startContainer(instance);
@@ -797,6 +908,9 @@ export class ServiceManager {
   ): Promise<ServiceInstanceView> {
     const instance = this.require(id);
     this.requireDocker();
+    if (instance.stateReason === "interrupted") {
+      throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
+    }
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
     try {
@@ -824,10 +938,23 @@ export class ServiceManager {
       ? this.resolveRequires(entry, request.requires, id)
       : { links, external: instance.external };
 
+    // The name alone is Sowel's own: nothing to stop for it.
+    const same = (a: object, b: object) => isDeepStrictEqual(a, b);
+    const onlyName =
+      same(inputs, instance.inputs) &&
+      same(resolved.links, links) &&
+      same(resolved.external, instance.external) &&
+      !JSON.stringify(entry.manifest).includes("instance.name");
+    if (onlyName) {
+      this.store.update(id, { name });
+      return { instance: this.get(id), done: Promise.resolve() };
+    }
+
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
-      before: () => this.store.update(id, { name }),
       work: async (step) => {
+        const given = this.givenToServices(id);
         const next: Settings = {
+          name,
           entry,
           inputs,
           external: resolved.external,
@@ -850,18 +977,22 @@ export class ServiceManager {
           },
           resolved.links,
         );
-        await this.pushToConsumers(id, step);
+        if (!same(given, this.givenToServices(id))) await this.pushToConsumers(id, step);
         return state;
       },
     });
   }
 
   /** Make the container of an instance again: it was removed, or never made. */
-  async recreate(id: string): Promise<StartedOperation> {
+  async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
+    if (!options.newData) await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
-      work: (step) => this.replace(instance, instance, step, () => this.checkDevice(instance)),
+      work: (step) => {
+        if (options.newData) this.store.update(id, { hasData: false });
+        return this.replace(instance, instance, step, () => this.checkDevice(instance));
+      },
     });
   }
 
@@ -880,17 +1011,23 @@ export class ServiceManager {
     const previousLinks = this.store.requiresOf(current.id);
     const before = await this.docker.inspect(current.containerName);
     if (before && !this.owns(before, current)) throw this.foreignContainer(current);
-    // An instance the admin stopped stays stopped with its new settings.
-    const wasStopped = before !== null && deriveState(before, false).state === "stopped";
+    // An instance the admin stopped stays stopped with its new settings. With no
+    // container to tell, or one never finished, it is what was asked for.
+    const wasStopped =
+      before && current.stateReason !== "interrupted"
+        ? deriveState(before, false).state === "stopped"
+        : current.desired === "stopped";
 
     const place = await step("check", async () => {
       await check();
+      await this.requireData(this.require(current.id));
       return this.placement();
     });
     await step("pull", () => this.pull(current.id, "reconfigure", next.entry));
 
     const put = async (settings: Settings, sources: Record<string, string>): Promise<void> => {
       this.store.update(current.id, {
+        name: settings.name,
         entry: settings.entry,
         inputs: settings.inputs,
         secrets: settings.secrets,
@@ -922,20 +1059,35 @@ export class ServiceManager {
     }
   }
 
-  /** Services that read this one's values get their container made again. */
+  /** Everything an instance gives to the services that use it. */
+  private givenToServices(id: string): Array<Record<string, string>> {
+    return this.require(id).entry.manifest.provides.map((p) =>
+      this.provided(id, p.capability, "service"),
+    );
+  }
+
+  /**
+   * Services that read this one's values get their container made again. One
+   * that fails is told as a failed step: this instance did change, and the
+   * others still have to follow.
+   */
   private async pushToConsumers(id: string, step: Step): Promise<void> {
     for (const consumerId of this.consumersOf(id)) {
       const consumer = this.require(consumerId);
       this.busy.add(consumerId);
       try {
-        await step("wire", () =>
-          this.replace(
+        await step("wire", async () => {
+          // Without a container, it reads the new values when it is recreated.
+          if (!(await this.docker.inspect(consumer.containerName))) return;
+          await this.replace(
             consumer,
             consumer,
             (_, work) => work(),
             async () => {},
-          ),
-        );
+          );
+        });
+      } catch (err) {
+        this.logger.error({ err, instanceId: consumerId }, "Service not given the new values");
       } finally {
         this.busy.delete(consumerId);
         await this.refresh(consumerId);

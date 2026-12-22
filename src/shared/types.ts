@@ -3382,6 +3382,10 @@ export interface ServiceInstance {
   external: Record<string, Record<string, string>>;
   /** Ports bound on 127.0.0.1 when Sowel does not share a Docker network. */
   hostPorts: Record<string, number>;
+  /** What the admin last asked for, for when there is no container to look at. */
+  desired: "running" | "stopped";
+  /** Its volumes were made once: a missing one is data lost, not a first start. */
+  hasData: boolean;
   state: ServiceState;
   stateReason: string | null;
   createdAt: string;

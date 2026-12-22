@@ -100,6 +100,9 @@ export function templateValues(
   return values;
 }
 
+/** Label of a volume: the instance's name when it was made, to recognise it later. */
+export const LABEL_NAME = "org.sowel.name";
+
 export const volumeName = (containerName: string, volume: string): string =>
   `${containerName}-${volume}`;
 
