@@ -1179,7 +1179,7 @@ export class ServiceManager implements ServiceDataExporter {
       const { id, name, containerName } = instance;
       const { backup } = instance.entry.manifest;
       const leave = (left: ServiceExport["left"]) => report.push({ id, name, files: [], left });
-      const folder = resolve(dir, id);
+      const folder = instanceFolder(dir, id);
       const waiting = existsSync(this.restoreOf(id));
       if (backup === false) {
         leave("not_saved");
