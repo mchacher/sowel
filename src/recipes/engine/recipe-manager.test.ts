@@ -327,6 +327,36 @@ describe("RecipeManager", () => {
       expect(reasons).toEqual(["restart"]);
     });
 
+    it("disable when the update changes an equipment, zone or equipment-list slot", () => {
+      manager.registerExternal({
+        id: "slotted",
+        name: "slotted",
+        description: "",
+        slots: [
+          { id: "light", name: "l", description: "", type: "equipment", required: true },
+          {
+            id: "lights",
+            name: "ls",
+            description: "",
+            type: "equipment",
+            list: true,
+            required: true,
+          },
+          { id: "zone", name: "z", description: "", type: "zone", required: true },
+          { id: "delay", name: "d", description: "", type: "number", required: true },
+        ],
+        validate: () => {},
+        createInstance: () => ({ stop: (reason) => void reasons.push(reason) }),
+      });
+      const base = { light: "a", lights: ["a", "b"], zone: "z1", delay: 1 };
+      const i = manager.createInstance("slotted", base);
+      manager.updateInstance(i.id, { ...base, delay: 2, lights: ["b", "a"] }); // same equipments
+      manager.updateInstance(i.id, { ...base, light: "c" });
+      manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"] });
+      manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"], zone: "z2" });
+      expect(reasons).toEqual(["restart", "disable", "disable", "disable"]);
+    });
+
     it("restart on a package update", () => {
       manager.createInstance("reasoned", {});
       manager.restartInstancesOfRecipe("reasoned");
