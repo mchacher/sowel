@@ -3,7 +3,6 @@ import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
 import { mkdir, rm, statfs } from "node:fs/promises";
-import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
@@ -41,6 +40,7 @@ import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import {
   checkServiceData,
+  instanceFolder,
   loadServiceData,
   saveServiceData,
   ServiceDataTooLargeError,
@@ -1155,7 +1155,7 @@ export class ServiceManager {
   }
 
   private snapshotOf(id: string): string {
-    return resolve(this.deps.snapshotDir, id);
+    return instanceFolder(this.deps.snapshotDir, id);
   }
 
   /** Make the container of an instance again: it was removed, or never made. */
