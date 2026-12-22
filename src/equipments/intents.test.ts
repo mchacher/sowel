@@ -168,7 +168,9 @@ describe("decideIntent — gate with explicit OPEN / CLOSE values", () => {
 
 // ---------------------------------------------------------------- service
 
-function harness(opts: { fail?: "result" | "throw" } = {}) {
+function harness(
+  opts: { fail?: "result" | "throw"; store?: Map<string, string>; start?: number } = {},
+) {
   const bus = new EventBus(logger);
   let gateState: unknown = "closed";
   const equipments: Record<string, { type: string; orders: unknown[] }> = {
@@ -192,6 +194,7 @@ function harness(opts: { fail?: "result" | "throw" } = {}) {
     getOrderBindingsWithDetails: (id: string) => equipments[id].orders,
     executeOrder: vi.fn(async (id: string, alias: string, value: unknown, source: unknown) => {
       sent.push([id, alias, value]);
+      bus.emit({ type: "equipment.order.started", equipmentId: id, orderAlias: alias });
       // what the real manager does after dispatch
       bus.emit({
         type: "equipment.order.executed",
@@ -204,8 +207,12 @@ function harness(opts: { fail?: "result" | "throw" } = {}) {
       return opts.fail === "result" ? { success: false, error: "x" } : { success: true };
     }),
   };
-  let t = 1_000_000;
-  const service = new IntentService(manager as never, bus, logger, () => t);
+  let t = opts.start ?? 1_000_000;
+  const store = opts.store && {
+    get: (k: string) => opts.store!.get(k),
+    set: (k: string, v: string) => void opts.store!.set(k, v),
+  };
+  const service = new IntentService(manager as never, bus, logger, () => t, store);
   return {
     service,
     bus,
@@ -259,10 +266,9 @@ describe("IntentService", () => {
   it("an impulse from another source (tile, recipe, API order) arms the lock too", async () => {
     const h = harness();
     h.bus.emit({
-      type: "equipment.order.executed",
+      type: "equipment.order.started",
       equipmentId: "gate",
       orderAlias: "command",
-      value: null,
       source: { kind: "recipe", instanceId: "i", recipeName: "r" },
     });
     h.setState("open");
@@ -272,12 +278,7 @@ describe("IntentService", () => {
     });
     // another alias does not arm it
     const h2 = harness();
-    h2.bus.emit({
-      type: "equipment.order.executed",
-      equipmentId: "gate",
-      orderAlias: "other",
-      value: 1,
-    });
+    h2.bus.emit({ type: "equipment.order.started", equipmentId: "gate", orderAlias: "other" });
     expect((await h2.service.execute("gate", "open", undefined, src)).result).toBe("sent");
   });
 
@@ -310,5 +311,142 @@ describe("IntentService", () => {
       result: "refused",
       reason: "unreachable",
     });
+  });
+});
+
+describe("spec 239 review fixes", () => {
+  const gateSubject = (extra = {}) => subject("gate", extra);
+  const decideGate = (extra: object, data: unknown[], intent: EquipmentIntent = "open") =>
+    decideIntent(gateSubject(extra), impulseOrders, data as never, intent, undefined, false);
+
+  it("a gate whose separate sensor died (degraded) is state_unknown", () => {
+    const data = [
+      datum("contact", "contact_door", true, { deviceName: "Sensor" }),
+      datum("state", "gate_state", "closed", { deviceId: "" }),
+    ];
+    expect(decideGate({ status: "degraded" }, data)).toMatchObject({ kind: "order" });
+    expect(
+      decideGate(
+        { status: "degraded", statusReason: { offlineDevices: ["Sensor"], staleBindings: [] } },
+        data,
+      ),
+    ).toEqual({ kind: "refuse", reason: "state_unknown" });
+    const stale = [datum("contact", "contact_door", true, { stale: true }), data[1]];
+    expect(decideGate({ status: "degraded" }, stale)).toEqual({
+      kind: "refuse",
+      reason: "state_unknown",
+    });
+  });
+
+  it("an offline controller with a healthy sensor does not block the impulse decision", () => {
+    const data = [
+      datum("contact", "contact_door", true, { deviceName: "Sensor" }),
+      datum("state", "gate_state", "closed", { deviceId: "" }),
+    ];
+    expect(
+      decideGate(
+        { status: "degraded", statusReason: { offlineDevices: ["Controller"], staleBindings: [] } },
+        data,
+      ),
+    ).toMatchObject({ kind: "order" });
+  });
+
+  it("annex equipment supports and executes no intent", () => {
+    expect(supportedIntents("light_onoff", lightOrders, [], { annexId: "a1" })).toEqual([]);
+    expect(
+      decideIntent(
+        subject("light_onoff", { annexId: "a1" }),
+        lightOrders,
+        [],
+        "turn_on",
+        undefined,
+        false,
+      ),
+    ).toEqual({ kind: "refuse", reason: "unsupported" });
+    expect(
+      decideIntent(
+        subject("gate", { annexId: "a1" }),
+        [order("command", "enum", "gate_trigger", ["OPEN", "CLOSE"])],
+        [],
+        "open",
+        undefined,
+        false,
+      ),
+    ).toEqual({ kind: "refuse", reason: "unsupported" });
+  });
+
+  it("supportedIntents agrees with the decision: no open under confirmation, none when disabled", () => {
+    const d = gateSensor("closed");
+    expect(supportedIntents("gate", impulseOrders, d, { requireConfirmation: true })).toEqual([
+      "close",
+    ]);
+    expect(supportedIntents("gate", impulseOrders, d, { enabled: false })).toEqual([]);
+    const explicit = [order("command", "enum", "gate_trigger", ["OPEN", "CLOSE", "STOP"])];
+    expect(supportedIntents("gate", explicit, [], { requireConfirmation: true })).toEqual([
+      "close",
+      "stop",
+    ]);
+  });
+
+  it("a tile impulse still in flight (started, not executed) blocks an intent", async () => {
+    const h = harness();
+    h.bus.emit({ type: "equipment.order.started", equipmentId: "gate", orderAlias: "command" });
+    expect(await h.service.execute("gate", "open", undefined, src)).toEqual({
+      result: "refused",
+      reason: "impulse_lock",
+    });
+  });
+
+  it("the lock survives a restart and expires after 60 s", async () => {
+    const store = new Map<string, string>();
+    const h = harness({ store });
+    await h.service.execute("gate", "open", undefined, src);
+    h.setState("open");
+    const h2 = harness({ store, start: 1_000_000 + 30_000 });
+    h2.setState("open");
+    expect(await h2.service.execute("gate", "close", undefined, src)).toEqual({
+      result: "refused",
+      reason: "impulse_lock",
+    });
+    const h3 = harness({ store, start: 1_000_000 + GATE_IMPULSE_LOCK_MS });
+    h3.setState("open");
+    expect((await h3.service.execute("gate", "close", undefined, src)).result).toBe("sent");
+  });
+
+  it("every refusal is logged", async () => {
+    const info = vi.spyOn(logger, "info");
+    const h = harness();
+    await h.service.execute("lamp", "open", undefined, src);
+    expect(info).toHaveBeenCalledWith(
+      { equipmentId: "lamp", intent: "open", reason: "unsupported" },
+      expect.any(String),
+    );
+    info.mockRestore();
+  });
+
+  it("a 400/404 from the order is invalid_order; other failures stay unreachable", async () => {
+    const { EquipmentError } = await import("./equipment-manager.js");
+    const h = harness();
+    h.manager.executeOrder.mockRejectedValueOnce(new EquipmentError("bad", 400));
+    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
+      result: "refused",
+      reason: "invalid_order",
+    });
+    h.manager.executeOrder.mockRejectedValueOnce(new EquipmentError("down", 503));
+    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
+      result: "refused",
+      reason: "unreachable",
+    });
+  });
+
+  it("dimmable and colour lights take on/off/toggle", () => {
+    for (const t of ["light_dimmable", "light_color"] as const) {
+      expect(supportedIntents(t, lightOrders, [])).toEqual(["turn_on", "turn_off", "toggle"]);
+    }
+  });
+
+  it("a gate whose trigger is aliased `command` without a category resolves", () => {
+    const o = [order("command", "enum", undefined, ["TOGGLE"])];
+    expect(supportedIntents("gate", o, gateSensor("open"))).toEqual(["open", "close"]);
   });
 });

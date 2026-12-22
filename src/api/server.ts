@@ -389,7 +389,7 @@ export async function createServer(deps: ServerDeps) {
   registerEquipmentRoutes(app, {
     equipmentManager,
     timedActionManager,
-    intentService: new IntentService(equipmentManager, eventBus, logger),
+    intentService: new IntentService(equipmentManager, eventBus, logger, Date.now, settingsManager),
     logger,
   });
   registerCameraRoutes(app, { equipmentManager, logger });

@@ -148,7 +148,7 @@ export type GateControl =
  * by its OPEN / CLOSE entries; one that has neither is not usable (undefined).
  */
 export function resolveGate(orders: readonly OrderLike[]): GateControl | undefined {
-  const trigger = findOrderByCategory(orders, ["gate_trigger"]);
+  const trigger = findOrderByCategory(orders, ["gate_trigger"], ["command"]);
   if (!trigger) return undefined;
   const enumValues = trigger.enumValues ?? [];
   if (enumValues.length <= 1) {

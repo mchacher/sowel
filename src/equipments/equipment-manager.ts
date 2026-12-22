@@ -1523,6 +1523,8 @@ export class EquipmentManager {
     // start is carried on `equipment.order.executed`, which comes after every
     // attempt: a gate that flipped in between already answered (spec 188 O2).
     const startedAt = Date.now();
+    // Spec 239 — before any send, so a gate lock arms even if the send fails.
+    this.eventBus.emit({ type: "equipment.order.started", equipmentId, orderAlias: alias, source });
     let successes = 0;
     let lastError: string | undefined;
     try {

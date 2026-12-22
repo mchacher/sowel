@@ -727,7 +727,8 @@ export type IntentRefusalReason =
   | "state_unknown" // the state needed to decide is unknown (moving, sensor offline)
   | "impulse_lock" // an impulse went to this gate less than 60 s ago
   | "confirmation_required" // spec 146: opening needs a confirmation an intent cannot give
-  | "unreachable" // the order could not be delivered
+  | "unreachable" // the order could not be delivered (transport failure)
+  | "invalid_order" // the core rejected the order itself (400/404: wiring or value, not transport)
   | "disabled" // the equipment is disabled
   | "invalid"; // bad intent or position
 
@@ -2006,6 +2007,14 @@ export type EngineEvent =
       previous: unknown;
       /** Optional source timestamp (epoch seconds) for aligned time-series writes. */
       sourceTimestamp?: number;
+    }
+  // Spec 239 — an order is about to be sent (after validation, before any send): lets a
+  // safety lock arm before the dispatch, whatever its outcome.
+  | {
+      type: "equipment.order.started";
+      equipmentId: string;
+      orderAlias: string;
+      source?: OrderSource;
     }
   | {
       type: "equipment.order.executed";

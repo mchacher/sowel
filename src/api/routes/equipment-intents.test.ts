@@ -95,8 +95,10 @@ describe("equipment intents routes", () => {
     expect((await post("lamp", { intent: "set_position", position: 150 })).statusCode).toBe(400);
   });
 
-  it("400 set_position without a position", async () => {
-    expect((await post("lamp", { intent: "set_position" })).json()).toEqual({
+  it("200 refused:invalid for set_position without a position (the schema allows it)", async () => {
+    const res = await post("lamp", { intent: "set_position" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
       result: "refused",
       reason: "invalid",
     });

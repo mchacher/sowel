@@ -1,4 +1,5 @@
 import type { EventBus } from "../core/event-bus.js";
+import type { SettingsManager } from "../core/settings-manager.js";
 import type { Logger } from "../core/logger.js";
 import type {
   DataBindingWithValue,
@@ -33,7 +34,8 @@ export const GATE_IMPULSE_LOCK_MS = 60_000;
 
 type Orders = readonly OrderBindingWithDetails[];
 type Data = readonly DataBindingWithValue[];
-type Subject = Pick<EquipmentWithDetails, "type" | "requireConfirmation" | "status">;
+type Subject = Pick<EquipmentWithDetails, "type" | "requireConfirmation" | "status"> &
+  Partial<Pick<EquipmentWithDetails, "statusReason" | "enabled" | "annexId">>;
 
 export type Decision =
   | { kind: "order"; alias: string; value: unknown; impulse?: true }
@@ -42,15 +44,27 @@ export type Decision =
 
 const refuse = (reason: IntentRefusalReason): Decision => ({ kind: "refuse", reason });
 
-const isOnOffType = (t: EquipmentType): boolean => t === "light_onoff" || t === "switch";
+const isOnOffType = (t: EquipmentType): boolean =>
+  t === "light_onoff" || t === "switch" || t === "light_dimmable" || t === "light_color";
 const isCoverType = (t: EquipmentType): boolean => t === "shutter" || t === "awning";
 
-/** The intents this equipment can honour, from its type, orders and data. */
+/**
+ * The intents this equipment can honour, from its type, orders and data. With
+ * `eq`, also what the POST would accept right now: nothing for a disabled or
+ * annex equipment, and no `open` while a gate requires confirmation (FR7).
+ */
 export function supportedIntents(
   type: EquipmentType,
   orders: Orders,
   data: Data,
+  eq?: Partial<Pick<EquipmentWithDetails, "requireConfirmation" | "enabled" | "annexId">>,
 ): EquipmentIntent[] {
+  if (eq?.enabled === false || eq?.annexId) return [];
+  const all = baseIntents(type, orders, data);
+  return type === "gate" && eq?.requireConfirmation ? all.filter((i) => i !== "open") : all;
+}
+
+function baseIntents(type: EquipmentType, orders: Orders, data: Data): EquipmentIntent[] {
   if (isOnOffType(type)) {
     return resolveOnOff(orders) ? ["turn_on", "turn_off", "toggle"] : [];
   }
@@ -96,7 +110,9 @@ export function decideIntent(
       return refuse("invalid");
     }
   }
-  if (!supportedIntents(eq.type, orders, data).includes(intent)) return refuse("unsupported");
+  // Annex equipment: the mirror does not copy require_confirmation, so no intent at all (spec 230).
+  if (eq.annexId) return refuse("unsupported");
+  if (!baseIntents(eq.type, orders, data).includes(intent)) return refuse("unsupported");
 
   if (isOnOffType(eq.type)) {
     const c = resolveOnOff(orders);
@@ -132,17 +148,36 @@ export function decideIntent(
   }
   // One impulse reverses whatever the gate is doing: send it only when the
   // known state says it moves the gate the requested way.
-  const state = eq.status === "offline" ? "unknown" : readGateState(data);
+  const state = gateSensorUnreliable(eq, data) ? "unknown" : readGateState(data);
   if (state === "unknown") return refuse("state_unknown");
   if (state === target) return { kind: "noop" };
   if (locked) return refuse("impulse_lock");
   return { kind: "order", alias: gate.alias, value: gate.value, impulse: true };
 }
 
+/**
+ * Equipment status is "offline" only when ALL devices are, and a contact
+ * reading is never stale: a dead sensor on a gate with a separate controller
+ * leaves a stale "closed". Judge the sensor bindings themselves.
+ */
+function gateSensorUnreliable(eq: Subject, data: Data): boolean {
+  if (eq.status === "offline") return true;
+  const offline = eq.statusReason?.offlineDevices ?? [];
+  return data.some(
+    (d) =>
+      d.deviceId !== "" &&
+      d.category !== "gate_state" &&
+      (d.category === "contact_door" || d.key.startsWith("RS")) &&
+      (d.stale || offline.includes(d.deviceName)),
+  );
+}
+
 type IntentDeps = Pick<
   EquipmentManager,
   "executeOrder" | "getById" | "getByIdWithDetails" | "getOrderBindingsWithDetails"
 >;
+
+const lockKey = (equipmentId: string): string => `gate.impulse_lock.${equipmentId}`;
 
 export class IntentService {
   private readonly lastImpulseAt = new Map<string, number>();
@@ -152,22 +187,40 @@ export class IntentService {
     eventBus: Pick<EventBus, "onType">,
     private readonly logger: Logger,
     private readonly now: () => number = Date.now,
+    private readonly store?: Pick<SettingsManager, "get" | "set">,
   ) {
-    // An impulse from the tile, a recipe or an order API moves the gate too.
-    eventBus.onType("equipment.order.executed", (e) => {
-      if (e.composite) return;
+    // An impulse from the tile, a recipe or an order API moves the gate too. It
+    // arms when the order STARTS, so one still in flight or one that fails
+    // (a lost ack does not mean the gate did not move) locks as well.
+    eventBus.onType("equipment.order.started", (e) => {
       const gate = this.gateTrigger(e.equipmentId);
       if (gate?.mode === "impulse" && gate.alias === e.orderAlias) this.arm(e.equipmentId);
     });
   }
 
   /** Spec 239 FR2 — the intents an equipment supports, for the read API. */
-  supportedFor(eq: Pick<EquipmentWithDetails, "type" | "orderBindings" | "dataBindings">) {
-    return supportedIntents(eq.type, eq.orderBindings, eq.dataBindings);
+  supportedFor(
+    eq: Pick<EquipmentWithDetails, "type" | "orderBindings" | "dataBindings"> &
+      Partial<Pick<EquipmentWithDetails, "requireConfirmation" | "enabled" | "annexId">>,
+  ) {
+    return supportedIntents(eq.type, eq.orderBindings, eq.dataBindings, eq);
   }
 
   /** Throws EquipmentError 404 for an unknown equipment, like an order. */
   async execute(
+    equipmentId: string,
+    intent: EquipmentIntent,
+    position: number | undefined,
+    source: OrderSource,
+  ): Promise<IntentResult> {
+    const out = await this.run(equipmentId, intent, position, source);
+    if (out.result === "refused") {
+      this.logger.info({ equipmentId, intent, reason: out.reason }, "Intent refused");
+    }
+    return out;
+  }
+
+  private async run(
     equipmentId: string,
     intent: EquipmentIntent,
     position: number | undefined,
@@ -201,7 +254,9 @@ export class IntentService {
       if (!out.success) return { result: "refused", reason: "unreachable" };
     } catch (err) {
       this.logger.warn({ equipmentId, intent, err }, "Intent order failed");
-      return { result: "refused", reason: "unreachable" };
+      // 400/404 is the core rejecting the order (wiring, value), not the transport.
+      const bad = err instanceof EquipmentError && (err.status === 400 || err.status === 404);
+      return { result: "refused", reason: bad ? "invalid_order" : "unreachable" };
     }
     return { result: "sent", alias: decision.alias, value: decision.value };
   }
@@ -212,11 +267,22 @@ export class IntentService {
   }
 
   private arm(equipmentId: string): void {
-    this.lastImpulseAt.set(equipmentId, this.now());
+    const at = this.now();
+    this.lastImpulseAt.set(equipmentId, at);
+    // Survives a restart; a failing store must not stop the impulse.
+    try {
+      this.store?.set(lockKey(equipmentId), String(at));
+    } catch (err) {
+      this.logger.warn({ equipmentId, err }, "Could not persist the gate impulse lock");
+    }
   }
 
   private isLocked(equipmentId: string): boolean {
-    const at = this.lastImpulseAt.get(equipmentId);
+    let at = this.lastImpulseAt.get(equipmentId);
+    if (at === undefined) {
+      const stored = Number(this.store?.get(lockKey(equipmentId)));
+      if (Number.isFinite(stored) && stored > 0) at = stored;
+    }
     return at !== undefined && this.now() - at < GATE_IMPULSE_LOCK_MS;
   }
 }
