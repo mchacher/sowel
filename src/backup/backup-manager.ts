@@ -8,6 +8,7 @@ import {
   unlinkSync,
   mkdtempSync,
   rmSync,
+  renameSync,
   openSync,
   createReadStream,
   createWriteStream,
@@ -26,6 +27,29 @@ import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import { INSTANCE_MARKER_FILE } from "../core/instance-identity.js";
+
+/** Data of the managed services, for the archive (spec 238, FR10). */
+export interface ServiceDataExporter {
+  /** Copy each service's data into its own folder of `dir`, named by its id. */
+  exportData(dir: string): Promise<ServiceExport[]>;
+}
+
+export interface ServiceExport {
+  id: string;
+  name: string;
+  /** Files of `<dir>/<id>/`. */
+  files: string[];
+  /** Why its data is not in the archive, or null when it is. */
+  left: "too_large" | "not_saved" | "busy" | "no_container" | "failed" | null;
+}
+
+/** Archive folder of the services' data, and its report. */
+const SERVICES_PREFIX = "services/";
+const SERVICES_REPORT = "services/report.json";
+/** `services/<instance id>/<n>.tar`: nothing else is written back. */
+const SERVICE_ENTRY = /^services\/([0-9a-f-]{36})\/(\d{1,2}\.tar)$/;
+/** Where a restore leaves it, for the services to take at the next boot. */
+export const SERVICE_RESTORE_SUBDIR = "service-restore";
 
 export interface BackupManagerDeps {
   db: Database.Database;
@@ -255,6 +279,8 @@ export interface RestoreResult {
    * reported here so the loss is not left to a log line (#939).
    */
   columnsSkipped: { table: string; columns: string[] }[];
+  /** Managed services whose data is not in the archive, and why (spec 238). */
+  servicesWithoutData: { name: string; reason: string }[];
   restartRequired: true;
 }
 
@@ -271,6 +297,7 @@ export class BackupManager {
   private logger: Logger;
   private dataDir: string;
   private maxRestoreBytes: number;
+  private services: ServiceDataExporter | null = null;
 
   constructor(deps: BackupManagerDeps) {
     this.db = deps.db;
@@ -278,6 +305,11 @@ export class BackupManager {
     this.logger = deps.logger.child({ module: "backup-manager" });
     this.dataDir = deps.dataDir;
     this.maxRestoreBytes = deps.maxRestoreBytes ?? DEFAULT_MAX_RESTORE_BYTES;
+  }
+
+  /** Set once the services are known; without it, a backup has none of their data. */
+  attachServices(services: ServiceDataExporter): void {
+    this.services = services;
   }
 
   // ============================================================
@@ -293,6 +325,10 @@ export class BackupManager {
    * BEFORE calling this method.
    */
   async buildArchive(archive: Archiver): Promise<void> {
+    // 0. The services first: an update that ends meanwhile then leaves older
+    // data with a newer version, which it can read, and never the reverse.
+    await this.appendServices(archive);
+
     // 1. Collect SQLite data
     const tables: Record<string, unknown[]> = {};
     let totalRows = 0;
@@ -400,6 +436,45 @@ export class BackupManager {
     }
 
     this.logger.info("Backup export completed — ZIP archive ready");
+  }
+
+  /**
+   * The managed services' data, one tar per path, and what was left out. A
+   * service that cannot be read never fails the backup: it is named instead.
+   */
+  private async appendServices(archive: Archiver): Promise<void> {
+    if (!this.services || archive.destroyed) return;
+    const spoolDir = mkdtempSync(resolve(tmpdir(), SPOOL_DIR_PREFIX));
+    try {
+      const report = await this.services.exportData(spoolDir);
+      if (report.length === 0) return;
+      for (const service of report) {
+        if (service.left) {
+          this.logger.warn(
+            { service: service.name, reason: service.left },
+            "Backup export: data of a managed service left out",
+          );
+          continue;
+        }
+        for (const file of service.files) {
+          if (archive.destroyed) return;
+          const path = resolve(spoolDir, service.id, file);
+          // Opened now: the file is unlinked below, before archiver reads it.
+          const source = createReadStream(path, { fd: openSync(path, "r") });
+          archive.once("close", () => source.destroy());
+          source.once("error", (err) => {
+            this.logger.error({ err, service: service.name }, "Backup export failed");
+            archive.destroy(err);
+          });
+          archive.append(source, { name: `${SERVICES_PREFIX}${service.id}/${file}` });
+        }
+      }
+      if (archive.destroyed) return;
+      const lines = report.map(({ id, name, left }) => ({ id, name, left }));
+      archive.append(JSON.stringify(lines, null, 2), { name: SERVICES_REPORT });
+    } finally {
+      rmSync(spoolDir, { recursive: true, force: true });
+    }
   }
 
   /**
@@ -843,6 +918,8 @@ export class BackupManager {
       this.logger.info({ filesRestored }, "Data files restored");
     }
 
+    const servicesWithoutData = this.restoreServices(zip, payload, restoreBytes);
+
     this.logger.info(
       { exportedAt: payload.exportedAt, influxPointsRestored, filesRestored, filesSkipped },
       "Backup restore completed — restart server to reload",
@@ -855,8 +932,67 @@ export class BackupManager {
       filesRestored,
       filesSkipped,
       columnsSkipped,
+      servicesWithoutData,
       restartRequired: true,
     };
+  }
+
+  /**
+   * Leave the services' data where they look for it at the next boot. Nothing
+   * is done in Docker here: Sowel restarts first, on the restored database.
+   * The folder is there whenever the archive has services, data or not: it is
+   * what says that missing containers are to be made again.
+   */
+  private restoreServices(
+    zip: AdmZip,
+    payload: BackupPayload,
+    alreadyRestored: number,
+  ): RestoreResult["servicesWithoutData"] {
+    const final = resolve(this.dataDir, SERVICE_RESTORE_SUBDIR);
+    // Written aside, then renamed: a full disk must not leave half a copy.
+    const dir = `${final}.partial`;
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(final, { recursive: true, force: true });
+    const rows = (payload.tables.managed_service_instances ?? []) as Array<{
+      id: string;
+      name: string;
+    }>;
+    if (rows.length === 0) return [];
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+
+    let bytes = alreadyRestored;
+    const withData = new Set<string>();
+    for (const entry of zip.getEntries()) {
+      const [, id, file] = SERVICE_ENTRY.exec(entry.entryName) ?? [];
+      if (!id || !file || isSymlinkEntry(entry)) continue;
+      if (!rows.some((row) => row.id === id)) continue;
+      // The declared size first: the entry is read whole.
+      bytes += entry.header.size;
+      if (bytes > this.maxRestoreBytes) {
+        throw new BackupSizeCapExceededError(bytes, this.maxRestoreBytes);
+      }
+      mkdirSync(resolve(dir, id), { recursive: true, mode: 0o700 });
+      writeFileSync(resolve(dir, id, file), entry.getData(), { mode: 0o600 });
+      withData.add(id);
+    }
+
+    renameSync(dir, final);
+
+    let report: Array<{ id: string; left: string | null }> = [];
+    try {
+      const entry = zip.getEntry(SERVICES_REPORT);
+      const parsed: unknown = entry ? JSON.parse(entry.getData().toString("utf-8")) : [];
+      if (Array.isArray(parsed)) report = parsed as typeof report;
+    } catch (err) {
+      this.logger.warn({ err }, "Backup restore: the services report is not readable");
+    }
+    this.logger.info({ services: rows.length, withData: withData.size }, "Services to restore");
+    return rows
+      .filter((row) => !withData.has(row.id))
+      .map((row) => ({
+        name: row.name,
+        reason: String(report.find((line) => line?.id === row.id)?.left ?? "not_in_archive"),
+      }));
   }
 
   /**

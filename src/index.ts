@@ -58,7 +58,7 @@ import { DockerHost } from "./services/docker-host.js";
 import { ServiceCatalog } from "./services/service-catalog.js";
 import { ServiceManager } from "./services/service-manager.js";
 import { ServiceWiring } from "./services/service-wiring.js";
-import { BackupManager } from "./backup/backup-manager.js";
+import { BackupManager, SERVICE_RESTORE_SUBDIR } from "./backup/backup-manager.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
 import { MfaService } from "./auth/mfa-service.js";
@@ -698,6 +698,7 @@ async function main() {
     sowelId: identity.instanceId,
     shadowMode: config.shadowMode,
     snapshotDir: resolve(config.dataDir, "service-snapshots"),
+    restoreDir: resolve(config.dataDir, SERVICE_RESTORE_SUBDIR),
   });
   const serviceWiring = new ServiceWiring({
     db,
@@ -709,6 +710,7 @@ async function main() {
     logger,
   });
   serviceManager.attachWiring(serviceWiring);
+  backupManager.attachServices(serviceManager);
   integrationRegistry.setServiceDiagnosis((id) => serviceWiring.diagnose(id));
 
   // 15. Start Fastify server BEFORE integrations (UI available immediately)

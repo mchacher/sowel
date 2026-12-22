@@ -3442,6 +3442,8 @@ export interface ServiceRollback extends Pick<
 > {
   links: Record<string, string>;
   wasStopped: boolean;
+  /** The update ended, on a service left stopped: its first run is the test. */
+  unproven?: boolean;
 }
 
 /** An instance as the API gives it. */

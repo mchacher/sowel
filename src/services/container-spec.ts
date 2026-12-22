@@ -100,6 +100,8 @@ export function templateValues(
   return values;
 }
 
+/** Label of a container: the catalog entry it was made from, as JSON. */
+export const LABEL_ENTRY = "org.sowel.entry";
 /** Label of a volume: the instance's name when it was made, to recognise it later. */
 export const LABEL_NAME = "org.sowel.name";
 
@@ -188,7 +190,10 @@ export function buildContainerSpec(args: {
     Image: image,
     ...(manifest.user ? { User: manifest.user } : {}),
     Env: fillEnv(manifest.env, values),
-    Labels: instanceLabels(sowelId, instance),
+    Labels: {
+      ...instanceLabels(sowelId, instance),
+      [LABEL_ENTRY]: JSON.stringify(instance.entry),
+    },
     ExposedPorts: exposed,
     Healthcheck: {
       Test: healthTest(manifest.health),
