@@ -3,11 +3,10 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   CURVE_RULE,
   GROUP_COLOR,
-  liveValueOf,
+  groupReading,
+  highlightFirst,
   stepValueAt,
-  valueAtCursor,
   windowExtremes,
-  type CursorValue,
   type GroupKey,
   type LaneGroup,
 } from "./room-lanes";
@@ -17,7 +16,8 @@ import type { ZoneAggregatedData } from "../../types";
 /**
  * Spec 232 — the readout of the room history page: one tile per group, its
  * value at the cursor. While the cursor sits on now, a group the zone has a
- * live value for shows that value, the one its pill shows.
+ * live value for shows that value, the one its pill shows. Not on a phone,
+ * where each lane carries its own value (amended 2026-12-22).
  */
 interface RoomHistoryTilesProps {
   groups: LaneGroup[];
@@ -26,21 +26,16 @@ interface RoomHistoryTilesProps {
   /** The cursor is on now, on the current window. */
   live: boolean;
   zoneData: ZoneAggregatedData | undefined;
-  /** Phones: 2 or 3 columns; 3 columns drop the sub-line. */
-  compact: boolean;
   /** The window shown, for the lowest and highest values. */
   from: number;
   end: number;
 }
 
 export function RoomHistoryTiles(props: RoomHistoryTilesProps) {
-  const { groups, highlight, cursor, live, zoneData, compact, from, end } = props;
+  const { groups, highlight, cursor, live, zoneData, from, end } = props;
   const { t } = useTranslation();
-  const cols = compact ? (groups.length > 3 ? 3 : 2) : Math.max(groups.length, 4);
-  const dense = compact && groups.length > 3;
-  const ordered = highlight
-    ? [...groups].sort((a, b) => Number(b.key === highlight) - Number(a.key === highlight))
-    : groups;
+  const cols = Math.max(groups.length, 4);
+  const ordered = highlightFirst(groups, highlight);
 
   // One sub line per tile, worked out first so the cards keep their lines level.
   const subOf = (g: LaneGroup): string => {
@@ -61,8 +56,7 @@ export function RoomHistoryTiles(props: RoomHistoryTilesProps) {
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {ordered.map((g) => {
-        const fromLive = live ? liveValueOf(g.key, zoneData) : null;
-        const v: CursorValue = fromLive ?? valueAtCursor(g.aggregate, cursor);
+        const v = groupReading(g, cursor, live, zoneData);
         const ex =
           g.aggregate.kind === "line"
             ? windowExtremes(g.aggregate.points, from, end, g.aggregate.stepped)
@@ -81,10 +75,10 @@ export function RoomHistoryTiles(props: RoomHistoryTilesProps) {
             <div className="text-lead font-semibold text-text tabular-nums truncate">
               {cursorWord(t, g.key, v)}
             </div>
-            {!dense && anySub && (
+            {anySub && (
               <div className="text-caption text-text-tertiary truncate min-h-4">{sub}</div>
             )}
-            {!dense && ex && (
+            {ex && (
               // The window's lowest and highest values, the same as the plot's.
               <div className="flex items-center gap-2 text-caption text-text-secondary tabular-nums whitespace-nowrap">
                 <span className="inline-flex items-center gap-0.5">

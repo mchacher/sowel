@@ -4,6 +4,9 @@ import {
   bandInRange,
   windowExtremes,
   curveRange,
+  freeLabelSpot,
+  groupReading,
+  highlightFirst,
   aggregateCurves,
   bandIntervals,
   buildRoomLanes,
@@ -847,5 +850,156 @@ describe("buildRoomLanes with sub-zone detail (spec 235)", () => {
     const res = result([pir("PIR a", "rdc", 60), pir("PIR b", "rdc", 120)]);
     const [presence] = buildRoomLanes(res, null, byZone);
     expect(presence.detail).toEqual([]);
+  });
+});
+
+describe("highlightFirst (spec 232, phone layout)", () => {
+  const groups = buildRoomLanes(
+    result([
+      series("t", "temperature", [
+        [0, 20],
+        [10, 21],
+      ]),
+      series("h", "humidity", [
+        [0, 40],
+        [10, 41],
+      ]),
+      series("m", "motion", [
+        [0, 0],
+        [10, 1],
+      ]),
+    ]),
+    null,
+  );
+  it("puts the tapped group first, even a band before the curves", () => {
+    expect(highlightFirst(groups, "presence").map((g) => g.key)).toEqual([
+      "presence",
+      "temp",
+      "hum",
+    ]);
+  });
+  it("keeps the order without a tapped group, or with one the room lacks", () => {
+    const order = ["temp", "hum", "presence"];
+    expect(highlightFirst(groups, null).map((g) => g.key)).toEqual(order);
+    expect(highlightFirst(groups, "co2").map((g) => g.key)).toEqual(order);
+  });
+});
+
+describe("groupReading (spec 232, phone layout)", () => {
+  const [temp] = buildRoomLanes(
+    result([
+      series("t", "temperature", [
+        [0, 20],
+        [10, 22],
+      ]),
+    ]),
+    null,
+  );
+  const agg = { temperature: 25 } as ZoneAggregatedData;
+  it("reads the live value, the pill's, while the cursor is on now", () => {
+    expect(groupReading(temp, T0 + 5 * MIN, true, agg)).toEqual({ kind: "number", value: 25 });
+  });
+  it("reads the history once the cursor has moved", () => {
+    expect(groupReading(temp, T0 + 5 * MIN, false, agg)).toEqual({ kind: "number", value: 21 });
+  });
+  it("falls back to the history when the zone has no live value", () => {
+    const none = { temperature: null } as ZoneAggregatedData;
+    expect(groupReading(temp, T0 + 5 * MIN, true, none)).toEqual({ kind: "number", value: 21 });
+    expect(groupReading(temp, T0 + 5 * MIN, true, undefined)).toEqual({
+      kind: "number",
+      value: 21,
+    });
+  });
+});
+
+describe("freeLabelSpot (spec 232, phone layout)", () => {
+  const box = { left: 0, right: 300, top: 0, bottom: 80 };
+  const flat: Point[] = [[0, 40]];
+  it("names the line under it at the right end when the curve runs above", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 20],
+        [300, 20],
+      ],
+      flat,
+      box,
+      60,
+    );
+    expect(spot).toEqual({ right: 300, baseline: 52 });
+  });
+  it("goes above the line when the curve runs just under it", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 48],
+        [300, 48],
+      ],
+      flat,
+      box,
+      60,
+    );
+    expect(spot).toEqual({ right: 300, baseline: 36 });
+  });
+  it("slides left past a stretch the curve crosses on both sides", () => {
+    // A curve zigzagging across the line over the last 100 px, above it before.
+    const curve: Point[] = [
+      [0, 10],
+      [200, 10],
+      [220, 60],
+      [240, 20],
+      [260, 60],
+      [280, 20],
+      [300, 60],
+    ];
+    const spot = freeLabelSpot(curve, flat, box, 60);
+    expect(spot).not.toBeNull();
+    expect(spot!.right).toBeLessThan(220);
+  });
+  it("sees a curve that crosses the label between two far points", () => {
+    expect(
+      freeLabelSpot(
+        [
+          [0, 10],
+          [300, 50],
+        ],
+        flat,
+        { ...box, left: 240 },
+        60,
+      ),
+    ).toEqual({
+      right: 300,
+      baseline: 36,
+    });
+  });
+  it("draws nothing when no place is free", () => {
+    const curve: Point[] = Array.from({ length: 61 }, (_, i) => [i * 5, i % 2 ? 0 : 80]);
+    expect(freeLabelSpot(curve, flat, box, 60)).toBeNull();
+  });
+  it("does not straddle a change of the setpoint", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 5],
+        [300, 5],
+      ],
+      [
+        [0, 60],
+        [280, 40],
+      ],
+      box,
+      60,
+    );
+    expect(spot!.right).toBeLessThanOrEqual(280);
+  });
+  it("draws nothing when the stretch is shorter than the label", () => {
+    expect(
+      freeLabelSpot(
+        [
+          [0, 5],
+          [300, 5],
+        ],
+        flat,
+        { ...box, left: 260 },
+        60,
+      ),
+    ).toBeNull();
   });
 });

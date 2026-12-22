@@ -24,8 +24,38 @@
 - « Détail » is no longer a blue link beside the name: the name itself is the toggle, with a chevron
   and the number of equipments (« › Température 2 »). Names are HTML over the plot, not SVG text.
 
-The body below is the spec as shipped; where it describes pill outlines or the button by the title,
-the amendment above supersedes it.
+**Amended 2026-12-22 (phone layout, maintainer's choice of mockup A, « one row per measure »):**
+
+On a phone (< 640 px) the page was hard to read: eight tiles repeated the names of the lanes and
+pushed the first curve to mid-screen, three values were cut (« mouveme… »), scale and setpoint labels
+sat on the curves, and the cursor time left the screen on scroll. Below 640 px:
+
+- **No tiles.** Each lane's name line carries, from left to right: the name (with a chevron when it
+  opens a detail; the count moves to the accessible name), ↓ and ↑ for a curve, and the value at the
+  cursor (`text-lead`, semibold), the live value while the cursor is on now. Values are never cut.
+  Below a 290 px plot, ↓ and ↑ give way.
+- **The time axis is on top** of the plot card, with the cursor time as a chip, and stays under the
+  top bar while the lanes scroll. Over seven days its ticks are the weekday alone.
+- **A lane holds its curve, the night, the setpoint and the two rings.** No area fill, gridline,
+  scale label, comfort band or lane background; the cursor line stays inside the lanes, off the names.
+- **The setpoint's name** goes where the curve leaves room, on the current setpoint's own stretch
+  (under the line, else above, sliding left); with no room it is left out.
+- **Header**: back, title and period on one line, then the window between its two arrows. The zone
+  name is not repeated: the top bar has it.
+- The group of the tapped pill is the first lane, a band included.
+- The tile's sub-line (« moyenne de 2 ») has no equivalent; it was already dropped above three groups.
+
+From 640 px nothing changes. Mockup B (one large curve, the other measures as a list) was turned
+down: it loses the comparison between lanes.
+
+- [x] AC11: at 390 px no tile is drawn, and every lane shows its whole value at the cursor.
+- [x] AC12: scrolling the lanes keeps the axis and the cursor time on screen.
+- [x] AC13: no text is drawn over a curve, over 24 h and 7 d.
+- [x] AC14: at 320 px there is no horizontal scroll; in English every line fits.
+- [x] AC15: the page is unchanged from 640 px.
+
+The body below is the spec as shipped; where it describes pill outlines, the button by the title or
+the phone layout, the amendments above supersede it.
 
 ## Context
 

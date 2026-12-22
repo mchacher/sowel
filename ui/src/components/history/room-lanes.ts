@@ -696,3 +696,74 @@ export function windowExtremes(
   }
   return min[1] === max[1] ? null : { min, max };
 }
+
+// ============================================================
+// Spec 232, amended 2026-12-22 — the phone layout
+// ============================================================
+
+/** The group of the tapped pill first, the others in their order. */
+export function highlightFirst(groups: LaneGroup[], highlight: GroupKey | null): LaneGroup[] {
+  if (!highlight) return groups;
+  return [...groups].sort((a, b) => Number(b.key === highlight) - Number(a.key === highlight));
+}
+
+/**
+ * A group's value as the page reads it: the live one while the cursor sits on
+ * now (what its pill shows), else the history at the cursor.
+ */
+export function groupReading(
+  g: LaneGroup,
+  cursor: number,
+  live: boolean,
+  agg: ZoneAggregatedData | undefined,
+): CursorValue {
+  return (live ? liveValueOf(g.key, agg) : null) ?? valueAtCursor(g.aggregate, cursor);
+}
+
+/** Room a label needs on each side of its line, and between it and the curve (px). */
+const LABEL_H = 13;
+const LABEL_GAP = 2;
+const LABEL_STEP = 8;
+
+/**
+ * Where to name a stepped line (the setpoint) without covering the curve. All
+ * in pixels: slides from the right end to the left, under the line first, then
+ * above, and stops at the first place the curve stays out of. Null when there
+ * is none: the label is then left out rather than drawn over the curve.
+ */
+export function freeLabelSpot(
+  curve: Point[],
+  line: Point[],
+  box: { left: number; right: number; top: number; bottom: number },
+  labelWidth: number,
+): { right: number; baseline: number } | null {
+  const curveAt = (x: number): number | null => {
+    const v = valueAtCursor(
+      { kind: "line", id: "", name: null, points: curve, unit: null, decimals: 0 },
+      x,
+    );
+    return v?.kind === "number" ? v.value : null;
+  };
+  for (let right = box.right; right - labelWidth >= box.left; right -= LABEL_STEP) {
+    const left = right - labelWidth;
+    const y = stepValueAt(line, left);
+    if (y === null || line.some((p) => p[0] > left && p[0] < right && p[1] !== y)) continue;
+    const ys = [
+      curveAt(left),
+      curveAt(right),
+      ...curve.filter((p) => p[0] > left && p[0] < right).map((p) => p[1]),
+    ].filter((v): v is number => v !== null);
+    const clear = (a: number, b: number) =>
+      a >= box.top && b <= box.bottom && !crosses(ys, a - LABEL_GAP, b + LABEL_GAP);
+    if (clear(y + LABEL_GAP, y + LABEL_GAP + LABEL_H))
+      return { right, baseline: y + LABEL_GAP + LABEL_H - 3 };
+    if (clear(y - LABEL_GAP - LABEL_H, y - LABEL_GAP))
+      return { right, baseline: y - LABEL_GAP - 2 };
+  }
+  return null;
+}
+
+/** Whether a curve running through these heights enters [a, b]. */
+function crosses(ys: number[], a: number, b: number): boolean {
+  return ys.length > 0 && Math.min(...ys) < b && Math.max(...ys) > a;
+}
