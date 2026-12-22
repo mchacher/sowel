@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type Database from "better-sqlite3";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buffer } from "node:stream/consumers";
@@ -147,10 +147,13 @@ class FakeDocker {
   /** What is in each data volume: file name → content. */
   content = new Map<string, Record<string, string>>();
   removedImages: string[] = [];
+  /** A backup reads a running service; an update must have stopped it. */
+  readRunning = false;
   removeImage = async (ref: string) => void this.removedImages.push(ref);
   getArchive = async (ref: string) => {
     const { name, c } = this.find(ref)!;
-    if (c.status === "running") throw new Error("data read while it is written");
+    if (c.status === "running" && !this.readRunning)
+      throw new Error("data read while it is written");
     const tar = pack();
     for (const [file, text] of Object.entries(this.content.get(name) ?? {})) {
       tar.entry({ name: `data/${file}` }, text);
@@ -200,7 +203,8 @@ describe("ServiceManager", () => {
       logger,
       sowelId: "me",
       shadowMode: false,
-      snapshotDir,
+      snapshotDir: join(snapshotDir, "snapshots"),
+      restoreDir: join(snapshotDir, "restore"),
       healthPollMs: 1,
       ...over,
     });
@@ -577,7 +581,7 @@ describe("ServiceManager", () => {
       );
       expect(image()).toContain("b".repeat(64));
       expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "running" });
-      expect(existsSync(join(snapshotDir, id, "0.tar"))).toBe(true);
+      expect(existsSync(join(snapshotDir, "snapshots", id, "0.tar"))).toBe(true);
       expect(docker.volumes.size).toBe(2);
       expect(docker.removedImages).toEqual([]);
     });
@@ -727,6 +731,158 @@ describe("ServiceManager", () => {
       await run();
       expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "stopped" });
       expect(docker.calls).not.toContain(`start ${NAME}`);
+    });
+  });
+
+  describe("backup and restore", () => {
+    const NAME = "sowel-zigbee2mqtt";
+    let id: string;
+    let broker: string;
+    let saved: string;
+    const restoreDir = () => join(snapshotDir, "restore");
+    beforeEach(async () => {
+      broker = await installBroker();
+      const op = await manager.install(z2m(broker));
+      await op.done;
+      id = op.instance.id;
+      docker.content.set(NAME, { "database.db": "network", "log/a": "x" });
+      docker.readRunning = true;
+      saved = join(snapshotDir, "export");
+      docker.calls = [];
+    });
+    /** Another machine: nothing in Docker, the archive's data waiting. */
+    const elsewhere = async () => {
+      await manager.exportData(saved);
+      docker = new FakeDocker();
+      cpSync(saved, restoreDir(), { recursive: true });
+      manager.stop();
+      manager = make();
+    };
+
+    it("copies each service without stopping it, and names what it leaves out", async () => {
+      const report = await manager.exportData(saved);
+      expect(new Set(report)).toEqual(
+        new Set([
+          { id: broker, name: "Mosquitto", files: ["0.tar"], left: null },
+          { id, name: "Maison", files: ["0.tar"], left: null },
+        ]),
+      );
+      expect(docker.calls).toEqual([]);
+
+      docker.containers.delete("sowel-mosquitto");
+      docker.getArchive = async () => {
+        throw new Error("daemon gone");
+      };
+      const second = await manager.exportData(join(snapshotDir, "export2"));
+      expect(Object.fromEntries(second.map((r) => [r.name, r.left]))).toEqual({
+        Mosquitto: "no_container",
+        Maison: "failed",
+      });
+    });
+
+    it("comes back on another machine, with its network", async () => {
+      await elsewhere();
+      await manager.start();
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+      expect(manager.get(id)).toMatchObject({ state: "running", name: "Maison" });
+      expect(manager.get(broker).state).toBe("running");
+      expect(existsSync(restoreDir())).toBe(false);
+    });
+
+    it("keeps the data of a machine that still has the service", async () => {
+      await manager.exportData(saved);
+      cpSync(saved, restoreDir(), { recursive: true });
+      docker.content.set(NAME, { "database.db": "newer" });
+      await manager.start();
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "newer" });
+      expect(docker.calls).toEqual([]);
+      expect(existsSync(restoreDir())).toBe(false);
+    });
+
+    it("saved in the middle of an update, comes back as before it", async () => {
+      await manager.stopInstance(id);
+      const entry = entries.find((e) => e.id === "zigbee2mqtt")!;
+      const { version } = entry;
+      entry.version = "9.0.0";
+      entry.digest = `sha256:${"b".repeat(64)}`;
+      docker.putArchive = async () => {
+        throw new Error("disk full");
+      };
+      docker.createContainer = async () => {
+        docker.content.set(NAME, { "database.db": "migrated" });
+        throw new Error("refused");
+      };
+      await (
+        await manager.update(id)
+      ).done;
+      await elsewhere();
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({ version, state: "stopped" });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+    });
+
+    it("waits for the dongle, its data already in place", async () => {
+      await elsewhere();
+      docker.plugged = [];
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({
+        state: "needs_attention",
+        stateReason: "device_missing",
+      });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+      docker.plugged = [DONGLE];
+      expect((await manager.startInstance(id)).state).toBe("running");
+    });
+
+    it("does not start an empty network when the archive has no data", async () => {
+      await elsewhere();
+      rmSync(join(restoreDir(), id), { recursive: true });
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({ state: "error", stateReason: "data_lost" });
+      expect(docker.volumes.has(`${NAME}-data`)).toBe(false);
+      expect(manager.get(broker).state).toBe("running");
+    });
+
+    it("leaves a foreign container alone, and restores once it is gone", async () => {
+      await elsewhere();
+      docker.containers.set(NAME, {
+        id: "foreign",
+        options: { Labels: {}, HostConfig: {} },
+        files: new Map(),
+        status: "running",
+        error: "",
+        health: "",
+        restarts: 0,
+      });
+      await manager.start();
+      expect(manager.get(id)).toMatchObject({
+        state: "needs_attention",
+        stateReason: "foreign_container",
+      });
+      expect(docker.containers.get(NAME)!.id).toBe("foreign");
+      expect(existsSync(join(restoreDir(), id))).toBe(true);
+      docker.containers.delete(NAME);
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id).state).toBe("running");
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
+    });
+
+    it("a restore that fails leaves nothing half done, and can be tried again", async () => {
+      await elsewhere();
+      const put = docker.putArchive;
+      docker.putArchive = async () => {
+        throw new Error("disk full");
+      };
+      await manager.start();
+      expect(manager.get(id).state).toBe("error");
+      expect(docker.volumes.size).toBe(0);
+      docker.putArchive = put;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "network" });
     });
   });
 

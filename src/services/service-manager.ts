@@ -2,9 +2,11 @@ import type Database from "better-sqlite3";
 import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
-import { mkdir, rm, statfs } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, readdir, rm, statfs } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { ServiceDataExporter, ServiceExport } from "../backup/backup-manager.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type {
@@ -58,6 +60,8 @@ const HEALTH_POLL_MS = 1_000;
 const MAX_RESTARTS_AT_START = 3;
 /** Left free on Sowel's disk by the copy an update makes. */
 const DISK_MARGIN_BYTES = 500 * 1024 * 1024;
+/** Above it, an instance's data is left out of Sowel's backup, and said so. */
+const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 const ALARM_SOURCE = "services";
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
@@ -125,6 +129,8 @@ export interface ServiceManagerDeps {
   shadowMode: boolean;
   /** Where the copy of a service's data made before its update is kept. */
   snapshotDir: string;
+  /** Where a restored backup leaves the data of the services. */
+  restoreDir: string;
   healthPollMs?: number;
 }
 
@@ -135,7 +141,7 @@ export interface ServiceManagerDeps {
  * Two rules hold everywhere below: nothing in Docker is changed in shadow mode,
  * and no container or volume is touched unless it carries this Sowel's labels.
  */
-export class ServiceManager {
+export class ServiceManager implements ServiceDataExporter {
   private store: ServiceStore;
   private docker: DockerHost;
   private catalog: ServiceCatalog;
@@ -208,6 +214,7 @@ export class ServiceManager {
           this.logger.error({ err }, "Could not join the network of the managed services");
         }
       }
+      await this.restoreAll();
     }
     await this.reconcile();
   }
@@ -1154,6 +1161,160 @@ export class ServiceManager {
     if (!used) await this.docker.removeImage(ref);
   }
 
+  // ── Backup and restore ────────────────────────────────────
+
+  /** For Sowel's backup. Reads only, so it takes no lock: a self-update holds it. */
+  async exportData(dir: string): Promise<ServiceExport[]> {
+    const report: ServiceExport[] = [];
+    for (const instance of this.store.list()) {
+      const { id, name, containerName } = instance;
+      const { backup } = instance.entry.manifest;
+      const leave = (left: ServiceExport["left"]) => report.push({ id, name, files: [], left });
+      if (backup === false) {
+        leave("not_saved");
+        continue;
+      }
+      if (this.deps.shadowMode || !this.docker.isAvailable()) {
+        leave("no_container");
+        continue;
+      }
+      const folder = resolve(dir, id);
+      if (this.busy.has(id) && !instance.rollback) {
+        leave("busy");
+        continue;
+      }
+      try {
+        if (instance.rollback) {
+          // An update not known to work: the good data are those copied before it.
+          await cp(this.snapshotOf(id), folder, { recursive: true });
+          report.push({ id, name, files: await readdir(folder), left: null });
+          continue;
+        }
+        const inspect = await this.docker.inspect(containerName);
+        if (!inspect || !this.owns(inspect, instance)) {
+          leave("no_container");
+          continue;
+        }
+        await saveServiceData(this.docker, inspect.Id, backup, folder, MAX_BACKUP_BYTES);
+        report.push({ id, name, files: await readdir(folder), left: null });
+      } catch (err) {
+        this.logger.warn({ err, instanceId: id }, "Data of a service not saved");
+        leave(err instanceof ServiceDataTooLargeError ? "too_large" : "failed");
+      }
+    }
+    return report;
+  }
+
+  private restoreOf(id: string): string {
+    return resolve(this.deps.restoreDir, id);
+  }
+
+  /**
+   * After a restored backup: make again the instances this machine does not
+   * have. One whose container or volume is here keeps the data it has, which is
+   * newer than the archive's.
+   */
+  private async restoreAll(): Promise<void> {
+    if (!existsSync(this.deps.restoreDir)) return;
+    let left = false;
+    for (const instance of this.store.list()) {
+      try {
+        if (await this.isHere(instance)) {
+          await rm(this.restoreOf(instance.id), { recursive: true, force: true });
+          continue;
+        }
+        const { done } = this.restore(instance);
+        await done;
+        left ||= existsSync(this.restoreOf(instance.id));
+      } catch (err) {
+        left = true;
+        this.logger.error({ err, instanceId: instance.id }, "Service not restored");
+      }
+    }
+    // What failed waits for the admin's Retry, or for the next boot.
+    if (!left) await rm(this.deps.restoreDir, { recursive: true, force: true });
+  }
+
+  private async isHere(instance: ServiceInstance): Promise<boolean> {
+    const inspect = await this.docker.inspect(instance.containerName);
+    if (inspect && this.owns(inspect, instance)) return true;
+    for (const volume of instance.entry.manifest.volumes) {
+      const found = await this.docker.inspectVolume(
+        volumeName(instance.containerName, volume.name),
+      );
+      if (found?.labels[LABEL_INSTANCE] === instance.id) return true;
+    }
+    return false;
+  }
+
+  private restore(given: ServiceInstance): StartedOperation {
+    const { id, rollback } = given;
+    if (rollback) {
+      // Saved in the middle of an update, with the data from before it.
+      const { name, entry, inputs, secrets, external, links } = rollback;
+      this.store.update(id, { name, entry, inputs, secrets, external, rollback: null });
+      this.store.setRequires(id, links);
+    }
+    const instance = this.require(id);
+    const { backup, preciousData } = instance.entry.manifest;
+    return this.operate(id, "restore", `${instance.name} restore`, {
+      before: () => this.setState(id, "installing", null),
+      work: async (step) => {
+        const created: string[] = [];
+        const folder = this.restoreOf(id);
+        const hasCopy = existsSync(folder);
+        try {
+          const place = await step("check", async () => {
+            const inspect = await this.docker.inspect(instance.containerName);
+            if (inspect) throw this.foreignContainer(instance);
+            // Zigbee2MQTT on an empty volume would form a network of its own.
+            if (preciousData && instance.hasData && !hasCopy) {
+              throw new ServiceError(409, "data_lost", "Its data is not in the backup");
+            }
+            const where = await this.placement();
+            // Those of the other machine mean nothing here.
+            const hostPorts = where.loopbackPorts
+              ? await this.allocateHostPorts(instance.entry)
+              : {};
+            this.store.update(id, { hostPorts });
+            return where;
+          });
+          await step("pull", () => this.pull(id, "restore", instance.entry));
+          await step("prepare", async () => {
+            await this.prepareVolumes(this.require(id), created);
+            if (created.length < instance.entry.manifest.volumes.length) {
+              // Kept from another instance: two networks must not be mixed.
+              throw new ServiceError(409, "volume_taken", "Its volume holds other data");
+            }
+          });
+          await step("create", async () => {
+            await this.createContainer(this.require(id), place);
+            if (backup && hasCopy) {
+              await loadServiceData(this.docker, instance.containerName, backup, folder);
+            }
+          });
+        } catch (err) {
+          // Nothing half restored: the next try starts from the archive again.
+          try {
+            await this.removeOwnContainer(instance);
+            for (const volume of created) await this.docker.removeVolume(volume);
+          } catch (cleanupErr) {
+            this.logger.error({ err: cleanupErr, instanceId: id }, "Failed restore not cleaned up");
+          }
+          throw err;
+        }
+        await rm(folder, { recursive: true, force: true });
+        await this.pushToPlugins(id, step);
+        if (instance.desired === "stopped") return "stopped";
+        // From here the data is in place. A dongle not plugged in is told as
+        // for any start, and waits for the admin.
+        await step("start", () => this.startContainer(instance));
+        await step("health", () => this.waitHealthy(instance));
+        return "running";
+      },
+    });
+  }
+
   private snapshotOf(id: string): string {
     return resolve(this.deps.snapshotDir, id);
   }
@@ -1171,6 +1332,11 @@ export class ServiceManager {
           return state;
         },
       });
+    }
+    // A restore that did not get to its end: the data still waits for it.
+    if (options.newData) await rm(this.restoreOf(id), { recursive: true, force: true });
+    if (existsSync(this.restoreOf(id)) && !(await this.docker.inspect(instance.containerName))) {
+      return this.restore(instance);
     }
     if (!options.newData) await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
@@ -1410,6 +1576,7 @@ export class ServiceManager {
           }
           this.store.delete(id);
           await rm(this.snapshotOf(id), { recursive: true, force: true });
+          await rm(this.restoreOf(id), { recursive: true, force: true });
         });
         this.restarts.clear(id);
         this.alarmed.delete(id);
@@ -1476,7 +1643,8 @@ export class ServiceManager {
       } catch (err) {
         this.logger.error({ err, instanceId: id, operation }, "Service operation failed");
         const reason = err instanceof ServiceError ? err.code : "failed";
-        this.setState(id, reason === "device_missing" ? "needs_attention" : "error", reason);
+        const attention = reason === "device_missing" || reason === "foreign_container";
+        this.setState(id, attention ? "needs_attention" : "error", reason);
       } finally {
         this.busy.delete(id);
         release();

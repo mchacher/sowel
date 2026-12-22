@@ -1680,3 +1680,87 @@ describe("restoreFromBuffer — InfluxDB entries are streamed", () => {
     expect(writes).toEqual([{ bucket: "sowel-daily", body: `${long}\nm v=2 2` }]);
   });
 });
+
+describe("managed services in a backup (spec 238)", () => {
+  const ID = "11111111-2222-4333-8444-555555555555";
+  const OTHER = "11111111-2222-4333-8444-666666666666";
+  let dataDir: string;
+  let db: Database.Database;
+  beforeEach(() => {
+    dataDir = mkdtempSync(resolve(tmpdir(), "sowel-services-backup-"));
+    db = createTestDb();
+    const insert = db.prepare(
+      `INSERT INTO managed_service_instances
+         (id, service_id, name, container_name, entry, state, created_at, updated_at)
+       VALUES (?, 'zigbee2mqtt', ?, ?, '{}', 'running', '', '')`,
+    );
+    insert.run(ID, "Maison", "z1");
+    insert.run(OTHER, "Grange", "z2");
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  const manager = (maxRestoreBytes?: number) => {
+    const backup = new BackupManager({
+      db,
+      influxClient: stubInflux,
+      logger,
+      dataDir,
+      maxRestoreBytes,
+    });
+    backup.attachServices({
+      exportData: async (dir) => {
+        mkdirSync(resolve(dir, ID));
+        writeFileSync(resolve(dir, ID, "0.tar"), "network keys");
+        return [
+          { id: ID, name: "Maison", files: ["0.tar"], left: null },
+          { id: OTHER, name: "Grange", files: [], left: "too_large" },
+        ];
+      },
+    });
+    return backup;
+  };
+  const exported = async () => {
+    const { path } = await manager().exportToFile("b.zip");
+    return new AdmZip(path);
+  };
+
+  it("carries their data, and says at the restore what it does not", async () => {
+    const zip = await exported();
+    expect(zip.getEntry(`services/${ID}/0.tar`)!.getData().toString()).toBe("network keys");
+    const result = await manager().restoreFromBuffer(zip.toBuffer());
+    expect(result.servicesWithoutData).toEqual([{ name: "Grange", reason: "too_large" }]);
+    expect(readFileSync(resolve(dataDir, "service-restore", ID, "0.tar"), "utf-8")).toBe(
+      "network keys",
+    );
+  });
+
+  it("writes back nothing but the tar of a service it restores", async () => {
+    const zip = await exported();
+    const evil = "services/99999999-2222-4333-8444-555555555555/0.tar";
+    for (const name of [`services/${ID}/run.sh`, `services/${ID}/../../../x.tar`, evil]) {
+      zip.addFile(name, Buffer.from("x"));
+    }
+    await manager().restoreFromBuffer(zip.toBuffer());
+    expect(readdirSync(resolve(dataDir, "service-restore"))).toEqual([ID]);
+    expect(readdirSync(resolve(dataDir, "service-restore", ID))).toEqual(["0.tar"]);
+  });
+
+  it("stops at the size cap", async () => {
+    const zip = await exported();
+    await expect(manager(5).restoreFromBuffer(zip.toBuffer())).rejects.toThrow(
+      BackupSizeCapExceededError,
+    );
+  });
+
+  it("an archive without services leaves nothing to restore", async () => {
+    const zip = await exported();
+    const payload = JSON.parse(zip.getEntry("sowel-backup.json")!.getData().toString());
+    payload.tables.managed_service_instances = [];
+    zip.updateFile("sowel-backup.json", Buffer.from(JSON.stringify(payload)));
+    await manager().restoreFromBuffer(zip.toBuffer());
+    expect(existsSync(resolve(dataDir, "service-restore"))).toBe(false);
+  });
+});
