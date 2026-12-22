@@ -26,7 +26,11 @@ export interface ServiceLink {
   consumerKind: "plugin" | "instance";
   consumerId: string;
   capability: string;
+  /** Settings last written to a plugin, to take them back out of a list. */
+  written: Record<string, string>;
 }
+
+type LinkKey = Omit<ServiceLink, "written">;
 
 const COLUMNS = {
   name: "name",
@@ -144,16 +148,20 @@ export class ServiceStore {
   }
 
   links(): ServiceLink[] {
-    return this.db
+    const rows = this.db
       .prepare(
         `SELECT instance_id AS instanceId, consumer_kind AS consumerKind,
-                consumer_id AS consumerId, capability
+                consumer_id AS consumerId, capability, written
          FROM managed_service_links ORDER BY created_at, rowid`,
       )
-      .all() as ServiceLink[];
+      .all() as Array<LinkKey & { written: string }>;
+    return rows.map((row) => ({
+      ...row,
+      written: JSON.parse(row.written) as Record<string, string>,
+    }));
   }
 
-  addLink(link: ServiceLink): void {
+  addLink(link: LinkKey): void {
     this.db
       .prepare(
         `INSERT OR IGNORE INTO managed_service_links
@@ -170,7 +178,22 @@ export class ServiceStore {
       );
   }
 
-  removeLink(link: ServiceLink): void {
+  setWritten(link: LinkKey, written: Record<string, string>): void {
+    this.db
+      .prepare(
+        `UPDATE managed_service_links SET written = ?
+         WHERE instance_id = ? AND consumer_kind = ? AND consumer_id = ? AND capability = ?`,
+      )
+      .run(
+        JSON.stringify(written),
+        link.instanceId,
+        link.consumerKind,
+        link.consumerId,
+        link.capability,
+      );
+  }
+
+  removeLink(link: LinkKey): void {
     this.db
       .prepare(
         `DELETE FROM managed_service_links

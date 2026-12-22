@@ -599,6 +599,27 @@ describe("ServiceManager", () => {
     });
   });
 
+  it("links the plugins asked for, and a failure there keeps the service", async () => {
+    const linkAll = vi.fn(async () => {
+      throw new Error("unknown plugin");
+    });
+    const push = vi.fn(async () => {});
+    manager.attachWiring({ linkAll, push });
+    const op = await manager.install({
+      serviceId: "mosquitto",
+      name: "Mosquitto",
+      plugins: ["zigbee2mqtt"],
+    });
+    await op.done;
+    expect(linkAll).toHaveBeenCalledWith("zigbee2mqtt", op.instance.id);
+    expect(steps().at(-1)).toBe("wire failed");
+    expect(manager.get(op.instance.id).state).toBe("running");
+    await (
+      await manager.reconfigure(op.instance.id, { inputs: { lan: true } })
+    ).done;
+    expect(push).toHaveBeenCalledWith(op.instance.id);
+  });
+
   it("keeps a failed install it could not clean up, with its first cause", async () => {
     docker.onStart = () => {
       throw new Error("port is already allocated");

@@ -24,6 +24,7 @@ function build(role: "admin" | "standard" | null) {
     stopInstance: vi.fn(async () => view),
     restartInstance: vi.fn(async () => view),
   };
+  const wiring = { requirements: vi.fn(() => []), link: vi.fn(async () => {}) };
   const auditLogger = { log: vi.fn() };
   const app = Fastify({ ajv: validationAjvOptions as never });
   if (role) {
@@ -34,6 +35,7 @@ function build(role: "admin" | "standard" | null) {
   registerServiceRoutes(app, {
     serviceManager: manager,
     serviceCatalog: { list: () => [], get: () => null, isCompatible: () => true },
+    serviceWiring: wiring,
     auditLogger,
     userManager: { getById: () => null },
   } as unknown as ServiceRoutesDeps);
@@ -56,6 +58,8 @@ const ROUTES: Array<[string, string, object?]> = [
   ["POST", `${B}/instances/i1/recreate`],
   ["GET", `${B}/instances/i1/logs`],
   ["POST", `${B}/instances/i1/secrets/reveal`],
+  ["GET", "/api/v1/plugins/p/requirements"],
+  ["PUT", "/api/v1/plugins/p/requirements/mqtt-broker", { instanceIds: ["i1"] }],
   ["POST", `${B}/mosquitto/manual`, {}],
 ];
 
@@ -97,6 +101,7 @@ describe("service routes", () => {
       "service.restart",
       "service.recreate",
       "service.reveal",
+      "service.link",
     ]);
   });
 

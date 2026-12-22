@@ -64,6 +64,16 @@ export interface InstallRequest {
    * some: the container name it belonged to, or "new" to leave it alone.
    */
   keptData?: string;
+  /** Plugins to fill the settings of, once it is installed. */
+  plugins?: string[];
+}
+
+/** What the manager asks of the wiring (FR7). */
+export interface PluginWiring {
+  /** Give every value this instance provides to the plugins linked to it. */
+  push(instanceId: string): Promise<void>;
+  /** Link a plugin to an instance, for every capability both know. */
+  linkAll(pluginId: string, instanceId: string): Promise<void>;
 }
 
 export interface ReconfigureRequest {
@@ -112,6 +122,7 @@ export class ServiceManager {
   /** Instances whose state belongs to a running operation, not to Docker. */
   private busy = new Set<string>();
   private alarmed = new Set<string>();
+  private wiring: PluginWiring | null = null;
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -121,6 +132,11 @@ export class ServiceManager {
     this.catalog = deps.catalog;
     this.eventBus = deps.eventBus;
     this.logger = deps.logger.child({ module: "service-manager" });
+  }
+
+  /** Set once the plugins are known; without it, no plugin is touched. */
+  attachWiring(wiring: PluginWiring): void {
+    this.wiring = wiring;
   }
 
   // ── Boot and watching ─────────────────────────────────────
@@ -310,6 +326,14 @@ export class ServiceManager {
       requires,
       provides: manifest.provides.map((p) => p.capability),
       usedBy: this.consumersOf(instance.id),
+      plugins: [
+        ...new Set(
+          this.store
+            .links()
+            .filter((link) => link.instanceId === instance.id && link.consumerKind === "plugin")
+            .map((link) => link.consumerId),
+        ),
+      ],
       hasUi: manifest.ui !== undefined,
       preciousData: manifest.preciousData === true,
       busy: this.busy.has(instance.id),
@@ -429,10 +453,10 @@ export class ServiceManager {
           await step("pull", () => this.pull(instance.id, "install", entry));
           await step("prepare", () => this.prepareVolumes(instance, createdVolumes));
           await step("create", () => this.createContainer(instance, placement));
-          if (request.start === false) return "stopped";
-          await step("start", () => this.startContainer(instance));
-          await step("health", () => this.waitHealthy(instance));
-          return "running";
+          if (request.start !== false) {
+            await step("start", () => this.startContainer(instance));
+            await step("health", () => this.waitHealthy(instance));
+          }
         } catch (err) {
           try {
             await this.removeOwnContainer(instance);
@@ -451,6 +475,14 @@ export class ServiceManager {
           this.eventBus.emit({ type: "service.removed", instanceId: instance.id });
           throw err;
         }
+        // Past this point the service is there: a plugin that cannot be linked
+        // is told as a failed step, and does not take the service away.
+        for (const pluginId of request.plugins ?? []) {
+          await step("wire", async () => this.wiring?.linkAll(pluginId, instance.id)).catch(
+            (err: unknown) => this.logger.error({ err, pluginId }, "Plugin not linked"),
+          );
+        }
+        return request.start === false ? "stopped" : "running";
       },
     });
   }
@@ -978,6 +1010,7 @@ export class ServiceManager {
           resolved.links,
         );
         if (!same(given, this.givenToServices(id))) await this.pushToConsumers(id, step);
+        await this.pushToPlugins(id, step);
         return state;
       },
     });
@@ -1056,6 +1089,22 @@ export class ServiceManager {
         this.logger.error({ err: rollbackErr, instanceId: current.id }, "Going back failed");
       }
       throw err;
+    }
+  }
+
+  /**
+   * The plugins that read this one's values, or those of a service that takes
+   * them from it, get them again. The wiring restarts only those it changes.
+   */
+  private async pushToPlugins(id: string, step: Step): Promise<void> {
+    if (!this.wiring) return;
+    const wiring = this.wiring;
+    try {
+      await step("wire", async () => {
+        for (const instanceId of [id, ...this.consumersOf(id)]) await wiring.push(instanceId);
+      });
+    } catch (err) {
+      this.logger.error({ err, instanceId: id }, "Plugins not given the new values");
     }
   }
 

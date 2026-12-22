@@ -58,6 +58,48 @@ describe("IntegrationRegistry", () => {
     });
   });
 
+  describe("getAllInfo serviceIssue (spec 238)", () => {
+    const issue = {
+      instanceId: "i",
+      name: "Broker",
+      state: "stopped" as const,
+      reason: null,
+      action: "start" as const,
+    };
+    const info = (status: IntegrationStatus, diagnose: () => typeof issue | null) => {
+      const registry = new IntegrationRegistry(logger);
+      registry.register(
+        createMockPlugin({
+          getStatus: () => status,
+          getStatusDetail: () => "own detail",
+        }),
+      );
+      registry.setServiceDiagnosis(diagnose);
+      return registry.getAllInfo()[0];
+    };
+
+    it("names the service at fault instead of the plugin's own detail", () => {
+      expect(info("disconnected", () => issue)).toMatchObject({
+        statusDetail: "Broker is stopped",
+        serviceIssue: issue,
+      });
+    });
+
+    it("keeps the plugin's detail when connected, when no service is at fault, or on a failure", () => {
+      const broken = () => {
+        throw new Error("x");
+      };
+      for (const given of [
+        info("connected", () => issue),
+        info("disconnected", () => null),
+        info("disconnected", broken),
+      ]) {
+        expect(given.statusDetail).toBe("own detail");
+        expect(given.serviceIssue).toBeUndefined();
+      }
+    });
+  });
+
   describe("dispatchOrder", () => {
     it("passes orderKey to plugin", async () => {
       const registry = new IntegrationRegistry(logger);

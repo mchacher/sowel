@@ -97,6 +97,7 @@ interface ServerDeps {
   /** Spec 238 — absent in harnesses that do not exercise managed services. */
   serviceManager?: import("../services/service-manager.js").ServiceManager;
   serviceCatalog?: import("../services/service-catalog.js").ServiceCatalog;
+  serviceWiring?: import("../services/service-wiring.js").ServiceWiring;
   recipeManager: RecipeManager;
   modeManager: ModeManager;
   calendarManager: CalendarManager;
@@ -178,6 +179,7 @@ export async function createServer(deps: ServerDeps) {
     annexDiscovery,
     serviceManager,
     serviceCatalog,
+    serviceWiring,
     recipeManager,
     modeManager,
     calendarManager,
@@ -409,8 +411,14 @@ export async function createServer(deps: ServerDeps) {
   registerMqttBrokerRoutes(app, { mqttBrokerManager });
   if (annexManager)
     registerAnnexRoutes(app, { annexManager, userManager, discovery: annexDiscovery });
-  if (serviceManager && serviceCatalog)
-    registerServiceRoutes(app, { serviceManager, serviceCatalog, auditLogger, userManager });
+  if (serviceManager && serviceCatalog && serviceWiring)
+    registerServiceRoutes(app, {
+      serviceManager,
+      serviceCatalog,
+      serviceWiring,
+      auditLogger,
+      userManager,
+    });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {
     notificationPublisherManager,
@@ -439,6 +447,7 @@ export async function createServer(deps: ServerDeps) {
     pluginLoader,
     recipeLoader,
     integrationRegistry,
+    onUninstalled: (pluginId) => serviceWiring?.forgetPlugin(pluginId),
     auditLogger,
     userManager,
     logger,
