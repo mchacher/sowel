@@ -66,7 +66,7 @@ Direction inversion (spec 154) and the Sowel scale (100 = open) stay in `execute
 ## Not covered
 
 - Recipes (`ctx.helpers`): helpers are synchronous and the recipe context has no async equipment call, so an intent helper needs its own design. Left out.
-- Annex equipment (spec 230): orders go to the box untouched, and no intent is offered until the box exposes intents.
+- Annex equipment (spec 230): no intent is offered until the box exposes intents (see FR3).
 - UI migration, the assistant token.
 
 ## Known limits
