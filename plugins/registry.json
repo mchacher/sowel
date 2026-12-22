@@ -7,11 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.11.0",
+    "version": "2.12.0",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
     "sowelVersion": ">=1.59.0",
     "owner": "mchacher",
-    "sha256": "4106536ad54b4d0c0c818c2159e91e2ac19967b5cba8cc9a0e55a567abb613f7"
+    "sha256": "7abca7975e747218962ea09d9ba872805d50029369cb21e1adf5ff76e7bc5f16"
   },
   {
     "id": "lora2mqtt",
@@ -21,11 +21,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "tags": ["lora", "mqtt", "iot", "sensors"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "5e01af0be18e2275a62dd2e74691c690dcd6e564fadbed59684897331465341b"
+    "sha256": "2979ccd20dfd6994ec6f2ab7f0f03398eb4538fa3ca327c9c9978bb82b84c3ed"
   },
   {
     "id": "tasmota",
@@ -35,11 +35,11 @@
     "icon": "Power",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tasmota",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "tags": ["tasmota", "sonoff", "mqtt", "switch", "shutter"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "76a034ffae986cf017080175d56c37a67100462a26b1b0a2d483e9eebabf3b67"
+    "sha256": "59efceb66b53b164f754cd17696ce0ef0021af6098e28027affb1f61914667f5"
   },
   {
     "id": "panasonic_cc",
@@ -147,11 +147,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-somfy-rts",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "tags": ["somfy", "rts", "mqtt", "shutter", "awning", "gate"],
     "sowelVersion": ">=1.12.0",
     "owner": "mchacher",
-    "sha256": "2081fe3b7b74e86f1697c7738f7226ef940882737bc054134d998c13c31bf38c"
+    "sha256": "614e6b7eb91be4973656b3739db4e0dc82de1bfb5e364cb9c6c019500ec75153"
   },
   {
     "id": "switch-light",
@@ -392,7 +392,7 @@
     "icon": "Zap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-shelly-mqtt",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "tags": ["shelly", "mqtt", "energy", "em", "solar", "grid"],
     "i18n": {
       "fr": {
@@ -402,7 +402,7 @@
     },
     "sowelVersion": ">=1.5.1",
     "owner": "mchacher",
-    "sha256": "8392b79e09b2e48bc294575ff0b2ff92b29df5fe2764eb1ef3b0f80def17ea7b"
+    "sha256": "7e5e3a7b1283c288af3435382f341df312f0073db6ca550cde0f7e8fe00228f4"
   },
   {
     "id": "polytropic_master",
@@ -432,7 +432,7 @@
     "icon": "Monitor",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-displays",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "tags": ["display", "mqtt", "energy-display", "supervision"],
     "i18n": {
       "fr": {
@@ -442,7 +442,7 @@
     },
     "sowelVersion": ">=1.19.0",
     "owner": "mchacher",
-    "sha256": "da612e8cceee16211280a368bad66228d8c8ef5ef44b9589b89e33d3da61c8c4"
+    "sha256": "5bd9c1318d8aa64630df74d5c29c4c0a1b828e7f8ea61575d0947a37f18a64c0"
   },
   {
     "id": "presence-display",
@@ -473,7 +473,7 @@
     "icon": "Sun",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-apsystems",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "tags": ["apsystems", "solar", "photovoltaic", "inverter", "mqtt", "ds3", "production"],
     "i18n": {
       "fr": {
@@ -483,7 +483,7 @@
     },
     "sowelVersion": ">=1.21.0",
     "owner": "mchacher",
-    "sha256": "f755f4cd6b4939a0c42a36f851037cba062c75a0d705bc27e8ad5c90d0f4cec8"
+    "sha256": "8ae8ce988c116979f535d99a0d541570b474de9c867468dfe24061d17462910b"
   },
   {
     "id": "schedule-on-off",
