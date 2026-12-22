@@ -710,7 +710,7 @@ export interface TimedAction {
   nextDurationMs: number | null;
 }
 
-// Spec 239 — what a caller asks of an equipment; the core picks the order.
+// Spec 239 — what a caller asks of an equipment; the core picks the orders.
 export const EQUIPMENT_INTENTS = [
   "turn_on",
   "turn_off",
@@ -719,27 +719,51 @@ export const EQUIPMENT_INTENTS = [
   "close",
   "stop",
   "set_position",
+  "set_brightness",
+  "set_setpoint",
+  "set_mode",
 ] as const;
 export type EquipmentIntent = (typeof EQUIPMENT_INTENTS)[number];
+export type NumericIntent = "set_position" | "set_brightness" | "set_setpoint";
+/** The intents that carry no value. */
+export type PlainIntent = Exclude<EquipmentIntent, NumericIntent | "set_mode">;
 
+/** One intent an equipment accepts now, with the values it takes, if any. */
+export type IntentCapability =
+  | { intent: PlainIntent }
+  | { intent: NumericIntent; min: number; max: number; step: number; unit: string }
+  | { intent: "set_mode"; values: string[] };
+
+/** Why Sowel decided to send nothing. */
 export type IntentRefusalReason =
   | "unsupported" // no such capability on this equipment
-  | "state_unknown" // the state needed to decide is unknown (moving, sensor offline)
-  | "impulse_lock" // an impulse went to this gate less than 60 s ago
-  | "confirmation_required" // spec 146: opening needs a confirmation an intent cannot give
-  | "unreachable" // the order could not be delivered (transport failure)
-  | "invalid_order" // the core rejected the order itself (400/404: wiring or value, not transport)
   | "disabled" // the equipment is disabled
-  | "invalid"; // bad intent or position
+  | "invalid_value" // missing, not expected, or outside what the capability declares
+  | "confirmation_required" // spec 146: opening needs a confirmation an intent cannot give
+  | "state_unknown" // the state needed to decide is unknown (moving, sensor offline)
+  | "impulse_lock"; // an impulse went to this gate less than 60 s ago
+
+/** Why an order that was tried did not go through. */
+export type IntentFailureReason =
+  | "unreachable" // the integration or the device did not take it
+  | "invalid_order"; // the core rejected the order itself (wiring or value)
+
+/** One order an intent becomes. */
+export interface IntentOrder {
+  alias: string;
+  value: unknown;
+}
 
 export type IntentResult =
-  | { result: "sent"; alias: string; value: unknown }
+  | { result: "sent"; orders: IntentOrder[] }
   | { result: "noop" }
-  | { result: "refused"; reason: IntentRefusalReason };
+  | { result: "refused"; reason: IntentRefusalReason }
+  /** At least one of `orders` did not go through; the equipment may still have acted. */
+  | { result: "failed"; reason: IntentFailureReason; orders: IntentOrder[] };
 
 export interface EquipmentWithDetails extends Equipment {
-  /** Spec 239 — the intents `POST /equipments/:id/intent` accepts for this equipment. Set by the API. */
-  intents?: EquipmentIntent[];
+  /** Spec 239 — what `POST /equipments/:id/intent` accepts for this equipment now. Set by the API. */
+  intents?: IntentCapability[];
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   /** Computed data not backed by device bindings (e.g. energy aggregator cumuls). */

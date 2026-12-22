@@ -24,6 +24,7 @@ import type {
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
+import { supportedIntents } from "../../equipments/intent-handlers.js";
 import { EQUIPMENT_INTENTS } from "../../shared/types.js";
 import type { EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
 
@@ -36,13 +37,13 @@ interface EquipmentsDeps {
   logger: Logger;
 }
 
-// Spec 239 — `position` is Sowel percent, 100 = open.
+// Spec 239 — what `value` may be depends on the equipment: the service checks it.
 const intentBodySchema = {
   type: "object",
   required: ["intent"],
   properties: {
     intent: { type: "string", enum: [...EQUIPMENT_INTENTS] },
-    position: { type: "number", minimum: 0, maximum: 100 },
+    value: { type: ["number", "string"] },
   },
 };
 
@@ -195,10 +196,10 @@ const addOrderBindingBodySchema = {
 export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDeps): void {
   const { equipmentManager, timedActionManager, intentService } = deps;
 
-  // Spec 239 — computed by the same service the intent route uses, so a caller
+  // Spec 239 — read from the same handlers the intent route runs, so a caller
   // never copies the eligibility rules.
   const withIntents = (eq: EquipmentWithDetails): EquipmentWithDetails =>
-    intentService ? { ...eq, intents: intentService.supportedFor(eq) } : eq;
+    intentService ? { ...eq, intents: supportedIntents(eq) } : eq;
 
   // GET /api/v1/equipments — List all equipments with bindings and current data.
   // Optional ?type=<EquipmentType> narrows the response to a single type.
@@ -651,10 +652,10 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   });
 
   // POST /api/v1/equipments/:id/intent — say what you want, the core picks the order (spec 239).
-  // 200 for sent / noop / refused (the body says which); 400 invalid body; 404 unknown equipment.
+  // 200 for sent / noop / refused / failed (the body says which); 400 invalid body; 404 unknown equipment.
   app.post<{
     Params: { id: string };
-    Body: { intent: EquipmentIntent; position?: number };
+    Body: { intent: EquipmentIntent; value?: number | string };
   }>(
     "/api/v1/equipments/:id/intent",
     { schema: { body: intentBodySchema } },
@@ -667,7 +668,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
         return await intentService.execute(
           request.params.id,
           request.body.intent,
-          request.body.position,
+          request.body.value,
           { kind: "manual", userId },
         );
       } catch (err) {

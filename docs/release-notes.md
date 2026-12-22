@@ -17,10 +17,10 @@ This page summarises every published version, newest first. For the full diff be
 
 An assistant or a bridge had to know how each device is wired to act on it. It can now say what it wants, and Sowel picks the order.
 
-- Feat (api): **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). Say `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop` or `set_position`; Sowel sends the right order and answers `sent`, `noop` or `refused` with a reason. The existing order routes are unchanged.
-  - It never sends `TOGGLE`: on and off send the explicit value, and toggle sends the opposite of the known state.
-  - A gate moved by one impulse gets it only when its state says it moves the gate the requested way. After an impulse from any source (tile, recipe, API), another one through an intent is refused for 60 s. Opening is refused when the gate asks for a confirmation.
-  - `GET /api/v1/equipments` lists, for each equipment, the intents it supports.
+- Feat (api): **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). Say `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` or `set_mode`; Sowel sends the right orders and answers `sent`, `noop`, `refused` or `failed`, with the reason. The existing order routes are unchanged. See the [API reference](technical/api-reference.md#intents-spec-239).
+  - `GET /api/v1/equipments` lists the intents each equipment accepts, with the range or the modes each one takes.
+  - The words mean the same thing on every device: position 100 is open, a brightness is a percentage, and an awning opens when it extends.
+  - A gate moved by one impulse gets it only when its state says it moves the requested way. After an impulse from any source (tile, recipe, API), another one through an intent waits 60 s. Opening is refused when the gate asks for a confirmation.
 
 ## 1.100.x: Services installed by Sowel
 

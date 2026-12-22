@@ -1,4 +1,4 @@
-# Spec 239 — Equipment intents
+# Spec 239: Equipment intents
 
 Issue: mchacher/sowel#1430. Reserved number note: 237 belongs to another piece of work.
 
@@ -8,9 +8,10 @@ To act on an equipment a caller must know how it is wired: which order alias, wh
 
 ## Goals
 
-1. A core service that takes an **intent** for an equipment and decides the order, on top of `executeOrder`.
-2. The rules of #1409 (no `TOGGLE`, gate by known state, 60 s impulse lock, confirmation) protect every caller of intents.
-3. The read API tells a caller which intents an equipment supports, so nobody copies eligibility rules.
+1. A core service that takes an **intent** for an equipment and decides the orders, on top of `executeOrder`.
+2. The gate rules of #1409 (known state, 60 s impulse lock, confirmation) and « never `TOGGLE` » protect every caller of intents.
+3. The read API tells a caller which intents an equipment accepts and which values each one takes, so nobody copies wiring rules.
+4. An intent means the same thing on every device, and the same thing as the zone order of the same name.
 
 ## Non-Goals
 
@@ -20,53 +21,84 @@ To act on an equipment a caller must know how it is wired: which order alias, wh
 
 ## Functional Requirements
 
-### FR1 — The intent service
+### FR1: The intents
 
-`src/equipments/intents.ts`. Intents: `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position` (`position` 0..100, 100 = open). Result:
+| Intent                          | `value`          | Meaning                                                                     |
+| ------------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| `turn_on`, `turn_off`, `toggle` | none             | The main on/off. Never the solar channel (spec 152), which is the arbiter's |
+| `open`, `close`, `stop`         | none             | `open` goes toward position 100                                             |
+| `set_position`                  | 0..100, %        | 100 = open; for an awning, extended                                         |
+| `set_brightness`                | 0..100, %        | Converted to the order's own scale                                          |
+| `set_setpoint`                  | `min`..`max`, °C | Range and step from the order, else the defaults the UI steppers use        |
+| `set_mode`                      | one of `values`  | Thermostat (spec 177), heater (spec 217) or VMC (spec 153) vocabulary       |
 
-- `{ result: "sent", alias, value }` — the order that went out;
-- `{ result: "noop" }` — nothing to do (a gate already where it was asked to go);
-- `{ result: "refused", reason }` — `unsupported`, `state_unknown`, `impulse_lock`, `confirmation_required`, `unreachable` (transport failure: the send failed or threw), `invalid_order` (the core rejected the order itself: an `EquipmentError` 400/404, i.e. wiring or value, not transport), `disabled`, `invalid`. Every refusal is logged at info (`equipmentId`, `intent`, `reason`).
+### FR2: What each type supports
 
-Supported equipment types and what they resolve to (same resolution as the UI, ported from #1409 `order-values.ts`): `light_onoff` / `light_dimmable` / `light_color` / `switch` (on, off, toggle; the dimmable and colour types need an on/off order, resolved as for `light_onoff`), `shutter` / `awning` (open, close, stop when the order has it, set_position when a position order exists), `gate`. Any other type supports nothing (`unsupported`).
+| Type                                                                                              | Intents                                 |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `light_onoff`, `switch`, `water_heater`, `water_valve`, `pool_pump`, `ev_charger`, `media_player` | on/off                                  |
+| `light_dimmable`, `light_color`                                                                   | on/off, `set_brightness`                |
+| `thermostat`                                                                                      | on/off, `set_setpoint`, `set_mode`      |
+| `pool_heat_pump`                                                                                  | `set_setpoint`                          |
+| `heater`, `vmc`                                                                                   | `set_mode`                              |
+| `shutter`, `awning`, `door`, `pool_cover`                                                         | `open`, `close`, `stop`, `set_position` |
+| `gate`                                                                                            | `open`, `close`, `stop` (FR4)           |
 
-### FR2 — Never TOGGLE
+An intent exists only when the equipment has an order that can do it (no `stop` when the move order declares its values without it). The table lists every `EquipmentType`: a new type does not compile until it has a row.
 
-`turn_on` / `turn_off` send the explicit on or off value the UI would send. `toggle` reads the on/off state and sends the explicit opposite; an unknown state counts as off, so it sends on. Two `turn_on` in a row leave it on. An intent never sends the `TOGGLE` value.
+- An **awning**'s motor speaks the other way round (zone orders `allAwningsExtend` = `CLOSE`, `allAwningsRetract` = `OPEN`), so `open` sends `CLOSE`.
+- A **light with several channels** is one light, on when any channel is on (#1140): every channel gets the order.
+- A **relay heater** is eco when ON (spec 217), so it has `set_mode` and no `turn_on`.
+- A **VMC** goes through the logical `speed` order only, which never powers both windings.
+- **Thermostat and EV charger** points resolve by contract alias before category: a vendor extra may carry the same category (spec 177).
 
-### FR3 — Gate
+### FR3: Never TOGGLE
 
-- A gate whose trigger has several values (OPEN / CLOSE / STOP) is driven by them like a shutter.
-- A gate driven by a single impulse supports `open` and `close` only when a physical state sensor feeds `gate_state`. The impulse is sent only when the known state says it moves the gate the requested way; already there is `noop`; state unknown (moving, no recent reading) is `refused: state_unknown`, and so is a gate whose state sensor cannot be trusted: equipment offline, or a sensor binding (contact / reed) whose device is offline or whose reading is stale. Equipment status alone is not enough: it is `offline` only when ALL devices are, and a contact reading is never stale. The gate trigger is the `gate_trigger` order, else an order aliased `command` (as the UI does). `stop` and `set_position` are `unsupported`.
-- Annex equipment (spec 230) supports no intent (`intents: []`, `unsupported`): the mirror does not copy `require_confirmation`.
-- `open` is `refused: confirmation_required` while the equipment has `requireConfirmation` (spec 146), even when the gate is closed and even for an explicit-values gate; `close` is allowed.
+On and off send the explicit value. `toggle` reads the state and sends the explicit opposite; an unknown state counts as off. Two `turn_on` in a row leave it on.
 
-### FR4 — 60 s impulse lock
+### FR4: Gate
 
-After an impulse to a gate from ANY source (tile, recipe, order API, intent: any order on the gate's trigger alias), an impulse through an intent is refused (`impulse_lock`) for 60 s. The lock arms on `equipment.order.started`, emitted by the order path after validation and BEFORE any send, so an impulse still in flight blocks an intent and a failed one still locks. An intent's own impulse also arms it before the send. The timestamp is persisted per equipment in the `settings` table (`gate.impulse_lock.<id>`) and expires 60 s after it is read, so it survives a restart. A `noop` is still answered during the lock.
+- A trigger with several values is driven by its OPEN / CLOSE / STOP entries. One that has neither OPEN nor CLOSE (an ON / OFF relay declared as an enum) has no intent.
+- A gate driven by a single impulse supports `open` and `close` only when a physical sensor (contact or reed) feeds `gate_state`. The impulse goes out only when the known state says it moves the gate the requested way. Already there: `noop`. State unknown, equipment offline, or a sensor offline or stale: `state_unknown`. Equipment status alone is not enough: it is `offline` only when ALL devices are.
+- `open` is refused with `confirmation_required`, and not announced, while the gate has `requireConfirmation` (spec 146). `close` is allowed.
 
-### FR5 — Shutter direction and scales
+### FR5: 60 s impulse lock
 
-Direction inversion (spec 154) and the Sowel scale (100 = open) stay in `executeOrder`: an intent sends the semantic value (`OPEN`, position) and the existing inversion applies, so there is one place.
+After an impulse to a gate from ANY source, an impulse through an intent is refused (`impulse_lock`) for 60 s. The lock arms on `equipment.order.started`, which the order path emits after validation and BEFORE any send, so an impulse in flight blocks an intent and a failed one still locks. It is kept in memory and in the `settings` table (`gate.impulse_lock.<id>`), so it survives a restart, and goes with the equipment. A `noop` is still answered during the lock.
 
-### FR6 — Route
+### FR6: Route
 
-`POST /api/v1/equipments/:id/intent`, body `{ intent, position? }`, validated. 200 for sent, noop and refused (the result says which); 400 invalid body (unknown intent, position outside 0..100); 404 unknown equipment. Same permission model as the orders route (standard users allowed); the order goes out with the same source as a UI press (`manual`, user id), so the Activity feed treats it like an order.
+`POST /api/v1/equipments/:id/intent`, body `{ intent, value? }`. Same permissions as an order (standard users allowed), same source as a UI press (`manual`, user id). 400 for a malformed body, 404 for an unknown equipment, else 200 with:
 
-### FR7 — Supported intents on the read API
+- `{ result: "sent", orders: [{ alias, value }] }`
+- `{ result: "noop" }`
+- `{ result: "refused", reason }`: Sowel sent nothing. `unsupported`, `disabled`, `invalid_value`, `confirmation_required`, `state_unknown`, `impulse_lock`.
+- `{ result: "failed", reason, orders }`: an order was tried and did not go through, so the device may have acted. `unreachable` (transport), `invalid_order` (the core rejected it: wiring or value). Every order is tried, a dead channel does not stop the others.
 
-`GET /api/v1/equipments` and `GET /api/v1/equipments/:id` carry `intents: EquipmentIntent[]`, computed by the same service: what the POST accepts now. `[]` means none (also for a disabled or annex equipment); `open` is absent from a gate that requires confirmation.
+`value` is checked against what the equipment declares, never clamped: `invalid_value` when it is missing, not expected, of the wrong type or out of range. A number is rounded to the nearest step.
 
-## Edge cases
+### FR7: Read API
 
-- `set_position` without `position`: schema allows it, the service answers `refused: invalid` (200).
-- A disabled equipment: `refused: disabled`. A send that fails or throws: `refused: unreachable`.
-- `requireConfirmation` applies to gates only (spec 146 is a gate feature).
+`GET /api/v1/equipments` and `GET /api/v1/equipments/:id` carry `intents`: what the POST accepts now. Each entry has its `intent`, plus `min`, `max`, `step`, `unit` for a number or `values` for a mode. `[]` for a disabled or annex equipment.
+
+### FR8: Direction and scales
+
+Direction inversion (spec 154) and wire values stay in `executeOrder`: an intent sends the semantic value and the existing rules apply once.
+
+## Acceptance Criteria
+
+- [x] AC1: every intent of FR2 reaches the device with the right wire value, on the real `EquipmentManager`.
+- [x] AC2: each zone order and its intent send the same thing.
+- [x] AC3: an inverted shutter is inverted once, move and position.
+- [x] AC4: two simultaneous `open` on an impulse gate send one impulse.
+- [x] AC5: the lock holds after a failed send, a restart and a database write error.
+- [x] AC6: what `intents` announces and what the POST accepts come from the same table.
 
 ## Not covered
 
-- Recipes (`ctx.helpers`): helpers are synchronous and the recipe context has no async equipment call, so an intent helper needs its own design. Left out.
-- Annex equipment (spec 230): no intent is offered until the box exposes intents (see FR3).
+- Recipes (`ctx.helpers`): helpers are synchronous and the recipe context has no async equipment call, so an intent helper needs its own design.
+- Annex equipment (spec 230): the mirror does not copy `requireConfirmation`, so no intent until the box exposes its own.
+- Actions with no intent yet: light colour and colour temperature, the EV charging current and limit, waking a car, TV input, display and camera.
 - UI migration, the assistant token.
 
 ## Known limits

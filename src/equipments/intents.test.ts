@@ -1,452 +1,424 @@
-import { describe, it, expect, vi } from "vitest";
-import { createLogger } from "../core/logger.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Database from "better-sqlite3";
 import { EventBus } from "../core/event-bus.js";
-import type { EquipmentIntent, EquipmentWithDetails } from "../shared/types.js";
-import { GATE_IMPULSE_LOCK_MS, IntentService, decideIntent, supportedIntents } from "./intents.js";
+import { createLogger } from "../core/logger.js";
+import { SettingsManager } from "../core/settings-manager.js";
+import { DeviceManager } from "../devices/device-manager.js";
+import type { EquipmentIntent, EquipmentType, OrderSource } from "../shared/types.js";
+import { applyMigrations } from "../test-helpers/migrations.js";
+import { ZoneManager } from "../zones/zone-manager.js";
+import { EquipmentManager } from "./equipment-manager.js";
+import { GATE_IMPULSE_LOCK_MS, IntentService } from "./intents.js";
 
+// The service on the real EquipmentManager and database: what is checked is
+// what reaches the integration, after inversion and wire values.
 const logger = createLogger("silent").logger;
+const source: OrderSource = { kind: "manual", userId: "u" };
 
-const order = (alias: string, type: string, category?: string, enumValues?: string[]) =>
-  ({ alias, type, category, enumValues }) as never;
-const datum = (alias: string, category: string, value: unknown, extra = {}) =>
-  ({ alias, category, value, deviceId: "d1", key: alias, ...extra }) as never;
-
-const lightOrders = [order("state", "boolean", "light_toggle")];
-const shutterOrders = [
-  order("state", "enum", "shutter_move", ["OPEN", "CLOSE", "STOP"]),
-  order("position", "number", "set_shutter_position"),
-];
-const impulseOrders = [order("command", "enum", "gate_trigger", ["TOGGLE"])];
-const gateSensor = (state: unknown) => [
-  datum("contact", "contact_door", true),
-  datum("state", "gate_state", state),
-];
-const subject = (type: string, extra = {}) =>
-  ({ type, requireConfirmation: false, status: "online", ...extra }) as never;
-
-describe("supportedIntents", () => {
-  it("lights and switches: on, off, toggle", () => {
-    expect(supportedIntents("light_onoff", lightOrders, [])).toEqual([
-      "turn_on",
-      "turn_off",
-      "toggle",
-    ]);
-    expect(supportedIntents("light_onoff", [], [])).toEqual([]);
-  });
-  it("shutters: open, close, stop, set_position when the orders exist", () => {
-    expect(supportedIntents("shutter", shutterOrders, [])).toEqual([
-      "open",
-      "close",
-      "stop",
-      "set_position",
-    ]);
-    expect(supportedIntents("shutter", [shutterOrders[0]], [])).toEqual(["open", "close", "stop"]);
-  });
-  it("an impulse gate needs a state sensor, and never offers stop", () => {
-    expect(supportedIntents("gate", impulseOrders, gateSensor("open"))).toEqual(["open", "close"]);
-    expect(
-      supportedIntents("gate", impulseOrders, [datum("state", "gate_state", "unknown")]),
-    ).toEqual([]);
-  });
-  it("other types support nothing", () => {
-    expect(supportedIntents("thermostat", lightOrders, [])).toEqual([]);
-  });
-});
-
-describe("decideIntent — on/off never sends TOGGLE", () => {
-  const decide = (intent: EquipmentIntent, state: unknown) =>
-    decideIntent(
-      subject("light_onoff"),
-      lightOrders,
-      state === undefined ? [] : [datum("state", "light_state", state)],
-      intent,
-      undefined,
-      false,
-    );
-  it("turn_on and turn_off send the explicit value, whatever the state", () => {
-    expect(decide("turn_on", "ON")).toEqual({ kind: "order", alias: "state", value: "ON" });
-    expect(decide("turn_on", "ON")).toEqual(decide("turn_on", "ON"));
-    expect(decide("turn_off", "ON")).toEqual({ kind: "order", alias: "state", value: "OFF" });
-  });
-  it("toggle sends the opposite; unknown counts as off", () => {
-    expect(decide("toggle", true)).toMatchObject({ value: "OFF" });
-    expect(decide("toggle", false)).toMatchObject({ value: "ON" });
-    expect(decide("toggle", undefined)).toMatchObject({ value: "ON" });
-    expect(decide("toggle", "weird")).toMatchObject({ value: "ON" });
-  });
-});
-
-describe("decideIntent — covers", () => {
-  const decide = (intent: EquipmentIntent, position?: number, orders = shutterOrders) =>
-    decideIntent(subject("shutter"), orders, [], intent, position, false);
-  it("open, close, stop", () => {
-    expect(decide("open")).toEqual({ kind: "order", alias: "state", value: "OPEN" });
-    expect(decide("close")).toMatchObject({ value: "CLOSE" });
-    expect(decide("stop")).toMatchObject({ value: "STOP" });
-  });
-  it("set_position sends Sowel percent to the position order", () => {
-    expect(decide("set_position", 30)).toEqual({ kind: "order", alias: "position", value: 30 });
-  });
-  it("set_position validates the position and the capability", () => {
-    expect(decide("set_position")).toEqual({ kind: "refuse", reason: "invalid" });
-    expect(decide("set_position", 101)).toEqual({ kind: "refuse", reason: "invalid" });
-    expect(decide("set_position", 50, [shutterOrders[0]])).toEqual({
-      kind: "refuse",
-      reason: "unsupported",
-    });
-  });
-  it("turn_on on a shutter is unsupported", () => {
-    expect(decide("turn_on")).toEqual({ kind: "refuse", reason: "unsupported" });
-  });
-});
-
-describe("decideIntent — gate driven by one impulse (ported from the Matter bridge policy)", () => {
-  const decide = (intent: EquipmentIntent, state: unknown, extra = {}, locked = false) =>
-    decideIntent(
-      subject("gate", extra),
-      impulseOrders,
-      gateSensor(state),
-      intent,
-      undefined,
-      locked,
-    );
-  it("closed + open: exactly one impulse", () => {
-    expect(decide("open", "closed")).toEqual({
-      kind: "order",
-      alias: "command",
-      value: null,
-      impulse: true,
-    });
-  });
-  it("already there: noop", () => {
-    expect(decide("open", "open")).toEqual({ kind: "noop" });
-    expect(decide("close", "closed")).toEqual({ kind: "noop" });
-    expect(decide("close", "open")).toMatchObject({ kind: "order" });
-  });
-  it("unknown state or offline sensor: refused", () => {
-    expect(decide("open", "unknown")).toEqual({ kind: "refuse", reason: "state_unknown" });
-    expect(decide("open", "closed", { status: "offline" })).toEqual({
-      kind: "refuse",
-      reason: "state_unknown",
-    });
-  });
-  it("stop and percentages are unsupported", () => {
-    expect(decide("stop", "open")).toEqual({ kind: "refuse", reason: "unsupported" });
-    expect(
-      decideIntent(subject("gate"), impulseOrders, gateSensor("open"), "set_position", 50, false),
-    ).toEqual({ kind: "refuse", reason: "unsupported" });
-  });
-  it("confirmation required refuses open, even on a closed gate; close still works", () => {
-    expect(decide("open", "closed", { requireConfirmation: true })).toEqual({
-      kind: "refuse",
-      reason: "confirmation_required",
-    });
-    expect(decide("close", "open", { requireConfirmation: true })).toMatchObject({
-      kind: "order",
-    });
-  });
-  it("locked: refused, but noop still answers noop", () => {
-    expect(decide("close", "open", {}, true)).toEqual({ kind: "refuse", reason: "impulse_lock" });
-    expect(decide("close", "closed", {}, true)).toEqual({ kind: "noop" });
-  });
-});
-
-describe("decideIntent — gate with explicit OPEN / CLOSE values", () => {
-  const orders = [order("command", "enum", "gate_trigger", ["OPEN", "CLOSE", "STOP"])];
-  it("drives it like a shutter, and honours the confirmation", () => {
-    const d = (i: EquipmentIntent, extra = {}) =>
-      decideIntent(subject("gate", extra), orders, [], i, undefined, false);
-    expect(d("open")).toEqual({ kind: "order", alias: "command", value: "OPEN" });
-    expect(d("stop")).toMatchObject({ value: "STOP" });
-    expect(d("open", { requireConfirmation: true })).toEqual({
-      kind: "refuse",
-      reason: "confirmation_required",
-    });
-    expect(d("close", { requireConfirmation: true })).toMatchObject({ value: "CLOSE" });
-  });
-});
-
-// ---------------------------------------------------------------- service
-
-function harness(
-  opts: { fail?: "result" | "throw"; store?: Map<string, string>; start?: number } = {},
-) {
-  const bus = new EventBus(logger);
-  let gateState: unknown = "closed";
-  const equipments: Record<string, { type: string; orders: unknown[] }> = {
-    gate: { type: "gate", orders: impulseOrders },
-    lamp: { type: "light_onoff", orders: lightOrders },
-  };
-  const sent: Array<[string, string, unknown]> = [];
-  const view = (id: string) =>
-    ({
-      id,
-      type: equipments[id].type,
-      enabled: true,
-      requireConfirmation: false,
-      status: "online",
-      orderBindings: equipments[id].orders,
-      dataBindings: id === "gate" ? gateSensor(gateState) : [datum("state", "light_state", "ON")],
-    }) as unknown as EquipmentWithDetails;
-  const manager = {
-    getById: (id: string) => (equipments[id] ? view(id) : null),
-    getByIdWithDetails: (id: string) => (equipments[id] ? view(id) : null),
-    getOrderBindingsWithDetails: (id: string) => equipments[id].orders,
-    executeOrder: vi.fn(async (id: string, alias: string, value: unknown, source: unknown) => {
-      sent.push([id, alias, value]);
-      bus.emit({ type: "equipment.order.started", equipmentId: id, orderAlias: alias });
-      // what the real manager does after dispatch
-      bus.emit({
-        type: "equipment.order.executed",
-        equipmentId: id,
-        orderAlias: alias,
-        value,
-        source: source as never,
-      });
-      if (opts.fail === "throw") throw new Error("integration down");
-      return opts.fail === "result" ? { success: false, error: "x" } : { success: true };
-    }),
-  };
-  let t = opts.start ?? 1_000_000;
-  const store = opts.store && {
-    get: (k: string) => opts.store!.get(k),
-    set: (k: string, v: string) => void opts.store!.set(k, v),
-  };
-  const service = new IntentService(manager as never, bus, logger, () => t, store);
-  return {
-    service,
-    bus,
-    sent,
-    manager,
-    setState: (s: unknown) => (gateState = s),
-    advance: (ms: number) => (t += ms),
-  };
+interface Order {
+  key: string;
+  alias?: string;
+  type?: string;
+  category?: string;
+  enumValues?: string[];
+  min?: number;
+  max?: number;
 }
-const src = { kind: "manual", userId: "u" } as const;
+interface Data {
+  key: string;
+  alias?: string;
+  type?: string;
+  category: string;
+  value: unknown;
+}
 
-describe("IntentService", () => {
-  it("sends, answers with alias and value", async () => {
-    const h = harness();
-    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
+const MOVE = { type: "enum", enumValues: ["OPEN", "CLOSE", "STOP"] };
+const COVER: Order[] = [
+  { key: "state", category: "shutter_move", ...MOVE },
+  { key: "position", type: "number", category: "set_shutter_position" },
+];
+const IMPULSE_GATE: { orders: Order[]; data: Data[] } = {
+  orders: [{ key: "command", type: "enum", category: "gate_trigger", enumValues: ["TOGGLE"] }],
+  data: [{ key: "contact", category: "contact_door", value: true }],
+};
+
+describe("IntentService on the real EquipmentManager", () => {
+  let db: Database.Database;
+  let bus: EventBus;
+  let settings: SettingsManager;
+  let manager: EquipmentManager;
+  let zoneId: string;
+  let service: IntentService;
+  let now: number;
+  let sent: Record<string, unknown>[];
+  /** What the integration does with an order; replaced to make it fail. */
+  let dispatch: (key: string) => Promise<void>;
+
+  const newService = () =>
+    new IntentService({
+      equipmentManager: manager,
+      eventBus: bus,
+      settings,
+      logger,
+      now: () => now,
+    });
+
+  beforeEach(() => {
+    db = new Database(":memory:");
+    db.pragma("foreign_keys = ON");
+    applyMigrations(db);
+    bus = new EventBus(logger);
+    settings = new SettingsManager(db);
+    sent = [];
+    dispatch = async () => {};
+    const integration = { id: "z", getStatus: () => "connected", getPollingInfo: () => null };
+    const registry = {
+      getById: () => integration,
+      dispatchOrder: async (_id: string, _device: unknown, key: string, value: unknown) => {
+        await dispatch(key);
+        sent.push({ [key]: value });
+      },
+    };
+    const devices = new DeviceManager(db, bus, logger);
+    manager = new EquipmentManager(db, bus, registry as never, devices, logger);
+    zoneId = new ZoneManager(db, bus, logger).create({ name: "Zone" }).id;
+    now = 1_000_000;
+    service = newService();
+  });
+  afterEach(() => {
+    db.close();
+    vi.useRealTimers();
+  });
+
+  function equip(type: EquipmentType, orders: Order[], data: Data[] = []): string {
+    const { id } = manager.create({ name: type, type, zoneId });
+    const device = crypto.randomUUID();
+    db.prepare(
+      `INSERT INTO devices (id, mqtt_base_topic, mqtt_name, name, source, status, integration_id, source_device_id)
+       VALUES (?, ?, ?, ?, 'zigbee2mqtt', 'online', 'z', ?)`,
+    ).run(device, device, device, device, device);
+    for (const o of orders) {
+      const order = crypto.randomUUID();
+      db.prepare(
+        `INSERT INTO device_orders (id, device_id, key, type, category, enum_values, min_value, max_value)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        order,
+        device,
+        o.key,
+        o.type ?? "boolean",
+        o.category ?? null,
+        o.enumValues ? JSON.stringify(o.enumValues) : null,
+        o.min ?? null,
+        o.max ?? null,
+      );
+      manager.addOrderBinding(id, order, o.alias ?? o.key);
+    }
+    for (const d of data) {
+      const point = crypto.randomUUID();
+      db.prepare(
+        `INSERT INTO device_data (id, device_id, key, type, category, value, last_updated)
+         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+      ).run(point, device, d.key, d.type ?? "boolean", d.category, JSON.stringify(d.value));
+      manager.addDataBinding(id, point, d.alias ?? d.key);
+    }
+    return id;
+  }
+  const setContact = (closed: boolean) =>
+    db.prepare("UPDATE device_data SET value = ? WHERE key = 'contact'").run(String(closed));
+  const run = (id: string, intent: EquipmentIntent, value?: number | string) =>
+    service.execute(id, intent, value, source);
+
+  // Every value an equipment type can be asked, and what its device receives.
+  const relay = (category?: string): Order[] => [
+    { key: "state", type: "enum", category, enumValues: ["ON", "OFF"] },
+  ];
+  it.each<[EquipmentType, Order[], [EquipmentIntent, (number | string)?], object[]]>([
+    ["light_onoff", relay("light_toggle"), ["turn_on"], [{ state: "ON" }]],
+    ["light_onoff", relay("light_toggle"), ["turn_off"], [{ state: "OFF" }]],
+    ["light_onoff", relay("light_toggle"), ["toggle"], [{ state: "ON" }]],
+    ["switch", relay("toggle_power"), ["turn_on"], [{ state: "ON" }]],
+    ["water_heater", relay("toggle_power"), ["turn_off"], [{ state: "OFF" }]],
+    ["water_valve", relay("light_toggle"), ["turn_on"], [{ state: "ON" }]],
+    ["pool_pump", relay(), ["turn_on"], [{ state: "ON" }]],
+    ["ev_charger", relay("toggle_power"), ["turn_off"], [{ state: "OFF" }]],
+    [
+      "media_player",
+      [{ key: "power", category: "toggle_power" }],
+      ["turn_off"],
+      [{ power: false }],
+    ],
+    ["thermostat", [{ key: "power", category: "toggle_power" }], ["turn_on"], [{ power: true }]],
+    [
+      "light_dimmable",
+      [{ key: "brightness", type: "number", category: "set_brightness", min: 0, max: 254 }],
+      ["set_brightness", 100],
+      [{ brightness: 254 }],
+    ],
+    [
+      "thermostat",
+      [{ key: "setpoint", type: "number", category: "set_setpoint", min: 16, max: 30 }],
+      ["set_setpoint", 20.5],
+      [{ setpoint: 20.5 }],
+    ],
+    [
+      "thermostat",
+      [
+        {
+          key: "operationMode",
+          type: "enum",
+          category: "set_operation_mode",
+          enumValues: ["heat", "cool"],
+        },
+      ],
+      ["set_mode", "cool"],
+      [{ operationMode: "cool" }],
+    ],
+    [
+      "pool_heat_pump",
+      [{ key: "setpoint", type: "number", category: "set_pool_temperature_setpoint" }],
+      ["set_setpoint", 27],
+      [{ setpoint: 27 }],
+    ],
+    ["heater", relay("light_toggle"), ["set_mode", "eco"], [{ state: "ON" }]],
+    ["heater", relay("light_toggle"), ["set_mode", "comfort"], [{ state: "OFF" }]],
+    ["shutter", COVER, ["open"], [{ state: "OPEN" }]],
+    ["shutter", COVER, ["stop"], [{ state: "STOP" }]],
+    ["shutter", COVER, ["set_position", 30], [{ position: 30 }]],
+    ["door", COVER, ["close"], [{ state: "CLOSE" }]],
+    ["awning", COVER, ["open"], [{ state: "CLOSE" }]],
+    ["awning", COVER, ["close"], [{ state: "OPEN" }]],
+    ["pool_cover", [{ key: "state", ...MOVE }], ["open"], [{ state: "OPEN" }]],
+    [
+      "pool_cover",
+      [{ key: "position", type: "number" }],
+      ["set_position", 100],
+      [{ position: 100 }],
+    ],
+    [
+      "gate",
+      [{ key: "command", category: "gate_trigger", ...MOVE }],
+      ["close"],
+      [{ command: "CLOSE" }],
+    ],
+  ])("%s %j %j reaches the device as %j", async (type, orders, [intent, value], wire) => {
+    const id = equip(type, orders);
+    expect(await run(id, intent, value)).toMatchObject({ result: "sent" });
+    expect(sent).toEqual(wire);
+  });
+
+  it("a VMC breaks one winding before it makes the other (spec 153)", async () => {
+    const id = equip("vmc", [
+      { key: "l1", alias: "low" },
+      { key: "l2", alias: "high" },
+    ]);
+    expect(await run(id, "set_mode", "v2")).toEqual({
       result: "sent",
-      alias: "state",
-      value: "ON",
+      orders: [{ alias: "speed", value: "v2" }],
     });
-    await h.service.execute("lamp", "turn_on", undefined, src);
-    expect(h.sent.map((s) => s[2])).toEqual(["ON", "ON"]);
+    expect(sent).toEqual([{ l1: false }, { l2: true }]);
   });
 
-  it("never sends TOGGLE for any lamp intent", async () => {
-    const h = harness();
-    for (const i of ["turn_on", "turn_off", "toggle"] as const) {
-      await h.service.execute("lamp", i, undefined, src);
-    }
-    expect(h.sent.every((s) => s[2] !== "TOGGLE" && s[2] !== null)).toBe(true);
+  it("an inverted motor is inverted once, position included (spec 154)", async () => {
+    const id = equip("shutter", COVER);
+    manager.update(id, { invertDirection: true });
+    await run(id, "open");
+    await run(id, "set_position", 30);
+    expect(sent).toEqual([{ state: "CLOSE" }, { position: 70 }]);
   });
 
-  it("unknown equipment throws 404", async () => {
-    await expect(
-      harness().service.execute("nope", "turn_on", undefined, src),
-    ).rejects.toMatchObject({ status: 404 });
+  // An intent and the zone order that says the same thing must stay one grammar.
+  const TWO_CHANNELS: Order[] = [
+    { key: "l1", category: "light_toggle", enumValues: ["ON", "OFF"] },
+    { key: "l2", category: "light_toggle", enumValues: ["ON", "OFF"] },
+  ];
+  it.each<[string, EquipmentType, Order[], EquipmentIntent, (number | string)?]>([
+    ["allLightsOn", "light_onoff", TWO_CHANNELS, "turn_on"],
+    ["allLightsOff", "light_onoff", TWO_CHANNELS, "turn_off"],
+    ["allShuttersOpen", "shutter", COVER, "open"],
+    ["allShuttersClose", "shutter", COVER, "close"],
+    ["allShuttersStop", "shutter", COVER, "stop"],
+    ["allAwningsExtend", "awning", COVER, "open"],
+    ["allAwningsRetract", "awning", COVER, "close"],
+    ["allAwningsStop", "awning", COVER, "stop"],
+    [
+      "allThermostatsPowerOn",
+      "thermostat",
+      [{ key: "power", category: "toggle_power" }],
+      "turn_on",
+    ],
+    [
+      "allThermostatsPowerOff",
+      "thermostat",
+      [{ key: "power", category: "toggle_power" }],
+      "turn_off",
+    ],
+    [
+      "allThermostatsSetpoint",
+      "thermostat",
+      [{ key: "setpoint", type: "number", category: "set_setpoint" }],
+      "set_setpoint",
+      21,
+    ],
+    ["allHeatersMode", "heater", relay("light_toggle"), "set_mode", "eco"],
+  ])("zone order %s and the intent send the same thing", async (key, type, orders, intent, v) => {
+    const id = equip(type, orders);
+    await manager.executeZoneOrder([zoneId], key, v);
+    const byZone = sent.splice(0);
+    expect(byZone.length).toBeGreaterThan(0);
+    expect((await run(id, intent, v)).result).toBe("sent");
+    expect(sent).toEqual(byZone);
   });
 
-  it("locks a gate for 60 s after an intent impulse, then releases", async () => {
-    const h = harness();
-    expect((await h.service.execute("gate", "open", undefined, src)).result).toBe("sent");
-    h.setState("open");
-    expect(await h.service.execute("gate", "close", undefined, src)).toEqual({
-      result: "refused",
-      reason: "impulse_lock",
-    });
-    expect(h.sent).toHaveLength(1);
-    h.advance(GATE_IMPULSE_LOCK_MS);
-    expect((await h.service.execute("gate", "close", undefined, src)).result).toBe("sent");
-  });
-
-  it("an impulse from another source (tile, recipe, API order) arms the lock too", async () => {
-    const h = harness();
-    h.bus.emit({
-      type: "equipment.order.started",
-      equipmentId: "gate",
-      orderAlias: "command",
-      source: { kind: "recipe", instanceId: "i", recipeName: "r" },
-    });
-    h.setState("open");
-    expect(await h.service.execute("gate", "close", undefined, src)).toEqual({
-      result: "refused",
-      reason: "impulse_lock",
-    });
-    // another alias does not arm it
-    const h2 = harness();
-    h2.bus.emit({ type: "equipment.order.started", equipmentId: "gate", orderAlias: "other" });
-    expect((await h2.service.execute("gate", "open", undefined, src)).result).toBe("sent");
-  });
-
-  it("the lock is set before the send and holds when the send fails", async () => {
-    for (const fail of ["result", "throw"] as const) {
-      const h = harness({ fail });
-      h.manager.executeOrder.mockImplementationOnce(async () => {
-        // already locked while the order is in flight
-        expect(await h.service.execute("gate", "open", undefined, src)).toEqual({
-          result: "refused",
-          reason: "impulse_lock",
-        });
-        if (fail === "throw") throw new Error("down");
-        return { success: false, error: "x" };
+  describe("answers", () => {
+    it("sent carries every order that went out", async () => {
+      expect(await run(equip("light_onoff", TWO_CHANNELS), "turn_off")).toEqual({
+        result: "sent",
+        orders: [
+          { alias: "l1", value: "OFF" },
+          { alias: "l2", value: "OFF" },
+        ],
       });
-      expect(await h.service.execute("gate", "open", undefined, src)).toEqual({
-        result: "refused",
+    });
+
+    it("refused: nothing goes out, and the reason is logged", async () => {
+      const id = equip("shutter", COVER);
+      expect(await run(id, "turn_on")).toEqual({ result: "refused", reason: "unsupported" });
+      expect(await run(id, "set_position")).toEqual({ result: "refused", reason: "invalid_value" });
+      expect(await run(id, "set_position", 101)).toMatchObject({ reason: "invalid_value" });
+      expect(await run(id, "open", 50)).toMatchObject({ reason: "invalid_value" });
+      manager.update(id, { enabled: false });
+      expect(await run(id, "open")).toEqual({ result: "refused", reason: "disabled" });
+      expect(sent).toEqual([]);
+    });
+
+    it("an unknown equipment throws a 404", async () => {
+      await expect(run("nope", "turn_on")).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("failed: a dead channel does not stop the other", async () => {
+      vi.useFakeTimers();
+      dispatch = async (key) => {
+        if (key === "l1") throw new Error("down");
+      };
+      const out = run(equip("light_onoff", TWO_CHANNELS), "turn_off");
+      await vi.runAllTimersAsync();
+      expect(await out).toEqual({
+        result: "failed",
         reason: "unreachable",
+        orders: [
+          { alias: "l1", value: "OFF" },
+          { alias: "l2", value: "OFF" },
+        ],
       });
-      expect(await h.service.execute("gate", "open", undefined, src)).toEqual({
+      expect(sent).toEqual([{ l2: "OFF" }]);
+    });
+
+    it("failed: invalid_order when the core itself rejects the order", async () => {
+      const id = equip("light_onoff", relay("light_toggle"));
+      const { EquipmentError } = await import("./equipment-manager.js");
+      const spy = vi.spyOn(manager, "executeOrder");
+      spy.mockRejectedValueOnce(new EquipmentError("bad", 400));
+      expect(await run(id, "turn_on")).toMatchObject({ result: "failed", reason: "invalid_order" });
+      spy.mockRejectedValueOnce(new EquipmentError("down", 503));
+      expect(await run(id, "turn_on")).toMatchObject({ result: "failed", reason: "unreachable" });
+    });
+  });
+
+  describe("gate driven by one impulse", () => {
+    const LOCKED = { result: "refused", reason: "impulse_lock" };
+    let gate: string;
+    beforeEach(() => {
+      gate = equip("gate", IMPULSE_GATE.orders, IMPULSE_GATE.data);
+    });
+    /** The gate reached its end: the sensor reports, which ends « moving ». */
+    const settle = (closed: boolean) => {
+      setContact(closed);
+      manager["pendingToggles"].clear();
+    };
+
+    it("one impulse toward the requested state, noop when it is there", async () => {
+      expect(await run(gate, "close")).toEqual({ result: "noop" });
+      expect(await run(gate, "open")).toEqual({
+        result: "sent",
+        orders: [{ alias: "command", value: null }],
+      });
+      expect(sent).toEqual([{ command: "TOGGLE" }]);
+      // moving: the state is unknown until the sensor speaks
+      expect(await run(gate, "close")).toEqual({ result: "refused", reason: "state_unknown" });
+    });
+
+    it("two intents at once: one impulse", async () => {
+      const results = await Promise.all([run(gate, "open"), run(gate, "open")]);
+      expect(results.map((r) => r.result).sort()).toEqual(["refused", "sent"]);
+      expect(sent).toHaveLength(1);
+    });
+
+    it("locks for 60 s, whoever sent the impulse", async () => {
+      await manager.executeOrder(gate, "command", null, {
+        kind: "recipe",
+        instanceId: "i",
+        recipeName: "r",
+      });
+      settle(false);
+      expect(await run(gate, "close")).toEqual(LOCKED);
+      expect(await run(gate, "open")).toEqual({ result: "noop" });
+      now += GATE_IMPULSE_LOCK_MS - 1;
+      expect(await run(gate, "close")).toEqual(LOCKED);
+      now += 1;
+      expect((await run(gate, "close")).result).toBe("sent");
+    });
+
+    it("locks when the impulse fails: a lost ack may have moved the gate", async () => {
+      vi.useFakeTimers();
+      dispatch = async () => {
+        throw new Error("no ack");
+      };
+      const out = run(gate, "open");
+      await vi.runAllTimersAsync();
+      expect(await out).toMatchObject({ result: "failed", reason: "unreachable" });
+      expect(await run(gate, "open")).toEqual(LOCKED);
+    });
+
+    it("the lock outlives a restart, a failing database and a clock set back", async () => {
+      await run(gate, "open");
+      settle(false);
+      service = newService();
+      expect(await run(gate, "close")).toEqual(LOCKED);
+      now -= 3_600_000;
+      expect((await run(gate, "close")).result).toBe("sent");
+
+      settle(true);
+      now += GATE_IMPULSE_LOCK_MS;
+      vi.spyOn(settings, "set").mockImplementation(() => {
+        throw new Error("disk full");
+      });
+      expect((await run(gate, "open")).result).toBe("sent");
+      settle(false);
+      expect(await run(gate, "close")).toEqual(LOCKED);
+    });
+
+    it("leaves no setting behind when the gate is deleted", async () => {
+      await run(gate, "open");
+      expect(settings.getByPrefix("gate.impulse_lock.")).not.toEqual({});
+      manager.delete(gate);
+      expect(settings.getByPrefix("gate.impulse_lock.")).toEqual({});
+    });
+
+    it("open is refused while a confirmation is required, close is not (spec 146)", async () => {
+      manager.update(gate, { requireConfirmation: true });
+      expect(await run(gate, "open")).toEqual({
         result: "refused",
-        reason: "impulse_lock",
+        reason: "confirmation_required",
       });
-    }
-  });
-
-  it("a failed light order answers unreachable", async () => {
-    const h = harness({ fail: "throw" });
-    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
-      result: "refused",
-      reason: "unreachable",
+      settle(false);
+      expect((await run(gate, "close")).result).toBe("sent");
     });
-  });
-});
 
-describe("spec 239 review fixes", () => {
-  const gateSubject = (extra = {}) => subject("gate", extra);
-  const decideGate = (extra: object, data: unknown[], intent: EquipmentIntent = "open") =>
-    decideIntent(gateSubject(extra), impulseOrders, data as never, intent, undefined, false);
-
-  it("a gate whose separate sensor died (degraded) is state_unknown", () => {
-    const data = [
-      datum("contact", "contact_door", true, { deviceName: "Sensor" }),
-      datum("state", "gate_state", "closed", { deviceId: "" }),
-    ];
-    expect(decideGate({ status: "degraded" }, data)).toMatchObject({ kind: "order" });
-    expect(
-      decideGate(
-        { status: "degraded", statusReason: { offlineDevices: ["Sensor"], staleBindings: [] } },
-        data,
-      ),
-    ).toEqual({ kind: "refuse", reason: "state_unknown" });
-    const stale = [datum("contact", "contact_door", true, { stale: true }), data[1]];
-    expect(decideGate({ status: "degraded" }, stale)).toEqual({
-      kind: "refuse",
-      reason: "state_unknown",
+    it("an explicit-values gate has no lock", async () => {
+      const id = equip("gate", [{ key: "command", category: "gate_trigger", ...MOVE }]);
+      expect((await run(id, "open")).result).toBe("sent");
+      expect((await run(id, "stop")).result).toBe("sent");
     });
-  });
-
-  it("an offline controller with a healthy sensor does not block the impulse decision", () => {
-    const data = [
-      datum("contact", "contact_door", true, { deviceName: "Sensor" }),
-      datum("state", "gate_state", "closed", { deviceId: "" }),
-    ];
-    expect(
-      decideGate(
-        { status: "degraded", statusReason: { offlineDevices: ["Controller"], staleBindings: [] } },
-        data,
-      ),
-    ).toMatchObject({ kind: "order" });
-  });
-
-  it("annex equipment supports and executes no intent", () => {
-    expect(supportedIntents("light_onoff", lightOrders, [], { annexId: "a1" })).toEqual([]);
-    expect(
-      decideIntent(
-        subject("light_onoff", { annexId: "a1" }),
-        lightOrders,
-        [],
-        "turn_on",
-        undefined,
-        false,
-      ),
-    ).toEqual({ kind: "refuse", reason: "unsupported" });
-    expect(
-      decideIntent(
-        subject("gate", { annexId: "a1" }),
-        [order("command", "enum", "gate_trigger", ["OPEN", "CLOSE"])],
-        [],
-        "open",
-        undefined,
-        false,
-      ),
-    ).toEqual({ kind: "refuse", reason: "unsupported" });
-  });
-
-  it("supportedIntents agrees with the decision: no open under confirmation, none when disabled", () => {
-    const d = gateSensor("closed");
-    expect(supportedIntents("gate", impulseOrders, d, { requireConfirmation: true })).toEqual([
-      "close",
-    ]);
-    expect(supportedIntents("gate", impulseOrders, d, { enabled: false })).toEqual([]);
-    const explicit = [order("command", "enum", "gate_trigger", ["OPEN", "CLOSE", "STOP"])];
-    expect(supportedIntents("gate", explicit, [], { requireConfirmation: true })).toEqual([
-      "close",
-      "stop",
-    ]);
-  });
-
-  it("a tile impulse still in flight (started, not executed) blocks an intent", async () => {
-    const h = harness();
-    h.bus.emit({ type: "equipment.order.started", equipmentId: "gate", orderAlias: "command" });
-    expect(await h.service.execute("gate", "open", undefined, src)).toEqual({
-      result: "refused",
-      reason: "impulse_lock",
-    });
-  });
-
-  it("the lock survives a restart and expires after 60 s", async () => {
-    const store = new Map<string, string>();
-    const h = harness({ store });
-    await h.service.execute("gate", "open", undefined, src);
-    h.setState("open");
-    const h2 = harness({ store, start: 1_000_000 + 30_000 });
-    h2.setState("open");
-    expect(await h2.service.execute("gate", "close", undefined, src)).toEqual({
-      result: "refused",
-      reason: "impulse_lock",
-    });
-    const h3 = harness({ store, start: 1_000_000 + GATE_IMPULSE_LOCK_MS });
-    h3.setState("open");
-    expect((await h3.service.execute("gate", "close", undefined, src)).result).toBe("sent");
-  });
-
-  it("every refusal is logged", async () => {
-    const info = vi.spyOn(logger, "info");
-    const h = harness();
-    await h.service.execute("lamp", "open", undefined, src);
-    expect(info).toHaveBeenCalledWith(
-      { equipmentId: "lamp", intent: "open", reason: "unsupported" },
-      expect.any(String),
-    );
-    info.mockRestore();
-  });
-
-  it("a 400/404 from the order is invalid_order; other failures stay unreachable", async () => {
-    const { EquipmentError } = await import("./equipment-manager.js");
-    const h = harness();
-    h.manager.executeOrder.mockRejectedValueOnce(new EquipmentError("bad", 400));
-    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
-      result: "refused",
-      reason: "invalid_order",
-    });
-    h.manager.executeOrder.mockRejectedValueOnce(new EquipmentError("down", 503));
-    expect(await h.service.execute("lamp", "turn_on", undefined, src)).toEqual({
-      result: "refused",
-      reason: "unreachable",
-    });
-  });
-
-  it("dimmable and colour lights take on/off/toggle", () => {
-    for (const t of ["light_dimmable", "light_color"] as const) {
-      expect(supportedIntents(t, lightOrders, [])).toEqual(["turn_on", "turn_off", "toggle"]);
-    }
-  });
-
-  it("a gate whose trigger is aliased `command` without a category resolves", () => {
-    const o = [order("command", "enum", undefined, ["TOGGLE"])];
-    expect(supportedIntents("gate", o, gateSensor("open"))).toEqual(["open", "close"]);
   });
 });

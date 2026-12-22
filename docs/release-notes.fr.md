@@ -17,10 +17,10 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 Un assistant ou un pont devait savoir comment chaque appareil est câblé pour agir dessus. Il peut maintenant dire ce qu'il veut, et Sowel choisit l'ordre.
 
-- Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop` ou `set_position` ; Sowel envoie le bon ordre et répond `sent`, `noop` ou `refused` avec une raison. Les routes d'ordres existantes ne changent pas.
-  - Il n'envoie jamais `TOGGLE` : allumer et éteindre envoient la valeur explicite, et la bascule envoie l'inverse de l'état connu.
-  - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention est refusée pendant 60 s. L'ouverture est refusée quand le portail demande une confirmation.
-  - `GET /api/v1/equipments` liste, pour chaque équipement, les intentions qu'il accepte.
+- Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` ou `set_mode` ; Sowel envoie les bons ordres et répond `sent`, `noop`, `refused` ou `failed`, avec la raison. Les routes d'ordres existantes ne changent pas. Voir la [référence API](technical/api-reference.md#intentions-spec-239).
+  - `GET /api/v1/equipments` liste les intentions que chaque équipement accepte, avec la plage ou les modes que chacune prend.
+  - Les mots ont le même sens sur tous les appareils : la position 100 est ouverte, une luminosité est un pourcentage, et un store s'ouvre en se déployant.
+  - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention attend 60 s. L'ouverture est refusée quand le portail demande une confirmation.
 
 ## 1.100.x : Des services installés par Sowel
 

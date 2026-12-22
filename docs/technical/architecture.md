@@ -90,6 +90,7 @@ The Event Bus is a typed `EventEmitter` using TypeScript discriminated unions (`
 | `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                        |
 | `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Property change                       |
 | `equipment.data.changed`          | `equipmentId, alias, value, previous`                          | Bound data changed                    |
+| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Order validated, about to be sent     |
 | `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Order dispatched                      |
 | `zone.data.changed`               | `zoneId, aggregatedData`                                       | Aggregated data changed (whole set)   |
 | `system.started`                  | --                                                             | Engine boot complete                  |

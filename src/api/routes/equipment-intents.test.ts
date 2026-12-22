@@ -11,13 +11,15 @@ import { installValidationErrorHandler, validationAjvOptions } from "../error-ha
 const logger = createLogger("silent").logger;
 const lamp = {
   id: "lamp",
-  type: "light_onoff",
+  type: "light_dimmable",
   enabled: true,
   status: "online",
-  orderBindings: [{ alias: "state", type: "boolean", category: "light_toggle" }],
+  orderBindings: [
+    { alias: "state", type: "boolean", category: "light_toggle" },
+    { alias: "brightness", type: "number", category: "set_brightness" },
+  ],
   dataBindings: [{ alias: "state", category: "light_state", value: "ON" }],
 };
-const sensor = { alias: "state", category: "gate_state", value: "open", deviceId: "d" };
 const gate = {
   id: "gate",
   type: "gate",
@@ -25,8 +27,8 @@ const gate = {
   status: "online",
   orderBindings: [{ alias: "command", type: "enum", category: "gate_trigger", enumValues: ["T"] }],
   dataBindings: [
-    { alias: "contact", category: "contact_door", value: true, deviceId: "d" },
-    sensor,
+    { alias: "contact", key: "contact", category: "contact_door", value: false, deviceId: "d" },
+    { alias: "state", key: "gate_state", category: "gate_state", value: "open", deviceId: "" },
   ],
 };
 const all: Record<string, typeof lamp | typeof gate> = { lamp, gate };
@@ -47,7 +49,12 @@ describe("equipment intents routes", () => {
     installValidationErrorHandler(app);
     registerEquipmentRoutes(app, {
       equipmentManager: manager,
-      intentService: new IntentService(manager, new EventBus(logger), logger),
+      intentService: new IntentService({
+        equipmentManager: manager,
+        eventBus: new EventBus(logger),
+        settings: { get: () => undefined, set: () => {}, delete: () => {} },
+        logger,
+      }),
       logger,
     });
     await app.ready();
@@ -57,74 +64,75 @@ describe("equipment intents routes", () => {
   const post = (id: string, body: unknown) =>
     app.inject({ method: "POST", url: `/api/v1/equipments/${id}/intent`, payload: body as never });
 
-  it("200 sent, with the order that went out", async () => {
+  it("200 sent, with the orders that went out", async () => {
     const res = await post("lamp", { intent: "turn_off" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ result: "sent", alias: "state", value: "OFF" });
+    expect(res.json()).toEqual({ result: "sent", orders: [{ alias: "state", value: "OFF" }] });
     expect(executeOrder).toHaveBeenCalledWith("lamp", "state", "OFF", {
       kind: "manual",
       userId: "anonymous",
     });
   });
 
-  it("200 noop (gate already open), nothing sent", async () => {
+  it("200 sent, with a value", async () => {
+    const res = await post("lamp", { intent: "set_brightness", value: 100 });
+    expect(res.json()).toEqual({ result: "sent", orders: [{ alias: "brightness", value: 254 }] });
+  });
+
+  it("200 noop, nothing sent", async () => {
     const res = await post("gate", { intent: "open" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ result: "noop" });
     expect(executeOrder).not.toHaveBeenCalled();
   });
 
-  it("200 refused with a stable reason, then impulse_lock for the second press", async () => {
-    expect((await post("lamp", { intent: "open" })).json()).toEqual({
-      result: "refused",
-      reason: "unsupported",
-    });
-    sensor.value = "closed";
-    expect((await post("gate", { intent: "open" })).json().result).toBe("sent");
-    sensor.value = "open";
-    expect((await post("gate", { intent: "close" })).json()).toEqual({
-      result: "refused",
-      reason: "impulse_lock",
-    });
-    sensor.value = "open";
+  it.each([
+    ["an intent the equipment does not have", { intent: "open" }, "unsupported"],
+    ["a missing value", { intent: "set_brightness" }, "invalid_value"],
+    ["a value out of range", { intent: "set_brightness", value: 150 }, "invalid_value"],
+    ["a value of the wrong type", { intent: "set_brightness", value: "50" }, "invalid_value"],
+    ["a value nobody asked for", { intent: "turn_on", value: 50 }, "invalid_value"],
+  ])("200 refused: %s", async (_label, body, reason) => {
+    const res = await post("lamp", body);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ result: "refused", reason });
+    expect(executeOrder).not.toHaveBeenCalled();
   });
 
-  it("400 on an invalid body", async () => {
-    expect((await post("lamp", {})).statusCode).toBe(400);
-    expect((await post("lamp", { intent: "explode" })).statusCode).toBe(400);
-    expect((await post("lamp", { intent: "set_position", position: 150 })).statusCode).toBe(400);
-  });
-
-  it("200 refused:invalid for set_position without a position (the schema allows it)", async () => {
-    const res = await post("lamp", { intent: "set_position" });
+  it("200 failed when the order did not go through, never a 5xx", async () => {
+    executeOrder.mockRejectedValueOnce(new EquipmentError("x", 503));
+    const res = await post("lamp", { intent: "turn_on" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      result: "refused",
-      reason: "invalid",
+      result: "failed",
+      reason: "unreachable",
+      orders: [{ alias: "state", value: "ON" }],
     });
+  });
+
+  it.each([
+    ["no body", undefined],
+    ["no intent", {}],
+    ["an unknown intent", { intent: "explode" }],
+    ["a null value", { intent: "set_brightness", value: null }],
+    ["an object value", { intent: "set_brightness", value: { state: "ON" } }],
+  ])("400 on a malformed body: %s", async (_label, body) => {
+    expect((await post("lamp", body)).statusCode).toBe(400);
   });
 
   it("404 on an unknown equipment", async () => {
     expect((await post("nope", { intent: "turn_on" })).statusCode).toBe(404);
   });
 
-  it("GET list and GET :id carry `intents`", async () => {
+  it("GET list and GET :id carry `intents`, with the values each one takes", async () => {
     const list = (await app.inject({ method: "GET", url: "/api/v1/equipments" })).json();
     expect(list.find((e: { id: string }) => e.id === "lamp").intents).toEqual([
-      "turn_on",
-      "turn_off",
-      "toggle",
+      { intent: "turn_on" },
+      { intent: "turn_off" },
+      { intent: "toggle" },
+      { intent: "set_brightness", min: 0, max: 100, step: 1, unit: "%" },
     ]);
     const one = (await app.inject({ method: "GET", url: "/api/v1/equipments/gate" })).json();
-    expect(one.intents).toEqual(["open", "close"]);
-  });
-
-  it("an EquipmentError from the manager keeps its status", async () => {
-    executeOrder.mockRejectedValueOnce(new EquipmentError("x", 503));
-    // the service turns a failed send into `unreachable`, never a 5xx
-    expect((await post("lamp", { intent: "turn_on" })).json()).toEqual({
-      result: "refused",
-      reason: "unreachable",
-    });
+    expect(one.intents).toEqual([{ intent: "open" }, { intent: "close" }]);
   });
 });
