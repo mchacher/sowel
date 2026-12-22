@@ -54,6 +54,7 @@ import { ActivityStore } from "./activity/activity-store.js";
 import { RecipeLoader } from "./recipes/recipe-loader.js";
 import { VersionChecker } from "./core/version-checker.js";
 import { UpdateManager } from "./core/update-manager.js";
+import { DockerHost } from "./services/docker-host.js";
 import { BackupManager } from "./backup/backup-manager.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
@@ -676,7 +677,8 @@ async function main() {
   });
 
   // 14d. Create version checker + update manager
-  const updateManager = new UpdateManager(eventBus, backupManager, logger);
+  const dockerHost = new DockerHost(logger);
+  const updateManager = new UpdateManager(eventBus, backupManager, logger, dockerHost);
   // Refresh compose context once on startup so getComposeContext() is sync afterwards
   await updateManager.refreshComposeContext();
   const versionChecker = new VersionChecker(eventBus, updateManager, logger);

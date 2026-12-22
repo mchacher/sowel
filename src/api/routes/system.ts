@@ -107,6 +107,11 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemDeps): vo
       return reply.code(409).send({ error: "Update already in progress" });
     }
 
+    const busy = updateManager.busyWith();
+    if (busy) {
+      return reply.code(409).send({ error: `Another operation is in progress: ${busy}` });
+    }
+
     const versionInfo = versionChecker.getVersionInfo();
     if (!versionInfo.updateAvailable || !versionInfo.latest) {
       return reply.code(400).send({ error: "No update available" });
@@ -202,6 +207,11 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemDeps): vo
 
     if (updateManager.isUpdating()) {
       return reply.code(409).send({ error: "An operation is already in progress" });
+    }
+
+    const busy = updateManager.busyWith();
+    if (busy) {
+      return reply.code(409).send({ error: `Another operation is in progress: ${busy}` });
     }
 
     // Start restart in background (progress via WebSocket)

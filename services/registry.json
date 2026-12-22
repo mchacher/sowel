@@ -1,0 +1,221 @@
+[
+  {
+    "id": "mosquitto",
+    "name": "Mosquitto",
+    "description": {
+      "en": "The MQTT broker Zigbee2MQTT, Tasmota and many devices talk through.",
+      "fr": "Le broker MQTT par lequel passent Zigbee2MQTT, Tasmota et beaucoup d'appareils."
+    },
+    "icon": "Radio",
+    "version": "1.0.0",
+    "upstreamVersion": "2.1.4",
+    "image": "docker.io/library/eclipse-mosquitto",
+    "digest": "sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4",
+    "architectures": ["amd64", "arm64"],
+    "owner": "mchacher",
+    "documentation": "https://mosquitto.org/documentation/",
+    "changelog": "https://mosquitto.org/ChangeLog.txt",
+    "manifest": {
+      "user": "1883:1883",
+      "memoryMb": 128,
+      "network": "sowel",
+      "multiple": false,
+      "volumes": [{ "name": "data", "path": "/mosquitto/data" }],
+      "ports": [
+        {
+          "port": 1883,
+          "protocol": "tcp",
+          "publish": { "input": "lan", "hostPort": 1883 }
+        }
+      ],
+      "env": {},
+      "files": [
+        {
+          "path": "/mosquitto/config/mosquitto.conf",
+          "mode": "managed",
+          "content": "listener 1883\nallow_anonymous false\npassword_file /mosquitto/config/passwd\npersistence true\npersistence_location /mosquitto/data/\nlog_dest stdout\n"
+        },
+        {
+          "path": "/mosquitto/config/passwd",
+          "mode": "managed",
+          "content": "sowel:{{secrets.sowel.hash}}\ndevices:{{secrets.devices.hash}}\n"
+        }
+      ],
+      "inputs": [
+        {
+          "key": "lan",
+          "type": "toggle",
+          "default": false,
+          "label": {
+            "en": "Reachable from the local network",
+            "fr": "Accessible depuis le réseau local"
+          },
+          "help": {
+            "en": "For devices that publish to the broker themselves, such as Tasmota or Shelly. They sign in with the user \"devices\".",
+            "fr": "Pour les appareils qui publient eux-mêmes sur le broker, comme Tasmota ou Shelly. Ils se connectent avec l'utilisateur « devices »."
+          }
+        }
+      ],
+      "secrets": [
+        { "key": "sowel", "hash": "mosquitto" },
+        { "key": "devices", "hash": "mosquitto" }
+      ],
+      "requires": [],
+      "provides": [
+        {
+          "capability": "mqtt-broker",
+          "values": {
+            "url": "mqtt://{{instance.address.1883}}",
+            "username": "sowel",
+            "password": "{{secrets.sowel}}"
+          }
+        }
+      ],
+      "health": { "type": "tcp", "port": 1883, "startTimeoutS": 30 },
+      "backup": { "paths": ["/mosquitto/data"], "exclude": [] }
+    }
+  },
+  {
+    "id": "zigbee2mqtt",
+    "name": "Zigbee2MQTT",
+    "description": {
+      "en": "Connects Zigbee devices through a USB or network coordinator.",
+      "fr": "Connecte les appareils Zigbee avec un coordinateur USB ou réseau."
+    },
+    "icon": "Network",
+    "version": "1.0.0",
+    "upstreamVersion": "2.14.4",
+    "image": "docker.io/koenkk/zigbee2mqtt",
+    "digest": "sha256:c8148d9f81561af71078b4d74515911748366c32ca6e8a722923b6d2e53ec76a",
+    "architectures": ["amd64", "arm64"],
+    "owner": "mchacher",
+    "documentation": "https://www.zigbee2mqtt.io/",
+    "changelog": "https://github.com/Koenkk/zigbee2mqtt/releases",
+    "manifest": {
+      "memoryMb": 512,
+      "network": "sowel",
+      "multiple": true,
+      "volumes": [{ "name": "data", "path": "/app/data" }],
+      "ports": [{ "port": 8080, "protocol": "tcp" }],
+      "env": {
+        "Z2M_ONBOARD_NO_SERVER": "1",
+        "ZIGBEE2MQTT_CONFIG_MQTT_SERVER": "{{requires.mqtt-broker.url}}",
+        "ZIGBEE2MQTT_CONFIG_MQTT_USER": "{{requires.mqtt-broker.username}}",
+        "ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD": "{{requires.mqtt-broker.password}}",
+        "ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC": "{{inputs.base_topic}}",
+        "ZIGBEE2MQTT_CONFIG_SERIAL_PORT": "{{inputs.coordinator}}",
+        "ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER": "{{inputs.adapter}}",
+        "ZIGBEE2MQTT_CONFIG_ADVANCED_CHANNEL": "{{inputs.channel}}",
+        "ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_OUTPUT": "[\"console\"]",
+        "ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED": "true",
+        "ZIGBEE2MQTT_CONFIG_FRONTEND_PORT": "8080",
+        "ZIGBEE2MQTT_CONFIG_FRONTEND_BASE_URL": "/services/{{instance.id}}/ui",
+        "ZIGBEE2MQTT_CONFIG_FRONTEND_AUTH_TOKEN": "{{secrets.frontend}}"
+      },
+      "files": [],
+      "inputs": [
+        {
+          "key": "coordinator",
+          "type": "serial",
+          "required": true,
+          "label": { "en": "Zigbee coordinator", "fr": "Coordinateur Zigbee" },
+          "help": {
+            "en": "The USB dongle, or tcp://address:port for a network coordinator.",
+            "fr": "La clé USB, ou tcp://adresse:port pour un coordinateur réseau."
+          }
+        },
+        {
+          "key": "adapter",
+          "type": "choice",
+          "required": true,
+          "label": { "en": "Coordinator type", "fr": "Type de coordinateur" },
+          "options": [
+            {
+              "value": "zstack",
+              "label": {
+                "en": "Texas Instruments (zstack)",
+                "fr": "Texas Instruments (zstack)"
+              }
+            },
+            {
+              "value": "ember",
+              "label": {
+                "en": "Silicon Labs (ember)",
+                "fr": "Silicon Labs (ember)"
+              }
+            },
+            {
+              "value": "deconz",
+              "label": { "en": "ConBee (deconz)", "fr": "ConBee (deconz)" }
+            },
+            {
+              "value": "zigate",
+              "label": { "en": "ZiGate", "fr": "ZiGate" }
+            }
+          ]
+        },
+        {
+          "key": "base_topic",
+          "type": "text",
+          "required": true,
+          "default": "zigbee2mqtt",
+          "pattern": "[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*",
+          "label": { "en": "Base topic", "fr": "Topic de base" },
+          "help": {
+            "en": "One per coordinator. Keep the current one to take over an existing network.",
+            "fr": "Un par coordinateur. Gardez l'actuel pour reprendre un réseau existant."
+          }
+        },
+        {
+          "key": "channel",
+          "type": "text",
+          "required": true,
+          "default": "11",
+          "pattern": "1[1-9]|2[0-6]",
+          "label": { "en": "Zigbee channel", "fr": "Canal Zigbee" },
+          "help": {
+            "en": "From 11 to 26. Changing it later can require pairing devices again.",
+            "fr": "De 11 à 26. Le changer plus tard peut obliger à réappairer des appareils."
+          }
+        }
+      ],
+      "secrets": [{ "key": "frontend" }],
+      "requires": [
+        {
+          "capability": "mqtt-broker",
+          "fields": [
+            {
+              "key": "url",
+              "required": true,
+              "label": { "en": "Broker address", "fr": "Adresse du broker" }
+            },
+            {
+              "key": "username",
+              "label": { "en": "User", "fr": "Utilisateur" }
+            },
+            {
+              "key": "password",
+              "secret": true,
+              "label": { "en": "Password", "fr": "Mot de passe" }
+            }
+          ]
+        }
+      ],
+      "provides": [
+        {
+          "capability": "zigbee2mqtt",
+          "values": { "base_topic": "{{inputs.base_topic}}" }
+        }
+      ],
+      "health": { "type": "tcp", "port": 8080, "startTimeoutS": 180 },
+      "backup": { "paths": ["/app/data"], "exclude": ["/app/data/log"] },
+      "preciousData": true,
+      "ui": {
+        "port": 8080,
+        "path": "/",
+        "websocket": true,
+        "tokenSecret": "frontend"
+      }
+    }
+  }
+]

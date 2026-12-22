@@ -57,6 +57,7 @@ COPY --from=ui-build /app/ui/dist/ ui-dist/
 # Copy migrations + plugin registry
 COPY migrations/ migrations/
 COPY plugins/registry.json plugins/registry.json
+COPY services/registry.json services/registry.json
 
 # Copy package.json (for version reading)
 COPY package.json ./

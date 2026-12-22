@@ -53,6 +53,10 @@ jobs:
       # Spec 203 — the price file instances read from main: valid format, rows
       # sorted and unique, prices in range, laid out one row per line.
       - run: npx tsx scripts/tariffs/check.ts
+      # Spec 238 — the service catalog instances read from main: every entry
+      # within the allowlist, every digest an index with amd64 and arm64. The
+      # part that asks the image registries runs in the `services` job.
+      - run: npx tsx scripts/services/check.ts --offline
       - run: npm test
 
   frontend:
@@ -127,3 +131,28 @@ jobs:
           # Only to read public release assets — the workflow token is read-only.
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/check-registry-bump.sh
+
+  services:
+    name: Service catalog integrity
+    runs-on: ubuntu-latest
+    # Spec 238 — a digest that no longer exists, or a single-architecture one,
+    # fails every install of that service. Asks the image registries, so it runs
+    # only when the catalog changes and never gates an unrelated pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # need main's history for the merge-base diff
+      - id: changed
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          if [ -n "$base" ] && ! git diff --quiet "$base"...HEAD -- services/ scripts/services/; then
+            echo "catalog=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.catalog == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - if: steps.changed.outputs.catalog == 'true'
+        run: npm ci && npx tsx scripts/services/check.ts

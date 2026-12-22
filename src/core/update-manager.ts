@@ -1,24 +1,20 @@
-import { existsSync, readFileSync } from "node:fs";
-import { hostname } from "node:os";
+import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import type { Logger } from "./logger.js";
 import type { EventBus } from "./event-bus.js";
 import type { BackupManager } from "../backup/backup-manager.js";
+import { DockerHost, composeContextFromLabels } from "../services/docker-host.js";
+import type { ComposeContext } from "../services/docker-host.js";
 
-const DOCKER_SOCKET_PATH = "/var/run/docker.sock";
+export { demuxDockerLogs } from "../services/docker-host.js";
+export type { ComposeContext } from "../services/docker-host.js";
+
 const HELPER_IMAGE = "docker:25-cli";
 const HELPER_NAME = "sowel-updater";
 const RESTART_HELPER_NAME = "sowel-restarter";
 /** Every helper we spawn. Only one may be running at a time, see below. */
 const HELPER_NAMES = [HELPER_NAME, RESTART_HELPER_NAME] as const;
-const COMPOSE_LABEL_WORKING_DIR = "com.docker.compose.project.working_dir";
-const COMPOSE_LABEL_PROJECT = "com.docker.compose.project";
-const COMPOSE_LABEL_SERVICE = "com.docker.compose.service";
 const BACKUP_KEEP_COUNT = 3;
-/** How many trailing helper log lines to quote back in a failure message. */
-const HELPER_LOG_TAIL_LINES = 5;
-/** Cap on the quoted tail, so a runaway helper cannot flood the event bus. */
-const HELPER_LOG_TAIL_MAX_CHARS = 400;
 /**
  * How long to wait for a helper before deciding it will never hand back.
  *
@@ -32,16 +28,6 @@ const HELPER_LOG_TAIL_MAX_CHARS = 400;
 const HELPER_WATCHDOG_MS = 15 * 60 * 1000;
 /** Resolution of the watchdog race, kept distinct from any daemon payload. */
 const HELPER_TIMED_OUT = Symbol("helper-watchdog");
-/**
- * Bound on the log read that explains a failure.
- *
- * A hung `wait()` is usually a hung daemon, and the same daemon serves the logs
- * endpoint. Waiting on it forever here would pin `updating` three lines after
- * the watchdog released it, which is the bug all over again. Report without the
- * tail rather than not at all.
- */
-const HELPER_LOG_READ_TIMEOUT_MS = 10_000;
-
 type DockerContainer = InstanceType<typeof import("dockerode").Container>;
 /**
  * Which helper-driven operation a failure belongs to. Both spawn a helper and
@@ -118,43 +104,6 @@ export function buildHelperScript(opts: {
 }
 
 /**
- * Turn the raw body of a non-TTY `docker logs` call into plain text.
- *
- * The daemon multiplexes stdout and stderr into frames: one stream byte, three
- * zero bytes, then a big-endian payload length, then the payload. A container
- * created with a TTY sends unframed bytes instead, and a `tail` request can cut
- * the first frame in half, so anything that does not look like a header is
- * handed back verbatim rather than dropped — this runs while reporting a
- * failure, and losing the reason would defeat the point.
- */
-export function demuxDockerLogs(buf: Buffer): string {
-  const chunks: string[] = [];
-  let offset = 0;
-
-  while (offset + 8 <= buf.length) {
-    const framed =
-      buf[offset] <= 2 && buf[offset + 1] === 0 && buf[offset + 2] === 0 && buf[offset + 3] === 0;
-    if (!framed) return buf.toString("utf-8");
-
-    const length = buf.readUInt32BE(offset + 4);
-    const start = offset + 8;
-    const end = Math.min(start + length, buf.length);
-    chunks.push(buf.toString("utf-8", start, end));
-    if (end < start + length) break; // truncated frame — keep what arrived
-    offset = end;
-  }
-
-  if (chunks.length === 0) return buf.toString("utf-8");
-  return chunks.join("");
-}
-
-export interface ComposeContext {
-  workingDir: string; // host path of the compose project
-  projectName: string;
-  serviceName: string;
-}
-
-/**
  * Manages self-update via Docker API.
  *
  * Pattern: instead of stopping itself directly (which kills the process and
@@ -166,16 +115,25 @@ export class UpdateManager {
   private eventBus: EventBus;
   private backupManager: BackupManager;
   private updating = false;
+  /** Gives back the Docker operation lock taken along with `updating`. */
+  private releaseLock: (() => void) | null = null;
   private composeContextCache: ComposeContext | null | undefined = undefined;
+  private docker: DockerHost;
 
-  constructor(eventBus: EventBus, backupManager: BackupManager, logger: Logger) {
+  constructor(
+    eventBus: EventBus,
+    backupManager: BackupManager,
+    logger: Logger,
+    docker: DockerHost = new DockerHost(logger),
+  ) {
     this.eventBus = eventBus;
     this.backupManager = backupManager;
+    this.docker = docker;
     this.logger = logger.child({ module: "update-manager" });
   }
 
   isDockerAvailable(): boolean {
-    return existsSync(DOCKER_SOCKET_PATH);
+    return this.docker.isAvailable();
   }
 
   /** Read the current Sowel version from package.json — used to know the
@@ -193,6 +151,25 @@ export class UpdateManager {
 
   isUpdating(): boolean {
     return this.updating;
+  }
+
+  /** The operation that keeps an update or a restart from starting, or null. */
+  busyWith(): string | null {
+    return this.docker.lock.holder;
+  }
+
+  /** Mark an operation as running. Refused while a service operation runs. */
+  private begin(operation: HelperOperation): void {
+    this.releaseLock = this.docker.lock.acquire(
+      operation === "update" ? "Sowel update" : "Sowel restart",
+    );
+    this.updating = true;
+  }
+
+  private end(): void {
+    this.updating = false;
+    this.releaseLock?.();
+    this.releaseLock = null;
   }
 
   /**
@@ -235,9 +212,7 @@ export class UpdateManager {
     }
 
     try {
-      const { default: Docker } = await import("dockerode");
-      const docker = new Docker({ socketPath: DOCKER_SOCKET_PATH });
-      const self = await this.findSelfContainer(docker);
+      const self = await this.docker.findSelfContainer();
       if (!self) {
         this.logger.warn("Could not find self container — compose detection skipped");
         this.composeContextCache = null;
@@ -245,19 +220,16 @@ export class UpdateManager {
       }
 
       const inspection = await self.inspect();
-      const labels = (inspection.Config.Labels ?? {}) as Record<string, string>;
-      const workingDir = labels[COMPOSE_LABEL_WORKING_DIR];
-      const projectName = labels[COMPOSE_LABEL_PROJECT];
-      const serviceName = labels[COMPOSE_LABEL_SERVICE];
+      const context = composeContextFromLabels(inspection.Config.Labels);
 
-      if (!workingDir || !projectName || !serviceName) {
+      if (!context) {
         this.logger.info("Container is not managed by docker compose");
         this.composeContextCache = null;
         return null;
       }
 
-      this.composeContextCache = { workingDir, projectName, serviceName };
-      this.logger.info({ workingDir, projectName, serviceName }, "Compose context detected");
+      this.composeContextCache = context;
+      this.logger.info({ ...context }, "Compose context detected");
       return this.composeContextCache;
     } catch (err) {
       this.logger.warn({ err }, "Failed to refresh compose context");
@@ -294,7 +266,7 @@ export class UpdateManager {
       );
     }
 
-    this.updating = true;
+    this.begin("update");
 
     try {
       // Step 1: Auto backup
@@ -336,31 +308,12 @@ export class UpdateManager {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error({ err, targetVersion }, "Self-update failed");
       this.eventBus.emit({ type: "system.update.error", error: message, operation: "update" });
-      this.updating = false;
+      this.end();
       throw err;
     }
     // NOTE: `this.updating` stays set on purpose — the helper is about to stop
     // us, and holding the flag keeps a second trigger out in the meantime. If
     // the helper dies instead of swapping us, `watchHelper` releases it.
-  }
-
-  /**
-   * Find the current container (Sowel itself) by hostname.
-   * Docker sets the container hostname to the container ID prefix by default.
-   */
-  private async findSelfContainer(
-    docker: InstanceType<typeof import("dockerode")>,
-  ): Promise<InstanceType<typeof import("dockerode").Container> | null> {
-    const currentHostname = hostname();
-    const containers = await docker.listContainers({ all: true });
-
-    for (const info of containers) {
-      if (info.Id.startsWith(currentHostname)) {
-        return docker.getContainer(info.Id);
-      }
-    }
-
-    return null;
   }
 
   /**
@@ -441,22 +394,13 @@ export class UpdateManager {
     logContext: Record<string, unknown>;
     logMessage: string;
   }): Promise<void> {
-    const { default: Docker } = await import("dockerode");
-    const docker = new Docker({ socketPath: DOCKER_SOCKET_PATH });
+    const docker = await this.docker.client();
 
     await this.removeLeftoverHelper(docker, args.name);
 
     // Pull the helper image (cached after first time)
     try {
-      await new Promise<void>((resolvePromise, rejectPromise) => {
-        docker.pull(HELPER_IMAGE, (err: Error | null, stream: NodeJS.ReadableStream) => {
-          if (err) return rejectPromise(err);
-          docker.modem.followProgress(stream, (progressErr: Error | null) => {
-            if (progressErr) return rejectPromise(progressErr);
-            resolvePromise();
-          });
-        });
-      });
+      await this.docker.pull(HELPER_IMAGE);
     } catch (err) {
       throw new Error(
         `Failed to pull helper image ${HELPER_IMAGE}: ${err instanceof Error ? err.message : String(err)}`,
@@ -607,9 +551,9 @@ export class UpdateManager {
       // helper that finished after we gave up is not news.
       if (!this.updating) return;
 
-      const tail = await this.readHelperTail(helper);
+      const tail = await this.docker.logTail(helper);
       const error = tail ? `${outcome}: ${tail}` : outcome;
-      this.updating = false;
+      this.end();
       this.logger.error(
         { helper: name, operation, tail },
         // Two distinct lines on purpose: troubleshooting greps for them, and
@@ -620,39 +564,6 @@ export class UpdateManager {
       );
       this.eventBus.emit({ type: "system.update.error", error, operation });
     })();
-  }
-
-  /**
-   * Last few lines the helper printed, for the failure message. Best effort:
-   * an unreadable log — or one the daemon never hands over — must not mask the
-   * failure it was meant to explain, nor hold the flag the caller is about to
-   * release.
-   */
-  private async readHelperTail(helper: DockerContainer): Promise<string> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const raw = (await Promise.race([
-        helper.logs({ stdout: true, stderr: true, tail: 20 }),
-        new Promise<never>((_, rejectRead) => {
-          timer = setTimeout(
-            () => rejectRead(new Error("timed out reading helper logs")),
-            HELPER_LOG_READ_TIMEOUT_MS,
-          );
-        }),
-      ])) as unknown as Buffer;
-
-      return demuxDockerLogs(Buffer.from(raw))
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .slice(-HELPER_LOG_TAIL_LINES)
-        .join(" / ")
-        .slice(0, HELPER_LOG_TAIL_MAX_CHARS);
-    } catch {
-      return "";
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   /**
@@ -681,7 +592,7 @@ export class UpdateManager {
       throw new Error("Cannot restart: Sowel is not managed by docker compose. Restart manually.");
     }
 
-    this.updating = true;
+    this.begin("restart");
     try {
       this.emitProgress("restart", "Spawning restart helper...");
       const cmd = [
@@ -708,7 +619,7 @@ export class UpdateManager {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error({ err }, "Restart-via-helper failed");
       this.eventBus.emit({ type: "system.update.error", error: message, operation: "restart" });
-      this.updating = false;
+      this.end();
       throw err;
     }
     // NOTE: `this.updating` stays set on purpose — the helper is about to stop

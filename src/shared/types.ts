@@ -3212,3 +3212,115 @@ export interface EvVehicleMonthSummary {
   eurPer100km: number | null;
   eurPer100kmUnavailable: EvPer100kmUnavailable | null;
 }
+
+// ============================================================
+// Managed services (spec 238)
+// ============================================================
+
+/** A sentence in the two languages of the UI. */
+export interface LocalizedText {
+  en: string;
+  fr: string;
+}
+
+export type ServiceInputValue = string | boolean;
+
+export interface ServiceInputDef {
+  key: string;
+  /** `serial`: a serial device of the host, or `tcp://host:port`. */
+  type: "text" | "toggle" | "choice" | "serial";
+  label: LocalizedText;
+  help?: LocalizedText;
+  default?: ServiceInputValue;
+  required?: boolean;
+  /** `text` only: regular expression the whole value must match. */
+  pattern?: string;
+  /** `choice` only. */
+  options?: Array<{ value: string; label: LocalizedText }>;
+}
+
+export interface ServiceSecretDef {
+  key: string;
+  /** Also derive `{{secrets.<key>.hash}}`, in the format the service reads. */
+  hash?: "mosquitto";
+}
+
+export interface ServicePortDef {
+  port: number;
+  protocol: "tcp" | "udp";
+  /** The admin may publish it on the host, with this toggle input. */
+  publish?: { input: string; hostPort: number };
+}
+
+export interface ServiceFileDef {
+  path: string;
+  /** `managed`: rewritten at each recreate. `seed`: written once, at install. */
+  mode: "managed" | "seed";
+  content: string;
+}
+
+export interface ServiceProvideDef {
+  capability: string;
+  values: Record<string, string>;
+}
+
+export interface ServiceRequireDef {
+  capability: string;
+  /** The values it must carry, checked for an external entry. */
+  fields: Array<{ key: string; label: LocalizedText; secret?: boolean; required?: boolean }>;
+}
+
+export type ServiceHealthDef = (
+  | { type: "tcp"; port: number }
+  | { type: "http"; port: number; path: string }
+  | { type: "command"; command: string[] }
+) & { startTimeoutS: number };
+
+/**
+ * What a service asks for, in Sowel's terms and never as raw Docker options.
+ * `validateManifest` refuses any field that is not listed here.
+ */
+export interface ServiceManifest {
+  /** `uid:gid` the container runs as; the image's own user when absent. */
+  user?: string;
+  /** From a short allowlist; every other capability is dropped. */
+  capabilities?: string[];
+  memoryMb: number;
+  network: "sowel" | "host";
+  multiple: boolean;
+  volumes: Array<{ name: string; path: string }>;
+  ports: ServicePortDef[];
+  /** An entry that is a single placeholder on an empty input is left out. */
+  env: Record<string, string>;
+  files: ServiceFileDef[];
+  inputs: ServiceInputDef[];
+  secrets: ServiceSecretDef[];
+  requires: ServiceRequireDef[];
+  provides: ServiceProvideDef[];
+  health: ServiceHealthDef;
+  /** Paths inside the volumes, or false: the data must not be copied. */
+  backup: false | { paths: string[]; exclude: string[] };
+  /** Data nobody can rebuild: deleting it asks for the instance's name. */
+  preciousData?: boolean;
+  ui?: { port: number; path: string; websocket: boolean; tokenSecret?: string };
+}
+
+export interface ServiceCatalogEntry {
+  id: string;
+  name: string;
+  description: LocalizedText;
+  icon: string;
+  /** Version of the entry: what makes an update. */
+  version: string;
+  /** Version of the packaged software, for display. */
+  upstreamVersion: string;
+  image: string;
+  /** Digest of the multi-architecture index. */
+  digest: string;
+  architectures: string[];
+  sowelVersion?: string;
+  owner: string;
+  documentation: string;
+  changelog: string;
+  manifest: ServiceManifest;
+}
