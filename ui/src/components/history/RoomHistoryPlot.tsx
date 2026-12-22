@@ -72,11 +72,13 @@ const HEAT_H = 22;
 const BAND_H = 16;
 /** Height of the name line of a lane, and of a detail lane. */
 const NAME_H = 26;
-const CHILD_NAME_H = 16;
+const CHILD_NAME_H = 20;
 /** The scale's gutter, on the right (from lg). */
 const SCALE_GUTTER = 52;
 /** From lg the values line up: the width kept for the names before them. */
 const NAME_W = 112;
+/** The same with a detail open, whose names are the installer's. */
+const NAME_MAX_W = 240;
 /** Below this plot width the lowest and highest values leave the name line. */
 const READOUT_MIN_W = 290;
 /** Below this plot width, a tick every 6 h rather than 3, and weekdays without their number. */
@@ -204,6 +206,17 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     return t(`roomHistory.${CURVE_RULE[g.key] ?? "mean"}Of`, { count: g.count });
   };
 
+  // One width for the page, so every value stays in line when a detail opens.
+  const nameWidth = Math.min(
+    Math.max(
+      NAME_W,
+      ...groups
+        .filter((g) => open.has(g.key))
+        .flatMap((g) => g.detail.map((d) => Math.round((d.name ?? "").length * 6.6) + 20)),
+    ),
+    NAME_MAX_W,
+  );
+
   // Two sizes on a name line from lg, the name and its value alike; below lg the
   // value alone is larger, it is read at arm's length.
   const nameSize = compact ? "text-small" : "text-body";
@@ -277,6 +290,8 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                     from={from}
                     end={end}
                     child={child}
+                    // The detail's lanes share one scale: 19° and 23° must not look alike.
+                    siblings={child ? group.detail : undefined}
                     scale={!compact}
                     groupKey={group.key}
                     cursor={child ? null : cursor}
@@ -392,11 +407,19 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               )}
             </span>
           );
-          const value = !child && (
+          const value = (
             <span
-              className={`flex-shrink-0 font-semibold text-text tabular-nums whitespace-nowrap ${compact ? "text-lead ml-auto" : nameSize}`}
+              className={`flex-shrink-0 tabular-nums whitespace-nowrap ${compact ? "ml-auto" : ""} ${
+                child
+                  ? `${noteSize} text-text-secondary`
+                  : `font-semibold text-text ${compact ? "text-lead" : nameSize}`
+              }`}
             >
-              {cursorWord(t, group.key, groupReading(group, cursor, live, zoneData))}
+              {cursorWord(
+                t,
+                group.key,
+                child ? valueAtCursor(lane, cursor) : groupReading(group, cursor, live, zoneData),
+              )}
             </span>
           );
           return (
@@ -406,7 +429,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               style={{ left: 0, top: boxTop, width: X1, height: nameH }}
               onMouseMove={(e) => e.stopPropagation()}
             >
-              {compact || child ? (
+              {compact ? (
                 <>
                   {title}
                   {readout}
@@ -414,12 +437,12 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
                 </>
               ) : (
                 <>
-                  <span className="flex-shrink-0 flex" style={{ minWidth: NAME_W }}>
+                  <span className="flex-shrink-0 flex" style={{ width: nameWidth }}>
                     {title}
                   </span>
                   {value}
                   {readout && <span className="ml-2">{readout}</span>}
-                  {lane.kind !== "band" && (
+                  {!child && lane.kind !== "band" && (
                     <span className="ml-1 text-caption text-text-tertiary whitespace-nowrap">
                       {subLine(group)}
                     </span>
@@ -520,6 +543,7 @@ function CurveLaneSvg({
   from,
   end,
   child,
+  siblings,
   scale,
   groupKey,
   cursor,
@@ -528,6 +552,8 @@ function CurveLaneSvg({
   from: number;
   end: number;
   child: boolean;
+  /** The lanes this one is scaled with, when it is compared to them. */
+  siblings?: Lane[];
   /** Gridlines, with their values in the gutter on the right. */
   scale: boolean;
   groupKey: GroupKey;
@@ -560,7 +586,12 @@ function CurveLaneSvg({
     ];
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
-  const vals = [...pts, ...(lane.overlay ?? [])].map((p) => f(p[1]));
+  const scaled = siblings
+    ? siblings.flatMap((l) =>
+        l.kind === "band" ? [] : l.points.filter((p) => p[0] >= from && p[0] <= end),
+      )
+    : [...pts, ...(lane.overlay ?? [])];
+  const vals = [...pts, ...scaled].map((p) => f(p[1]));
   // #1385 — scaled on the data alone.
   const [lo, hi] = curveRange(vals);
   const ys = (v: number) => y + h - ((f(v) - lo) / (hi - lo)) * h;
