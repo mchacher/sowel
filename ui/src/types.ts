@@ -2440,7 +2440,7 @@ export interface ServiceCatalogItem {
 
 /** A line of a service's log, made readable (spec 238, FR12). */
 export interface ServiceLogEntry {
-  /** UTC, to the nanosecond, as Docker gives it: also where to read on from. */
+  /** UTC, to the nanosecond, as Docker gives it. */
   time: string;
   level: "info" | "warn" | "error";
   /** The device or topic it is about. */
@@ -2456,6 +2456,9 @@ export interface ServiceLog {
   entries: ServiceLogEntry[];
   /** Routine lines read, those left out of `entries` included. */
   routine: number;
+  /** The time of the last line read, to read on from: later than the last entry's
+   *  when that one is a message on several lines. */
+  next?: string;
 }
 
 /** An instance as the API gives it. */

@@ -24,12 +24,12 @@ type LineParser = (line: string) => Parsed | null;
 
 function levelOf(word: string | undefined): ServiceLogEntry["level"] {
   const w = word?.toLowerCase() ?? "";
-  if (w.startsWith("err") || w === "fatal") return "error";
+  if (w.includes("error") || w === "fatal") return "error";
   return w.startsWith("warn") ? "warn" : "info";
 }
 
 function plain(line: string): Parsed {
-  const level = levelOf(/^\W*(error|fatal|warn(?:ing)?)\b/i.exec(line)?.[1]);
+  const level = levelOf(/^\W*(\w*error|fatal|warn(?:ing)?)\b/i.exec(line)?.[1]);
   return { level, text: line, routine: false };
 }
 
@@ -53,7 +53,7 @@ const zigbee2mqtt: LineParser = (line) => {
   const level = levelOf(head[1]);
   const text = head[2].replace(/^[a-z0-9]+(?::[\w-]+)*:\s+/i, "");
 
-  const sent = /^MQTT publish: topic '([^']+)', payload '(.*)'$/s.exec(text);
+  const sent = /^MQTT publish: topic '(.+?)', payload '(.*)'$/s.exec(text);
   if (sent) {
     const topic = sent[1].split("/").slice(1).join("/") || sent[1];
     return {
@@ -65,8 +65,8 @@ const zigbee2mqtt: LineParser = (line) => {
     };
   }
   const about =
-    /^(?<text>.+) for '(?<name>[^']+)'$/.exec(text) ??
-    /^Device '(?<name>[^']+)' (?<text>.+)$/.exec(text) ??
+    /^(?<text>.+?) for '(?<name>.+)'$/.exec(text) ??
+    /^Device '(?<name>.+?)' (?<text>.+)$/.exec(text) ??
     /^(?<name>.+?) \(0x[0-9a-f]{16}\): (?<text>.+)$/.exec(text);
   if (about?.groups) {
     return { level, subject: about.groups.name, text: about.groups.text, routine: false };
@@ -93,17 +93,23 @@ const PARSERS: Record<string, LineParser> = { zigbee2mqtt, mosquitto };
 export function readLogEntries(serviceId: string, raw: string, since?: string): ServiceLog {
   const parse = PARSERS[serviceId] ?? plain;
   const all: ServiceLogEntry[] = [];
+  let next = since;
   for (const rawLine of raw.split("\n")) {
     const stamped = DOCKER_TIME.exec(rawLine);
     if (!stamped) continue;
     const [, time, body] = stamped;
     const line = body.replace(ANSI, "").trimEnd();
-    if (!line.trim() || (since && time <= since)) continue;
+    if (since && time <= since) continue;
+    next = time;
+    if (!line.trim()) continue;
     const parsed = parse(line);
     const last = all.at(-1);
     if (parsed) all.push({ time, ...parsed });
-    else if (last) last.text += `\n${line}`;
-    else all.push({ time, ...plain(line) });
+    // Never into a routine line, that would hide what a crash says.
+    else if (last && !last.routine) {
+      last.text += `\n${line}`;
+      if (plain(line).level === "error") last.level = "error";
+    } else all.push({ time, ...plain(line) });
   }
   let routineLeft = KEPT_ROUTINE;
   let entriesLeft = KEPT_ENTRIES;
@@ -111,5 +117,5 @@ export function readLogEntries(serviceId: string, raw: string, since?: string): 
     .reverse()
     .filter((entry) => (entry.routine ? routineLeft-- > 0 : entriesLeft-- > 0))
     .reverse();
-  return { entries, routine: all.filter((entry) => entry.routine).length };
+  return { entries, routine: all.filter((entry) => entry.routine).length, next };
 }

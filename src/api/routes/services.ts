@@ -23,7 +23,7 @@ const BASE = "/api/v1/services";
 const LOG_LINES = 500;
 const logEntriesQuery = {
   type: "object",
-  properties: { since: { type: "string", pattern: LOG_TIME.source } },
+  properties: { since: { type: "string", format: "date-time", pattern: LOG_TIME.source } },
 };
 
 const valuesSchema = {

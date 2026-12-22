@@ -162,7 +162,7 @@
   "services.logs.noAlert": "No alert.",
   "services.logs.noEvent": "No event.",
   "services.logs.hidden_one": "1 routine line hidden (device values, health checks). “All” shows it.",
-  "services.logs.hidden_other": "{{shown}} routine lines hidden (device values, health checks). “All” shows them.",
+  "services.logs.hidden_other": "{{shown}} routine lines hidden (device values, health checks). “All” shows the latest.",
   "services.logs.level.warn": "Warning",
   "services.logs.level.error": "Error",
   "services.uninstall.title": "Uninstall {{name}}?",

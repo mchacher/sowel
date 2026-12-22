@@ -12,6 +12,7 @@ describe("readLogEntries (spec 238, FR12)", () => {
       {
         entries: [{ time: at(1), level: "info", text: "Serial port opened", routine: false }],
         routine: 0,
+        next: at(1),
       },
     );
   });
@@ -57,6 +58,7 @@ describe("readLogEntries (spec 238, FR12)", () => {
         },
       ],
       routine: 1,
+      next: at(1),
     });
   });
 
@@ -72,6 +74,52 @@ describe("readLogEntries (spec 238, FR12)", () => {
       ["info", "Starting Zigbee2MQTT without watchdog."],
       ["error", "Failed to start"],
       ["error", "Error: no dongle\n    at open (/app/dist/x.js:1)"],
+    ]);
+  });
+
+  it("reads on after a message on several lines, not from its first one", () => {
+    const raw = [
+      z2m(1, "error", "z2m: Failed to start"),
+      `${at(2)} TypeError: x`,
+      `${at(3)}     at a`,
+    ].join("\n");
+    const { next } = readLogEntries("zigbee2mqtt", raw);
+    expect(next).toBe(at(3));
+    expect(readLogEntries("zigbee2mqtt", raw, next)).toEqual({ entries: [], routine: 0, next });
+  });
+
+  it("never hides a crash in the routine line before it", () => {
+    const { entries } = read(
+      "zigbee2mqtt",
+      z2m(1, "info", "z2m:mqtt: MQTT publish: topic 'zigbee2mqtt/P', payload '{\"a\":1}'"),
+      `${at(2)} /app/dist/x.js:12`,
+      `${at(3)} TypeError: Cannot read properties of undefined`,
+    );
+    expect(entries.slice(1)).toEqual([
+      {
+        time: at(2),
+        level: "error",
+        text: "/app/dist/x.js:12\nTypeError: Cannot read properties of undefined",
+        routine: false,
+      },
+    ]);
+  });
+
+  it("knows a device with an apostrophe in its name", () => {
+    const { entries } = read(
+      "zigbee2mqtt",
+      z2m(
+        1,
+        "info",
+        "z2m:mqtt: MQTT publish: topic 'zigbee2mqtt/Lampe d'entrée', payload '{\"a\":1}'",
+      ),
+      z2m(2, "info", "z2m: OTA update available for 'Lampe d'entrée'"),
+      z2m(3, "info", "z2m: Device 'Lampe d'entrée' joined"),
+    );
+    expect(entries.map((e) => [e.subject, e.text, e.routine])).toEqual([
+      ["Lampe d'entrée", "a 1", true],
+      ["Lampe d'entrée", "OTA update available", false],
+      ["Lampe d'entrée", "joined", false],
     ]);
   });
 

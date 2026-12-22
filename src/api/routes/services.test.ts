@@ -143,7 +143,9 @@ describe("service routes", () => {
     const url = `${B}/instances/i1/log-entries`;
     expect((await app.inject({ url: `${url}?since=${since}` })).statusCode).toBe(200);
     expect(manager.logEntries).toHaveBeenLastCalledWith("i1", since);
-    expect((await app.inject({ url: `${url}?since=yesterday` })).statusCode).toBe(400);
+    for (const bad of ["yesterday", "2026-99-99T99:99:99.000000000Z"]) {
+      expect((await app.inject({ url: `${url}?since=${bad}` })).statusCode).toBe(400);
+    }
     expect(manager.logEntries).toHaveBeenCalledTimes(1);
   });
 

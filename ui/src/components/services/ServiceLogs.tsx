@@ -11,6 +11,8 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { btnSecondary, Refusal } from "../shared-access/ui";
 
 const FOLLOW_MS = 2_000;
+/** Past that since the last read (a computer that slept), lines may be missing. */
+const GAP_MS = 15_000;
 /** Closer than that to its end, the log keeps scrolling with what comes. */
 const AT_END_PX = 24;
 
@@ -35,13 +37,16 @@ export function ServiceLogs({ instance }: { instance: ServiceInstanceView }) {
 
   // Where to read on from. Empty: from the start of what is kept.
   const last = useRef<string | undefined>(undefined);
+  const readAt = useRef(0);
   const read = useCallback(
     async (isCurrent: () => boolean) => {
+      if (Date.now() - readAt.current > GAP_MS) last.current = undefined;
       const since = last.current;
       try {
         const more = await getServiceLog(id, since);
         if (!isCurrent()) return;
-        last.current = more.entries.at(-1)?.time ?? since;
+        last.current = more.next;
+        readAt.current = Date.now();
         setLog((shown) =>
           since && shown
             ? more.entries.length === 0
@@ -54,7 +59,9 @@ export function ServiceLogs({ instance }: { instance: ServiceInstanceView }) {
         );
         setError(null);
       } catch (err) {
-        if (isCurrent()) setError(serviceErrorText(err, t));
+        if (!isCurrent()) return;
+        last.current = undefined;
+        setError(serviceErrorText(err, t));
       }
     },
     [id, t],
@@ -133,6 +140,7 @@ export function ServiceLogs({ instance }: { instance: ServiceInstanceView }) {
           className={btnSecondary}
           aria-label={followLabel}
           title={followLabel}
+          disabled={!log && !error}
           onClick={() => setFollowing(!following)}
         >
           <FollowIcon size={14} strokeWidth={1.5} />

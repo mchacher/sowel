@@ -162,7 +162,7 @@
   "services.logs.noAlert": "Aucune alerte.",
   "services.logs.noEvent": "Aucun événement.",
   "services.logs.hidden_one": "1 ligne de routine masquée (valeurs des appareils, vérifications de santé). « Tout » l'affiche.",
-  "services.logs.hidden_other": "{{shown}} lignes de routine masquées (valeurs des appareils, vérifications de santé). « Tout » les affiche.",
+  "services.logs.hidden_other": "{{shown}} lignes de routine masquées (valeurs des appareils, vérifications de santé). « Tout » affiche les dernières.",
   "services.logs.level.warn": "Alerte",
   "services.logs.level.error": "Erreur",
   "services.uninstall.title": "Désinstaller {{name}} ?",

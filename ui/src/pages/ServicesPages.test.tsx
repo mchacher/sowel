@@ -307,7 +307,7 @@ describe("ServiceInstancePage (spec 238)", () => {
     const time = "2026-12-22T15:59:11.592959244Z";
     const entry = { time, level: "info", text: "first", routine: false } as const;
     vi.mocked(api.getServiceLog)
-      .mockResolvedValueOnce({ entries: [entry], routine: 0 })
+      .mockResolvedValueOnce({ entries: [entry], routine: 0, next: time })
       .mockResolvedValueOnce({
         entries: [{ ...entry, time: time.replace(":11.", ":12."), text: "second" }],
         routine: 0,
