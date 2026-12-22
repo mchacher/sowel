@@ -97,6 +97,8 @@ const MUTATING_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "
 const STANDARD_WRITE_ALLOWLIST: ReadonlyArray<{ method: string; re: RegExp }> = [
   // Usage: actuate an equipment / run a zone command
   { method: "POST", re: /^\/api\/v1\/equipments\/[^/]+\/orders\/[^/]+$/ },
+  // Spec 239 — an intent is an order whose value the core picks
+  { method: "POST", re: /^\/api\/v1\/equipments\/[^/]+\/intent$/ },
   { method: "POST", re: /^\/api\/v1\/zones\/[^/]+\/orders\/[^/]+$/ },
   // Issue #912 — spec 131 classified modes as configuration wholesale, which
   // conflated two things: what a mode DOES (its name, its zone impacts — still

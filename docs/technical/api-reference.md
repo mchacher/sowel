@@ -99,6 +99,7 @@ endpoint not in the allowlist is admin-only.
 | Method         | Path                                                                                                      | Purpose                          |
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | POST           | `/api/v1/equipments/:id/orders/:alias`                                                                    | Actuate an equipment             |
+| POST           | `/api/v1/equipments/:id/intent`                                                                           | Intent (spec 239)                |
 | POST / DELETE  | `/api/v1/equipments/:id/timed-action`                                                                     | Timed action (spec 174)          |
 | POST           | `/api/v1/zones/:id/orders/:orderKey`                                                                      | Zone command                     |
 | POST           | `/api/v1/modes/:id/activate`, `/deactivate`                                                               | Switch the active mode           |
@@ -183,6 +184,72 @@ All user management routes require admin role.
 | `PUT`    | `/api/v1/equipments/:id`               | Update equipment. Body: `{ name?, type?, zoneId?, icon?, description?, enabled? }`.                                                                                                                                                                                                                                        |
 | `DELETE` | `/api/v1/equipments/:id`               | Delete equipment. Returns 204.                                                                                                                                                                                                                                                                                             |
 | `POST`   | `/api/v1/equipments/:id/orders/:alias` | Execute an equipment order. Body: `{ value }`. Unless the order is typed `json`, `value` is a string, number, boolean or empty, or, on an on/off (boolean or enum) order, the timed composite `{ <order key>: <value>, on_time?, off_wait_time? }` (seconds); anything else answers 400 and nothing is sent to the device. |
+| `POST`   | `/api/v1/equipments/:id/intent`        | Say what you want, the core picks the orders. Body: `{ intent, value? }`. See [Intents](#intents-spec-239).                                                                                                                                                                                                                |
+
+### Intents (spec 239)
+
+An order needs the alias and the value of the device behind the equipment. An intent says what you want, and the core picks the orders and applies the safety rules. Same permissions as an order (standard users allowed), and the Activity feed shows it as one.
+
+`GET /api/v1/equipments` and `GET /api/v1/equipments/:id` carry `intents`, what the equipment accepts now and the values each one takes:
+
+```json
+"intents": [
+  { "intent": "turn_on" },
+  { "intent": "turn_off" },
+  { "intent": "toggle" },
+  { "intent": "set_setpoint", "min": 16, "max": 30, "step": 0.5, "unit": "°C" },
+  { "intent": "set_mode", "values": ["heat", "cool", "off"] }
+]
+```
+
+```json
+POST /api/v1/equipments/eq-living-room-ac/intent
+{ "intent": "set_setpoint", "value": 21 }
+
+200 OK
+{ "result": "sent", "orders": [{ "alias": "setpoint", "value": 21 }] }
+```
+
+| Intent                          | `value`                                          | Equipment types                                                                                          |
+| ------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `turn_on`, `turn_off`, `toggle` | none                                             | lights, `switch`, `water_heater`, `water_valve`, `pool_pump`, `ev_charger`, `media_player`, `thermostat` |
+| `open`, `close`, `stop`         | none                                             | `shutter`, `awning`, `door`, `pool_cover`, `gate`                                                        |
+| `set_position`                  | 0 to 100 %, 100 is open (extended for an awning) | `shutter`, `awning`, `door`, `pool_cover`                                                                |
+| `set_brightness`                | 0 to 100 %, whatever the lamp's own scale        | `light_dimmable`, `light_color`                                                                          |
+| `set_setpoint`                  | a temperature, within `min` and `max`            | `thermostat`, `pool_heat_pump`                                                                           |
+| `set_mode`                      | one of `values`                                  | `thermostat`, `heater` (`comfort`, `eco`…), `vmc` (`off`, `v1`, `v2`)                                    |
+
+An equipment only announces what its orders can do. A number is rounded to the nearest `step`.
+
+The answer is 200 whatever the outcome, and `result` says which:
+
+| `result`  | Meaning                                                                      | Other fields       |
+| --------- | ---------------------------------------------------------------------------- | ------------------ |
+| `sent`    | The orders went out                                                          | `orders`           |
+| `noop`    | The gate is already where you asked                                          |                    |
+| `refused` | Sowel sent nothing                                                           | `reason`           |
+| `failed`  | At least one of `orders` did not go through; the device may still have acted | `reason`, `orders` |
+
+| `reason`                | With      | When                                                                                   |
+| ----------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `unsupported`           | `refused` | The equipment does not have this intent                                                |
+| `disabled`              | `refused` | The equipment is disabled                                                              |
+| `invalid_value`         | `refused` | `value` is missing, not expected, of the wrong type or outside what `intents` declares |
+| `confirmation_required` | `refused` | Opening this gate asks for a confirmation, which an intent cannot give                 |
+| `state_unknown`         | `refused` | The gate is moving, or its sensors are offline, silent or disagree                     |
+| `impulse_lock`          | `refused` | This gate got an impulse less than 60 s ago                                            |
+| `unreachable`           | `failed`  | The integration or the device did not take the order                                   |
+| `invalid_order`         | `failed`  | The core rejected the order: the equipment's bindings need a look                      |
+
+An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is.
+
+400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
+
+**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light.
+
+**Gates** driven by a single impulse get it only when the known state says it moves them the requested way, so they need a state sensor. After an impulse from any source (tile, recipe, order), another one through an intent waits 60 s. The lock starts with the order, holds if the send fails and survives a restart. A gate whose trigger has its own open and close values takes them directly.
+
+A disabled equipment and one that belongs to an [annex](#annexes-spec-230) announce no intent.
 
 ### Timed actions (spec 174)
 

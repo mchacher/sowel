@@ -2,14 +2,15 @@ import type { Device, EquipmentWithDetails } from "../../types";
 import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
 import { currentLocale, formatTemperature } from "../../lib/format";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
+import { setpointRange } from "../../../../src/shared/setpoint";
+
+export { SETPOINT_STEP } from "../../../../src/shared/setpoint";
 
 /**
  * Spec 196, slice 8a — one reading of an equipment's setpoint, shared by every
  * surface that shows or steps it (detail card, Maison row, dashboard tile and
  * sheet, mobile card).
  */
-
-export const SETPOINT_STEP = 0.5;
 
 export interface ResolvedSetpoint {
   /** The device's setpoint, null when unbound or not reported yet. */
@@ -49,10 +50,7 @@ export function resolveSetpoint(equipment: SetpointEquipment): ResolvedSetpoint 
   return {
     value: typeof data?.value === "number" ? data.value : null,
     order: order?.alias ?? null,
-    min: order?.min ?? (isPool ? 10 : 16),
-    max: order?.max ?? 30,
-    // Spec 236 — the device's own resolution when its integration declares one.
-    step: order?.step !== undefined && order.step > 0 ? order.step : SETPOINT_STEP,
+    ...setpointRange(equipment.type, order),
   };
 }
 

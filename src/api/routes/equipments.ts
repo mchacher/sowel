@@ -23,13 +23,28 @@ import type {
 } from "../../shared/types.js";
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
 import type { Logger } from "../../core/logger.js";
+import type { IntentService } from "../../equipments/intents.js";
+import { EQUIPMENT_INTENTS } from "../../shared/types.js";
+import type { EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
 
 interface EquipmentsDeps {
   equipmentManager: EquipmentManager;
   /** Spec 174. Absent in the test harnesses that do not wire it. */
   timedActionManager?: TimedActionManager;
+  /** Spec 239. Absent in the test harnesses that do not wire it. */
+  intentService?: IntentService;
   logger: Logger;
 }
+
+// Spec 239 — what `value` may be depends on the equipment: the service checks it.
+const intentBodySchema = {
+  type: "object",
+  required: ["intent"],
+  properties: {
+    intent: { type: "string", enum: [...EQUIPMENT_INTENTS] },
+    value: { type: ["number", "string"] },
+  },
+};
 
 // Input schemas (issue #452). They encode the same rules the handlers checked
 // by hand: name required and non-blank (<=100), type/zoneId required,
@@ -178,7 +193,12 @@ const addOrderBindingBodySchema = {
 };
 
 export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDeps): void {
-  const { equipmentManager, timedActionManager } = deps;
+  const { equipmentManager, timedActionManager, intentService } = deps;
+
+  // Spec 239 — read from the same handlers the intent route runs, so a caller
+  // never copies the eligibility rules.
+  const withIntents = (eq: EquipmentWithDetails): EquipmentWithDetails =>
+    intentService ? { ...eq, intents: intentService.capabilities(eq) } : eq;
 
   // GET /api/v1/equipments — List all equipments with bindings and current data.
   // Optional ?type=<EquipmentType> narrows the response to a single type.
@@ -221,7 +241,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   app.get<{ Querystring: { type?: string; role?: string } }>(
     "/api/v1/equipments",
     async (request) => {
-      const all = equipmentManager.getAllWithDetails();
+      const all = equipmentManager.getAllWithDetails().map(withIntents);
       const { type, role } = request.query;
       if (role === "submeter" || type === "energy_meter") {
         const rank = (t: EquipmentType): number =>
@@ -279,7 +299,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
     if (!equipment) {
       return reply.code(404).send({ error: "Equipment not found" });
     }
-    return equipment;
+    return withIntents(equipment);
   });
 
   // POST /api/v1/equipments — Create equipment (with optional auto-binding from devices)
@@ -629,6 +649,32 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       return handleEquipmentError(reply, err);
     }
   });
+
+  // POST /api/v1/equipments/:id/intent — say what you want, the core picks the order (spec 239).
+  // 200 for sent / noop / refused / failed (the body says which); 400 invalid body; 404 unknown equipment.
+  app.post<{
+    Params: { id: string };
+    Body: { intent: EquipmentIntent; value?: number | string };
+  }>(
+    "/api/v1/equipments/:id/intent",
+    { schema: { body: intentBodySchema } },
+    async (request, reply) => {
+      if (!intentService) {
+        return reply.code(503).send({ error: "Intents are not available" });
+      }
+      const userId = request.auth?.userId ?? "anonymous";
+      try {
+        return await intentService.execute(
+          request.params.id,
+          request.body.intent,
+          request.body.value,
+          { kind: "manual", userId },
+        );
+      } catch (err) {
+        return handleEquipmentError(reply, err);
+      }
+    },
+  );
 
   // ============================================================
   // Timed action routes (spec 174)

@@ -91,6 +91,7 @@ Le bus d'événements est un `EventEmitter` typé qui utilise les unions discrim
 | `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                              |
 | `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                     |
 | `equipment.data.changed`          | `equipmentId, key, value, previous`                            | Donnée liée modifiée                        |
+| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Ordre validé, sur le point de partir        |
 | `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Ordre dispatché                             |
 | `zone.data.changed`               | `zoneId, key, value, previous`                                 | Donnée agrégée modifiée                     |
 | `system.started`                  | --                                                             | Démarrage moteur terminé                    |

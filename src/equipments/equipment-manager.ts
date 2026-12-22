@@ -1523,6 +1523,8 @@ export class EquipmentManager {
     // start is carried on `equipment.order.executed`, which comes after every
     // attempt: a gate that flipped in between already answered (spec 188 O2).
     const startedAt = Date.now();
+    // Spec 239 — before any send, so a gate lock arms even if the send fails.
+    this.eventBus.emit({ type: "equipment.order.started", equipmentId, orderAlias: alias, source });
     let successes = 0;
     let lastError: string | undefined;
     try {
@@ -1974,6 +1976,17 @@ export class EquipmentManager {
     });
 
     return { success: true };
+  }
+
+  /**
+   * Spec 239 — whether what this device last said still holds: it is not
+   * offline, and neither is its integration. A device stays « online » when its
+   * integration goes down, since nothing is left to say otherwise.
+   */
+  isDeviceReachable(deviceId: string): boolean {
+    const device = this.deviceManager.getById(deviceId);
+    if (!device || device.status === "offline") return false;
+    return this.integrationRegistry.getById(device.integrationId)?.getStatus() === "connected";
   }
 
   // ============================================================

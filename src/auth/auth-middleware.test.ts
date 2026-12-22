@@ -248,6 +248,7 @@ describe("auth-middleware", () => {
   describe("isStandardWriteAllowed / isMutationDeniedForStandard (spec 131)", () => {
     it("allows the usage + personal write allowlist", () => {
       expect(isStandardWriteAllowed("POST", "/api/v1/equipments/abc/orders/state")).toBe(true);
+      expect(isStandardWriteAllowed("POST", "/api/v1/equipments/abc/intent")).toBe(true);
       expect(isStandardWriteAllowed("POST", "/api/v1/zones/z1/orders/allLightsOff")).toBe(true);
       expect(isStandardWriteAllowed("PUT", "/api/v1/me")).toBe(true);
       expect(isStandardWriteAllowed("PUT", "/api/v1/me/preferences")).toBe(true);

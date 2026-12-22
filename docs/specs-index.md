@@ -385,6 +385,7 @@ Specs are grouped by theme and annotated with status:
 | #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                             |
 | --- | -------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 238 | Managed services: packaged services installed from Sowel | 🟡     | An admin installs official services (Mosquitto, Zigbee2MQTT, later Matter) in one click, then Sowel manages them over the Docker socket: plugin settings filled (`requires`), health, updates, backups, integration diagnosis. Shipped in v1.100.1. |
+| 239 | Equipment intents: say "open", the core picks the order  | 🟡     | `POST /equipments/:id/intent`: turn on, open, set a position, setpoint or mode; the core picks the orders and applies the gate rules. The read API lists what each equipment accepts. Unreleased.                                                   |
 
 ---
 

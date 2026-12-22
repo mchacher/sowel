@@ -57,6 +57,11 @@ export class SettingsManager {
       .run(key, value);
   }
 
+  /** Remove a single setting. No-op when it is not set. */
+  delete(key: string): void {
+    this.db.prepare("DELETE FROM settings WHERE key = ?").run(key);
+  }
+
   /** Set multiple settings at once. */
   setMany(entries: Record<string, string>): void {
     const stmt = this.db.prepare(

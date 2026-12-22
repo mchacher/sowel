@@ -361,9 +361,10 @@ Les specs sont regroupées par thème et annotées d'un statut :
 
 ## Services gérés (brouillon)
 
-| #   | Titre                                                         | Statut | Résumé                                                                                                                                                                                                                                             |
-| --- | ------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 238 | Services gérés : des services packagés installés depuis Sowel | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Livrée en v1.100.1. |
+| #   | Titre                                                             | Statut | Résumé                                                                                                                                                                                                                                             |
+| --- | ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 238 | Services gérés : des services packagés installés depuis Sowel     | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Livrée en v1.100.1. |
+| 239 | Intentions d'équipement : dire « ouvre », le cœur choisit l'ordre | 🟡     | `POST /equipments/:id/intent` : allumer, ouvrir, régler position, consigne ou mode ; le cœur choisit les ordres et applique les règles du portail. L'API liste ce que chaque équipement accepte. Non publiée.                                      |
 
 ---
 

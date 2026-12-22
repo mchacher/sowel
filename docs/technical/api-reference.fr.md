@@ -66,6 +66,7 @@ Deux rôles existent : `admin` et `standard`. La plupart des lectures (`GET`) so
 | Method         | Path                                                                                                      | Usage                                    |
 | -------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | POST           | `/api/v1/equipments/:id/orders/:alias`                                                                    | Actionner un équipement                  |
+| POST           | `/api/v1/equipments/:id/intent`                                                                           | Intention (spec 239)                     |
 | POST / DELETE  | `/api/v1/equipments/:id/timed-action`                                                                     | Action minutée (spec 174)                |
 | POST           | `/api/v1/zones/:id/orders/:orderKey`                                                                      | Commande de zone                         |
 | POST           | `/api/v1/modes/:id/activate`, `/deactivate`                                                               | Bascule du mode actif                    |
@@ -151,6 +152,72 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | `PUT`    | `/api/v1/equipments/:id`               | Met à jour un équipement. Body : `{ name?, type?, zoneId?, icon?, description?, enabled? }`.                                                                                                                                                                                                                                                        |
 | `DELETE` | `/api/v1/equipments/:id`               | Supprime un équipement. Retourne 204.                                                                                                                                                                                                                                                                                                               |
 | `POST`   | `/api/v1/equipments/:id/orders/:alias` | Exécute un ordre d'équipement. Body : `{ value }`. Sauf pour un ordre typé `json`, `value` est une chaîne, un nombre, un booléen ou vide, ou, sur un ordre on/off (booléen ou enum), le composite minuté `{ <clé de l'ordre>: <valeur>, on_time?, off_wait_time? }` (en secondes) ; toute autre forme répond 400 et rien n'est envoyé à l'appareil. |
+| `POST`   | `/api/v1/equipments/:id/intent`        | Dit ce que vous voulez, le cœur choisit les ordres. Body : `{ intent, value? }`. Voir [Intentions](#intentions-spec-239).                                                                                                                                                                                                                           |
+
+### Intentions (spec 239)
+
+Un ordre demande l'alias et la valeur du device derrière l'équipement. Une intention dit ce que vous voulez ; le cœur choisit les ordres et applique les règles de sécurité. Mêmes droits qu'un ordre (utilisateurs standard compris), et le fil d'activité la montre comme un ordre.
+
+`GET /api/v1/equipments` et `GET /api/v1/equipments/:id` portent `intents`, ce que l'équipement accepte maintenant et les valeurs que chaque intention prend :
+
+```json
+"intents": [
+  { "intent": "turn_on" },
+  { "intent": "turn_off" },
+  { "intent": "toggle" },
+  { "intent": "set_setpoint", "min": 16, "max": 30, "step": 0.5, "unit": "°C" },
+  { "intent": "set_mode", "values": ["heat", "cool", "off"] }
+]
+```
+
+```json
+POST /api/v1/equipments/eq-living-room-ac/intent
+{ "intent": "set_setpoint", "value": 21 }
+
+200 OK
+{ "result": "sent", "orders": [{ "alias": "setpoint", "value": 21 }] }
+```
+
+| Intention                       | `value`                                           | Types d'équipement                                                                                         |
+| ------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `turn_on`, `turn_off`, `toggle` | aucune                                            | lumières, `switch`, `water_heater`, `water_valve`, `pool_pump`, `ev_charger`, `media_player`, `thermostat` |
+| `open`, `close`, `stop`         | aucune                                            | `shutter`, `awning`, `door`, `pool_cover`, `gate`                                                          |
+| `set_position`                  | 0 à 100 %, 100 est ouvert (déployé pour un store) | `shutter`, `awning`, `door`, `pool_cover`                                                                  |
+| `set_brightness`                | 0 à 100 %, quelle que soit l'échelle de la lampe  | `light_dimmable`, `light_color`                                                                            |
+| `set_setpoint`                  | une température, entre `min` et `max`             | `thermostat`, `pool_heat_pump`                                                                             |
+| `set_mode`                      | une des `values`                                  | `thermostat`, `heater` (`comfort`, `eco`…), `vmc` (`off`, `v1`, `v2`)                                      |
+
+Un équipement n'annonce que ce que ses ordres savent faire. Un nombre est arrondi au `step` le plus proche.
+
+La réponse est 200 dans tous les cas, et `result` dit lequel :
+
+| `result`  | Sens                                                                       | Autres champs      |
+| --------- | -------------------------------------------------------------------------- | ------------------ |
+| `sent`    | Les ordres sont partis                                                     | `orders`           |
+| `noop`    | Le portail est déjà là où vous le demandez                                 |                    |
+| `refused` | Sowel n'a rien envoyé                                                      | `reason`           |
+| `failed`  | Au moins un des `orders` n'est pas passé ; l'appareil a pu agir quand même | `reason`, `orders` |
+
+| `reason`                | Avec      | Quand                                                                                       |
+| ----------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `unsupported`           | `refused` | L'équipement n'a pas cette intention                                                        |
+| `disabled`              | `refused` | L'équipement est désactivé                                                                  |
+| `invalid_value`         | `refused` | `value` manque, n'est pas attendue, n'a pas le bon type ou sort de ce que `intents` déclare |
+| `confirmation_required` | `refused` | Ouvrir ce portail demande une confirmation, qu'une intention ne peut pas donner             |
+| `state_unknown`         | `refused` | Le portail bouge, ou ses capteurs sont hors ligne, muets ou en désaccord                    |
+| `impulse_lock`          | `refused` | Ce portail a reçu une impulsion il y a moins de 60 s                                        |
+| `unreachable`           | `failed`  | L'intégration ou l'appareil n'a pas pris l'ordre                                            |
+| `invalid_order`         | `failed`  | Le cœur a rejeté l'ordre : les liaisons de l'équipement sont à vérifier                     |
+
+Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais.
+
+400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
+
+**Allumer et éteindre** envoient toujours la valeur explicite, jamais `TOGGLE` : `toggle` envoie l'inverse de l'état connu, un état inconnu comptant comme éteint. Une lumière à plusieurs canaux est commandée comme une seule lumière.
+
+**Un portail** mû par une seule impulsion ne la reçoit que si son état connu dit qu'elle le fait aller dans le sens demandé : il lui faut donc un capteur d'état. Après une impulsion de n'importe quelle source (tuile, recette, ordre), une autre par une intention attend 60 s. Le verrou commence avec l'ordre, tient si l'envoi échoue et survit à un redémarrage. Un portail dont la commande a ses propres valeurs d'ouverture et de fermeture les reçoit directement.
+
+Un équipement désactivé, ou qui appartient à une annexe, n'annonce aucune intention.
 
 ### Actions minutées (spec 174)
 
