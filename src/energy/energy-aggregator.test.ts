@@ -340,7 +340,7 @@ describe("EnergyAggregator sums, month/year source and throttle", () => {
     } as unknown as InfluxClient;
   }
 
-  function cumulOf(agg: EnergyAggregator, alias: string): number | undefined {
+  function cumulOf(agg: EnergyAggregator, alias: string): unknown {
     return agg.getComputedDataForEquipment("eq-1").find((e) => e.alias === alias)?.value;
   }
 

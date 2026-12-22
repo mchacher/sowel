@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type Database from "better-sqlite3";
 import { HistoryWriter, enumToNumber } from "./history-writer.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
@@ -210,7 +209,6 @@ describe("HistoryWriter — live energy accumulation", () => {
     } as unknown as EquipmentManager;
 
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -345,7 +343,6 @@ describe("HistoryWriter — grid energy ownership", () => {
     } as unknown as EquipmentManager;
 
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -453,7 +450,6 @@ describe("HistoryWriter — enum state charting (#434)", () => {
       ],
     } as unknown as EquipmentManager;
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -530,7 +526,6 @@ describe("HistoryWriter — data a recipe publishes (spec 214)", () => {
             ],
     } as unknown as EquipmentManager;
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -635,7 +630,6 @@ describe("HistoryWriter — late rain hours (#1036)", () => {
       ],
     } as unknown as EquipmentManager;
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
@@ -727,7 +721,6 @@ describe("HistoryWriter — value held back by the min interval (#1382)", () => 
       ],
     } as unknown as EquipmentManager;
     writer = new HistoryWriter(
-      {} as Database.Database,
       bus,
       { get: () => undefined } as unknown as SettingsManager,
       equipmentManager,
