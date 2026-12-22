@@ -371,7 +371,15 @@ export async function createServer(deps: ServerDeps) {
 
   // Register routes
   registerHealthRoutes(app, { deviceManager, integrationRegistry, authService, logger });
-  registerAuthRoutes(app, { authService, userManager, auditLogger, logger });
+  // Set further down, with the services: a logout also ends their interfaces.
+  let endServiceUis: (userId: string) => void = () => {};
+  registerAuthRoutes(app, {
+    authService,
+    userManager,
+    auditLogger,
+    onLogout: (userId) => endServiceUis(userId),
+    logger,
+  });
   registerMeRoutes(app, { authService, mfaService, userManager, auditLogger, logger });
   registerMfaRoutes(app, { authService, mfaService, userManager, auditLogger, logger });
   registerUserRoutes(app, { userManager, authService, mfaService, auditLogger, logger });
@@ -419,6 +427,15 @@ export async function createServer(deps: ServerDeps) {
       serviceWiring,
       auditLogger,
       userManager,
+    });
+  if (serviceManager)
+    endServiceUis = registerServiceUiProxy(app, {
+      serviceManager,
+      authService,
+      userManager,
+      auditLogger,
+      corsOrigins,
+      logger,
     });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {

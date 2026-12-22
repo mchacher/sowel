@@ -49,11 +49,13 @@ interface AuthDeps {
   authService: AuthService;
   userManager: UserManager;
   auditLogger: AuditLogger;
+  /** What a user keeps open beside the session itself. */
+  onLogout?: (userId: string) => void;
   logger: Logger;
 }
 
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
-  const { authService, userManager, auditLogger } = deps;
+  const { authService, userManager, auditLogger, onLogout } = deps;
 
   // GET /api/v1/auth/status — Check if setup is required
   app.get("/api/v1/auth/status", async () => {
