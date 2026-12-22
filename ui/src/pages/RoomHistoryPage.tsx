@@ -12,7 +12,6 @@ import { RoomHistoryPlot } from "../components/history/RoomHistoryPlot";
 import {
   GROUP_ORDER,
   buildRoomLanes,
-  highlightFirst,
   splitEmptyGroups,
   type GroupKey,
 } from "../components/history/room-lanes";
@@ -240,25 +239,23 @@ function RoomHistoryView() {
         <p className="text-small text-text-tertiary py-6">{t("roomHistory.empty")}</p>
       )}
       {data && shown.length > 0 && (
-        <>
-          <div className="card px-3 lg:px-4 pb-2">
-            <RoomHistoryPlot
-              groups={highlightFirst(shown, highlight)}
-              compact={compact}
-              live={live}
-              zoneData={zoneData}
-              open={open}
-              onToggleDetail={toggleDetail}
-              from={from}
-              to={to}
-              end={end}
-              nights={data.nights}
-              dayTicks={period === "7d"}
-              cursor={cursorAt}
-              onCursor={setCursor}
-            />
-          </div>
-        </>
+        <div className="card px-3 lg:px-4 pb-2">
+          <RoomHistoryPlot
+            groups={shown}
+            compact={compact}
+            live={live}
+            zoneData={zoneData}
+            open={open}
+            onToggleDetail={toggleDetail}
+            from={from}
+            to={to}
+            end={end}
+            nights={data.nights}
+            dayTicks={period === "7d"}
+            cursor={cursorAt}
+            onCursor={setCursor}
+          />
+        </div>
       )}
       {data && empty.length > 0 && (
         <p className="text-caption text-text-tertiary">

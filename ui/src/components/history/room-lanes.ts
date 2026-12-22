@@ -369,8 +369,8 @@ function foldDetail<L extends Lane>(
 }
 
 /**
- * The sheet's groups, in the spec's order, the highlighted group first among
- * its kind (curves, then states). Groups with no series are not returned.
+ * The page's groups, in the spec's order, the highlighted group first. Groups
+ * with no series are not returned.
  * `detailOf` (spec 235) groups the detail lines by sub-zone; without it, one
  * line per series.
  */
@@ -500,16 +500,7 @@ export function buildRoomLanes(
     });
   }
 
-  if (highlight) {
-    const i = groups.findIndex((g) => g.key === highlight);
-    if (i > 0) {
-      const [g] = groups.splice(i, 1);
-      const curve = CURVE_GROUPS.has(g.key);
-      const at = curve ? 0 : groups.findIndex((x) => !CURVE_GROUPS.has(x.key));
-      groups.splice(at < 0 ? groups.length : at, 0, g);
-    }
-  }
-  return groups;
+  return highlightFirst(groups, highlight);
 }
 
 // ============================================================
@@ -577,7 +568,7 @@ export function gapSplit(points: Point[]): Point[][] {
 // Spec 232 — the page
 // ============================================================
 
-/** The colour each group paints its marks with (curves, bands, a tile's square). */
+/** The colour each group paints its marks with (curves, bands). */
 export const GROUP_COLOR: Record<GroupKey, string> = {
   temp: "var(--color-room-temp)",
   hum: "var(--color-room-hum)",
@@ -610,7 +601,7 @@ export function splitEmptyGroups(groups: LaneGroup[]): { shown: LaneGroup[]; emp
 
 /**
  * A group's live value from the zone aggregate, the one its pill shows. Null
- * when the zone has none for it: the tile then reads the history at the cursor.
+ * when the zone has none for it: the page then reads the history at the cursor.
  */
 export function liveValueOf(key: GroupKey, agg: ZoneAggregatedData | undefined): CursorValue {
   if (!agg) return null;
@@ -685,7 +676,7 @@ export function windowExtremes(
 }
 
 // ============================================================
-// Spec 232, amended 2026-12-22 — the phone layout
+// Spec 232, amended 2026-12-22 — one row per measure
 // ============================================================
 
 /** The group of the tapped pill first, the others in their order. */
@@ -708,13 +699,52 @@ export function groupReading(
 }
 
 /**
- * The values a group's detail lanes are scaled on together, inside the window:
- * side by side, 19° and 23° must not draw the same curve.
+ * The time under a pointer at `x` pixels of a plot `width` wide showing
+ * [from, to]: never before the window, nor past the data end.
+ */
+export function timeAtX(x: number, width: number, from: number, to: number, end: number): number {
+  const at = from + (Math.min(Math.max(x, 0), width) / width) * (to - from);
+  return Math.min(at, end);
+}
+
+/**
+ * The points a curve is drawn with: an hour of margin on the left (hourly means
+ * sit mid-hour), nothing past the data end. A stepped series (written on
+ * change) holds its value from the window start to the data end.
+ */
+export function drawnPoints(lane: CurveLane, from: number, end: number): Point[] {
+  const pts = lane.points.filter((p) => p[0] >= from - 3_600_000 && p[0] <= end);
+  if (!pts.length || !lane.stepped) return pts;
+  const before = stepValueAt(lane.points, from);
+  return [
+    ...(before !== null ? [[from, before] as Point] : []),
+    ...pts.filter((p) => p[0] >= from),
+    [end, pts[pts.length - 1][1]],
+  ];
+}
+
+/**
+ * The values a group's detail lanes are scaled on together, those each one is
+ * drawn with: side by side, 19° and 23° must not draw the same curve.
  */
 export function sharedValues(lanes: Lane[], from: number, end: number): number[] {
   return lanes.flatMap((l) =>
-    l.kind === "band" ? [] : l.points.filter((p) => p[0] >= from && p[0] <= end).map((p) => p[1]),
+    l.kind === "band" ? [] : drawnPoints(l, from, end).map((p) => p[1]),
   );
+}
+
+/**
+ * Two or three round values inside [lo, hi], for a curve's gridlines, never
+ * closer than `minStep`: what the labels can tell apart.
+ */
+export function niceTicks(lo: number, hi: number, minStep: number): number[] {
+  const raw = Math.max((hi - lo) / 3, minStep);
+  if (!(hi > lo)) return [];
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v < hi && out.length < 3; v += step) out.push(v);
+  return out;
 }
 
 /** Room a label needs on each side of its line, and between it and the curve (px). */

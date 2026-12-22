@@ -149,8 +149,8 @@ Phone (< 640 px):
 
 ### Lanes (changes from 231)
 
-- Order, groups, aggregation rules and « Détail » are those of spec 231. The highlighted group still
-  moves to the top of its kind.
+- Order, groups, aggregation rules and « Détail » are those of spec 231. The highlighted group moves
+  to the top.
 - **Series colours** (artifact charter, new tokens in light and dark): temperature orange, humidity
   blue, luminosity light blue, presence green, lights amber (on), heating comfort as a warm tint with
   its label in the band, eco as a neutral tint with its label, shutters slate. Curves keep a 10 %

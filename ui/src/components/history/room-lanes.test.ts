@@ -4,7 +4,10 @@ import {
   windowExtremes,
   curveRange,
   freeLabelSpot,
+  drawnPoints,
   groupReading,
+  niceTicks,
+  timeAtX,
   sharedValues,
   highlightFirst,
   aggregateCurves,
@@ -16,6 +19,7 @@ import {
   splitEmptyGroups,
   valueAtCursor,
   type BandLane,
+  type CurveLane,
   type Point,
 } from "./room-lanes";
 import type {
@@ -120,13 +124,13 @@ describe("buildRoomLanes", () => {
     ]);
   });
 
-  it("moves the highlighted group to the top of its kind", () => {
+  it("moves the highlighted group to the top, a band too", () => {
     expect(
       buildRoomLanes(result(mixed), "lux")
         .map((g) => g.key)
         .slice(0, 3),
     ).toEqual(["lux", "temp", "hum"]);
-    expect(buildRoomLanes(result(mixed), "lights").map((g) => g.key)[3]).toBe("lights");
+    expect(buildRoomLanes(result(mixed), "lights").map((g) => g.key)[0]).toBe("lights");
   });
 
   it("puts a heater's relay state in Heating and a light's in Lights", () => {
@@ -998,7 +1002,7 @@ describe("freeLabelSpot (spec 232, phone layout)", () => {
 });
 
 describe("sharedValues (spec 232, detail on one scale)", () => {
-  it("gathers every lane's values inside the window, bands left out", () => {
+  it("gathers every lane's values up to the data end, bands left out", () => {
     const [temp, presence] = buildRoomLanes(
       result([
         series("a", "temperature", [
@@ -1023,5 +1027,63 @@ describe("sharedValues (spec 232, detail on one scale)", () => {
     );
     expect(sharedValues(temp.detail, T0, T0 + 30 * MIN).sort()).toEqual([19, 20, 23, 24]);
     expect(sharedValues(presence.detail, T0, T0 + 30 * MIN)).toEqual([]);
+  });
+
+  it("counts what each lane draws before the window, so all share one range", () => {
+    const line = (id: string, points: Point[], stepped = false): CurveLane => ({
+      kind: "line",
+      id,
+      name: id,
+      points,
+      unit: null,
+      decimals: 0,
+      stepped,
+    });
+    // An hourly mean sits mid-hour: the first one can fall before the window.
+    const a = line("a", [
+      [T0 - 30 * MIN, 12],
+      [T0 + 30 * MIN, 19],
+    ]);
+    const b = line("b", [[T0 + 30 * MIN, 23]]);
+    expect(sharedValues([a, b], T0, T0 + 60 * MIN)).toEqual([12, 19, 23]);
+    // A stepped lane is drawn from the window start at the value it held.
+    const held = line(
+      "c",
+      [
+        [T0 - 300 * MIN, 400],
+        [T0 + 10 * MIN, 5],
+      ],
+      true,
+    );
+    expect(drawnPoints(held, T0, T0 + 60 * MIN)).toEqual([
+      [T0, 400],
+      [T0 + 10 * MIN, 5],
+      [T0 + 60 * MIN, 5],
+    ]);
+    expect(sharedValues([held], T0, T0 + 60 * MIN)).toEqual([400, 5, 5]);
+  });
+});
+
+describe("timeAtX (spec 232)", () => {
+  const to = T0 + 1000;
+  it("keeps the cursor inside the window, whatever the pointer does", () => {
+    expect(timeAtX(50, 100, T0, to, to)).toBe(T0 + 500);
+    // A finger dragged past the left edge.
+    expect(timeAtX(-28, 100, T0, to, to)).toBe(T0);
+    expect(timeAtX(140, 100, T0, to, to)).toBe(to);
+    // The data can stop before the window does.
+    expect(timeAtX(90, 100, T0, to, T0 + 600)).toBe(T0 + 600);
+  });
+});
+
+describe("niceTicks (spec 232)", () => {
+  it("gives two or three round values", () => {
+    expect(niceTicks(18.2, 23.6, 0.1)).toEqual([20, 22]);
+  });
+
+  it("never goes under what the labels tell apart", () => {
+    // 45, 45.5 and 46 % would read 45, 46 and 46.
+    expect(niceTicks(44.9, 46.1, 1)).toEqual([45, 46]);
+    expect(niceTicks(5, 5, 1)).toEqual([]);
   });
 });

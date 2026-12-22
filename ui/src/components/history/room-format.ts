@@ -10,7 +10,7 @@ import {
 
 /**
  * Spec 231/232 — how the room history words a group's value, shared by the
- * plot's axis labels and the page's tiles.
+ * plot's scale and its name lines.
  */
 export function formatGroupValue(key: GroupKey, v: number, short = false): string {
   switch (key) {
@@ -30,7 +30,7 @@ export function formatGroupValue(key: GroupKey, v: number, short = false): strin
   }
 }
 
-/** A value at the cursor (or live) as the tile shows it. Empty when unknown. */
+/** A value at the cursor (or live) as a name line shows it. Empty when unknown. */
 export function cursorWord(t: TFunction, key: GroupKey, v: CursorValue): string {
   if (!v) return "–";
   if (v.kind === "noHistory") return t("roomHistory.noHistory");

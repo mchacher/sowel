@@ -6,9 +6,12 @@ import {
   CURVE_RULE,
   GROUP_COLOR,
   curveRange,
+  drawnPoints,
   freeLabelSpot,
   groupReading,
+  niceTicks,
   sharedValues,
+  timeAtX,
   windowExtremes,
   gapSplit,
   stepValueAt,
@@ -176,8 +179,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
   const onMove = (clientX: number) => {
     const r = hostRef.current?.getBoundingClientRect();
     if (!r) return;
-    const px = Math.min(clientX - r.left, X1);
-    onCursor(Math.min(from + ((px - X0) / (X1 - X0)) * (to - from), end));
+    onCursor(timeAtX(clientX - r.left, X1, from, to, end));
   };
   // A finger moves the cursor only when it goes sideways: scrolling the page
   // over the plot leaves it where it is. A tap places it (click).
@@ -428,7 +430,9 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
               key={`l:${group.key}:${lane.id}`}
               className={`absolute flex gap-2 ${compact ? "items-center" : "items-baseline"}`}
               style={{ left: 0, top: boxTop, width: X1, height: nameH }}
+              // The names are not the plot: they leave the cursor where it is.
               onMouseMove={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               {compact ? (
                 <>
@@ -523,17 +527,6 @@ interface LaneSvgProps {
   X1: number;
 }
 
-/** Two or three round values inside [lo, hi], for a curve's gridlines. */
-function niceTicks(lo: number, hi: number): number[] {
-  const raw = (hi - lo) / 3;
-  if (!(raw > 0)) return [];
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
-  const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v < hi && out.length < 3; v += step) out.push(v);
-  return out;
-}
-
 function CurveLaneSvg({
   lane,
   y,
@@ -562,8 +555,7 @@ function CurveLaneSvg({
 }) {
   const { t } = useTranslation();
   const color = GROUP_COLOR[groupKey];
-  // An hour of margin on the left (hourly means sit mid-hour); nothing past the data end.
-  let pts = lane.points.filter((p) => p[0] >= from - 3_600_000 && p[0] <= end);
+  const pts = drawnPoints(lane, from, end);
   if (!pts.length) {
     return (
       <text
@@ -575,16 +567,6 @@ function CurveLaneSvg({
         {t("roomHistory.noData")}
       </text>
     );
-  }
-  // A stepped series (written on change) holds its value from the window start
-  // to the data end.
-  if (lane.stepped) {
-    const before = stepValueAt(lane.points, from);
-    pts = [
-      ...(before !== null ? [[from, before] as Point] : []),
-      ...pts.filter((p) => p[0] >= from),
-      [end, pts[pts.length - 1][1]] as Point,
-    ];
   }
   const f = lane.log ? (v: number) => Math.log10(Math.max(v, 1)) : (v: number) => v;
   const own = [...pts, ...(lane.overlay ?? [])].map((p) => p[1]);
@@ -609,7 +591,7 @@ function CurveLaneSvg({
       ? []
       : lane.log
         ? [1, 10, 100, 1000, 10000].filter((g) => f(g) > lo && f(g) < hi)
-        : niceTicks(lo, hi);
+        : niceTicks(lo, hi, 10 ** -lane.decimals);
   const cursorValue = cursor !== null ? valueAtCursor(lane, cursor) : null;
   const extremes = windowExtremes(lane.points, from, end, lane.stepped);
 
