@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { PluginLoader } from "./plugin-loader.js";
+import { makeEventBusProxy } from "./scoped-deps.js";
+import type { EngineEvent } from "../shared/types.js";
 import { createLogger } from "../core/logger.js";
 import type {
   IntegrationPlugin,
@@ -84,11 +86,36 @@ describe("PluginLoader.unloadPlugin", () => {
   let loader: PluginLoader;
   let packageManager: PackageManager;
   let registry: IntegrationRegistry & { unregisterCalls: string[] };
+  const emitted: EngineEvent[] = [];
 
   beforeEach(() => {
+    emitted.length = 0;
     packageManager = makePackageManager();
     registry = makeIntegrationRegistry();
-    loader = new PluginLoader(packageManager, registry, makeCoreDeps(), logger);
+    const deps = makeCoreDeps();
+    (deps.eventBus as unknown as { emit: (e: EngineEvent) => void }).emit = (e) => emitted.push(e);
+    loader = new PluginLoader(packageManager, registry, deps, logger);
+  });
+
+  it("resolves the alarms the plugin raised and never resolved", async () => {
+    const open = (
+      loader as unknown as { openAlarmsFor: (id: string) => Map<string, never> }
+    ).openAlarmsFor("zigbee2mqtt");
+    const bus = makeEventBusProxy("zigbee2mqtt", { emit: () => {} } as never, logger, open);
+    const alarm = { level: "error", source: "zigbee2mqtt", message: "x" } as const;
+    bus.emit({ type: "system.alarm.raised", alarmId: "poll-fail:zigbee2mqtt", ...alarm });
+    bus.emit({ type: "system.alarm.raised", alarmId: "b", ...alarm });
+    bus.emit({ type: "system.alarm.resolved", alarmId: "b", source: "zigbee2mqtt", message: "ok" });
+    await (loader as unknown as { unloadPlugin: (id: string) => Promise<void> }).unloadPlugin(
+      "zigbee2mqtt",
+    );
+    expect(emitted).toEqual([
+      expect.objectContaining({
+        type: "system.alarm.resolved",
+        alarmId: "poll-fail:zigbee2mqtt",
+        source: "zigbee2mqtt",
+      }),
+    ]);
   });
 
   /**

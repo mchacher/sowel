@@ -16,6 +16,7 @@ import {
   makeDeviceManagerProxy,
   makeEventBusProxy,
   makeSettingsManagerProxy,
+  type RaisedAlarm,
   wrapPluginMethods,
 } from "./scoped-deps.js";
 
@@ -288,7 +289,12 @@ export class PluginLoader {
     const pluginLogger = this.coreDeps.logger.child({ module: `plugin:${pluginId}` });
     const deps: PluginDeps = {
       logger: pluginLogger,
-      eventBus: makeEventBusProxy(pluginId, this.coreDeps.eventBus, pluginLogger),
+      eventBus: makeEventBusProxy(
+        pluginId,
+        this.coreDeps.eventBus,
+        pluginLogger,
+        this.openAlarmsFor(pluginId),
+      ),
       settingsManager: makeSettingsManagerProxy(
         pluginId,
         this.coreDeps.settingsManager,
@@ -364,5 +370,25 @@ export class PluginLoader {
     }
 
     this.integrationRegistry.unregister(pluginId);
+
+    // The next plugin object cannot resolve this one's alarms: do it here.
+    for (const raised of this.openAlarms.get(pluginId)?.values() ?? []) {
+      this.coreDeps.eventBus.emit({
+        type: "system.alarm.resolved",
+        alarmId: raised.alarmId,
+        source: raised.source,
+        message: "Plugin unloaded",
+        ...(raised.zoneId !== undefined ? { zoneId: raised.zoneId } : {}),
+      });
+    }
+    this.openAlarms.delete(pluginId);
+  }
+
+  private openAlarms = new Map<string, Map<string, RaisedAlarm>>();
+
+  private openAlarmsFor(pluginId: string): Map<string, RaisedAlarm> {
+    let m = this.openAlarms.get(pluginId);
+    if (!m) this.openAlarms.set(pluginId, (m = new Map()));
+    return m;
   }
 }
