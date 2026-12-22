@@ -6,6 +6,7 @@ import type {
   ServiceCatalogItem,
   ServiceInputValue,
   ServiceInstanceView,
+  ServiceLog,
   ServiceRequirementSource,
 } from "../types";
 import { API_BASE, fetchJSON, fetchText } from "./client";
@@ -53,8 +54,13 @@ export const uninstallService = (
 export const actOnService = (id: string, action: "start" | "stop" | "restart") =>
   fetchJSON<ServiceInstanceView>(`${instanceUrl(id)}/${action}`, send("POST"));
 
-export const getServiceLogs = (id: string, all = false) =>
-  fetchText(`${instanceUrl(id)}/logs${all ? "?all=true" : ""}`);
+/** The log made readable, or what came after `since`. */
+export const getServiceLog = (id: string, since?: string) =>
+  fetchJSON<ServiceLog>(
+    `${instanceUrl(id)}/log-entries${since ? `?since=${encodeURIComponent(since)}` : ""}`,
+  );
+/** The whole log, as the service wrote it. */
+export const getServiceLogFile = (id: string) => fetchText(`${instanceUrl(id)}/logs?all=true`);
 export const revealServiceSecrets = (id: string) =>
   fetchJSON<Record<string, string>>(`${instanceUrl(id)}/secrets/reveal`, send("POST"));
 /** Sets the cookie a tab needs, and gives the address to open. */

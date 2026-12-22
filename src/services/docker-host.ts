@@ -511,12 +511,15 @@ export class DockerHost {
 
   // ── Logs and events ───────────────────────────────────────
 
-  async logs(container: string, tail: number | "all"): Promise<string> {
+  /** Each line after its time. `since`: that time, to read on from there. */
+  async logs(container: string, tail: number | "all", since?: string): Promise<string> {
     const raw = await (await this.client()).getContainer(container).logs({
       stdout: true,
       stderr: true,
       timestamps: true,
       ...(tail === "all" ? {} : { tail }),
+      // Whole seconds: the caller drops the lines it already has.
+      ...(since ? { since: Math.floor(Date.parse(since) / 1000) } : {}),
     });
     return demuxDockerLogs(Buffer.from(raw as unknown as Buffer));
   }

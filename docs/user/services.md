@@ -59,14 +59,15 @@ Tasmota, Shelly and others publish to the broker themselves. Two settings of Mos
 
 ## A service's page
 
-Click a service to open its page: its state, its version, what it is linked to, its settings and its log.
+Click a service to open its page: its state, its version, what it is linked to, its log and its settings.
 
 ![The page of a Zigbee2MQTT service](../screenshots/services-detail-en.png)
 
 - **Start**, **Stop** and **Restart** do what they say. A stopped service stays stopped, even after the machine restarts.
 - **Edit** changes its settings, then restarts it. Its data is kept.
 - **Open its interface** opens Zigbee2MQTT through Sowel, for signed-in administrators only. Nothing is opened on your network.
-- **Log** shows what the service writes, live, and can be downloaded.
+- **Log** shows what the service does, live. **Events** leaves out the routine lines: the values devices send, which Sowel already shows, and Sowel's own health checks. **Alerts** keeps the warnings and errors, **All** shows everything. Click a line to read the whole message. The download gives the log as the service wrote it.
+- **Settings** is folded. Click it to read them.
 
 A service runs on its own: restarting or updating Sowel does not stop it.
 

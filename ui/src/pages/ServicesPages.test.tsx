@@ -21,7 +21,7 @@ vi.mock("../api", async (orig) => ({
   getServiceAvailability: vi.fn(),
   getServiceCatalog: vi.fn(),
   getSerialDevices: vi.fn(),
-  getServiceLogs: vi.fn().mockResolvedValue("a line"),
+  getServiceLog: vi.fn(),
   getIntegrations: vi.fn().mockResolvedValue([]),
   getPluginRequirements: vi.fn().mockResolvedValue([]),
   linkPluginRequirement: vi.fn().mockResolvedValue([]),
@@ -77,6 +77,7 @@ beforeEach(async () => {
   vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
   vi.mocked(api.getServiceCatalog).mockResolvedValue(catalog);
   vi.mocked(api.getSerialDevices).mockResolvedValue([DONGLE]);
+  vi.mocked(api.getServiceLog).mockResolvedValue({ entries: [], routine: 0 });
 });
 
 describe("ServicesPage (spec 238)", () => {
@@ -276,6 +277,51 @@ describe("ServiceInstancePage (spec 238)", () => {
     await click("Save and restart");
     expect(vi.mocked(api.reconfigureService).mock.calls[0][1]).not.toHaveProperty("requires");
   });
+
+  it("shows the events of a service, and the rest on demand", async () => {
+    const line = { time: "2026-12-22T15:59:11.592959244Z", level: "info", routine: false } as const;
+    vi.mocked(api.getServiceLog).mockResolvedValue({
+      entries: [
+        { ...line, subject: "Shutter_09", text: "OTA update available" },
+        { ...line, level: "error", text: "Failed to stop" },
+        { ...line, subject: "Plug", text: "power 23", detail: '{"power":23}', routine: true },
+      ],
+      routine: 1731,
+    });
+    showOne({});
+    expect(await screen.findByText("OTA update available")).toBeTruthy();
+    expect(screen.queryByText("power 23")).toBeNull();
+    expect(screen.getByText(/1,731 routine lines hidden/)).toBeTruthy();
+    await click("Alerts (1)");
+    expect(screen.queryByText("OTA update available")).toBeNull();
+    expect(screen.getByText("Failed to stop")).toBeTruthy();
+    await click("All");
+    await click(/power 23/);
+    expect(screen.getByText('{"power":23}')).toBeTruthy();
+    await user().type(screen.getByLabelText("Filter"), "shutter");
+    expect(screen.queryByText("Failed to stop")).toBeNull();
+    expect(screen.getByText("OTA update available")).toBeTruthy();
+  });
+
+  it("reads on from the last line, and stops when paused", async () => {
+    const time = "2026-12-22T15:59:11.592959244Z";
+    const entry = { time, level: "info", text: "first", routine: false } as const;
+    vi.mocked(api.getServiceLog)
+      .mockResolvedValueOnce({ entries: [entry], routine: 0, next: time })
+      .mockResolvedValueOnce({
+        entries: [{ ...entry, time: time.replace(":11.", ":12."), text: "second" }],
+        routine: 0,
+      });
+    showOne({});
+    expect(await screen.findByText("first")).toBeTruthy();
+    expect(await screen.findByText("second", {}, { timeout: 4_000 })).toBeTruthy();
+    expect(screen.getByText("first")).toBeTruthy();
+    expect(vi.mocked(api.getServiceLog).mock.calls[1]).toEqual(["zigbee2mqtt-1", time]);
+    await click("Pause");
+    const calls = vi.mocked(api.getServiceLog).mock.calls.length;
+    await new Promise((r) => setTimeout(r, 2_300));
+    expect(api.getServiceLog).toHaveBeenCalledTimes(calls);
+  }, 12_000);
 
   it("asks what a new version needs before updating", async () => {
     showOne({

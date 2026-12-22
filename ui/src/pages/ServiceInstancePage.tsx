@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -22,7 +23,7 @@ import { useWebSocket } from "../store/useWebSocket";
 import { newQuestions } from "../lib/service-form";
 import { localized } from "../lib/service-text";
 import { PluginIcon } from "../components/plugins/PluginIcon";
-import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import { btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
 import {
   Notice,
   OperationSteps,
@@ -57,7 +58,7 @@ export function ServiceInstancePage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <div className="max-w-[720px]">
+      <div className="max-w-[860px]">
         <Link
           to="/services"
           className="inline-flex items-center gap-1 mb-3 text-small text-primary hover:underline"
@@ -127,7 +128,15 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="text-title font-semibold text-text truncate">{instance.name}</h1>
-          <ServiceStateLabel state={state} />
+          <div className="flex flex-wrap items-center gap-x-2.5">
+            <ServiceStateLabel state={state} />
+            <span className="text-caption text-text-tertiary">
+              {t("services.versionOf", { version: instance.upstreamVersion })}
+            </span>
+          </div>
+          {!instance.inCatalog && catalog.length > 0 && (
+            <p className="text-caption text-text-tertiary">{t("services.notInCatalog")}</p>
+          )}
         </div>
         {free && (
           <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -186,35 +195,6 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
         />
       )}
 
-      <section className="card p-4">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <h2 className="text-body font-semibold text-text">{t("services.settings")}</h2>
-          {free && (
-            <button
-              type="button"
-              className={`${btnSecondary} inline-flex items-center gap-1.5`}
-              onClick={edit}
-            >
-              <Pencil size={14} strokeWidth={1.5} />
-              {t("services.action.edit")}
-            </button>
-          )}
-        </div>
-        <dl className="divide-y divide-border-light">
-          {instance.form.inputs.map((input) => (
-            <Line
-              key={input.key}
-              label={localized(input.label)}
-              value={shown(input, instance.inputs[input.key], t)}
-            />
-          ))}
-          <Line label={t("services.versionLabel")} value={instance.upstreamVersion} />
-        </dl>
-        {!instance.inCatalog && catalog.length > 0 && (
-          <p className="text-caption text-text-tertiary mt-2">{t("services.notInCatalog")}</p>
-        )}
-      </section>
-
       <Linked instance={instance} />
       {instance.provides.includes("mqtt-broker") && usable && <Credentials id={instance.id} />}
 
@@ -223,27 +203,75 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
           <ServiceLogs instance={instance} />
         </section>
       )}
+      <Settings instance={instance} onEdit={free ? edit : undefined} />
       {free && (
-        <section className="card p-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-body font-semibold text-text">{t("services.uninstallIt")}</h2>
-            <p className="text-caption text-text-tertiary">{t("services.uninstall.hint")}</p>
-          </div>
-          <button
-            type="button"
-            className={`${btnDanger} inline-flex items-center gap-1.5`}
-            onClick={() => setUninstalling(true)}
-          >
-            <Trash2 size={14} strokeWidth={1.5} />
+        <button
+          type="button"
+          className="card w-full px-4 py-3.5 flex items-center gap-3 text-left cursor-pointer hover:bg-border-light/50"
+          onClick={() => setUninstalling(true)}
+        >
+          <Trash2 size={16} strokeWidth={1.5} className="text-text-secondary shrink-0" />
+          <span className="flex-1 text-body font-semibold text-text">
             {t("services.uninstallIt")}
-          </button>
-        </section>
+          </span>
+          <ChevronRight size={16} strokeWidth={1.5} className="text-text-tertiary shrink-0" />
+        </button>
       )}
       {panel && <ServicePanel target={panel} onClose={() => setPanel(null)} />}
       {uninstalling && (
         <UninstallDialog instance={instance} onClose={() => setUninstalling(false)} />
       )}
     </div>
+  );
+}
+
+/** Rarely looked at once it runs: folded, with the first one as a reminder. */
+function Settings({ instance, onEdit }: { instance: ServiceInstanceView; onEdit?: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const { inputs } = instance.form;
+  const first = inputs.find((input) => instance.inputs[input.key]);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <section className="card">
+      <div className="flex items-center gap-2 pr-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          className="min-w-0 flex-1 flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer"
+          onClick={() => setOpen(!open)}
+        >
+          <Chevron size={16} strokeWidth={1.5} className="text-text-secondary shrink-0" />
+          <span className="text-body font-semibold text-text">{t("services.settings")}</span>
+          {!open && first && (
+            <span className="min-w-0 truncate text-caption text-text-tertiary">
+              {localized(first.label)}, {shown(first, instance.inputs[first.key], t)}
+            </span>
+          )}
+        </button>
+        {onEdit && (
+          <button
+            type="button"
+            className={`${btnSecondary} inline-flex items-center gap-1.5 shrink-0`}
+            onClick={onEdit}
+          >
+            <Pencil size={14} strokeWidth={1.5} />
+            {t("services.action.edit")}
+          </button>
+        )}
+      </div>
+      {open && (
+        <dl className="px-4 pb-2 divide-y divide-border-light">
+          {inputs.map((input) => (
+            <Line
+              key={input.key}
+              label={localized(input.label)}
+              value={shown(input, instance.inputs[input.key], t)}
+            />
+          ))}
+        </dl>
+      )}
+    </section>
   );
 }
 
@@ -293,7 +321,9 @@ function HeaderButton({
   return (
     <button
       type="button"
-      className={`${primary ? btnPrimary : btnSecondary} inline-flex items-center gap-1.5`}
+      className={`${
+        primary ? `${btnPrimary} w-full sm:w-auto` : `${btnSecondary} flex-1 sm:flex-none`
+      } inline-flex items-center justify-center gap-1.5`}
       disabled={loading}
       onClick={onClick}
     >
@@ -340,8 +370,7 @@ function Linked({ instance }: { instance: ServiceInstanceView }) {
     />
   );
   return (
-    <section className="card p-4">
-      <h2 className="text-body font-semibold text-text mb-1">{t("services.linked.title")}</h2>
+    <section className="card px-4 py-1" aria-label={t("services.linked.title")}>
       <ul className="divide-y divide-border-light">
         {sources.map(([capability, providerId]) => {
           const provider = instances.find((i) => i.id === providerId);

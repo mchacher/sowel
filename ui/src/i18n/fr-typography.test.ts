@@ -35,7 +35,7 @@ const SAME_AS_EN = new Set<string>([
   "updates.badge.service",
   "services.title",
   "services.version",
-  "services.versionLabel",
+  "services.versionOf",
   "services.capability.zigbee2mqtt",
   // Spec 231 — room history: symbols and min/max read the same in both.
   "roomHistory.group.co2",

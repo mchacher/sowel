@@ -148,7 +148,8 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 
 ### FR12: Logs
 
-- The instance page shows the last 500 lines of the container's log, can follow it live, and downloads it whole. Admin only.
+- The instance page shows the container's log live, and downloads it whole as written. Admin only.
+- What the page shows is read by the server (`log-entries.ts`): one time in the reader's timezone, no colour code, a level, and the device a line is about. Lines that repeat what Sowel shows elsewhere are **routine**: the values devices send (93 % of a real Zigbee2MQTT log) and Sowel's own health check on Mosquitto. Three views: **Events** (default, no routine line), **Alerts** (warnings and errors) and **All**. Routine lines never push out an older event.
 - The install, update and failure messages quote the tail of the log (bounded, like the self-update helper's).
 
 ### FR13: Uninstalling

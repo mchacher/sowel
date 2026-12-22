@@ -743,6 +743,7 @@ Les programmes que Sowel installe et fait tourner à côté de lui. **Administra
 | `POST`   | `/api/v1/services/instances/:id/start`          | Aussi `/stop` et `/restart`.                                                                                                        |
 | `POST`   | `/api/v1/services/instances/:id/recreate`       | Recréer un conteneur disparu. Corps : `{ newData? }`. 202.                                                                          |
 | `POST`   | `/api/v1/services/instances/:id/update`         | Passer à la version du catalogue, avec retour arrière. 202.                                                                         |
+| `GET`    | `/api/v1/services/instances/:id/log-entries`    | Le journal rendu lisible : `{ entries, routine }`. `?since=<time d'une entrée>` donne la suite.                                     |
 | `GET`    | `/api/v1/services/instances/:id/logs`           | Les dernières lignes du journal, en texte. `?all=true` le télécharge en entier.                                                     |
 | `POST`   | `/api/v1/services/instances/:id/secrets/reveal` | Les mots de passe créés par Sowel, en clair. Inscrit au journal d'audit.                                                            |
 | `POST`   | `/api/v1/services/instances/:id/ui-session`     | Ouvrir une session pour l'interface web du service, servie sous `/services/:id/ui/`.                                                |

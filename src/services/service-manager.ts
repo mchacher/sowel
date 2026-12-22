@@ -14,6 +14,7 @@ import type {
   ServiceCatalogEntry,
   ServiceInstance,
   ServiceInstanceView,
+  ServiceLog,
   ServiceOperation,
   ServiceOperationStep,
   ServiceRequirementSource,
@@ -37,6 +38,7 @@ import {
   type ServicePlacement,
 } from "./container-spec.js";
 import type { DockerHost } from "./docker-host.js";
+import { LOG_FOLLOW_LINES, LOG_SCAN_LINES, readLogEntries } from "./log-entries.js";
 import { imageRef, validateCatalogEntry } from "./manifest.js";
 import { generateSecrets } from "./secrets.js";
 import { listSerialDevices } from "./serial-devices.js";
@@ -419,14 +421,20 @@ export class ServiceManager implements ServiceDataExporter {
       .map((link) => link.consumerId);
   }
 
-  async logs(id: string, tail: number | "all"): Promise<string> {
+  async logs(id: string, tail: number | "all", since?: string): Promise<string> {
     const instance = this.require(id);
     this.requireDocker();
     const inspect = await this.docker.inspect(instance.containerName);
     if (!inspect || !this.owns(inspect, instance)) {
       throw new ServiceError(404, "container_missing", "This service has no container");
     }
-    return this.docker.logs(inspect.Id, tail);
+    return this.docker.logs(inspect.Id, tail, since);
+  }
+
+  /** The log made readable, or what came after `since`. */
+  async logEntries(id: string, since?: string): Promise<ServiceLog> {
+    const raw = await this.logs(id, since ? LOG_FOLLOW_LINES : LOG_SCAN_LINES, since);
+    return readLogEntries(this.require(id).serviceId, raw, since);
   }
 
   /** The secrets of an instance, without the hashes derived from them. */
