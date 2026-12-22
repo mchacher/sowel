@@ -382,9 +382,9 @@ Specs are grouped by theme and annotated with status:
 
 ## Managed services (draft)
 
-| #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                    |
-| --- | -------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 238 | Managed services: packaged services installed from Sowel | 🟡     | An admin installs official services (Mosquitto, Zigbee2MQTT, later Matter) in one click, then Sowel manages them over the Docker socket: plugin settings filled (`requires`), health, updates, backups, integration diagnosis. Unreleased. |
+| #   | Title                                                    | Status | Summary                                                                                                                                                                                                                                             |
+| --- | -------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 238 | Managed services: packaged services installed from Sowel | 🟡     | An admin installs official services (Mosquitto, Zigbee2MQTT, later Matter) in one click, then Sowel manages them over the Docker socket: plugin settings filled (`requires`), health, updates, backups, integration diagnosis. Shipped in v1.100.0. |
 
 ---
 
