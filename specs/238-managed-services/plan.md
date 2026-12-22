@@ -32,7 +32,7 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice D: Updates
 
-- [ ] D.1 Update detection against the catalog (done, `updateVersion` on each instance), rows in the updates panel (with slice F).
+- [x] D.1 Update detection against the catalog (done, `updateVersion` on each instance), rows in the updates panel (with slice F).
 - [x] D.2 Update pipeline: backup, pull, recreate, health wait, rollback on the previous digest.
 
 ### Slice E: Backup and restore
@@ -42,10 +42,10 @@ Each slice is its own pull request, stacked on the previous one. Nothing is visi
 
 ### Slice F: Interface
 
-- [ ] F.1 To-scale mockup of the Services page, the instance page, the install form and the plugin requirements panel, validated by the maintainer before any UI code.
-- [ ] F.2 Services page, instance page, install form with live steps, uninstall sheet, logs view.
-- [ ] F.3 Plugin panel requirements, settings shown as coming from an instance, Detach; the service issue with its action and link; on the instance page, the dependent integrations and their state.
-- [ ] F.4 Manual path view (compose snippet).
+- [x] F.1 To-scale mockup of the Services page, the instance page, the install form and the plugin requirements panel, validated by the maintainer before any UI code.
+- [x] F.2 Services page, instance page, install form with live steps, uninstall sheet, logs view.
+- [x] F.3 Plugin panel requirements, settings shown as coming from an instance, Detach; the service issue with its action and link; on the instance page, the dependent integrations and their state.
+- [x] F.4 Manual path view (compose snippet).
 
 ### Slice G: Web interface proxy
 
