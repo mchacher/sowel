@@ -264,6 +264,22 @@ describe("ModeManager", () => {
       expect(recipeManager.disableInstance).toHaveBeenCalledWith("inst-1");
     });
 
+    it("switches recipes off before any order, across all impacts", () => {
+      db.prepare("INSERT INTO zones (id, name) VALUES (?, ?)").run("zone-b", "Autre");
+      manager.setZoneImpact(modeId, zoneId, [
+        { type: "order", equipmentId: "eq-1", orderAlias: "setpoint", value: 12 },
+      ]);
+      manager.setZoneImpact(modeId, "zone-b", [
+        { type: "order", equipmentId: "eq-2", orderAlias: "setpoint", value: 12 },
+        { type: "recipe_toggle", instanceId: "inst-1", enabled: false },
+      ]);
+      manager.activateMode(modeId);
+      const disabled = recipeManager.disableInstance.mock.invocationCallOrder[0];
+      for (const order of equipmentManager.executeOrder.mock.invocationCallOrder) {
+        expect(disabled).toBeLessThan(order);
+      }
+    });
+
     it("executes recipe_params impacts on activation", () => {
       manager.setZoneImpact(modeId, zoneId, [
         { type: "recipe_params", instanceId: "inst-1", params: { threshold: 22 } },
@@ -305,6 +321,17 @@ describe("ModeManager", () => {
         "state",
         "OFF",
         expect.anything(),
+      );
+    });
+
+    it("switches the zone's recipes off before its orders", () => {
+      manager.setZoneImpact(modeId, zone1, [
+        { type: "order", equipmentId: "eq-1", orderAlias: "setpoint", value: 12 },
+        { type: "recipe_toggle", instanceId: "inst-1", enabled: false },
+      ]);
+      manager.applyModeToZone(modeId, zone1);
+      expect(recipeManager.disableInstance.mock.invocationCallOrder[0]).toBeLessThan(
+        equipmentManager.executeOrder.mock.invocationCallOrder[0],
       );
     });
 
