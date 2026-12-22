@@ -209,7 +209,7 @@ The energy charts, the Live diagram and the arbiter paint from these tokens (`--
 | Hybrid | `#1A4F6E` | `#6A7B27` | `#00867A` | `#7C61A8` | `#006574` | `#A0557B` | `#526FB2` | `#915A95` |
 | Dark   | `#7CC0E3` | `#ACBE74` | `#5FC9BC` | `#BEA6EB` | `#44A1B1` | `#E59ABD` | `#95B3F5` | `#D59ED8` |
 
-**Room history palette** (spec 232). The room history page paints one colour per group: marks only (curves, bands, the square of a tile), never a word; tile values and lane labels stay in ink. Lights keep `active` (amber, on); CO₂, power and openings keep `primary`.
+**Room history palette** (spec 232). The room history page paints one colour per group: marks only (curves, bands), never a word but the setpoint's name on its own line; values and lane names stay in ink. Lights keep `active` (amber, on); CO₂, power and openings keep `primary`.
 
 | Token                | Light          | Dark          | Use                            |
 | -------------------- | -------------- | ------------- | ------------------------------ |

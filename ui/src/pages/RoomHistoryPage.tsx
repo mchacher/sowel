@@ -9,7 +9,6 @@ import { useZoneAggregation } from "../store/useZoneAggregation";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { RoomHistoryPlot } from "../components/history/RoomHistoryPlot";
-import { RoomHistoryTiles } from "../components/history/RoomHistoryTiles";
 import {
   GROUP_ORDER,
   buildRoomLanes,
@@ -20,13 +19,12 @@ import { currentLocale, formatClockTime } from "../lib/format";
 import type { ZoneHistoryResult, ZoneWithChildren } from "../types";
 
 /**
- * Spec 232 — the room history page (`/home/:zoneId/history?group=…`): a
- * readout of tiles at the cursor, then every lane of the room on one time
- * axis. Fetched on open and on each period or window change; not live.
+ * Spec 232 — the room history page (`/home/:zoneId/history?group=…`):
+ * every lane of the room on one time axis, each with its value at the cursor
+ * (amended 2026-12-22, there were tiles above). Fetched on open and on each period or window change; not live.
  */
 type Period = "24h" | "7d";
 const DAY = 86_400_000;
-const HOUR = 3_600_000;
 const PERIOD_MS: Record<Period, number> = { "24h": DAY, "7d": 7 * DAY };
 /** The raw retention: no window may start before it. */
 const RETENTION_MS = 7 * DAY;
@@ -86,7 +84,7 @@ function RoomHistoryView() {
   const [open, setOpen] = useState<Set<GroupKey>>(new Set());
   /** Null: the cursor sits on the data end (now on the current window). */
   const [cursor, setCursor] = useState<number | null>(null);
-  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 639px)").matches);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
 
   const span = PERIOD_MS[period];
   const to = now - offset * span;
@@ -96,8 +94,8 @@ function RoomHistoryView() {
   const canGoBack = from > floor;
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 639px)");
-    const on = () => setPhone(mq.matches);
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const on = () => setCompact(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
@@ -168,89 +166,69 @@ function RoomHistoryView() {
   const live = offset === 0 && (cursor === null || cursor >= end);
   const windowText = `${when(from)} → ${when(to)}`;
 
-  const controls = (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        aria-label={t("roomHistory.previous")}
-        disabled={!canGoBack}
-        onClick={() => changeWindow(() => setOffset((o) => o + 1))}
-        className="w-8 h-8 flex items-center justify-center border border-border rounded-sm text-text-secondary disabled:opacity-40 cursor-pointer disabled:cursor-default"
-      >
-        <ChevronLeft size={16} strokeWidth={1.5} />
-      </button>
-      <button
-        type="button"
-        aria-label={t("roomHistory.next")}
-        disabled={offset === 0}
-        onClick={() => changeWindow(() => setOffset((o) => Math.max(0, o - 1)))}
-        className="w-8 h-8 flex items-center justify-center border border-border rounded-sm text-text-secondary disabled:opacity-40 cursor-pointer disabled:cursor-default"
-      >
-        <ChevronRight size={16} strokeWidth={1.5} />
-      </button>
-      <SegmentedControl<Period>
-        label={t("roomHistory.period")}
-        options={[
-          { value: "24h", label: t("roomHistory.period24h") },
-          { value: "7d", label: t("roomHistory.period7d") },
-        ]}
-        value={period}
-        onChange={(p) =>
-          changeWindow(() => {
-            setPeriod(p);
-            setOffset(0);
-          })
-        }
-      />
-    </div>
+  const arrow =
+    "w-10 h-10 flex-shrink-0 flex items-center justify-center text-text-secondary disabled:opacity-40 cursor-pointer disabled:cursor-default";
+  const previous = (
+    <button
+      type="button"
+      aria-label={t("roomHistory.previous")}
+      disabled={!canGoBack}
+      onClick={() => changeWindow(() => setOffset((o) => o + 1))}
+      className={arrow}
+    >
+      <ChevronLeft size={16} strokeWidth={1.5} />
+    </button>
+  );
+  const next = (
+    <button
+      type="button"
+      aria-label={t("roomHistory.next")}
+      disabled={offset === 0}
+      onClick={() => changeWindow(() => setOffset((o) => Math.max(0, o - 1)))}
+      className={arrow}
+    >
+      <ChevronRight size={16} strokeWidth={1.5} />
+    </button>
+  );
+  const periods = (
+    <SegmentedControl<Period>
+      label={t("roomHistory.period")}
+      options={[
+        { value: "24h", label: t("roomHistory.period24h") },
+        { value: "7d", label: t("roomHistory.period7d") },
+      ]}
+      value={period}
+      onChange={(p) =>
+        changeWindow(() => {
+          setPeriod(p);
+          setOffset(0);
+        })
+      }
+    />
   );
 
   return (
     <div className="p-4 sm:p-6 max-w-[1200px] flex flex-col gap-3.5">
-      {phone ? (
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={back}
-            aria-label={t("roomHistory.backTo", { zone: zone.name })}
-            className="w-8 h-8 flex items-center justify-center border border-border rounded-sm text-text-secondary cursor-pointer flex-shrink-0"
-          >
-            <ChevronLeft size={16} strokeWidth={1.5} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lead font-semibold text-text leading-tight">
-              {t("roomHistory.pageTitle")}
-            </h1>
-            <p className="text-caption text-text-tertiary truncate">{zone.name}</p>
-          </div>
-          {controls}
+      {/* The top bar names the zone already; the arrows sit around the window they
+          move, on a line of their own below lg. */}
+      <div className="flex flex-wrap items-center max-lg:-my-2">
+        <button
+          type="button"
+          onClick={back}
+          aria-label={t("roomHistory.backTo", { zone: zone.name })}
+          className="w-10 h-10 -ml-3 flex items-center justify-center text-text-secondary cursor-pointer flex-shrink-0"
+        >
+          <ChevronLeft size={20} strokeWidth={1.5} />
+        </button>
+        <h1 className="flex-1 min-w-0 truncate">{t("roomHistory.pageTitle")}</h1>
+        <div className="flex items-center max-lg:order-last max-lg:w-[calc(100%+1.5rem)] max-lg:-mx-3 lg:mr-3">
+          {previous}
+          <span className="flex-1 min-w-0 text-center text-caption lg:text-small text-text-secondary tabular-nums">
+            {windowText}
+          </span>
+          {next}
         </div>
-      ) : (
-        <div className="flex items-end gap-3 flex-wrap">
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={back}
-              className="inline-flex items-center gap-1 text-small text-primary cursor-pointer hover:underline"
-            >
-              <ChevronLeft size={14} strokeWidth={1.5} />
-              {zone.name}
-            </button>
-            <h1 className="mt-0.5">{t("roomHistory.pageTitle")}</h1>
-          </div>
-          <span className="flex-1" />
-          <span className="text-small text-text-secondary">{windowText}</span>
-          {controls}
-        </div>
-      )}
-
-      <div className="flex items-center gap-2.5 min-h-6">
-        <span className="px-2.5 py-0.5 rounded-full bg-primary-fill text-on-primary text-caption font-medium tabular-nums">
-          {when(cursorAt)}
-        </span>
-        <span className="text-caption text-text-tertiary truncate">
-          {phone ? windowText : t("roomHistory.cursorHint")}
-        </span>
+        {periods}
       </div>
 
       {error && <p className="text-small text-error py-6">{t("roomHistory.loadError")}</p>}
@@ -261,33 +239,23 @@ function RoomHistoryView() {
         <p className="text-small text-text-tertiary py-6">{t("roomHistory.empty")}</p>
       )}
       {data && shown.length > 0 && (
-        <>
-          <RoomHistoryTiles
+        <div className="card px-3 lg:px-4 pb-2">
+          <RoomHistoryPlot
             groups={shown}
-            highlight={highlight}
-            cursor={cursorAt}
+            compact={compact}
             live={live}
             zoneData={zoneData}
-            compact={phone}
+            open={open}
+            onToggleDetail={toggleDetail}
             from={from}
+            to={to}
             end={end}
+            nights={data.nights}
+            dayTicks={period === "7d"}
+            cursor={cursorAt}
+            onCursor={setCursor}
           />
-          <div className="card px-3 sm:px-4 pt-3 sm:pt-3.5 pb-1">
-            <RoomHistoryPlot
-              groups={shown}
-              open={open}
-              onToggleDetail={toggleDetail}
-              from={from}
-              to={to}
-              end={end}
-              nights={data.nights}
-              tickMs={period === "7d" ? DAY : phone ? 6 * HOUR : 3 * HOUR}
-              dayTicks={period === "7d"}
-              cursor={cursorAt}
-              onCursor={setCursor}
-            />
-          </div>
-        </>
+        </div>
       )}
       {data && empty.length > 0 && (
         <p className="text-caption text-text-tertiary">

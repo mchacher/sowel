@@ -1,5 +1,8 @@
 # Spec 232 — Architecture
 
+> **Amended 2026-12-22**: `RoomHistoryTiles.tsx` is deleted, each lane carries its value on its name
+> line. What follows about the tiles is superseded; `liveValueOf` now feeds `groupReading`.
+
 UI only. No backend, API, data model or event change: the page reads `GET /api/v1/history/zone/:zoneId`
 (spec 231) as the sheet did.
 

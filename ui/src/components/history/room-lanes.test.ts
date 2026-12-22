@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
-  bandInRange,
   windowExtremes,
   curveRange,
+  freeLabelSpot,
+  drawnPoints,
+  groupReading,
+  niceTicks,
+  timeAtX,
+  sharedValues,
+  highlightFirst,
   aggregateCurves,
   bandIntervals,
   buildRoomLanes,
@@ -13,6 +19,7 @@ import {
   splitEmptyGroups,
   valueAtCursor,
   type BandLane,
+  type CurveLane,
   type Point,
 } from "./room-lanes";
 import type {
@@ -117,13 +124,13 @@ describe("buildRoomLanes", () => {
     ]);
   });
 
-  it("moves the highlighted group to the top of its kind", () => {
+  it("moves the highlighted group to the top, a band too", () => {
     expect(
       buildRoomLanes(result(mixed), "lux")
         .map((g) => g.key)
         .slice(0, 3),
     ).toEqual(["lux", "temp", "hum"]);
-    expect(buildRoomLanes(result(mixed), "lights").map((g) => g.key)[3]).toBe("lights");
+    expect(buildRoomLanes(result(mixed), "lights").map((g) => g.key)[0]).toBe("lights");
   });
 
   it("puts a heater's relay state in Heating and a light's in Lights", () => {
@@ -132,12 +139,10 @@ describe("buildRoomLanes", () => {
     expect(keys).toContain("lights");
   });
 
-  it("draws luminosity on a log scale and humidity with the 40–60 comfort band", () => {
+  it("draws luminosity on a log scale", () => {
     const groups = buildRoomLanes(result(mixed), null);
     const lux = groups.find((g) => g.key === "lux")!.aggregate;
-    const hum = groups.find((g) => g.key === "hum")!.aggregate;
     expect(lux.kind === "line" && lux.log).toBe(true);
-    expect(hum.kind === "line" && hum.comfort).toEqual([40, 60]);
   });
 
   it("gives a single-equipment group no detail lanes", () => {
@@ -642,16 +647,11 @@ describe("band read at the data end (spec 232)", () => {
   });
 });
 
-describe("humidity range and comfort band (#1385)", () => {
-  it("scales a dry room on its data, leaving the band out", () => {
+describe("curve range (#1385)", () => {
+  it("scales a dry room on its data", () => {
     const range = curveRange([32, 35]);
     expect(range[0]).toBeCloseTo(31.64);
     expect(range[1]).toBeCloseTo(35.36);
-    expect(bandInRange([40, 60], range)).toBeNull();
-  });
-
-  it("keeps the part of the band inside the range", () => {
-    expect(bandInRange([40, 60], curveRange([38, 48]))).toEqual([40, 49.2]);
   });
 
   it("pads a flat series by one unit", () => {
@@ -847,5 +847,243 @@ describe("buildRoomLanes with sub-zone detail (spec 235)", () => {
     const res = result([pir("PIR a", "rdc", 60), pir("PIR b", "rdc", 120)]);
     const [presence] = buildRoomLanes(res, null, byZone);
     expect(presence.detail).toEqual([]);
+  });
+});
+
+describe("highlightFirst (spec 232, phone layout)", () => {
+  const groups = buildRoomLanes(
+    result([
+      series("t", "temperature", [
+        [0, 20],
+        [10, 21],
+      ]),
+      series("h", "humidity", [
+        [0, 40],
+        [10, 41],
+      ]),
+      series("m", "motion", [
+        [0, 0],
+        [10, 1],
+      ]),
+    ]),
+    null,
+  );
+  it("puts the tapped group first, even a band before the curves", () => {
+    expect(highlightFirst(groups, "presence").map((g) => g.key)).toEqual([
+      "presence",
+      "temp",
+      "hum",
+    ]);
+  });
+  it("keeps the order without a tapped group, or with one the room lacks", () => {
+    const order = ["temp", "hum", "presence"];
+    expect(highlightFirst(groups, null).map((g) => g.key)).toEqual(order);
+    expect(highlightFirst(groups, "co2").map((g) => g.key)).toEqual(order);
+  });
+});
+
+describe("groupReading (spec 232, phone layout)", () => {
+  const [temp] = buildRoomLanes(
+    result([
+      series("t", "temperature", [
+        [0, 20],
+        [10, 22],
+      ]),
+    ]),
+    null,
+  );
+  const agg = { temperature: 25 } as ZoneAggregatedData;
+  it("reads the live value, the pill's, while the cursor is on now", () => {
+    expect(groupReading(temp, T0 + 5 * MIN, true, agg)).toEqual({ kind: "number", value: 25 });
+  });
+  it("reads the history once the cursor has moved", () => {
+    expect(groupReading(temp, T0 + 5 * MIN, false, agg)).toEqual({ kind: "number", value: 21 });
+  });
+  it("falls back to the history when the zone has no live value", () => {
+    const none = { temperature: null } as ZoneAggregatedData;
+    expect(groupReading(temp, T0 + 5 * MIN, true, none)).toEqual({ kind: "number", value: 21 });
+    expect(groupReading(temp, T0 + 5 * MIN, true, undefined)).toEqual({
+      kind: "number",
+      value: 21,
+    });
+  });
+});
+
+describe("freeLabelSpot (spec 232, phone layout)", () => {
+  const box = { left: 0, right: 300, top: 0, bottom: 80 };
+  const flat: Point[] = [[0, 40]];
+  it("names the line under it at the right end when the curve runs above", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 20],
+        [300, 20],
+      ],
+      flat,
+      box,
+      60,
+    );
+    expect(spot).toEqual({ right: 300, baseline: 52 });
+  });
+  it("goes above the line when the curve runs just under it", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 48],
+        [300, 48],
+      ],
+      flat,
+      box,
+      60,
+    );
+    expect(spot).toEqual({ right: 300, baseline: 36 });
+  });
+  it("slides left past a stretch the curve crosses on both sides", () => {
+    // A curve zigzagging across the line over the last 100 px, above it before.
+    const curve: Point[] = [
+      [0, 10],
+      [200, 10],
+      [220, 60],
+      [240, 20],
+      [260, 60],
+      [280, 20],
+      [300, 60],
+    ];
+    const spot = freeLabelSpot(curve, flat, box, 60);
+    expect(spot).not.toBeNull();
+    expect(spot!.right).toBeLessThan(220);
+  });
+  it("sees a curve that crosses the label between two far points", () => {
+    expect(
+      freeLabelSpot(
+        [
+          [0, 10],
+          [300, 50],
+        ],
+        flat,
+        { ...box, left: 240 },
+        60,
+      ),
+    ).toEqual({
+      right: 300,
+      baseline: 36,
+    });
+  });
+  it("draws nothing when no place is free", () => {
+    const curve: Point[] = Array.from({ length: 61 }, (_, i) => [i * 5, i % 2 ? 0 : 80]);
+    expect(freeLabelSpot(curve, flat, box, 60)).toBeNull();
+  });
+  it("does not straddle a change of the setpoint", () => {
+    const spot = freeLabelSpot(
+      [
+        [0, 5],
+        [300, 5],
+      ],
+      [
+        [0, 60],
+        [280, 40],
+      ],
+      box,
+      60,
+    );
+    expect(spot!.right).toBeLessThanOrEqual(280);
+  });
+  it("draws nothing when the stretch is shorter than the label", () => {
+    expect(
+      freeLabelSpot(
+        [
+          [0, 5],
+          [300, 5],
+        ],
+        flat,
+        { ...box, left: 260 },
+        60,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("sharedValues (spec 232, detail on one scale)", () => {
+  it("gathers every lane's values up to the data end, bands left out", () => {
+    const [temp, presence] = buildRoomLanes(
+      result([
+        series("a", "temperature", [
+          [0, 19],
+          [10, 20],
+        ]),
+        series("b", "temperature", [
+          [0, 23],
+          [10, 24],
+          [60, 99],
+        ]),
+        series("m", "motion", [
+          [0, 0],
+          [10, 1],
+        ]),
+        series("n", "motion", [
+          [0, 0],
+          [10, 1],
+        ]),
+      ]),
+      null,
+    );
+    expect(sharedValues(temp.detail, T0, T0 + 30 * MIN).sort()).toEqual([19, 20, 23, 24]);
+    expect(sharedValues(presence.detail, T0, T0 + 30 * MIN)).toEqual([]);
+  });
+
+  it("counts what each lane draws before the window, so all share one range", () => {
+    const line = (id: string, points: Point[], stepped = false): CurveLane => ({
+      kind: "line",
+      id,
+      name: id,
+      points,
+      unit: null,
+      decimals: 0,
+      stepped,
+    });
+    // An hourly mean sits mid-hour: the first one can fall before the window.
+    const a = line("a", [
+      [T0 - 30 * MIN, 12],
+      [T0 + 30 * MIN, 19],
+    ]);
+    const b = line("b", [[T0 + 30 * MIN, 23]]);
+    expect(sharedValues([a, b], T0, T0 + 60 * MIN)).toEqual([12, 19, 23]);
+    // A stepped lane is drawn from the window start at the value it held.
+    const held = line(
+      "c",
+      [
+        [T0 - 300 * MIN, 400],
+        [T0 + 10 * MIN, 5],
+      ],
+      true,
+    );
+    expect(drawnPoints(held, T0, T0 + 60 * MIN)).toEqual([
+      [T0, 400],
+      [T0 + 10 * MIN, 5],
+      [T0 + 60 * MIN, 5],
+    ]);
+    expect(sharedValues([held], T0, T0 + 60 * MIN)).toEqual([400, 5, 5]);
+  });
+});
+
+describe("timeAtX (spec 232)", () => {
+  const to = T0 + 1000;
+  it("keeps the cursor inside the window, whatever the pointer does", () => {
+    expect(timeAtX(50, 100, T0, to, to)).toBe(T0 + 500);
+    // A finger dragged past the left edge.
+    expect(timeAtX(-28, 100, T0, to, to)).toBe(T0);
+    expect(timeAtX(140, 100, T0, to, to)).toBe(to);
+    // The data can stop before the window does.
+    expect(timeAtX(90, 100, T0, to, T0 + 600)).toBe(T0 + 600);
+  });
+});
+
+describe("niceTicks (spec 232)", () => {
+  it("gives two or three round values", () => {
+    expect(niceTicks(18.2, 23.6, 0.1)).toEqual([20, 22]);
+  });
+
+  it("never goes under what the labels tell apart", () => {
+    // 45, 45.5 and 46 % would read 45, 46 and 46.
+    expect(niceTicks(44.9, 46.1, 1)).toEqual([45, 46]);
+    expect(niceTicks(5, 5, 1)).toEqual([]);
   });
 });

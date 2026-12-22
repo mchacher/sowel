@@ -24,8 +24,46 @@
 - « Détail » is no longer a blue link beside the name: the name itself is the toggle, with a chevron
   and the number of equipments (« › Température 2 »). Names are HTML over the plot, not SVG text.
 
-The body below is the spec as shipped; where it describes pill outlines or the button by the title,
-the amendment above supersedes it.
+**Amended 2026-12-22 (one row per measure, no tiles; mockup A, then captures of the real page):**
+
+The page was hard to read, on a phone first: eight tiles repeated the names of the lanes and pushed
+the first curve to mid-screen, values were cut (« mouveme… », « 21,… » on a tablet), scale and
+setpoint labels sat on the curves, and the cursor time left the screen on scroll. At every width:
+
+- **No tiles.** The name line above each lane carries the name (with a chevron when it opens a
+  detail; the count moves to the accessible name), the value at the cursor, and ↓ and ↑ for a curve.
+  The value is the live one while the cursor is on now. It is never cut.
+- **The time axis is on top** of the plot card, with the cursor time as a chip, and stays under the
+  top bar while the lanes scroll. The chip and hint row above the tiles is gone.
+- **A lane holds its curve, the night, the setpoint and the two rings.** No area fill, comfort band
+  or lane background; the cursor line stays inside the lanes, off the names. The green humidity
+  band of #1385 goes with them: nothing on the page said what it was.
+- **The setpoint's name** goes where the curve leaves room, on the current setpoint's own stretch
+  (under the line, else above, sliding left); with no room it is left out.
+- **Detail lanes carry their value** at the cursor, and share one scale: on scales of their own,
+  sensors at 19° and 23° drew the same curve.
+- **Header**: back, title and period, and the window between its two arrows. The zone name is not
+  repeated: the top bar has it.
+- The group of the tapped pill is the first lane, a band included.
+
+From 1024 px (`lg`, where the sidebar appears): the scale has a gutter on the right with light
+gridlines, the values line up after the names, two text sizes only (14 px for the name and the
+value, 12 px for the rest), and the rule is written (« moyenne de 3 »). Below: no scale, the value at
+the right end in `text-lead`, the window on a line of its own; under a 290 px plot, ↓ and ↑ give way.
+Under a 520 px plot, a tick every 6 h rather than 3, and weekdays without their number.
+
+Turned down: mockup B (one large curve, the other measures as a list), which loses the comparison
+between lanes; a name column on the left on a computer, a quarter of the width and mostly empty.
+
+- [x] AC11: no tile at any width; every lane shows its whole value at the cursor.
+- [x] AC12: scrolling the lanes keeps the axis and the cursor time on screen.
+- [x] AC13: no text but the setpoint's name is written on a lane, and it does not cover the curve,
+      over 24 h and 7 d.
+- [x] AC14: at 320 px there is no horizontal scroll; in English every line fits.
+- [x] AC15: with several sensors of a kind, each detail lane shows its value, all on one scale.
+
+The body below is the spec as shipped; where it describes pill outlines, the button by the title, the
+tiles or the label column, the amendments above supersede it.
 
 ## Context
 
@@ -111,8 +149,8 @@ Phone (< 640 px):
 
 ### Lanes (changes from 231)
 
-- Order, groups, aggregation rules and « Détail » are those of spec 231. The highlighted group still
-  moves to the top of its kind.
+- Order, groups, aggregation rules and « Détail » are those of spec 231. The highlighted group moves
+  to the top.
 - **Series colours** (artifact charter, new tokens in light and dark): temperature orange, humidity
   blue, luminosity light blue, presence green, lights amber (on), heating comfort as a warm tint with
   its label in the band, eco as a neutral tint with its label, shutters slate. Curves keep a 10 %

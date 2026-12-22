@@ -66,7 +66,6 @@ export interface CurveLane {
   log?: boolean;
   /** Spec 232 — holds its last value until the next point (a series written on change only). */
   stepped?: boolean;
-  comfort?: [number, number];
 }
 
 export interface BandLane {
@@ -370,8 +369,8 @@ function foldDetail<L extends Lane>(
 }
 
 /**
- * The sheet's groups, in the spec's order, the highlighted group first among
- * its kind (curves, then states). Groups with no series are not returned.
+ * The page's groups, in the spec's order, the highlighted group first. Groups
+ * with no series are not returned.
  * `detailOf` (spec 235) groups the detail lines by sub-zone; without it, one
  * line per series.
  */
@@ -413,7 +412,6 @@ export function buildRoomLanes(
         unit,
         decimals,
         ...(key === "lux" && { log: true, stepped: true }),
-        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       }));
       const aggregate: CurveLane = {
         kind: "line",
@@ -430,7 +428,6 @@ export function buildRoomLanes(
           overlay: aggregateSteps(setpoints.map(toPoints)),
         }),
         ...(key === "lux" && { log: true, stepped: true }),
-        ...(key === "hum" && { comfort: [40, 60] as [number, number] }),
       };
       const lines = foldDetail(
         measures.map((s, i) => ({ s, lane: detail[i] })),
@@ -503,16 +500,7 @@ export function buildRoomLanes(
     });
   }
 
-  if (highlight) {
-    const i = groups.findIndex((g) => g.key === highlight);
-    if (i > 0) {
-      const [g] = groups.splice(i, 1);
-      const curve = CURVE_GROUPS.has(g.key);
-      const at = curve ? 0 : groups.findIndex((x) => !CURVE_GROUPS.has(x.key));
-      groups.splice(at < 0 ? groups.length : at, 0, g);
-    }
-  }
-  return groups;
+  return highlightFirst(groups, highlight);
 }
 
 // ============================================================
@@ -580,7 +568,7 @@ export function gapSplit(points: Point[]): Point[][] {
 // Spec 232 — the page
 // ============================================================
 
-/** The colour each group paints its marks with (curves, bands, a tile's square). */
+/** The colour each group paints its marks with (curves, bands). */
 export const GROUP_COLOR: Record<GroupKey, string> = {
   temp: "var(--color-room-temp)",
   hum: "var(--color-room-hum)",
@@ -613,7 +601,7 @@ export function splitEmptyGroups(groups: LaneGroup[]): { shown: LaneGroup[]; emp
 
 /**
  * A group's live value from the zone aggregate, the one its pill shows. Null
- * when the zone has none for it: the tile then reads the history at the cursor.
+ * when the zone has none for it: the page then reads the history at the cursor.
  */
 export function liveValueOf(key: GroupKey, agg: ZoneAggregatedData | undefined): CursorValue {
   if (!agg) return null;
@@ -663,16 +651,6 @@ export function curveRange(values: number[]): [number, number] {
   return [lo - pad, hi + pad];
 }
 
-/** The part of a band (humidity comfort, 40 to 60 %) inside a range; null when outside. */
-export function bandInRange(
-  band: [number, number],
-  range: [number, number],
-): [number, number] | null {
-  const a = Math.max(band[0], range[0]);
-  const b = Math.min(band[1], range[1]);
-  return a < b ? [a, b] : null;
-}
-
 /**
  * The lowest and highest points of a curve inside [from, end]; null when flat
  * or empty. A stepped curve also counts the value it holds at `from`, the
@@ -695,4 +673,124 @@ export function windowExtremes(
     if (p[1] > max[1]) max = p;
   }
   return min[1] === max[1] ? null : { min, max };
+}
+
+// ============================================================
+// Spec 232, amended 2026-12-22 — one row per measure
+// ============================================================
+
+/** The group of the tapped pill first, the others in their order. */
+export function highlightFirst(groups: LaneGroup[], highlight: GroupKey | null): LaneGroup[] {
+  if (!highlight) return groups;
+  return [...groups].sort((a, b) => Number(b.key === highlight) - Number(a.key === highlight));
+}
+
+/**
+ * A group's value as the page reads it: the live one while the cursor sits on
+ * now (what its pill shows), else the history at the cursor.
+ */
+export function groupReading(
+  g: LaneGroup,
+  cursor: number,
+  live: boolean,
+  agg: ZoneAggregatedData | undefined,
+): CursorValue {
+  return (live ? liveValueOf(g.key, agg) : null) ?? valueAtCursor(g.aggregate, cursor);
+}
+
+/**
+ * The time under a pointer at `x` pixels of a plot `width` wide showing
+ * [from, to]: never before the window, nor past the data end.
+ */
+export function timeAtX(x: number, width: number, from: number, to: number, end: number): number {
+  const at = from + (Math.min(Math.max(x, 0), width) / width) * (to - from);
+  return Math.min(at, end);
+}
+
+/**
+ * The points a curve is drawn with: an hour of margin on the left (hourly means
+ * sit mid-hour), nothing past the data end. A stepped series (written on
+ * change) holds its value from the window start to the data end.
+ */
+export function drawnPoints(lane: CurveLane, from: number, end: number): Point[] {
+  const pts = lane.points.filter((p) => p[0] >= from - 3_600_000 && p[0] <= end);
+  if (!pts.length || !lane.stepped) return pts;
+  const before = stepValueAt(lane.points, from);
+  return [
+    ...(before !== null ? [[from, before] as Point] : []),
+    ...pts.filter((p) => p[0] >= from),
+    [end, pts[pts.length - 1][1]],
+  ];
+}
+
+/**
+ * The values a group's detail lanes are scaled on together, those each one is
+ * drawn with: side by side, 19° and 23° must not draw the same curve.
+ */
+export function sharedValues(lanes: Lane[], from: number, end: number): number[] {
+  return lanes.flatMap((l) =>
+    l.kind === "band" ? [] : drawnPoints(l, from, end).map((p) => p[1]),
+  );
+}
+
+/**
+ * Two or three round values inside [lo, hi], for a curve's gridlines, never
+ * closer than `minStep`: what the labels can tell apart.
+ */
+export function niceTicks(lo: number, hi: number, minStep: number): number[] {
+  const raw = Math.max((hi - lo) / 3, minStep);
+  if (!(hi > lo)) return [];
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v < hi && out.length < 3; v += step) out.push(v);
+  return out;
+}
+
+/** Room a label needs on each side of its line, and between it and the curve (px). */
+const LABEL_H = 13;
+const LABEL_GAP = 2;
+const LABEL_STEP = 8;
+
+/**
+ * Where to name a stepped line (the setpoint) without covering the curve. All
+ * in pixels: slides from the right end to the left, under the line first, then
+ * above, and stops at the first place the curve stays out of. Null when there
+ * is none: the label is then left out rather than drawn over the curve.
+ */
+export function freeLabelSpot(
+  curve: Point[],
+  line: Point[],
+  box: { left: number; right: number; top: number; bottom: number },
+  labelWidth: number,
+): { right: number; baseline: number } | null {
+  const curveAt = (x: number): number | null => {
+    const v = valueAtCursor(
+      { kind: "line", id: "", name: null, points: curve, unit: null, decimals: 0 },
+      x,
+    );
+    return v?.kind === "number" ? v.value : null;
+  };
+  for (let right = box.right; right - labelWidth >= box.left; right -= LABEL_STEP) {
+    const left = right - labelWidth;
+    const y = stepValueAt(line, left);
+    if (y === null || line.some((p) => p[0] > left && p[0] < right && p[1] !== y)) continue;
+    const ys = [
+      curveAt(left),
+      curveAt(right),
+      ...curve.filter((p) => p[0] > left && p[0] < right).map((p) => p[1]),
+    ].filter((v): v is number => v !== null);
+    const clear = (a: number, b: number) =>
+      a >= box.top && b <= box.bottom && !crosses(ys, a - LABEL_GAP, b + LABEL_GAP);
+    if (clear(y + LABEL_GAP, y + LABEL_GAP + LABEL_H))
+      return { right, baseline: y + LABEL_GAP + LABEL_H - 3 };
+    if (clear(y - LABEL_GAP - LABEL_H, y - LABEL_GAP))
+      return { right, baseline: y - LABEL_GAP - 2 };
+  }
+  return null;
+}
+
+/** Whether a curve running through these heights enters [a, b]. */
+function crosses(ys: number[], a: number, b: number): boolean {
+  return ys.length > 0 && Math.min(...ys) < b && Math.max(...ys) > a;
 }

@@ -2554,8 +2554,6 @@
   "roomHistory.cursorHint": "Glisser sur le tracé pour déplacer le curseur",
   "roomHistory.collapse": "Replier",
   "roomHistory.setpoint": "consigne {{value}}",
-  "roomHistory.lowest": "Au plus bas",
-  "roomHistory.highest": "Au plus haut",
   "roomHistory.lowestAt": "Au plus bas, {{value}} à {{time}}",
   "roomHistory.highestAt": "Au plus haut, {{value}} à {{time}}",
   "roomHistory.detailOf_one": "{{name}}, {{count}} équipement",
