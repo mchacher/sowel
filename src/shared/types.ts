@@ -3364,7 +3364,14 @@ export interface ServiceManifest {
   backup: false | { paths: string[]; exclude: string[] };
   /** Data nobody can rebuild: deleting it asks for the instance's name. */
   preciousData?: boolean;
-  ui?: { port: number; path: string; websocket: boolean; tokenSecret?: string };
+  ui?: {
+    port: number;
+    path: string;
+    websocket: boolean;
+    tokenSecret?: string;
+    /** Sites the interface loads its pictures from (#1447). */
+    imageOrigins?: string[];
+  };
 }
 
 export interface ServiceCatalogEntry {

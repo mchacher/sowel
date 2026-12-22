@@ -940,7 +940,12 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /** Where the web interface of an instance answers, for Sowel's proxy (FR11). */
-  uiTarget(id: string): { address: string; websocket: boolean; token: string | null } {
+  uiTarget(id: string): {
+    address: string;
+    websocket: boolean;
+    token: string | null;
+    imageOrigins: string[];
+  } {
     const instance = this.require(id);
     const { ui } = instance.entry.manifest;
     if (this.deps.shadowMode) throw this.unavailable("shadow");
@@ -949,6 +954,7 @@ export class ServiceManager implements ServiceDataExporter {
       address: this.addressForSowel(instance, ui.port),
       websocket: ui.websocket,
       token: ui.tokenSecret ? (instance.secrets[ui.tokenSecret] ?? null) : null,
+      imageOrigins: ui.imageOrigins ?? [],
     };
   }
 

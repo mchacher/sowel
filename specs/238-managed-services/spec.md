@@ -143,6 +143,7 @@ The manifest describes the container in Sowel's terms, never as raw Docker optio
 - A service with a web interface (Zigbee2MQTT's frontend) is reached through Sowel at `/services/<instance id>/ui/`, behind an admin session, and opened in a new tab. Its port is never published on the host by this path.
 - The proxy carries HTTP and WebSocket, strips Sowel's session cookie and `Authorization` header before forwarding, and serves the interface under its base path (set in the service's config, Zigbee2MQTT's `frontend.base_url`).
 - Where the service supports it, Sowel also sets a token on the interface (Zigbee2MQTT's `frontend.auth_token`) and adds it to the proxied WebSocket, so another container on the network cannot drive the service through its interface.
+- The interface runs under Sowel's own content security policy, never the service's. A manifest may name the sites its pictures come from (`ui.imageOrigins`, whole `https` origins, no wildcard): they are added to `img-src` on that interface only (#1447, the device photos of Zigbee2MQTT).
 - A session that ends closes the proxied WebSocket.
 
 ### FR12: Logs

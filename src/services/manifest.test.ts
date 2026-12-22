@@ -106,3 +106,31 @@ describe("imageRef", () => {
     expect(imageRef(e, e.digest)).toBe(`docker.io/library/eclipse-mosquitto@${e.digest}`);
   });
 });
+
+describe("validateManifest: where an interface takes its pictures (#1447)", () => {
+  const errorsWith = (origins: unknown) => {
+    const e = entry("zigbee2mqtt");
+    return validateCatalogEntry({
+      ...e,
+      manifest: { ...e.manifest, ui: { ...e.manifest.ui, imageOrigins: origins } },
+    } as never).join("\n");
+  };
+  it("takes whole https sites", () => {
+    expect(errorsWith(["https://www.zigbee2mqtt.io"])).toBe("");
+  });
+  it.each([
+    "*",
+    "https://*.example.org",
+    "http://www.example.org",
+    "https://www.example.org/images",
+    "https://www.example.org; script-src *",
+    "https://www.example.org\n",
+    "https://localhost",
+    "data:",
+  ])("refuses %j", (origin) => {
+    expect(errorsWith([origin])).toMatch(/imageOrigins\[0\]/);
+  });
+  it("refuses what is not a list", () => {
+    expect(errorsWith("https://www.example.org")).toMatch(/imageOrigins/);
+  });
+});

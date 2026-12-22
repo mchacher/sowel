@@ -104,7 +104,7 @@
       "fr": "Connecte les appareils Zigbee avec un coordinateur USB ou réseau."
     },
     "icon": "Network",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "upstreamVersion": "2.14.4",
     "image": "docker.io/koenkk/zigbee2mqtt",
     "digest": "sha256:c8148d9f81561af71078b4d74515911748366c32ca6e8a722923b6d2e53ec76a",
@@ -237,7 +237,8 @@
         "port": 8080,
         "path": "/",
         "websocket": true,
-        "tokenSecret": "frontend"
+        "tokenSecret": "frontend",
+        "imageOrigins": ["https://www.zigbee2mqtt.io"]
       }
     }
   }
