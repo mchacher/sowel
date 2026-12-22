@@ -5,6 +5,10 @@ import { fillEnv, fillTemplate, type TemplateValues } from "./templates.js";
 import type { ContainerFile } from "./docker-host.js";
 import { ServiceError } from "./service-error.js";
 
+/** Where an instance keeps its API token (the "$" keeps them from any manifest secret) and the id to revoke it (spec 240). */
+export const SOWEL_TOKEN = "$sowel.token";
+export const SOWEL_TOKEN_ID = "$sowel.tokenId";
+
 export const LABEL_MANAGED = "org.sowel.managed";
 export const LABEL_SOWEL_ID = "org.sowel.id";
 export const LABEL_SERVICE = "org.sowel.service";
@@ -85,13 +89,20 @@ export function templateValues(
   capabilities: Record<string, Record<string, string>>,
   address: (port: number) => string,
   manifest: ServiceManifest,
+  sowel?: { url: string },
 ): TemplateValues {
   const values: TemplateValues = { "instance.id": instance.id, "instance.name": instance.name };
+  if (manifest.sowelApi && sowel) {
+    values["sowel.url"] = sowel.url;
+    values["sowel.token"] = instance.secrets[SOWEL_TOKEN] ?? "";
+  }
   for (const { port } of manifest.ports) values[`instance.address.${port}`] = address(port);
   for (const [key, value] of Object.entries(instance.inputs)) {
     values[`inputs.${key}`] = String(value);
   }
-  for (const [key, value] of Object.entries(instance.secrets)) values[`secrets.${key}`] = value;
+  for (const [key, value] of Object.entries(instance.secrets)) {
+    if (!key.startsWith("$")) values[`secrets.${key}`] = value;
+  }
   for (const need of manifest.requires) {
     for (const { key } of need.fields) {
       values[`requires.${need.capability}.${key}`] = capabilities[need.capability]?.[key] ?? "";

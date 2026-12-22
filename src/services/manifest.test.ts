@@ -134,3 +134,21 @@ describe("validateManifest: where an interface takes its pictures (#1447)", () =
     expect(errorsWith("https://www.example.org")).toMatch(/imageOrigins/);
   });
 });
+
+describe("sowelApi (spec 240)", () => {
+  const withEnv = (sowelApi?: unknown) =>
+    changed((m) => {
+      m.env = { ...m.env, SOWEL_URL: "{{sowel.url}}", SOWEL_TOKEN: "{{sowel.token}}" };
+      if (sowelApi !== undefined) m.sowelApi = sowelApi;
+    });
+
+  it("allows the placeholders only to an entry that asks for the API", () => {
+    expect(validateManifest(withEnv(true))).toEqual([]);
+    expect(validateManifest(withEnv()).join()).toMatch(/unknown placeholder \{\{sowel\.url\}\}/);
+    expect(validateManifest(withEnv(false)).join()).toMatch(/sowel\.token/);
+  });
+
+  it("wants a boolean", () => {
+    expect(validateManifest(withEnv("yes")).join()).toMatch(/sowelApi/);
+  });
+});

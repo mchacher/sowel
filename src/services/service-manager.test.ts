@@ -51,6 +51,7 @@ class FakeDocker {
   plugged = [DONGLE];
   self_: DockerSelf | null = {
     id: "sowel-c",
+    name: "sowel",
     compose: { projectName: "sowel", serviceName: "sowel", workingDir: "/opt/sowel" },
     networkMode: "sowel_default",
     networks: ["sowel_default"],
@@ -1423,6 +1424,116 @@ describe("ServiceManager", () => {
       const url = (who: "sowel" | "service") => manager.provided(id, "mqtt-broker", who).url;
       expect(url("sowel")).toMatch(/^mqtt:\/\/127\.0\.0\.1:\d+$/);
       expect(url("service")).toBe("mqtt://sowel-mosquitto:1883");
+    });
+  });
+
+  describe("a service that calls Sowel's API (spec 240)", () => {
+    let live: Set<string>;
+    let n = 0;
+    let revoked: string[];
+    beforeEach(() => {
+      live = new Set();
+      revoked = [];
+      n = 0;
+      manager.attachTokens({
+        create: () => {
+          const token = `swl_${++n}`;
+          live.add(token);
+          return { token, id: `t${n}` };
+        },
+        isValid: (t) => live.has(t),
+        revoke: (id) => void revoked.push(id),
+      });
+      const { manifest } = entries.find((e) => e.id === "mosquitto")!;
+      manifest.sowelApi = true;
+      manifest.env = { SOWEL_URL: "{{sowel.url}}", SOWEL_TOKEN: "{{sowel.token}}" };
+    });
+
+    it("gets the URL and a token, kept across a recreate, gone at uninstall", async () => {
+      const id = await installBroker();
+      expect(envOf("sowel-mosquitto")).toEqual(
+        expect.arrayContaining(["SOWEL_URL=http://sowel:3000", "SOWEL_TOKEN=swl_1"]),
+      );
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(envOf("sowel-mosquitto")).toContain("SOWEL_TOKEN=swl_1");
+      expect(n).toBe(1);
+      await (
+        await manager.uninstall(id)
+      ).done;
+      expect(revoked).toEqual(["t1"]);
+    });
+
+    it("makes the token again when it no longer exists", async () => {
+      const id = await installBroker();
+      live.clear();
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(envOf("sowel-mosquitto")).toContain("SOWEL_TOKEN=swl_2");
+    });
+
+    it("never shows it, in the views or the revealed secrets", async () => {
+      const id = await installBroker();
+      expect(JSON.stringify(manager.get(id))).not.toContain("swl_1");
+      expect(JSON.stringify(manager.revealSecrets(id))).not.toContain("swl_1");
+    });
+
+    it("a service on the host network reaches Sowel's published port on 127.0.0.1", async () => {
+      entries.find((e) => e.id === "mosquitto")!.manifest.network = "host";
+      docker.self_ = {
+        ...docker.self_!,
+        publishedPorts: [{ container: 3000, protocol: "tcp", host: 8080 }],
+      };
+      await installBroker();
+      expect(envOf("sowel-mosquitto")).toContain("SOWEL_URL=http://127.0.0.1:8080");
+    });
+
+    it("revokes the token of an install that failed", async () => {
+      docker.failPull = true;
+      await (
+        await manager.install({ serviceId: "mosquitto", name: "M" })
+      ).done;
+      expect(manager.list()).toEqual([]);
+      expect(revoked).toEqual(["t1"]);
+    });
+  });
+
+  describe("reaching a service on the host network (spec 240)", () => {
+    const hostBroker = async () => {
+      entries.find((e) => e.id === "mosquitto")!.manifest.network = "host";
+      return installBroker();
+    };
+    const address = (id: string) => manager.provided(id, "mqtt-broker", "sowel").url;
+
+    it("through the gateway when Sowel is in a bridge network", async () => {
+      docker.self_ = { ...docker.self_!, gateway: "172.18.0.1" };
+      const id = await hostBroker();
+      expect(address(id)).toBe("mqtt://172.18.0.1:1883");
+    });
+
+    it("on 127.0.0.1 when Sowel is on the host network", async () => {
+      docker.self_ = {
+        ...docker.self_!,
+        networkMode: "host",
+        networks: ["host"],
+        gateway: "1.2.3.4",
+      };
+      const id = await hostBroker();
+      expect(address(id)).toBe("mqtt://127.0.0.1:1883");
+    });
+
+    it("on 127.0.0.1 when Sowel runs outside Docker", async () => {
+      docker.self_ = null;
+      const id = await hostBroker();
+      expect(address(id)).toBe("mqtt://127.0.0.1:1883");
+    });
+
+    it("leaves a bridge-network service on its container name", async () => {
+      docker.self_ = { ...docker.self_!, gateway: "172.18.0.1" };
+      const id = await installBroker();
+      expect(address(id)).toBe("mqtt://sowel-mosquitto:1883");
     });
   });
 });

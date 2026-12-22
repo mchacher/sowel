@@ -40,6 +40,8 @@ export interface PublishedPort {
 /** What Sowel knows of its own container. */
 export interface DockerSelf {
   id: string;
+  /** Container name: other containers on a shared network reach Sowel by it. */
+  name: string;
   compose: ComposeContext | null;
   networkMode: string;
   /** Names of the networks the container is on. */
@@ -219,6 +221,7 @@ export class DockerHost {
 
     return {
       id: data.Id,
+      name: (data.Name ?? "").replace(/^\//, ""),
       compose: composeContextFromLabels(data.Config?.Labels),
       networkMode: data.HostConfig?.NetworkMode ?? "default",
       networks: Object.keys(data.NetworkSettings?.Networks ?? {}),

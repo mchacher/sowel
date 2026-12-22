@@ -3364,6 +3364,11 @@ export interface ServiceManifest {
   backup: false | { paths: string[]; exclude: string[] };
   /** Data nobody can rebuild: deleting it asks for the instance's name. */
   preciousData?: boolean;
+  /**
+   * The service calls Sowel's API (spec 240): it gets `{{sowel.url}}` and
+   * `{{sowel.token}}`, an API token made at install. Off, neither exists.
+   */
+  sowelApi?: boolean;
   ui?: {
     port: number;
     path: string;
