@@ -1,3 +1,4 @@
+import "../../i18n/services";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,6 +15,7 @@ import {
   ExternalLink,
   CheckCircle,
   Power,
+  Lock,
 } from "lucide-react";
 import { PluginIcon } from "../plugins/PluginIcon";
 import {
@@ -29,6 +31,8 @@ import {
 import type { IntegrationInfo, IntegrationSettingDef } from "../../types";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { Switch } from "../ui/Switch";
+import { PluginNeeds, ServiceIssueNotice } from "../services/PluginNeeds";
+import { usePluginNeeds } from "../services/usePluginNeeds";
 
 interface IntegrationDrawerProps {
   integration: IntegrationInfo | null;
@@ -60,6 +64,12 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   // Spec 212: an empty required field is marked once left or saved, never on open.
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [triedSave, setTriedSave] = useState(false);
+  // Spec 238: the services it uses, and the settings they fill.
+  const { needs, filledBy, reload: reloadNeeds } = usePluginNeeds(integration?.id);
+  const filledKeys = [...filledBy.keys()].sort().join(",");
+  // What was typed and not saved, on which integration: a list read again
+  // because a service changed must not wipe it.
+  const typed = useRef({ id: "", values: new Map<string, string>() });
 
   // Reset form when integration changes, filling defaults into empty fields.
   // A filled default is not saved yet: on a plugin not running, the form
@@ -67,7 +77,13 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   // fresh Zigbee2MQTT install). A connected plugin already runs on its code
   // defaults: a lit Save there would only look like a pending edit (#1328).
   useEffect(() => {
+    if (typed.current.id !== integration?.id) {
+      typed.current = { id: integration?.id ?? "", values: new Map() };
+    }
     if (integration) {
+      const kept = typed.current.values;
+      // A service fills it now: what was typed there is over, also once detached.
+      for (const key of filledKeys.split(",")) kept.delete(key);
       const merged = { ...integration.settingValues };
       let filled = false;
       for (const s of integration.settings) {
@@ -76,11 +92,11 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
           filled = true;
         }
       }
-      setValues(merged);
-      setDirty(filled && integration.status !== "connected");
-      setMessage(null);
+      setValues({ ...merged, ...Object.fromEntries(kept) });
+      setDirty(kept.size > 0 || (filled && integration.status !== "connected"));
+      if (kept.size === 0) setMessage(null);
     }
-  }, [integration]);
+  }, [integration, filledKeys]);
 
   // Spec 212 review: the list reloads after a save and hands a new object for
   // the same integration; the marks of that form must survive it.
@@ -139,7 +155,9 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const isConnected = !isDisabled && integration.status === "connected";
   const isError = !isDisabled && integration.status === "error";
   const hasRefresh = !!integration.polling;
-  const missing = integration.settings.filter((s) => s.required && !values[s.key]?.trim());
+  const missing = integration.settings.filter(
+    (s) => s.required && !filledBy.has(s.key) && !values[s.key]?.trim(),
+  );
   const hasRequiredEmpty = missing.length > 0;
   // #1425: on a stopped integration ready to run, Save also starts it, as it
   // restarts a connected one. OAuth plugins start through their own Connect.
@@ -153,6 +171,7 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
   const handleFieldChange = (key: string, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
+    typed.current.values.set(key, value);
   };
 
   /** Writes the form; shared by Save and by Save-and-connect (spec 212). */
@@ -162,10 +181,12 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
     for (const [key, value] of Object.entries(values)) {
       const setting = integration.settings.find((s) => s.key === key);
       if (setting?.type === "password" && value === PASSWORD_MASK) continue;
+      if (filledBy.has(key)) continue;
       entries[`integration.${integration.id}.${key}`] = value;
     }
     await updateSettings(entries);
     setDirty(false);
+    typed.current.values.clear();
   };
 
   const handleSave = async () => {
@@ -319,8 +340,13 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
             </div>
           </div>
 
+          {/* Spec 238: the service at fault says more than the plugin does. */}
+          {!isDisabled && !isConnected && integration.serviceIssue && (
+            <ServiceIssueNotice issue={integration.serviceIssue} />
+          )}
+
           {/* Spec 216: the plugin's reason, while it is not connected */}
-          {!isDisabled && !isConnected && integration.statusDetail && (
+          {!isDisabled && !isConnected && !integration.serviceIssue && integration.statusDetail && (
             <div
               role="status"
               className="flex items-start gap-2 bg-background rounded-md p-3 text-small text-text-secondary"
@@ -422,6 +448,16 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
             </p>
           )}
 
+          <PluginNeeds
+            pluginId={integration.id}
+            needs={needs}
+            onByHand={focusField}
+            onChanged={() => {
+              void reloadNeeds();
+              refreshAfterStart();
+            }}
+          />
+
           {/* Configuration */}
           <div>
             <h3 className="text-lead font-semibold text-text mb-3">
@@ -433,7 +469,11 @@ export function IntegrationDrawer({ integration, onClose, onRefresh }: Integrati
                   key={setting.key}
                   id={fieldId(setting.key)}
                   setting={setting}
-                  value={values[setting.key] ?? ""}
+                  filledBy={filledBy.get(setting.key)}
+                  value={
+                    (filledBy.has(setting.key) ? integration.settingValues : values)[setting.key] ??
+                    ""
+                  }
                   onChange={(val) => handleFieldChange(setting.key, val)}
                   onBlur={() => setTouched((prev) => ({ ...prev, [setting.key]: true }))}
                   invalidMessage={isMarked(setting) ? t("integrations.requiredField") : undefined}
@@ -549,6 +589,7 @@ function SettingField({
   onChange,
   onBlur,
   invalidMessage,
+  filledBy,
 }: {
   id: string;
   setting: IntegrationSettingDef;
@@ -557,7 +598,10 @@ function SettingField({
   onBlur?: () => void;
   /** Spec 212: set when a required field is empty and was left or saved. */
   invalidMessage?: string;
+  /** Spec 238: the service that writes it; read-only until detached. */
+  filledBy?: string;
 }) {
+  const { t } = useTranslation();
   if (setting.type === "boolean") {
     const checked = value === "true";
     return (
@@ -575,6 +619,14 @@ function SettingField({
   return (
     <div>
       <label htmlFor={id} className={FIELD_LABEL}>
+        {filledBy && (
+          <Lock
+            size={12}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className="inline mr-1 text-text-tertiary"
+          />
+        )}
         {setting.label}
         {setting.required ? (
           <span className="text-error ml-0.5">*</span>
@@ -589,13 +641,19 @@ function SettingField({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         placeholder={setting.placeholder ?? ""}
+        readOnly={filledBy !== undefined}
         aria-invalid={invalidMessage ? true : undefined}
-        aria-describedby={invalidMessage ? `${id}-error` : undefined}
-        className={`w-full px-3 py-2 text-body bg-background border rounded-sm text-text placeholder:text-text-tertiary focus:outline-none focus:border-primary ${invalidMessage ? "border-error" : "border-border"}`}
+        aria-describedby={invalidMessage ? `${id}-error` : filledBy ? `${id}-filled` : undefined}
+        className={`w-full px-3 py-2 text-body bg-background border rounded-sm ${filledBy ? "text-text-secondary" : "text-text"} placeholder:text-text-tertiary focus:outline-none focus:border-primary ${invalidMessage ? "border-error" : "border-border"}`}
       />
       {invalidMessage && (
         <p id={`${id}-error`} className="text-caption text-error mt-1">
           {invalidMessage}
+        </p>
+      )}
+      {filledBy && (
+        <p id={`${id}-filled`} className="text-caption text-text-tertiary mt-1">
+          {t("services.needs.filledBy", { name: filledBy })}
         </p>
       )}
     </div>

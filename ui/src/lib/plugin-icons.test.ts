@@ -25,6 +25,15 @@ describe("pluginIcon", () => {
     expect(pluginIcon(icon)).toBe(PLUGIN_ICONS[icon]);
   });
 
+  // Spec 238 — the services of the catalog use the same lookup.
+  it("resolves the icon of every managed service", () => {
+    const services = JSON.parse(
+      readFileSync(new URL("../../../services/registry.json", import.meta.url), "utf8"),
+    ) as { icon: string }[];
+    expect(services.length).toBeGreaterThan(0);
+    for (const { icon } of services) expect(PLUGIN_ICONS[icon], icon).toBeDefined();
+  });
+
   // Names the backend emits itself, not from a manifest: package-manager.ts
   // (personal source, unreadable manifest) and routes/integrations.ts.
   it.each(["Package", "Puzzle", "Plug"])("resolves the backend-generated icon %s", (icon) => {

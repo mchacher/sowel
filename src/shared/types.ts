@@ -3450,11 +3450,24 @@ export interface ServiceRollback extends Pick<
 export interface ServiceInstanceView {
   id: string;
   serviceId: string;
+  /** The catalog's name and icon, beside the admin's own name for it. */
+  serviceName: string;
+  icon: string;
   name: string;
   containerName: string;
   version: string;
   upstreamVersion: string;
   updateVersion: string | null;
+  /** Version of the packaged software that update brings, for display. */
+  updateUpstreamVersion: string | null;
+  changelog: string;
+  /**
+   * An update that is not over: `unproven` waits for a first start, `undo` was
+   * cut short and goes back to the version before with a recreate.
+   */
+  pendingUpdate: "unproven" | "undo" | null;
+  /** What its settings form asks, in the version it runs. */
+  form: Pick<ServiceManifest, "inputs" | "requires">;
   inCatalog: boolean;
   inputs: Record<string, ServiceInputValue>;
   /** Capability → the instance it comes from, or null when it is external. */

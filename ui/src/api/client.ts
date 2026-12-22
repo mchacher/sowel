@@ -51,16 +51,19 @@ export function getAccessToken(): string | null {
 export class ApiError extends Error {
   readonly status: number;
   readonly fromServer: boolean;
+  /** The answer's other fields: a stable `code`, what the user has to choose from. */
+  readonly body: Record<string, unknown>;
 
   constructor(
     status: number,
     message: string,
-    options?: { cause?: unknown; fromServer?: boolean },
+    options?: { cause?: unknown; fromServer?: boolean; body?: Record<string, unknown> },
   ) {
     super(message, options);
     this.name = "ApiError";
     this.status = status;
     this.fromServer = options?.fromServer ?? true;
+    this.body = options?.body ?? {};
   }
 }
 
@@ -79,7 +82,7 @@ async function failure(response: Response): Promise<ApiError> {
   const body = await response.json().catch(() => ({}));
   const serverText = (body as { error?: unknown }).error;
   if (typeof serverText === "string" && serverText) {
-    return new ApiError(response.status, serverText);
+    return new ApiError(response.status, serverText, { body: body as Record<string, unknown> });
   }
   return new ApiError(response.status, `HTTP ${response.status}: ${response.statusText}`, {
     fromServer: false,
@@ -95,12 +98,13 @@ function parseRetryAfter(header: string | null): number {
   return Math.min(seconds * 1000, RATE_LIMIT_MAX_WAIT_MS);
 }
 
-export async function fetchJSON<T>(
+/** The authenticated request, once it succeeded. */
+async function fetchOk(
   url: string,
   options?: RequestInit,
   isRetry = false,
   rateLimitRetried = false,
-): Promise<T> {
+): Promise<Response> {
   const headers: Record<string, string> = {};
   if (_accessToken) {
     headers["Authorization"] = `Bearer ${_accessToken}`;
@@ -121,22 +125,31 @@ export async function fetchJSON<T>(
     await new Promise((resolve) =>
       setTimeout(resolve, parseRetryAfter(response.headers.get("retry-after"))),
     );
-    return fetchJSON<T>(url, options, isRetry, true);
+    return fetchOk(url, options, isRetry, true);
   }
 
   if (response.status === 401 && _onUnauthorized && !isRetry) {
     const success = await recoverSession();
     if (success) {
       // Retry with new token
-      return fetchJSON<T>(url, options, true);
+      return fetchOk(url, options, true);
     }
     throw new ApiError(401, "Session expired", { fromServer: false });
   }
 
   if (!response.ok) throw await failure(response);
+  return response;
+}
 
+export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetchOk(url, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+/** For an answer in plain text (a log). */
+export async function fetchText(url: string): Promise<string> {
+  return (await fetchOk(url)).text();
 }
 
 // Unauthenticated fetch (for auth endpoints)

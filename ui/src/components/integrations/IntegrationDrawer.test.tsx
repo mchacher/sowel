@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, userEvent } from "../../test-utils";
+import { act, render, screen, waitFor, userEvent } from "../../test-utils";
 import i18n from "../../i18n";
 import { IntegrationDrawer } from "./IntegrationDrawer";
+import { MemoryRouter } from "react-router-dom";
 import * as api from "../../api";
+import { useServices } from "../../store/useServices";
+import { available, instanceOf, mosquitto } from "../services/fixtures";
 import type { IntegrationInfo } from "../../types";
 
 vi.mock("../../api", async (orig) => ({
@@ -11,6 +14,12 @@ vi.mock("../../api", async (orig) => ({
   getPluginOAuthUrl: vi.fn().mockResolvedValue({ url: "https://auth.example/authorize" }),
   startIntegration: vi.fn().mockResolvedValue(undefined),
   restartIntegration: vi.fn().mockResolvedValue(undefined),
+  getPluginRequirements: vi.fn().mockResolvedValue([]),
+  linkPluginRequirement: vi.fn().mockResolvedValue([]),
+  getServiceInstances: vi.fn().mockResolvedValue([]),
+  getServiceCatalog: vi.fn().mockResolvedValue([]),
+  getServiceAvailability: vi.fn().mockResolvedValue(null),
+  actOnService: vi.fn().mockResolvedValue(undefined),
 }));
 
 /**
@@ -386,5 +395,134 @@ describe("IntegrationDrawer — Save and start (#1425)", () => {
     await i18n.changeLanguage("fr");
     open(esphome({ settingValues: { host: "192.168.1.50" } }));
     expect(screen.getByRole("button", { name: "Enregistrer et démarrer" })).toBeTruthy();
+  });
+});
+
+describe("IntegrationDrawer, managed services (spec 238)", () => {
+  const plugin = (over: Partial<IntegrationInfo> = {}) =>
+    tesla({
+      id: "zigbee2mqtt",
+      name: "Zigbee2MQTT",
+      supportsOAuth: false,
+      status: "disconnected",
+      settings: [
+        { key: "mqtt_url", label: "Broker URL", type: "text", required: true },
+        { key: "base_topic", label: "Base topic", type: "text", required: true },
+      ],
+      settingValues: { mqtt_url: "mqtt://sowel-mosquitto:1883", base_topic: "z2m" },
+      ...over,
+    });
+  const show = (integration: IntegrationInfo) => {
+    const ui = (i: IntegrationInfo) => (
+      <MemoryRouter>
+        <IntegrationDrawer integration={i} onClose={() => {}} onRefresh={() => {}} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(ui(integration));
+    return (next: IntegrationInfo) => rerender(ui(next));
+  };
+  const field = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
+
+  beforeEach(() => {
+    vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([
+      {
+        capability: "mqtt-broker",
+        optional: false,
+        multiple: false,
+        settings: ["mqtt_url"],
+        instances: ["mosquitto-1"],
+        differsFrom: [],
+        met: true,
+      },
+    ]);
+  });
+  afterEach(() => {
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([]);
+  });
+
+  it("shows the settings a service fills read-only, and does not save them", async () => {
+    show(plugin());
+    expect(await screen.findByText(/Set by Mosquitto/)).toBeTruthy();
+    expect(field(/Broker URL/).readOnly).toBe(true);
+    await userEvent.type(field(/Base topic/), "2");
+    await userEvent.click(screen.getByRole("button", { name: /Save/ }));
+    expect(api.updateSettings).toHaveBeenCalledWith({
+      "integration.zigbee2mqtt.base_topic": "z2m2",
+    });
+  });
+
+  it("detaches it on demand", async () => {
+    show(plugin());
+    await userEvent.click(await screen.findByRole("button", { name: "Detach Mosquitto" }));
+    expect(api.linkPluginRequirement).toHaveBeenCalledWith("zigbee2mqtt", "mqtt-broker", []);
+  });
+
+  it("keeps what was typed when the list is read again", async () => {
+    const update = show(plugin());
+    await userEvent.type(field(/Base topic/), "2");
+    update(plugin({ status: "error" }));
+    expect(field(/Base topic/).value).toBe("z2m2");
+  });
+
+  it("shows the address of the service after a detach, not one typed before it", async () => {
+    const met = await api.getPluginRequirements("zigbee2mqtt");
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([{ ...met[0], instances: [] }]);
+    const update = show(plugin({ settingValues: { mqtt_url: "", base_topic: "z2m" } }));
+    await userEvent.type(field(/Broker URL/), "mqtt://old");
+    await userEvent.type(field(/Base topic/), "2");
+    vi.mocked(api.getPluginRequirements).mockResolvedValue(met);
+    await userEvent.click(await screen.findByRole("button", { name: "Link to Mosquitto" }));
+    expect(await screen.findByText(/Set by Mosquitto/)).toBeTruthy();
+    update(plugin());
+    vi.mocked(api.getPluginRequirements).mockResolvedValue([{ ...met[0], instances: [] }]);
+    await userEvent.click(screen.getByRole("button", { name: "Detach Mosquitto" }));
+    await waitFor(() => expect(field(/Broker URL/).readOnly).toBe(false));
+    expect(field(/Broker URL/).value).toBe("mqtt://sowel-mosquitto:1883");
+    expect(field(/Base topic/).value).toBe("z2m2");
+  });
+
+  it("keeps the settings locked when the needs cannot be read again", async () => {
+    show(plugin());
+    await screen.findByText(/Set by Mosquitto/);
+    const reads = vi.mocked(api.getPluginRequirements).mock.calls.length;
+    vi.mocked(api.getPluginRequirements).mockRejectedValue(new api.ApiError(0, "offline"));
+    act(() => useServices.setState({ instances: [instanceOf(mosquitto)] }));
+    await waitFor(() =>
+      expect(vi.mocked(api.getPluginRequirements).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await act(async () => {});
+    expect(field(/Broker URL/).readOnly).toBe(true);
+  });
+
+  it("only shows them on a shadow copy", async () => {
+    vi.mocked(api.getServiceAvailability).mockResolvedValue({
+      ...available,
+      available: false,
+      reason: "shadow",
+    });
+    show(plugin());
+    const detach = await screen.findByRole("button", { name: "Detach Mosquitto" });
+    await waitFor(() => expect((detach as HTMLButtonElement).disabled).toBe(true));
+    vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
+    useServices.setState({ availability: null });
+  });
+
+  it("names the service at fault, and starts it", async () => {
+    show(
+      plugin({
+        statusDetail: "Mosquitto is stopped",
+        serviceIssue: {
+          instanceId: "mosquitto-1",
+          name: "Mosquitto",
+          state: "stopped",
+          reason: null,
+          action: "start",
+        },
+      }),
+    );
+    expect(screen.getByText("Mosquitto is stopped.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Start Mosquitto" }));
+    expect(api.actOnService).toHaveBeenCalledWith("mosquitto-1", "start");
   });
 });

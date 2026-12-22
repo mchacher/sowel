@@ -1,11 +1,14 @@
+import "../../i18n/services";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, FileText, Loader2, RefreshCw } from "lucide-react";
 import { BottomSheet } from "../dashboard/BottomSheet";
 import {
+  ApiError,
   getPlugins,
   triggerSystemUpdate,
   updatePlugin,
+  updateService,
   PersonalPluginConfirmationRequiredError,
 } from "../../api";
 import {
@@ -17,7 +20,15 @@ import { useWebSocket } from "../../store/useWebSocket";
 import { refreshPluginUpdateCount } from "./usePluginUpdates";
 import { useAnnexes } from "../../store/useAnnexes";
 import { soliteUpdateCount, soliteUpdatePage } from "../../lib/annex-updates";
-import type { Annex, PluginInfo, PluginManifest, PackageType } from "../../types";
+import { useServices } from "../../store/useServices";
+import { serviceErrorText, updateVersions } from "../../lib/service-text";
+import type {
+  Annex,
+  PluginInfo,
+  PluginManifest,
+  PackageType,
+  ServiceInstanceView,
+} from "../../types";
 
 interface UpdatesSheetProps {
   open: boolean;
@@ -52,6 +63,13 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
   const coreUpdate = useWebSocket((s) => s.updateAvailable);
   // #1377 — the attached Solite's updates: listed here, installed on Solite.
   const annexes = useAnnexes((s) => s.annexes);
+  // Spec 238 — the managed services with a newer version in the catalog.
+  const instances = useServices((s) => s.instances);
+  const availability = useServices((s) => s.availability);
+  const loadCatalog = useServices((s) => s.loadCatalog);
+  // The versions of the row being updated: the service takes the new one
+  // before it is known to run, and its row must stay until then.
+  const [updatingVersions, setUpdatingVersions] = useState({ from: "", to: "" });
   const setUpdateInProgress = useWebSocket((s) => s.setUpdateInProgress);
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -92,7 +110,14 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
   // in flight, but one dialog at a time is the whole point of it.
   const busyId = updatingId ?? pending?.id ?? null;
   const showCore = !!coreUpdate;
-  const totalCount = outdated.length + (showCore ? 1 : 0) + soliteUpdateCount(annexes);
+  const services = instances.filter((i) => i.updateVersion || i.id === updatingId);
+  const blocked = availability?.available === false ? availability.reason : null;
+  const hasServices = services.length > 0;
+  useEffect(() => {
+    if (open && hasServices) void loadCatalog();
+  }, [open, hasServices, loadCatalog]);
+  const totalCount =
+    outdated.length + services.length + (showCore ? 1 : 0) + soliteUpdateCount(annexes);
 
   async function handleCoreUpdate() {
     if (!coreUpdate) return;
@@ -142,6 +167,27 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
     }
   }
 
+  async function handleServiceUpdate(service: ServiceInstanceView) {
+    const { id } = service;
+    setError(null);
+    setUpdatingVersions(updateVersions(service));
+    setUpdatingId(id);
+    try {
+      const { upsert, waitForEnd } = useServices.getState();
+      upsert(await updateService(id));
+      const ok = await waitForEnd(id);
+      const after = useServices.getState().instances.find((i) => i.id === id);
+      // Gone back to the version before: it runs, and still has its update.
+      if (openRef.current && (!ok || after?.updateVersion)) setError(t("services.update.failed"));
+    } catch (err) {
+      if (!openRef.current) return;
+      const asks = err instanceof ApiError && err.body.code === "invalid_input";
+      setError(asks ? t("services.update.asksOnPage") : serviceErrorText(err, t));
+    } finally {
+      if (openRef.current) setUpdatingId(null);
+    }
+  }
+
   return (
     <BottomSheet
       open={open}
@@ -186,10 +232,27 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
               />
             );
           })}
+          {services.map((service) => (
+            <UpdateRow
+              key={service.id}
+              title={service.name}
+              kind="service"
+              {...(updatingId === service.id ? updatingVersions : updateVersions(service))}
+              changelogHref={service.changelog}
+              loading={updatingId === service.id || service.busy}
+              disabled={blocked !== null || (busyId !== null && busyId !== service.id)}
+              onUpdate={() => void handleServiceUpdate(service)}
+            />
+          ))}
           {annexes.map((annex) => (
             <SoliteRows key={annex.id} annex={annex} />
           ))}
         </ul>
+      )}
+      {hasServices && blocked && (
+        <p className="mt-3 text-caption text-text-tertiary text-center">
+          {t(`services.unavailable.${blocked}`)}
+        </p>
       )}
       {error && (
         <div role="alert" className="mt-3 text-caption text-error text-center">
@@ -256,7 +319,7 @@ function SoliteRows({ annex }: { annex: Annex }) {
 
 interface UpdateRowProps {
   title: string;
-  kind: "core" | PackageType | "solite" | "soliteRecipe";
+  kind: "core" | PackageType | "service" | "solite" | "soliteRecipe";
   from: string;
   to: string;
   /** The second line, when not the plain versions (a Solite recipe names its Solite). */
@@ -290,11 +353,13 @@ function UpdateRow({
       ? null
       : kind === "recipe"
         ? t("updates.badge.recipe")
-        : kind === "solite"
-          ? t("updates.badge.solite")
-          : kind === "soliteRecipe"
-            ? t("updates.badge.soliteRecipe")
-            : t("updates.badge.integration");
+        : kind === "service"
+          ? t("updates.badge.service")
+          : kind === "solite"
+            ? t("updates.badge.solite")
+            : kind === "soliteRecipe"
+              ? t("updates.badge.soliteRecipe")
+              : t("updates.badge.integration");
   const changelogTitle = t("updates.action.viewChangelog", { from, to });
 
   return (

@@ -21,6 +21,7 @@ import { useArbiter } from "./useArbiter";
 import { useEvSessions } from "./useEvSessions";
 import { useSharedAccess } from "./useSharedAccess";
 import { useAnnexes } from "./useAnnexes";
+import { useServices } from "./useServices";
 
 export type WsTopic =
   | "devices"
@@ -174,6 +175,16 @@ function alarmFromEvent(event: {
       ...zone,
     };
   }
+  // Spec 238 — headlined by the service's own name, in the viewer's language.
+  const loop = /^(.+) keeps restarting$/.exec(event.message);
+  if (event.alarmId.startsWith("service-restart-loop:") && loop) {
+    return {
+      alarmId: event.alarmId,
+      level: event.level,
+      source: loop[1],
+      messageKey: "alarms.service.restartLoop",
+    };
+  }
   // An alarm the engine keyed (spec 188, order outcomes) is worded in the
   // viewer's language; its English `message` stays as the fallback for a key
   // this build of the UI does not know. Only the core's order-confirmation
@@ -319,6 +330,8 @@ function resyncAllStores(): void {
   const annexes = useAnnexes.getState();
   if (annexes.loaded) void annexes.refresh();
   for (const annexId of Object.keys(annexes.automations)) void annexes.fetchAutomations(annexId);
+  // Spec 238 — the managed services, for an administrator who has read them.
+  if (useServices.getState().loaded) void useServices.getState().refresh();
   // The arbiter (issue #589) and the activity feed are fed only by live
   // `energy.*` / `activity.added` events after their mount fetch, so a
   // reconnect would otherwise leave them frozen until the panel remounts.
@@ -660,6 +673,14 @@ function handleEvent(event: EngineEvent): void {
       break;
     case "annex.status.changed":
       useAnnexes.getState().setStatus(event.annexId, event.status, event.statusDetail);
+      break;
+    // Spec 238 — managed services, on the `system` topic, administrators only.
+    case "service.status.changed":
+    case "service.removed":
+      void useServices.getState().refresh();
+      break;
+    case "service.operation.progress":
+      useServices.getState().handleProgress(event);
       break;
     case "annex.automations.changed":
       void useAnnexes.getState().fetchAutomations(event.annexId);

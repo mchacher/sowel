@@ -1,0 +1,9 @@
+// Every text of the UI, whatever file it is loaded from. For the tests only:
+// importing it in the app would put all the texts back in the first load.
+import enMain from "./locales/en.json";
+import frMain from "./locales/fr.json";
+import enServices from "./locales/services.en.json";
+import frServices from "./locales/services.fr.json";
+
+export const en = { ...enMain, ...enServices };
+export const fr = { ...frMain, ...frServices };

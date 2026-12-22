@@ -2566,5 +2566,8 @@
   "roomHistory.sumOf_other": "somme de {{count}}",
   "roomHistory.maxOf_one": "{{count}} capteur",
   "roomHistory.maxOf_other": "max de {{count}}",
-  "roomHistory.notYet": "Pas encore d'historique : {{groups}}"
+  "roomHistory.notYet": "Pas encore d'historique : {{groups}}",
+  "nav.services": "Services",
+  "alarms.service.restartLoop": "Le service redémarre en boucle",
+  "updates.badge.service": "Service"
 }

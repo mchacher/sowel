@@ -12,6 +12,8 @@ import { act, fireEvent, render, screen, waitFor } from "../../test-utils";
 import { UpdatesSheet } from "./UpdatesSheet";
 import { useWebSocket } from "../../store/useWebSocket";
 import { useAnnexes } from "../../store/useAnnexes";
+import { useServices } from "../../store/useServices";
+import { available, catalog, instanceOf, mosquitto } from "../services/fixtures";
 import * as api from "../../api";
 import type { Annex, PluginInfo } from "../../types";
 
@@ -19,6 +21,10 @@ vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
   getPlugins: vi.fn(),
   updatePlugin: vi.fn(),
+  updateService: vi.fn(),
+  getServiceInstances: vi.fn(),
+  getServiceCatalog: vi.fn(),
+  getServiceAvailability: vi.fn(),
   triggerSystemUpdate: vi.fn(),
 }));
 
@@ -177,5 +183,66 @@ describe("UpdatesSheet — the attached Solite's updates (#1377)", () => {
       "http://192.168.1.42/#/version",
       "http://192.168.1.42/#/plugins",
     ]);
+  });
+});
+
+describe("UpdatesSheet, managed services (spec 238)", () => {
+  const old = instanceOf(mosquitto, { updateVersion: "1.1.0", updateUpstreamVersion: "2.2.0" });
+  beforeEach(() => {
+    vi.mocked(api.getPlugins).mockResolvedValue([]);
+    useServices.setState({ instances: [old] });
+    vi.mocked(api.getServiceCatalog).mockResolvedValue(catalog);
+    vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
+    vi.mocked(api.updateService).mockResolvedValue({ ...old, busy: true });
+  });
+  afterEach(() => useServices.setState({ instances: [], availability: null }));
+
+  it("updates a service, and its row goes", async () => {
+    vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+    const waiting = clickUpdate();
+    await waiting;
+    expect(api.updateService).toHaveBeenCalledWith("mosquitto-1");
+    // The event of its end makes the list read again.
+    await act(() => useServices.getState().refresh());
+    expect(await screen.findByText("Everything's up to date.")).toBeTruthy();
+  });
+
+  it("keeps the row while the new version starts", async () => {
+    const starting = instanceOf(mosquitto, { busy: true, state: "starting" });
+    vi.mocked(api.getServiceInstances).mockResolvedValue([starting]);
+    await clickUpdate();
+    await act(() => useServices.getState().refresh());
+    expect(screen.getByText("Mosquitto")).toBeTruthy();
+    expect(screen.getByText(/2\.2\.0/)).toBeTruthy();
+    vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+    await act(() => useServices.getState().refresh());
+    expect(await screen.findByText("Everything's up to date.")).toBeTruthy();
+  });
+
+  it("sends to the page of the service when the version asks something new", async () => {
+    vi.mocked(api.updateService).mockRejectedValue(
+      new api.ApiError(400, "missing", { body: { code: "invalid_input" } }),
+    );
+    await clickUpdate();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/from its page/);
+  });
+
+  it("updates nothing on a shadow copy", async () => {
+    vi.mocked(api.getServiceAvailability).mockResolvedValue({
+      ...available,
+      available: false,
+      reason: "shadow",
+    });
+    render(<UpdatesSheet open onClose={() => {}} />);
+    expect(await screen.findByText(/shadow copy/)).toBeTruthy();
+    const update = screen.getByRole("button", { name: "Update" }) as HTMLButtonElement;
+    expect(update.disabled).toBe(true);
+  });
+
+  it("says so when Sowel went back to the version before", async () => {
+    vi.mocked(api.getServiceInstances).mockResolvedValue([old]);
+    await clickUpdate();
+    await act(() => useServices.getState().refresh());
+    expect((await screen.findByRole("alert")).textContent).toMatch(/update failed/);
   });
 });
