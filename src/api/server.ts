@@ -73,6 +73,7 @@ import { registerSystemRoutes } from "./routes/system.js";
 import { registerAuditRoutes } from "./routes/audit.js";
 import { registerSharedAccessRoutes } from "./routes/shared-access.js";
 import { registerAnnexRoutes } from "./routes/annexes.js";
+import { registerServiceRoutes } from "./routes/services.js";
 import type { AuditLogger } from "../core/audit-logger.js";
 import type { PvForecaster } from "../energy/pv/pv-forecaster.js";
 import { registerWebSocket } from "./websocket.js";
@@ -93,6 +94,9 @@ interface ServerDeps {
   /** Spec 230 — absent in harnesses that do not exercise annexes. */
   annexManager?: import("../annexes/annex-manager.js").AnnexManager;
   annexDiscovery?: import("../annexes/annex-discovery.js").AnnexDiscovery;
+  /** Spec 238 — absent in harnesses that do not exercise managed services. */
+  serviceManager?: import("../services/service-manager.js").ServiceManager;
+  serviceCatalog?: import("../services/service-catalog.js").ServiceCatalog;
   recipeManager: RecipeManager;
   modeManager: ModeManager;
   calendarManager: CalendarManager;
@@ -172,6 +176,8 @@ export async function createServer(deps: ServerDeps) {
     sharedAccessManager,
     annexManager,
     annexDiscovery,
+    serviceManager,
+    serviceCatalog,
     recipeManager,
     modeManager,
     calendarManager,
@@ -403,6 +409,8 @@ export async function createServer(deps: ServerDeps) {
   registerMqttBrokerRoutes(app, { mqttBrokerManager });
   if (annexManager)
     registerAnnexRoutes(app, { annexManager, userManager, discovery: annexDiscovery });
+  if (serviceManager && serviceCatalog)
+    registerServiceRoutes(app, { serviceManager, serviceCatalog, auditLogger, userManager });
   registerMqttPublisherRoutes(app, { mqttPublisherManager, mqttPublishService });
   registerNotificationPublisherRoutes(app, {
     notificationPublisherManager,

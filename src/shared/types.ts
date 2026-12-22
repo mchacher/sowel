@@ -2177,6 +2177,23 @@ export type EngineEvent =
   | { type: "system.update.available"; current: string; latest: string; releaseUrl: string }
   | { type: "system.update.progress"; step: string; message: string }
   | { type: "system.update.error"; error: string; operation: "update" | "restart" }
+  // Managed services (spec 238), admin only
+  | {
+      type: "service.status.changed";
+      instanceId: string;
+      state: ServiceState;
+      reason: string | null;
+    }
+  | { type: "service.removed"; instanceId: string }
+  | {
+      type: "service.operation.progress";
+      instanceId: string;
+      operation: ServiceOperation;
+      step: ServiceOperationStep;
+      status: "running" | "done" | "failed";
+      percent?: number;
+      message?: string;
+    }
   // Restart required (e.g. after home location / timezone change)
   | { type: "system.restart_required"; reason: string }
   // Activity feed (spec 101)
@@ -3233,6 +3250,8 @@ export interface ServiceInputDef {
   help?: LocalizedText;
   default?: ServiceInputValue;
   required?: boolean;
+  /** Two instances of the service cannot share a value (base topic, dongle). */
+  unique?: boolean;
   /** `text` only: regular expression the whole value must match. */
   pattern?: string;
   /** `choice` only. */
@@ -3323,4 +3342,95 @@ export interface ServiceCatalogEntry {
   documentation: string;
   changelog: string;
   manifest: ServiceManifest;
+}
+
+/** What an instance is doing, as Docker and Sowel see it (spec 238, FR8). */
+export type ServiceState =
+  | "installing"
+  | "starting"
+  | "running"
+  | "unhealthy"
+  | "stopped"
+  | "updating"
+  | "error"
+  | "needs_attention"
+  | "missing";
+
+export type ServiceOperation = "install" | "update" | "reconfigure" | "uninstall" | "restore";
+
+export type ServiceOperationStep =
+  "check" | "backup" | "pull" | "prepare" | "create" | "start" | "health" | "wire" | "remove";
+
+/** Where a service or a plugin takes a capability from. */
+export type ServiceRequirementSource =
+  { kind: "instance"; instanceId: string } | { kind: "external"; values: Record<string, string> };
+
+export interface ServiceInstance {
+  id: string;
+  serviceId: string;
+  /** The admin's name for it, unique. */
+  name: string;
+  containerName: string;
+  /** The catalog entry it runs. The catalog may since have moved on. */
+  entry: ServiceCatalogEntry;
+  /** The entry before the last update, for its rollback. */
+  previousEntry: ServiceCatalogEntry | null;
+  inputs: Record<string, ServiceInputValue>;
+  /** Never leaves the backend, except through the audited reveal. */
+  secrets: Record<string, string>;
+  /** Capabilities taken from something Sowel does not manage. */
+  external: Record<string, Record<string, string>>;
+  /** Ports bound on 127.0.0.1 when Sowel does not share a Docker network. */
+  hostPorts: Record<string, number>;
+  state: ServiceState;
+  stateReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** An instance as the API gives it. */
+export interface ServiceInstanceView {
+  id: string;
+  serviceId: string;
+  name: string;
+  containerName: string;
+  version: string;
+  upstreamVersion: string;
+  updateVersion: string | null;
+  inCatalog: boolean;
+  inputs: Record<string, ServiceInputValue>;
+  /** Capability → the instance it comes from, or null when it is external. */
+  requires: Record<string, string | null>;
+  provides: string[];
+  /** Instances that take a capability from this one. */
+  usedBy: string[];
+  hasUi: boolean;
+  preciousData: boolean;
+  /** An operation is running on it. */
+  busy: boolean;
+  state: ServiceState;
+  stateReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceAvailability {
+  available: boolean;
+  reason: "shadow" | "no_socket" | "unreachable" | "not_linux" | null;
+  architecture: string | null;
+  /** False on Docker Desktop, or when Sowel publishes no port. */
+  hostNetwork: boolean;
+}
+
+export interface SerialDevice {
+  /** Stable path, `/dev/serial/by-id/…`. */
+  path: string;
+  /** Readable name, taken from the USB descriptors. */
+  name: string;
+  /** `10c4:ea60`, when known. */
+  usbId: string | null;
+  /** Zigbee adapter type of a known coordinator. */
+  adapter: string | null;
+  /** Name of the instance already using it. */
+  usedBy: string | null;
 }

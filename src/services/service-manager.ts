@@ -1,0 +1,1113 @@
+import type Database from "better-sqlite3";
+import type Dockerode from "dockerode";
+import { randomUUID } from "node:crypto";
+import { connect, createServer } from "node:net";
+import type { EventBus } from "../core/event-bus.js";
+import type { Logger } from "../core/logger.js";
+import type {
+  SerialDevice,
+  ServiceAvailability,
+  ServiceCatalogEntry,
+  ServiceInstance,
+  ServiceInstanceView,
+  ServiceOperation,
+  ServiceOperationStep,
+  ServiceRequirementSource,
+  ServiceState,
+} from "../shared/types.js";
+import { isNewerVersion } from "../shared/version.js";
+import {
+  buildContainerSpec,
+  buildFiles,
+  instanceLabels,
+  isSerialDevicePath,
+  LABEL_INSTANCE,
+  LABEL_MANAGED,
+  LABEL_SERVICE,
+  LABEL_SOWEL_ID,
+  resolveInputs,
+  templateValues,
+  volumeName,
+  type ServicePlacement,
+} from "./container-spec.js";
+import type { DockerHost } from "./docker-host.js";
+import { imageRef } from "./manifest.js";
+import { generateSecrets } from "./secrets.js";
+import { listSerialDevices } from "./serial-devices.js";
+import type { ServiceCatalog } from "./service-catalog.js";
+import { ServiceError } from "./service-error.js";
+import { deriveState, isDeviceMissing, RestartCounter } from "./service-state.js";
+import { ServiceStore } from "./service-store.js";
+import { fillTemplate } from "./templates.js";
+
+const SERVICES_NETWORK = "sowel-services";
+const DOCKER_OWN_NETWORKS = ["bridge", "host", "none"];
+const RECONCILE_INTERVAL_MS = 60_000;
+const HEALTH_POLL_MS = 1_000;
+/** Ends of the container after which waiting for its health is pointless. */
+const MAX_RESTARTS_AT_START = 3;
+const ALARM_SOURCE = "services";
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+
+export interface InstallRequest {
+  serviceId: string;
+  name: string;
+  inputs?: Record<string, unknown>;
+  requires?: Record<string, ServiceRequirementSource>;
+  /** False: created and wired, never started, to put existing data in first. */
+  start?: boolean;
+}
+
+export interface ReconfigureRequest {
+  name?: string;
+  inputs?: Record<string, unknown>;
+  requires?: Record<string, ServiceRequirementSource>;
+}
+
+/** An operation that goes on after its answer; `done` never rejects. */
+export interface StartedOperation {
+  instance: ServiceInstanceView;
+  done: Promise<void>;
+}
+
+/** What changes when an instance's container is replaced. */
+type Settings = Pick<ServiceInstance, "entry" | "inputs" | "secrets" | "external">;
+
+type Step = <T>(step: ServiceOperationStep, work: () => Promise<T>) => Promise<T>;
+
+export interface ServiceManagerDeps {
+  db: Database.Database;
+  docker: DockerHost;
+  catalog: ServiceCatalog;
+  eventBus: EventBus;
+  logger: Logger;
+  /** Identity of this Sowel: it touches only the containers that carry it. */
+  sowelId: string;
+  shadowMode: boolean;
+  healthPollMs?: number;
+}
+
+/**
+ * Installs, watches and removes the services Sowel runs beside itself
+ * (spec 238).
+ *
+ * Two rules hold everywhere below: nothing in Docker is changed in shadow mode,
+ * and no container or volume is touched unless it carries this Sowel's labels.
+ */
+export class ServiceManager {
+  private store: ServiceStore;
+  private docker: DockerHost;
+  private catalog: ServiceCatalog;
+  private eventBus: EventBus;
+  private logger: Logger;
+  private restarts = new RestartCounter();
+  /** Instances whose state belongs to a running operation, not to Docker. */
+  private busy = new Set<string>();
+  private alarmed = new Set<string>();
+  private stopWatching: (() => void) | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(private deps: ServiceManagerDeps) {
+    this.store = new ServiceStore(deps.db);
+    this.docker = deps.docker;
+    this.catalog = deps.catalog;
+    this.eventBus = deps.eventBus;
+    this.logger = deps.logger.child({ module: "service-manager" });
+  }
+
+  // ── Boot and watching ─────────────────────────────────────
+
+  async start(): Promise<void> {
+    if (this.deps.shadowMode) return;
+    for (const instance of this.store.list()) {
+      // Sowel stopped in the middle: nothing is retried on its own (spec, edge
+      // cases). The admin gets Retry and Remove.
+      if (instance.state === "installing" || instance.state === "updating") {
+        this.setState(instance.id, "error", "interrupted");
+      }
+    }
+    const { available, reason } = await this.availability();
+    if (!available) {
+      if (this.store.list().length > 0) {
+        this.logger.warn({ reason }, "Docker not available, managed services are not followed");
+      }
+      return;
+    }
+    if (this.store.list().length > 0) {
+      try {
+        // A recreate of Sowel's own container drops the network it had joined.
+        await this.placement();
+      } catch (err) {
+        this.logger.error({ err }, "Could not join the network of the managed services");
+      }
+    }
+    this.stopWatching = this.docker.watchEvents(
+      { [LABEL_MANAGED]: "true", [LABEL_SOWEL_ID]: this.deps.sowelId },
+      (event) => this.onDockerEvent(event.action, event.attributes[LABEL_INSTANCE]),
+      () => void this.reconcile(),
+    );
+    this.timer = setInterval(() => void this.reconcile(), RECONCILE_INTERVAL_MS);
+    this.timer.unref();
+    await this.reconcile();
+  }
+
+  stop(): void {
+    this.stopWatching?.();
+    this.stopWatching = null;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  private onDockerEvent(action: string, instanceId: string | undefined): void {
+    if (!instanceId || this.busy.has(instanceId)) return;
+    if (action === "die") this.restarts.record(instanceId);
+    // The health check itself runs as an `exec_*` event every 30 s.
+    if (!/^(start|die|stop|destroy|health_status)/.test(action)) return;
+    void this.refresh(instanceId);
+  }
+
+  /** Look at every instance again. Never throws. */
+  async reconcile(): Promise<void> {
+    for (const instance of this.store.list()) await this.refresh(instance.id);
+  }
+
+  private async refresh(instanceId: string): Promise<void> {
+    if (this.busy.has(instanceId)) return;
+    const instance = this.store.get(instanceId);
+    if (!instance) return;
+    try {
+      const inspect = await this.docker.inspect(instance.containerName);
+      // An operation may have started while Docker answered.
+      if (this.busy.has(instanceId)) return;
+      const mine = inspect && this.owns(inspect, instance) ? inspect : null;
+      const looping = this.restarts.isLooping(instanceId);
+      const seen = deriveState(mine, looping);
+      // A failed operation left no container: its reason says more than "missing".
+      const explained = instance.state === "error" || instance.state === "needs_attention";
+      if (!(seen.state === "missing" && explained)) {
+        this.setState(instanceId, seen.state, seen.reason);
+      }
+      this.updateAlarm(instance, looping, seen.state);
+    } catch (err) {
+      this.logger.warn({ err, instanceId }, "Service state not read");
+    }
+  }
+
+  private setState(id: string, state: ServiceState, reason: string | null): void {
+    const current = this.store.get(id);
+    if (!current || (current.state === state && current.stateReason === reason)) return;
+    this.store.update(id, { state, stateReason: reason });
+    this.logger.info({ instanceId: id, service: current.name, state, reason }, "Service state");
+    this.eventBus.emit({ type: "service.status.changed", instanceId: id, state, reason });
+  }
+
+  private updateAlarm(instance: ServiceInstance, looping: boolean, state: ServiceState): void {
+    const alarmId = `service-restart-loop:${instance.id}`;
+    if (looping && !this.alarmed.has(instance.id)) {
+      this.alarmed.add(instance.id);
+      this.eventBus.emit({
+        type: "system.alarm.raised",
+        alarmId,
+        level: "error",
+        source: ALARM_SOURCE,
+        message: `${instance.name} keeps restarting`,
+      });
+    } else if (!looping && state === "running" && this.alarmed.delete(instance.id)) {
+      this.eventBus.emit({
+        type: "system.alarm.resolved",
+        alarmId,
+        source: ALARM_SOURCE,
+        message: `${instance.name} is running again`,
+      });
+    }
+  }
+
+  // ── Reading ───────────────────────────────────────────────
+
+  async availability(): Promise<ServiceAvailability> {
+    const no = (reason: ServiceAvailability["reason"]): ServiceAvailability => ({
+      available: false,
+      reason,
+      architecture: null,
+      hostNetwork: false,
+    });
+    if (this.deps.shadowMode) return no("shadow");
+    if (!this.docker.isAvailable()) return no("no_socket");
+    try {
+      const engine = await this.docker.engineInfo();
+      if (engine.osType !== "linux") return no("not_linux");
+      const self = await this.docker.self();
+      const reachable =
+        !self ||
+        self.networkMode === "host" ||
+        self.publishedPorts.some((p) => p.protocol === "tcp");
+      return {
+        available: true,
+        reason: null,
+        architecture: engine.arch,
+        hostNetwork: !engine.desktop && reachable,
+      };
+    } catch (err) {
+      this.logger.warn({ err }, "Docker did not answer");
+      return no("unreachable");
+    }
+  }
+
+  list(): ServiceInstanceView[] {
+    return this.store.list().map((instance) => this.view(instance));
+  }
+
+  get(id: string): ServiceInstanceView {
+    return this.view(this.require(id));
+  }
+
+  private view(instance: ServiceInstance): ServiceInstanceView {
+    const { manifest, version, upstreamVersion } = instance.entry;
+    const latest = this.catalog.get(instance.serviceId);
+    const requires: Record<string, string | null> = {};
+    const links = this.store.requiresOf(instance.id);
+    for (const need of manifest.requires)
+      requires[need.capability] = links[need.capability] ?? null;
+    const updatable =
+      latest !== null &&
+      this.catalog.isCompatible(latest) &&
+      isNewerVersion(latest.version, version);
+    return {
+      id: instance.id,
+      serviceId: instance.serviceId,
+      name: instance.name,
+      containerName: instance.containerName,
+      version,
+      upstreamVersion,
+      updateVersion: updatable ? latest.version : null,
+      inCatalog: latest !== null,
+      inputs: instance.inputs,
+      requires,
+      provides: manifest.provides.map((p) => p.capability),
+      usedBy: this.consumersOf(instance.id),
+      hasUi: manifest.ui !== undefined,
+      preciousData: manifest.preciousData === true,
+      busy: this.busy.has(instance.id),
+      state: instance.state,
+      stateReason: instance.stateReason,
+      createdAt: instance.createdAt,
+      updatedAt: instance.updatedAt,
+    };
+  }
+
+  private consumersOf(instanceId: string): string[] {
+    return this.store
+      .links()
+      .filter((link) => link.instanceId === instanceId && link.consumerKind === "instance")
+      .map((link) => link.consumerId);
+  }
+
+  async logs(id: string, tail: number | "all"): Promise<string> {
+    const instance = this.require(id);
+    this.requireDocker();
+    const inspect = await this.docker.inspect(instance.containerName);
+    if (!inspect || !this.owns(inspect, instance)) {
+      throw new ServiceError(404, "container_missing", "This service has no container");
+    }
+    return this.docker.logs(inspect.Id, tail);
+  }
+
+  /** The secrets of an instance, without the hashes derived from them. */
+  revealSecrets(id: string): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.require(id).secrets).filter(([key]) => !key.endsWith(".hash")),
+    );
+  }
+
+  async serialDevices(): Promise<SerialDevice[]> {
+    this.requireDocker();
+    const devices = await listSerialDevices(this.docker, {
+      [LABEL_SOWEL_ID]: this.deps.sowelId,
+    });
+    return devices.map((device) => ({
+      ...device,
+      usedBy:
+        this.store.list().find((i) => Object.values(i.inputs).includes(device.path))?.name ?? null,
+    }));
+  }
+
+  // ── Installing ────────────────────────────────────────────
+
+  async install(request: InstallRequest): Promise<StartedOperation> {
+    const { available, architecture, hostNetwork, reason } = await this.availability();
+    if (!available) throw this.unavailable(reason);
+
+    const entry = this.catalog.get(request.serviceId);
+    if (!entry)
+      throw new ServiceError(404, "unknown_service", "This service is not in the catalog");
+    if (!this.catalog.isCompatible(entry)) {
+      throw new ServiceError(409, "sowel_too_old", `Needs Sowel ${entry.sowelVersion}`);
+    }
+    if (architecture && !entry.architectures.includes(architecture)) {
+      throw new ServiceError(409, "architecture", `Not available for ${architecture}`);
+    }
+    if (entry.manifest.network === "host" && !hostNetwork) {
+      throw new ServiceError(409, "host_network", "This machine cannot run it on its network");
+    }
+    if (!entry.manifest.multiple && this.store.list().some((i) => i.serviceId === entry.id)) {
+      throw new ServiceError(409, "already_installed", `${entry.name} is already installed`);
+    }
+
+    const name = this.checkName(request.name);
+    const inputs = resolveInputs(entry.manifest, request.inputs ?? {});
+    this.checkUnique(entry, inputs, null);
+    const { links, external } = this.resolveRequires(entry, request.requires ?? {}, null);
+
+    const now = new Date().toISOString();
+    const instance: ServiceInstance = {
+      id: randomUUID(),
+      serviceId: entry.id,
+      name,
+      containerName: await this.pickContainerName(entry.id),
+      entry,
+      previousEntry: null,
+      inputs,
+      secrets: generateSecrets(entry.manifest),
+      external,
+      hostPorts: {},
+      state: "installing",
+      stateReason: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    return this.operate(instance.id, "install", `${name} install`, {
+      before: () => {
+        this.store.insert(instance, links);
+        this.eventBus.emit({
+          type: "service.status.changed",
+          instanceId: instance.id,
+          state: "installing",
+          reason: null,
+        });
+      },
+      work: async (step) => {
+        const createdVolumes: string[] = [];
+        try {
+          const placement = await step("check", async () => {
+            await this.checkDevice(instance);
+            const place = await this.placement();
+            await this.checkPublishedPorts(entry, inputs);
+            if (place.loopbackPorts) {
+              instance.hostPorts = await this.allocateHostPorts(entry);
+              this.store.update(instance.id, { hostPorts: instance.hostPorts });
+            }
+            return place;
+          });
+          await step("pull", () => this.pull(instance.id, "install", entry));
+          await step("prepare", () => this.prepareVolumes(instance, createdVolumes));
+          await step("create", () => this.createContainer(instance, placement));
+          if (request.start === false) return "stopped";
+          await step("start", () => this.startContainer(instance));
+          await step("health", () => this.waitHealthy(instance));
+          return "running";
+        } catch (err) {
+          await this.removeOwnContainer(instance);
+          // Only what this install created: a volume found from a previous one
+          // carries data.
+          for (const volume of createdVolumes) await this.docker.removeVolume(volume);
+          this.store.delete(instance.id);
+          this.eventBus.emit({ type: "service.removed", instanceId: instance.id });
+          throw err;
+        }
+      },
+    });
+  }
+
+  private checkName(given: string, except?: string): string {
+    const name = given.trim();
+    if (!name || name.length > 60 || CONTROL_CHARACTER.test(name)) {
+      throw new ServiceError(400, "invalid_name", "The name is not valid");
+    }
+    const taken = this.store
+      .list()
+      .some((i) => i.id !== except && i.name.toLowerCase() === name.toLowerCase());
+    if (taken) throw new ServiceError(409, "name_taken", `The name "${name}" is already used`);
+    return name;
+  }
+
+  /** Two instances cannot share a dongle or a base topic. */
+  private checkUnique(
+    entry: ServiceCatalogEntry,
+    inputs: ServiceInstance["inputs"],
+    except: string | null,
+  ): void {
+    for (const input of entry.manifest.inputs) {
+      const value = inputs[input.key];
+      if (!input.unique || value === "") continue;
+      const other = this.store.list().find(
+        (i) =>
+          i.id !== except &&
+          // A device is unique across services, any other value within one.
+          (input.type === "serial"
+            ? Object.values(i.inputs).includes(value)
+            : i.serviceId === entry.id && i.inputs[input.key] === value),
+      );
+      if (other) {
+        throw new ServiceError(409, "input_taken", `${input.key}: already used by ${other.name}`);
+      }
+    }
+  }
+
+  private resolveRequires(
+    entry: ServiceCatalogEntry,
+    sources: Record<string, ServiceRequirementSource>,
+    self: string | null,
+  ): { links: Record<string, string>; external: ServiceInstance["external"] } {
+    const links: Record<string, string> = {};
+    const external: ServiceInstance["external"] = {};
+    for (const capability of Object.keys(sources)) {
+      if (!entry.manifest.requires.some((need) => need.capability === capability)) {
+        throw new ServiceError(400, "invalid_requirement", `${capability}: not required`);
+      }
+    }
+    for (const need of entry.manifest.requires) {
+      const source = sources[need.capability];
+      if (!source) {
+        throw new ServiceError(400, "requirement_unmet", `${need.capability}: is required`);
+      }
+      if (source.kind === "instance") {
+        const provider = this.store.get(source.instanceId);
+        const provides = provider?.entry.manifest.provides.some(
+          (p) => p.capability === need.capability,
+        );
+        if (!provider || !provides || provider.id === self) {
+          throw new ServiceError(
+            400,
+            "invalid_requirement",
+            `${need.capability}: this service does not provide it`,
+          );
+        }
+        links[need.capability] = provider.id;
+        continue;
+      }
+      const values: Record<string, string> = {};
+      for (const field of need.fields) {
+        const value = source.values[field.key] ?? "";
+        const wrong =
+          typeof value !== "string" ||
+          value.length > 1024 ||
+          CONTROL_CHARACTER.test(value) ||
+          (field.required === true && value.trim() === "");
+        if (wrong) {
+          throw new ServiceError(
+            400,
+            "invalid_requirement",
+            `${need.capability}.${field.key}: is not valid`,
+          );
+        }
+        values[field.key] = value;
+      }
+      external[need.capability] = values;
+    }
+    return { links, external };
+  }
+
+  private async pickContainerName(serviceId: string): Promise<string> {
+    const prefix = (await this.docker.self())?.compose?.projectName ?? "sowel";
+    const taken = new Set(this.store.list().map((i) => i.containerName));
+    let name = `${prefix}-${serviceId}`;
+    for (let n = 2; taken.has(name); n++) name = `${prefix}-${serviceId}-${n}`;
+    const existing = await this.docker.inspect(name);
+    if (existing) {
+      throw new ServiceError(
+        409,
+        "container_name_taken",
+        `A container named ${name} already exists, and Sowel did not create it`,
+      );
+    }
+    return name;
+  }
+
+  /** The Docker network of the services, with Sowel on it when it can be. */
+  private async placement(): Promise<ServicePlacement> {
+    const self = await this.docker.self();
+    const labels = { [LABEL_MANAGED]: "true", [LABEL_SOWEL_ID]: this.deps.sowelId };
+    if (!self || self.networkMode === "host") {
+      await this.docker.ensureNetwork(SERVICES_NETWORK, labels);
+      return { network: SERVICES_NETWORK, loopbackPorts: true };
+    }
+    const named = self.networks.filter(
+      (n) => !DOCKER_OWN_NETWORKS.includes(n) && n !== SERVICES_NETWORK,
+    );
+    const compose = self.compose ? `${self.compose.projectName}_default` : null;
+    const shared = named.find((n) => n === compose) ?? named[0];
+    if (shared) return { network: shared, loopbackPorts: false };
+    // Docker's default bridge resolves no names: use a network of our own.
+    await this.docker.ensureNetwork(SERVICES_NETWORK, labels);
+    await this.docker.connectNetwork(SERVICES_NETWORK, self.id);
+    return { network: SERVICES_NETWORK, loopbackPorts: false };
+  }
+
+  private async checkDevice(instance: ServiceInstance): Promise<void> {
+    const wanted = this.devicesOf(instance);
+    if (wanted.length === 0) return;
+    const present = await this.serialDevices();
+    const missing = wanted.find((path) => !present.some((device) => device.path === path));
+    if (missing) {
+      throw new ServiceError(409, "device_missing", `${missing} is not plugged in`);
+    }
+  }
+
+  private devicesOf(instance: ServiceInstance): string[] {
+    return instance.entry.manifest.inputs
+      .filter((input) => input.type === "serial")
+      .map((input) => instance.inputs[input.key])
+      .filter(isSerialDevicePath);
+  }
+
+  /**
+   * Refuse a port something already listens on, before creating anything.
+   * Asked to the host through the network's gateway; where that says nothing
+   * (Docker Desktop), Docker itself refuses at the start.
+   */
+  private async checkPublishedPorts(
+    entry: ServiceCatalogEntry,
+    inputs: ServiceInstance["inputs"],
+  ): Promise<void> {
+    const self = await this.docker.self();
+    const host = self && self.networkMode !== "host" ? self.gateway : "127.0.0.1";
+    if (!host) return;
+    for (const { publish, protocol } of entry.manifest.ports) {
+      if (!publish || protocol !== "tcp" || inputs[publish.input] !== true) continue;
+      const taken = await new Promise<boolean>((resolvePromise) => {
+        const socket = connect({ host, port: publish.hostPort, timeout: 1_000 });
+        const answer = (value: boolean) => {
+          socket.destroy();
+          resolvePromise(value);
+        };
+        socket.once("connect", () => answer(true));
+        socket.once("timeout", () => answer(false));
+        socket.once("error", () => answer(false));
+      });
+      if (taken) {
+        throw new ServiceError(
+          409,
+          "port_taken",
+          `Port ${publish.hostPort} is already used on this machine`,
+        );
+      }
+    }
+  }
+
+  /** One free port of 127.0.0.1 per service port, kept for good. */
+  private async allocateHostPorts(entry: ServiceCatalogEntry): Promise<Record<string, number>> {
+    const ports: Record<string, number> = {};
+    const used = new Set(this.store.list().flatMap((i) => Object.values(i.hostPorts)));
+    for (const { port, publish } of entry.manifest.ports) {
+      let free: number;
+      do {
+        free = await new Promise<number>((resolvePromise, rejectPromise) => {
+          const server = createServer();
+          server.once("error", rejectPromise);
+          server.listen(0, "127.0.0.1", () => {
+            const address = server.address();
+            server.close(() =>
+              resolvePromise(typeof address === "object" && address ? address.port : 0),
+            );
+          });
+        });
+      } while (used.has(free) || free === publish?.hostPort);
+      used.add(free);
+      ports[String(port)] = free;
+    }
+    return ports;
+  }
+
+  private async pull(
+    instanceId: string,
+    operation: ServiceOperation,
+    entry: ServiceCatalogEntry,
+  ): Promise<void> {
+    const ref = imageRef(entry, entry.digest);
+    if (await this.docker.hasImage(ref)) return;
+    await this.docker.pull(ref, (percent) => {
+      this.eventBus.emit({
+        type: "service.operation.progress",
+        instanceId,
+        operation,
+        step: "pull",
+        status: "running",
+        percent,
+      });
+    });
+  }
+
+  private async prepareVolumes(instance: ServiceInstance, created: string[]): Promise<void> {
+    for (const volume of instance.entry.manifest.volumes) {
+      const name = volumeName(instance.containerName, volume.name);
+      const existing = await this.docker.inspectVolume(name);
+      if (existing) {
+        const mine =
+          existing.labels[LABEL_SOWEL_ID] === this.deps.sowelId &&
+          existing.labels[LABEL_SERVICE] === instance.serviceId;
+        if (!mine) {
+          throw new ServiceError(
+            409,
+            "volume_taken",
+            `A volume named ${name} already exists, and Sowel did not create it`,
+          );
+        }
+        this.logger.info({ volume: name }, "Data of a previous install found, reused");
+        continue;
+      }
+      await this.docker.createVolume(name, instanceLabels(this.deps.sowelId, instance));
+      created.push(name);
+    }
+  }
+
+  private async createContainer(
+    instance: ServiceInstance,
+    placement: ServicePlacement,
+  ): Promise<void> {
+    const { manifest } = instance.entry;
+    const values = templateValues(
+      instance,
+      this.capabilitiesFor(instance),
+      (port) => `${instance.containerName}:${port}`,
+      manifest,
+    );
+    const spec = buildContainerSpec({
+      manifest,
+      image: imageRef(instance.entry, instance.entry.digest),
+      instance,
+      sowelId: this.deps.sowelId,
+      values,
+      placement,
+    });
+    const id = await this.docker.createContainer(spec);
+    const files = [];
+    for (const file of buildFiles(manifest, values)) {
+      if (file.seed && (await this.docker.readFile(id, file.path)) !== null) continue;
+      files.push(file);
+    }
+    await this.docker.putFiles(id, files);
+  }
+
+  /** The values of everything an instance requires, seen from a service. */
+  private capabilitiesFor(instance: ServiceInstance): Record<string, Record<string, string>> {
+    const values: Record<string, Record<string, string>> = { ...instance.external };
+    for (const [capability, providerId] of Object.entries(this.store.requiresOf(instance.id))) {
+      values[capability] = this.provided(providerId, capability, "service");
+    }
+    return values;
+  }
+
+  /**
+   * The values an instance gives for a capability. Services reach each other by
+   * container name; Sowel too, unless it is not on their network.
+   */
+  provided(
+    instanceId: string,
+    capability: string,
+    consumer: "service" | "sowel",
+  ): Record<string, string> {
+    const instance = this.require(instanceId);
+    const { manifest } = instance.entry;
+    const provide = manifest.provides.find((p) => p.capability === capability);
+    if (!provide) throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
+    const address = (port: number): string => {
+      const bound = instance.hostPorts[String(port)];
+      if (consumer === "service" || !bound) return `${instance.containerName}:${port}`;
+      const publish = manifest.ports.find((p) => p.port === port)?.publish;
+      const open = publish && instance.inputs[publish.input] === true;
+      return `127.0.0.1:${open ? publish.hostPort : bound}`;
+    };
+    const values = templateValues(instance, this.capabilitiesFor(instance), address, manifest);
+    return Object.fromEntries(
+      Object.entries(provide.values).map(([key, text]) => [key, fillTemplate(text, values)]),
+    );
+  }
+
+  private async startContainer(instance: ServiceInstance): Promise<void> {
+    this.restarts.clear(instance.id);
+    try {
+      await this.docker.start(instance.containerName);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (isDeviceMissing(message)) {
+        throw new ServiceError(409, "device_missing", "Its USB device is not plugged in", {
+          cause: err,
+        });
+      }
+      if (/port is already allocated|address already in use/i.test(message)) {
+        throw new ServiceError(409, "port_taken", "A port it needs is already used", {
+          cause: err,
+        });
+      }
+      throw err;
+    }
+  }
+
+  private async waitHealthy(instance: ServiceInstance): Promise<void> {
+    const { startTimeoutS } = instance.entry.manifest.health;
+    const deadline = Date.now() + startTimeoutS * 1000;
+    let why = `not ready after ${startTimeoutS} s`;
+    for (;;) {
+      const inspect = await this.docker.inspect(instance.containerName);
+      const { state } = deriveState(inspect, false);
+      if (state === "running") return;
+      if (state === "needs_attention") {
+        throw new ServiceError(409, "device_missing", "Its USB device is not plugged in");
+      }
+      if (state === "missing") throw new Error("its container was removed meanwhile");
+      if ((inspect?.RestartCount ?? 0) >= MAX_RESTARTS_AT_START) {
+        why = "it stops as soon as it starts";
+        break;
+      }
+      if (Date.now() >= deadline) break;
+      await new Promise((r) => setTimeout(r, this.deps.healthPollMs ?? HEALTH_POLL_MS));
+    }
+    const container = (await this.docker.client()).getContainer(instance.containerName);
+    const tail = await this.docker.logTail(container);
+    throw new ServiceError(409, "not_healthy", tail ? `${why}: ${tail}` : why);
+  }
+
+  // ── Everyday actions ──────────────────────────────────────
+
+  startInstance(id: string): Promise<ServiceInstanceView> {
+    return this.act(id, "start", (instance) => this.startContainer(instance));
+  }
+
+  stopInstance(id: string): Promise<ServiceInstanceView> {
+    return this.act(id, "stop", async (instance) => {
+      await this.docker.stop(instance.containerName);
+      this.restarts.clear(id);
+    });
+  }
+
+  restartInstance(id: string): Promise<ServiceInstanceView> {
+    return this.act(id, "restart", async (instance) => {
+      // Stop then start, so a missing device is told as it is for a start.
+      await this.docker.stop(instance.containerName);
+      await this.startContainer(instance);
+    });
+  }
+
+  private async act(
+    id: string,
+    action: string,
+    work: (instance: ServiceInstance) => Promise<void>,
+  ): Promise<ServiceInstanceView> {
+    const instance = this.require(id);
+    this.requireDocker();
+    const release = this.docker.lock.acquire(`${instance.name} ${action}`);
+    this.busy.add(id);
+    try {
+      await this.requireOwnContainer(instance);
+      await work(instance);
+    } finally {
+      this.busy.delete(id);
+      release();
+      await this.refresh(id);
+    }
+    return this.get(id);
+  }
+
+  /** New name, inputs or sources: the container is replaced, its data kept. */
+  async reconfigure(id: string, request: ReconfigureRequest): Promise<StartedOperation> {
+    const instance = this.require(id);
+    this.requireDocker();
+    const { entry } = instance;
+    const name =
+      request.name === undefined ? instance.name : this.checkName(request.name, instance.id);
+    const inputs = resolveInputs(entry.manifest, { ...instance.inputs, ...request.inputs });
+    this.checkUnique(entry, inputs, id);
+    const links = this.store.requiresOf(id);
+    const resolved = request.requires
+      ? this.resolveRequires(entry, request.requires, id)
+      : { links, external: instance.external };
+
+    return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
+      before: () => this.store.update(id, { name }),
+      work: async (step) => {
+        const next: Settings = {
+          entry,
+          inputs,
+          external: resolved.external,
+          secrets: instance.secrets,
+        };
+        const state = await this.replace(
+          instance,
+          next,
+          step,
+          async () => {
+            const opened = { ...instance, ...next };
+            await this.checkDevice(opened);
+            const newlyPublished = Object.fromEntries(
+              Object.entries(inputs).map(([key, value]) => [
+                key,
+                value === instance.inputs[key] ? false : value,
+              ]),
+            );
+            await this.checkPublishedPorts(entry, newlyPublished);
+          },
+          resolved.links,
+        );
+        await this.pushToConsumers(id, step);
+        return state;
+      },
+    });
+  }
+
+  /** Make the container of an instance again: it was removed, or never made. */
+  async recreate(id: string): Promise<StartedOperation> {
+    const instance = this.require(id);
+    this.requireDocker();
+    return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+      work: (step) => this.replace(instance, instance, step, () => this.checkDevice(instance)),
+    });
+  }
+
+  /**
+   * Replace an instance's container by one with other settings. When the new
+   * one does not start, the previous settings and container come back, and the
+   * failure is reported all the same.
+   */
+  protected async replace(
+    current: ServiceInstance,
+    next: Settings,
+    step: Step,
+    check: () => Promise<void>,
+    links: Record<string, string> = this.store.requiresOf(current.id),
+  ): Promise<ServiceState> {
+    const previousLinks = this.store.requiresOf(current.id);
+    const before = await this.docker.inspect(current.containerName);
+    if (before && !this.owns(before, current)) throw this.foreignContainer(current);
+    // An instance the admin stopped stays stopped with its new settings.
+    const wasStopped = before !== null && deriveState(before, false).state === "stopped";
+
+    const place = await step("check", async () => {
+      await check();
+      return this.placement();
+    });
+    await step("pull", () => this.pull(current.id, "reconfigure", next.entry));
+
+    const put = async (settings: Settings, sources: Record<string, string>): Promise<void> => {
+      this.store.update(current.id, {
+        entry: settings.entry,
+        inputs: settings.inputs,
+        secrets: settings.secrets,
+        external: settings.external,
+      });
+      this.store.setRequires(current.id, sources);
+      await this.removeOwnContainer(current);
+      const instance = this.require(current.id);
+      await this.prepareVolumes(instance, []);
+      await this.createContainer(instance, place);
+    };
+
+    try {
+      await step("create", () => put(next, links));
+      if (wasStopped) return "stopped";
+      const instance = this.require(current.id);
+      await step("start", () => this.startContainer(instance));
+      await step("health", () => this.waitHealthy(instance));
+      return "running";
+    } catch (err) {
+      this.logger.warn({ err, instanceId: current.id }, "New settings failed, going back");
+      try {
+        await put(current, previousLinks);
+        if (!wasStopped) await this.startContainer(this.require(current.id));
+      } catch (rollbackErr) {
+        this.logger.error({ err: rollbackErr, instanceId: current.id }, "Going back failed");
+      }
+      throw err;
+    }
+  }
+
+  /** Services that read this one's values get their container made again. */
+  private async pushToConsumers(id: string, step: Step): Promise<void> {
+    for (const consumerId of this.consumersOf(id)) {
+      const consumer = this.require(consumerId);
+      this.busy.add(consumerId);
+      try {
+        await step("wire", () =>
+          this.replace(
+            consumer,
+            consumer,
+            (_, work) => work(),
+            async () => {},
+          ),
+        );
+      } finally {
+        this.busy.delete(consumerId);
+        await this.refresh(consumerId);
+      }
+    }
+  }
+
+  // ── Uninstalling ──────────────────────────────────────────
+
+  async uninstall(
+    id: string,
+    options: { deleteData?: boolean; confirmName?: string } = {},
+  ): Promise<StartedOperation> {
+    const instance = this.require(id);
+    this.requireDocker();
+    const consumers = this.consumersOf(id).map((c) => this.require(c).name);
+    if (consumers.length > 0) {
+      throw new ServiceError(409, "in_use", `Used by ${consumers.join(", ")}`);
+    }
+    const { manifest } = instance.entry;
+    if (options.deleteData && manifest.preciousData && options.confirmName !== instance.name) {
+      throw new ServiceError(400, "confirm_name", "Type the service's name to delete its data");
+    }
+    return this.operate(id, "uninstall", `${instance.name} uninstall`, {
+      work: async (step) => {
+        await step("remove", async () => {
+          await this.removeOwnContainer(instance);
+          if (options.deleteData) {
+            for (const volume of manifest.volumes) {
+              const name = volumeName(instance.containerName, volume.name);
+              const existing = await this.docker.inspectVolume(name);
+              if (existing?.labels[LABEL_SOWEL_ID] === this.deps.sowelId) {
+                await this.docker.removeVolume(name);
+              }
+            }
+          }
+          this.store.delete(id);
+        });
+        this.restarts.clear(id);
+        this.alarmed.delete(id);
+        this.eventBus.emit({ type: "service.removed", instanceId: id });
+        return null;
+      },
+    });
+  }
+
+  // ── Shared plumbing ───────────────────────────────────────
+
+  /**
+   * Run a long operation under the Docker lock. Returns once it has started;
+   * its steps and its end go out as events. `work` answers the state the
+   * instance ends in, or null when there is no instance any more.
+   */
+  private operate(
+    id: string,
+    operation: ServiceOperation,
+    holder: string,
+    run: { before?: () => void; work: (step: Step) => Promise<ServiceState | null> },
+  ): StartedOperation {
+    const release = this.docker.lock.acquire(holder);
+    this.busy.add(id);
+    let view: ServiceInstanceView;
+    try {
+      run.before?.();
+      view = this.get(id);
+    } catch (err) {
+      this.busy.delete(id);
+      release();
+      throw err;
+    }
+
+    const step: Step = async (name, work) => {
+      const tell = (status: "running" | "done" | "failed", message?: string) =>
+        this.eventBus.emit({
+          type: "service.operation.progress",
+          instanceId: id,
+          operation,
+          step: name,
+          status,
+          ...(message ? { message } : {}),
+        });
+      tell("running");
+      try {
+        const result = await work();
+        tell("done");
+        return result;
+      } catch (err) {
+        tell("failed", err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+    };
+
+    const done = (async () => {
+      try {
+        const state = await run.work(step);
+        if (state) this.setState(id, state, null);
+        this.logger.info(
+          { instanceId: id, service: view.name, operation },
+          "Service operation done",
+        );
+      } catch (err) {
+        this.logger.error({ err, instanceId: id, operation }, "Service operation failed");
+        const reason = err instanceof ServiceError ? err.code : "failed";
+        this.setState(id, reason === "device_missing" ? "needs_attention" : "error", reason);
+      } finally {
+        this.busy.delete(id);
+        release();
+        await this.refresh(id);
+      }
+    })();
+    return { instance: view, done };
+  }
+
+  private owns(
+    inspect: Pick<Dockerode.ContainerInspectInfo, "Config">,
+    instance: Pick<ServiceInstance, "id">,
+  ): boolean {
+    const labels = inspect.Config?.Labels ?? {};
+    return (
+      labels[LABEL_MANAGED] === "true" &&
+      labels[LABEL_SOWEL_ID] === this.deps.sowelId &&
+      labels[LABEL_INSTANCE] === instance.id
+    );
+  }
+
+  private foreignContainer(instance: ServiceInstance): ServiceError {
+    return new ServiceError(
+      409,
+      "foreign_container",
+      `The container ${instance.containerName} was not created by Sowel`,
+    );
+  }
+
+  private async requireOwnContainer(instance: ServiceInstance): Promise<void> {
+    const inspect = await this.docker.inspect(instance.containerName);
+    if (!inspect) {
+      throw new ServiceError(409, "container_missing", "Its container was removed: recreate it");
+    }
+    if (!this.owns(inspect, instance)) throw this.foreignContainer(instance);
+  }
+
+  /** Remove the instance's container, by the id just checked. */
+  private async removeOwnContainer(instance: ServiceInstance): Promise<void> {
+    const inspect = await this.docker.inspect(instance.containerName);
+    if (!inspect) return;
+    if (!this.owns(inspect, instance)) {
+      this.logger.warn({ container: instance.containerName }, "Not Sowel's container, left alone");
+      return;
+    }
+    // Gives the service the time to write its data, which a forced removal does not.
+    if (inspect.State.Running) await this.docker.stop(inspect.Id);
+    await this.docker.remove(inspect.Id);
+  }
+
+  private require(id: string): ServiceInstance {
+    const instance = this.store.get(id);
+    if (!instance) throw new ServiceError(404, "unknown_instance", "Unknown service");
+    return instance;
+  }
+
+  private requireDocker(): void {
+    if (this.deps.shadowMode) throw this.unavailable("shadow");
+    if (!this.docker.isAvailable()) throw this.unavailable("no_socket");
+  }
+
+  private unavailable(reason: ServiceAvailability["reason"]): ServiceError {
+    return new ServiceError(
+      503,
+      `unavailable_${reason ?? "unknown"}`,
+      reason === "shadow"
+        ? "Services cannot be changed from a shadow instance"
+        : "Docker is not available to Sowel",
+    );
+  }
+}

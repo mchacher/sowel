@@ -44,6 +44,8 @@ export interface DockerSelf {
   networkMode: string;
   /** Names of the networks the container is on. */
   networks: string[];
+  /** Address of the host on those networks, to probe its ports. */
+  gateway: string | null;
   publishedPorts: PublishedPort[];
 }
 
@@ -220,6 +222,10 @@ export class DockerHost {
       compose: composeContextFromLabels(data.Config?.Labels),
       networkMode: data.HostConfig?.NetworkMode ?? "default",
       networks: Object.keys(data.NetworkSettings?.Networks ?? {}),
+      gateway:
+        Object.values(data.NetworkSettings?.Networks ?? {})
+          .map((network) => network?.Gateway)
+          .find(Boolean) ?? null,
       publishedPorts,
     };
   }
@@ -267,6 +273,16 @@ export class DockerHost {
         );
       });
     });
+  }
+
+  async hasImage(ref: string): Promise<boolean> {
+    try {
+      await (await this.client()).getImage(ref).inspect();
+      return true;
+    } catch (err) {
+      if (isNotFound(err)) return false;
+      throw err;
+    }
   }
 
   async removeImage(ref: string): Promise<void> {
@@ -376,6 +392,56 @@ export class DockerHost {
       await (await this.client()).getContainer(container).remove({ force: true, v: true });
     } catch (err) {
       if (!isNotFound(err)) throw err;
+    }
+  }
+
+  /**
+   * Run a short-lived container to its end and give back what it printed.
+   * No network, no privilege, no Docker socket: `binds` is all it sees.
+   */
+  async runOnce(args: {
+    image: string;
+    cmd: string[];
+    binds: string[];
+    labels: Record<string, string>;
+    timeoutMs: number;
+  }): Promise<string> {
+    const docker = await this.client();
+    if (!(await this.hasImage(args.image))) await this.pull(args.image);
+    const container = await docker.createContainer({
+      Image: args.image,
+      Cmd: args.cmd,
+      Labels: args.labels,
+      HostConfig: {
+        Binds: args.binds,
+        NetworkMode: "none",
+        CapDrop: ["ALL"],
+        SecurityOpt: ["no-new-privileges"],
+      },
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await container.start();
+      const result = (await Promise.race([
+        container.wait(),
+        new Promise<never>((_, rejectWait) => {
+          timer = setTimeout(
+            () => rejectWait(new Error("the helper container did not finish")),
+            args.timeoutMs,
+          );
+        }),
+      ])) as { StatusCode?: number };
+      const raw = await container.logs({ stdout: true, stderr: true });
+      const output = demuxDockerLogs(Buffer.from(raw as unknown as Buffer));
+      if (result.StatusCode !== 0) {
+        throw new Error(`the helper container failed: ${output.trim().slice(0, 200)}`);
+      }
+      return output;
+    } finally {
+      clearTimeout(timer);
+      await this.remove(container.id).catch((err: unknown) => {
+        this.logger.warn({ err }, "Helper container not removed");
+      });
     }
   }
 

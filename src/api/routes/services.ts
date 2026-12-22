@@ -1,0 +1,251 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { AuditLogger } from "../../core/audit-logger.js";
+import type { UserManager } from "../../auth/user-manager.js";
+import { requireAdmin } from "../../auth/auth-middleware.js";
+import type { ServiceCatalog } from "../../services/service-catalog.js";
+import type {
+  InstallRequest,
+  ReconfigureRequest,
+  ServiceManager,
+} from "../../services/service-manager.js";
+import { buildManualInstall } from "../../services/manual-install.js";
+import { OperationInProgressError } from "../../services/operation-lock.js";
+import { ServiceError } from "../../services/service-error.js";
+import { buildActor } from "../audit-context.js";
+
+// Spec 238 — managed services. Administrators only, reads included: they carry
+// logs, addresses and, on request, credentials.
+
+const BASE = "/api/v1/services";
+const LOG_LINES = 500;
+
+const valuesSchema = {
+  type: "object",
+  maxProperties: 50,
+  additionalProperties: { type: ["string", "boolean"], maxLength: 1024 },
+};
+const requiresSchema = {
+  type: "object",
+  maxProperties: 10,
+  additionalProperties: {
+    type: "object",
+    required: ["kind"],
+    additionalProperties: false,
+    properties: {
+      kind: { type: "string", enum: ["instance", "external"] },
+      instanceId: { type: "string", maxLength: 64 },
+      values: {
+        type: "object",
+        maxProperties: 20,
+        additionalProperties: { type: "string", maxLength: 1024 },
+      },
+    },
+    if: { properties: { kind: { const: "instance" } } },
+    then: { required: ["instanceId"] },
+    else: { required: ["values"] },
+  },
+};
+const nameSchema = { type: "string", minLength: 1, maxLength: 60 };
+
+const installSchema = {
+  type: "object",
+  required: ["serviceId", "name"],
+  additionalProperties: false,
+  properties: {
+    serviceId: { type: "string", maxLength: 40 },
+    name: nameSchema,
+    inputs: valuesSchema,
+    requires: requiresSchema,
+    start: { type: "boolean" },
+  },
+};
+const reconfigureSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: { name: nameSchema, inputs: valuesSchema, requires: requiresSchema },
+};
+const uninstallSchema = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: { deleteData: { type: "boolean" }, confirmName: { type: "string", maxLength: 60 } },
+};
+const manualSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    inputs: valuesSchema,
+    external: {
+      type: "object",
+      maxProperties: 10,
+      additionalProperties: {
+        type: "object",
+        maxProperties: 20,
+        additionalProperties: { type: "string", maxLength: 1024 },
+      },
+    },
+  },
+};
+
+export interface ServiceRoutesDeps {
+  serviceManager: ServiceManager;
+  serviceCatalog: ServiceCatalog;
+  auditLogger: AuditLogger;
+  userManager: UserManager;
+}
+
+type Id = { Params: { id: string } };
+
+export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesDeps): void {
+  const { serviceManager, serviceCatalog, auditLogger, userManager } = deps;
+
+  // On each route rather than on a path prefix: nothing to bypass by encoding.
+  const preHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    requireAdmin(request, reply);
+    if (reply.sent) return reply;
+  };
+
+  const errorHandler = (err: unknown, _: FastifyRequest, reply: FastifyReply) => {
+    if (err instanceof ServiceError) {
+      return reply.code(err.status).send({ error: err.message, code: err.code });
+    }
+    if (err instanceof OperationInProgressError) {
+      return reply.code(409).send({ error: err.message, code: "busy", holder: err.holder });
+    }
+    throw err;
+  };
+
+  const audit = (
+    request: FastifyRequest,
+    action: string,
+    targetId: string,
+    meta: Record<string, unknown>,
+  ): void => {
+    auditLogger.log({
+      ...buildActor(request, userManager),
+      action: `service.${action}`,
+      targetType: "service",
+      targetId,
+      ip: request.ip,
+      meta,
+    });
+  };
+
+  const options = { preHandler, errorHandler };
+
+  app.get(`${BASE}/availability`, options, async () => serviceManager.availability());
+
+  app.get(`${BASE}/catalog`, options, async () =>
+    serviceCatalog
+      .list()
+      .map((entry) => ({ ...entry, compatible: serviceCatalog.isCompatible(entry) })),
+  );
+
+  app.get(`${BASE}/host/serial-devices`, options, async () => serviceManager.serialDevices());
+
+  app.get(`${BASE}/instances`, options, async () => serviceManager.list());
+
+  app.get<Id>(`${BASE}/instances/:id`, options, async (request) =>
+    serviceManager.get(request.params.id),
+  );
+
+  app.post<{ Body: InstallRequest }>(
+    `${BASE}/instances`,
+    { ...options, schema: { body: installSchema } },
+    async (request, reply) => {
+      const { instance } = await serviceManager.install(request.body);
+      audit(request, "install", instance.id, {
+        service: instance.serviceId,
+        name: instance.name,
+        start: request.body.start !== false,
+      });
+      return reply.code(202).send(instance);
+    },
+  );
+
+  app.put<Id & { Body: ReconfigureRequest }>(
+    `${BASE}/instances/:id`,
+    { ...options, schema: { body: reconfigureSchema } },
+    async (request, reply) => {
+      const { instance } = await serviceManager.reconfigure(request.params.id, request.body);
+      // Which inputs, not their values: a source may carry a password.
+      audit(request, "reconfigure", instance.id, {
+        name: instance.name,
+        inputs: Object.keys(request.body.inputs ?? {}),
+        requires: Object.keys(request.body.requires ?? {}),
+      });
+      return reply.code(202).send(instance);
+    },
+  );
+
+  app.delete<Id & { Body: { deleteData?: boolean; confirmName?: string } | null }>(
+    `${BASE}/instances/:id`,
+    { ...options, schema: { body: uninstallSchema } },
+    async (request, reply) => {
+      const body = request.body ?? {};
+      const { instance } = await serviceManager.uninstall(request.params.id, body);
+      audit(request, "uninstall", instance.id, {
+        name: instance.name,
+        deleteData: body.deleteData === true,
+      });
+      return reply.code(202).send(instance);
+    },
+  );
+
+  const actions = {
+    start: (id: string) => serviceManager.startInstance(id),
+    stop: (id: string) => serviceManager.stopInstance(id),
+    restart: (id: string) => serviceManager.restartInstance(id),
+  };
+  for (const [action, run] of Object.entries(actions)) {
+    app.post<Id>(`${BASE}/instances/:id/${action}`, options, async (request) => {
+      const instance = await run(request.params.id);
+      audit(request, action, instance.id, { name: instance.name });
+      return instance;
+    });
+  }
+
+  app.post<Id>(`${BASE}/instances/:id/recreate`, options, async (request, reply) => {
+    const { instance } = await serviceManager.recreate(request.params.id);
+    audit(request, "recreate", instance.id, { name: instance.name });
+    return reply.code(202).send(instance);
+  });
+
+  // The last lines, asked again by the page to follow them; all of it with
+  // `?all=true`, as a file.
+  app.get<Id & { Querystring: { all?: string } }>(
+    `${BASE}/instances/:id/logs`,
+    options,
+    async (request, reply) => {
+      const all = request.query.all === "true";
+      const text = await serviceManager.logs(request.params.id, all ? "all" : LOG_LINES);
+      reply.type("text/plain; charset=utf-8").header("X-Content-Type-Options", "nosniff");
+      if (all) {
+        const { containerName } = serviceManager.get(request.params.id);
+        reply.header("Content-Disposition", `attachment; filename="${containerName}.log"`);
+      }
+      return text;
+    },
+  );
+
+  app.post<Id>(`${BASE}/instances/:id/secrets/reveal`, options, async (request, reply) => {
+    const secrets = serviceManager.revealSecrets(request.params.id);
+    audit(request, "reveal", request.params.id, {});
+    reply.header("Cache-Control", "no-store");
+    return secrets;
+  });
+
+  app.post<Id & { Body: { inputs?: object; external?: Record<string, Record<string, string>> } }>(
+    `${BASE}/:id/manual`,
+    { ...options, schema: { body: manualSchema } },
+    async (request, reply) => {
+      const entry = serviceCatalog.get(request.params.id);
+      if (!entry) throw new ServiceError(404, "unknown_service", "Unknown service");
+      reply.header("Cache-Control", "no-store");
+      return buildManualInstall(
+        entry,
+        (request.body.inputs ?? {}) as Record<string, unknown>,
+        request.body.external ?? {},
+      );
+    },
+  );
+}

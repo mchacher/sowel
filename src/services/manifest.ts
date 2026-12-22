@@ -151,7 +151,17 @@ function checkManifest(check: Check, value: unknown): void {
   const inputKeys: string[] = [];
   check.list(value.inputs, `${m}.inputs`).forEach((input, i) => {
     const where = `${m}.inputs[${i}]`;
-    const fields = ["key", "type", "label", "help", "default", "required", "pattern", "options"];
+    const fields = [
+      "key",
+      "type",
+      "label",
+      "help",
+      "default",
+      "required",
+      "unique",
+      "pattern",
+      "options",
+    ];
     if (!check.object(input, where, fields)) return;
     if (!check.text(input.key, `${where}.key`, KEY)) return;
     inputs.set(input.key, input.type);
@@ -160,6 +170,7 @@ function checkManifest(check: Check, value: unknown): void {
     check.localized(input.label, `${where}.label`);
     if (input.help !== undefined) check.localized(input.help, `${where}.help`);
     if (input.required !== undefined) check.bool(input.required, `${where}.required`);
+    if (input.unique !== undefined) check.bool(input.unique, `${where}.unique`);
     if (!["text", "toggle", "choice", "serial"].includes(input.type as string)) {
       check.fail(`${where}.type`, `"${String(input.type)}" is not allowed`);
     }
