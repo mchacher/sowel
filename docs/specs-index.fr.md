@@ -359,6 +359,12 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | --- | ------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 230 | Annexes Solite : un boîtier Solite affiché et commandé depuis Sowel | 🟡     | Tranches A à E construites : un admin rattache un boîtier Solite (`AnnexClient`, mDNS `annexes/discovered`) ; pièces, équipements, appareils repris en lecture seule (`AnnexMirror`, `annexId`, 409) ; ordres au boîtier ; recettes et modes affichés. Livrée en v1.93.0. |
 
+## Services gérés (brouillon)
+
+| #   | Titre                                                         | Statut | Résumé                                                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 238 | Services gérés : des services packagés installés depuis Sowel | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Non publiée. |
+
 ---
 
 ## Comment utiliser cet index après une perte de contexte
