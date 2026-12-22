@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+import { en, fr } from "./all-texts";
 import i18n from "./index";
 
 // Spec 196, slice 2a — the plugins page read « 1 appareils »: the count was

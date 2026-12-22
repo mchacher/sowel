@@ -1,3 +1,4 @@
+import "../../i18n/services";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, FileText, Loader2, RefreshCw } from "lucide-react";
