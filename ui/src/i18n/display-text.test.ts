@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+import { en, fr } from "./all-texts";
 
 // #1343: no middle dot (U+00B7) and no em dash (U+2014) in what the
 // interface shows. A separator reads as a comma, a colon, a line break or two

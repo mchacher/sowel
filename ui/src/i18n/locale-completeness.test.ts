@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+import { en, fr } from "./all-texts";
 import type {
   ArbiterDecisionKind,
   ArbiterQuarterState,

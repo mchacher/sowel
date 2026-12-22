@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sidebar } from "./Sidebar";
 import { ConnectionStatus } from "./ConnectionStatus";
@@ -51,7 +51,6 @@ import { PageFallback } from "./PageFallback";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HeaderPill } from "./HeaderPill";
 import { AlarmsSheet } from "./AlarmsSheet";
-import { UpdatesSheet } from "./UpdatesSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
@@ -69,6 +68,12 @@ import { useModes } from "../../store/useModes";
 import { getSettings } from "../../api";
 import { useSharedAccess } from "../../store/useSharedAccess";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
+import { importWithReload } from "../../lib/lazy-page";
+
+// #1187: fetched when it is first opened, with the services texts it shows.
+const UpdatesSheet = lazy(() =>
+  importWithReload(() => import("./UpdatesSheet")).then((m) => ({ default: m.UpdatesSheet })),
+);
 
 /**
  * The routed page. Most pages are lazy-loaded (#1187): the layout stays while
@@ -110,6 +115,8 @@ export function AppLayout() {
   const issues = useVisibleIssues();
   const [alarmsOpen, setAlarmsOpen] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
+  // Stays mounted once opened: an update in progress outlives a closed sheet.
+  const [updatesWanted, setUpdatesWanted] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Updates pill: combines Sowel core + plugin updates into a single counter.
@@ -232,7 +239,10 @@ export function AppLayout() {
                     count={totalUpdates}
                     tone="info"
                     title={t("updates.pill.title", { count: totalUpdates })}
-                    onClick={() => setUpdatesOpen(true)}
+                    onClick={() => {
+                      setUpdatesWanted(true);
+                      setUpdatesOpen(true);
+                    }}
                   />
                 )}
                 {/* Spec 220 — the restart is made from Administration > Property,
@@ -289,7 +299,11 @@ export function AppLayout() {
         <AlarmsSheet open={alarmsOpen} onClose={() => setAlarmsOpen(false)} />
 
         {/* Updates sheet — lists Sowel core + outdated plugins with per-row actions */}
-        <UpdatesSheet open={updatesOpen} onClose={() => setUpdatesOpen(false)} />
+        {updatesWanted && (
+          <Suspense fallback={null}>
+            <UpdatesSheet open={updatesOpen} onClose={() => setUpdatesOpen(false)} />
+          </Suspense>
+        )}
 
         {/* First-login Home setup wizard — blocks the UI when home.name is empty.
           Rendered BEFORE UpdateOverlay so that an active restart (e.g. the one

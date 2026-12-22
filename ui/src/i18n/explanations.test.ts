@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+import { en, fr } from "./all-texts";
 
 // Issue #1162 — explanations are short (design-system/README.md, "Explanations").
 //

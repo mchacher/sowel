@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import en from "./locales/en.json";
-import fr from "./locales/fr.json";
+import { en, fr } from "./all-texts";
 
 // Spec 196, slice 2a — French typography in fr.json, locked.
 //

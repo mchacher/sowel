@@ -1,3 +1,4 @@
+import "../../i18n/services";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
