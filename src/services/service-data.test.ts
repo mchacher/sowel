@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { extract, pack } from "tar-stream";
 import {
   checkServiceData,
+  instanceFolder,
   loadServiceData,
   saveServiceData,
   ServiceDataTooLargeError,
@@ -92,5 +93,15 @@ describe("service data", () => {
     ).rejects.toThrow(ServiceDataTooLargeError);
     expect(statSync(join(dir, "0.tar")).size).toBe(8);
     expect(existsSync(`${dir}.partial`)).toBe(false);
+  });
+});
+
+describe("instanceFolder", () => {
+  it("makes a path of an instance id, and of nothing else", () => {
+    const id = "f18baca8-1804-4968-a106-bbe0b79296e5";
+    expect(instanceFolder("/data/snapshots", id)).toBe(`/data/snapshots/${id}`);
+    for (const bad of ["", ".", "..", "../..", "/etc", `../${id}`, `${id}/..`]) {
+      expect(() => instanceFolder("/data/snapshots", bad)).toThrow(/Invalid service instance id/);
+    }
   });
 });

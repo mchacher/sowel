@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, statfs, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ServiceDataExporter, ServiceExport } from "../backup/backup-manager.js";
 import type { EventBus } from "../core/event-bus.js";
@@ -45,6 +44,7 @@ import type { ServiceCatalog } from "./service-catalog.js";
 import {
   checkServiceData,
   copyServiceData,
+  instanceFolder,
   loadServiceData,
   saveServiceData,
   ServiceDataTooLargeError,
@@ -1205,7 +1205,7 @@ export class ServiceManager implements ServiceDataExporter {
       const { id, name, containerName } = instance;
       const { backup } = instance.entry.manifest;
       const leave = (left: ServiceExport["left"]) => report.push({ id, name, files: [], left });
-      const folder = resolve(dir, id);
+      const folder = instanceFolder(dir, id);
       const waiting = existsSync(this.restoreOf(id));
       if (backup === false) {
         leave("not_saved");
@@ -1244,7 +1244,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   private restoreOf(id: string): string {
-    return resolve(this.deps.restoreDir, id);
+    return instanceFolder(this.deps.restoreDir, id);
   }
 
   /**
@@ -1422,7 +1422,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   private snapshotOf(id: string): string {
-    return resolve(this.deps.snapshotDir, id);
+    return instanceFolder(this.deps.snapshotDir, id);
   }
 
   /** Make the container of an instance again: it was removed, or never made. */
