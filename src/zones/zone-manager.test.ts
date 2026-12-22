@@ -4,6 +4,7 @@ import { ZoneManager, ZoneError } from "./zone-manager.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
+import { ROOT_ZONE_ID } from "../shared/constants.js";
 import type { EngineEvent } from "../shared/types.js";
 
 function createTestDb(): Database.Database {
@@ -155,6 +156,13 @@ describe("ZoneManager", () => {
 
       expect(updated).not.toBeNull();
       expect(updated!.name).toBe("Grand Salon");
+    });
+
+    it("maps a null parentId to the root zone instead of detaching the zone", () => {
+      manager.ensureRootZone();
+      const salon = manager.create({ name: "Salon", parentId: ROOT_ZONE_ID });
+      const updated = manager.update(salon.id, { parentId: null });
+      expect(updated!.parentId).toBe(ROOT_ZONE_ID);
     });
 
     it("updates zone parent", () => {
