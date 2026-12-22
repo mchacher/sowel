@@ -78,7 +78,10 @@ class FakeDocker {
       .filter((v) => Object.entries(labels).every(([k, x]) => v.labels[k] === x));
   createVolume = async (name: string, labels: Record<string, string>) =>
     void this.volumes.set(name, labels);
-  removeVolume = async (name: string) => void this.volumes.delete(name);
+  removeVolume = async (name: string) => {
+    this.volumes.delete(name);
+    this.content.delete(name.replace(/-data$/, ""));
+  };
   createContainer = async (options: any) => {
     if (this.containers.has(options.name)) throw new Error("name in use");
     const id = `c${++this.n}`;
@@ -104,7 +107,7 @@ class FakeDocker {
     return {
       Id: c.id,
       RestartCount: c.restarts,
-      Config: { Labels: c.options.Labels },
+      Config: { Labels: c.options.Labels, Image: c.options.Image },
       State: {
         Status: c.status,
         Running: c.status === "running",
@@ -592,14 +595,14 @@ describe("ServiceManager", () => {
       const works = docker.onStart;
       docker.onStart = (c) => {
         if (!c.options.Image.includes("b".repeat(64))) return works(c);
-        docker.content.set(NAME, { "database.db": "migrated", "log/today": "x" });
+        docker.content.set(NAME, { "database.db": "migrated", "database.db-wal": "new" });
         c.status = "restarting";
         c.restarts = 5;
       };
       await run();
       expect(steps()).toContain("health failed");
       expect(image()).toContain(first.digest);
-      expect(docker.content.get(NAME)).toMatchObject({ "database.db": "v1" });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
       expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
     });
 
@@ -625,6 +628,97 @@ describe("ServiceManager", () => {
       });
       await expect(manager.update(id)).rejects.toMatchObject({ code: "invalid_input" });
       expect(docker.calls).toEqual([]);
+      await (
+        await manager.update(id, { inputs: { added: "given" } })
+      ).done;
+      expect(manager.get(id)).toMatchObject({ version: "1.1.0", inputs: { added: "given" } });
+    });
+
+    it("is refused without a container: its data could not be copied", async () => {
+      release("1.1.0", "b");
+      docker.containers.delete(NAME);
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "container_missing" });
+    });
+
+    describe("cut short", () => {
+      /** Sowel stops while the new version starts, its data already migrated. */
+      const cut = async (status: string, health: string) => {
+        release("1.1.0", "b");
+        let reached = () => {};
+        const started = new Promise<void>((r) => (reached = r));
+        const works = docker.onStart;
+        docker.onStart = (c) => {
+          docker.content.set(NAME, { "database.db": "migrated" });
+          c.status = status;
+          c.health = health;
+          docker.onStart = works;
+          reached();
+        };
+        docker.inspect = ((inspect) => async (ref: string) => {
+          // The operation of the Sowel that stopped never sees the end.
+          if (hang) await new Promise(() => {});
+          return inspect(ref);
+        })(docker.inspect);
+        let hang = false;
+        void manager.update(id);
+        await started;
+        hang = true;
+        await new Promise((r) => setTimeout(r, 5));
+        manager.stop();
+        hang = false;
+        docker.lock = new OperationLock();
+        manager = make();
+        await manager.start();
+      };
+
+      it("keeps the new version when it turns out to work", async () => {
+        await cut("running", "healthy");
+        expect(manager.get(id)).toMatchObject({ version: "1.1.0", state: "running" });
+        release("1.2.0", "c");
+        await run();
+        expect(docker.content.get(NAME)).toEqual({ "database.db": "migrated" });
+      });
+
+      it("otherwise starts nothing, and goes back with its data on Retry", async () => {
+        await cut("exited", "");
+        expect(manager.get(id)).toMatchObject({ state: "error", stateReason: "interrupted" });
+        const code = "interrupted";
+        await expect(manager.startInstance(id)).rejects.toMatchObject({ code });
+        await expect(manager.update(id)).rejects.toMatchObject({ code });
+        await expect(manager.reconfigure(id, { name: "x" })).rejects.toMatchObject({ code });
+        await (
+          await manager.recreate(id)
+        ).done;
+        expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+        expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
+      });
+    });
+
+    it("a way back that fails can be taken again, the good copy intact", async () => {
+      release("1.1.0", "b");
+      const works = docker.onStart;
+      docker.onStart = (c) => {
+        docker.content.set(NAME, { "database.db": "migrated" });
+        c.status = "restarting";
+        c.restarts = 5;
+      };
+      const put = docker.putArchive;
+      docker.putArchive = async () => {
+        throw new Error("disk full");
+      };
+      await run();
+      expect(manager.get(id).state).toBe("error");
+      await manager.reconcile();
+      expect(manager.get(id).state).toBe("error");
+      await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "interrupted" });
+      await expect(manager.update(id)).rejects.toMatchObject({ code: "interrupted" });
+      docker.putArchive = put;
+      docker.onStart = works;
+      await (
+        await manager.recreate(id)
+      ).done;
+      expect(manager.get(id)).toMatchObject({ version: first.version, state: "running" });
+      expect(docker.content.get(NAME)).toEqual({ "database.db": "v1" });
     });
 
     it("leaves a stopped service stopped", async () => {

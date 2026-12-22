@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import type Dockerode from "dockerode";
 import { randomUUID } from "node:crypto";
 import { connect, createServer } from "node:net";
-import { rm } from "node:fs/promises";
+import { mkdir, rm, statfs } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
@@ -39,7 +39,12 @@ import { imageRef, validateCatalogEntry } from "./manifest.js";
 import { generateSecrets } from "./secrets.js";
 import { listSerialDevices } from "./serial-devices.js";
 import type { ServiceCatalog } from "./service-catalog.js";
-import { loadServiceData, saveServiceData } from "./service-data.js";
+import {
+  checkServiceData,
+  loadServiceData,
+  saveServiceData,
+  ServiceDataTooLargeError,
+} from "./service-data.js";
 import { ServiceError } from "./service-error.js";
 import { deriveState, isDeviceMissing, RestartCounter } from "./service-state.js";
 import { ServiceStore } from "./service-store.js";
@@ -51,6 +56,8 @@ const RECONCILE_INTERVAL_MS = 60_000;
 const HEALTH_POLL_MS = 1_000;
 /** Ends of the container after which waiting for its health is pointless. */
 const MAX_RESTARTS_AT_START = 3;
+/** Left free on Sowel's disk by the copy an update makes. */
+const DISK_MARGIN_BYTES = 500 * 1024 * 1024;
 const ALARM_SOURCE = "services";
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
@@ -86,6 +93,9 @@ export interface PluginWiring {
   /** Link a plugin to an instance, for every capability both know. */
   linkAll(pluginId: string, instanceId: string): Promise<void>;
 }
+
+/** What a new version asks that the instance does not have yet. */
+export type UpdateRequest = Pick<ReconfigureRequest, "inputs" | "requires">;
 
 export interface ReconfigureRequest {
   name?: string;
@@ -233,6 +243,7 @@ export class ServiceManager {
       const mine = inspect && this.owns(inspect, instance) ? inspect : null;
       const looping = this.restarts.isLooping(instanceId);
       const seen = deriveState(mine, looping);
+      if (instance.rollback && !(await this.settleUpdate(instance, mine, seen.state))) return;
       // A failed operation left no container: its reason says more than "missing".
       const explained = instance.state === "error" || instance.state === "needs_attention";
       // Cut short, its container may lack its files: only one that was started
@@ -245,6 +256,36 @@ export class ServiceManager {
     } catch (err) {
       this.logger.warn({ err, instanceId }, "Service state not read");
     }
+  }
+
+  /**
+   * An update cut short, or that could not be undone. The new version running
+   * in good health ends it; anything else waits for the admin's Retry, which
+   * goes back: starting either version on the data as they are could lose them.
+   */
+  private async settleUpdate(
+    instance: ServiceInstance,
+    inspect: Dockerode.ContainerInspectInfo | null,
+    state: ServiceState,
+  ): Promise<boolean> {
+    const updated = instance.entry.digest !== instance.rollback?.entry.digest;
+    const image = imageRef(instance.entry, instance.entry.digest);
+    if (updated && state === "running" && inspect?.Config.Image === image) {
+      await this.commitUpdate(instance.id);
+      return true;
+    }
+    if (instance.state !== "error" && instance.state !== "needs_attention") {
+      this.setState(instance.id, "error", "interrupted");
+    }
+    return false;
+  }
+
+  /** The new version works: what was kept to go back becomes the previous one. */
+  private async commitUpdate(id: string): Promise<void> {
+    const { rollback, previousEntry } = this.require(id);
+    if (!rollback) return;
+    this.store.update(id, { previousEntry: rollback.entry, rollback: null });
+    await this.dropImage(previousEntry);
   }
 
   private setState(id: string, state: ServiceState, reason: string | null): void {
@@ -424,6 +465,7 @@ export class ServiceManager {
       containerName: await this.pickContainerName(entry, request.keptData),
       entry,
       previousEntry: null,
+      rollback: null,
       inputs,
       secrets: generateSecrets(entry.manifest),
       external,
@@ -949,9 +991,7 @@ export class ServiceManager {
   ): Promise<ServiceInstanceView> {
     const instance = this.require(id);
     this.requireDocker();
-    if (instance.stateReason === "interrupted") {
-      throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
-    }
+    this.requireSettled(instance);
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
     try {
@@ -969,6 +1009,7 @@ export class ServiceManager {
   async reconfigure(id: string, request: ReconfigureRequest): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
+    if (instance.rollback) this.requireSettled(instance);
     const { entry } = instance;
     const name =
       request.name === undefined ? instance.name : this.checkName(request.name, instance.id);
@@ -1031,12 +1072,12 @@ export class ServiceManager {
    * once it is stopped: a new version may rewrite them in a form the previous
    * one does not read, and going back would then start on nothing it knows.
    */
-  async update(id: string): Promise<StartedOperation> {
+  async update(id: string, request: UpdateRequest = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
-    if (instance.stateReason === "interrupted") {
-      throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
-    }
+    this.requireSettled(instance);
+    // Its data can only be copied through its container.
+    await this.requireOwnContainer(instance);
     await this.requireData(instance);
     const entry = this.updateOf(instance);
     if (!entry) throw new ServiceError(409, "up_to_date", "There is no newer version");
@@ -1045,15 +1086,17 @@ export class ServiceManager {
       throw new ServiceError(409, "architecture", `Not available for ${architecture}`);
     }
     // What the new version no longer asks is dropped; what it newly requires
-    // has to be given first, and is refused here, before anything stops.
+    // comes with the request, and is refused here, before anything stops.
     const known = new Set(entry.manifest.inputs.map((input) => input.key));
-    const inputs = resolveInputs(
-      entry.manifest,
-      Object.fromEntries(Object.entries(instance.inputs).filter(([key]) => known.has(key))),
-    );
+    const inputs = resolveInputs(entry.manifest, {
+      ...Object.fromEntries(Object.entries(instance.inputs).filter(([key]) => known.has(key))),
+      ...request.inputs,
+    });
+    this.checkUnique(entry, inputs, id);
     const links = this.store.requiresOf(id);
-    const sources: Record<string, ServiceRequirementSource> = {};
+    const sources: Record<string, ServiceRequirementSource> = { ...request.requires };
     for (const { capability } of entry.manifest.requires) {
+      if (sources[capability]) continue;
       const provider = links[capability];
       const values = instance.external[capability];
       if (provider) sources[capability] = { kind: "instance", instanceId: provider };
@@ -1080,12 +1123,11 @@ export class ServiceManager {
           resolved.links,
           "update",
         );
-        this.store.update(id, { previousEntry: instance.entry });
-        await this.dropImage(instance.previousEntry);
+        await this.commitUpdate(id);
         if (!isDeepStrictEqual(given, this.givenToServices(id))) {
           await this.pushToConsumers(id, step);
         }
-        await this.pushToPlugins(id, step);
+        await this.pushToPlugins(id, step, { links, external: instance.external });
         return state;
       },
     });
@@ -1120,6 +1162,16 @@ export class ServiceManager {
   async recreate(id: string, options: { newData?: boolean } = {}): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
+    if (instance.rollback) {
+      return this.operate(id, "reconfigure", `${instance.name} recreate`, {
+        before: () => this.setState(id, "updating", null),
+        work: async (step) => {
+          const state = await step("create", () => this.goBack(id));
+          if (state === "running") await step("health", () => this.waitHealthy(this.require(id)));
+          return state;
+        },
+      });
+    }
     if (!options.newData) await this.requireData(instance);
     return this.operate(id, "reconfigure", `${instance.name} recreate`, {
       before: () => this.setState(id, "updating", null),
@@ -1160,42 +1212,11 @@ export class ServiceManager {
     });
     await step("pull", () => this.pull(current.id, operation, next.entry));
 
-    const put = async (settings: Settings, sources: Record<string, string>): Promise<void> => {
-      this.store.update(current.id, {
-        name: settings.name,
-        entry: settings.entry,
-        inputs: settings.inputs,
-        secrets: settings.secrets,
-        external: settings.external,
-      });
-      this.store.setRequires(current.id, sources);
-      if (place.loopbackPorts) {
-        const { hostPorts } = this.require(current.id);
-        const all = { ...(await this.allocateHostPorts(settings.entry)), ...hostPorts };
-        this.store.update(current.id, { hostPorts: all });
-      }
-      await this.removeOwnContainer(current);
-      const instance = this.require(current.id);
-      await this.prepareVolumes(instance, []);
-      await this.createContainer(instance, place);
-    };
-
-    const { backup } = current.entry.manifest;
-    let saved = false;
     try {
-      if (operation === "update" && before && backup) {
-        await step("backup", async () => {
-          if (!wasStopped) await this.docker.stop(current.containerName);
-          await saveServiceData(
-            this.docker,
-            current.containerName,
-            backup,
-            this.snapshotOf(current.id),
-          );
-        });
-        saved = true;
+      if (operation === "update") {
+        await step("backup", () => this.snapshot(current, previousLinks, wasStopped));
       }
-      await step("create", () => put(next, links));
+      await step("create", () => this.put(current, next, links, place));
       if (wasStopped) return "stopped";
       const instance = this.require(current.id);
       await step("start", () => this.startContainer(instance));
@@ -1204,21 +1225,104 @@ export class ServiceManager {
     } catch (err) {
       this.logger.warn({ err, instanceId: current.id }, "New settings failed, going back");
       try {
-        await put(current, previousLinks);
-        if (saved && backup) {
-          await loadServiceData(
-            this.docker,
-            current.containerName,
-            backup,
-            this.snapshotOf(current.id),
-          );
+        if (this.require(current.id).rollback) await this.goBack(current.id);
+        else {
+          await this.put(current, current, previousLinks, place);
+          if (!wasStopped) await this.startContainer(this.require(current.id));
         }
-        if (!wasStopped) await this.startContainer(this.require(current.id));
       } catch (rollbackErr) {
         this.logger.error({ err: rollbackErr, instanceId: current.id }, "Going back failed");
       }
       throw err;
     }
+  }
+
+  /** Write an instance's settings, and make its container with them. */
+  private async put(
+    current: Pick<ServiceInstance, "id" | "containerName">,
+    settings: Settings,
+    links: Record<string, string>,
+    place: ServicePlacement,
+    emptied: string[] = [],
+  ): Promise<void> {
+    this.store.update(current.id, {
+      name: settings.name,
+      entry: settings.entry,
+      inputs: settings.inputs,
+      secrets: settings.secrets,
+      external: settings.external,
+    });
+    this.store.setRequires(current.id, links);
+    if (place.loopbackPorts) {
+      const { hostPorts } = this.require(current.id);
+      const all = { ...(await this.allocateHostPorts(settings.entry)), ...hostPorts };
+      this.store.update(current.id, { hostPorts: all });
+    }
+    const instance = this.require(current.id);
+    await this.removeOwnContainer(instance);
+    for (const volume of emptied) await this.docker.removeVolume(volume);
+    await this.prepareVolumes(instance, []);
+    await this.createContainer(instance, place);
+  }
+
+  /**
+   * Stop a service and copy its data. From there to the end of the update, the
+   * way back is in the database: Sowel may stop at any point.
+   */
+  private async snapshot(
+    current: ServiceInstance,
+    links: Record<string, string>,
+    wasStopped: boolean,
+  ): Promise<void> {
+    const { backup } = current.entry.manifest;
+    if (!wasStopped) await this.docker.stop(current.containerName);
+    if (backup) {
+      await mkdir(this.deps.snapshotDir, { recursive: true, mode: 0o700 });
+      // On the disk of Sowel's own database, which must not be filled.
+      const { bavail, bsize } = await statfs(this.deps.snapshotDir);
+      const room = Math.max(0, bavail * bsize - DISK_MARGIN_BYTES);
+      try {
+        const folder = this.snapshotOf(current.id);
+        await saveServiceData(this.docker, current.containerName, backup, folder, room);
+      } catch (err) {
+        if (!(err instanceof ServiceDataTooLargeError)) throw err;
+        throw new ServiceError(409, "disk_full", "Not enough disk space to copy its data first", {
+          cause: err,
+        });
+      }
+    }
+    const { name, entry, inputs, secrets, external } = current;
+    this.store.update(current.id, {
+      rollback: { name, entry, inputs, secrets, external, links, wasStopped },
+    });
+  }
+
+  /**
+   * Undo an update: the previous version, on the data copied before it. Can be
+   * run again from the start if it fails: the copy is only given up at the end.
+   */
+  private async goBack(id: string): Promise<ServiceState> {
+    const instance = this.require(id);
+    const { rollback } = instance;
+    if (!rollback) throw new Error("no update to undo");
+    const { backup, volumes } = rollback.entry.manifest;
+    const place = await this.placement();
+    // A volume copied whole starts empty again: a file the new version added
+    // beside the old ones could be read with them.
+    const emptied = backup
+      ? volumes
+          .filter((v) => backup.paths.includes(v.path))
+          .map((v) => volumeName(instance.containerName, v.name))
+      : [];
+    if (backup) await checkServiceData(backup, this.snapshotOf(id));
+    await this.put(instance, rollback, rollback.links, place, emptied);
+    if (backup) {
+      await loadServiceData(this.docker, instance.containerName, backup, this.snapshotOf(id));
+    }
+    this.store.update(id, { rollback: null });
+    if (rollback.wasStopped) return "stopped";
+    await this.startContainer(this.require(id));
+    return "running";
   }
 
   /**
@@ -1257,7 +1361,7 @@ export class ServiceManager {
       try {
         await step("wire", async () => {
           // Without a container, it reads the new values when it is recreated.
-          if (!(await this.docker.inspect(consumer.containerName))) return;
+          if (consumer.rollback || !(await this.docker.inspect(consumer.containerName))) return;
           this.setState(consumerId, "updating", null);
           await this.replace(
             consumer,
@@ -1400,6 +1504,13 @@ export class ServiceManager {
       "foreign_container",
       `The container ${instance.containerName} was not created by Sowel`,
     );
+  }
+
+  /** Refuse to act on an instance whose last operation did not end. */
+  private requireSettled(instance: ServiceInstance): void {
+    if (instance.stateReason === "interrupted" || instance.rollback) {
+      throw new ServiceError(409, "interrupted", "An operation was cut short: recreate it");
+    }
   }
 
   private async requireOwnContainer(instance: ServiceInstance): Promise<void> {

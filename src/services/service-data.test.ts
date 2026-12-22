@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extract, pack } from "tar-stream";
-import { loadServiceData, saveServiceData, ServiceDataTooLargeError } from "./service-data.js";
+import {
+  checkServiceData,
+  loadServiceData,
+  saveServiceData,
+  ServiceDataTooLargeError,
+} from "./service-data.js";
 
 const BACKUP = { paths: ["/app/data"], exclude: ["/app/data/log"] };
 
@@ -53,6 +66,22 @@ describe("service data", () => {
       ["/app", "data/logbook"],
     ]);
     expect(host.put[1].uid).toBe(1883);
+  });
+
+  it("tells the cause when the copy cannot be written", async () => {
+    writeFileSync(join(root, "file"), "");
+    await expect(
+      saveServiceData(docker({ "data/a": "x" }), "c", BACKUP, join(root, "file", "i")),
+    ).rejects.toThrow(/ENOTDIR/);
+  });
+
+  it("does not trust a copy cut short or missing", async () => {
+    await saveServiceData(docker({ "data/a": "x".repeat(5000) }), "c", BACKUP, dir);
+    await checkServiceData(BACKUP, dir);
+    truncateSync(join(dir, "0.tar"), 2000);
+    await expect(checkServiceData(BACKUP, dir)).rejects.toThrow();
+    rmSync(join(dir, "0.tar"));
+    await expect(checkServiceData(BACKUP, dir)).rejects.toThrow(/ENOENT/);
   });
 
   it("over the limit or cut short, keeps the previous copy whole", async () => {

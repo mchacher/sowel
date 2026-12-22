@@ -75,6 +75,7 @@ describe("ServiceWiring", () => {
         containerName: `sowel-${id}`,
         entry: catalog.find((e) => e.id === serviceId)!,
         previousEntry: null,
+        rollback: null,
         inputs: {},
         secrets: { sowel: "pw" },
         external: {},

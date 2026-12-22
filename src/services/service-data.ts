@@ -48,7 +48,9 @@ export async function saveServiceData(
       const from = extract();
       const to = pack();
       const source = await docker.getArchive(container, path);
-      await Promise.all([
+      // All awaited, then the cause told first: one that fails brings down the
+      // others, with errors that say nothing.
+      const [read, written, copied] = await Promise.allSettled([
         pipeline(source, from),
         pipeline(to, createWriteStream(fileOf(partial, index), { mode: 0o600 })),
         (async () => {
@@ -70,6 +72,7 @@ export async function saveServiceData(
           }
         })(),
       ]);
+      for (const end of [written, read, copied]) if (end.status === "rejected") throw end.reason;
     }
     await rm(dir, { recursive: true, force: true });
     await rename(partial, dir);
@@ -77,6 +80,19 @@ export async function saveServiceData(
   } catch (err) {
     await rm(partial, { recursive: true, force: true });
     throw err;
+  }
+}
+
+/** Read a copy to its end before relying on it: every tar there, and whole. */
+export async function checkServiceData({ paths }: DataPaths, dir: string): Promise<void> {
+  for (const index of paths.keys()) {
+    const tar = extract();
+    await Promise.all([
+      pipeline(createReadStream(fileOf(dir, index)), tar),
+      (async () => {
+        for await (const entry of tar) entry.resume();
+      })(),
+    ]);
   }
 }
 
