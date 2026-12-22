@@ -279,6 +279,19 @@ When adding or modifying UI components, follow these design tokens:
 
 ---
 
+## Managed services catalog
+
+`services/registry.json` lists the services Sowel installs in one click (spec 238). An entry describes a program published elsewhere: its image, pinned by digest, the questions asked, the ports, the volumes and the files to generate. It holds no code. Instances read the file from `main`, so what is merged there is offered to every household at once, without a Sowel release.
+
+- **Three values move together** for a new version: `upstreamVersion` (the program's), `digest` (the image index, never a single architecture) and `version` (the entry's own, which is what makes instances offer the update).
+- **Every Monday** the `Services` workflow asks the image registries and opens one pull request per service that has a newer version, with those three values changed. Nothing is merged automatically: read the release notes, try the update from the previous version, then merge. Unless it fixes a security flaw, let a version age one or two weeks.
+- A pull request closed without merging is not opened again for the same version.
+- **By hand**: `npx tsx scripts/services/update.ts` lists the services with a newer version, and `npx tsx scripts/services/update.ts <id>` changes the entry. `npx tsx scripts/services/check.ts` checks the file, and runs in CI when it changes.
+- An image whose tags carry more than the version (`2.1.4-alpine`) needs its suffix in `TAG_SUFFIX`, in `update.ts`. The script fails when it does not find the current version, rather than say that all is up to date.
+- The workflow uses the same secret as the price file, `TARIFFS_PR_TOKEN`.
+
+---
+
 ## Environment Variables
 
 All settings are optional with sensible defaults -- Sowel runs zero-config out of the box. Override via `.env` if needed:

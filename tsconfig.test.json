@@ -4,6 +4,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "scripts/tariffs/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/tariffs/**/*.ts", "scripts/services/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }
