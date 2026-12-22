@@ -47,6 +47,8 @@ export class RecipeLoader {
   async loadNewlyInstalled(recipeId: string): Promise<void> {
     try {
       await this.loadRecipe(recipeId);
+      // Instances left by an uninstall or a disable of this package.
+      this.recipeManager.restartInstancesOfRecipe(recipeId);
       this.logger.info({ recipeId }, "Recipe installed and loaded");
     } catch (err) {
       this.logger.error({ err, recipeId }, "Recipe installed but failed to load");

@@ -402,7 +402,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
 
   // A recipe package's instances run from its files: stop them (handing their
   // load back) before the files go or the package is switched off. Their
-  // enabled flag stays, so a reinstall finds them.
+  // enabled flag stays, so a reinstall or a re-enable starts them again.
   const stopRecipeInstances = (id: string): void => {
     if (packageManager.getById(id)?.type === "recipe") recipeLoader.stopInstances(id);
   };
@@ -527,7 +527,12 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
-      await pluginLoader.enable(request.params.id);
+      if (packageManager.getById(request.params.id)?.type === "recipe") {
+        packageManager.setEnabled(request.params.id, true);
+        await recipeLoader.loadNewlyInstalled(request.params.id);
+      } else {
+        await pluginLoader.enable(request.params.id);
+      }
       logger.info({ pluginId: request.params.id }, "Plugin enabled via API");
       auditLogger.log({
         ...buildActor(request, userManager),
