@@ -59,6 +59,13 @@ describe("validateManifest: the allowlist", () => {
       /docker.sock" is not allowed/,
     ],
     ["a path that climbs", (m) => (m.volumes[0].path = "/app/../etc"), /not allowed/],
+    ["a path that hides behind a dot", (m) => (m.volumes[0].path = "/./dev/x"), /not allowed/],
+    [
+      "a device chosen by the catalog",
+      (m) => (m.inputs[0].default = "/dev/sda"),
+      /not allowed for a device/,
+    ],
+    ["a type wrapped in a list", (m) => (m.inputs[1].type = ["choice"]), /inputs\[1\].type/],
     ["an unknown network", (m) => (m.network = "container:sowel"), /network/],
     ["no memory limit", (m) => delete m.memoryMb, /memoryMb/],
     ["no health check", (m) => delete m.health, /health/],

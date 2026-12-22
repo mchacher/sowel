@@ -63,7 +63,7 @@ export class ServiceCatalog {
         signal: AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const entries = this.accept(await res.json());
+      const entries = this.accept(await res.json(), this.cache ?? this.readLocal());
       // An empty answer is a broken file, not a catalog with nothing in it.
       if (entries.length === 0) throw new Error("no valid entry");
       this.cache = entries;
@@ -80,16 +80,17 @@ export class ServiceCatalog {
 
   private readLocal(): ServiceCatalogEntry[] {
     try {
-      return this.accept(JSON.parse(readFileSync(this.localPath, "utf-8")));
+      return this.accept(JSON.parse(readFileSync(this.localPath, "utf-8")), []);
     } catch (err) {
       this.logger.warn({ err }, "Bundled service catalog not readable");
       return [];
     }
   }
 
-  private accept(raw: unknown): ServiceCatalogEntry[] {
+  private accept(raw: unknown, previous: ServiceCatalogEntry[]): ServiceCatalogEntry[] {
     if (!Array.isArray(raw)) throw new Error("the catalog is not a list");
     const accepted: ServiceCatalogEntry[] = [];
+    const refusedIds: string[] = [];
     for (const entry of raw as ServiceCatalogEntry[]) {
       const errors = validateCatalogEntry(entry);
       const id = String(entry?.id);
@@ -98,10 +99,17 @@ export class ServiceCatalog {
         accepted.push(entry);
         continue;
       }
+      refusedIds.push(id);
       const key = `${id}@${String(entry?.version)}`;
       if (this.refused.has(key)) continue;
       this.refused.add(key);
       this.logger.warn({ serviceId: id, errors }, "Service catalog entry refused");
+    }
+    // An entry this Sowel does not understand (a field of a later version) must
+    // not make the service vanish for it: the last version it accepted stays.
+    for (const id of refusedIds) {
+      const known = previous.find((entry) => entry.id === id);
+      if (known && !accepted.some((entry) => entry.id === id)) accepted.push(known);
     }
     return accepted;
   }

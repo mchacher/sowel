@@ -153,6 +153,11 @@ export class UpdateManager {
     return this.updating;
   }
 
+  /** The operation that keeps an update or a restart from starting, or null. */
+  busyWith(): string | null {
+    return this.docker.lock.holder;
+  }
+
   /** Mark an operation as running. Refused while a service operation runs. */
   private begin(operation: HelperOperation): void {
     this.releaseLock = this.docker.lock.acquire(

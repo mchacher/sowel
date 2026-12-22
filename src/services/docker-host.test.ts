@@ -160,7 +160,10 @@ describe("DockerHost.watchEvents", () => {
       return stream;
     });
     const actions: string[] = [];
-    const onReconnect = vi.fn();
+    // Throwing on purpose: it must not leak a second stream.
+    const onReconnect = vi.fn(() => {
+      throw new Error("database busy");
+    });
     const stop = host({ getEvents }).watchEvents(
       { "org.sowel.managed": "true" },
       (e) => actions.push(e.action),

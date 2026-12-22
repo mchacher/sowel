@@ -548,10 +548,18 @@ export class DockerHost {
         });
         stream.on("end", retry);
         stream.on("close", retry);
-        if (again) onReconnect();
       } catch (err) {
         this.logger.debug({ err }, "Docker event stream not opened");
         retry();
+        return;
+      }
+      if (!again) return;
+      // Outside the try above: a caller that throws must not make a second
+      // stream open beside the one that just did.
+      try {
+        onReconnect();
+      } catch (err) {
+        this.logger.warn({ err }, "Docker events: catching up failed");
       }
     };
 

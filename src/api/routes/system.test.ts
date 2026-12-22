@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerSystemRoutes, type TzInfo } from "./system.js";
 import type { SunlightManager, SunlightData } from "../../zones/sunlight-manager.js";
@@ -17,6 +17,7 @@ interface BuildOpts {
   confirmTakeover?: () => void;
   requestRestart?: () => void;
   versionChecker?: Partial<VersionChecker>;
+  updateManager?: Record<string, unknown>;
 }
 
 async function buildApp(opts: BuildOpts = {}) {
@@ -40,7 +41,7 @@ async function buildApp(opts: BuildOpts = {}) {
 
   registerSystemRoutes(app, {
     versionChecker: (opts.versionChecker ?? {}) as VersionChecker,
-    updateManager: {} as never,
+    updateManager: (opts.updateManager ?? {}) as never,
     tzInfo,
     sunlightManager,
     shadowMode: opts.shadowMode ?? false,
@@ -202,5 +203,29 @@ describe("POST /api/v1/system/version/check (#1344)", () => {
     const res = await openApp.inject({ method: "POST", url: "/api/v1/system/version/check" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(info);
+  });
+});
+
+describe("update and restart while a managed service operation runs (spec 238)", () => {
+  it.each(["update", "restart"])("%s answers 409 and names the operation", async (action) => {
+    const update = vi.fn();
+    const restartViaHelper = vi.fn();
+    const app = await buildApp({
+      authed: true,
+      updateManager: {
+        isDockerAvailable: () => true,
+        isComposeManaged: () => true,
+        isUpdating: () => false,
+        busyWith: () => "Mosquitto install",
+        update,
+        restartViaHelper,
+      },
+    });
+    const res = await app.inject({ method: "POST", url: `/api/v1/system/${action}` });
+    await app.close();
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toContain("Mosquitto install");
+    expect(update).not.toHaveBeenCalled();
+    expect(restartViaHelper).not.toHaveBeenCalled();
   });
 });

@@ -62,9 +62,19 @@ describe("ServiceCatalog", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the version it knows of an entry written for a later Sowel", async () => {
+    const later = structuredClone(shipped[1]) as any;
+    later.version = "9.0.0";
+    later.manifest.newField = true;
+    const catalog = new ServiceCatalog("2.0.0", logger, local, answer([shipped[0], later]));
+    expect(await catalog.refresh()).toBe(true);
+    expect(catalog.get("zigbee2mqtt")?.version).toBe(shipped[1].version);
+  });
+
   it("ignores an entry that is not official or not allowed, and keeps the others", async () => {
     const foreign = { ...shipped[0], id: "foreign", owner: "someone" };
     const greedy = structuredClone(shipped[1]) as any;
+    greedy.id = "greedy";
     greedy.manifest.privileged = true;
     const catalog = new ServiceCatalog(
       "2.0.0",

@@ -78,7 +78,9 @@ class Check {
 
   path(value: unknown, where: string): value is string {
     if (!this.text(value, where)) return false;
-    const clean = /^(\/[A-Za-z0-9._-]+)+$/.test(value) && !value.split("/").includes("..");
+    const clean =
+      /^(\/[A-Za-z0-9._-]+)+$/.test(value) &&
+      !value.split("/").some((part) => part === "." || part === "..");
     if (!clean || FORBIDDEN_PATHS.some((p) => value === p || value.startsWith(`${p}/`))) {
       this.fail(where, `path "${value}" is not allowed`);
       return false;
@@ -158,12 +160,14 @@ function checkManifest(check: Check, value: unknown): void {
     check.localized(input.label, `${where}.label`);
     if (input.help !== undefined) check.localized(input.help, `${where}.help`);
     if (input.required !== undefined) check.bool(input.required, `${where}.required`);
-    if (!["text", "toggle", "choice", "serial"].includes(String(input.type))) {
+    if (!["text", "toggle", "choice", "serial"].includes(input.type as string)) {
       check.fail(`${where}.type`, `"${String(input.type)}" is not allowed`);
     }
     if (input.default !== undefined) {
       const expected = input.type === "toggle" ? "boolean" : "string";
       if (typeof input.default !== expected) check.fail(`${where}.default`, `must be ${expected}`);
+      // The device is the admin's choice alone (FR3): no entry may preselect one.
+      if (input.type === "serial") check.fail(`${where}.default`, "is not allowed for a device");
     }
     if (input.pattern !== undefined && check.text(input.pattern, `${where}.pattern`)) {
       try {
@@ -199,7 +203,7 @@ function checkManifest(check: Check, value: unknown): void {
     if (port.publish === undefined) return;
     if (!check.object(port.publish, `${where}.publish`, ["input", "hostPort"])) return;
     check.integer(port.publish.hostPort, `${where}.publish.hostPort`, 1024, 65535);
-    if (inputs.get(String(port.publish.input)) !== "toggle") {
+    if (inputs.get(port.publish.input as string) !== "toggle") {
       check.fail(`${where}.publish.input`, "must name a toggle input");
     }
   });
@@ -330,7 +334,7 @@ function checkManifest(check: Check, value: unknown): void {
     }
     check.text(ui.path, `${m}.ui.path`, /^\/([A-Za-z0-9._-]+\/)*$/);
     check.bool(ui.websocket, `${m}.ui.websocket`);
-    if (ui.tokenSecret !== undefined && !secrets.includes(String(ui.tokenSecret))) {
+    if (ui.tokenSecret !== undefined && !secrets.includes(ui.tokenSecret as string)) {
       check.fail(`${m}.ui.tokenSecret`, "is not a declared secret");
     }
   }
