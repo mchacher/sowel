@@ -65,3 +65,46 @@ describe("GET /api/v1/integrations statusDetail (spec 216)", () => {
     expect("statusDetail" in (await list(plugin()))).toBe(false);
   });
 });
+
+describe("POST /api/v1/integrations/:id/start", () => {
+  async function post(p: IntegrationPlugin) {
+    const registry = new IntegrationRegistry(logger);
+    registry.register(p);
+    const app = Fastify({ logger: false });
+    app.addHook("onRequest", async (request) => {
+      request.auth = { userId: "u1", role: "admin" };
+    });
+    registerIntegrationRoutes(app, {
+      integrationRegistry: registry,
+      logger,
+    } as unknown as Parameters<typeof registerIntegrationRoutes>[1]);
+    apps.push(app);
+    return app.inject({ method: "POST", url: `/api/v1/integrations/${p.id}/start` });
+  }
+
+  it("stops the running instance before starting", async () => {
+    const calls: string[] = [];
+    const res = await post(
+      plugin({
+        stop: async () => void calls.push("stop"),
+        start: async () => void calls.push("start"),
+      }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual(["stop", "start"]);
+  });
+
+  it("starts even when stop fails", async () => {
+    const calls: string[] = [];
+    const res = await post(
+      plugin({
+        stop: async () => {
+          throw new Error("not running");
+        },
+        start: async () => void calls.push("start"),
+      }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual(["start"]);
+  });
+});
