@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PluginLoader } from "./plugin-loader.js";
 import { createLogger } from "../core/logger.js";
 import type {
@@ -202,5 +205,65 @@ describe("PluginLoader.loadPlugin (shadow mode runtime gate)", () => {
     const loader = new PluginLoader(packageManager, registry, makeCoreDeps(), logger, false);
 
     await expect(loadPluginOf(loader, "missing")).rejects.toThrow(/manifest/i);
+  });
+});
+
+describe("PluginLoader — plugin id and failed update", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "sowel-loader-"));
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "manifest.json"), "{}");
+    writeFileSync(
+      join(dir, "dist", "index.js"),
+      'export function createPlugin() { return { id: "zigbee2mqtt", getStatus: () => "disconnected", isConfigured: () => false, getSettingsSchema: () => [], executeOrder: async () => {}, start: async () => {}, stop: async () => {} }; }',
+    );
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function makeLoader(overrides: Record<string, unknown> = {}) {
+    const packageManager = {
+      ...makePackageManager(),
+      getPackageDir: () => dir,
+      ...overrides,
+    } as unknown as PackageManager;
+    const registry = makeIntegrationRegistry();
+    return { loader: new PluginLoader(packageManager, registry, makeCoreDeps(), logger), registry };
+  }
+
+  it("refuses a package whose plugin id differs from the package id", async () => {
+    const { loader, registry } = makeLoader();
+    await expect(loader.enable("mine")).rejects.toThrow(/refusing to register/);
+    expect(registry.register).not.toHaveBeenCalled();
+  });
+
+  it("registers a plugin whose id matches the package id", async () => {
+    const { loader, registry } = makeLoader();
+    await loader.enable("zigbee2mqtt");
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads the old version when updateFiles throws on an enabled plugin, then rethrows", async () => {
+    const updateFiles = vi.fn().mockRejectedValue(new Error("download failed"));
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles,
+    });
+
+    await expect(loader.update("zigbee2mqtt")).rejects.toThrow("download failed");
+
+    expect(registry.unregisterCalls).toContain("zigbee2mqtt");
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload a disabled plugin when updateFiles throws", async () => {
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: false, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+    await expect(loader.update("zigbee2mqtt")).rejects.toThrow("boom");
+    expect(registry.register).not.toHaveBeenCalled();
   });
 });
