@@ -40,6 +40,12 @@ A recipe without a category -- for example one installed from a personal source 
 
 ---
 
+## What a plugin needs beside it
+
+Some plugins only work with another program: Zigbee2MQTT needs a broker and Zigbee2MQTT itself. Their panel, under **Administration > Integrations**, then has a **Services used** section. Choose a service Sowel runs, let Sowel install one, or say that you already have yours and fill in the fields. Fields filled by a service are locked until you choose **Detach**. See [Services](services.md).
+
+---
+
 ## Trust levels
 
 Every store entry belongs to one of three trust levels, so you always know whose code you are about to run:

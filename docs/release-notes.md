@@ -11,6 +11,23 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.100.x: Services installed by Sowel
+
+### v1.100.0 — 2026-12-22 { #v1-100-0 }
+
+To use Zigbee, you had to install a broker and Zigbee2MQTT beside Sowel, in a terminal. Sowel now does it for you, in a few clicks, and looks after them from then on.
+
+- Feat (services): **Mosquitto and Zigbee2MQTT are installed from Sowel** (spec 238, #1429, #1438 to #1445), in the new page **Administration > Services**. You choose the USB dongle in a list, Sowel does the rest.
+  - Sowel shows their state and their log, starts, stops and updates them. An update that does not start goes back to the version before, with its data.
+  - Zigbee2MQTT's own interface opens through Sowel, for administrators only. Nothing is opened on your network.
+  - Sowel's backup includes them: the Zigbee network and its paired devices come back with a restore.
+  - A plugin that does not connect says which service is at fault, and offers to start it.
+- **You already have your own Mosquitto or Zigbee2MQTT?** Nothing changes, they keep working. If you want Sowel to take over, the guide explains how, without pairing any device again.
+- **What it needs**: access to Docker, which the official `docker-compose.yml` already gives. Without it, Sowel prepares the files to run by hand.
+- Docs: the new [Services](user/services.md) page, [Managed services](technical/deployment.md#managed-services-spec-238) in Deployment, and `requires` in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.99.x: The full thermostat on the dashboard
 
 ### v1.99.0 — 2026-12-21 { #v1-99-0 }

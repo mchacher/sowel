@@ -65,6 +65,10 @@ docker run --rm hello-world    # test
 
 ## Installer un broker MQTT (optionnel)
 
+**Le plus simple est de laisser Sowel s'en charger.** Une fois Sowel lancé, **Administration > Services** installe Mosquitto et Zigbee2MQTT en quelques clics, les relie et les tient à jour : voir [Services](services.md). Passez cette section et allez à [Bien démarrer](getting-started.md#installation).
+
+Les étapes ci-dessous s'adressent à ceux qui préfèrent faire tourner leur propre broker.
+
 !!! info "Sowel n'embarque pas de broker MQTT"
 Les plugins basés sur MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly...) ont besoin d'un broker accessible sur le LAN. Si vous en avez déjà un, passez à la suite. Si vous n'utilisez aucun plugin MQTT, cette section ne vous concerne pas.
 
@@ -143,6 +147,8 @@ Quand un plugin n'arrive pas à se connecter, son panneau dans **Administration 
 ## Plusieurs coordinateurs Zigbee
 
 Un seul coordinateur Zigbee suffit à la plupart des maisons. Un deuxième devient nécessaire quand le bâtiment est trop grand pour un seul maillage, quand une dépendance est hors de portée, ou quand vous atteignez la limite d'appareils du coordinateur.
+
+Avec les [Services](services.md#plusieurs-cles), Sowel installe un Zigbee2MQTT par coordinateur et ajoute son topic de base au plugin. La suite de cette section concerne les instances que vous faites tourner vous-même ; les conseils sur les base topics et les canaux valent dans les deux cas.
 
 Zigbee2MQTT pilote **un coordinateur par instance**. Deux coordinateurs, c'est donc deux instances Z2M — mais toujours **un seul broker MQTT**, et **un seul** plugin Zigbee2MQTT dans Sowel.
 

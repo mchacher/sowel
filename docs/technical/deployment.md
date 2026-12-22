@@ -212,6 +212,22 @@ Sowel restarts, migrations run automatically, plugins are auto-downloaded if mis
 
 ---
 
+## Managed services (spec 238)
+
+An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Services** ([user guide](../user/services.md)). Sowel creates their containers through the Docker socket, beside its own compose project.
+
+- **Prerequisites**: a Linux Docker engine, `amd64` or `arm64`, and `/var/run/docker.sock` mounted in the Sowel container, as the official compose file does. Without the socket, the page only offers the files of a manual install.
+- **Containers** are named `<compose project>-<service>` (`sowel-mosquitto`, `sowel-zigbee2mqtt`, then `sowel-zigbee2mqtt-2`). They carry `org.sowel.*` labels and no compose label: `docker compose up --remove-orphans` leaves them alone. Do not edit them by hand, Sowel makes them again at the next change.
+- **Volumes** are named `<container>-data`. Uninstalling keeps them unless the administrator asks otherwise; `docker volume prune -a` run while a service is uninstalled deletes what was kept.
+- **Network**: services join the network of the Sowel container and are reached by container name. When Sowel runs on the default bridge or the host network, it creates `sowel-services`. Only Mosquitto can publish a port (1883), when its setting asks for it.
+- **Life cycle**: restart policy `unless-stopped`. Stopping, updating or recreating Sowel does not touch the services. They come back by themselves after a reboot, unless an administrator stopped them.
+- **Updates** come from the catalog on `main`, not from Sowel releases. Images are pulled by digest.
+- **Backup**: the data of each service goes in Sowel's archive, up to 200 MB per service; a larger one is left out and reported. The archive then holds credentials and Zigbee network keys.
+- **Going back to a Sowel older than this feature**: the containers keep running, but Sowel no longer shows, updates or backs them up.
+- **Shadow instances** list the services and never change them.
+
+---
+
 ## Backup & Restore
 
 Backups capture SQLite, InfluxDB data, and all dynamic `data/*` files into a single ZIP.
@@ -504,8 +520,8 @@ A typical single-host home deployment looks like this:
 - **Timezone**: `TZ=<your-timezone>` explicitly set in compose (workaround pending spec 061)
 - **Current version**: `docker logs sowel | grep "Sowel engine started"`
 - **Backups**: local in `data/backups/` (auto), plus manual downloads kept off-host
-- **MQTT**: external `mosquitto` running on the same host (not in compose), used by the `zigbee2mqtt` and `lora2mqtt` plugins
-- **Zigbee2MQTT**: external daemon on the same host, not managed by Sowel itself. One instance per Zigbee coordinator — several instances share the broker, each with its own base topic and data directory, and the `zigbee2mqtt` plugin serves them all. See [Several Zigbee coordinators](../user/host-setup.md#several-zigbee-coordinators).
+- **MQTT**: `mosquitto`, either [managed by Sowel](#managed-services-spec-238) or run by hand on the same host, used by the `zigbee2mqtt` and `lora2mqtt` plugins
+- **Zigbee2MQTT**: managed by Sowel, or a daemon run by hand on the same host. One instance per Zigbee coordinator — several instances share the broker, each with its own base topic and data directory, and the `zigbee2mqtt` plugin serves them all. See [Several Zigbee coordinators](../user/host-setup.md#several-zigbee-coordinators).
 
 The connectivity graph:
 

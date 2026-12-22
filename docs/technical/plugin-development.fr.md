@@ -106,6 +106,33 @@ Le fichier `manifest.json` décrit le plugin à Sowel. Il vit à la racine du r�
 | `sowelVersion` | string                  | Non    | Plage SemVer des versions Sowel compatibles (par ex. `>=0.10.0`).                                                                                                                                                           |
 | `settings`     | IntegrationSettingDef[] | Non    | Tableau de définitions de réglages pour le formulaire de configuration UI. Voir [Réglages](#reglages).                                                                                                                      |
 
+### Ce dont le plugin a besoin à côté (`requires`, spec 238)
+
+Un plugin qui travaille avec un programme que Sowel sait installer le déclare. Un administrateur relie alors un [service géré](../user/services.md), et Sowel remplit les réglages du plugin puis redémarre l'intégration. Le plugin lit les mêmes réglages que s'ils étaient saisis : aucun code n'est nécessaire.
+
+```json
+"requires": [
+  {
+    "capability": "mqtt-broker",
+    "settings": { "url": "mqtt_url", "username": "mqtt_username", "password": "mqtt_password" }
+  },
+  {
+    "capability": "zigbee2mqtt",
+    "settings": { "base_topic": "base_topic" },
+    "combine": "comma-list"
+  }
+]
+```
+
+| Champ        | Description                                                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capability` | `mqtt-broker` (`url`, `username`, `password`) ou `zigbee2mqtt` (`base_topic`).                                                                            |
+| `settings`   | Chaque champ de la capacité, et la clé du réglage qu'il remplit. Chaque clé doit être déclarée dans `settings`, sinon le besoin est ignoré.               |
+| `combine`    | `single` (défaut) prend un seul service. `comma-list` en prend plusieurs et écrit leurs valeurs séparées par des virgules, sans déplacer celles en place. |
+| `optional`   | `true` quand le plugin peut s'en passer.                                                                                                                  |
+
+Un Sowel antérieur à cette fonction ignore ce champ : inutile de relever `sowelVersion` pour lui.
+
 **Champs qui n'existent PAS dans le manifest :** `entry`, `integrationId`, `license`, `repository`. Ne les incluez pas.
 
 ---
