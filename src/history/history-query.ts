@@ -12,6 +12,14 @@ function isRainLike(category?: string): boolean {
   return CUMULATIVE_CATEGORIES.has(category ?? "") && category !== "energy";
 }
 
+/**
+ * Escape a caller-controlled string for the inside of a Flux string literal:
+ * a backslash or quote would alter the literal, `${` starts an interpolation.
+ */
+export function fluxStr(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$\{/g, "\\${");
+}
+
 /** Spec 186 — the first failed rain-hourly read warns, later ones log at debug. */
 let rainHourlyFailureWarned = false;
 
@@ -151,8 +159,8 @@ export function buildFluxQuery(params: {
 rain = (bucket, src) => from(bucket: bucket)
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean")
   |> set(key: "src", value: src)
 
@@ -173,8 +181,8 @@ union(tables: [rain(bucket: "${params.rainHourlyBucket}", src: "1"), rain(bucket
 from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean")
   |> timeShift(duration: -1h)
   |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
@@ -184,8 +192,8 @@ from(bucket: "${bucket}")
     return `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean")
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
@@ -195,8 +203,8 @@ from(bucket: "${bucket}")
   let query = `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "value_number")`;
 
   if (resolution === "raw") {
@@ -252,8 +260,8 @@ export function buildLastBeforeQuery(params: {
   return `from(bucket: "${bucket}")
   |> range(start: ${start}, stop: ${stop})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "value_number")
   |> last()`;
 }
@@ -323,8 +331,8 @@ function buildAggregatedFluxQuery(params: {
     return `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean" or r._field == "min" or r._field == "max")
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
   |> sort(columns: ["_time"])
@@ -337,8 +345,8 @@ function buildAggregatedFluxQuery(params: {
 data = from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
-  |> filter(fn: (r) => r.alias == "${alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "value_number")
 
 mean = data |> aggregateWindow(every: ${every}, fn: mean, createEmpty: false) |> set(key: "_field", value: "mean")
@@ -635,8 +643,8 @@ export async function querySparkline(
     const flux = `from(bucket: "${config.bucket}")
   |> range(start: -24h)
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${params.equipmentId}")
-  |> filter(fn: (r) => r.alias == "${params.alias}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(params.equipmentId)}")
+  |> filter(fn: (r) => r.alias == "${fluxStr(params.alias)}")
   |> filter(fn: (r) => r._field == "value_number")
   |> aggregateWindow(every: 30m, fn: mean, createEmpty: false)
   |> sort(columns: ["_time"])
@@ -679,8 +687,8 @@ export async function queryZoneSparkline(
     const flux = `from(bucket: "${config.bucket}")
   |> range(start: -24h)
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.zoneId == "${params.zoneId}")
-  |> filter(fn: (r) => r.category == "${params.category}")
+  |> filter(fn: (r) => r.zoneId == "${fluxStr(params.zoneId)}")
+  |> filter(fn: (r) => r.category == "${fluxStr(params.category)}")
   |> filter(fn: (r) => r._field == "value_number")
   |> filter(fn: (r) => r.alias != "setpoint")
   |> aggregateWindow(every: 30m, fn: mean, createEmpty: false)
@@ -727,7 +735,7 @@ export async function queryHistorizedAliases(
     const flux = `from(bucket: "${config.bucket}")
   |> range(start: -30d)
   |> filter(fn: (r) => r._measurement == "equipment_data")
-  |> filter(fn: (r) => r.equipmentId == "${equipmentId}")
+  |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> keep(columns: ["alias"])
   |> distinct(column: "alias")`;
 
