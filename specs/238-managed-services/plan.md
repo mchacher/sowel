@@ -100,6 +100,9 @@ Left for slice H on a Linux host: USB device passthrough and the serial listing 
 | service-manager      | Pull fails, health never comes                                                                           | Stops at the step, container removed, new volume removed, existing volume kept, log tail in the message                            |
 | service-manager      | Container name taken by a foreign container                                                              | Refused before any creation                                                                                                        |
 | service-manager      | Host port in use                                                                                         | Refused before any creation                                                                                                        |
+| service-manager      | Installed stopped, host port in use                                                                      | Installed; the start is refused while the port is taken                                                                            |
+| service-manager      | Started after a start refused for its port                                                               | Container made again, port open, data kept                                                                                         |
+| container-spec       | Mosquitto set to accept devices without a password                                                       | No password file, any login accepted                                                                                               |
 | service-manager      | Docker event `die` then `start`                                                                          | `stopped` then `running`, events emitted                                                                                           |
 | service-manager      | 6 restarts in 10 min                                                                                     | `unhealthy`, one notification; none again before 10 min healthy                                                                    |
 | service-manager      | Container removed from the host                                                                          | `missing`, recreate available                                                                                                      |
@@ -210,3 +213,15 @@ One evening, with the existing broker kept as an external one.
 
 - Two dongles on one host, and unplugging the dongle beyond one short try in stage 4.
 - arm64 with a real dongle: images and lifecycle are checked on Docker Desktop (arm64), the dongle is not. Ask a contributor with a Raspberry Pi before announcing arm64 support.
+
+### Moving the broker (Mosquitto), another day than Zigbee2MQTT
+
+**Before**: list what publishes on the current broker and how often; the meters matter most. Install the managed instance stopped, reachable from the local network, without a password if the current broker asks for none.
+
+1. Stop **and disable** the old broker, only once the managed one is installed.
+2. Copy its retained messages (`mosquitto.db`) into the instance's volume, owned by its user.
+3. Start the instance. The devices keep the same address and port.
+
+**Check**: the port is open on the machine; the main energy meter publishes again within 2 minutes, else back out without waiting; then every publisher of the list, and by hand those that seldom speak, such as remotes.
+
+**Back out**: stop the managed instance, then enable and start the old broker.
