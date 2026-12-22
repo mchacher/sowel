@@ -305,6 +305,11 @@ An audit on a 96-device production instance (2026-05-24) found 24 devices stuck 
 
 When an integration stays down for 10 minutes (stopped, disabled, uninstalled, a status other than `connected`, or an active `poll-fail:<integrationId>` alarm), Sowel sets its `online` devices to `offline`. When it is back, they return to `online`, except those the plugin has reported on in between. This covers the plugin or its broker being down, never a single device: that one is still yours to report. It relies on `getStatus()` being live, so do not freeze it at the end of `start()`.
 
+Two limits to know:
+
+- An outage longer than 10 minutes that spans a Sowel restart is not seen: the countdown does not survive the restart, so devices that stay silent remain `offline` until their next report.
+- A cloud plugin (one with no broker connection to lose) is only covered if it raises `poll-fail:<integrationId>` while its polling fails, or reports a status other than `connected`. A plugin that does neither looks healthy, and its devices are never set offline.
+
 ### Limitations Sowel core does NOT compensate for
 
 Sowel core does **not** add a generic `device.lastSeen > timeout` watchdog on top of plugin-reported status. Battery-powered Zigbee endpoints (PIR, contact, water-leak) can legitimately stay silent for days without being offline, and any generic timeout produces too many false positives. The contract above is the only mechanism. Plugins that cannot meet it (fire-and-forget LoRa receivers, etc.) should consider implementing their own staleness logic and calling `updateDeviceStatus("offline")` on their own terms.

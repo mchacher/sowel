@@ -271,6 +271,15 @@ invisible côté équipement.
     continue de pointer vers une ligne que plus rien ne met à jour. Préférez
     ajouter à côté et déprécier.
 
+### Ce que le cœur de Sowel fait pour vous
+
+Quand une intégration reste hors service 10 minutes (arrêtée, désactivée, désinstallée, un statut autre que `connected`, ou une alarme `poll-fail:<integrationId>` active), Sowel passe ses appareils `online` à `offline`. À son retour, ils repassent `online`, sauf ceux sur lesquels le plugin a rapporté entre-temps. Cela couvre le plugin ou son broker à l'arrêt, jamais un appareil isolé : celui-là reste à rapporter par le plugin. Cela suppose que `getStatus()` soit vivant : ne le figez pas à la fin de `start()`.
+
+Deux limites à connaître :
+
+- Une panne de plus de 10 minutes qui enjambe un redémarrage de Sowel n'est pas vue : le compte à rebours ne survit pas au redémarrage, donc les appareils restés silencieux restent `offline` jusqu'à leur prochain rapport.
+- Un plugin cloud (sans connexion à un broker qui puisse tomber) n'est couvert que s'il lève `poll-fail:<integrationId>` tant que son interrogation échoue, ou rapporte un statut autre que `connected`. Un plugin qui ne fait ni l'un ni l'autre paraît sain, et ses appareils ne sont jamais passés hors ligne.
+
 ### `pluginDir`
 
 Chemin absolu vers le répertoire installé du plugin (par ex. `/app/plugins/weather-forecast`). Utilisez-le pour lire des fichiers locaux ou stocker des données spécifiques au plugin.
