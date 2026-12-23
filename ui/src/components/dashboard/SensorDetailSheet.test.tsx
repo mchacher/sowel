@@ -68,6 +68,15 @@ describe("sensor sheet (#1486)", () => {
     expect(screen.queryByRole("button", { name: /Other data/ })).toBeNull();
   });
 
+  it("states each of two contacts, a string-valued one included", () => {
+    open([
+      { id: "1", alias: "contact", category: "contact_door", value: true },
+      { id: "2", alias: "contact_2", category: "contact_door", value: "OPEN" },
+    ]);
+    expect(screen.getByText("Closed").className).toContain("text-text-tertiary");
+    expect(screen.getByText("Open").className).not.toContain("text-text-tertiary");
+  });
+
   it("still warns about a device whose battery is not bound", () => {
     useWebSocket.setState({
       batteryAlerts: [{ deviceId: "dev", deviceName: "SNZB", value: "9" } as BatteryAlert],

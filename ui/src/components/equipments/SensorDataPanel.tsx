@@ -166,9 +166,9 @@ function SensorCategoryRow({
       </div>
 
       {/* Values */}
-      <div className="flex items-center gap-3 flex-shrink-0">
+      <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
         {isBoolean ? (
-          <BooleanSensorValue category={category} bindings={bindings} />
+          bindings.map((b) => <BooleanSensorValue key={b.id} binding={b} />)
         ) : (
           <NumericSensorValues bindings={bindings} equipmentId={equipmentId} />
         )}
@@ -177,33 +177,16 @@ function SensorCategoryRow({
   );
 }
 
-function BooleanSensorValue({
-  category,
-  bindings,
-}: {
-  category: DataCategory;
-  bindings: DataBindingWithValue[];
-}) {
+function BooleanSensorValue({ binding }: { binding: DataBindingWithValue }) {
   const { t } = useTranslation();
-  // For boolean sensors, OR logic: active if any binding is active
-  const isActive = bindings.some((b) => b.value === true || b.value === "ON");
-  // Contact: inverted (contact=false means open)
-  const isContactCategory = category === "contact_door" || category === "contact_window";
-  const isContactOpen =
-    isContactCategory && bindings.some((b) => b.value === false || b.value === "OFF");
-  const displayActive = isContactCategory ? isContactOpen : isActive;
-  const text = formatBooleanSensor(category, bindings[0]?.value, t);
-  const tone = booleanSensorTone(category, displayActive);
-  const moving =
-    category === "motion" ? bindings.find((b) => isBooleanActive(category, b.value)) : undefined;
+  const { category, value } = binding;
+  const active = isBooleanActive(category, value);
+  const text = formatBooleanSensor(category, value, t);
+  const tone = booleanSensorTone(category, active);
 
   return (
     <div className="flex items-center gap-2">
-      {moving && (
-        <span className="text-caption text-text-tertiary">
-          <ElapsedCounter origin={moving.lastChanged ?? moving.lastUpdated} />
-        </span>
-      )}
+      {category === "motion" && active && <Elapsed binding={binding} />}
       <span
         className={`
           text-body font-semibold tabular-nums
@@ -222,6 +205,14 @@ function BooleanSensorValue({
   );
 }
 
+function Elapsed({ binding }: { binding: DataBindingWithValue }) {
+  return (
+    <span className="text-caption text-text-tertiary">
+      <ElapsedCounter origin={binding.lastChanged ?? binding.lastUpdated} />
+    </span>
+  );
+}
+
 function NumericSensorValues({
   bindings,
   equipmentId,
@@ -231,9 +222,10 @@ function NumericSensorValues({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-3">
+    <>
       {bindings.map((b) => (
         <div key={b.id} className="flex items-center gap-2">
+          {b.category === "action" && b.value != null && <Elapsed binding={b} />}
           <div className="text-right">
             <span className="text-title font-semibold text-text tabular-nums leading-none">
               {b.category === "action" && b.value != null
@@ -247,7 +239,7 @@ function NumericSensorValues({
           )}
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -276,16 +268,8 @@ function BatteryRow({ level, deviceName }: { level: number | null; deviceName?: 
 }
 
 function getRowIconColor(category: DataCategory, bindings: DataBindingWithValue[]): string {
-  if (category === "motion") {
-    const active = bindings.some((b) => b.value === true || b.value === "ON");
-    return booleanSensorTone(category, active).pill;
-  }
-  if (category === "contact_door" || category === "contact_window") {
-    const open = bindings.some((b) => b.value === false || b.value === "OFF");
-    return booleanSensorTone(category, open).pill;
-  }
-  if (category === "water_leak" || category === "smoke") {
-    const active = bindings.some((b) => b.value === true || b.value === "ON");
+  if (isBooleanSensorCategory(category)) {
+    const active = bindings.some((b) => isBooleanActive(category, b.value));
     return booleanSensorTone(category, active).pill;
   }
   return "bg-primary/10 text-primary";
