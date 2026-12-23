@@ -412,6 +412,8 @@ Un throw dans `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()
 
 Un throw dans `start()`, `stop()`, `executeOrder()` ou `handleOAuthCallback()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, route OAuth) doit pouvoir réagir.
 
+Le core remplace tout paramètre `state` de l'URL renvoyée par `getOAuthUrl()` par le sien, à usage unique, et le vérifie au retour : ne comptez pas sur le vôtre.
+
 Vous êtes libre de throw dans n'importe quelle méthode lifecycle sans craindre de faire tomber Sowel.
 
 ### Ce contre quoi le Proxy ne protège pas
