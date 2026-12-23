@@ -987,10 +987,20 @@ plus les statuts d'intégration, le nombre de devices et la version du moteur :
   "status": "ok",
   "uptime": { "ms": 10212688, "human": "2h 50m" },
   "integrations": { "zigbee2mqtt": { "status": "connected" } },
+  "alarms": [
+    {
+      "alarmId": "order-fail:eq1",
+      "level": "error",
+      "source": "order-confirmation",
+      "message": "..."
+    }
+  ],
   "devices": { "total": 110, "online": 100, "offline": 4, "unknown": 6 },
   "version": "1.69.0"
 }
 ```
+
+`alarms` liste les alarmes levées et pas encore résolues (`system.alarm.raised` moins `system.alarm.resolved`, en mémoire, 200 au plus). L'interface reconstruit son bandeau depuis cette liste après une reconnexion, donc une alarme résolue pendant la coupure ne reste pas. Tous les rôles la reçoivent, comme ils reçoivent les événements d'alarme.
 
 La version du moteur et la liste des plugins installés sont du matériau de reconnaissance, elles ne
 sont donc pas servies anonymement (issue #926). Un token absent, malformé ou expiré retombe sur la
