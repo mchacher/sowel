@@ -723,6 +723,19 @@ async function main() {
     settingsManager,
     integrationRegistry,
     manifests: () => packageManager.getInstalledByType("integration").map((p) => p.manifest),
+    offered: (id) => {
+      const entry = packageManager.getStore().find((e) => e.id === id);
+      // A personal package is only known once downloaded, and trusted by its fingerprint.
+      if (!entry?.repo || entry.type === "recipe" || entry.tier === "personal") return undefined;
+      return {
+        manifest: entry,
+        compatible: entry.compatible,
+        ...(entry.isOfficial ? {} : { communityOwner: entry.repo.split("/")[0] }),
+      };
+    },
+    installPackage: async ({ manifest }, confirmed) => {
+      await pluginLoader.install(manifest.repo!, { confirmed });
+    },
     settingInfo: (id, key) => packageManager.settingInfo(id, key),
     eventBus,
     logger,

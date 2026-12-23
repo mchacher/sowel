@@ -50,9 +50,7 @@ describe("admin-nav-items", () => {
       "/recipes",
       "/contract",
       "/solar",
-      "/integrations",
-      "/plugins",
-      "/services",
+      "/connections",
       "/solite",
       "/mqtt-publishers",
       "/notification-publishers",
@@ -92,14 +90,7 @@ describe("groupAdminNavItems (spec 220)", () => {
     expect(groups.map((g) => g.items.map((i) => i.to))).toEqual([
       ["/house", "/zones", "/equipments", "/devices", "/calendar", "/recipes"],
       ["/contract", "/solar"],
-      [
-        "/integrations",
-        "/plugins",
-        "/services",
-        "/solite",
-        "/mqtt-publishers",
-        "/notification-publishers",
-      ],
+      ["/connections", "/solite", "/mqtt-publishers", "/notification-publishers"],
       ["/users", "/version", "/backup", "/logs"],
     ]);
     expect(groups.flatMap((g) => g.items)).toEqual(ADMIN_NAV_ITEMS);

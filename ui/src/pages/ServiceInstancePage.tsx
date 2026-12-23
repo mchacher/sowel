@@ -1,84 +1,84 @@
 import "../i18n/services";
+import "../i18n/connections";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ExternalLink,
   Loader2,
   Pencil,
   Play,
-  Plug,
   RotateCw,
   Square,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import type { IntegrationInfo, ServiceInputDef, ServiceInstanceView } from "../types";
-import { getIntegrations, revealServiceSecrets, updateService } from "../api";
+import type { ServiceInstanceView } from "../types";
+import { updateService } from "../api";
 import { useServices } from "../store/useServices";
-import { useWebSocket } from "../store/useWebSocket";
 import { newQuestions } from "../lib/service-form";
-import { localized } from "../lib/service-text";
+import { localized, shownInput } from "../lib/service-text";
 import { PluginIcon } from "../components/plugins/PluginIcon";
-import { btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
-import {
-  Notice,
-  OperationSteps,
-  ServiceStateLabel,
-  ToneLabel,
-} from "../components/services/ServiceBits";
+import { btnPrimary, btnSecondary, Dialog, Refusal } from "../components/shared-access/ui";
+import { Notice, OperationSteps, ServiceStateLabel } from "../components/services/ServiceBits";
 import { ServiceBanner } from "../components/services/ServiceBanner";
 import { ServiceLogs } from "../components/services/ServiceLogs";
 import { ServicePanel, type ServicePanelTarget } from "../components/services/ServicePanel";
 import { UninstallDialog } from "../components/services/UninstallDialog";
+import { Fact, Links, SubPage } from "../components/connections/bits";
+import { ownerOf } from "../components/connections/catalog";
+import { Credentials } from "../components/connections/Credentials";
+import { DeviceAccess } from "../components/connections/DeviceAccess";
+import { deviceAccessOf } from "../components/connections/needs";
+import {
+  CONNECTIONS,
+  externalPath,
+  integrationPath,
+  servicePath,
+} from "../components/connections/paths";
+import { capabilityName, listNames, nameOf } from "../components/connections/texts";
+import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 import { useServiceActions } from "../components/services/useServiceActions";
 
 /** Spec 238 — everything about one service, on one page. */
 export function ServiceInstancePage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
-  const { instances, loaded, error, refresh, loadCatalog } = useServices();
-  const instance = instances.find((i) => i.id === id);
+  const { house, error } = useHouse();
+  const instance = house?.instances.find((i) => i.id === id);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    void refresh();
-    void loadCatalog();
-  }, [refresh, loadCatalog]);
 
   // Uninstalled while it is shown, here or from another screen.
   const seen = useRef(false);
   useEffect(() => {
     if (instance) seen.current = true;
-    else if (seen.current) navigate("/services", { replace: true });
+    else if (seen.current) navigate(CONNECTIONS, { replace: true });
   }, [instance, navigate]);
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="max-w-[860px]">
-        <Link
-          to="/services"
-          className="inline-flex items-center gap-1 mb-3 text-small text-primary hover:underline"
-        >
-          <ChevronLeft size={14} strokeWidth={1.5} />
-          {t("services.title")}
-        </Link>
-        {instance ? (
-          <InstanceBody key={instance.id} instance={instance} />
-        ) : loaded ? (
-          <Notice kind="info" title={error ?? t("services.error.unknown_instance")} />
-        ) : (
-          <Loader2 size={20} className="animate-spin text-text-tertiary" />
-        )}
-      </div>
-    </div>
+    <SubPage
+      back={{ to: CONNECTIONS, label: t("connections.title") }}
+      ready={house !== null}
+      error={error}
+    >
+      {house && instance ? (
+        <InstanceBody key={instance.id} instance={instance} house={house} />
+      ) : (
+        <Notice kind="info" title={t("services.error.unknown_instance")} />
+      )}
+    </SubPage>
   );
 }
 
-function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
+function InstanceBody({
+  instance,
+  house,
+}: {
+  instance: ServiceInstanceView;
+  house: ConnectionsHouse;
+}) {
   const { t } = useTranslation();
   const availability = useServices((s) => s.availability);
   const catalog = useServices((s) => s.catalog);
@@ -113,6 +113,19 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
     }
   };
 
+  // One that has another instance, or can do without, is not stopped by it.
+  const needed = instance.plugins.filter((id) =>
+    house.integrations
+      .find((i) => i.id === id)
+      ?.sources?.some(
+        (s) => !s.optional && s.instances.length === 1 && s.instances[0] === instance.id,
+      ),
+  );
+  const owner = ownerOf(instance, house.entries);
+  const access = deviceAccessOf(instance, house);
+  const signedInTo = instance.provides.some((c) =>
+    house.capabilities[c]?.fields.some((f) => f.secret),
+  );
   const failed = !busy && (steps?.some((s) => s.status === "failed") ?? false);
 
   return (
@@ -195,15 +208,29 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
         />
       )}
 
-      <Linked instance={instance} />
-      {instance.provides.includes("mqtt-broker") && usable && <Credentials id={instance.id} />}
+      <Linked instance={instance} house={house} />
+      {access?.open && usable && (
+        <section className="card p-4">
+          <h2 className="text-body font-semibold text-text">{t("connections.access.title")}</h2>
+          <p className="text-caption text-text-tertiary mb-1">{t("connections.access.text")}</p>
+          <DeviceAccess service={instance} house={house} />
+        </section>
+      )}
 
       {usable && (
         <section ref={logs} className="card p-4">
           <ServiceLogs instance={instance} />
         </section>
       )}
-      <Settings instance={instance} onEdit={free ? edit : undefined} />
+      {owner ? (
+        <p className="px-1 text-small text-text-secondary">
+          {t("connections.service.settingsIn")}{" "}
+          <Links links={[{ to: integrationPath(owner), name: nameOf(owner, house.entries) }]} />
+        </p>
+      ) : (
+        <Settings instance={instance} onEdit={free ? edit : undefined} />
+      )}
+      {signedInTo && usable && <Credentials id={instance.id} />}
       {free && (
         <button
           type="button"
@@ -218,9 +245,34 @@ function InstanceBody({ instance }: { instance: ServiceInstanceView }) {
         </button>
       )}
       {panel && <ServicePanel target={panel} onClose={() => setPanel(null)} />}
-      {uninstalling && (
-        <UninstallDialog instance={instance} onClose={() => setUninstalling(false)} />
-      )}
+      {uninstalling &&
+        (needed.length > 0 ? (
+          <Dialog
+            title={t("services.uninstall.title", { name: instance.name })}
+            onClose={() => setUninstalling(false)}
+          >
+            <p className="text-body text-text">
+              {t("connections.service.needed", {
+                count: needed.length,
+                service: instance.name,
+                names: listNames(
+                  needed.map((id) => nameOf(id, house.entries)),
+                  t,
+                ),
+              })}
+            </p>
+            <p className="mt-3 text-small">
+              <Links
+                links={needed.map((id) => ({
+                  to: integrationPath(id),
+                  name: nameOf(id, house.entries),
+                }))}
+              />
+            </p>
+          </Dialog>
+        ) : (
+          <UninstallDialog instance={instance} onClose={() => setUninstalling(false)} />
+        ))}
     </div>
   );
 }
@@ -245,7 +297,7 @@ function Settings({ instance, onEdit }: { instance: ServiceInstanceView; onEdit?
           <span className="text-body font-semibold text-text">{t("services.settings")}</span>
           {!open && first && (
             <span className="min-w-0 truncate text-caption text-text-tertiary">
-              {localized(first.label)}, {shown(first, instance.inputs[first.key], t)}
+              {localized(first.label)}, {shownInput(first, instance.inputs[first.key], t)}
             </span>
           )}
         </button>
@@ -266,34 +318,13 @@ function Settings({ instance, onEdit }: { instance: ServiceInstanceView; onEdit?
             <Line
               key={input.key}
               label={localized(input.label)}
-              value={shown(input, instance.inputs[input.key], t)}
+              value={shownInput(input, instance.inputs[input.key], t)}
             />
           ))}
         </dl>
       )}
     </section>
   );
-}
-
-/** What an input is set to, as a sentence reads it. */
-function shown(
-  input: ServiceInputDef,
-  value: ServiceInstanceView["inputs"][string] | undefined,
-  t: (key: string) => string,
-): string {
-  if (input.type === "toggle") return t(value === true ? "common.yes" : "common.no");
-  const text = String(value ?? "");
-  const option = input.options?.find((o) => o.value === text);
-  if (option) return localized(option.label);
-  // As the picker names it (src/services/serial-devices.ts).
-  if (input.type === "serial") {
-    return text
-      .replace("/dev/serial/by-id/", "")
-      .replace(/^usb-/, "")
-      .replace(/-if\d+(-port\d+)?$/, "")
-      .replaceAll("_", " ");
-  }
-  return text;
 }
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -337,159 +368,35 @@ function HeaderButton({
   );
 }
 
-/** What it takes from other services, and who takes something from it. */
-function Linked({ instance }: { instance: ServiceInstanceView }) {
+/** Who uses it, and what it relies on. */
+function Linked({ instance, house }: { instance: ServiceInstanceView; house: ConnectionsHouse }) {
   const { t } = useTranslation();
-  const instances = useServices((s) => s.instances);
-  const statuses = useWebSocket((s) => s.integrationStatuses);
-  const [integrations, setIntegrations] = useState<IntegrationInfo[]>([]);
-  const wired = instance.plugins.length > 0;
-  useEffect(() => {
-    if (!wired) return;
-    let cancelled = false;
-    getIntegrations()
-      .then((list) => !cancelled && setIntegrations(list))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [wired, statuses, instance.state]);
-
-  const sources = Object.entries(instance.requires);
-  const users = instances.filter((i) => instance.usedBy.includes(i.id));
-  if (sources.length + users.length + instance.plugins.length === 0) return null;
-
-  const service = (other: ServiceInstanceView, text: string) => (
-    <LinkedRow
-      key={other.id}
-      to={`/services/${other.id}`}
-      icon={<PluginIcon name={other.icon} size={16} strokeWidth={1.5} />}
-      name={other.name}
-      text={text}
-      state={<ServiceStateLabel state={other.state} />}
-    />
-  );
+  const { instances, externals, entries } = house;
+  const service = (i: ServiceInstanceView) => ({ to: servicePath(i.id), name: i.name });
+  const users = [
+    ...instance.plugins.map((id) => ({ to: integrationPath(id), name: nameOf(id, entries) })),
+    ...instances.filter((i) => instance.usedBy.includes(i.id)).map(service),
+  ];
+  const sources = Object.entries(instance.requires).flatMap(([capability, providerId]) => {
+    const provider = instances.find((i) => i.id === providerId);
+    if (provider) return [service(provider)];
+    const external = externals.find(
+      (e) => e.capability === capability && e.instances.includes(instance.id),
+    );
+    return external
+      ? [{ to: externalPath(external.key), name: capabilityName(capability, house) }]
+      : [];
+  });
   return (
-    <section className="card px-4 py-1" aria-label={t("services.linked.title")}>
-      <ul className="divide-y divide-border-light">
-        {sources.map(([capability, providerId]) => {
-          const provider = instances.find((i) => i.id === providerId);
-          const label = t(`services.capability.${capability}`);
-          return provider ? (
-            service(provider, label)
-          ) : (
-            <LinkedRow
-              key={capability}
-              icon={<Plug size={16} strokeWidth={1.5} />}
-              name={label}
-              text={t("services.linked.external")}
-            />
-          );
-        })}
-        {users.map((user) => service(user, t("services.linked.usesIt")))}
-        {instance.plugins.map((pluginId) => {
-          const plugin = integrations.find((i) => i.id === pluginId);
-          const connected = plugin?.status === "connected";
-          return (
-            <LinkedRow
-              key={pluginId}
-              to={`/integrations?open=${encodeURIComponent(pluginId)}`}
-              icon={<Plug size={16} strokeWidth={1.5} />}
-              name={t("services.linked.plugin", { name: plugin?.name ?? pluginId })}
-              text={
-                plugin
-                  ? t("services.linked.devices", { count: plugin.deviceCount })
-                  : t("services.linked.filled")
-              }
-              state={
-                plugin && (
-                  <ToneLabel tone={connected ? "ok" : "off"}>
-                    {t(connected ? "status.connected" : "status.disconnected")}
-                  </ToneLabel>
-                )
-              }
-            />
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-function LinkedRow({
-  to,
-  icon,
-  name,
-  text,
-  state,
-}: {
-  to?: string;
-  icon: React.ReactNode;
-  name: string;
-  text: string;
-  state?: React.ReactNode;
-}) {
-  const body = (
-    <>
-      <span className="text-text-secondary shrink-0">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-small font-medium text-text truncate">{name}</span>
-        <span className="block text-caption text-text-tertiary">{text}</span>
-      </span>
-      {state}
-      {to && <ChevronRight size={16} strokeWidth={1.5} className="text-text-tertiary shrink-0" />}
-    </>
-  );
-  const layout = "flex items-center gap-3 py-2.5";
-  return (
-    <li>
-      {to ? (
-        <Link to={to} className={`${layout} hover:bg-border-light/50 rounded-sm`}>
-          {body}
-        </Link>
-      ) : (
-        <div className={layout}>{body}</div>
+    <dl className="card px-4 divide-y divide-border-light">
+      <Fact label={t("connections.usedBy")}>
+        {users.length > 0 ? <Links links={users} /> : t("connections.unused")}
+      </Fact>
+      {sources.length > 0 && (
+        <Fact label={t("connections.reliesOn")}>
+          <Links links={sources} />
+        </Fact>
       )}
-    </li>
-  );
-}
-
-/** The users Sowel made on a broker, for a device to sign in with (FR19). */
-function Credentials({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const [secrets, setSecrets] = useState<Record<string, string> | null>(null);
-  const { running, error, run } = useServiceActions(id);
-  return (
-    <section className="card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-body font-semibold text-text">{t("services.credentials.title")}</h2>
-          <p className="text-caption text-text-tertiary">{t("services.credentials.hint")}</p>
-        </div>
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={running !== null}
-          onClick={() =>
-            secrets
-              ? setSecrets(null)
-              : void run("reveal", async () => setSecrets(await revealServiceSecrets(id)))
-          }
-        >
-          {t(secrets ? "services.credentials.hide" : "services.credentials.show")}
-        </button>
-      </div>
-      {error && <Refusal>{error}</Refusal>}
-      {secrets && (
-        <dl className="mt-2 divide-y divide-border-light">
-          {Object.entries(secrets).map(([user, password]) => (
-            <div key={user} className="flex justify-between gap-4 py-2 text-caption font-mono">
-              <dt className="text-text-secondary">{user}</dt>
-              <dd className="text-text break-all text-right">{password}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
+    </dl>
   );
 }

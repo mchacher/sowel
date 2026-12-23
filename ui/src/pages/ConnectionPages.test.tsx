@@ -1,0 +1,731 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen, userEvent, waitFor, within } from "../test-utils";
+import * as api from "../api";
+import * as connections from "../api/connections";
+import i18n from "../i18n";
+import { useDevices } from "../store/useDevices";
+import { useServices } from "../store/useServices";
+import type { Device } from "../types";
+import {
+  emptyHouse,
+  fedBy,
+  instanceOf,
+  integrationOf,
+  jobOf,
+  manifestOf,
+  orchid,
+  server,
+  tank,
+  tell,
+  visit,
+} from "../components/connections/test-house";
+import { mosquitto, zigbee2mqtt } from "../components/services/fixtures";
+
+vi.mock("../api/connections", async (orig) => ({
+  ...(await orig<typeof import("../api/connections")>()),
+  getCapabilities: vi.fn(),
+  getExternalServices: vi.fn(),
+  getSetup: vi.fn(),
+  probeService: vi.fn(),
+  startSetup: vi.fn(),
+  dismissSetup: vi.fn(),
+  updateExternalService: vi.fn(),
+}));
+vi.mock("../api", async (orig) => ({
+  ...(await orig<typeof import("../api")>()),
+  getServiceInstances: vi.fn(),
+  getServiceAvailability: vi.fn(),
+  getServiceCatalog: vi.fn(),
+  getSerialDevices: vi.fn(),
+  getServiceLog: vi.fn(),
+  getIntegrations: vi.fn(),
+  getPlugins: vi.fn(),
+  getPluginStore: vi.fn(),
+  getPluginSources: vi.fn(),
+  getPluginRequirements: vi.fn(),
+  getPluginOAuthUrl: vi.fn(),
+  getSettings: vi.fn(),
+  updateSettings: vi.fn(),
+  installPlugin: vi.fn(),
+  uninstallPlugin: vi.fn(),
+  updatePlugin: vi.fn(),
+  enablePlugin: vi.fn(),
+  disablePlugin: vi.fn(),
+  restartIntegration: vi.fn(),
+  refreshIntegration: vi.fn(),
+  reconfigureService: vi.fn(),
+  uninstallService: vi.fn(),
+  actOnService: vi.fn(),
+  revealServiceSecrets: vi.fn(),
+}));
+
+const BROKER = "mqtt-broker";
+const DONGLE = {
+  path: "/dev/serial/by-id/usb-Sonoff-if00",
+  name: "Sonoff",
+  usbId: null,
+  adapter: "zstack",
+  usedBy: null,
+};
+const DESK = {
+  key: "ext:nas",
+  capability: BROKER,
+  values: { url: "mqtt://192.168.1.5:1883", username: "me" },
+  integrations: ["tasmota", "shelly_mqtt"],
+  instances: [],
+};
+const user = () => userEvent.setup();
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+const click = async (name: string | RegExp) => user().click(await button(name));
+const link = (name: string | RegExp) => screen.findByRole("link", { name });
+const where = () => screen.getByTestId("where").textContent;
+const setups = () => vi.mocked(connections.startSetup).mock.calls;
+const refusal = (body: Record<string, unknown>) => new api.ApiError(400, "refused", { body });
+
+/** The server downloads the integration, then goes on with the rest. */
+const serverInstalls = () =>
+  vi.mocked(connections.startSetup).mockImplementation(async (id) => {
+    server.setup = jobOf(id, {
+      steps: [{ kind: "package", integrationId: id, status: "running" }],
+    });
+    return server.setup;
+  });
+
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+  vi.clearAllMocks();
+  emptyHouse();
+});
+
+describe("Adding an integration (spec 243, FR5)", () => {
+  it("proposes each service once, then sends one setup with everything", async () => {
+    vi.mocked(api.getSerialDevices).mockResolvedValue([DONGLE]);
+    serverInstalls();
+    visit("/connections/add/zigbee2mqtt");
+    expect(await screen.findByRole("radio", { name: /^Install Zigbee2MQTT/ })).toBeTruthy();
+    expect(screen.getAllByRole("radio", { name: /^Install Mosquitto/ })).toHaveLength(1);
+    // The only free dongle is taken without a question.
+    await waitFor(() =>
+      expect((screen.getByLabelText("Zigbee coordinator") as HTMLSelectElement).value).toBe(
+        DONGLE.path,
+      ),
+    );
+    await click("Add");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    const [id, request] = setups()[0];
+    expect(id).toBe("zigbee2mqtt");
+    expect(request.sources).toMatchObject({
+      zigbee2mqtt: {
+        kind: "new",
+        serviceId: "zigbee2mqtt",
+        inputs: { coordinator: DONGLE.path, adapter: "zstack" },
+      },
+      [BROKER]: { kind: "new", serviceId: "mosquitto" },
+    });
+    // The addresses are the server's to fill.
+    expect(request.settings).not.toHaveProperty("mqtt_url");
+    expect(await screen.findByText(/You can leave this page/)).toBeTruthy();
+    expect(screen.getByText("Download Zigbee")).toBeTruthy();
+
+    await act(() =>
+      tell({
+        integrations: [integrationOf("zigbee2mqtt", { deviceCount: 0 })],
+        setup: jobOf("zigbee2mqtt", { status: "done" }),
+      }),
+    );
+    await waitFor(() => expect(where()).toBe("/connections/zigbee2mqtt"));
+  });
+
+  it("asks nothing about a broker already there", async () => {
+    server.instances = [instanceOf(mosquitto, { plugins: ["shelly_mqtt"] })];
+    server.integrations = [fedBy("shelly_mqtt", { [BROKER]: "mosquitto-1" })];
+    serverInstalls();
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText("Already installed")).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    await click("Add");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources![BROKER]).toMatchObject({
+      kind: "instance",
+      instanceIds: ["mosquitto-1"],
+    });
+  });
+
+  it("tries an address typed by hand, and lets the admin insist", async () => {
+    serverInstalls();
+    vi.mocked(connections.probeService).mockResolvedValue("unreachable");
+    visit("/connections/add/tasmota");
+    await user().click(await screen.findByRole("radio", { name: "I already have one elsewhere" }));
+    await user().type(await screen.findByLabelText(/address/i), "mqtt://192.168.1.5:1883");
+    await click("Add");
+    expect(await screen.findByText("Nothing answers at this address.")).toBeTruthy();
+    expect(setups()).toHaveLength(0);
+    await click("Save anyway");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources![BROKER]).toEqual({
+      kind: "external",
+      values: { url: "mqtt://192.168.1.5:1883" },
+    });
+  });
+
+  it("asks once to accept a third party's integration (spec 089)", async () => {
+    vi.mocked(connections.startSetup).mockRejectedValueOnce(
+      refusal({ code: "community_confirmation", owner: "someone" }),
+    );
+    visit("/connections/add/weather-forecast");
+    await click("Add");
+    expect(await screen.findByText(/someone/)).toBeTruthy();
+    serverInstalls();
+    await click(/Install anyway|Install/);
+    await waitFor(() => expect(setups()).toHaveLength(2));
+    expect(setups()[1][1].confirmed).toBe(true);
+    await waitFor(() => expect(screen.queryByText(/someone/)).toBeNull());
+  });
+
+  it("installs a personal package by its fingerprint, then sets up what it is (spec 136)", async () => {
+    server.offers = { orchids: { tier: "personal" } };
+    vi.mocked(api.installPlugin)
+      .mockRejectedValueOnce(
+        new api.PersonalPluginConfirmationRequiredError("me/lab", "me", "1.0.0", "abc123"),
+      )
+      .mockResolvedValueOnce({ success: true, manifest: manifestOf("legrand_control") });
+    visit("/connections/add/orchids");
+    await user().type(await screen.findByLabelText("Species"), "vanda");
+    await user().type(screen.getByLabelText("Pot number"), "3");
+    await click("Add");
+    expect(await screen.findByText(/^abc123/)).toBeTruthy();
+    expect(setups()).toHaveLength(0);
+    server.integrations = [
+      integrationOf("legrand_control", { configured: false, status: "not_configured" }),
+    ];
+    await click(/^Trust/);
+    // The package told its own id once it was there.
+    await waitFor(() => expect(where()).toBe("/connections/add/legrand_control"));
+  });
+
+  it("says why nothing can be installed here, and takes an address instead", async () => {
+    vi.mocked(api.getServiceAvailability).mockResolvedValue({
+      available: false,
+      reason: "no_socket",
+      architecture: null,
+      hostNetwork: false,
+    });
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText("Sowel has no access to Docker on this machine.")).toBeTruthy();
+    expect(await screen.findByLabelText(/address/i)).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect((await link("Prepare an install by hand")).getAttribute("href")).toBe(
+      "/connections/add",
+    );
+  });
+
+  it("sends nothing while a required value is missing, and says which", async () => {
+    visit("/connections/add/legrand_control");
+    await click("Add");
+    expect((await screen.findAllByText("This field is required.")).length).toBeGreaterThan(1);
+    expect(setups()).toHaveLength(0);
+  });
+
+  it("shows under its field a value the server refuses, and keeps what was typed", async () => {
+    server.integrations = [
+      integrationOf("legrand_control", { configured: false, status: "not_configured" }),
+    ];
+    vi.mocked(connections.startSetup).mockRejectedValue(
+      refusal({
+        code: "invalid_setting",
+        settings: [{ key: "integration.legrand_control.client_id", reason: "pattern" }],
+      }),
+    );
+    visit("/connections/add/legrand_control");
+    const id = await screen.findByLabelText("Client ID");
+    await user().type(id, "abc");
+    await user().type(screen.getByLabelText("Client secret"), "secret");
+    await user().type(screen.getByLabelText("Refresh token"), "token");
+    await click("Finish the installation");
+    expect(await screen.findByText("This does not have the expected form.")).toBeTruthy();
+    expect((id as HTMLInputElement).value).toBe("abc");
+    await user().type(id, "d");
+    expect(screen.queryByText("This does not have the expected form.")).toBeNull();
+  });
+
+  it("asks what to do with kept data before anything starts", async () => {
+    server.integrations = [
+      fedBy(
+        "orchids",
+        {},
+        { configured: false, status: "not_configured", missing: ["orchid-bridge"] },
+      ),
+    ];
+    vi.mocked(connections.startSetup).mockRejectedValueOnce(
+      refusal({
+        code: "kept_data",
+        kept: { orchid: [{ containerName: "sowel-orchid", name: "My orchids" }] },
+      }),
+    );
+    visit("/connections/add/orchids");
+    await user().type(await screen.findByLabelText("Species"), "vanda");
+    await user().type(screen.getByLabelText("Pot number"), "3");
+    await click("Finish the installation");
+    const reuse = await screen.findByRole("radio", { name: /My orchids/ });
+    await click("Finish the installation");
+    expect(setups()).toHaveLength(1);
+    await user().click(reuse);
+    vi.mocked(connections.startSetup).mockResolvedValue(jobOf("orchids"));
+    await click("Finish the installation");
+    await waitFor(() => expect(setups()).toHaveLength(2));
+    expect(setups()[1][1].sources!["orchid-bridge"]).toMatchObject({ keptData: "sowel-orchid" });
+  });
+
+  it("says why it stopped, and tries again with what is already there", async () => {
+    server.integrations = [
+      fedBy(
+        "orchids",
+        {},
+        { configured: false, status: "not_configured", missing: ["orchid-bridge"] },
+      ),
+    ];
+    server.instances = [instanceOf(tank)];
+    server.setup = jobOf("orchids", {
+      status: "failed",
+      steps: [
+        { kind: "service", serviceId: "tank", instanceId: "tank-1", status: "done" },
+        { kind: "service", serviceId: "orchid", status: "failed" },
+      ],
+      error: { code: "port_taken", message: "" },
+    });
+    visit("/connections/add/orchids");
+    expect(await screen.findByText("Install Orchid bridge")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/port/);
+    await user().type(screen.getByLabelText("Species"), "vanda");
+    await user().type(screen.getByLabelText("Pot number"), "3");
+    vi.mocked(connections.startSetup).mockResolvedValue(jobOf("orchids"));
+    await click("Retry");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources).toMatchObject({
+      "water-tank": { kind: "instance", instanceIds: ["tank-1"] },
+      "orchid-bridge": { kind: "new", serviceId: "orchid" },
+    });
+  });
+
+  it("leads to its page what is already added, and to the catalogue what is unknown", async () => {
+    server.integrations = [integrationOf("legrand_control")];
+    const { unmount } = visit("/connections/add/legrand_control");
+    await waitFor(() => expect(where()).toBe("/connections/legrand_control"));
+    unmount();
+    visit("/connections/add/nothing");
+    expect(await screen.findByText("This integration is not in the catalogue.")).toBeTruthy();
+  });
+
+  it("does not start a second setup beside another one", async () => {
+    server.integrations = [integrationOf("legrand_control")];
+    server.setup = jobOf("legrand_control");
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText(/Legrand and Bubendorff is being installed/)).toBeTruthy();
+    expect(((await button("Add")) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("The list (spec 243, FR2)", () => {
+  it("says the fault of a shared service once, with who waits for it", async () => {
+    server.instances = [
+      instanceOf(mosquitto, { state: "stopped", plugins: ["tasmota", "shelly_mqtt"] }),
+    ];
+    const issue = {
+      instanceId: "mosquitto-1",
+      name: "Mosquitto",
+      state: "stopped",
+      reason: "stopped",
+      action: "start",
+    } as const;
+    const waiting = { status: "disconnected", serviceIssues: [issue] } as const;
+    server.integrations = [
+      integrationOf("legrand_control"),
+      fedBy("tasmota", { [BROKER]: "mosquitto-1" }, { ...waiting, serviceIssues: [issue] }),
+      fedBy("shelly_mqtt", { [BROKER]: "mosquitto-1" }, { ...waiting, serviceIssues: [issue] }),
+    ];
+    visit("/connections");
+    expect(await screen.findByText("Mosquitto is stopped.")).toBeTruthy();
+    expect(screen.getByText(/are waiting for it/).textContent).toMatch(/Tasmota/);
+    expect(screen.getAllByText("Waiting for Mosquitto")).toHaveLength(2);
+    vi.mocked(api.actOnService).mockResolvedValue(instanceOf(mosquitto));
+    await click("Start");
+    expect(api.actOnService).toHaveBeenCalledWith("mosquitto-1", "start");
+  });
+
+  it("starts an empty house with what most people have", async () => {
+    visit("/connections");
+    expect(await screen.findByText("Where to start?")).toBeTruthy();
+    expect((await link(/^Zigbee/)).getAttribute("href")).toBe("/connections/add/zigbee2mqtt");
+  });
+
+  it("shows the one being added before it is there, and when it stopped", async () => {
+    server.setup = jobOf("tasmota");
+    visit("/connections");
+    expect((await link(/^Tasmota.*Installing/)).getAttribute("href")).toBe(
+      "/connections/add/tasmota",
+    );
+    await act(() => tell({ setup: jobOf("tasmota", { status: "failed" }) }));
+    expect(await link(/^Tasmota.*The installation stopped/)).toBeTruthy();
+  });
+
+  it("never shows as connected one whose service is missing", async () => {
+    server.integrations = [
+      fedBy("orchids", {}, { missing: ["orchid-bridge"], status: "disconnected" }),
+    ];
+    visit("/connections");
+    expect(await screen.findByText("Missing: Orchid bridge")).toBeTruthy();
+  });
+
+  it("updates several integrations at once", async () => {
+    server.integrations = [
+      integrationOf("legrand_control", { latestVersion: "9.0.0" }),
+      integrationOf("shelly_mqtt", { latestVersion: "9.0.0" }),
+    ];
+    visit("/connections");
+    expect(await screen.findByText("2 integration updates available")).toBeTruthy();
+    await click("Update all");
+    await waitFor(() => expect(api.updatePlugin).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("The page of an integration (spec 243, FR3)", () => {
+  it("shows a service's settings with those of the integration it alone serves", async () => {
+    server.instances = [
+      instanceOf(orchid, {
+        inputs: { pot: "3", light: "7" },
+        plugins: ["orchids"],
+        requires: { "water-tank": "tank-1" },
+      }),
+      instanceOf(tank, { usedBy: ["orchid-1"] }),
+    ];
+    server.integrations = [
+      fedBy("orchids", { "orchid-bridge": "orchid-1" }, { settingValues: { species: "vanda" } }),
+    ];
+    vi.mocked(api.reconfigureService).mockResolvedValue(server.instances[0]);
+    visit("/connections/orchids");
+    expect(await screen.findByText("Pot number")).toBeTruthy();
+    await click("Edit");
+    const dialog = within(screen.getByRole("dialog"));
+    await user().clear(dialog.getByLabelText("Pot number"));
+    await user().type(dialog.getByLabelText("Pot number"), "4");
+    await user().click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.updateSettings).toHaveBeenCalledWith({ "integration.orchids.species": "vanda" });
+    expect(api.reconfigureService).toHaveBeenCalledWith("orchid-1", {
+      inputs: { pot: "4", light: "7" },
+    });
+    expect(api.restartIntegration).toHaveBeenCalledWith("orchids");
+  });
+
+  it("says that a change of its service was undone, and why", async () => {
+    server.instances = [instanceOf(orchid, { plugins: ["orchids"], state: "running" })];
+    server.integrations = [fedBy("orchids", { "orchid-bridge": "orchid-1" })];
+    visit("/connections/orchids");
+    await screen.findByText("Pot number");
+    act(() =>
+      useServices.setState({
+        progress: {
+          "orchid-1": [
+            {
+              instanceId: "orchid-1",
+              operation: "reconfigure",
+              step: "health",
+              status: "failed",
+              message: "No such pot",
+            },
+          ],
+        },
+      }),
+    );
+    expect(await screen.findByText(/It is back to how it was/)).toBeTruthy();
+    expect(screen.getByText("No such pot")).toBeTruthy();
+  });
+
+  it("counts a device as soon as it arrives", async () => {
+    server.integrations = [integrationOf("legrand_control", { deviceCount: 0 })];
+    visit("/connections/legrand_control");
+    expect(await screen.findByText("No device yet")).toBeTruthy();
+    server.integrations = [integrationOf("legrand_control", { deviceCount: 1 })];
+    act(() => useDevices.getState().addDevice({ id: "d1", status: "online" } as Device));
+    expect(await screen.findByText("1 device")).toBeTruthy();
+  });
+
+  it("leaves a password alone unless it is typed again", async () => {
+    server.integrations = [
+      integrationOf("legrand_control", {
+        settingValues: {
+          client_id: "abc",
+          client_secret: "••••••••",
+          refresh_token: "••••••••",
+          polling_interval: "300",
+        },
+      }),
+    ];
+    visit("/connections/legrand_control");
+    await click("Edit");
+    await user().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+    expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toEqual({
+      "integration.legrand_control.client_id": "abc",
+      "integration.legrand_control.polling_interval": "300",
+    });
+  });
+
+  it("changes the source, and that of the others", async () => {
+    server.externals = [DESK];
+    server.integrations = [
+      fedBy("tasmota", { [BROKER]: DESK.key }),
+      fedBy("shelly_mqtt", { [BROKER]: DESK.key }),
+    ];
+    vi.mocked(connections.startSetup).mockImplementation(async (id) => {
+      server.setup = jobOf(id);
+      return server.setup;
+    });
+    visit("/connections/tasmota");
+    await click("Change");
+    const dialog = within(screen.getByRole("dialog"));
+    const submit = dialog.getByRole("button", { name: "Change" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    await user().click(dialog.getByRole("radio", { name: /^Install Mosquitto/ }));
+    expect((dialog.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    await user().click(submit);
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0]).toEqual([
+      "tasmota",
+      {
+        sources: {
+          [BROKER]: {
+            kind: "new",
+            serviceId: "mosquitto",
+            inputs: expect.objectContaining({ lan: true }),
+          },
+        },
+        alsoFor: { [BROKER]: ["shelly_mqtt"] },
+      },
+    ]);
+    await act(() =>
+      tell({
+        instances: [
+          instanceOf(mosquitto, { plugins: ["tasmota", "shelly_mqtt"], inputs: { lan: true } }),
+        ],
+        integrations: [
+          fedBy("tasmota", { [BROKER]: "mosquitto-1" }),
+          fedBy("shelly_mqtt", { [BROKER]: "mosquitto-1" }),
+        ],
+        externals: [],
+        setup: jobOf("tasmota", { status: "done" }),
+      }),
+    );
+    // Sowel cannot move the devices themselves.
+    expect(await screen.findByText(/still send to the former address/)).toBeTruthy();
+  });
+
+  it("removes the services nothing uses any more, one before those it relies on", async () => {
+    server.instances = [
+      instanceOf(tank, { usedBy: ["orchid-1"] }),
+      instanceOf(orchid, { plugins: ["orchids"], requires: { "water-tank": "tank-1" } }),
+      instanceOf(mosquitto, { plugins: ["tasmota"] }),
+    ];
+    server.integrations = [
+      fedBy("orchids", { "orchid-bridge": "orchid-1" }),
+      fedBy("tasmota", { [BROKER]: "mosquitto-1" }),
+    ];
+    vi.mocked(api.uninstallPlugin).mockImplementation(async () => {
+      server.integrations = server.integrations.filter((i) => i.id !== "orchids");
+      return { success: true };
+    });
+    vi.mocked(api.uninstallService).mockImplementation(async (id) => {
+      const view = server.instances.find((i) => i.id === id)!;
+      setTimeout(() => void tell({ instances: server.instances.filter((i) => i.id !== id) }), 10);
+      return { ...view, busy: true };
+    });
+    visit("/connections/orchids");
+    await click("Remove");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("checkbox", { name: /Orchid bridge and Water tank/ })).toBeTruthy();
+    await user().click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(where()).toBe("/connections"));
+    expect(vi.mocked(api.uninstallService).mock.calls).toEqual([
+      ["orchid-1", { deleteData: false }],
+      ["tank-1", { deleteData: false }],
+    ]);
+  });
+
+  it("says which service did not leave, and finishes on a second try", async () => {
+    server.instances = [instanceOf(orchid, { plugins: ["orchids"] })];
+    server.integrations = [fedBy("orchids", { "orchid-bridge": "orchid-1" })];
+    vi.mocked(api.uninstallPlugin).mockResolvedValue({ success: true });
+    vi.mocked(api.uninstallService).mockResolvedValueOnce(server.instances[0]);
+    visit("/connections/orchids");
+    await click("Remove");
+    const dialog = within(screen.getByRole("dialog"));
+    await user().click(dialog.getByRole("button", { name: "Remove" }));
+    expect((await dialog.findByRole("alert")).textContent).toMatch(/Orchid bridge/);
+    vi.mocked(api.uninstallService).mockImplementationOnce(async () => {
+      const view = server.instances[0];
+      server.instances = [];
+      return { ...view, busy: false };
+    });
+    await user().click(dialog.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(where()).toBe("/connections"));
+    expect(api.uninstallPlugin).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a refused removal, pause and update", async () => {
+    server.integrations = [integrationOf("legrand_control", { latestVersion: "9.0.0" })];
+    vi.mocked(api.uninstallPlugin).mockRejectedValue(
+      new api.ApiError(400, "Package is not installed"),
+    );
+    vi.mocked(api.disablePlugin).mockRejectedValue(new api.ApiError(400, "No pause today"));
+    vi.mocked(api.updatePlugin).mockRejectedValue(new api.ApiError(400, "Checksum mismatch"));
+    visit("/connections/legrand_control");
+    await click("Pause");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/No pause today/);
+    await click("Update");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Checksum/));
+    await click("Remove");
+    const dialog = within(screen.getByRole("dialog"));
+    await user().click(dialog.getByRole("button", { name: "Remove" }));
+    expect((await dialog.findByRole("alert")).textContent).toMatch(/not installed/);
+  });
+
+  it("asks to trust a personal package again before updating it (spec 136)", async () => {
+    server.integrations = [integrationOf("legrand_control", { latestVersion: "9.0.0" })];
+    server.packages = { legrand_control: { source: "personal" } };
+    vi.mocked(api.updatePlugin).mockRejectedValueOnce(
+      new api.PersonalPluginConfirmationRequiredError("me/lab", "me", "9.0.0", "abc123"),
+    );
+    visit("/connections/legrand_control");
+    await click("Update");
+    await click("Trust and update");
+    expect(api.updatePlugin).toHaveBeenLastCalledWith("legrand_control", {
+      confirmed: true,
+      expectedSha256: "abc123",
+    });
+  });
+
+  it("offers to sign in again, and tells how the return went", async () => {
+    server.integrations = [
+      integrationOf("smartthings", { status: "disconnected", supportsOAuth: true }),
+    ];
+    vi.mocked(api.getPluginOAuthUrl).mockRejectedValue(
+      new api.ApiError(400, "Set the client first"),
+    );
+    visit("/connections/smartthings?oauth_error=access_denied");
+    expect(await screen.findByText("access_denied")).toBeTruthy();
+    await click("Close");
+    expect(where()).toBe("/connections/smartthings");
+    expect(screen.getByText("Your Samsung account must sign in again.")).toBeTruthy();
+    await click("Sign in");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Set the client first/);
+  });
+
+  it("gives the reason the integration gives, and its own logs", async () => {
+    server.integrations = [
+      integrationOf("legrand_control", { status: "error", statusDetail: "Token refused" }),
+    ];
+    visit("/connections/legrand_control");
+    expect(await screen.findByText(/Token refused/)).toBeTruthy();
+    expect((await link("See the logs")).getAttribute("href")).toBe(
+      "/logs?module=plugin%3Alegrand_control",
+    );
+    await click("Retry");
+    expect(api.restartIntegration).toHaveBeenCalledWith("legrand_control");
+  });
+});
+
+describe("Services (spec 243, FR7 and FR12)", () => {
+  it("does not uninstall one an integration needs, and says which", async () => {
+    server.instances = [instanceOf(mosquitto, { plugins: ["tasmota"] })];
+    server.integrations = [fedBy("tasmota", { [BROKER]: "mosquitto-1" })];
+    visit("/connections/services/mosquitto-1");
+    await click("Uninstall");
+    expect(await screen.findByText(/Tasmota needs Mosquitto/)).toBeTruthy();
+    expect(api.uninstallService).not.toHaveBeenCalled();
+  });
+
+  it("gives the devices the address of the machine on the house network, never a public one", async () => {
+    server.instances = [instanceOf(mosquitto, { plugins: ["tasmota"], inputs: { lan: true } })];
+    server.integrations = [fedBy("tasmota", { [BROKER]: "mosquitto-1" })];
+    vi.mocked(api.revealServiceSecrets).mockResolvedValue({ devices: "s3cret" });
+    vi.mocked(api.updateSettings).mockResolvedValue(undefined as never);
+    visit("/connections/services/mosquitto-1");
+    // jsdom is on "localhost": nothing a device could use.
+    const field = await screen.findByLabelText("Address of this machine on your network");
+    await user().type(field, "sowel.example.org");
+    expect(((await button("Save")) as HTMLButtonElement).disabled).toBe(true);
+    await user().clear(field);
+    await user().type(field, "192.168.1.20");
+    await click("Save");
+    expect(await screen.findByText("192.168.1.20")).toBeTruthy();
+    expect(api.updateSettings).toHaveBeenCalledWith({ "system.lan_address": "192.168.1.20" });
+    expect(screen.queryByText("s3cret")).toBeNull();
+    await click("Show the password");
+    expect(await screen.findByText("s3cret")).toBeTruthy();
+  });
+
+  it("changes an address elsewhere for all that use it, the password staying as it is", async () => {
+    server.externals = [DESK];
+    server.integrations = [
+      fedBy("tasmota", { [BROKER]: DESK.key }),
+      fedBy("shelly_mqtt", { [BROKER]: DESK.key }),
+    ];
+    vi.mocked(connections.probeService).mockResolvedValueOnce("refused");
+    vi.mocked(connections.updateExternalService).mockResolvedValue(jobOf(null));
+    visit(`/connections/services/external/${DESK.key}`);
+    await click("Edit");
+    const dialog = within(screen.getByRole("dialog"));
+    const address = dialog.getByLabelText(/address/i);
+    await user().clear(address);
+    await user().type(address, "mqtt://192.168.1.9:1883");
+    await user().click(dialog.getByRole("button", { name: "Save" }));
+    expect(await dialog.findByText(/refuses this username or password/)).toBeTruthy();
+    await user().click(dialog.getByRole("button", { name: "Save anyway" }));
+    await waitFor(() =>
+      expect(connections.updateExternalService).toHaveBeenCalledWith(DESK.key, {
+        url: "mqtt://192.168.1.9:1883",
+        username: "me",
+      }),
+    );
+    await act(() => tell({ externals: [], setup: jobOf(null, { status: "done" }) }));
+    await waitFor(() => expect(where()).toBe("/connections"));
+  });
+
+  it("sends the settings of a service one integration owns to that integration", async () => {
+    server.instances = [
+      instanceOf(zigbee2mqtt, { plugins: ["zigbee2mqtt"], inputs: { channel: "11" } }),
+    ];
+    server.integrations = [fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1" })];
+    visit("/connections/services/zigbee2mqtt-1");
+    expect(await screen.findByText(/Its settings are in the integration/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+});
+
+describe("The catalogue (spec 243, FR4)", () => {
+  it("finds by brand, by kind and by service, and says what one must own", async () => {
+    visit("/connections/add");
+    expect((await link(/^Orchids/)).textContent).toMatch(/Needs Orchid bridge/);
+    // An unknown group is listed with the others.
+    expect(screen.getByText("Others")).toBeTruthy();
+    const search = screen.getByRole("textbox", { name: /Brand/ });
+    await user().type(search, "aqara");
+    expect(await link(/^Zigbee/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Orchids/ })).toBeNull();
+    await user().clear(search);
+    await user().type(search, "orchid bridge");
+    expect(await link(/^Orchids/)).toBeTruthy();
+    await user().clear(search);
+    await user().type(search, "submarine");
+    expect(await screen.findByText(/Nothing for/)).toBeTruthy();
+  });
+
+  it("keeps the install a panel started apart from a setup", async () => {
+    server.integrations = [integrationOf("legrand_control")];
+    server.setup = jobOf("legrand_control");
+    visit("/connections/add");
+    await act(async () => useServices.setState({ setup: server.setup }));
+    const service = (await button(/^Mosquitto/)) as HTMLButtonElement;
+    expect(service.disabled).toBe(true);
+  });
+});

@@ -317,7 +317,7 @@ Tous les réglages sont optionnels avec des valeurs par défaut raisonnables, So
 | `INFLUX_ORG`      | `sowel`                 | Organisation InfluxDB                                   |
 | `INFLUX_BUCKET`   | `sowel`                 | Bucket principal InfluxDB                               |
 
-Les réglages d'intégration (MQTT, identifiants cloud, intervalles de polling) sont configurés depuis l'UI (Administration > Intégrations), pas depuis `.env`.
+Les réglages d'intégration (MQTT, identifiants cloud, intervalles de polling) sont configurés depuis l'UI (Administration > Connexions), pas depuis `.env`.
 
 ---
 

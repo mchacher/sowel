@@ -1304,7 +1304,7 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 **Le plugin se charge mais ne démarre pas :**
 
 - Vérifiez que `isConfigured()` renvoie true, Sowel saute `start()` quand c'est false
-- Vérifiez que tous les réglages requis sont configurés dans l'UI (Administration > Intégrations)
+- Vérifiez que tous les réglages requis sont configurés dans l'UI (Administration > Connexions)
 
 **Les devices n'apparaissent pas :**
 

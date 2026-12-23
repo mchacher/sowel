@@ -1,0 +1,791 @@
+import "../i18n/services";
+import "../i18n/connections";
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import type {
+  IntegrationInfo,
+  IntegrationSource,
+  ServiceCatalogItem,
+  ServiceInstanceView,
+} from "../types";
+import {
+  disablePlugin,
+  enablePlugin,
+  getPluginOAuthUrl,
+  refreshIntegration,
+  restartIntegration,
+} from "../api";
+import { dismissSetup } from "../api/connections";
+import { providersOf } from "../lib/service-form";
+import { localized, serviceTone, shownInput } from "../lib/service-text";
+import { useServices } from "../store/useServices";
+import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
+import { PersonalBadge } from "../components/plugins/PersonalConfirm";
+import { PluginIcon } from "../components/plugins/PluginIcon";
+import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
+import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
+import { useServiceActions } from "../components/services/useServiceActions";
+import { ServicePanel } from "../components/services/ServicePanel";
+import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import { Fact, SubPage } from "../components/connections/bits";
+import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
+import {
+  ChangeSourceDialog,
+  RemoveDialog,
+  SettingsDialog,
+} from "../components/connections/ConnectionDialogs";
+import { SourceValues } from "../components/connections/DeviceAccess";
+import { faultOf, type Fault } from "../components/connections/faults";
+import { currentChoices } from "../components/connections/needs";
+import {
+  addPath,
+  CATALOGUE,
+  CONNECTIONS,
+  externalPath,
+  servicePath,
+} from "../components/connections/paths";
+import { ServiceTrouble } from "../components/connections/ServiceTrouble";
+import { SetupProgress } from "../components/connections/SetupProgress";
+import {
+  capabilityName,
+  faultText,
+  listNames,
+  nameOf,
+  refusalText,
+} from "../components/connections/texts";
+import { reloadHouse } from "../components/connections/house-store";
+import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
+
+/** Spec 243 — one integration: how it is doing, its settings, its services. */
+export function ConnectionPage() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const { id = "" } = useParams();
+  const { house, error } = useHouse();
+  // Kept here: the integration leaves the list before its services are removed.
+  const [removing, setRemoving] = useState<{ integration: IntegrationInfo; entry: Entry } | null>(
+    null,
+  );
+  const integration = house?.integrations.find((i) => i.id === id);
+  const known = house?.entries.find((e) => e.id === id);
+  // A package the lists do not carry still has its page.
+  const entry =
+    known ??
+    (integration &&
+      entryOf(
+        { ...integration, version: integration.pluginVersion ?? "", type: "integration" },
+        i18n.language?.split("-")[0] ?? "en",
+      ));
+  return (
+    <SubPage
+      back={{ to: CONNECTIONS, label: t("connections.title") }}
+      ready={house !== null}
+      error={error}
+    >
+      {house && integration && entry ? (
+        <Body
+          key={id}
+          integration={integration}
+          entry={entry}
+          house={house}
+          onRemove={() => setRemoving({ integration, entry })}
+        />
+      ) : (
+        !removing && (
+          <Notice
+            kind="info"
+            title={t("connections.page.notInstalled")}
+            actions={
+              <Link to={known ? addPath(id) : CATALOGUE} className={btnPrimary}>
+                {known
+                  ? t("connections.setup.title", { name: known.name })
+                  : t("connections.catalogue.title")}
+              </Link>
+            }
+          />
+        )
+      )}
+      {house && removing && (
+        <RemoveDialog
+          {...removing}
+          instances={house.instances}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            refreshPluginUpdateCount();
+            navigate(CONNECTIONS);
+          }}
+        />
+      )}
+    </SubPage>
+  );
+}
+
+function Body({
+  integration,
+  entry,
+  house,
+  onRemove,
+}: {
+  integration: IntegrationInfo;
+  entry: Entry;
+  house: ConnectionsHouse;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  const { id, deviceCount, offlineDeviceCount, sources = [] } = integration;
+  const [editing, setEditing] = useState(false);
+  const [changing, setChanging] = useState<string | null>(null);
+  const [moved, setMoved] = useState<{ capability: string; integrations: string[] } | null>(null);
+  const [adding, setAdding] = useState<ServiceCatalogItem | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const update = usePackageUpdate(id, {
+    onUpdated: () => {
+      void reloadHouse();
+      refreshPluginUpdateCount();
+    },
+    onError: setError,
+  });
+
+  const fault = faultOf(integration, house);
+  const { setup } = house;
+  const mine = setup?.integrationId === id && setup.status !== "done" ? setup : null;
+  const personal = entry.tier === "personal";
+  // The service it alone uses is set from here.
+  const own = house.instances.filter((i) => ownerOf(i, house.entries) === id);
+  const filled = new Set(sources.flatMap((s) => s.settings));
+  const fields = entry.fields.filter((f) => !filled.has(f.key));
+
+  const act = async (name: string, call: () => Promise<unknown>) => {
+    setRunning(name);
+    setError(null);
+    try {
+      await call();
+    } catch (err) {
+      setError(refusalText(err, house.entries, t));
+    }
+    await reloadHouse();
+    setRunning(null);
+  };
+  const signIn = () =>
+    act("signIn", async () => {
+      const { url } = await getPluginOAuthUrl(id);
+      window.location.assign(url);
+    });
+  const action = (name: string, call: () => Promise<unknown>) => (
+    <button
+      type="button"
+      className={btnSecondary}
+      disabled={running !== null}
+      onClick={() => void act(name, call)}
+    >
+      {t(running === name ? `connections.action.${name}Busy` : `connections.action.${name}`)}
+    </button>
+  );
+
+  return (
+    <>
+      <header className="flex items-start gap-3 mb-5">
+        <PluginIcon
+          name={entry.icon}
+          size={24}
+          strokeWidth={1.5}
+          className="text-text-secondary shrink-0 mt-0.5"
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex flex-wrap items-center gap-2 text-title font-semibold text-text break-words">
+            {entry.name}
+            {personal && <PersonalBadge />}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <State fault={fault} house={house} />
+            {deviceCount > 0 && (
+              <Link
+                to={`/devices?tab=${encodeURIComponent(id)}`}
+                className="text-caption text-primary hover:underline"
+              >
+                {t("connections.devices", { count: deviceCount })}
+                {offlineDeviceCount > 0 &&
+                  `, ${t("connections.offline", { count: offlineDeviceCount })}`}
+              </Link>
+            )}
+            {integration.pluginVersion && (
+              <span className="text-caption text-text-tertiary">
+                {t("connections.version", { version: integration.pluginVersion })}
+              </span>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="space-y-3 mb-6 empty:hidden">
+        <SignedIn name={entry.name} connected={integration.status === "connected"} />
+        {error && <Refusal>{error}</Refusal>}
+        {mine && (
+          <SetupProgress
+            job={mine}
+            house={house}
+            actions={
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() =>
+                  void act("dismiss", async () => {
+                    await dismissSetup();
+                    useServices.setState({ setup: null });
+                  })
+                }
+              >
+                {t("common.close")}
+              </button>
+            }
+          />
+        )}
+        {!mine && own.map((s) => <Operation key={s.id} service={s} />)}
+        {fault && (
+          <FaultNotice
+            fault={fault}
+            integration={integration}
+            entry={entry}
+            house={house}
+            busy={running}
+            onAct={act}
+            onSignIn={signIn}
+            onEdit={fields.length + own.length > 0 ? () => setEditing(true) : undefined}
+          />
+        )}
+        {moved && !mine && (
+          <Notice
+            kind="info"
+            title={t("connections.moved.title", {
+              names: listNames(
+                moved.integrations.map((i) => nameOf(i, house.entries)),
+                t,
+              ),
+            })}
+            actions={
+              <button type="button" className={btnSecondary} onClick={() => setMoved(null)}>
+                {t("common.close")}
+              </button>
+            }
+          >
+            {t("connections.moved.text")}
+            <Values integration={integration} capability={moved.capability} house={house} />
+          </Notice>
+        )}
+        {integration.latestVersion && fault?.kind !== "installing" && (
+          <Notice
+            kind="info"
+            title={t("connections.update.title", { version: integration.latestVersion })}
+            actions={
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={update.updating}
+                onClick={() => void update.update()}
+              >
+                {t(update.updating ? "connections.update.busy" : "connections.update.action")}
+              </button>
+            }
+          />
+        )}
+      </div>
+
+      <div className="space-y-6">
+        {!fault && deviceCount === 0 && entry.kind !== "none" && (
+          <section className="card px-5 py-5">
+            <h2 className="text-body font-semibold text-text">{t("connections.noDevice.title")}</h2>
+            {entry.kind === "pairing" && own.map((s) => <OpenPairing key={s.id} service={s} />)}
+            <p className="text-small text-text-secondary mt-1">
+              {entry.guide?.how ?? t("connections.noDevice.text")}
+            </p>
+            {entry.menu && (
+              <p className="text-small text-text-secondary mt-1">
+                {t("connections.noDevice.menu", { menu: entry.menu })}
+              </p>
+            )}
+            {entry.kind === "push" &&
+              sources.map((s) => (
+                <Values
+                  key={s.capability}
+                  integration={integration}
+                  capability={s.capability}
+                  house={house}
+                />
+              ))}
+          </section>
+        )}
+        {fields.length + own.length > 0 && (
+          <Settings
+            integration={integration}
+            fields={fields}
+            own={own}
+            onEdit={fault?.kind === "installing" ? undefined : () => setEditing(true)}
+          />
+        )}
+        {sources.length > 0 && (
+          <section>
+            <h2 className="text-lead font-semibold text-text mb-2">
+              {t("connections.page.services")}
+            </h2>
+            <ul className="card divide-y divide-border-light">
+              {sources.map((source) => (
+                <SourceRow
+                  key={source.capability}
+                  source={source}
+                  house={house}
+                  locked={setup?.status === "running"}
+                  onChange={() => setChanging(source.capability)}
+                  onAdd={setAdding}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        <section className="flex flex-wrap gap-3">
+          {integration.enabled !== false && (
+            <>
+              {integration.polling && action("refresh", () => refreshIntegration(id))}
+              {integration.configured && action("restart", () => restartIntegration(id))}
+              {action("pause", () => disablePlugin(id))}
+            </>
+          )}
+          <button
+            type="button"
+            className={btnDanger}
+            disabled={running !== null || mine?.status === "running"}
+            onClick={onRemove}
+          >
+            {t("connections.remove.action")}
+          </button>
+        </section>
+      </div>
+
+      {update.dialog}
+      {editing && (
+        <SettingsDialog
+          integration={integration}
+          entry={entry}
+          fields={fields}
+          own={own}
+          onClose={() => setEditing(false)}
+        />
+      )}
+      {changing && (
+        <ChangeSourceDialog
+          integration={integration}
+          entry={entry}
+          capability={changing}
+          house={house}
+          onClose={() => setChanging(null)}
+          onStarted={(ids) => {
+            // Devices that send by themselves still send where they used to.
+            const push = ids.filter(
+              (i) =>
+                house.entries.find((e) => e.id === i)?.kind === "push" &&
+                house.integrations.some((known) => known.id === i && known.deviceCount > 0),
+            );
+            setMoved(push.length > 0 ? { capability: changing, integrations: push } : null);
+          }}
+        />
+      )}
+      {adding && (
+        <ServicePanel
+          target={{ mode: "install", service: adding, plugins: [id] }}
+          onClose={() => setAdding(null)}
+          onDone={() => void reloadHouse()}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * A change being made to a service of this integration, or one it did not take:
+ * Sowel then puts the former settings back, which nothing else would tell.
+ */
+function Operation({ service }: { service: ServiceInstanceView }) {
+  const { t } = useTranslation();
+  const steps = useServices((s) => s.progress[service.id]);
+  const failed = steps?.some((s) => s.status === "failed") === true;
+  if (!steps || !(service.busy || failed)) return null;
+  const back = failed && !service.busy && service.state === "running";
+  return (
+    <section className="card p-4 space-y-3">
+      {back && (
+        <p className="text-body font-semibold text-text">
+          {t("connections.settings.undone", { name: service.name })}
+        </p>
+      )}
+      <OperationSteps steps={steps} />
+    </section>
+  );
+}
+
+function State({ fault, house }: { fault: Fault | null; house: ConnectionsHouse }) {
+  const { t } = useTranslation();
+  if (!fault) return <ToneLabel tone="ok">{t("status.connected")}</ToneLabel>;
+  const tone =
+    fault.kind === "installing"
+      ? "wait"
+      : fault.kind === "paused" || fault.kind === "shared"
+        ? "off"
+        : "warn";
+  return <ToneLabel tone={tone}>{faultText(fault, house, t)}</ToneLabel>;
+}
+
+/** Back from the maker's site (spec 212), told once. */
+function SignedIn({ name, connected }: { name: string; connected: boolean }) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useSearchParams();
+  const error = query.get("oauth_error");
+  if (!error && !query.has("oauth_success")) return null;
+  const close = (
+    <button type="button" className={btnSecondary} onClick={() => setQuery({}, { replace: true })}>
+      {t("common.close")}
+    </button>
+  );
+  return error ? (
+    <Notice kind="error" title={t("connections.signIn.failed")} actions={close}>
+      {error}
+    </Notice>
+  ) : (
+    <Notice kind="info" title={t("connections.signIn.done", { name })} actions={close}>
+      {!connected && t("connections.signIn.wait")}
+    </Notice>
+  );
+}
+
+/** What is wrong, and the button that settles it (FR8). */
+function FaultNotice({
+  fault,
+  integration,
+  entry,
+  house,
+  busy,
+  onAct,
+  onSignIn,
+  onEdit,
+}: {
+  fault: Fault;
+  integration: IntegrationInfo;
+  entry: Entry;
+  house: ConnectionsHouse;
+  busy: string | null;
+  onAct: (name: string, call: () => Promise<unknown>) => Promise<void>;
+  onSignIn: () => Promise<void>;
+  onEdit?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { id, statusDetail } = integration;
+  const { name } = entry;
+  const service =
+    (fault.kind === "own" || fault.kind === "shared") &&
+    house.instances.find((i) => i.id === fault.issue.instanceId);
+  const button = (label: string, onClick: () => void, secondary = false) => (
+    <button
+      type="button"
+      className={secondary ? btnSecondary : btnPrimary}
+      disabled={busy !== null}
+      onClick={onClick}
+    >
+      {t(label)}
+    </button>
+  );
+  const link = (to: string, label: ReactNode) => (
+    <Link to={to} className={btnPrimary}>
+      {label}
+    </Link>
+  );
+  const retry = button(
+    busy === "retry" ? "connections.action.retryBusy" : "common.retry",
+    () => void onAct("retry", () => restartIntegration(id)),
+  );
+  switch (fault.kind) {
+    // Its progress is shown above.
+    case "installing":
+      return null;
+    case "own":
+      return service ? <ServiceTrouble service={service} onEdit={onEdit ?? (() => {})} /> : null;
+    case "shared":
+      return (
+        <Notice
+          kind="warn"
+          title={t("connections.page.shared", { name: fault.issue.name })}
+          actions={
+            service &&
+            link(servicePath(service.id), t("connections.page.see", { name: service.name }))
+          }
+        >
+          {t("connections.page.sharedText", { name })}
+        </Notice>
+      );
+    case "missing":
+      return (
+        <Notice
+          kind="warn"
+          title={`${faultText(fault, house, t)}.`}
+          actions={link(addPath(id), t("connections.page.finish"))}
+        >
+          {t("connections.page.missingText", { name })}
+        </Notice>
+      );
+    case "unfinished":
+      return (
+        <Notice
+          kind="warn"
+          title={t("connections.page.unfinished")}
+          actions={link(addPath(id), t("connections.page.finish"))}
+        />
+      );
+    case "auth":
+      return (
+        <Notice
+          kind="warn"
+          title={t(fault.again ? "connections.signIn.again" : "connections.signIn.first", {
+            account: entry.account ?? name,
+          })}
+          actions={
+            <>
+              {button("connections.signIn.action", () => void onSignIn())}
+              {onEdit && button("connections.settings.see", onEdit, true)}
+            </>
+          }
+        >
+          {statusDetail}
+        </Notice>
+      );
+    case "down":
+      return (
+        <Notice
+          kind="warn"
+          title={t("connections.page.down", { name })}
+          actions={
+            <>
+              {retry}
+              {onEdit && button("connections.settings.see", onEdit, true)}
+              <Link to={`/logs?module=${encodeURIComponent(`plugin:${id}`)}`} className={btnLink}>
+                {t("connections.page.logs")}
+              </Link>
+            </>
+          }
+        >
+          {statusDetail ?? t("connections.page.downText")}
+        </Notice>
+      );
+    case "silent":
+      return (
+        <Notice kind="warn" title={`${faultText(fault, house, t)}.`} actions={retry}>
+          {t("connections.page.silentText")}
+        </Notice>
+      );
+    case "paused":
+      return (
+        <Notice
+          kind="info"
+          title={t("connections.page.paused")}
+          actions={button(
+            "connections.action.resume",
+            () => void onAct("resume", () => enablePlugin(id)),
+          )}
+        >
+          {t("connections.page.pausedText")}
+        </Notice>
+      );
+  }
+}
+
+/** Pairing is opened in the interface of the service that does it. */
+function OpenPairing({ service }: { service: ServiceInstanceView }) {
+  const { t } = useTranslation();
+  const { running, error, openUi } = useServiceActions(service.id);
+  if (!service.hasUi) return null;
+  return (
+    <div className="mt-1 text-small text-text-secondary">
+      <p>{t("connections.noDevice.pairing", { name: service.name })}</p>
+      <button
+        type="button"
+        className={`${btnPrimary} my-2`}
+        disabled={running !== null}
+        onClick={() => void openUi()}
+      >
+        {t("connections.page.open", { name: service.name })}
+      </button>
+      {error && <Refusal>{error}</Refusal>}
+    </div>
+  );
+}
+
+/** Where the devices are to send, as it is now. */
+function Values({
+  integration,
+  capability,
+  house,
+}: {
+  integration: IntegrationInfo;
+  capability: string;
+  house: ConnectionsHouse;
+}) {
+  const source = currentChoices(integration, house)[capability];
+  return source ? (
+    <div className="mt-3">
+      <SourceValues capability={capability} source={source} house={house} />
+    </div>
+  ) : null;
+}
+
+function Settings({
+  integration,
+  fields,
+  own,
+  onEdit,
+}: {
+  integration: IntegrationInfo;
+  fields: Field[];
+  own: ConnectionsHouse["instances"];
+  onEdit?: () => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const show = (f: Field): string => {
+    const value = integration.settingValues[f.key] || (f.defaultValue ?? "");
+    if (!value) return t("connections.settings.empty");
+    if (f.type === "password") return t("connections.settings.hidden");
+    if (f.type === "boolean") return t(value === "true" ? "common.yes" : "common.no");
+    return f.unit ? `${value}\u202f${f.unit}` : value;
+  };
+  const lines = [
+    ...own.flatMap((s) =>
+      s.form.inputs.map((input) => ({
+        key: `${s.id}-${input.key}`,
+        // Two of them, for two dongles: each line says whose it is.
+        label: own.length > 1 ? `${localized(input.label)} (${s.name})` : localized(input.label),
+        value: shownInput(input, s.inputs[input.key], t),
+        folded: input.default !== undefined,
+      })),
+    ),
+    ...fields.map((f) => ({ key: f.key, label: f.label, value: show(f), folded: f.advanced })),
+  ];
+  const folded = lines.filter((l) => l.folded).length;
+  // All of them folded would leave a title and nothing under it.
+  const all = open || folded === lines.length;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <h2 className="text-lead font-semibold text-text">{t("connections.settings.title")}</h2>
+        {onEdit && (
+          <button
+            type="button"
+            className="text-small font-medium text-primary hover:underline cursor-pointer"
+            onClick={onEdit}
+          >
+            {t("connections.settings.edit")}
+          </button>
+        )}
+      </div>
+      <div className="card px-4">
+        <dl className="divide-y divide-border-light">
+          {lines
+            .filter((l) => all || !l.folded)
+            .map((l) => (
+              <Fact key={l.key} label={l.label}>
+                {l.value}
+              </Fact>
+            ))}
+        </dl>
+        {folded > 0 && folded < lines.length && (
+          <button
+            type="button"
+            aria-expanded={open}
+            className={`${btnLink} inline-flex items-center gap-1.5`}
+            onClick={() => setOpen(!open)}
+          >
+            <Chevron size={14} strokeWidth={1.5} />
+            {t("services.form.advanced")}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** One need of the integration, and where it is met. */
+function SourceRow({
+  source,
+  house,
+  locked,
+  onChange,
+  onAdd,
+}: {
+  source: IntegrationSource;
+  house: ConnectionsHouse;
+  /** A setup is under way: one at a time. */
+  locked: boolean;
+  onChange: () => void;
+  onAdd: (service: ServiceCatalogItem) => void;
+}) {
+  const { t } = useTranslation();
+  const { capability, instances, multiple } = source;
+  const used = house.instances.filter((i) => instances.includes(i.id));
+  const external = house.externals.find((e) => e.key === source.external);
+  const name = capabilityName(capability, house);
+  const another =
+    multiple &&
+    house.canInstall &&
+    providersOf(capability, house.services).find((s) => s.compatible && s.manifest.multiple);
+  const link = "text-body text-text hover:text-primary hover:underline break-words";
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+      <ul className="min-w-28 flex-1 space-y-1">
+        {used.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-x-3">
+            <Link to={servicePath(i.id)} className={link}>
+              {i.name}
+            </Link>
+            <ToneLabel tone={serviceTone(i.state)}>{t(`services.state.${i.state}`)}</ToneLabel>
+          </li>
+        ))}
+        {external && (
+          <li>
+            <Link to={externalPath(external.key)} className={link}>
+              {name}
+            </Link>
+            <span className="block text-caption text-text-tertiary break-all">
+              {t("connections.need.elsewhere", { address: Object.values(external.values)[0] })}
+            </span>
+          </li>
+        )}
+        {used.length === 0 && !external && (
+          <li className="text-body text-text">
+            {name}
+            <span className="block text-caption text-text-tertiary">
+              {t(source.optional ? "connections.need.unusedOptional" : "connections.need.unset")}
+            </span>
+          </li>
+        )}
+      </ul>
+      <div className="flex items-center gap-4">
+        {another && used.length > 0 && (
+          <button
+            type="button"
+            className={`${btnLink} inline-flex items-center gap-1`}
+            disabled={locked}
+            onClick={() => onAdd(another)}
+          >
+            <Plus size={14} strokeWidth={1.5} />
+            {t("connections.need.addAnother")}
+          </button>
+        )}
+        {/* With several, one would not know which is being left. */}
+        {used.length < 2 && (
+          <button type="button" className={btnLink} disabled={locked} onClick={onChange}>
+            {t(used.length > 0 || external ? "connections.change.action" : "connections.add")}
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}

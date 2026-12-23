@@ -38,9 +38,20 @@ export interface SetupRunnerDeps {
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   manifests: () => PluginManifest[];
+  /** An integration of the catalogue that is not installed. A personal one is not offered. */
+  offered: (integrationId: string) => OfferedPackage | undefined;
+  installPackage: (offered: OfferedPackage, confirmed: boolean) => Promise<void>;
   settingInfo?: (integrationId: string, key: string) => SettingInfo | undefined;
   eventBus: EventBus;
   logger: Logger;
+}
+
+/** What the catalogue knows of a package before it is there. */
+export interface OfferedPackage {
+  manifest: PluginManifest;
+  compatible: boolean;
+  /** Set when it is a third party's: the admin has to accept it. */
+  communityOwner?: string;
 }
 
 type NewChoice = Extract<SourceChoice, { kind: "new" }>;
@@ -75,8 +86,8 @@ const NAME_LENGTH = 60;
 const bad = (code: string, message: string) => new ServiceError(400, code, message);
 
 /**
- * Carries out what an admin asked in one form (spec 243, FR10): install the
- * services, in order, give them to the integration, save its settings, start it.
+ * Carries out what an admin asked in one form (spec 243, FR10): download the
+ * integration when it is not there, install the services, in order, give them to the integration, save its settings, start it.
  *
  * On the server, so that closing the page changes nothing, and one at a time.
  * Everything is checked before anything starts. A failure keeps what is done:
@@ -182,7 +193,7 @@ export class SetupRunner {
       step.status = "running";
       tell();
       try {
-        if (job.integrationId && !this.manifestOf(job.integrationId)) {
+        if (step.kind !== "package" && job.integrationId && !this.manifestOf(job.integrationId)) {
           throw new ServiceError(409, "integration_removed", "The integration was removed");
         }
         await run(step);
@@ -222,10 +233,9 @@ export class SetupRunner {
   // ── Planning: everything is refused here, or not at all ───
 
   private async planSetup(integrationId: string, request: SetupRequest): Promise<Task[]> {
-    const manifest = this.manifestOf(integrationId);
-    if (!manifest) {
-      throw new ServiceError(404, "unknown_plugin", "This integration is not installed");
-    }
+    const installed = this.manifestOf(integrationId);
+    const offered = installed ? undefined : this.checkOffered(integrationId, request);
+    const manifest = installed ?? offered!.manifest;
     const settings = this.checkSettings(manifest, request.settings ?? {});
     const sources = request.sources ?? {};
     const needs = requirementsOf(manifest);
@@ -259,6 +269,12 @@ export class SetupRunner {
     };
 
     const tasks: Task[] = [];
+    if (offered) {
+      tasks.push({
+        step: { kind: "package", integrationId, status: "pending" },
+        run: () => this.deps.installPackage(offered, request.confirmed === true),
+      });
+    }
     for (const { choice, entry } of services) {
       if (reused.has(entry.id)) continue;
       tasks.push({
@@ -359,6 +375,26 @@ export class SetupRunner {
       run: () => this.restart(integrationId),
     });
     return tasks;
+  }
+
+  private checkOffered(integrationId: string, request: SetupRequest): OfferedPackage {
+    const offered = this.deps.offered(integrationId);
+    if (!offered) {
+      throw new ServiceError(404, "unknown_plugin", "This integration is not in the catalogue");
+    }
+    if (!offered.compatible) {
+      throw new ServiceError(409, "sowel_too_old", "This integration needs a newer Sowel");
+    }
+    if (offered.communityOwner && request.confirmed !== true) {
+      throw new ServiceError(
+        409,
+        "community_confirmation",
+        "This integration is a third party's: its installation has to be confirmed",
+        undefined,
+        { owner: offered.communityOwner },
+      );
+    }
+    return offered;
   }
 
   private checkSettings(
@@ -615,7 +651,8 @@ export class SetupRunner {
       const id = c.kind === "new" ? reused.get(c.serviceId) : undefined;
       return id ? [id] : [];
     });
-    const linked = this.deps.wiring.sources(integrationId).flatMap((s) => {
+    const now = this.manifestOf(integrationId) ? this.deps.wiring.sources(integrationId) : [];
+    const linked = now.flatMap((s) => {
       const choice = sources[s.capability];
       const stay = !choice || (choice.kind === "new" && s.multiple);
       return stay ? s.instances : [];

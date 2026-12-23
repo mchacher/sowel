@@ -20,12 +20,12 @@ Four pull requests, each one releasable. A and B change nothing visible. C repla
 
 ### Slice C: pages
 
-- [ ] C.1 List, integration page, faults, updates, pause, settings
-- [ ] C.2 Catalogue, personal sources, services on their own
-- [ ] C.3 Add form, progress, "Change"
-- [ ] C.4 Service and external service pages, removal
-- [ ] C.5 Menu, redirects, names everywhere; former pages removed; `Dialog` focus
-- [ ] C.6 EN and FR texts, docs delta, screenshots
+- [x] C.1 List, integration page, faults, updates, pause, settings
+- [x] C.2 Catalogue, personal sources, services on their own
+- [x] C.3 Add form, progress, "Change"
+- [x] C.4 Service and external service pages, removal
+- [x] C.5 Menu, redirects, names everywhere; former pages removed; `Dialog` focus
+- [x] C.6 EN and FR texts, docs delta, screenshots
 
 ### Slice D: adding a device
 

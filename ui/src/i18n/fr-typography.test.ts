@@ -33,12 +33,9 @@ const SAME_AS_EN = new Set<string>([
   // #1486 — « Signal » is the same word, RSSI the same acronym.
   "sensors.other.rssi",
   // Spec 238 — « Services » and « version » are the same words, the rest is names.
-  "nav.services",
   "updates.badge.service",
-  "services.title",
   "services.version",
   "services.versionOf",
-  "services.capability.zigbee2mqtt",
   // Spec 231 — room history: symbols and min/max read the same in both.
   "roomHistory.group.co2",
   // Spec 230 (#1371) — « Solite » is a name, the same in both languages.
@@ -117,9 +114,6 @@ const SAME_AS_EN = new Set<string>([
   "settings.longitude",
   "nav.analyse",
   "nav.logs",
-  "integrations.mqttClientId",
-  "integrations.actions",
-  "integrations.configuration",
   "thermostat.mode",
   "thermostat.modes.auto",
   "thermostat.values.fanSpeed.auto",
@@ -167,8 +161,6 @@ const SAME_AS_EN = new Set<string>([
   "energy.bilan.arbiter.load",
   "energy.bilan.usage.usage",
   "energy.bilan.usage.energy",
-  "nav.plugins",
-  "plugins.title",
   "plugins.incompatible",
   "plugins.personal.modal.version",
   "plugins.sources.placeholder",
@@ -203,6 +195,10 @@ const SAME_AS_EN = new Set<string>([
   "recipes.house.active_one",
   // Spec 203 — a supplier and its offer, proper nouns.
   "tariff.proposals.suppliers.edf-tarif-bleu",
+  "connections.access.port",
+  "connections.form.unit",
+  "connections.services",
+  "connections.version",
 ]);
 
 describe("French typography (fr.json)", () => {

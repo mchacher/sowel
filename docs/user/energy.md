@@ -36,7 +36,7 @@ InfluxDB is mandatory and starts with Sowel via Docker Compose. On first launch,
 
 ### Step 1: Connect an energy integration
 
-Install a plugin that provides energy meter devices (browse the catalogue from **Administration > Plugins**) and configure it from **Administration > Integrations**. Any plugin that surfaces a device exposing `energy` or `power` data is eligible.
+Add an integration that provides energy meter devices from **Administration > Connections**. Any integration that surfaces a device exposing `energy` or `power` data is eligible.
 
 ### Step 2: Create the main energy meter equipment
 
@@ -333,7 +333,7 @@ The aggregator also keeps in-memory cumuls (hour, day, month, year) that the Liv
 
 ### No data appears on the Energy page
 
-1. Check that the integration providing your energy meter device is connected (green indicator in **Administration > Integrations**)
+1. Check that the integration providing your energy meter device is connected (**Administration > Connections** reports nothing for it)
 2. Verify the equipment exists (Main Energy Meter and/or Energy Production Meter) and is bound to a device that actually emits `energy` data
 3. Wait for at least one polling / push cycle — exact frequency depends on the plugin, but typically a few minutes at most
 4. Check **Administration > Logs** for messages from the `history-writer` or `energy-aggregator` modules

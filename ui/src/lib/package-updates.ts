@@ -1,6 +1,6 @@
 import type { PluginInfo } from "../types";
 
-/** Outdated packages, split like the menu: Plugins and Recipes (spec 242). */
+/** Outdated packages, split like the menu: Connections and Recipes. */
 export interface PluginUpdateCounts {
   integrations: number;
   recipes: number;
@@ -15,7 +15,7 @@ export function countUpdates(plugins: readonly PluginInfo[]): PluginUpdateCounts
 
 /** The badge of one menu entry. */
 export function packageUpdates(to: string, counts: PluginUpdateCounts): number {
-  if (to === "/plugins") return counts.integrations;
+  if (to === "/connections") return counts.integrations;
   if (to === "/recipes") return counts.recipes;
   return 0;
 }

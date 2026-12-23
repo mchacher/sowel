@@ -5,7 +5,7 @@ Cette page vous guide à travers l'installation de Sowel, la première connexion
 ## Prérequis
 
 - **Docker** (recommandé) ou **Node.js 24+** pour une installation manuelle
-- Au moins une intégration installée depuis le catalogue intégré (**Administration > Plugins**). Sowel propose des plugins pour Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, et bien d'autres. Un nouveau plugin s'installe en quelques secondes et le catalogue s'enrichit régulièrement.
+- Au moins une intégration installée depuis le catalogue intégré (**Administration > Connexions**). Sowel propose des plugins pour Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, et bien d'autres. Un nouveau plugin s'installe en quelques secondes et le catalogue s'enrichit régulièrement.
 
 !!! tip "Hôte vierge ?"
 Si Docker n'est pas encore installé sur votre machine, ou si vous prévoyez d'utiliser des plugins MQTT (Zigbee2MQTT, Tasmota, Shelly...) sans broker existant, consultez d'abord [Préparer l'hôte](host-setup.md). Cette page couvre l'installation de Docker et de Mosquitto sur Raspberry Pi, Debian et Ubuntu.
@@ -115,13 +115,13 @@ Vous pourrez ajuster plus tard les décalages de lever et coucher depuis **Admin
 
 ### Étape 2 : Installer et configurer les intégrations
 
-Ouvrez **Administration > Plugins** pour parcourir le catalogue, puis **Administration > Intégrations** pour configurer celles que vous avez installées.
+Ouvrez **Administration > Connexions** et choisissez **Ajouter**. Prenez ce que vous avez déjà chez vous, remplissez ce qui est demandé, puis **Ajouter** de nouveau. Si l'intégration a besoin d'un programme, un broker MQTT par exemple, Sowel propose de l'installer dans le même formulaire.
 
-![Page intégrations](../screenshots/getting-started-integrations-fr.png)
+![Page Connexions](../screenshots/connections-fr.png)
 
-Chaque intégration a son propre panneau. Les réglages varient : URL d'un broker MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), compte cloud (Panasonic, MCZ), identifiants OAuth (Netatmo, Legrand, SmartThings). Chacune embarque un texte d'aide qui décrit ce qu'elle attend. Une fois les champs obligatoires remplis, **Enregistrer et démarrer**, en bas du panneau, enregistre les réglages et démarre l'intégration en un clic.
+Les réglages varient : passage par un broker MQTT (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), compte cloud (Panasonic, MCZ), identifiants OAuth (Netatmo, Legrand, SmartThings). Voir [Connexions](connections.md) pour chaque cas.
 
-Chaque intégration affiche un **indicateur de statut de connexion** (vert = connecté). Vous pouvez démarrer, arrêter ou recharger une intégration sans redémarrer le moteur.
+Une intégration qui marche n'affiche que son nom et son nombre d'appareils. Sinon, sa ligne dit ce qui ne va pas.
 
 !!! tip
 Les réglages d'intégration sont stockés dans la base de données, pas dans des fichiers d'environnement. Vous configurez tout depuis l'UI.
@@ -139,7 +139,7 @@ Une fois qu'une intégration est connectée, les devices apparaissent automatiqu
 - Le statut de connexion (point vert = en ligne)
 - Le lien à l'équipement (s'il est déjà affecté)
 
-Utilisez les onglets d'intégration en haut pour filtrer par source. Si les devices n'apparaissent pas, vérifiez que votre intégration est connectée (indicateur vert) et que les devices sont appairés à votre coordinateur ou enregistrés sur votre compte cloud.
+Utilisez les onglets d'intégration en haut pour filtrer par source. Si les devices n'apparaissent pas, vérifiez que **Administration > Connexions** ne signale rien pour votre intégration et que les devices sont appairés à votre coordinateur ou enregistrés sur votre compte cloud.
 
 !!! tip "Les devices d'un second coordinateur Zigbee n'apparaissent pas"
 Chaque instance Zigbee2MQTT a son propre base topic, et le plugin n'écoute que ceux listés dans son réglage **Zigbee2MQTT Base Topic(s)**. Si tout un réseau manque, son base topic est probablement absent de cette liste — voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee). Si la liste est correcte, les devices sont bien là mais triés sous leur préfixe de base topic, tout en bas du tableau.

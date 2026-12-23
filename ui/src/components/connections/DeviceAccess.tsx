@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { ServiceInstanceView } from "../../types";
+import { revealServiceSecrets } from "../../api";
+import { apiErrorText } from "../../lib/api-error";
+import { localized } from "../../lib/service-text";
+import { TextField } from "../services/ServiceForm";
+import { btnLink } from "../services/ServiceBits";
+import { btnPrimary, Refusal } from "../shared-access/ui";
+import { CopyLine } from "./bits";
+import { isPrivateIPv4, useLanAddress } from "./lan-address";
+import { deviceAccessOf, serverOf, type House, type NeedChoice } from "./needs";
+
+type Known = Pick<House, "capabilities" | "services">;
+
+/** The values to copy onto a device so that it reaches this service. */
+export function DeviceAccess({ service, house }: { service: ServiceInstanceView; house: Known }) {
+  const { t } = useTranslation();
+  const { address, loaded, save } = useLanAddress();
+  const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const access = deviceAccessOf(service, house);
+  if (!access?.open || !loaded) return null;
+  const valid = isPrivateIPv4(typed.trim());
+  if (!address) {
+    return (
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) save(typed.trim()).catch((err) => setError(apiErrorText(err, t)));
+        }}
+      >
+        <TextField
+          id="lan-address"
+          label={t("connections.access.address")}
+          help={t("connections.access.addressHelp")}
+          placeholder="192.168.1.10"
+          value={typed}
+          onChange={setTyped}
+        />
+        {error && <Refusal>{error}</Refusal>}
+        <button type="submit" className={btnPrimary} disabled={!valid}>
+          {t("common.save")}
+        </button>
+      </form>
+    );
+  }
+  return (
+    <>
+      <dl className="divide-y divide-border-light">
+        <CopyLine label={t("connections.access.server")} value={address} />
+        <CopyLine label={t("connections.access.port")} value={String(access.port)} />
+        <CopyLine label={t("connections.access.user")} value={access.username} />
+        {password !== null && (
+          <CopyLine label={t("connections.access.password")} value={password} />
+        )}
+      </dl>
+      {password === null && (
+        <button
+          type="button"
+          className={btnLink}
+          onClick={() =>
+            void revealServiceSecrets(service.id)
+              .then((secrets) => setPassword(secrets[access.secret] ?? ""))
+              .catch((err) => setError(apiErrorText(err, t)))
+          }
+        >
+          {t("connections.access.show")}
+        </button>
+      )}
+      {error && <Refusal>{error}</Refusal>}
+    </>
+  );
+}
+
+/** The same for a service that runs elsewhere: its address, as it was typed. */
+export function SourceValues({
+  capability,
+  source,
+  house,
+}: {
+  capability: string;
+  source: NeedChoice;
+  house: House;
+}) {
+  const { t } = useTranslation();
+  if (source.kind === "instance") {
+    const service = house.instances.find((i) => i.id === source.instanceIds[0]);
+    return service ? <DeviceAccess service={service} house={house} /> : null;
+  }
+  if (source.kind !== "external") return null;
+  const fields = house.capabilities[capability]?.fields ?? [];
+  return (
+    <dl className="divide-y divide-border-light">
+      {fields
+        .filter((f) => !f.secret && source.values[f.key])
+        .flatMap((f) => {
+          const at = serverOf(source.values[f.key]);
+          if (!at) {
+            return <CopyLine key={f.key} label={localized(f.label)} value={source.values[f.key]} />;
+          }
+          return [
+            <CopyLine key={f.key} label={t("connections.access.server")} value={at.host} />,
+            at.port && (
+              <CopyLine
+                key={`${f.key}-port`}
+                label={t("connections.access.port")}
+                value={at.port}
+              />
+            ),
+          ];
+        })}
+    </dl>
+  );
+}

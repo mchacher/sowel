@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type Database from "better-sqlite3";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceWiring } from "./service-wiring.js";
-import { SetupRunner } from "./setup-runner.js";
+import { SetupRunner, type OfferedPackage } from "./setup-runner.js";
 
 const logger = createLogger("silent").logger;
 const read = (path: string) =>
@@ -76,6 +76,8 @@ describe("SetupRunner (spec 243)", () => {
   let wiring: ServiceWiring;
   let runner: SetupRunner;
   let manifests: PluginManifest[];
+  let offered: OfferedPackage[];
+  let installPackage: Mock<(o: OfferedPackage, confirmed: boolean) => Promise<void>>;
   let dir: string;
   let integration: {
     isConfigured: () => boolean;
@@ -112,6 +114,10 @@ describe("SetupRunner (spec 243)", () => {
       restoreDir: join(dir, "restore"),
       healthPollMs: 1,
     });
+    offered = [];
+    installPackage = vi.fn(async (o) => {
+      manifests.push(o.manifest);
+    });
     integration = {
       isConfigured: () => true,
       start: vi.fn(async () => {}),
@@ -135,6 +141,8 @@ describe("SetupRunner (spec 243)", () => {
       settingsManager: settings,
       integrationRegistry,
       manifests: () => manifests,
+      offered: (id) => offered.find((o) => o.manifest.id === id),
+      installPackage,
       settingInfo: (_, key) => (key === "every" ? { min: 5 } : undefined),
       eventBus: bus,
       logger,
@@ -183,6 +191,48 @@ describe("SetupRunner (spec 243)", () => {
     expect(JSON.stringify(jobs())).not.toContain(
       manager.revealSecrets(instance("mosquitto").id).sowel,
     );
+  });
+
+  describe("an integration not installed yet", () => {
+    beforeEach(() => {
+      offered = [{ manifest: lamps, compatible: true }];
+      manifests = manifests.filter((m) => m !== lamps);
+    });
+    const request: SetupRequest = {
+      sources: { "lamp-hub": { kind: "new", serviceId: "lamphub", inputs: { zone: "hall" } } },
+    };
+
+    it("is downloaded first, then set up like the others", async () => {
+      const job = await setup(lamps.id, request);
+      expect(job.error).toBeNull();
+      expect(kinds(job)).toEqual(["package done", "service done", "link done", "start done"]);
+      expect(wiring.sources(lamps.id)[0].instances).toEqual([instance("lamphub").id]);
+    });
+
+    it("installs nothing else when it cannot be downloaded, and can be tried again", async () => {
+      installPackage.mockRejectedValueOnce(new Error("GitHub does not answer"));
+      const failed = await setup(lamps.id, request);
+      expect(kinds(failed)[0]).toBe("package failed");
+      expect(failed.error?.message).toBe("GitHub does not answer");
+      expect(manager.list()).toEqual([]);
+      expect((await setup(lamps.id, request)).status).toBe("done");
+    });
+
+    it("is refused before anything starts: unknown, too recent, or a third party's not accepted", async () => {
+      await expect(runner.start("nobody", {})).rejects.toMatchObject({ code: "unknown_plugin" });
+      offered = [{ manifest: lamps, compatible: false }];
+      await expect(runner.start(lamps.id, request)).rejects.toMatchObject({
+        code: "sowel_too_old",
+      });
+      offered = [{ manifest: lamps, compatible: true, communityOwner: "someone" }];
+      await expect(runner.start(lamps.id, request)).rejects.toMatchObject({
+        code: "community_confirmation",
+        details: { owner: "someone" },
+      });
+      expect(installPackage).not.toHaveBeenCalled();
+      expect((await setup(lamps.id, { ...request, confirmed: true })).status).toBe("done");
+      expect(installPackage).toHaveBeenCalledWith(offered[0], true);
+    });
   });
 
   it("goes on after a failure without installing anything twice (AC4)", async () => {

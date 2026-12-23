@@ -131,7 +131,7 @@ exemple, tant que l'appareil ne l'a pas signalée. Sowel abandonne alors la dern
 peut-être fausse : la valeur s'affiche vide, et la carte d'une lampe la montre éteinte.
 L'historique n'en garde aucun point. La valeur revient au signalement suivant de l'appareil.
 
-La page Intégrations montre une ligne **Solite** tant qu'un Solite est rattaché : elle compte les
+La page Connexions montre une ligne **Solite** tant qu'un Solite est rattaché : elle compte les
 appareils des Solite rattachés et mène à cette page (**Voir le lien avec Solite**). Elle n'a pas
 de réglages.
 

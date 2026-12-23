@@ -92,6 +92,10 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
           : sources
               .filter((s) => !s.optional && s.instances.length === 0 && s.external === null)
               .map((s) => s.capability);
+      const lastSeen = own.reduce<string | null>(
+        (last, d) => (d.lastSeen && (!last || d.lastSeen > last) ? d.lastSeen : last),
+        null,
+      );
       const serviceIssues = status === "connected" ? [] : (serviceWiring?.diagnoseAll(id) ?? []);
 
       return {
@@ -111,6 +115,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         ...(missing.length > 0 ? { missing } : {}),
         deviceCount: own.length,
         offlineDeviceCount: offline,
+        ...(lastSeen ? { lastSeen } : {}),
         ...(loaded?.supportsOAuth !== undefined ? { supportsOAuth: loaded.supportsOAuth } : {}),
         pluginVersion: pkg.manifest.version,
         ...(pkg.latestVersion ? { latestVersion: pkg.latestVersion } : {}),

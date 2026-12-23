@@ -1,0 +1,101 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { CircleCheck, CircleX, Loader2 } from "lucide-react";
+import type { SetupJob, SetupStep } from "../../types";
+import { useServices } from "../../store/useServices";
+import { Refusal } from "../shared-access/ui";
+import { capabilityName, nameOf, setupErrorText } from "./texts";
+import type { ConnectionsHouse } from "./useHouse";
+
+const stepText = (step: SetupStep, house: ConnectionsHouse, t: TFunction): string => {
+  const service =
+    house.instances.find((i) => i.id === step.instanceId)?.name ??
+    house.services.find((s) => s.id === step.serviceId)?.name ??
+    step.serviceId;
+  return t(`connections.step.${step.kind}`, {
+    service,
+    capability: step.capability && capabilityName(step.capability, house),
+    name: step.integrationId && nameOf(step.integrationId, house.entries),
+  });
+};
+
+/** The setup the server carries: each step, the current one with its detail. */
+export function SetupProgress({
+  job,
+  house,
+  actions,
+}: {
+  job: SetupJob;
+  house: ConnectionsHouse;
+  /** Once it has stopped. */
+  actions?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const progress = useServices((s) => s.progress);
+  const failed = job.status === "failed";
+  return (
+    <section>
+      <h2 className="text-lead font-semibold text-text mb-2">
+        {t(`connections.setup.${job.status}`)}
+      </h2>
+      <ol className="card divide-y divide-border-light" aria-live="polite">
+        {job.steps.map((step, i) => {
+          const live =
+            step.status === "running" && step.instanceId
+              ? progress[step.instanceId]?.at(-1)
+              : undefined;
+          return (
+            <li key={i} className="flex gap-3 px-4 py-3">
+              <span className="mt-0.5 shrink-0">
+                <StepIcon status={step.status} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p
+                  className={`text-body ${step.status === "pending" ? "text-text-tertiary" : "text-text"}`}
+                >
+                  {stepText(step, house, t)}
+                </p>
+                {live && (
+                  <p className="text-caption text-text-tertiary tabular-nums">
+                    {t(`services.step.${live.step}`)}
+                    {live.percent !== undefined &&
+                      ` ${t("connections.percent", { value: Math.round(live.percent) })}`}
+                  </p>
+                )}
+                {live?.percent !== undefined && (
+                  <div className="h-1 mt-2 rounded-full bg-border-light overflow-hidden">
+                    <div className="h-full bg-primary-fill" style={{ width: `${live.percent}%` }} />
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {failed && (
+        <>
+          <Refusal>{setupErrorText(job.error, t)}</Refusal>
+          <p className="text-small text-text-secondary mt-3">{t("connections.setup.goesOn")}</p>
+        </>
+      )}
+      {job.status === "running" && (
+        <p className="text-small text-text-secondary mt-3">{t("connections.setup.leave")}</p>
+      )}
+      {failed && actions && <div className="flex flex-wrap gap-2 mt-3">{actions}</div>}
+    </section>
+  );
+}
+
+function StepIcon({ status }: { status: SetupStep["status"] }) {
+  switch (status) {
+    case "done":
+      return <CircleCheck size={18} strokeWidth={1.5} className="text-success" />;
+    case "failed":
+      return <CircleX size={18} strokeWidth={1.5} className="text-error" />;
+    case "running":
+      return <Loader2 size={18} strokeWidth={1.5} className="text-primary animate-spin" />;
+    case "pending":
+      return <span className="block w-[18px] h-[18px] rounded-full border border-border" />;
+  }
+}

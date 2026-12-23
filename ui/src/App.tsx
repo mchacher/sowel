@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
+import { FormerPage } from "./components/connections/FormerPage";
 import { AdminRoute } from "./components/auth/AdminRoute";
 import { lazyPage } from "./lib/lazy-page";
 import { LoginPage } from "./pages/LoginPage";
@@ -23,8 +24,17 @@ const EquipmentDetailPage = lazyPage(
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage"), "SettingsPage");
 // Spec 232 — opened from a pill: kept out of the entry chunk.
 const RoomHistoryPage = lazyPage(() => import("./pages/RoomHistoryPage"), "RoomHistoryPage");
-const IntegrationsPage = lazyPage(() => import("./pages/IntegrationsPage"), "IntegrationsPage");
-const PluginsPage = lazyPage(() => import("./pages/PluginsPage"), "PluginsPage");
+const ConnectionsPage = lazyPage(() => import("./pages/ConnectionsPage"), "ConnectionsPage");
+const AddConnectionPage = lazyPage(() => import("./pages/AddConnectionPage"), "AddConnectionPage");
+const ConnectionSetupPage = lazyPage(
+  () => import("./pages/ConnectionSetupPage"),
+  "ConnectionSetupPage",
+);
+const ConnectionPage = lazyPage(() => import("./pages/ConnectionPage"), "ConnectionPage");
+const ExternalServicePage = lazyPage(
+  () => import("./pages/ExternalServicePage"),
+  "ExternalServicePage",
+);
 const RecipesPage = lazyPage(() => import("./pages/RecipesPage"), "RecipesPage");
 const RecipePage = lazyPage(() => import("./pages/RecipePage"), "RecipePage");
 const ModesPage = lazyPage(() => import("./pages/ModesPage"), "ModesPage");
@@ -46,7 +56,6 @@ const NotificationPublishersPage = lazyPage(
   () => import("./pages/NotificationPublishersPage"),
   "NotificationPublishersPage",
 );
-const ServicesPage = lazyPage(() => import("./pages/ServicesPage"), "ServicesPage");
 const ServiceInstancePage = lazyPage(
   () => import("./pages/ServiceInstancePage"),
   "ServiceInstancePage",
@@ -140,14 +149,61 @@ export default function App() {
               }
             />
             <Route path="/settings" element={<SettingsPage />} />
+            {/* Spec 243 — integrations and services, one place */}
             <Route
-              path="/integrations"
+              path="/connections"
               element={
                 <AdminRoute>
-                  <IntegrationsPage />
+                  <ConnectionsPage />
                 </AdminRoute>
               }
             />
+            <Route
+              path="/connections/add"
+              element={
+                <AdminRoute>
+                  <AddConnectionPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/connections/add/:id"
+              element={
+                <AdminRoute>
+                  <ConnectionSetupPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/connections/services/external/:key"
+              element={
+                <AdminRoute>
+                  <ExternalServicePage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/connections/services/:id"
+              element={
+                <AdminRoute>
+                  <ServiceInstancePage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/connections/:id"
+              element={
+                <AdminRoute>
+                  <ConnectionPage />
+                </AdminRoute>
+              }
+            />
+            {/* The former addresses (bookmarks, links in messages) */}
+            <Route path="/integrations" element={<FormerPage />} />
+            <Route path="/settings/integrations" element={<FormerPage />} />
+            <Route path="/plugins" element={<FormerPage />} />
+            <Route path="/services" element={<FormerPage />} />
+            <Route path="/services/:id" element={<FormerPage />} />
             <Route
               path="/recipes"
               element={
@@ -161,30 +217,6 @@ export default function App() {
               element={
                 <AdminRoute>
                   <RecipePage />
-                </AdminRoute>
-              }
-            />
-            <Route
-              path="/plugins"
-              element={
-                <AdminRoute>
-                  <PluginsPage />
-                </AdminRoute>
-              }
-            />
-            <Route
-              path="/services"
-              element={
-                <AdminRoute>
-                  <ServicesPage />
-                </AdminRoute>
-              }
-            />
-            <Route
-              path="/services/:id"
-              element={
-                <AdminRoute>
-                  <ServiceInstancePage />
                 </AdminRoute>
               }
             />

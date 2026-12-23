@@ -1,9 +1,10 @@
 /* eslint-disable react-refresh/only-export-components -- small shared kit: class names and helpers beside the components */
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { SharedAccessStatus } from "../../types";
+import { useDialogFocus } from "../../lib/use-dialog-focus";
 import { FIELD_LABEL } from "../ui/text-roles";
 
 // ============================================================
@@ -72,6 +73,8 @@ export function Dialog({
   wide?: boolean;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -85,10 +88,12 @@ export function Dialog({
       onClick={onClose}
     >
       <div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`m-auto bg-surface rounded-lg p-4 sm:p-6 w-full shadow-lg ${
+        tabIndex={-1}
+        className={`m-auto focus:outline-none bg-surface rounded-lg p-4 sm:p-6 w-full shadow-lg ${
           wide ? "max-w-[640px]" : "max-w-md"
         }`}
         onClick={(e) => e.stopPropagation()}

@@ -1,0 +1,102 @@
+# Connexions
+
+Tout ce avec quoi Sowel communique se trouve dans **Administration > Connexions** (admin uniquement). La page a deux parties :
+
+- Une **intégration** apporte les appareils d'une marque ou d'une technologie : Zigbee, Shelly, Netatmo, votre climatisation. C'est ce que vous ajoutez, réglez et retirez.
+- Un **service** est un programme dont certaines intégrations ont besoin, un broker MQTT par exemple. Sowel l'installe avec la première intégration qui le demande, et le fait tourner. Voir [Services](services.md).
+
+![La page Connexions](../screenshots/connections-fr.png)
+
+Seul ce qui demande votre attention en dit plus que son nom et son nombre d'appareils.
+
+---
+
+## Ajouter une intégration
+
+1. Dans **Administration > Connexions**, choisissez **Ajouter**.
+2. Tapez une marque ou un type d'appareil, puis choisissez l'intégration. La liste dit ce qu'il faut avoir, un compte chez le fabricant ou une clé USB par exemple.
+3. Remplissez ce qui est demandé, puis choisissez **Ajouter**. Les autres réglages ont une bonne valeur par défaut et sont repliés.
+
+Vous pouvez quitter la page pendant l'installation, Sowel continue. Si elle s'arrête sur un problème, la page en donne la raison. **Réessayer** reprend à partir de là, et ce qui est déjà fait est gardé.
+
+Les intégrations personnelles ou communautaires demandent d'abord une confirmation : voir [Plugins](plugins.md#trust-levels).
+
+### Quand elle a besoin d'un service
+
+Le formulaire a alors une partie **Services nécessaires**. Pour chacun :
+
+- **L'installer sur cette machine** : Sowel l'installe et y relie l'intégration. Il lui faut l'accès à [Docker](services.md#avant-de-commencer).
+- **J'en ai déjà un ailleurs** : saisissez son adresse. Sowel l'essaie avant d'enregistrer quoi que ce soit.
+- Si le service est déjà là, rien n'est demandé.
+
+Le Zigbee, par exemple, a besoin de Zigbee2MQTT, qui a lui-même besoin d'un broker. Les deux sont dans le même formulaire : choisissez votre clé, puis **Ajouter**.
+
+![Ajouter le Zigbee et ses services](../screenshots/connections-add-fr.png)
+
+!!! tip "Le canal Zigbee se choisit une fois"
+
+    Il est dans les **Réglages avancés**, 11 par défaut. Changez-le avant d'appairer : ensuite, certains appareils peuvent être à réappairer.
+
+### Quand il faut se connecter chez le fabricant
+
+Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'accès. Vous revenez ensuite sur la page de l'intégration. Quand l'autorisation expire, la page le dit et **Se connecter** la renouvelle.
+
+---
+
+## Ensuite, les appareils
+
+La page de l'intégration dit comment obtenir le premier :
+
+- **Zigbee** : ouvrez Zigbee2MQTT depuis la page, autorisez l'appairage, puis mettez l'appareil en mode appairage.
+- **Appareils qui se connectent eux-mêmes au broker** (Tasmota, Shelly) : la page donne l'adresse, le port, l'identifiant et le mot de passe à recopier sur l'appareil.
+- **Comptes** : les appareils arrivent tout seuls.
+
+Ils apparaissent dans [Appareils](devices.md), et servent une fois reliés à un [équipement](equipments.md).
+
+---
+
+## La page d'une intégration
+
+Choisissez une intégration pour ouvrir sa page.
+
+- **Réglages**, avec **Modifier**. Les réglages d'un service que cette intégration est seule à utiliser y sont aussi, comme la clé et le canal Zigbee. Laissez un mot de passe vide pour garder celui en place.
+- **Services utilisés**, avec **Changer** pour passer par un autre.
+- **Mettre en pause** garde l'intégration et ses réglages, et Sowel ne lit plus ses appareils. **Reprendre** la relance.
+- **Mettre à jour**, quand une version est disponible. Les réglages, les appareils et l'historique sont gardés. Si plusieurs sont en retard, un bandeau au-dessus de la liste les met toutes à jour d'un coup.
+
+### Changer de service
+
+Vous utilisiez un broker sur un NAS et voulez passer à celui que Sowel fait tourner :
+
+1. Ouvrez une des intégrations qui l'utilisent. À côté du broker, choisissez **Changer**.
+2. Choisissez le nouveau. La case **Changer aussi pour …** déplace les autres intégrations en même temps.
+3. Choisissez **Changer**. Si quelque chose échoue en route, Sowel dit ce qui a changé et ce qui ne l'a pas été.
+
+Zigbee2MQTT change avec l'intégration Zigbee, car les deux doivent passer par le même broker.
+
+!!! note "Les appareils doivent suivre"
+
+    Les appareils Tasmota ou Shelly envoient encore à l'ancienne adresse. Sowel ne peut pas la changer à leur place : il donne les nouvelles valeurs à recopier sur chaque appareil.
+
+---
+
+## Quand quelque chose ne va pas
+
+L'intégration passe en haut de la liste avec la raison, et sa page a le bouton qui règle le problème quand il en existe un.
+
+| Ce que dit la liste       | Que faire                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Attend …**              | Le service par lequel elle passe s'est arrêté. Le message en haut de la page permet de le relancer.   |
+| **Il manque …**           | Un service nécessaire n'est pas là. Ouvrez l'intégration, puis **Terminer l'installation**.           |
+| **À terminer**            | Il manque encore des réglages.                                                                        |
+| **Compte à reconnecter**  | Ouvrez l'intégration, puis **Se connecter**.                                                          |
+| **Pas de connexion**      | La page donne la raison transmise par l'intégration. Vérifiez les réglages, puis **Réessayer**.       |
+| **Sans nouvelles depuis** | Aucun de ses appareils n'a répondu depuis plus de deux jours. Vérifiez qu'ils sont allumés et reliés. |
+
+---
+
+## Retirer une intégration
+
+**Retirer**, en bas de sa page. Ses appareils restent dans Sowel, sans nouvelles, et reprennent si vous ajoutez de nouveau la même intégration.
+
+Si des services ne servent plus à rien, Sowel propose de les retirer aussi. Leurs données sont gardées : une réinstallation proposera de les reprendre, et vos appareils Zigbee ne seront pas à réappairer.

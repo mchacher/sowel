@@ -1421,7 +1421,7 @@ There are **two places** where the version matters, and they serve different pur
 **Plugin loads but does not start:**
 
 - Verify `isConfigured()` returns true -- Sowel skips `start()` when it returns false
-- Check that all required settings are configured in the UI (Administration > Integrations)
+- Check that all required settings are configured in the UI (Administration > Connections)
 
 **Devices not appearing:**
 

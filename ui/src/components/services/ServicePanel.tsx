@@ -409,12 +409,15 @@ export function ServicePanel({
   );
 }
 
-function KeptDataChoice({
+export function KeptDataChoice({
+  name = "kept-data",
   kept,
   choice,
   onChange,
   missing,
 }: {
+  /** Apart from the others when a form asks for several services. */
+  name?: string;
   kept: KeptData[];
   choice: string | null;
   onChange: (choice: string) => void;
@@ -436,7 +439,7 @@ function KeptDataChoice({
       {options.map((o) => (
         <RadioRow
           key={o.value}
-          name="kept-data"
+          name={name}
           label={o.label}
           text={o.text}
           checked={choice === o.value}
@@ -518,7 +521,7 @@ function InstallProgress({
                 className={btnSecondary}
                 onClick={() => {
                   onClose();
-                  navigate(`/services/${run.instanceId}`);
+                  navigate(`/connections/services/${run.instanceId}`);
                 }}
               >
                 {t("services.open")}

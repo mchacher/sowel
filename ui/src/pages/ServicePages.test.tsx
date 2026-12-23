@@ -1,20 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { render, screen, userEvent, waitFor } from "../test-utils";
+import { screen, userEvent, waitFor } from "../test-utils";
 import * as api from "../api";
 import i18n from "../i18n";
 import { useServices } from "../store/useServices";
-import {
-  available,
-  catalog,
-  instanceOf,
-  mosquitto,
-  zigbee2mqtt,
-} from "../components/services/fixtures";
+import { available, instanceOf, mosquitto, zigbee2mqtt } from "../components/services/fixtures";
+import { emptyHouse, fedBy, server, visit } from "../components/connections/test-house";
 import type { ServiceInstanceView } from "../types";
-import { ServicesPage } from "./ServicesPage";
-import { ServiceInstancePage } from "./ServiceInstancePage";
 
+vi.mock("../api/connections", async (orig) => ({
+  ...(await orig<typeof import("../api/connections")>()),
+  getCapabilities: vi.fn(),
+  getExternalServices: vi.fn(),
+  getSetup: vi.fn(),
+  probeService: vi.fn(),
+}));
 vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
   getServiceInstances: vi.fn(),
@@ -22,7 +21,11 @@ vi.mock("../api", async (orig) => ({
   getServiceCatalog: vi.fn(),
   getSerialDevices: vi.fn(),
   getServiceLog: vi.fn(),
-  getIntegrations: vi.fn().mockResolvedValue([]),
+  getIntegrations: vi.fn(),
+  getPlugins: vi.fn(),
+  getPluginStore: vi.fn(),
+  getPluginSources: vi.fn(),
+  getSettings: vi.fn(),
   getPluginRequirements: vi.fn().mockResolvedValue([]),
   linkPluginRequirement: vi.fn().mockResolvedValue([]),
   installService: vi.fn(),
@@ -32,6 +35,7 @@ vi.mock("../api", async (orig) => ({
   uninstallService: vi.fn(),
   actOnService: vi.fn(),
   prepareManualInstall: vi.fn(),
+  revealServiceSecrets: vi.fn(),
 }));
 
 const DONGLE = {
@@ -46,46 +50,31 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const click = async (name: string | RegExp) => user().click(await button(name));
 
 function show(path: string, instances: ServiceInstanceView[]) {
-  vi.mocked(api.getServiceInstances).mockResolvedValue(instances);
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/services" element={<ServicesPage />} />
-        <Route path="/services/:id" element={<ServiceInstancePage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  server.instances = instances;
+  visit(path);
 }
 
 const showOne = (over: Partial<ServiceInstanceView>, others: ServiceInstanceView[] = []) => {
   const instance = instanceOf(zigbee2mqtt, over);
-  show(`/services/${instance.id}`, [instance, ...others]);
+  show(`/connections/services/${instance.id}`, [instance, ...others]);
   return instance;
 };
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
   vi.clearAllMocks();
-  useServices.setState({
-    instances: [],
-    loaded: false,
-    availability: null,
-    catalog: [],
-    progress: {},
-    install: null,
-  });
-  vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
-  vi.mocked(api.getServiceCatalog).mockResolvedValue(catalog);
+  emptyHouse();
   vi.mocked(api.getSerialDevices).mockResolvedValue([DONGLE]);
-  vi.mocked(api.getServiceLog).mockResolvedValue({ entries: [], routine: 0 });
 });
 
-describe("ServicesPage (spec 238)", () => {
+describe("Services of the catalogue (specs 238 and 243)", () => {
   it("lists what is installed, and no longer offers a service that takes one copy", async () => {
-    show("/services", [instanceOf(mosquitto)]);
-    expect(await screen.findByRole("link", { name: "Mosquitto" })).toBeTruthy();
-    expect(await screen.findByText("Zigbee2MQTT")).toBeTruthy();
-    expect(screen.getAllByText("Mosquitto")).toHaveLength(1);
+    show("/connections/add", [instanceOf(mosquitto)]);
+    expect(await button(/^Zigbee2MQTT/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Mosquitto/ })).toBeNull();
+    // Looked for by its name, it is found where it is.
+    await user().type(screen.getByRole("textbox", { name: /Brand/ }), "mosquitto");
+    expect(await screen.findByRole("link", { name: /^Mosquitto.*Already installed/ })).toBeTruthy();
   });
 
   it("offers only the install by hand without Docker", async () => {
@@ -99,10 +88,9 @@ describe("ServicesPage (spec 238)", () => {
       files: [{ path: "./mosquitto/passwd", content: "x" }],
       provides: [{ capability: "mqtt-broker", values: { url: "mqtt://sowel-mosquitto:1883" } }],
     });
-    show("/services", [instanceOf(zigbee2mqtt)]);
+    show("/connections/add", [instanceOf(zigbee2mqtt)]);
     expect(await screen.findByText(/no access to Docker/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
-    await user().click((await screen.findAllByRole("button", { name: "Install by hand" }))[0]);
+    await click(/^Mosquitto.*Install by hand/);
     await click("Prepare the files");
     expect(await screen.findByText("docker-compose.override.yml")).toBeTruthy();
     expect(screen.getByText("mqtt://sowel-mosquitto:1883")).toBeTruthy();
@@ -112,8 +100,8 @@ describe("ServicesPage (spec 238)", () => {
   it("installs Zigbee2MQTT on the chosen dongle, with the installed broker", async () => {
     const broker = instanceOf(mosquitto);
     vi.mocked(api.installService).mockResolvedValue(instanceOf(zigbee2mqtt, { busy: true }));
-    show("/services", [broker]);
-    await click("Install");
+    show("/connections/add", [broker]);
+    await click(/^Zigbee2MQTT/);
     await user().selectOptions(await screen.findByLabelText("Zigbee coordinator"), DONGLE.path);
     await user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
     await waitFor(() => expect(api.installService).toHaveBeenCalled());
@@ -132,8 +120,8 @@ describe("ServicesPage (spec 238)", () => {
   });
 
   it("sends nothing while a required setting is empty", async () => {
-    show("/services", [instanceOf(mosquitto)]);
-    await click("Install");
+    show("/connections/add", [instanceOf(mosquitto)]);
+    await click(/^Zigbee2MQTT/);
     await screen.findByLabelText("Zigbee coordinator");
     await user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
     expect((await screen.findAllByText("This field is required.")).length).toBe(2);
@@ -146,8 +134,8 @@ describe("ServicesPage (spec 238)", () => {
         body: { code: "kept_data", kept: [{ containerName: "sowel-zigbee2mqtt", name: "Old" }] },
       }),
     );
-    show("/services", [instanceOf(mosquitto)]);
-    await click("Install");
+    show("/connections/add", [instanceOf(mosquitto)]);
+    await click(/^Zigbee2MQTT/);
     await user().selectOptions(await screen.findByLabelText("Zigbee coordinator"), DONGLE.path);
     const submit = () => user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
     await submit();
@@ -165,7 +153,7 @@ describe("ServicesPage (spec 238)", () => {
   const refusedAfterTheBroker = () => {
     vi.mocked(api.installService)
       .mockImplementationOnce(async () => {
-        vi.mocked(api.getServiceInstances).mockResolvedValue([instanceOf(mosquitto)]);
+        server.instances = [instanceOf(mosquitto)];
         return instanceOf(mosquitto);
       })
       .mockRejectedValueOnce(
@@ -175,8 +163,8 @@ describe("ServicesPage (spec 238)", () => {
       );
   };
   const installBoth = async () => {
-    show("/services", []);
-    await user().click((await screen.findAllByRole("button", { name: "Install" })).at(-1)!);
+    show("/connections/add", []);
+    await click(/^Zigbee2MQTT/);
     await user().selectOptions(await screen.findByLabelText("Zigbee coordinator"), DONGLE.path);
     await user().click(screen.getAllByRole("button", { name: "Install" }).at(-1)!);
   };
@@ -197,8 +185,8 @@ describe("ServicesPage (spec 238)", () => {
   });
 
   it("tells an install that failed once its panel was closed", async () => {
-    show("/services", []);
-    await screen.findByText("Zigbee2MQTT");
+    show("/connections/add", []);
+    await button(/^Zigbee2MQTT/);
     useServices.setState({
       install: {
         serviceIds: ["mosquitto", "zigbee2mqtt"],
@@ -271,7 +259,7 @@ describe("ServiceInstancePage (spec 238)", () => {
     showOne({ inputs }, [instanceOf(mosquitto)]);
     vi.mocked(api.reconfigureService).mockResolvedValue(instanceOf(zigbee2mqtt));
     await click("Edit");
-    const broker = await screen.findByLabelText("MQTT broker");
+    const broker = await screen.findByLabelText("Mosquitto to use");
     await user().selectOptions(broker, "i:mosquitto-1");
     await user().selectOptions(broker, "keep");
     await click("Save and restart");
@@ -349,6 +337,7 @@ describe("ServiceInstancePage (spec 238)", () => {
         met: true,
       },
     ]);
+    server.integrations = [fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1" })];
     showOne({ plugins: ["zigbee2mqtt"], requires: { "mqtt-broker": "mosquitto-1" } }, [
       instanceOf(mosquitto),
     ]);
@@ -373,8 +362,17 @@ describe("ServiceInstancePage (spec 238)", () => {
     });
   });
 
+  it("gives the users of a service one signs in to, on demand", async () => {
+    vi.mocked(api.revealServiceSecrets).mockResolvedValue({ sowel: "s3cret" });
+    show("/connections/services/mosquitto-1", [instanceOf(mosquitto)]);
+    await click("Show the passwords");
+    expect(await screen.findByText("s3cret")).toBeTruthy();
+    await click("Hide");
+    expect(screen.queryByText("s3cret")).toBeNull();
+  });
+
   it("names who uses a service instead of uninstalling it", async () => {
-    show("/services/mosquitto-1", [
+    show("/connections/services/mosquitto-1", [
       instanceOf(mosquitto, { usedBy: ["zigbee2mqtt-1"] }),
       instanceOf(zigbee2mqtt),
     ]);

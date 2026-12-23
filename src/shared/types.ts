@@ -3562,14 +3562,16 @@ export interface SetupRequest {
   sources?: Record<string, SourceChoice>;
   /** Capability → other integrations that take the same source. */
   alsoFor?: Record<string, string[]>;
+  /** The admin knows that this integration, still to install, is a third party's (spec 089). */
+  confirmed?: boolean;
 }
 
 export interface SetupStep {
   /**
-   * `service`: install one. `run`: start or repair one that was there. `open`:
+   * `package`: download the integration itself. `service`: install one. `run`: start or repair one that was there. `open`:
    * change its inputs. `move`: give it another source.
    */
-  kind: "service" | "run" | "open" | "move" | "settings" | "link" | "start";
+  kind: "package" | "service" | "run" | "open" | "move" | "settings" | "link" | "start";
   serviceId?: string;
   instanceId?: string;
   integrationId?: string;

@@ -53,10 +53,10 @@ Each plugin does three things:
 2. Discover the devices it sees
 3. Translate every data point and every command into Sowel's shared vocabulary
 
-You install a plugin once, configure it in **Administration > Integrations**, and Sowel takes care of the rest. New devices that appear later are picked up automatically.
+You add an integration once, in **Administration > Connections**, and Sowel takes care of the rest. New devices that appear later are picked up automatically.
 
 !!! tip "Browse the plugin catalogue in-app"
-Open **Administration > Plugins** to see what is available, install with one click, and update from the same place.
+Open **Administration > Connections** and choose **Add** to see what is available.
 
 ---
 

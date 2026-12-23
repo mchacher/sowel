@@ -131,7 +131,7 @@ export function ServiceBanner({
     notice = (
       <Notice
         kind="warn"
-        title={t(`services.banner.differs.${differs.capability}`, { name })}
+        title={t("services.banner.differs", { name })}
         actions={
           differs.source ? (
             <button

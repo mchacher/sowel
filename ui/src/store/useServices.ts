@@ -4,6 +4,7 @@ import type {
   ServiceCatalogItem,
   ServiceInstanceView,
   ServiceProgress,
+  SetupJob,
 } from "../types";
 import {
   ApiError,
@@ -63,6 +64,8 @@ interface ServicesStore {
   /** The steps of the last operation of each instance, in order. */
   progress: Record<string, ServiceProgress[]>;
   install: InstallRun | null;
+  /** Spec 243 — the setup the server carries, or the last one, as it told it. */
+  setup: SetupJob | null;
   refresh: () => Promise<void>;
   /** The catalog and whether Docker can be used: what the pages need besides. */
   loadCatalog: () => Promise<void>;
@@ -91,6 +94,7 @@ export const useServices = create<ServicesStore>((set, get) => ({
   catalog: [],
   progress: {},
   install: null,
+  setup: null,
 
   refresh: () => {
     if (reading) {

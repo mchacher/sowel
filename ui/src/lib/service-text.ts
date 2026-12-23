@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import i18n from "../i18n";
-import type { LocalizedText, ServiceInstanceView, ServiceState } from "../types";
+import type { LocalizedText, ServiceInputDef, ServiceInstanceView, ServiceState } from "../types";
 import { ApiError } from "../api/client";
 import { apiErrorText } from "./api-error";
 
@@ -55,4 +55,25 @@ export function updateVersions(instance: ServiceInstanceView): { from: string; t
   return updateUpstreamVersion === upstreamVersion
     ? { from: version, to: updateVersion ?? "" }
     : { from: upstreamVersion, to: updateUpstreamVersion ?? "" };
+}
+
+/** What an input is set to, as a sentence reads it. */
+export function shownInput(
+  input: ServiceInputDef,
+  value: ServiceInstanceView["inputs"][string] | undefined,
+  t: (key: string) => string,
+): string {
+  if (input.type === "toggle") return t(value === true ? "common.yes" : "common.no");
+  const text = String(value ?? "");
+  const option = input.options?.find((o) => o.value === text);
+  if (option) return localized(option.label);
+  // As the picker names it (src/services/serial-devices.ts).
+  if (input.type === "serial") {
+    return text
+      .replace("/dev/serial/by-id/", "")
+      .replace(/^usb-/, "")
+      .replace(/-if\d+(-port\d+)?$/, "")
+      .replaceAll("_", " ");
+  }
+  return text;
 }

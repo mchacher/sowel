@@ -75,7 +75,7 @@ describe("UpdateAllBanner (#749)", () => {
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByText("2 plugin updates available")).toBeTruthy();
+    expect(screen.getByText("2 integration updates available")).toBeTruthy();
     expect(screen.getByText("zigbee2mqtt, netatmo")).toBeTruthy();
   });
 
@@ -88,9 +88,9 @@ describe("UpdateAllBanner (#749)", () => {
       />,
     );
     // The badge counts every pending update; the banner must agree with it.
-    expect(screen.getByText("2 plugin updates available")).toBeTruthy();
+    expect(screen.getByText("2 integration updates available")).toBeTruthy();
     expect(
-      screen.getByText("1 comes from a personal source and is updated from its own row."),
+      screen.getByText("1 comes from a personal source and updates from its own page."),
     ).toBeTruthy();
     // The button no longer claims to update everything, because it cannot.
     expect(screen.getByRole("button", { name: "Update the others" })).toBeTruthy();
@@ -105,7 +105,7 @@ describe("UpdateAllBanner (#749)", () => {
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByText("2 plugin updates available")).toBeTruthy();
+    expect(screen.getByText("2 integration updates available")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 

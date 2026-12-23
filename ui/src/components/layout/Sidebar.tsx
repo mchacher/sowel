@@ -309,7 +309,7 @@ export function Sidebar() {
                           badge > 0 ||
                           (item.to === "/version" && updateAvailable) ||
                           (item.to === "/solite" && soliteUpdates > 0) ||
-                          (item.to === "/services" && serviceUpdates > 0);
+                          (item.to === "/connections" && serviceUpdates > 0);
                         const Icon = item.icon;
                         return (
                           <SidebarItem

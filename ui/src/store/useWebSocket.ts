@@ -710,6 +710,9 @@ function handleEvent(event: EngineEvent): void {
     case "service.operation.progress":
       useServices.getState().handleProgress(event);
       break;
+    case "service.setup.changed":
+      useServices.setState({ setup: event.job });
+      break;
     case "annex.automations.changed":
       void useAnnexes.getState().fetchAutomations(event.annexId);
       break;

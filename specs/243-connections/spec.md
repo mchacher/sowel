@@ -113,15 +113,15 @@ One fault per integration, the first that applies. It gives the text of the row 
 | Its own service is down                | The reason ("USB dongle unplugged") | The one of spec 238 (choose, start, recreate) |
 | A shared service is down               | "Waiting for Mosquitto"             | See Mosquitto                                 |
 | Never configured                       | "To finish"                         | Resume                                        |
-| Account expired                        | "The Netatmo account must sign in"  | Sign in again                                 |
-| Credentials refused                    | "Panasonic refuses the connection"  | Correct, in the settings already typed        |
-| No connection                          | "No connection"                     | Try again, and the integration's own message  |
+| Signed out of the maker's site         | "Must sign in again"                | Sign in                                       |
+| No connection                          | "No connection"                     | Try again; the integration's own message      |
 | Every device offline for over two days | "Offline for 30 days"               | Try again                                     |
 
 - Missing means `requires` not met in the sense of spec 238 (`PluginRequirementView.met`), never "Connected" beside it.
 - A service is an integration's own when no other integration of the catalogue can use it. Its fault is then the integration's.
 - The fault of a shared service is said once, on top of the list, with the button that fixes it and the integrations it stops, the paused ones left out. If several services of a chain are down, each says its own fault: a USB dongle unplugged while the broker is stopped is not hidden by it.
-- "No connection" shows `statusDetail` when the integration gives one, and links to the logs filtered on it.
+- "No connection" shows `statusDetail` when the integration gives one, and links to the logs filtered on it. Refused credentials read this way: no plugin tells them apart from another failure.
+- The maker's site sends back to the integration's page, which says whether the account is linked.
 
 ### FR9: Adding a device
 
@@ -138,14 +138,14 @@ The server name to copy is this machine's address **on the local network**, neve
 
 ### FR10: Installation carried by the server
 
-- The server does the whole sequence: services in order, links, settings, start. Leaving, reloading or closing the page changes nothing. The page finds the progress again.
+- The server does the whole sequence: the integration itself, its services in order, links, settings, start. An integration from a personal source is the exception: its fingerprint is confirmed and it is installed first, from the page. Leaving, reloading or closing the page changes nothing. The page finds the progress again.
 - One at a time. Another integration's page says that one is running, for which one, and does not start a second.
 - A failure stops the sequence, keeps what is done and says why. "Try again" goes on from there: what was installed is taken as it is.
 - If Sowel itself restarts midway, the integration shows as missing a service (FR8), and "Finish the installation" goes on.
 
 ### FR11: Removing
 
-- The confirmation counts the devices that leave and the equipments that stay without data, and says whether a new install links them again.
+- The confirmation counts the devices that stop giving news. They stay in Sowel, as today, and a new install finds them again with their equipments.
 - It offers to remove the services nothing will use any more, those that depend on others first. Data is kept, and the text says a new install will ask to take it back.
 - A service still used cannot be removed. Its page names who uses it, integrations and services.
 
