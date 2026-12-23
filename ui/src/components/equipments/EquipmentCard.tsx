@@ -5,6 +5,7 @@ import { LightControl } from "./LightControl";
 import { SolarControl } from "./SolarControl";
 import { findMainOnOffOrder } from "./bindingUtils";
 import { SensorValues } from "./SensorValues";
+import { EquipmentStatusBadge } from "./EquipmentStatusBadge";
 import { ShutterControl } from "./ShutterControl";
 import { ThermostatCard } from "./ThermostatCard";
 import { GateControl } from "./GateControl";
@@ -12,6 +13,7 @@ import { WaterValveControl } from "./WaterValveControl";
 import { VmcControl } from "./VmcControl";
 import { useEquipmentState } from "./useEquipmentState";
 import { TYPE_LABELS } from "./equipment-type-meta";
+import { familyOf, tileClasses } from "../../lib/equipment-family";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import type { Translate } from "../../i18n/translate";
@@ -58,6 +60,12 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
     batteryAlert,
   } = useEquipmentState(equipment);
 
+  // Spec 116 — offline, nothing on the card reads as live, as on the zone page.
+  // An equipment with no data bound counts as offline there too, but no device
+  // is lost and the subtitle already says it.
+  const hasData = equipment.dataBindings.length > 0;
+  const offline = hasData && (equipment.status === "offline" || annexOrders.down);
+
   return (
     <div
       className={`
@@ -68,7 +76,7 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
       <div
         className={`
           flex-shrink-0 w-9 h-9 rounded-sm flex items-center justify-center
-          ${iconColor}
+          ${offline ? `opacity-55 ${tileClasses(familyOf(equipment), false)}` : iconColor}
         `}
       >
         {iconElement}
@@ -81,25 +89,36 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
         className="flex-1 min-w-0 hover:opacity-80"
       >
         <div className="text-body font-medium text-text truncate">{equipment.name}</div>
-        <div className="text-caption text-text-tertiary">
-          {t(TYPE_LABELS[equipment.type])}
-          {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
-          {!equipment.enabled && `, ${t("common.disabled")}`}
-          {equipment.type === "display" &&
-            equipment.enabled &&
-            displayBrightnessSummary(equipment, t) &&
-            `, ${displayBrightnessSummary(equipment, t)}`}
-          {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-text-tertiary">
+          <span>
+            {t(TYPE_LABELS[equipment.type])}
+            {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
+            {!equipment.enabled && `, ${t("common.disabled")}`}
+            {equipment.type === "display" &&
+              equipment.enabled &&
+              displayBrightnessSummary(equipment, t) &&
+              `, ${displayBrightnessSummary(equipment, t)}`}
+            {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
+          </span>
+          {/* With the type, so it wraps below it on a narrow card (#1499). */}
+          {hasData && (
+            <EquipmentStatusBadge
+              status={equipment.status}
+              reason={equipment.statusReason}
+              iconOnly={equipment.status === "degraded"}
+            />
+          )}
         </div>
       </Link>
 
       {/* Sensor / Button values */}
       {/* On phones the values take a second line, aligned under the name
-          (36 px icon + 12 px gap = pl-12). */}
+          (36 px icon + 12 px gap = pl-12). Offline, the badge stands for the
+          last readings, as on the zone page; a low battery stays (#1499). */}
       {isSensor && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 basis-full sm:basis-auto pl-12 sm:pl-0 empty:hidden">
           <SensorValues
-            sensorBindings={sensorBindings}
+            sensorBindings={offline ? [] : sensorBindings}
             batteryBindings={batteryBindings}
             batteryAlert={batteryAlert}
             layout="wrap"
