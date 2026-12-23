@@ -299,7 +299,6 @@ function PluginRow({
   const handleUpdate = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setConfirmUninstall(false);
-    setActionError(null);
     void updater.update();
   };
 

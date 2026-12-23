@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { render, screen, userEvent, waitFor, within } from "../test-utils";
 import i18n from "../i18n";
 import * as api from "../api";
@@ -82,7 +82,13 @@ const lamp = (zoneId: string) =>
 
 function Where() {
   const l = useLocation();
-  return <p>{`at ${l.pathname} ${JSON.stringify(l.state)}`}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>{`at ${l.pathname} ${JSON.stringify(l.state)}`}</p>
+      <button onClick={() => navigate(-1)}>back</button>
+    </>
+  );
 }
 const open = (path = "/recipes/motion") =>
   render(
@@ -171,6 +177,29 @@ describe("RecipePage (spec 242)", () => {
     ]);
   });
 
+  it("clears a failed personal update once the retry goes through", async () => {
+    vi.mocked(api.getPlugins).mockResolvedValue([
+      pkg({ latestVersion: "1.2.0", source: "personal" }),
+    ]);
+    vi.mocked(api.updatePlugin)
+      .mockRejectedValueOnce(
+        Object.assign(Object.create(PersonalPluginConfirmationRequiredError.prototype), {
+          repo: "me/x",
+          owner: "me",
+          version: "1.2.0",
+          sha256: "abc",
+        }),
+      )
+      .mockRejectedValueOnce(new Error("Download failed"))
+      .mockResolvedValue({ success: true });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Update to 1.2.0" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Trust and update" }));
+    expect(await screen.findByText("Download failed")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Trust and update" }));
+    await waitFor(() => expect(screen.queryByText("Download failed")).toBeNull());
+  });
+
   it("explains an unknown, a disabled and an unloaded recipe", async () => {
     const { unmount } = open("/recipes/nope");
     expect(await screen.findByText("This recipe is not installed.")).toBeTruthy();
@@ -184,6 +213,9 @@ describe("RecipePage (spec 242)", () => {
       "disabled",
       true,
     );
+    // Two enabled instances, yet nothing runs: no count, no switch to flip.
+    expect(screen.queryByText(/Active in/)).toBeNull();
+    for (const s of screen.getAllByRole("switch")) expect(s).toHaveProperty("disabled", true);
     second.unmount();
 
     vi.mocked(api.getPlugins).mockResolvedValue([pkg()]);
@@ -234,6 +266,37 @@ describe("RecipePage (spec 242)", () => {
       await waitFor(() =>
         expect(panel.getByRole("button", { name: "Activate" })).toHaveProperty("disabled", false),
       );
+    });
+
+    it("keeps what is typed when the tab comes back to the front", async () => {
+      useEquipments.setState({ equipments: [lamp("Bath")] });
+      open("/recipes/motion?activate=1");
+      const panel = within(await screen.findByRole("dialog"));
+      await panel.findByLabelText("Room");
+      await userEvent.click(panel.getByText("Lamp Bath"));
+      const before = useRecipes.getState().recipes;
+      vi.mocked(api.getRecipes).mockResolvedValue([{ ...RECIPE }]);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(useRecipes.getState().recipes).not.toBe(before));
+      expect(panel.getByRole("checkbox", { name: "Lamp Bath" })).toHaveProperty("checked", true);
+    });
+
+    it("leaves no history entry that opens it again", async () => {
+      vi.mocked(api.createRecipeInstance).mockResolvedValue(inst("i-new", "Bath"));
+      useEquipments.setState({ equipments: [lamp("Bath")] });
+      open();
+      const activate = async () =>
+        userEvent.click(await screen.findByRole("button", { name: "Activate in a room" }));
+      await activate();
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await activate();
+      const panel = within(await screen.findByRole("dialog"));
+      await userEvent.click(panel.getByText("Lamp Bath"));
+      await userEvent.click(panel.getByRole("button", { name: "Activate" }));
+      await userEvent.click(await screen.findByRole("button", { name: "back" }));
+      expect(await screen.findByText("Active in 2 rooms")).toBeTruthy();
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("says when no room can take it", async () => {

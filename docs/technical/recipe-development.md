@@ -18,7 +18,7 @@ Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
             -> Recipe subscribes to EventBus events and reacts
 ```
 
-Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Plugins page, install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
+Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
 
 ## Creating a Recipe
 

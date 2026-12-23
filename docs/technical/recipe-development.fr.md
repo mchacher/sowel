@@ -18,7 +18,7 @@ Package de recette (repo GitHub, release sowel-recipe-<id>-<version>.tar.gz)
             -> La recette s'abonne aux événements de l'EventBus et réagit
 ```
 
-La distribution suit les mêmes conventions que les plugins d'intégration (tarball de release, entrée de registre ou source personnelle) ; voir [plugin-development.md](plugin-development.fr.md). Pour votre propre instance, la boucle la plus rapide est une **source personnelle** (spec 136) : ajoutez votre dépôt sur la page Plugins, installez via la confirmation TOFU, publiez une release par itération. Le repo Sowel fournit aussi un skill Claude Code, `sowel-recipe-dev`, qui déroule tout ce guide.
+La distribution suit les mêmes conventions que les plugins d'intégration (tarball de release, entrée de registre ou source personnelle) ; voir [plugin-development.md](plugin-development.fr.md). Pour votre propre instance, la boucle la plus rapide est une **source personnelle** (spec 136) : ajoutez votre dépôt sur la page Recettes (onglet Catalogue), installez via la confirmation TOFU, publiez une release par itération. Le repo Sowel fournit aussi un skill Claude Code, `sowel-recipe-dev`, qui déroule tout ce guide.
 
 ## Créer une recette
 

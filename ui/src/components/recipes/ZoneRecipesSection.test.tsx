@@ -122,7 +122,10 @@ describe("ZoneRecipesSection", () => {
       fetchRecipes: vi.fn().mockResolvedValue(undefined),
       fetchInstances: vi.fn().mockResolvedValue(undefined),
     });
+    // What the browser would give back on a reload or Back.
+    window.history.replaceState({ usr: { addedRecipeInstance: "a02" }, key: "k" }, "");
     const { unmount } = show({ addedRecipeInstance: "a02" });
+    expect(window.history.state).toEqual({ usr: null, key: "k" });
     const mark = screen.getByText("Just added");
     expect(mark.parentElement!.parentElement!.textContent).toContain("Poele, A02");
     expect(screen.getByRole("link", { name: "See this recipe across the house" })).toHaveProperty(

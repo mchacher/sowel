@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowUpCircle, ChevronLeft, Loader2, Plus, Power, Trash2 } from "lucide-react";
 import { disableRecipeInstance, enablePlugin, uninstallPlugin } from "../api";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
@@ -65,6 +65,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.split("-")[0] ?? "en";
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const { manifest } = plugin;
   const recipe = useRecipes((s) => s.recipes.find((r) => r.id === manifest.id));
@@ -85,8 +86,9 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
     [manifest.id, instances, allZones, plugin.enabled],
   );
   const enabled = usage.places.filter((p) => p.instance.enabled);
-  const activeRooms = distinctRooms(enabled).length;
+  // Disabled, or not started: nothing runs, whatever the switches say.
   const canActivate = plugin.enabled && !!recipe;
+  const activeRooms = canActivate ? distinctRooms(enabled).length : 0;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -99,6 +101,22 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
       setBusy(false);
       setAsking(null);
     }
+  };
+
+  // Opened from this page, the panel is one step of the history: Back closes it.
+  // Opened by an install, it is the page's own entry. Either way it leaves none
+  // behind that would open it again.
+  const panelPushed = (location.state as { panelPushed?: boolean } | null)?.panelPushed === true;
+  const closePanel = useCallback(() => {
+    if (panelPushed) navigate(-1);
+    else setParams({}, { replace: true });
+  }, [panelPushed, navigate, setParams]);
+  const openRoom = (zoneId: string, instanceId: string) => {
+    if (!panelPushed) setParams({}, { replace: true });
+    navigate(`/home/${zoneId}`, {
+      replace: panelPushed,
+      state: { addedRecipeInstance: instanceId },
+    });
   };
 
   const pauseAll = () =>
@@ -151,7 +169,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
         </div>
         <button
           type="button"
-          onClick={() => setParams({ activate: "1" })}
+          onClick={() => setParams({ activate: "1" }, { state: { panelPushed: true } })}
           disabled={!canActivate}
           className={`${btnPrimary} inline-flex items-center justify-center gap-1.5 shrink-0`}
         >
@@ -195,16 +213,25 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
           <h2 className="text-lead font-semibold text-text">
             {usage.places.length === 0
               ? t("recipes.house.noRoomYet")
-              : activeRooms > 0
-                ? t("recipes.house.activeIn", { count: activeRooms })
-                : t(enabled.length > 0 ? "recipes.house.activeNoRoom" : "recipes.house.pausedAll")}
+              : !canActivate
+                ? t("recipes.house.itsRooms")
+                : activeRooms > 0
+                  ? t("recipes.house.activeIn", { count: activeRooms })
+                  : t(
+                      enabled.length > 0 ? "recipes.house.activeNoRoom" : "recipes.house.pausedAll",
+                    )}
           </h2>
           {usage.places.length === 0 ? (
             <p className="py-2 text-small text-text-secondary">{t("recipes.house.unusedText")}</p>
           ) : (
             <ul className="divide-y divide-border-light">
               {usage.places.map((place) => (
-                <PlaceRow key={place.instance.id} place={place} recipe={recipe} />
+                <PlaceRow
+                  key={place.instance.id}
+                  place={place}
+                  recipe={recipe}
+                  locked={!canActivate}
+                />
               ))}
             </ul>
           )}
@@ -226,10 +253,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
                 type="button"
                 className={`${btnPrimary} mt-2 mb-1 w-full inline-flex items-center justify-center gap-1.5`}
                 disabled={updater.updating || busy}
-                onClick={() => {
-                  setError(null);
-                  void updater.update();
-                }}
+                onClick={() => void updater.update()}
               >
                 {updater.updating ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -242,7 +266,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
           </section>
 
           <section className="card px-4 divide-y divide-border-light">
-            {enabled.length > 0 && (
+            {canActivate && enabled.length > 0 && (
               <ActionRow
                 icon={<Power size={16} strokeWidth={1.5} />}
                 title={t("recipes.house.pauseAll")}
@@ -315,14 +339,23 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
       )}
       {updater.dialog}
       {canActivate && params.has("activate") && (
-        <ActivateRecipePanel recipe={recipe} onClose={() => setParams({}, { replace: true })} />
+        <ActivateRecipePanel recipe={recipe} onClose={closePanel} onCreated={openRoom} />
       )}
     </>
   );
 }
 
 /** One instance: the room, what it acts on, its switch. */
-function PlaceRow({ place, recipe }: { place: InstancePlace; recipe: RecipeInfo | undefined }) {
+function PlaceRow({
+  place,
+  recipe,
+  locked,
+}: {
+  place: InstancePlace;
+  recipe: RecipeInfo | undefined;
+  /** The recipe cannot run: a switch would promise something that does not happen. */
+  locked: boolean;
+}) {
   const { t } = useTranslation();
   const { instance, zone, missing } = place;
   const equipments = useEquipments((s) => s.equipments);
@@ -378,7 +411,7 @@ function PlaceRow({ place, recipe }: { place: InstancePlace; recipe: RecipeInfo 
         <Switch
           checked={instance.enabled}
           onChange={() => void toggle()}
-          disabled={toggling}
+          disabled={toggling || locked}
           label={t("recipes.house.runIn", { room: context ? `${room}, ${context}` : room })}
         />
       </div>

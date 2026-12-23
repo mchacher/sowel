@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Minus, X, Loader2 } from "lucide-react";
 import { useRecipes } from "../../store/useRecipes";
@@ -130,9 +130,15 @@ export function AddRecipeForm({
     return true;
   };
 
-  // Initialize default params when recipe is selected
+  // Initialize default params when recipe is selected. Once per recipe and zone:
+  // the store replaces its recipes on every refresh, which must not empty a form
+  // being filled.
+  const initialized = useRef("");
   useEffect(() => {
     if (!selectedRecipe) return;
+    const key = `${selectedRecipeId}|${zoneId}`;
+    if (initialized.current === key) return;
+    initialized.current = key;
     const defaults: Record<string, string> = {};
     for (const slot of selectedRecipe.slots) {
       if (slot.id === "zone") {

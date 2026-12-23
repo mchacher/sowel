@@ -50,7 +50,8 @@ The maintainer validated the direction on a to-scale mockup on 2026-12-23 (canva
 - "About": version, provenance, author, category. When a newer version exists, "Update to 1.3.0".
 - "Disable everywhere": disables every enabled instance after a confirmation; settings are kept. Hidden when none is enabled. A failure on one instance does not stop the others and is reported.
 - "Uninstall": the confirmation names how many rooms lose the automation and says their settings are kept for a reinstall.
-- Package disabled: a notice and "Enable", nothing else can be activated.
+- Package disabled or not started: nothing runs, so the title is "Its rooms", without a count, the switches are locked and "Disable everywhere" is hidden. A disabled one has a notice and "Enable".
+- A recipe package can no longer be disabled from the interface, on purpose: "Disable everywhere" on its instances replaces it, and says where the recipe was running. "Enable" stays for a package disabled before this version or through the API.
 - Unknown id: "This recipe is not installed", with a link to the catalogue.
 
 ### FR5: Activation panel
@@ -59,6 +60,7 @@ The maintainer validated the direction on a to-scale mockup on 2026-12-23 (canva
 - "Room" lists only the zones with the equipments the recipe requires, by the rule the zone page's "+" uses today (one shared function). Zones of a Solite box are left out. No zone fits: the panel says so. A single one is selected.
 - Then the recipe's own fields, those of the zone page form. Optional fields outside a group are folded under "Advanced settings", closed, which names them; they are shown flat when the recipe asks for nothing else. The zone page form does not change.
 - Changing the room resets the fields. A server refusal shows in the panel, which stays open.
+- What is typed survives a refresh of the data. Back closes the panel, and once closed or used, no history entry opens it again.
 - On success the room's page opens with the new instance marked "Just added" and a link "See this recipe across the house". The mark is shown on arrival only, not after a reload or Back.
 
 ### FR6: Plugins page
@@ -69,15 +71,15 @@ A personal source is added from either page. The package appears on the one its 
 
 ## Acceptance criteria
 
-- [ ] AC1: an admin reaches Recipes from the sidebar and the phone drawer; a standard user does not see it and is redirected.
-- [ ] AC2: each installed recipe shows its rooms and one of the four states of FR2.
-- [ ] AC3: a recipe installed from the catalogue opens its page with the activation panel.
-- [ ] AC4: the panel offers a zone if and only if the zone page's "+" offers the recipe there.
-- [ ] AC5: activating creates the instance and opens the room with the new row marked.
-- [ ] AC6: a switch on the recipe page changes that instance only; "Disable everywhere" changes all enabled ones and deletes nothing.
-- [ ] AC7: update and uninstall work from the recipe page, personal fingerprint included, and a refusal is shown.
-- [ ] AC8: the Plugins page shows integrations only, and each menu badge counts its own packages.
-- [ ] AC9: no horizontal scroll at 360 px; dark theme and French checked.
+- [x] AC1: an admin reaches Recipes from the sidebar and the phone drawer; a standard user does not see it and is redirected.
+- [x] AC2: each installed recipe shows its rooms and one of the four states of FR2.
+- [x] AC3: a recipe installed from the catalogue opens its page with the activation panel.
+- [x] AC4: the panel offers a zone if and only if the zone page's "+" offers the recipe there.
+- [x] AC5: activating creates the instance and opens the room with the new row marked.
+- [x] AC6: a switch on the recipe page changes that instance only; "Disable everywhere" changes all enabled ones and deletes nothing.
+- [x] AC7: update and uninstall work from the recipe page, personal fingerprint included, and a refusal is shown.
+- [x] AC8: the Plugins page shows integrations only, and each menu badge counts its own packages.
+- [x] AC9: no horizontal scroll at 360 px; dark theme and French checked.
 
 ## Edge cases
 
@@ -89,14 +91,16 @@ A personal source is added from either page. The package appears on the one its 
 
 ## Dependency
 
-On `main` today, uninstalling a recipe package leaves its running instances in memory until the next restart. PR #1470 stops them, keeps their settings and starts them again on reinstall, which is what the uninstall confirmation of FR4 says. It must merge before this one.
+On `main` today, uninstalling a recipe package leaves its running instances in memory until the next restart. PR #1470 stops them, keeps their settings and starts them again on reinstall, which is what the uninstall confirmation of FR4 says. The same goes for a disabled package: "Enable" and "it runs in no room" are only true once #1470 is in. It must merge before this one.
 
 ## Docs delta
 
-| Page                                           | Change                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `docs/user/recipes.md` (no French copy exists) | The Recipes page, activation from the recipe or from the room, the catalogue path     |
-| `docs/user/plugins.md` + `.fr.md`              | Integrations only; recipe categories move to the recipes page; where a source appears |
-| `docs/specs-index.md` + `.fr.md`               | Row 242                                                                               |
+| Page                                              | Change                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `docs/user/recipes.md` (no French copy exists)    | The Recipes page, activation from the recipe or from the room, the catalogue path     |
+| `docs/user/plugins.md` + `.fr.md`                 | Integrations only; recipe categories move to the recipes page; where a source appears |
+| `docs/technical/recipe-development.md` + `.fr.md` | A personal recipe source is added on the Recipes page                                 |
+| `docs/technical/plugin-development.md` + `.fr.md` | Same, for `sowel-recipe-*` repositories                                               |
+| `docs/specs-index.md` + `.fr.md`                  | Row 242                                                                               |
 
 Screenshots: Recipes list and recipe page, English.

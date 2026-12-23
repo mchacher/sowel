@@ -1202,7 +1202,7 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 
 ### Sources personnelles (spec 136)
 
-Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Store, section "Sources personnelles"), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
+Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Catalogue, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
 
 | Niveau        | Listé dans                | Ancre d'intégrité                     | Friction à l'installation                     |
 | ------------- | ------------------------- | ------------------------------------- | --------------------------------------------- |

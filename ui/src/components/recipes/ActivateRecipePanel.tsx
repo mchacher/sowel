@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { recipeName } from "../../lib/recipe-i18n";
 import { zonesForRecipe } from "../../lib/recipe-fit";
 import { useEquipments } from "../../store/useEquipments";
@@ -17,13 +16,14 @@ import { AddRecipeForm } from "./AddRecipeForm";
 export function ActivateRecipePanel({
   recipe,
   onClose,
+  onCreated,
 }: {
   recipe: RecipeInfo;
   onClose: () => void;
+  onCreated: (zoneId: string, instanceId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("fr") ? "fr" : "en";
-  const navigate = useNavigate();
   const formId = useId();
   const zoneFieldId = useId();
   const recipes = useRecipes((s) => s.recipes);
@@ -98,8 +98,7 @@ export function ActivateRecipePanel({
               panel={{
                 formId,
                 onSubmitting: setSubmitting,
-                onCreated: (instance) =>
-                  navigate(`/home/${zoneId}`, { state: { addedRecipeInstance: instance.id } }),
+                onCreated: (instance) => onCreated(zoneId, instance.id),
               }}
             />
           )}

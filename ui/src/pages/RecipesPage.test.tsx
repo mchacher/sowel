@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { render, screen, userEvent, within } from "../test-utils";
+import { render, screen, userEvent, waitFor, within } from "../test-utils";
 import i18n from "../i18n";
 import * as api from "../api";
 import { CommunityPluginConfirmationRequiredError } from "../api";
@@ -144,6 +144,21 @@ describe("RecipesPage (spec 242)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Install anyway" }));
     expect(vi.mocked(api.installPlugin).mock.calls.map((c) => c[1])).toEqual([false, true]);
     expect(await screen.findByText("at /recipes/real-id?activate=1")).toBeTruthy();
+  });
+
+  it("does not move the user when an install ends after they left the store", async () => {
+    vi.mocked(api.getPluginStore).mockResolvedValue([manifest("timer")]);
+    let finish = () => {};
+    vi.mocked(api.installPlugin).mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve({ success: true }))),
+    );
+    open("/recipes?tab=catalogue");
+    await userEvent.click(await screen.findByRole("button", { name: "Install and choose a room" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Installed/ }));
+    const reads = vi.mocked(api.getPlugins).mock.calls.length;
+    finish();
+    await waitFor(() => expect(vi.mocked(api.getPlugins).mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.queryByText(/^at /)).toBeNull();
   });
 
   it("shows why an install was refused", async () => {

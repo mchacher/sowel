@@ -51,7 +51,7 @@ Browse the full list in **Administration > Recipes**, under **Store**.
 - **6 active**: six instances are running, in the rooms named under the recipe.
 - **Paused**: it has instances, all switched off.
 - **Not used**: it is installed, but no room uses it yet.
-- **Disabled**: the recipe itself was disabled, so it runs nowhere.
+- **Disabled**: the recipe itself was turned off, by an earlier version of Sowel or through the API, so it runs nowhere. **Enable** on its page brings it back.
 
 ![The Recipes page: installed recipes by category, with the rooms where each one runs](../screenshots/recipes-en.png)
 

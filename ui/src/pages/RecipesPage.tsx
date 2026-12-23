@@ -1,4 +1,4 @@
-import { createElement, useMemo, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -174,6 +174,7 @@ export function RecipesPage() {
               store={store.filter((m) => matchesQuery(m, lang, query))}
               query={query}
               lang={lang}
+              onRefresh={() => void reload()}
             />
             <UnusedHint
               names={installed
@@ -318,10 +319,12 @@ function Catalogue({
   store,
   query,
   lang,
+  onRefresh,
 }: {
   store: PluginManifest[];
   query: string;
   lang: string;
+  onRefresh: () => void;
 }) {
   const { t } = useTranslation();
   if (store.length === 0) {
@@ -336,7 +339,7 @@ function Catalogue({
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {store.map((manifest) => (
-        <CatalogueCard key={manifest.id} manifest={manifest} lang={lang} />
+        <CatalogueCard key={manifest.id} manifest={manifest} lang={lang} onRefresh={onRefresh} />
       ))}
     </ul>
   );
@@ -345,6 +348,7 @@ function Catalogue({
 function CatalogueCard({
   manifest,
   lang,
+  onRefresh,
 }: {
   manifest: PluginManifest & {
     compatible?: boolean;
@@ -353,12 +357,23 @@ function CatalogueCard({
     tier?: PackageTier;
   };
   lang: string;
+  onRefresh: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { install, installing, error, dialog } = usePackageInstall(manifest, (id) =>
-    navigate(`/recipes/${encodeURIComponent(id)}?activate=1`),
-  );
+  // An install outlives its card: once the user has gone elsewhere, its end must
+  // not take them away from there.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  const { install, installing, error, dialog } = usePackageInstall(manifest, (id) => {
+    if (shown.current) navigate(`/recipes/${encodeURIComponent(id)}?activate=1`);
+    else onRefresh();
+  });
   const tier: PackageTier =
     manifest.tier ?? (manifest.isOfficial === false ? "community" : "official");
   return (

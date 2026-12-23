@@ -2,13 +2,13 @@
 
 One pull request, one commit per step.
 
-- [ ] 1. `recipe-fit.ts` and `recipe-house.ts` with their tests; `RecipePickerPopover` uses the first
-- [ ] 2. Package pieces taken out of `PluginsPage`, whose tests pass unchanged
-- [ ] 3. `RecipesPage`: installed tab, catalogue tab
-- [ ] 4. `RecipePage`: instances, about, update, disable everywhere, uninstall
-- [ ] 5. `ActivateRecipePanel`, `AddRecipeForm` panel variant, "Just added" on the zone page
-- [ ] 6. Routes, menu entry, split badges; recipes leave `PluginsPage`
-- [ ] 7. EN and FR texts, docs delta, specs index, screenshots
+- [x] 1. `recipe-fit.ts` and `recipe-house.ts` with their tests; `RecipePickerPopover` uses the first
+- [x] 2. Package pieces taken out of `PluginsPage`, whose tests pass unchanged
+- [x] 3. `RecipesPage`: installed tab, catalogue tab
+- [x] 4. `RecipePage`: instances, about, update, disable everywhere, uninstall
+- [x] 5. `ActivateRecipePanel`, `AddRecipeForm` panel variant, "Just added" on the zone page
+- [x] 6. Routes, menu entry, split badges; recipes leave `PluginsPage`
+- [x] 7. EN and FR texts, docs delta, specs index, screenshots
 
 ## Test plan
 

@@ -5,11 +5,12 @@ import { PersonalConfirmModal, type PersonalConfirmInfo } from "./PersonalConfir
 
 /**
  * Update one installed package. A personal one asks for its new fingerprint
- * (spec 136); every other refusal is reported through `onError`.
+ * (spec 136); every other refusal is reported through `onError`,
+ * which gets null when an attempt starts.
  */
 export function usePackageUpdate(
   packageId: string,
-  { onUpdated, onError }: { onUpdated: () => void; onError: (message: string) => void },
+  { onUpdated, onError }: { onUpdated: () => void; onError: (message: string | null) => void },
 ): { update: () => Promise<void>; updating: boolean; dialog: ReactNode } {
   const { t } = useTranslation();
   const [updating, setUpdating] = useState(false);
@@ -17,6 +18,7 @@ export function usePackageUpdate(
 
   const doUpdate = async (opts: { confirmed?: boolean; expectedSha256?: string } = {}) => {
     setUpdating(true);
+    onError(null);
     try {
       await updatePlugin(packageId, opts);
       setPersonal(null);
