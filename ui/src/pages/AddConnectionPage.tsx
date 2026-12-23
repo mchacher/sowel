@@ -69,11 +69,10 @@ function Catalogue({ house }: { house: ConnectionsHouse }) {
   const owned = useOwned(house);
   const installed = new Set(house.integrations.map((i) => i.id));
   const found = house.entries.filter((e) =>
-    matches(
-      e,
-      query,
-      e.requires.flatMap((r) => providersOf(r.capability, house.services).map((s) => s.name)),
-    ),
+    matches(e, query, [
+      t(`connections.group.${e.group}`),
+      ...e.requires.flatMap((r) => providersOf(r.capability, house.services).map((s) => s.name)),
+    ]),
   );
 
   const refresh = async () => {

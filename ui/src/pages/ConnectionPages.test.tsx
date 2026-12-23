@@ -170,6 +170,18 @@ describe("Adding an integration (spec 243, FR5)", () => {
     });
   });
 
+  it("gives an example of an address that is not one, without a way around", async () => {
+    vi.mocked(connections.probeService).mockResolvedValue("malformed");
+    visit("/connections/add/tasmota");
+    await user().click(await screen.findByRole("radio", { name: "I already have one elsewhere" }));
+    await user().type(await screen.findByLabelText(/address/i), "192.168.1.5");
+    await click("Add");
+    expect(await screen.findByText(/does not have the right form/)).toBeTruthy();
+    expect(screen.getByText(/Example: mqtt:/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save anyway" })).toBeNull();
+    expect(setups()).toHaveLength(0);
+  });
+
   it("asks once to accept a third party's integration (spec 089)", async () => {
     vi.mocked(connections.startSetup).mockRejectedValueOnce(
       refusal({ code: "community_confirmation", owner: "someone" }),
@@ -261,14 +273,20 @@ describe("Adding an integration (spec 243, FR5)", () => {
     vi.mocked(connections.startSetup).mockRejectedValueOnce(
       refusal({
         code: "kept_data",
-        kept: { orchid: [{ containerName: "sowel-orchid", name: "My orchids" }] },
+        kept: {
+          orchid: [
+            { containerName: "sowel-orchid-2", name: "My orchids", createdAt: "2026-03-01T10:00" },
+            { containerName: "sowel-orchid", name: "My orchids", createdAt: "2026-12-24T18:30" },
+          ],
+        },
       }),
     );
     visit("/connections/add/orchids");
     await user().type(await screen.findByLabelText("Species"), "vanda");
     await user().type(screen.getByLabelText("Pot number"), "3");
     await click("Finish the installation");
-    const reuse = await screen.findByRole("radio", { name: /My orchids/ });
+    expect(await screen.findByRole("radio", { name: /My orchids.*March 1, 2026/ })).toBeTruthy();
+    const reuse = screen.getByRole("radio", { name: /My orchids.*December 24, 2026/ });
     await click("Finish the installation");
     expect(setups()).toHaveLength(1);
     await user().click(reuse);
@@ -276,6 +294,19 @@ describe("Adding an integration (spec 243, FR5)", () => {
     await click("Finish the installation");
     await waitFor(() => expect(setups()).toHaveLength(2));
     expect(setups()[1][1].sources!["orchid-bridge"]).toMatchObject({ keptData: "sowel-orchid" });
+  });
+
+  it("shows what the service said when it did not start", async () => {
+    server.integrations = [
+      fedBy("tasmota", {}, { configured: false, status: "not_configured", missing: [BROKER] }),
+    ];
+    server.setup = jobOf("tasmota", {
+      status: "failed",
+      steps: [{ kind: "service", serviceId: "mosquitto", status: "failed" }],
+      error: { code: "not_healthy", message: "It stopped: bad configuration line 3" },
+    });
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText("It stopped: bad configuration line 3")).toBeTruthy();
   });
 
   it("says why it stopped, and tries again with what is already there", async () => {
@@ -293,11 +324,13 @@ describe("Adding an integration (spec 243, FR5)", () => {
         { kind: "service", serviceId: "tank", instanceId: "tank-1", status: "done" },
         { kind: "service", serviceId: "orchid", status: "failed" },
       ],
-      error: { code: "port_taken", message: "" },
+      error: { code: "port_taken", message: "", port: 1883 },
     });
     visit("/connections/add/orchids");
     expect(await screen.findByText("Install Orchid bridge")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toMatch(/port/);
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /Port 1883 is already used.*"I already have one elsewhere"/,
+    );
     await user().type(screen.getByLabelText("Species"), "vanda");
     await user().type(screen.getByLabelText("Pot number"), "3");
     vi.mocked(connections.startSetup).mockResolvedValue(jobOf("orchids"));

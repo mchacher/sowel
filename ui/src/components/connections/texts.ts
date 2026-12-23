@@ -1,9 +1,8 @@
 import type { TFunction } from "i18next";
-import i18n from "../../i18n";
 import type { CapabilityInfo, ServiceCatalogItem, SetupJob } from "../../types";
 import { ApiError } from "../../api/client";
 import { providersOf } from "../../lib/service-form";
-import { localized, serviceErrorText, serviceReasonText } from "../../lib/service-text";
+import { localized, reasonOf, serviceErrorText, serviceReasonText } from "../../lib/service-text";
 import type { Entry, FieldProblem } from "./catalog";
 import type { Fault } from "./faults";
 
@@ -110,9 +109,15 @@ export function refusalText(err: unknown, entries: Entry[], t: TFunction): strin
 /** Why a setup stopped: in our words when the reason is known, else Docker's. */
 export function setupErrorText(error: SetupJob["error"], t: TFunction): string {
   if (!error) return t("connections.setup.noReason");
-  const key = `services.error.${error.code}`;
-  return i18n.exists(key) ? t(key) : error.message || t("connections.setup.noReason");
+  if (error.code === "port_taken") {
+    return `${reasonOf(error.code, error.port, t)} ${t("connections.setup.useIt", { choice: t("connections.need.mine") })}`;
+  }
+  return reasonOf(error.code, error.port, t) ?? (error.message || t("connections.setup.noReason"));
 }
+
+/** What Docker or the service said, when our words alone do not tell what to look at. */
+export const setupErrorDetail = (error: SetupJob["error"]): string | null =>
+  (error && ["not_healthy", "download_failed"].includes(error.code) && error.message) || null;
 
 /** The refusals left once a field has been typed again. */
 export const without = (refused: Record<string, FieldProblem>, key: string) =>

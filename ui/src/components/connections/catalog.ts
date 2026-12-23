@@ -125,9 +125,10 @@ export function connectionName(
   return (lang === "fr" ? name?.fr : name?.en) ?? integration.name;
 }
 
-export function matches(entry: Entry, query: string, services: string[] = []): boolean {
+/** `around`: what the page shows beside it, its services and its group. */
+export function matches(entry: Entry, query: string, around: string[] = []): boolean {
   const text = normalizeForSearch(
-    [entry.name, entry.examples, entry.account, entry.manifest.name, ...entry.keywords, ...services]
+    [entry.name, entry.examples, entry.account, entry.manifest.name, ...entry.keywords, ...around]
       .filter(Boolean)
       .join(" "),
   );

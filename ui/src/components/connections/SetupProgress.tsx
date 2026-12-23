@@ -8,7 +8,7 @@ import { apiErrorText } from "../../lib/api-error";
 import { useServices } from "../../store/useServices";
 import { btnSecondary, Refusal } from "../shared-access/ui";
 import { isChange } from "./faults";
-import { capabilityName, nameOf, setupErrorText } from "./texts";
+import { capabilityName, nameOf, setupErrorDetail, setupErrorText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
 
 const stepText = (step: SetupStep, house: ConnectionsHouse, t: TFunction): string => {
@@ -28,6 +28,7 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
   const { t } = useTranslation();
   const progress = useServices((s) => s.progress);
   const failed = job.status === "failed";
+  const detail = failed && setupErrorDetail(job.error);
   const what = isChange(job) ? "change" : "setup";
   const [error, setError] = useState<string | null>(null);
   const close = () =>
@@ -76,6 +77,11 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
       {failed && (
         <>
           <Refusal>{setupErrorText(job.error, t)}</Refusal>
+          {detail && (
+            <pre className="card mt-2 p-3 max-h-40 overflow-auto font-mono text-micro text-text-secondary whitespace-pre-wrap break-words">
+              {detail}
+            </pre>
+          )}
           <p className="text-small text-text-secondary mt-3">{t("connections.setup.goesOn")}</p>
           <button type="button" className={`${btnSecondary} mt-3`} onClick={() => void close()}>
             {t("common.close")}

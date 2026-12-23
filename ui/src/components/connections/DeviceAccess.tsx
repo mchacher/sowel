@@ -8,6 +8,7 @@ import { TextField } from "../services/ServiceForm";
 import { btnLink } from "../services/ServiceBits";
 import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { CopyLine } from "./bits";
+import { capabilityName } from "./texts";
 import { isPrivateIPv4, useLanAddress } from "./lan-address";
 import { deviceAccessOf, isThisMachine, serverOf, type House, type NeedChoice } from "./needs";
 
@@ -137,29 +138,38 @@ export function SourceValues({
   if (here && !lan.loaded) return null;
   if (here && !lan.address) return <LanAddressForm onSave={lan.save} />;
   return (
-    <dl className="divide-y divide-border-light">
-      {fields
-        .filter((f) => !f.secret && source.values[f.key])
-        .flatMap((f) => {
-          const at = serverOf(source.values[f.key]);
-          if (!at) {
-            return <CopyLine key={f.key} label={localized(f.label)} value={source.values[f.key]} />;
-          }
-          return [
-            <CopyLine
-              key={f.key}
-              label={t("connections.access.server")}
-              value={isThisMachine(at.host) ? lan.address! : at.host}
-            />,
-            at.port && (
+    <>
+      <dl className="divide-y divide-border-light">
+        {fields
+          .filter((f) => !f.secret && source.values[f.key])
+          .flatMap((f) => {
+            const at = serverOf(source.values[f.key]);
+            if (!at) {
+              return (
+                <CopyLine key={f.key} label={localized(f.label)} value={source.values[f.key]} />
+              );
+            }
+            return [
               <CopyLine
-                key={`${f.key}-port`}
-                label={t("connections.access.port")}
-                value={at.port}
-              />
-            ),
-          ];
-        })}
-    </dl>
+                key={f.key}
+                label={t("connections.access.server")}
+                value={isThisMachine(at.host) ? lan.address! : at.host}
+              />,
+              at.port && (
+                <CopyLine
+                  key={`${f.key}-port`}
+                  label={t("connections.access.port")}
+                  value={at.port}
+                />
+              ),
+            ];
+          })}
+      </dl>
+      {fields.some((f) => f.secret) && (
+        <p className="text-caption text-text-tertiary mt-2">
+          {t("connections.access.theirPassword", { name: capabilityName(capability, house) })}
+        </p>
+      )}
+    </>
   );
 }

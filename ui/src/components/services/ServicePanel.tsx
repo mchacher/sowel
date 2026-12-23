@@ -30,6 +30,7 @@ import {
   type InputValues,
   type SourceChoice,
 } from "../../lib/service-form";
+import { formatDateTime } from "../../lib/format";
 import { serviceErrorText } from "../../lib/service-text";
 import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { InputField, SourceField, TextField, ToggleField } from "./ServiceForm";
@@ -428,7 +429,12 @@ export function KeptDataChoice({
     ...kept.map((k) => ({
       value: k.containerName,
       label: t("services.kept.reuse", { name: k.name }),
-      text: t("services.kept.reuseHint"),
+      text: [
+        k.createdAt && t("services.kept.since", { date: formatDateTime(k.createdAt) }),
+        t("services.kept.reuseHint"),
+      ]
+        .filter(Boolean)
+        .join(" "),
     })),
     { value: NEW_DATA, label: t("services.kept.fresh"), text: t("services.kept.freshHint") },
   ];

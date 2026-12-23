@@ -221,7 +221,10 @@ describe("SetupRunner (spec 243)", () => {
       installPackage.mockRejectedValueOnce(new Error("GitHub does not answer"));
       const failed = await setup(lamps.id, request);
       expect(kinds(failed)[0]).toBe("package failed");
-      expect(failed.error?.message).toBe("GitHub does not answer");
+      expect(failed.error).toEqual({
+        code: "download_failed",
+        message: "GitHub does not answer",
+      });
       expect(manager.list()).toEqual([]);
       expect((await setup(lamps.id, request)).status).toBe("done");
     });

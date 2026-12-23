@@ -11,6 +11,7 @@ import { Notice } from "../components/services/ServiceBits";
 import { TextField } from "../components/services/ServiceForm";
 import { btnPrimary, btnSecondary, Dialog, Refusal } from "../components/shared-access/ui";
 import { CopyLine, Fact, Links, SubPage } from "../components/connections/bits";
+import { ProbeDoubt } from "../components/connections/ProbeDoubt";
 import { externalFields } from "../components/connections/needs";
 import { CONNECTIONS, integrationPath, servicePath } from "../components/connections/paths";
 import { SetupProgress } from "../components/connections/SetupProgress";
@@ -188,18 +189,13 @@ function EditDialog({
           ))}
         </fieldset>
         {doubt && (
-          <Notice
+          <ProbeDoubt
             inset
-            kind="warn"
-            title={t(`connections.probe.${doubt}`, { name: capabilityName(capability, house) })}
-            actions={
-              <button type="button" className={btnSecondary} onClick={() => void save(true)}>
-                {t("connections.probe.insist")}
-              </button>
-            }
-          >
-            {t("connections.probe.hint")}
-          </Notice>
+            capability={capability}
+            result={doubt}
+            house={house}
+            onInsist={() => void save(true)}
+          />
         )}
         {error && <Refusal>{error}</Refusal>}
         <div className="flex justify-end gap-3 pt-2">
