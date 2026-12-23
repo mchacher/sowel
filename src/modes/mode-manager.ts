@@ -180,9 +180,7 @@ export class ModeManager {
     // Execute all zone impacts
     const impacts = this.getImpactsByMode(id);
     const source: OrderSource = { kind: "mode", modeId: id, modeName: mode.name };
-    for (const impact of impacts) {
-      this.executeImpact(impact, mode.name, source);
-    }
+    this.executeImpacts(impacts, mode.name, source);
 
     this.eventBus.emit({ type: "mode.activated", modeId: id, modeName: mode.name });
     this.logger.info(
@@ -202,7 +200,7 @@ export class ModeManager {
     }
 
     const source: OrderSource = { kind: "mode", modeId, modeName: mode.name };
-    this.executeImpact(zoneImpact, mode.name, source);
+    this.executeImpacts([zoneImpact], mode.name, source);
     this.logger.info(
       { modeId, zoneId, actionCount: zoneImpact.actions.length, modeName: mode.name },
       "Mode applied to zone (local)",
@@ -249,8 +247,16 @@ export class ModeManager {
     }
   }
 
-  private executeImpact(impact: ZoneModeImpact, modeName: string, source: OrderSource): void {
-    for (const action of impact.actions) {
+  /**
+   * Recipes are switched off, then given their new params, before anything
+   * else, across all impacts: stopping one may send its own eco/off order, and
+   * the mode's must go out after it. This orders the calls: a stop() that waits
+   * before sending can still land last.
+   */
+  private executeImpacts(impacts: ZoneModeImpact[], modeName: string, source: OrderSource): void {
+    const pass = (a: ZoneModeImpactAction) =>
+      a.type === "recipe_toggle" && !a.enabled ? 0 : a.type === "recipe_params" ? 1 : 2;
+    const run = (impact: ZoneModeImpact, action: ZoneModeImpactAction) => {
       try {
         this.executeAction(action, modeName, source);
       } catch (err) {
@@ -259,7 +265,10 @@ export class ModeManager {
           "Failed to execute mode impact action",
         );
       }
-    }
+    };
+    for (const current of [0, 1, 2])
+      for (const impact of impacts)
+        for (const a of impact.actions.filter((x) => pass(x) === current)) run(impact, a);
   }
 
   private executeAction(action: ZoneModeImpactAction, modeName: string, source: OrderSource): void {
