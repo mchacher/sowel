@@ -25,9 +25,9 @@ import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
-import { useServiceActions } from "../components/services/useServiceActions";
 import { ServicePanel } from "../components/services/ServicePanel";
 import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import { AddDevicePanel } from "../components/connections/AddDevicePanel";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
 import {
@@ -225,7 +225,25 @@ function Body({
             )}
           </div>
         </div>
+        {canAdd && deviceCount > 0 && (
+          <button
+            type="button"
+            className={`${btnSecondary} hidden sm:block shrink-0`}
+            onClick={() => setPlacing(true)}
+          >
+            {t("connections.addDevice.action")}
+          </button>
+        )}
       </header>
+      {canAdd && deviceCount > 0 && (
+        <button
+          type="button"
+          className={`${btnSecondary} sm:hidden w-full mb-5`}
+          onClick={() => setPlacing(true)}
+        >
+          {t("connections.addDevice.action")}
+        </button>
+      )}
 
       <div className="space-y-3 mb-6 empty:hidden">
         <SignedIn name={entry.name} connected={integration.status === "connected"} />
@@ -384,6 +402,14 @@ function Body({
             );
             setMoved(push.length > 0 ? { capability: changing, integrations: push } : null);
           }}
+        />
+      )}
+      {placing && (
+        <AddDevicePanel
+          integration={integration}
+          entry={entry}
+          house={house}
+          onClose={() => setPlacing(false)}
         />
       )}
       {adding && (

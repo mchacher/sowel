@@ -379,15 +379,39 @@ describe("wrapPluginMethods", () => {
     logger = makeMockLogger();
   });
 
-  it("swallows refresh() errors and returns undefined", async () => {
+  it("rethrows refresh() errors: its only caller is the admin's request (spec 243)", async () => {
     const plugin = makeStubPlugin({
       refresh: async () => {
         throw new Error("refresh boom");
       },
     });
     const wrapped = wrapPluginMethods(plugin, "stub", logger);
-    await expect(wrapped.refresh?.()).resolves.toBeUndefined();
+    await expect(wrapped.refresh?.()).rejects.toThrow("refresh boom");
     expectError(logger, { pluginId: "stub", method: "refresh" });
+  });
+
+  it("hands the pairing over, tells its failures, and survives a broken state (spec 243)", async () => {
+    let seconds = 0;
+    const pairing = {
+      left: 12,
+      async open(asked: number) {
+        if (asked === 0) throw new Error("no radio");
+        seconds = asked;
+      },
+      async close() {},
+      state() {
+        if (seconds === 1) throw new Error("state boom");
+        return { open: true, secondsLeft: this.left, joining: 0 };
+      },
+    };
+    const wrapped = wrapPluginMethods(makeStubPlugin({ pairing }), "stub", logger).pairing!;
+    await wrapped.open(60);
+    expect(seconds).toBe(60);
+    expect(wrapped.state()).toEqual({ open: true, secondsLeft: 12, joining: 0 });
+    await expect(wrapped.open(0)).rejects.toThrow("no radio");
+    expectError(logger, { pluginId: "stub", method: "pairing.open" });
+    await wrapped.open(1);
+    expect(wrapped.state()).toEqual({ open: false, secondsLeft: 0, joining: 0 });
   });
 
   it("rethrows executeOrder() errors", async () => {
@@ -466,6 +490,7 @@ describe("wrapPluginMethods", () => {
     const plugin = makeStubPlugin();
     const wrapped = wrapPluginMethods(plugin, "stub", logger);
     expect(wrapped.refresh).toBeUndefined();
+    expect(wrapped.pairing).toBeUndefined();
     expect(wrapped.getOAuthUrl).toBeUndefined();
     expect(wrapped.handleOAuthCallback).toBeUndefined();
     expect(wrapped.getPollingInfo).toBeUndefined();

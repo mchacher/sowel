@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
-import type { Device, EquipmentType, EquipmentWithDetails } from "../../types";
-import { createEquipment, getDevice, type DeviceWithDetails } from "../../api";
+import type { Device, DeviceWithDetails, EquipmentType, EquipmentWithDetails } from "../../types";
+import { createEquipment, getDevice } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
 import {
@@ -25,6 +25,8 @@ import { btnPrimary, inputCls, labelCls, Refusal } from "../shared-access/ui";
 
 /** One house has one of each. */
 const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
+const READ_AGAIN_MS = 2_000;
+const MAX_READS = 10;
 /** An address given at the factory says nothing: the field is left to fill in. */
 const isRawName = (name: string) => /^(0x)?[0-9a-f]{12,16}$/i.test(name);
 
@@ -32,6 +34,8 @@ const isRawName = (name: string) => /^(0x)?[0-9a-f]{12,16}$/i.test(name);
 export function PlaceDevice({
   device,
   equipments,
+  open,
+  onOpen,
   room,
   onRoom,
   onLater,
@@ -39,6 +43,9 @@ export function PlaceDevice({
   device: Device;
   /** Those it already feeds. */
   equipments: EquipmentWithDetails[];
+  /** One form at a time: an account may bring dozens of devices. */
+  open: boolean;
+  onOpen: () => void;
   /** The last one chosen: devices are often placed one room at a time. */
   room: string;
   onRoom: (zoneId: string) => void;
@@ -47,7 +54,6 @@ export function PlaceDevice({
   const { t } = useTranslation();
   const tree = useZones((s) => s.tree);
   const all = useEquipments((s) => s.equipments);
-  const values = useDevices((s) => s.deviceData[device.id]);
   const [details, setDetails] = useState<DeviceWithDetails | null>(null);
   const [name, setName] = useState(isRawName(device.name) ? "" : device.name);
   const [picked, setPicked] = useState<EquipmentType | null>(null);
@@ -57,9 +63,14 @@ export function PlaceDevice({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // What it measures and takes comes with its details, once and again when it says more.
+  // What it measures and takes comes with its details, read again until it has
+  // sent a first value: that is how two sensors of a kind are told apart.
   const { id, updatedAt } = device;
+  const [reads, setReads] = useState(0);
+  const silent = details !== null && details.data.every((d) => d.value == null);
+  const wanted = open || equipments.length > 0;
   useEffect(() => {
+    if (!wanted) return;
     let gone = false;
     getDevice(id)
       .then((d) => !gone && setDetails(d))
@@ -67,7 +78,13 @@ export function PlaceDevice({
     return () => {
       gone = true;
     };
-  }, [id, updatedAt, t]);
+  }, [id, updatedAt, reads, wanted, t]);
+
+  useEffect(() => {
+    if (!silent || !wanted || reads >= MAX_READS) return;
+    const timer = setTimeout(() => setReads(reads + 1), READ_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [silent, wanted, reads]);
 
   const zones = flattenZonesWithPath(withoutAnnexZones(tree));
   const zoneId = zones.some((z) => z.id === room) ? room : zones.length === 1 ? zones[0].id : "";
@@ -87,7 +104,7 @@ export function PlaceDevice({
       : [];
   const candidate = channels.find((c) => c.id === channel) ?? channels[0];
   const model = [device.manufacturer, device.model].filter(Boolean).join(" ");
-  const reading = (values ?? details?.data ?? [])
+  const reading = (details?.data ?? [])
     .filter((d) => d.unit && typeof d.value === "number")
     .slice(0, 2)
     .map((d) => formatDataValue(d.value, d.unit))
@@ -128,6 +145,19 @@ export function PlaceDevice({
             )}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!open && !another) {
+    return (
+      <div className="flex items-center gap-3 py-3">
+        <p className="min-w-0 flex-1 text-body text-text break-words">
+          {isRawName(device.name) && model ? model : device.name}
+        </p>
+        <button type="button" className={btnLink} onClick={onOpen}>
+          {t("connections.addDevice.place")}
+        </button>
       </div>
     );
   }

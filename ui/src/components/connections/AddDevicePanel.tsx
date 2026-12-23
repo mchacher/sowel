@@ -44,15 +44,24 @@ export function AddDevicePanel({
   const [later, setLater] = useState<Set<string>>(new Set());
   const [room, setRoom] = useState("");
   const [joining, setJoining] = useState(0);
+  /** The form that shows: the first one to place, unless another was chosen. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let gone = false;
+    const stores = [useDevices, useEquipments, useZones];
     void Promise.all([
       useDevices.getState().fetchDevices(),
       useEquipments.getState().fetchEquipments(),
       useZones.getState().fetchZones(),
     ]).then(() => {
       if (gone) return;
+      // Without them, every device would look new.
+      const failed = stores.map((s) => s.getState().error).find(Boolean) ?? null;
+      setError(failed);
+      if (failed) return;
       const feeds = new Set(useEquipments.getState().equipments.flatMap(devicesOf));
       setBefore(
         new Set(
@@ -67,13 +76,17 @@ export function AddDevicePanel({
     return () => {
       gone = true;
     };
-  }, [id, kind]);
+  }, [id, kind, attempt]);
 
   const arrived = before
     ? Object.values(devices)
         .filter((d) => d.integrationId === id && !before.has(d.id) && !later.has(d.id))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        // The next ones come below: the form being filled in stays where it is.
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     : [];
+  const feeding = (deviceId: string) => equipments.filter((e) => devicesOf(e).includes(deviceId));
+  const toPlace = arrived.filter((d) => feeding(d.id).length === 0);
+  const current = toPlace.find((d) => d.id === chosen) ?? toPlace[0];
   const guide = entry.guide?.how;
 
   return (
@@ -123,17 +136,31 @@ export function AddDevicePanel({
       )}
 
       <div aria-live="polite" className="divide-y divide-border-light">
-        {joining > 0 && <Wait>{t("connections.addDevice.joining")}</Wait>}
+        {error && (
+          <div className="py-3">
+            <Refusal>{error}</Refusal>
+            <button
+              type="button"
+              className={`${btnSecondary} mt-3`}
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        )}
         {arrived.map((device) => (
           <PlaceDevice
             key={device.id}
             device={device}
-            equipments={equipments.filter((e) => devicesOf(e).includes(device.id))}
+            equipments={feeding(device.id)}
+            open={device === current}
+            onOpen={() => setChosen(device.id)}
             room={room}
             onRoom={setRoom}
             onLater={() => setLater((s) => new Set(s).add(device.id))}
           />
         ))}
+        {joining > 0 && <Wait>{t("connections.addDevice.joining")}</Wait>}
       </div>
       {later.size > 0 && (
         <p className="text-caption text-text-tertiary mt-3">

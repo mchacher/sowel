@@ -97,13 +97,15 @@ Adds `connection`, `latestVersion`, `missing` (capabilities not met, unless devi
 
 ```ts
 pairing?: {
-  open(seconds: number): Promise<void>;
+  open(seconds: number, network?: string): Promise<void>;
   close(): Promise<void>;
-  state(): { open: boolean; secondsLeft: number; joining: number };
+  state(): { open: boolean; secondsLeft: number; joining: number; networks?: string[] };
 };
 ```
 
-Optional, no `apiVersion` change. The server closes it after 254 s at most, the limit Zigbee has. A device's arrival is the existing `device.discovered`.
+Optional, no `apiVersion` change. The server asks for 254 s at most, the limit Zigbee has; the network closes by itself then. A device's arrival is the existing `device.discovered`. `networks`: an integration that runs several (two dongles) lets the admin choose. `GET /integrations` tells `supportsPairing` and `supportsRefresh`.
+
+`wrapPluginMethods` (spec 111) hands `pairing` over, and lets the errors of `refresh()` through: its only caller is the admin's request, which used to answer "done" to a failure.
 
 ### UI
 
