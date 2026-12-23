@@ -57,10 +57,30 @@ jobs:
       # within the allowlist, every digest an index with amd64 and arm64. The
       # part that asks the image registries runs in the `services` job.
       - run: npx tsx scripts/services/check.ts --offline
-      - run: npm test
+      # Vitest defaults to one worker less than the CPUs, 3 here. A good third of
+      # the suite's time is tests waiting on real delays (the annexes, spec 230),
+      # which hold a worker and use no CPU: with 6, the suite went from 91 s to
+      # 67 s on the same CPU model. The UI suite is CPU-bound and gains nothing.
+      - run: npm test -- --maxWorkers=6
 
-  frontend:
-    name: Frontend (lint, typecheck, build)
+  # The UI work runs in two jobs side by side: the suite alone takes longer than
+  # the lint and the build together. `frontend` below reports for both.
+  ui-tests:
+    name: UI tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: cd ui && npm ci
+      # The UI suite (component-test tier, issue #458) runs from ui/.
+      - run: cd ui && npm test
+
+  ui-build:
+    name: UI lint and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -71,15 +91,28 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: cd ui && npm ci
       - run: cd ui && npm run lint
-      # The UI suite (component-test tier, issue #458) runs from ui/ and used
-      # to sit in the backend job, which meant installing ui deps twice and
-      # putting ~30s on the critical path of the slowest job. It belongs where
-      # the ui deps already are. The job's check name is deliberately left
-      # unchanged; see the note above.
-      - run: cd ui && npm test
       - run: cd ui && npm run build
       # #1187 — size budget of the first load (entry + preloaded chunks).
       - run: cd ui && npm run check:bundle
+
+  # The check the ruleset requires. It runs nothing itself: it passes only when
+  # both UI jobs passed. `always()` is what makes it a gate: without it, a failed
+  # job would leave this one skipped, and GitHub counts a skipped required check
+  # as a success.
+  frontend:
+    name: Frontend (lint, typecheck, build)
+    if: always()
+    needs: [ui-tests, ui-build]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Both UI jobs passed
+        env:
+          TESTS: ${{ needs.ui-tests.result }}
+          BUILD: ${{ needs.ui-build.result }}
+        run: |
+          echo "UI tests: ${TESTS}, UI lint and build: ${BUILD}"
+          [ "${TESTS}" = "success" ] && [ "${BUILD}" = "success" ]
 
   specs:
     name: Specs completeness

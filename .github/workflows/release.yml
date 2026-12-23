@@ -86,7 +86,9 @@ jobs:
         run: bash scripts/check-specs-index.sh released
 
   # ── CI checks ─────────────────────────────────────────────
-  ci:
+  # Backend and UI side by side: one after the other they held the image builds
+  # back for the sum of the two.
+  ci-backend:
     if: github.event_name != 'workflow_dispatch' || inputs.restore_latest_from == ''
     needs: verify-release-notes
     runs-on: ubuntu-latest
@@ -99,6 +101,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
 
@@ -108,8 +111,24 @@ jobs:
       - name: Lint
         run: npx eslint src/ --ext .ts
 
+      # 6 workers: see the backend job of ci.yml.
       - name: Tests
-        run: npx vitest run
+        run: npx vitest run --maxWorkers=6
+
+  ci-ui:
+    if: github.event_name != 'workflow_dispatch' || inputs.restore_latest_from == ''
+    needs: verify-release-notes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
       - name: UI checks
         run: |
@@ -120,7 +139,7 @@ jobs:
 
   # ── Docker build + push (amd64, priority) ────────────────
   docker:
-    needs: ci
+    needs: [ci-backend, ci-ui]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -205,7 +224,7 @@ jobs:
   # dispatching the workflow on the tag: the dispatch path builds :<test_tag>
   # images and publishes nothing under the tag's own version.
   docker-arm64:
-    needs: ci
+    needs: [ci-backend, ci-ui]
     runs-on: ubuntu-24.04-arm
     permissions:
       packages: write
