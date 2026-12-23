@@ -3583,7 +3583,8 @@ export interface SetupJob {
   integrationId: string | null;
   status: "running" | "done" | "failed";
   steps: SetupStep[];
-  error: { code: string; message: string } | null;
+  /** `port`: the one already taken, when that is the reason. */
+  error: { code: string; message: string; port?: number } | null;
   startedAt: string;
 }
 
@@ -3611,7 +3612,8 @@ export interface IntegrationSource {
   external: string | null;
 }
 
-export type ProbeResult = "ok" | "unreachable" | "refused" | "unknown";
+/** `malformed`: not an address of this kind, nothing was tried. */
+export type ProbeResult = "ok" | "unreachable" | "refused" | "malformed" | "unknown";
 
 /** What an instance is doing, as Docker and Sowel see it (spec 238, FR8). */
 export type ServiceState =

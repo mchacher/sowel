@@ -818,7 +818,7 @@ Les programmes que Sowel installe et fait tourner à côté de lui. **Administra
 | `GET`    | `/api/v1/plugins/:id/requirements`              | Ce dont un plugin a besoin, et les services qui lui sont reliés.                                                                    |
 | `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Relier des services à un besoin. Corps : `{ instanceIds }` ; une liste vide détache.                                                |
 
-Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` donne pour chaque jeu de données son `name`, son `containerName` et son `createdAt`.
 
 Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente.
 
@@ -826,15 +826,15 @@ Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `s
 
 #### Une intégration et ses services d'un seul geste (spec 243)
 
-| Méthode  | Endpoint                         | Description                                                                                                                                                                                    |
-| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/api/v1/integrations/:id/setup` | Installe les services dont une intégration a besoin, les relie, enregistre ses réglages, la démarre. Corps ci-dessous. 202 avec le travail ; tout est vérifié d'abord, un refus ne lance rien. |
-| `GET`    | `/api/v1/integrations/setup`     | `{ job }` : celui en cours ou le dernier échoué, sinon `null`.                                                                                                                                 |
-| `DELETE` | `/api/v1/integrations/setup`     | Écarte un travail échoué. 409 s'il est en cours.                                                                                                                                               |
-| `GET`    | `/api/v1/services/capabilities`  | Par capacité : son libellé, les champs quand elle est ailleurs, comment l'essayer, avec quoi un appareil s'y connecte.                                                                         |
-| `GET`    | `/api/v1/services/external`      | Les services qui tournent ailleurs, lus dans les réglages en service : `key`, `capability`, `values` (sans secret), `integrations`, `instances`.                                               |
-| `PUT`    | `/api/v1/services/external/:key` | Nouvelles valeurs, pour tous ceux qui s'en servent. Corps : `{ values }` ; un secret laissé vide est conservé. 202 avec un travail.                                                            |
-| `POST`   | `/api/v1/services/probe`         | Essaie une adresse une fois. Corps : `{ capability, values }` ou `{ key, values? }`. Répond `{ result }` : `ok`, `unreachable`, `refused` ou `unknown`.                                        |
+| Méthode  | Endpoint                         | Description                                                                                                                                                                                                 |
+| -------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/integrations/:id/setup` | Installe les services dont une intégration a besoin, les relie, enregistre ses réglages, la démarre. Corps ci-dessous. 202 avec le travail ; tout est vérifié d'abord, un refus ne lance rien.              |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }` : celui en cours ou le dernier échoué, sinon `null`.                                                                                                                                              |
+| `DELETE` | `/api/v1/integrations/setup`     | Écarte un travail échoué. 409 s'il est en cours.                                                                                                                                                            |
+| `GET`    | `/api/v1/services/capabilities`  | Par capacité : son libellé, les champs quand elle est ailleurs, comment l'essayer, avec quoi un appareil s'y connecte.                                                                                      |
+| `GET`    | `/api/v1/services/external`      | Les services qui tournent ailleurs, lus dans les réglages en service : `key`, `capability`, `values` (sans secret), `integrations`, `instances`.                                                            |
+| `PUT`    | `/api/v1/services/external/:key` | Nouvelles valeurs, pour tous ceux qui s'en servent. Corps : `{ values }` ; un secret laissé vide est conservé. 202 avec un travail.                                                                         |
+| `POST`   | `/api/v1/services/probe`         | Essaie une adresse une fois. Corps : `{ capability, values }` ou `{ key, values? }`. Répond `{ result }` : `ok`, `unreachable`, `refused`, `malformed` (pas une adresse, rien n'a été essayé) ou `unknown`. |
 
 Corps d'une mise en place : `{ settings?, sources?, alsoFor? }`. `sources` donne à chaque capacité l'un de :
 
@@ -843,7 +843,7 @@ Corps d'une mise en place : `{ settings?, sources?, alsoFor? }`. `sources` donne
 - `{ kind: "external", key }` ou `{ kind: "external", values }` : sur une autre machine ;
 - `{ kind: "none" }` : faire sans, pour un besoin facultatif.
 
-`alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Après un échec, la même requête reprend : ce qui a été installé est repris tel quel. Un service choisi qui est arrêté est démarré, un service cassé est recréé. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et les services déjà installés se choisissent en `instance`.
+`alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Après un échec, la même requête reprend : ce qui a été installé est repris tel quel. Un service choisi qui est arrêté est démarré, un service cassé est recréé. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et les services déjà installés se choisissent en `instance`. Un travail en échec porte `error: { code, message, port? }`, `port` étant celui qui est déjà pris.
 
 ---
 

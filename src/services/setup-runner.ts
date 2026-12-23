@@ -204,6 +204,9 @@ export class SetupRunner {
                 ? "busy"
                 : "failed",
           message: err instanceof Error ? err.message : String(err),
+          ...(err instanceof ServiceError && typeof err.details?.port === "number"
+            ? { port: err.details.port }
+            : {}),
         };
         tell();
         return;
@@ -567,7 +570,9 @@ export class SetupRunner {
 
   private async finish(operation: StartedOperation): Promise<void> {
     const failure = await operation.failure;
-    if (failure) throw new ServiceError(409, failure.code, failure.message);
+    if (failure) {
+      throw new ServiceError(409, failure.code, failure.message, undefined, failure.details);
+    }
   }
 
   private externalValues(choice: Extract<SourceChoice, { kind: "external" }>) {
