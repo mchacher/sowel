@@ -90,6 +90,7 @@
             "fr": "heures"
           },
           "min": 0,
+          "max": 168,
           "help": {
             "en": "0 turns it off.",
             "fr": "0 pour ne pas le faire."
@@ -413,7 +414,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         }
       }
     },
@@ -500,7 +502,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         },
         "startup_profile": {
           "label": {
@@ -630,7 +633,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         },
         "production_device_name": {
           "label": {
@@ -747,7 +751,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         }
       }
     },
@@ -848,7 +853,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         }
       }
     },
@@ -919,7 +925,8 @@
             "en": "minutes",
             "fr": "minutes"
           },
-          "min": 15
+          "min": 15,
+          "max": 1440
         },
         "models": {
           "label": {
@@ -1056,7 +1063,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 60
+          "min": 60,
+          "max": 86400
         }
       }
     },
@@ -1663,7 +1671,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 5
+          "min": 5,
+          "max": 86400
         }
       }
     },
@@ -2078,7 +2087,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 30
+          "min": 30,
+          "max": 86400
         }
       }
     },
@@ -2252,7 +2262,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
-          "min": 5
+          "min": 5,
+          "max": 86400
         }
       }
     },
