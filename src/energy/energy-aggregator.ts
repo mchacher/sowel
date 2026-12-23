@@ -252,12 +252,16 @@ export class EnergyAggregator {
   |> filter(fn: (r) => r._field == "value_number")
   |> sum()`;
 
+    // One row per series: zoneId is a tag, so an equipment moved to another zone
+    // has several. Add them all, then floor the net at 0: a counter is never
+    // shown negative, and a negative correction in one series still offsets the
+    // others, as it does in the buckets' own sums.
     let total = 0;
     for await (const { values, tableMeta } of queryApi.iterateRows(flux)) {
       const row = tableMeta.toObject(values) as { _value: number };
-      if (row._value > 0) total = row._value;
+      if (typeof row._value === "number") total += row._value;
     }
-    return total;
+    return Math.max(0, total);
   }
 
   /** Query InfluxDB to compute all cumuls for an equipment, then emit to UI. */
