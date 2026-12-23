@@ -275,10 +275,11 @@ describe("AnnexManager (spec 230, slice A)", () => {
 
   it("a new address closes the old socket and tries the new one at once", async () => {
     // #1479: a busy machine can take longer than the fast request timeout, which
-    // drops the link and connects again. Nothing here is about that timeout.
+    // drops the link and connects again. The silence delay is past every wait
+    // below: a socket left open would otherwise be alone after a silence.
     manager.stop();
     manager = new AnnexManager(db, new EventBus(silentLogger), settings, zones, silentLogger, {
-      makeClient: clientsWith({ ...FAST, requestTimeoutMs: 3000 }),
+      makeClient: clientsWith({ ...FAST, silenceMs: 10_000, requestTimeoutMs: 3000 }),
     });
     manager.start();
     const box = await newBox();
@@ -297,7 +298,11 @@ describe("AnnexManager (spec 230, slice A)", () => {
       () => box.acceptedHosts,
     );
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
-    await waitFor(() => box.liveSockets === 1);
+    await waitFor(
+      () => box.liveSockets === 1,
+      3000,
+      () => box.liveSockets,
+    );
   });
 
   it("in shadow mode, a removal does not ask the box to revoke production's token", async () => {
