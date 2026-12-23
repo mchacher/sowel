@@ -102,6 +102,16 @@ function stillValid(choice: NeedChoice, capability: string, house: House): boole
   }
 }
 
+/** One chosen to be installed, and that now is: that one, whatever else is in use. */
+function installedSince(choice: NeedChoice | undefined, house: House): NeedChoice | undefined {
+  if (choice?.kind !== "new") return choice;
+  const service = house.services.find((s) => s.id === choice.serviceId);
+  const made = house.instances.find((i) => i.serviceId === choice.serviceId);
+  return made && service && !service.manifest.multiple
+    ? { kind: "instance", instanceIds: [made.id] }
+    : choice;
+}
+
 /** Where an installed integration takes its services from, as choices of the form. */
 export function currentChoices(
   integration: IntegrationInfo | undefined,
@@ -141,7 +151,7 @@ export function resolveNeeds(
     const before = found.get(capability);
     const optional = (before?.optional ?? true) && asked.optional === true;
     const shared = before?.sharedWith ?? sharedWith;
-    const wanted = chosen[capability];
+    const wanted = installedSince(chosen[capability], house);
     const holds = wanted !== undefined && stillValid(wanted, capability, house);
     let choice = holds ? wanted : defaultChoice(capability, optional, house);
     // Only the admin knows which one the service elsewhere goes through.

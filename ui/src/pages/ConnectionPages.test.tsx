@@ -296,6 +296,28 @@ describe("Adding an integration (spec 243, FR5)", () => {
     expect(setups()[1][1].sources!["orchid-bridge"]).toMatchObject({ keptData: "sowel-orchid" });
   });
 
+  it("tries again with what was sent, not with an address kept from before", async () => {
+    serverInstalls();
+    visit("/connections/add/tasmota");
+    await click("Add");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    // Downloaded, it is listed with the settings it had before it was removed.
+    await act(() =>
+      tell({
+        externals: [DESK],
+        integrations: [fedBy("tasmota", { [BROKER]: DESK.key })],
+        setup: jobOf("tasmota", {
+          status: "failed",
+          steps: [{ kind: "service", serviceId: "mosquitto", status: "failed" }],
+          error: { code: "port_taken", message: "", port: 1883 },
+        }),
+      }),
+    );
+    await click("Retry");
+    await waitFor(() => expect(setups()).toHaveLength(2));
+    expect(setups()[1][1].sources).toEqual(setups()[0][1].sources);
+  });
+
   it("shows what the service said when it did not start", async () => {
     server.integrations = [
       fedBy("tasmota", {}, { configured: false, status: "not_configured", missing: [BROKER] }),

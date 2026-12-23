@@ -127,6 +127,9 @@ export function useNeedsForm(
       setTried(true);
       setDoubt(null);
       if (!complete) return false;
+      // What is sent is what was shown: a second try must not find another
+      // answer, when the house has changed meanwhile.
+      setChosen(Object.fromEntries(needs.map((n) => [n.capability, n.choice])));
       if (insist) return true;
       for (const { capability, values } of typed) {
         if (!house.capabilities[capability]?.probe) continue;
