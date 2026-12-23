@@ -32,7 +32,7 @@ Certains plugins ne marchent qu'avec un autre programme : celui de Zigbee2MQTT a
 
 ---
 
-## Niveaux de confiance
+## Niveaux de confiance { #trust-levels }
 
 Chaque entrée du store appartient à l'un des trois niveaux de confiance, pour que vous sachiez toujours quel code vous vous apprêtez à exécuter :
 
