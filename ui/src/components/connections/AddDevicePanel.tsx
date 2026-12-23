@@ -292,24 +292,40 @@ function Search({
     },
     [onJoining],
   );
+  // The search did not start, whatever was read while waiting for the answer.
+  const refuse = useCallback(
+    (err: unknown) => {
+      setState((s) => s && { ...s, open: false });
+      setError(refusalText(err, entries, t));
+    },
+    [entries, t],
+  );
   const run = useCallback(
     async (call: () => Promise<PairingState>) => {
       setError(null);
       try {
         show(await call());
       } catch (err) {
-        setError(refusalText(err, entries, t));
+        refuse(err);
       }
     },
-    [show, entries, t],
+    [show, refuse],
   );
+  /** The service of a network goes by the name the admin gave it. */
+  const networkName = (network: string) =>
+    house.instances.find((i) => i.plugins.includes(id) && Object.values(i.inputs).includes(network))
+      ?.name ?? network;
 
   useEffect(() => {
     let gone = false;
     const step = (call: Promise<PairingState>) =>
       call.then(
         (next) => !gone && show(next),
-        (err) => !gone && setError(refusalText(err, [], t)),
+        (err) => {
+          if (gone) return;
+          setState((s) => s && { ...s, open: false });
+          setError(refusalText(err, [], t));
+        },
       );
     void step(openPairing(id));
     const timer = setInterval(
@@ -385,7 +401,7 @@ function Search({
           >
             {state.networks.map((n) => (
               <option key={n} value={n}>
-                {n}
+                {networkName(n)}
               </option>
             ))}
           </select>

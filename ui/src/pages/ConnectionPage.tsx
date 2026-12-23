@@ -171,7 +171,10 @@ function Body({
 
   // One that does not run could not bring a device in.
   const canAdd =
-    ["pairing", "push", "account"].includes(entry.kind) && integration.status === "connected";
+    ["pairing", "push", "account"].includes(entry.kind) &&
+    integration.status === "connected" &&
+    fault?.kind !== "own" &&
+    fault?.kind !== "shared";
 
   const act = async (name: string, call: () => Promise<unknown>) => {
     setRunning(name);

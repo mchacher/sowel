@@ -299,12 +299,27 @@ describe("A device that is paired (spec 243, FR9)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("stops the clock when the search is refused after all", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let refuse: (err: Error) => void = () => {};
+    vi.mocked(connections.openPairing).mockReturnValue(new Promise((_, no) => (refuse = no)));
+    vi.mocked(connections.getPairing).mockResolvedValueOnce(searching).mockResolvedValue(closed);
+    show(zigbee());
+    expect(await screen.findByText(/left$/, {}, { timeout: 5_000 })).toBeTruthy();
+    refuse(new api.ApiError(502, "no answer", { body: { code: "pairing_failed" } }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText(/left$/)).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("asks which network when there are several", async () => {
     const networks = ["home", "garage"];
     vi.mocked(connections.openPairing).mockResolvedValue({ ...searching, networks });
     vi.mocked(connections.getPairing).mockResolvedValue({ ...searching, networks });
-    show(zigbee());
-    await user().selectOptions(await screen.findByLabelText("Network"), "garage");
+    const [service] = services.filter((s) => s.id === "zigbee2mqtt");
+    const garage = { plugins: ["zigbee2mqtt"], name: "Garage", inputs: { base_topic: "garage" } };
+    show(zigbee(), { instances: [instanceOf(service, garage)] });
+    await user().selectOptions(await screen.findByLabelText("Network"), "Garage");
     await waitFor(() =>
       expect(connections.openPairing).toHaveBeenLastCalledWith("zigbee2mqtt", "garage"),
     );
