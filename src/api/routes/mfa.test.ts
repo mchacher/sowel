@@ -187,7 +187,7 @@ describe("MFA routes (spec 151)", () => {
     const locked = await verify("000000");
     expect(locked.statusCode).toBe(429);
     expect(Number(locked.headers["retry-after"])).toBeGreaterThan(0);
-  });
+  }, 20_000); // 12 password hashes: over 5 s on a loaded machine
 
   it("issues full tokens on a correct code at /auth/mfa/verify", async () => {
     const { accessToken } = await login();
