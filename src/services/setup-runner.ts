@@ -18,7 +18,7 @@ import type {
 import { OperationInProgressError } from "./operation-lock.js";
 import { ServiceError } from "./service-error.js";
 import type { KeptData, ServiceManager, StartedOperation } from "./service-manager.js";
-import { requirementsOf, type ServiceWiring } from "./service-wiring.js";
+import { requirementsOf, restartIntegration, type ServiceWiring } from "./service-wiring.js";
 
 export interface SetupRunnerDeps {
   serviceManager: Pick<
@@ -138,7 +138,9 @@ export class SetupRunner {
           const source = sourceFor(id);
           return {
             step: { kind: "link", integrationId: id, capability, status: "pending" },
-            run: () => this.deps.wiring.adopt(id, capability, source),
+            run: async () => {
+              if (this.manifestOf(id)) await this.deps.wiring.adopt(id, capability, source);
+            },
           };
         }),
       ];
@@ -288,22 +290,25 @@ export class SetupRunner {
       });
     }
     for (const { instanceId, inputs } of this.chosen(sources, reused)) {
-      const state = this.instance(instanceId)?.state;
-      if (state && !WORKING.has(state)) {
+      // First what it is told to use: it may have stopped for want of it.
+      if (this.changesInputs(instanceId, inputs)) {
+        tasks.push({
+          step: { kind: "open", instanceId, status: "pending" },
+          run: async () =>
+            this.finish(await this.deps.serviceManager.reconfigure(instanceId, { inputs })),
+        });
+      }
+      if (this.isDown(instanceId)) {
         tasks.push({
           step: { kind: "run", instanceId, status: "pending" },
           run: async () => {
-            if (state === "stopped") await this.deps.serviceManager.startInstance(instanceId);
+            if (!this.isDown(instanceId)) return;
+            if (this.instance(instanceId)?.state === "stopped")
+              await this.deps.serviceManager.startInstance(instanceId);
             else await this.finish(await this.deps.serviceManager.recreate(instanceId));
           },
         });
       }
-      if (!this.changesInputs(instanceId, inputs)) continue;
-      tasks.push({
-        step: { kind: "open", instanceId, status: "pending" },
-        run: async () =>
-          this.finish(await this.deps.serviceManager.reconfigure(instanceId, { inputs })),
-      });
     }
     // Before the links: linking restarts the integration, which then reads both.
     if (Object.keys(settings).length > 0) {
@@ -348,6 +353,8 @@ export class SetupRunner {
             status: "pending",
           },
           run: async () => {
+            // One that goes along may be removed meanwhile: the others go on.
+            if (!this.manifestOf(user)) return;
             await this.give(user, need.capability, choice, sourceOf);
             for (const made of this.made.get(integrationId)?.values() ?? []) made.linked.add(user);
           },
@@ -601,6 +608,11 @@ export class SetupRunner {
     return this.deps.serviceManager.list().find((i) => i.id === id);
   }
 
+  private isDown(instanceId: string): boolean {
+    const state = this.instance(instanceId)?.state;
+    return state !== undefined && !WORKING.has(state);
+  }
+
   /**
    * The managed services that run for an integration once the request is done:
    * those it is being given included, those it leaves not.
@@ -666,24 +678,24 @@ export class SetupRunner {
     if (choice.kind === "none") {
       return wiring.adopt(integrationId, capability, { kind: "external", values: {} });
     }
+    const now = wiring.sources(integrationId).find((s) => s.capability === capability);
+    // It leaves a service elsewhere: nothing of what was typed for it stays.
+    const how = { insteadOf: now?.external != null };
     if (choice.kind === "instance") {
-      return wiring.link(integrationId, capability, choice.instanceIds);
+      return wiring.link(integrationId, capability, choice.instanceIds, how);
     }
     const source = sourceOf(capability);
     if (source.kind === "external") return wiring.adopt(integrationId, capability, source);
     // One more of a kind the integration can have several of: the others stay.
-    const now = wiring.sources(integrationId).find((s) => s.capability === capability);
     const others = now?.multiple ? now.instances : [];
-    return wiring.link(integrationId, capability, [...new Set([...others, source.instanceId])]);
+    const ids = [...new Set([...others, source.instanceId])];
+    return wiring.link(integrationId, capability, ids, how);
   }
 
   private async restart(integrationId: string): Promise<void> {
     const plugin = this.deps.integrationRegistry.getById(integrationId);
     if (!plugin) return; // paused: it reads its settings when it is resumed
-    const work = (async () => {
-      await plugin.stop();
-      if (plugin.isConfigured()) await plugin.start();
-    })();
+    const work = restartIntegration(this.deps.integrationRegistry, plugin);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
       timer = setTimeout(() => {

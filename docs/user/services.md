@@ -116,7 +116,7 @@ Sowel's [backup](../technical/deployment.md#backup-restore) includes the service
 - **Keep the data**: a new install finds the Zigbee network and its devices again.
 - **Delete the data too**: for Zigbee2MQTT, every device will have to be paired again. Sowel asks you to type the service's name.
 
-A broker still used by a Zigbee2MQTT cannot be uninstalled.
+A service still used by an integration or another service cannot be uninstalled.
 
 ---
 

@@ -213,7 +213,7 @@
   "services.error.interrupted": "Une opération a été interrompue : réglez-la d'abord.",
   "services.error.update_unproven": "Démarrez-le une fois avant de le remettre à jour.",
   "services.error.up_to_date": "Il n'y a pas de version plus récente.",
-  "services.error.in_use": "Un autre service l'utilise.",
+  "services.error.in_use": "Une intégration ou un autre service l'utilise.",
   "services.error.confirm_name": "Le nom ne correspond pas.",
   "services.error.unknown_service": "Ce service n'est plus au catalogue.",
   "services.error.unknown_instance": "Ce service n'existe plus.",

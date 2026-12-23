@@ -116,7 +116,7 @@ La [sauvegarde](../technical/deployment.md#backup-et-restauration) de Sowel comp
 - **Garder les données** : une réinstallation retrouvera le réseau Zigbee et ses appareils.
 - **Supprimer aussi les données** : pour Zigbee2MQTT, tous les appareils seront à réappairer. Sowel vous demande de taper le nom du service.
 
-Un broker encore utilisé par un Zigbee2MQTT ne peut pas être désinstallé.
+Un service encore utilisé par une intégration ou un autre service ne peut pas être désinstallé.
 
 ---
 
