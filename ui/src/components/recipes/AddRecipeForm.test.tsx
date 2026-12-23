@@ -76,6 +76,24 @@ describe("AddRecipeForm", () => {
     seedStores();
   });
 
+  it("folds optional fields in the activation panel only (spec 242)", () => {
+    const props = {
+      zoneId: "z-salon",
+      recipes: [RECIPE],
+      initialRecipeId: "r-1",
+      onClose: vi.fn(),
+    };
+    const { container, unmount } = render(<AddRecipeForm {...props} />);
+    expect(container.querySelector("details")).toBeNull();
+    expect(screen.getByText("Delay")).toBeTruthy();
+    unmount();
+    const panel = { formId: "f", onSubmitting: vi.fn(), onCreated: vi.fn() };
+    const inPanel = render(<AddRecipeForm {...props} panel={panel} />).container;
+    expect(inPanel.querySelector("details summary")!.textContent).toContain("Delay");
+    // The panel brings its own buttons.
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
   it("renders the selected recipe's name, description and slot fields", () => {
     render(
       <AddRecipeForm zoneId="z-salon" recipes={[RECIPE]} initialRecipeId="r-1" onClose={vi.fn()} />,

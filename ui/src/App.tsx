@@ -25,6 +25,8 @@ const SettingsPage = lazyPage(() => import("./pages/SettingsPage"), "SettingsPag
 const RoomHistoryPage = lazyPage(() => import("./pages/RoomHistoryPage"), "RoomHistoryPage");
 const IntegrationsPage = lazyPage(() => import("./pages/IntegrationsPage"), "IntegrationsPage");
 const PluginsPage = lazyPage(() => import("./pages/PluginsPage"), "PluginsPage");
+const RecipesPage = lazyPage(() => import("./pages/RecipesPage"), "RecipesPage");
+const RecipePage = lazyPage(() => import("./pages/RecipePage"), "RecipePage");
 const ModesPage = lazyPage(() => import("./pages/ModesPage"), "ModesPage");
 const ModeDetailPage = lazyPage(() => import("./pages/ModeDetailPage"), "ModeDetailPage");
 const CalendarPage = lazyPage(() => import("./pages/CalendarPage"), "CalendarPage");
@@ -143,6 +145,22 @@ export default function App() {
               element={
                 <AdminRoute>
                   <IntegrationsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/recipes"
+              element={
+                <AdminRoute>
+                  <RecipesPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/recipes/:recipeId"
+              element={
+                <AdminRoute>
+                  <RecipePage />
                 </AdminRoute>
               }
             />

@@ -1,6 +1,8 @@
 # Plugins
 
-Tout ce que Sowel connecte -- et chaque recette d'automatisation qu'il exécute -- arrive sous forme de **plugin**. Une installation Sowel neuve n'a aucun plugin : vous choisissez dans le store les intégrations et recettes dont vous avez besoin, et seules celles-là tournent sur votre instance.
+Tout ce que Sowel connecte arrive sous forme de **plugin**. Une installation Sowel neuve n'a aucun plugin : vous choisissez dans le store les intégrations dont vous avez besoin, et seules celles-là tournent sur votre instance.
+
+Les recettes d'automatisation s'installent de la même façon, depuis leur propre page : **Administration > Recettes**. Voir [Recettes](recipes.md).
 
 Les plugins se gèrent depuis **Administration > Plugins** (admin uniquement).
 
@@ -8,10 +10,7 @@ Les plugins se gèrent depuis **Administration > Plugins** (admin uniquement).
 
 ## Les deux onglets
 
-**Installés** liste ce qui tourne sur votre instance :
-
-- Les **intégrations** affichent leur état de connexion et le nombre d'appareils qu'elles alimentent. Sélectionner une ligne ouvre son détail, d'où vous pouvez la désactiver, la réactiver, la mettre à jour ou la désinstaller.
-- Les **recettes** sont les modèles d'automatisation disponibles quand vous créez des instances de recettes.
+**Installés** liste les intégrations de votre instance, avec leur état de connexion et le nombre d'appareils qu'elles alimentent. Sélectionner une ligne ouvre son détail, d'où vous pouvez la désactiver, la réactiver, la mettre à jour ou la désinstaller.
 
 **Store** liste ce que vous pouvez installer. Les entrées viennent du catalogue officiel Sowel, plus vos propres sources personnelles (voir plus bas). Le bouton **Rafraîchir** relit le catalogue immédiatement, utile juste après l'annonce d'un nouveau plugin ou d'une nouvelle version.
 
@@ -23,20 +22,7 @@ Quand plusieurs plugins sont en retard, un bandeau au-dessus de la liste les met
 
 ## Trouver un plugin
 
-Le **champ de recherche** au-dessus de la liste filtre les deux onglets au fil de la saisie. Il cherche dans les noms, descriptions et mots-clés des plugins, dans la langue affichée, et ignore les accents -- taper `eclairage` trouve `Éclairage`. Les compteurs Intégrations / Recettes suivent la recherche, pour voir d'un coup d'œil où sont les résultats. Cliquez sur la croix dans le champ pour l'effacer.
-
-Les recettes sont regroupées par **catégorie**, dans les onglets Installés et Store, pour parcourir ce que vous voulez automatiser sans lire chaque carte :
-
-| Catégorie                      | Ce qu'on y trouve                                     |
-| ------------------------------ | ----------------------------------------------------- |
-| **Éclairage**                  | Lumières pilotées par interrupteur, mouvement ou état |
-| **Chauffage et climatisation** | Chauffages par présence, thermostats, smart cooling   |
-| **Arrosage et piscine**        | Arrosage du jardin, planification de pompe de piscine |
-| **Planification**              | Programmes on/off à heure fixe ou selon le soleil     |
-| **Sécurité et surveillance**   | Surveillance d'états, garde-fous de fonctionnement    |
-| **Énergie et affichage**       | Écrans pilotés par présence, aides à l'énergie        |
-
-Une recette sans catégorie -- par exemple installée depuis une source personnelle -- apparaît sous **Autres**. Les intégrations ne sont pas catégorisées : elles restent une liste unique, filtrée par le même champ de recherche.
+Le **champ de recherche** au-dessus de la liste filtre les deux onglets au fil de la saisie. Il cherche dans les noms, descriptions et mots-clés des plugins, dans la langue affichée, et ignore les accents -- taper `eclairage` trouve `Éclairage`. Cliquez sur la croix dans le champ pour l'effacer.
 
 ---
 
@@ -74,7 +60,7 @@ Une source personnelle est un **dépôt GitHub public** qui a au moins une relea
 2. Saisissez le dépôt au format `owner/repo` (par exemple `jdoe/sowel-recipe-ma-recette`) et cliquez sur **Ajouter**.
 3. La source apparaît dans la liste avec la version de sa dernière release. Si le dépôt n'a pas encore de release, elle est conservée avec la mention « pas encore de release » et devient installable dès que vous en publiez une.
 
-Le plugin apparaît alors dans le store avec le badge bleu **Perso**.
+Le plugin apparaît alors dans le store avec le badge bleu **Perso**. Une recette, dont le nom de dépôt commence par `sowel-recipe-`, apparaît plutôt dans le catalogue de la page **Recettes**. Cette page a la même partie **Sources personnelles**.
 
 ### Installer : la confirmation par empreinte
 

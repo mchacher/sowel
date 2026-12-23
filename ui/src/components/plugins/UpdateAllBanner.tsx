@@ -6,10 +6,11 @@ import { localizedName } from "../../lib/plugin-categories";
 import type { PluginInfo } from "../../types";
 
 /**
- * Bulk update affordance for the Plugins page (issue #749).
+ * Bulk update affordance for the Plugins page (issue #749) and the Recipes page
+ * (spec 242), each with its own packages.
  *
  * The banner counts exactly what the navigation badge counts
- * (`usePluginUpdates`): every installed package with a newer version. The two
+ * (`usePluginUpdates`): every package of that page with a newer version. The two
  * disagreeing was confusing, the badge saying "2 updates" while the page showed
  * nothing.
  *
@@ -22,10 +23,12 @@ export function UpdateAllBanner({
   plugins,
   lang,
   onRefresh,
+  kind = "plugins",
 }: {
   plugins: PluginInfo[];
   lang: string;
   onRefresh: () => void;
+  kind?: "plugins" | "recipes";
 }) {
   const { t } = useTranslation();
   const [updating, setUpdating] = useState(false);
@@ -68,7 +71,9 @@ export function UpdateAllBanner({
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-4 px-4 py-3 bg-error/[0.06] border border-error/25 rounded-md">
       <div className="min-w-0">
         <p className="text-small font-semibold text-error">
-          {t("plugins.updatesAvailable", { count: pending.length })}
+          {t(kind === "recipes" ? "recipes.house.updates" : "plugins.updatesAvailable", {
+            count: pending.length,
+          })}
         </p>
         <p className="text-caption text-text-tertiary truncate">
           {failed > 0

@@ -2,6 +2,7 @@ import { useState, useMemo, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { MarqueeName } from "../ui/MarqueeName";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { ShieldOff, Settings } from "lucide-react";
 import { useRecipes } from "../../store/useRecipes";
 import { useEquipments } from "../../store/useEquipments";
@@ -29,12 +30,15 @@ export function RecipeInstanceRow({
   recipes,
   zoneId,
   variant = "row",
+  added = false,
 }: {
   instance: RecipeInstance;
   recipes: RecipeInfo[];
   zoneId: string;
   /** "child": one line inside a group of the same recipe (spec 198). */
   variant?: "row" | "child";
+  /** Just added from the recipe page (spec 242). */
+  added?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("fr") ? "fr" : "en";
@@ -202,7 +206,7 @@ export function RecipeInstanceRow({
   const childIndent = "pl-[calc(1.1rem+32px+0.85rem)]";
 
   return (
-    <div className={instance.enabled ? "" : "opacity-50"}>
+    <div className={`${instance.enabled ? "" : "opacity-50"} ${added ? "bg-primary-light" : ""}`}>
       {variant === "row" ? (
         <div
           className={`grid grid-cols-[32px_1fr_auto] gap-x-[0.85rem] gap-y-0.5 items-center px-[1.1rem] py-2 min-h-[52px] ${rowSurface}`}
@@ -256,6 +260,20 @@ export function RecipeInstanceRow({
           </div>
           {toggle}
         </div>
+      )}
+
+      {added && (
+        <p
+          className={`flex flex-wrap gap-x-3 pb-2 pr-[1.1rem] ${childIndent} text-caption font-medium`}
+        >
+          <span className="text-success">{t("recipes.house.justAdded")}</span>
+          <Link
+            to={`/recipes/${encodeURIComponent(instance.recipeId)}`}
+            className="text-primary hover:underline"
+          >
+            {t("recipes.house.wholeHouse")}
+          </Link>
+        </p>
       )}
 
       {/* Journal — inline on desktop, a bottom sheet on the PWA/mobile (#615). */}

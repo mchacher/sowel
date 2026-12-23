@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, within } from "../../test-utils";
 import { ZoneRecipesSection } from "./ZoneRecipesSection";
 import { useRecipes } from "../../store/useRecipes";
@@ -67,6 +68,13 @@ const admin: User = {
   createdAt: "2026-01-01T00:00:00Z",
 };
 
+const show = (state?: unknown) =>
+  render(
+    <MemoryRouter initialEntries={[{ pathname: "/home/z-rdc", state }]}>
+      <ZoneRecipesSection zoneId="z-rdc" zoneName="RDC" />
+    </MemoryRouter>,
+  );
+
 describe("ZoneRecipesSection", () => {
   beforeEach(() => {
     useAuth.setState({ user: admin });
@@ -86,7 +94,7 @@ describe("ZoneRecipesSection", () => {
       fetchRecipes: vi.fn().mockResolvedValue(undefined),
       fetchInstances: vi.fn().mockResolvedValue(undefined),
     });
-    render(<ZoneRecipesSection zoneId="z-rdc" zoneName="RDC" />);
+    show();
 
     const group = screen.getByRole("group", { name: "State watch" });
     expect(within(group).getByText("2 instances")).toBeTruthy();
@@ -101,5 +109,31 @@ describe("ZoneRecipesSection", () => {
     expect(group.contains(screen.getByText("Presence thermostat"))).toBe(false);
     // The recipe name is written once for the two watches.
     expect(screen.getAllByText("State watch")).toHaveLength(1);
+  });
+
+  it("marks the instance just added from the recipe page, and only it (spec 242)", () => {
+    useRecipes.setState({
+      recipes: [WATCH, THERMO],
+      instances: [
+        inst("th", "presence-thermostat"),
+        inst("a01", "state-watch", { summary: "A01" }),
+        inst("a02", "state-watch", { summary: "A02" }),
+      ],
+      fetchRecipes: vi.fn().mockResolvedValue(undefined),
+      fetchInstances: vi.fn().mockResolvedValue(undefined),
+    });
+    // What the browser would give back on a reload or Back.
+    window.history.replaceState({ usr: { addedRecipeInstance: "a02" }, key: "k" }, "");
+    const { unmount } = show({ addedRecipeInstance: "a02" });
+    expect(window.history.state).toEqual({ usr: null, key: "k" });
+    const mark = screen.getByText("Just added");
+    expect(mark.parentElement!.parentElement!.textContent).toContain("Poele, A02");
+    expect(screen.getByRole("link", { name: "See this recipe across the house" })).toHaveProperty(
+      "pathname",
+      "/recipes/state-watch",
+    );
+    unmount();
+    show();
+    expect(screen.queryByText("Just added")).toBeNull();
   });
 });

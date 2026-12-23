@@ -15,11 +15,14 @@ export function RecipeGroup({
   instances,
   recipes,
   zoneId,
+  addedId,
 }: {
   recipeId: string;
   instances: RecipeInstance[];
   recipes: RecipeInfo[];
   zoneId: string;
+  /** The instance just added from the recipe page (spec 242). */
+  addedId?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("fr") ? "fr" : "en";
@@ -47,6 +50,7 @@ export function RecipeGroup({
           recipes={recipes}
           zoneId={zoneId}
           variant="child"
+          added={inst.id === addedId}
         />
       ))}
     </div>
