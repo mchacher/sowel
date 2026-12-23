@@ -1016,6 +1016,11 @@ async function main() {
       logger.error({ err }, "Error stopping price file sync");
     }
     try {
+      activeAlarms.destroy();
+    } catch (err) {
+      logger.error({ err }, "Error stopping active alarm tracker");
+    }
+    try {
       versionChecker.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping version checker");
