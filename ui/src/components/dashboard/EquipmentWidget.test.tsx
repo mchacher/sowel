@@ -850,6 +850,34 @@ describe("EquipmentWidget — heater", () => {
   });
 });
 
+// #1486: on a computer, a sensor tile opens the panel a phone opens.
+describe("EquipmentWidget — sensor tile opens its panel", () => {
+  const tile = (type: "sensor" | "button") => {
+    const onOpenDetail = vi.fn();
+    render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "eq-2" })}
+        equipment={{ ...tempSensor(), type }}
+        onExecuteOrder={vi.fn()}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+    return onOpenDetail;
+  };
+
+  it("opens the panel on a click", async () => {
+    const onOpenDetail = tile("sensor");
+    await userEvent.click(screen.getByText(/21[.,]5/));
+    expect(onOpenDetail).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a button tile without a panel, as on a phone", async () => {
+    const onOpenDetail = tile("button");
+    await userEvent.click(screen.getByText(/21[.,]5/));
+    expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+});
+
 // #1432: on a computer, a thermostat tile opens the panel a phone opens (#1424).
 describe("EquipmentWidget — thermostat tile opens its panel", () => {
   const tile = (type: "thermostat" | "pool_heat_pump") => {

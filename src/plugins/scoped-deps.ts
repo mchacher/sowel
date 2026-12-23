@@ -120,7 +120,24 @@ export function makeSettingsManagerProxy(
   });
 }
 
-export function makeEventBusProxy(pluginId: string, inner: EventBus, logger: Logger): EventBus {
+export type RaisedAlarm = Extract<EngineEvent, { type: "system.alarm.raised" }>;
+
+/**
+ * `openAlarms`, when given, remembers the alarms this plugin raised and has not
+ * resolved: the loader resolves them when the plugin object goes away, since a
+ * new object never knows the old one's alarm ids.
+ */
+export function makeEventBusProxy(
+  pluginId: string,
+  inner: EventBus,
+  logger: Logger,
+  openAlarms?: Map<string, RaisedAlarm>,
+): EventBus {
+  const track = (event: EngineEvent): void => {
+    if (!openAlarms) return;
+    if (event.type === "system.alarm.raised") openAlarms.set(event.alarmId, event);
+    else if (event.type === "system.alarm.resolved") openAlarms.delete(event.alarmId);
+  };
   return new Proxy(inner, {
     get(target, prop, receiver) {
       switch (prop) {
@@ -157,9 +174,11 @@ export function makeEventBusProxy(pluginId: string, inner: EventBus, logger: Log
               delete plain.messageKey;
               delete plain.messageParams;
               target.emit(plain as EngineEvent);
+              track(event);
               return;
             }
             target.emit(event);
+            track(event);
           };
         default: {
           const value = Reflect.get(target, prop, receiver);

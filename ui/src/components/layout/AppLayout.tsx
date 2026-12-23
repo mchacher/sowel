@@ -54,6 +54,7 @@ import { AlarmsSheet } from "./AlarmsSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { useServiceUpdates } from "./useServiceUpdates";
 import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
@@ -105,7 +106,7 @@ export function AppLayout() {
   const rootAgg = useZoneAggregation((s) => s.data[ROOT_ZONE_ID]);
   // null while the settings load: the top bar shows a placeholder, not « Maison ».
   const [homeName, setHomeName] = useState<string | null>(null);
-  const pluginUpdateCount = usePluginUpdates(user?.role === "admin");
+  const { total: pluginUpdateCount } = usePluginUpdates(user?.role === "admin");
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(user?.role === "admin");
   const serviceUpdates = useServiceUpdates(user?.role === "admin");
@@ -567,6 +568,7 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   if (pathname.startsWith("/calendar")) return [t("nav.calendar")];
   if (pathname.startsWith("/integrations")) return [t("nav.integrations")];
   if (pathname.startsWith("/plugins")) return [t("nav.plugins")];
+  if (pathname.startsWith("/recipes")) return [t("nav.recipes")];
   if (pathname.startsWith("/services")) return [t("nav.services")];
   if (pathname.startsWith("/solite")) return [t("nav.annexes")];
   if (pathname.startsWith("/mqtt-publishers")) return [t("nav.mqttPublishers")];
@@ -633,7 +635,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
   const user = useAuth((s) => s.user);
   const isAdmin = user?.role === "admin";
   const logout = useAuth((s) => s.logout);
-  const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   const serviceUpdates = useServiceUpdates(isAdmin ?? false);
@@ -714,7 +716,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                 <span className="text-caption font-semibold text-text-secondary">
                   {t("nav.administration")}
                 </span>
-                {(sowelUpdateAvailable || pluginUpdateCount > 0) && (
+                {(sowelUpdateAvailable || pluginUpdates.total > 0) && (
                   <span className="w-2 h-2 bg-error rounded-full" />
                 )}
               </div>
@@ -727,7 +729,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                   </div>
                   {group.items.map((item) => {
                     const Icon = item.icon;
-                    const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                    const badge = packageUpdates(item.to, pluginUpdates);
                     const showDot =
                       (item.to === "/version" && sowelUpdateAvailable) ||
                       (item.to === "/solite" && soliteUpdates > 0) ||
@@ -738,9 +740,9 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                         icon={<Icon size={18} strokeWidth={1.5} />}
                         label={t(item.labelKey)}
                         badge={
-                          showBadge ? (
+                          badge > 0 ? (
                             <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                              {pluginUpdateCount}
+                              {badge}
                             </span>
                           ) : showDot ? (
                             <span className="block w-2 h-2 bg-error rounded-full" />

@@ -1729,7 +1729,14 @@ export class ServiceManager implements ServiceDataExporter {
           await this.forgetRestore(id);
         });
         this.restarts.clear(id);
-        this.alarmed.delete(id);
+        if (this.alarmed.delete(id)) {
+          this.eventBus.emit({
+            type: "system.alarm.resolved",
+            alarmId: `service-restart-loop:${id}`,
+            source: ALARM_SOURCE,
+            message: `${instance.name} was uninstalled`,
+          });
+        }
         this.eventBus.emit({ type: "service.removed", instanceId: id });
         return null;
       },

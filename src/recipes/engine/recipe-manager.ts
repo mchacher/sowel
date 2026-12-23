@@ -30,6 +30,7 @@ import type {
   TariffSlot,
   OrderSource,
   RecipeEquipmentDataHelpers,
+  RecipeStopReason,
 } from "../../shared/types.js";
 import {
   checkPublishDeclaration,
@@ -215,7 +216,7 @@ export class RecipeManager {
     let restarted = 0;
     for (const row of rows) {
       if (row.recipe_id !== recipeId || row.enabled !== 1) continue;
-      this.stopInstance(row.id);
+      this.stopInstance(row.id, "restart");
       const instance = rowToInstance(row);
       try {
         const recipe = registered.create();
@@ -238,6 +239,21 @@ export class RecipeManager {
       this.logger.info({ recipeId, restarted }, "Recipe instances restarted after package update");
     }
     return restarted;
+  }
+
+  /**
+   * Stop every running instance of a recipe as "disable" (hand the load back)
+   * without touching the persisted enabled flag: the package is being removed
+   * or switched off, and a reinstall must find the instances as they were.
+   * The recipe is unregistered too.
+   */
+  stopInstancesOfRecipe(recipeId: string): void {
+    for (const [instanceId, running] of [...this.running]) {
+      if (running.instance.recipeId === recipeId) this.stopInstance(instanceId, "disable");
+    }
+    // As after a reboot: nothing (a mode, a settings save) can start it again
+    // until its package is loaded.
+    this.registry.delete(recipeId);
   }
 
   // ============================================================
@@ -406,7 +422,7 @@ export class RecipeManager {
     }
 
     // Stop if running
-    this.stopInstance(instanceId);
+    this.stopInstance(instanceId, "delete");
 
     // Delete from DB (cascades to recipe_state and recipe_log)
     this.stmts.deleteInstance.run(instanceId);
@@ -443,8 +459,18 @@ export class RecipeManager {
     }
     this.assertPublishable(instanceId, registered.info, params);
 
-    // Stop running instance
-    this.stopInstance(instanceId);
+    // Stop running instance (it starts again below with the new params). The
+    // new instance no longer knows an equipment or zone the old one drove, and
+    // nobody would hand it back: those updates stop as "disable".
+    const reference = (p: Record<string, unknown>, slotId: string): string =>
+      JSON.stringify([p[slotId]].flat().filter(Boolean).sort());
+    const oldParams = rowToInstance(row).params;
+    const changesTarget = registered.info.slots.some(
+      (slot) =>
+        (slot.type === "equipment" || slot.type === "zone") &&
+        reference(oldParams, slot.id) !== reference(params, slot.id),
+    );
+    this.stopInstance(instanceId, changesTarget ? "disable" : "restart");
 
     // Update params in DB
     this.stmts.updateInstanceParams.run(JSON.stringify(params), instanceId);
@@ -528,7 +554,7 @@ export class RecipeManager {
 
     // Always stop in-memory runner even if DB says disabled — prevents orphaned runners
     const wasRunning = this.running.has(instanceId);
-    this.stopInstance(instanceId);
+    this.stopInstance(instanceId, "disable");
 
     if (row.enabled === 0) return;
 
@@ -570,7 +596,7 @@ export class RecipeManager {
 
   stopAll(): void {
     for (const [instanceId] of this.running) {
-      this.stopInstance(instanceId);
+      this.stopInstance(instanceId, "shutdown");
     }
   }
 
@@ -592,8 +618,9 @@ export class RecipeManager {
       return;
     }
 
-    // Stop any existing runner for this instance first (prevents orphaned subscriptions)
-    this.stopInstance(instance.id);
+    // Stop any existing runner for this instance first (prevents orphaned
+    // subscriptions): a runner with the same id starts right away, so "restart".
+    this.stopInstance(instance.id, "restart");
     // Spec 140 — release any capacity claim left by a PRIOR start of this
     // instance that threw before `running` was set (stopInstance above would
     // early-return in that case and never release it).
@@ -637,7 +664,7 @@ export class RecipeManager {
     });
   }
 
-  private stopInstance(instanceId: string): void {
+  private stopInstance(instanceId: string, reason: RecipeStopReason): void {
     const running = this.running.get(instanceId);
     if (!running) return;
 
@@ -645,7 +672,7 @@ export class RecipeManager {
     this.capacityArbiter?.releaseAllFor(instanceId);
 
     try {
-      running.recipe.stop();
+      running.recipe.stop(reason);
     } catch (err) {
       this.logger.error({ err, instanceId }, "Error stopping recipe instance");
     }
@@ -938,9 +965,9 @@ class ExternalRecipeAdapter extends Recipe {
     this.handle = this.definition.createInstance(params, ctx);
   }
 
-  stop(): void {
+  stop(reason?: RecipeStopReason): void {
     if (this.handle) {
-      this.handle.stop();
+      this.handle.stop(reason);
       this.handle = null;
     }
   }

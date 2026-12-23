@@ -181,6 +181,16 @@ export async function getHealth(): Promise<{
   status: string;
   uptime: { ms: number; human: string };
   integrations?: Record<string, { status: string }>;
+  /** Alarms raised and not yet resolved; absent in the anonymous payload. */
+  alarms?: {
+    alarmId: string;
+    level: "warning" | "error";
+    source: string;
+    message: string;
+    messageKey?: string;
+    messageParams?: Record<string, string | number>;
+    zoneId?: string | null;
+  }[];
   devices?: { total: number; online: number; offline: number; unknown: number };
   version?: string;
 }> {

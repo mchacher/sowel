@@ -46,13 +46,13 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 
 Public endpoints -- no auth required for `status` and `setup`.
 
-| Method | Path                   | Description                                                                                                                                                                                                                                                           |
-| ------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/auth/status`  | Check if first-run setup is required. Returns `{ setupRequired: boolean }`.                                                                                                                                                                                           |
-| `POST` | `/api/v1/auth/setup`   | Create the first admin user (first-run only). Body: `{ username, password, displayName, language? }`. Returns JWT tokens.                                                                                                                                             |
-| `POST` | `/api/v1/auth/login`   | Authenticate. Body: `{ username, password, trustedDeviceToken? }`. Returns `{ accessToken, refreshToken }`, or `{ mfaRequired: true, mfaToken }` if the account has TOTP MFA enabled and `trustedDeviceToken` is absent/invalid (spec 151). Rate limited: 10 req/min. |
-| `POST` | `/api/v1/auth/refresh` | Refresh access token. Body: `{ refreshToken }`. Returns new token pair.                                                                                                                                                                                               |
-| `POST` | `/api/v1/auth/logout`  | Invalidate refresh token. Body: `{ refreshToken }`. Returns 204.                                                                                                                                                                                                      |
+| Method | Path                   | Description                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/auth/status`  | Check if first-run setup is required. Returns `{ setupRequired: boolean }`.                                                                                                                                                                                                                                                                                                                      |
+| `POST` | `/api/v1/auth/setup`   | Create the first admin user (first-run only). Body: `{ username, password, displayName, language? }`. Returns JWT tokens.                                                                                                                                                                                                                                                                        |
+| `POST` | `/api/v1/auth/login`   | Authenticate. Body: `{ username, password, trustedDeviceToken? }`. Returns `{ accessToken, refreshToken }`, or `{ mfaRequired: true, mfaToken }` if the account has TOTP MFA enabled and `trustedDeviceToken` is absent/invalid (spec 151). Rate limited: 10 req/min per IP, and `429` + `Retry-After` after 10 wrong codes for the same account in 15 minutes (TOTP and backup codes together). |
+| `POST` | `/api/v1/auth/refresh` | Refresh access token. Body: `{ refreshToken }`. Returns new token pair.                                                                                                                                                                                                                                                                                                                          |
+| `POST` | `/api/v1/auth/logout`  | Invalidate refresh token. Body: `{ refreshToken }`. Returns 204.                                                                                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -561,7 +561,7 @@ Admin-only routes for managing device integration plugins.
 | Method | Path                               | Description                                                                                                                                   |
 | ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. |
-| `POST` | `/api/v1/integrations/:id/start`   | Start an integration.                                                                                                                         |
+| `POST` | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                             |
 | `POST` | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                          |
 | `POST` | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                        |
 | `POST` | `/api/v1/integrations/:id/refresh` | Force a data refresh (polling integrations only).                                                                                             |
@@ -590,7 +590,7 @@ The plugin bodies are schema-validated (issue #597). `repo` must carry the `owne
 
 `confirmed` and `expectedSha256`, on install and update, accept their own type or `null`, `null` meaning absent as it always did. A value of the wrong type is now refused: `"confirmed": "true"` used to install as though confirmed, because the flag was only read for truthiness, which silently defeated the confirmation step. A body that is not an object is refused on update, where it used to be destructured into nothing and update anyway.
 
-Every write here is admin-only, enforced before validation so a non-admin sending a malformed body still learns it is not allowed. `GET /api/v1/plugins/:id/oauth/callback` is the exception and carries no session at all: the OAuth provider redirects to it.
+Every write here is admin-only, enforced before validation so a non-admin sending a malformed body still learns it is not allowed. `GET /api/v1/plugins/:id/oauth/callback` is the exception and carries no session at all: the OAuth provider redirects to it. It is bound to the admin's click instead: `GET /plugins/:id/oauth/url` sets a random single-use `state` (10 minutes, replacing any `state` the plugin put in its URL) and the callback refuses anything else with `?oauth_error=state`, before the plugin is called.
 
 !!! note "Confirmation handshakes (409)"
 `install` and `update` answer `409` when an explicit confirmation is required:
@@ -1047,10 +1047,20 @@ integration statuses, the device counts and the engine version:
   "status": "ok",
   "uptime": { "ms": 10212688, "human": "2h 50m" },
   "integrations": { "zigbee2mqtt": { "status": "connected" } },
+  "alarms": [
+    {
+      "alarmId": "order-fail:eq1",
+      "level": "error",
+      "source": "order-confirmation",
+      "message": "..."
+    }
+  ],
   "devices": { "total": 110, "online": 100, "offline": 4, "unknown": 6 },
   "version": "1.69.0"
 }
 ```
+
+`alarms` lists the alarms raised and not yet resolved (`system.alarm.raised` minus `system.alarm.resolved`, in memory, at most 200). The UI rebuilds its banner from it after a reconnect, so an alarm resolved while the socket was down does not stay. Every role gets it, as every role receives the alarm events.
 
 The engine version and the installed plugin list are reconnaissance material, so they are not
 served anonymously (issue #926). A token that is absent, malformed or expired degrades to the

@@ -95,16 +95,16 @@ Le fichier `manifest.json` décrit le plugin à Sowel. Il vit à la racine du r�
 
 ### Référence des champs
 
-| Champ          | Type                    | Requis | Description                                                                                                                                                                                                                 |
-| -------------- | ----------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | string                  | Oui    | Identifiant unique du plugin. Minuscules avec tirets (par ex. `weather-forecast`). Doit correspondre au nom du répertoire sous `plugins/`.                                                                                  |
-| `name`         | string                  | Oui    | Nom d'affichage lisible présenté dans l'UI.                                                                                                                                                                                 |
-| `version`      | string                  | Oui    | Version SemVer (par ex. `0.2.0`). **Doit être mise à jour à chaque release.** Voir [Versioning](#versioning).                                                                                                               |
-| `description`  | string                  | Oui    | Courte description (une phrase) affichée dans le store de plugins et la page intégrations.                                                                                                                                  |
-| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur les pages Plugins et Intégrations. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`. |
-| `author`       | string                  | Non    | Nom de l'auteur ou organisation.                                                                                                                                                                                            |
-| `sowelVersion` | string                  | Non    | Plage SemVer des versions Sowel compatibles (par ex. `>=0.10.0`).                                                                                                                                                           |
-| `settings`     | IntegrationSettingDef[] | Non    | Tableau de définitions de réglages pour le formulaire de configuration UI. Voir [Réglages](#reglages).                                                                                                                      |
+| Champ          | Type                    | Requis | Description                                                                                                                                                                                                                                                          |
+| -------------- | ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | string                  | Oui    | Identifiant unique du plugin. Minuscules avec tirets (par ex. `weather-forecast`). Doit correspondre au nom du répertoire sous `plugins/` et à l'`id` de l'objet que renvoie `createPlugin` : un paquet dont le plugin renvoie un autre id est refusé au chargement. |
+| `name`         | string                  | Oui    | Nom d'affichage lisible présenté dans l'UI.                                                                                                                                                                                                                          |
+| `version`      | string                  | Oui    | Version SemVer (par ex. `0.2.0`). **Doit être mise à jour à chaque release.** Voir [Versioning](#versioning).                                                                                                                                                        |
+| `description`  | string                  | Oui    | Courte description (une phrase) affichée dans le store de plugins et la page intégrations.                                                                                                                                                                           |
+| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur les pages Plugins et Intégrations. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`.                                          |
+| `author`       | string                  | Non    | Nom de l'auteur ou organisation.                                                                                                                                                                                                                                     |
+| `sowelVersion` | string                  | Non    | Plage SemVer des versions Sowel compatibles (par ex. `>=0.10.0`).                                                                                                                                                                                                    |
+| `settings`     | IntegrationSettingDef[] | Non    | Tableau de définitions de réglages pour le formulaire de configuration UI. Voir [Réglages](#reglages).                                                                                                                                                               |
 
 ### Ce dont le plugin a besoin à côté (`requires`, spec 238)
 
@@ -411,6 +411,8 @@ Les méthodes de lecture (`getAll`, `getById`, `getDeviceData`, `getDeviceDataVa
 Un throw dans `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
 
 Un throw dans `start()`, `stop()`, `executeOrder()` ou `handleOAuthCallback()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, route OAuth) doit pouvoir réagir.
+
+Le core remplace tout paramètre `state` de l'URL renvoyée par `getOAuthUrl()` par le sien, à usage unique, et le vérifie au retour : ne comptez pas sur le vôtre.
 
 Vous êtes libre de throw dans n'importe quelle méthode lifecycle sans craindre de faire tomber Sowel.
 
@@ -1200,7 +1202,7 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 
 ### Sources personnelles (spec 136)
 
-Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Store, section "Sources personnelles"), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
+Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Catalogue, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
 
 | Niveau        | Listé dans                | Ancre d'intégrité                     | Friction à l'installation                     |
 | ------------- | ------------------------- | ------------------------------------- | --------------------------------------------- |

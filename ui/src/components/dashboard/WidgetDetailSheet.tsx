@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, createElement } from "react";
+import { Suspense, lazy, useState, useMemo, useCallback, createElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import {
@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { importWithReload } from "../../lib/lazy-page";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
@@ -41,7 +42,9 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import {
+  booleanSensorTone,
   formatSensorValue,
   getBatteryColor,
   getBatteryIcon,
@@ -61,10 +64,16 @@ import {
   PoolCoverIcon,
 } from "./WidgetIcons";
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
+import { summarizeZoneSensors } from "./zone-sensors";
 import { BottomSheet } from "./BottomSheet";
 import { ThermostatCard } from "../equipments/ThermostatCard";
 import { CardModePills } from "./CardModePills";
-import { EQUIPMENT_ZONE_SEPARATOR } from "../../lib/zone-path";
+import {
+  EQUIPMENT_ZONE_SEPARATOR,
+  equipmentLabelMap,
+  flattenZonesWithPath,
+  zoneChainMap,
+} from "../../lib/zone-path";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { ForecastDetailContent } from "./ForecastDetailContent";
 import { RainDetailContent } from "./RainGauge";
@@ -74,6 +83,13 @@ import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { formatNumber, formatPercent, formatTemperature } from "../../lib/format";
+
+// Fetched when a sensor opens: its curves stay out of the first load (#1187).
+const SensorDataRows = lazy(() =>
+  importWithReload(() => import("../equipments/SensorDataPanel")).then((m) => ({
+    default: m.SensorDataRows,
+  })),
+);
 
 // ============================================================
 // Equipment detail sheets
@@ -342,12 +358,14 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={
+          <>
+            <EquipmentStatusBadge status={equipment.status} reason={equipment.statusReason} />
+            {modePills}
+          </>
+        }
       >
-        <SensorDetailContent
-          equipment={equipment}
-          visibleBindings={widget.config?.visibleBindings}
-        />
+        <SensorDetailContent equipment={equipment} />
       </BottomSheet>
     );
   }
@@ -672,7 +690,7 @@ export function ZoneDetailSheet({ widget, zone, zoneLabel, equipments, onClose }
           onCommand={handleZoneCommand}
         />
       )}
-      {family === "sensors" && <ZoneSensorsDetail equipments={filteredEquipments} />}
+      {family === "sensors" && <ZoneSensorsDetail zone={zone} equipments={filteredEquipments} />}
       {filteredEquipments.length === 0 && (
         <p className="text-small text-text-tertiary text-center py-4">
           {t("dashboard.noEquipments")}
@@ -1115,53 +1133,93 @@ function ZoneHeatingDetail({
 }
 
 // ============================================================
-// Zone sensors detail (mobile)
+// Zone sensors detail: averages, then one row per sensor (#1487)
 // ============================================================
 
-function ZoneSensorsDetail({ equipments }: { equipments: EquipmentWithDetails[] }) {
-  const aggregates = useMemo(() => {
-    const temps: number[] = [];
-    const humidities: number[] = [];
-    for (const eq of equipments) {
-      for (const b of eq.dataBindings) {
-        if (b.category === "temperature" && typeof b.value === "number") temps.push(b.value);
-        if (b.category === "humidity" && typeof b.value === "number") humidities.push(b.value);
-      }
-    }
-    const avg = (arr: number[]) =>
-      arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-    return { avgTemp: avg(temps), avgHumidity: avg(humidities) };
-  }, [equipments]);
+function ZoneSensorsDetail({
+  zone,
+  equipments,
+}: {
+  zone: ZoneWithChildren | null;
+  equipments: EquipmentWithDetails[];
+}) {
+  const { t } = useTranslation();
+  const { avgTemp, avgHumidity, motion } = useMemo(
+    () => summarizeZoneSensors(equipments),
+    [equipments],
+  );
+  // The widget spans the sub-zones, where sensors often share a name (spec 139).
+  const labels = useMemo(
+    () => equipmentLabelMap(equipments, zoneChainMap(flattenZonesWithPath(zone ? [zone] : []))),
+    [equipments, zone],
+  );
 
   if (equipments.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex justify-center">
-        <MultiSensorIcon />
-      </div>
-      <div className="flex flex-col items-center gap-2">
-        {aggregates.avgTemp !== null && (
-          <div className="flex items-baseline gap-1">
-            <span className="text-display font-semibold text-text tabular-nums leading-none">
-              {formatNumber(aggregates.avgTemp, { decimals: 1 })}
+      {/* A lone sensor's row already says it all. */}
+      {equipments.length > 1 && (
+        <div className="flex flex-col items-center gap-2">
+          <MultiSensorIcon />
+          {avgTemp !== null && (
+            <div className="flex items-baseline gap-1">
+              <span className="text-display font-semibold text-text tabular-nums leading-none">
+                {formatNumber(avgTemp, { decimals: 1 })}
+              </span>
+              <span className="text-body font-medium text-text-tertiary">°C</span>
+            </div>
+          )}
+          {avgHumidity !== null && (
+            <div className="flex items-baseline gap-1">
+              <span className="text-title font-semibold text-text tabular-nums leading-none">
+                {Math.round(avgHumidity)}
+              </span>
+              <span className="text-body font-medium text-text-tertiary">%</span>
+            </div>
+          )}
+          {motion !== null && (
+            <span className={`text-body font-medium ${booleanSensorTone("motion", motion).text}`}>
+              {t(motion ? "aggregation.motion" : "aggregation.calm")}
             </span>
-            <span className="text-body font-medium text-text-tertiary">°C</span>
-          </div>
-        )}
-        {aggregates.avgHumidity !== null && (
-          <div className="flex items-baseline gap-1">
-            <span className="text-title font-semibold text-text tabular-nums leading-none">
-              {Math.round(aggregates.avgHumidity)}
-            </span>
-            <span className="text-body font-medium text-text-tertiary">%</span>
-          </div>
-        )}
-        {aggregates.avgTemp === null && aggregates.avgHumidity === null && (
-          <span className="text-title text-text-tertiary">{"\u2013"}</span>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+      <ul className="flex flex-col divide-y divide-border-light">
+        {equipments.map((eq) => (
+          <li key={eq.id}>
+            <ZoneSensorRow equipment={eq} label={labels.get(eq.id) ?? eq.name} />
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function ZoneSensorRow({ equipment, label }: { equipment: EquipmentWithDetails; label: string }) {
+  const { t } = useTranslation();
+  const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
+  const offline = equipment.status === "offline";
+  return (
+    <Link
+      to={`/equipments/${equipment.id}`}
+      state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
+      className="flex items-center gap-3 min-h-[44px] py-2 hover:bg-primary-light/30"
+    >
+      <span className="flex-1 min-w-0 text-small font-medium text-text break-words">{label}</span>
+      <span className="flex items-center justify-end gap-2 max-w-[60%]">
+        {/* Offline, the badge replaces the last readings, as on the zone page
+            (spec 116); a low battery stays, being the likely cause (#1492). */}
+        <SensorValues
+          sensorBindings={offline ? [] : sensorBindings}
+          batteryBindings={batteryBindings}
+          batteryAlert={batteryAlert}
+          layout="wrap"
+        />
+        {offline && <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />}
+      </span>
+      <ChevronRight size={16} strokeWidth={1.5} className="flex-shrink-0 text-text-tertiary" />
+    </Link>
   );
 }
 
@@ -1729,33 +1787,25 @@ function GateDetailContent({
 // Sensor detail content
 // ============================================================
 
-function SensorDetailContent({
-  equipment,
-  visibleBindings,
-}: {
-  equipment: EquipmentWithDetails;
-  visibleBindings?: string[];
-}) {
-  const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
-
-  const filteredBindings =
-    visibleBindings && visibleBindings.length > 0
-      ? visibleBindings
-          .map((alias) => sensorBindings.find((b) => b.alias === alias))
-          .filter((b): b is (typeof sensorBindings)[number] => !!b)
-      : sensorBindings;
+function SensorDetailContent({ equipment }: { equipment: EquipmentWithDetails }) {
+  const { batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-center">
-        <MultiSensorIcon />
-      </div>
-      <SensorValues
-        sensorBindings={filteredBindings}
-        batteryBindings={batteryBindings}
-        batteryAlert={batteryAlert}
-        layout="column"
-      />
+      {/* The alert also covers a device whose battery level is not bound (spec 143). */}
+      {batteryAlert && (
+        <SensorValues
+          sensorBindings={[]}
+          batteryBindings={batteryBindings}
+          batteryAlert={batteryAlert}
+        />
+      )}
+      {/* All of it: `visibleBindings` only chooses what the tile shows (#1486). */}
+      <Suspense
+        fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+      >
+        <SensorDataRows bindings={equipment.dataBindings} equipmentId={equipment.id} />
+      </Suspense>
     </div>
   );
 }

@@ -31,6 +31,9 @@ const FAST: Partial<AnnexTimings> = {
   busyRetryMs: 50,
   confirmGraceMs: 250,
 };
+/** For a test that counts connections or statuses: neither a silence nor a slow
+ *  machine (#1479) drops the link and adds one. */
+const STEADY: Partial<AnnexTimings> = { ...FAST, silenceMs: 5000, requestTimeoutMs: 3000 };
 
 let box: FakeBox;
 let client: AnnexClient | null = null;
@@ -99,7 +102,7 @@ describe("AnnexClient (spec 230, FR3)", () => {
   });
 
   it("is connected once the socket is open and the health gave a version; subscribes after `connected`; sends no Origin", async () => {
-    const c = await attachedClient();
+    const c = await attachedClient(STEADY);
     c.start();
     await waitFor(() => last() === "connected");
     expect(c.getStatus()).toEqual({
@@ -115,7 +118,7 @@ describe("AnnexClient (spec 230, FR3)", () => {
 
   it("a health without `version` is not a connection: unreachable once the grace for a close passed", async () => {
     box.healthWithoutVersion = true;
-    const c = await attachedClient({ ...FAST, silenceMs: 5000 });
+    const c = await attachedClient(STEADY);
     c.start();
     const started = Date.now();
     await waitFor(() => last() === "unreachable");
@@ -129,7 +132,7 @@ describe("AnnexClient (spec 230, FR3)", () => {
     // close must win over the health's silence (review fix 5).
     box.healthWithoutVersion = true;
     box.closeAfterUpgrade = { code: 4001, reason: "Invalid token", delayMs: 100 };
-    const c = await attachedClient({ ...FAST, silenceMs: 5000 });
+    const c = await attachedClient(STEADY);
     c.start();
     await waitFor(() => last() === "detached");
     expect(statuses.map((s) => s.status)).toEqual(["detached"]);
@@ -139,8 +142,7 @@ describe("AnnexClient (spec 230, FR3)", () => {
   });
 
   it("a closed socket: unreachable, then one attempt per delay, never two at once", async () => {
-    // A long silence delay, so that no silence closes the socket during the count.
-    const c = await attachedClient({ ...FAST, silenceMs: 5000 });
+    const c = await attachedClient(STEADY);
     c.start();
     await waitFor(() => last() === "connected");
     box.closeAll(1001, "Going away");
@@ -366,6 +368,8 @@ describe("AnnexClient (spec 230, FR3)", () => {
     });
     c.start();
     await waitFor(() => last() === "connected");
+    // From here only: a slow start may have lost the link once already (#1479).
+    statuses = [];
     const before = box.count("GET /api/v1/devices");
     box.freeze();
     const reads = Array.from({ length: 6 }, () =>

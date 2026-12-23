@@ -11,17 +11,39 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
-## 1.101.x : Les intentions
+## 1.101.x : Toutes les recettes sur une page
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
 
-Un assistant ou un pont devait savoir comment chaque appareil est câblé pour agir dessus. Il peut maintenant dire ce qu'il veut, et Sowel choisit l'ordre.
+Vos recettes ne se voyaient que pièce par pièce. Elles ont maintenant leur page, qui montre où chacune tourne. Cette version rend aussi plus sûrs les sauvegardes, les alarmes et la double authentification, grâce à un audit de @computingify.
 
+- Feat (recettes) : **la nouvelle page Administration > Recettes** (spec 242, #1478) liste les recettes installées avec les pièces où elles tournent, et dit lesquelles sont en pause ou pas utilisées.
+  - La fiche d'une recette permet de l'activer ou de la couper pièce par pièce, de la mettre à jour et de la désinstaller. **Désactiver partout** la coupe dans toutes ses pièces et garde leurs réglages.
+  - **Activer dans une pièce** ne propose que les pièces qui ont les équipements demandés par la recette. Le « + » d'une pièce fonctionne toujours comme avant.
+  - **Ce qui change de place** : les recettes quittent la page Plugins, qui ne montre plus que les intégrations. On ne désactive plus le paquet d'une recette : **Désactiver partout** le remplace.
+- Feat (recettes) : **une recette sait pourquoi elle s'arrête** (#1470). Elle peut donc laisser ses équipements dans un état sûr quand vous la coupez, et ne pas y toucher quand Sowel redémarre. Désinstaller une recette l'arrête maintenant tout de suite, et elle repart avec ses réglages si vous la réinstallez. **Mettez à jour Sowel d'abord, vos recettes ensuite**, pour avoir :
+  - la consigne éco quand vous coupez Thermostat présence 1.3.1 ou Chauffage présence 1.0.3 ;
+  - les vannes fermées quand vous coupez Arrosage Auto 1.2.2 ;
+  - une pompe de piscine qui n'est plus coupée au redémarrage de Sowel, avec Programmation pompe piscine 1.9.2.
+- Fix (modes) : **un mode a le dernier mot** (#1471). Il coupe ses recettes avant d'envoyer ses propres ordres. Une recette qui met du temps à s'arrêter peut encore envoyer son dernier ordre après ceux du mode.
 - Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` ou `set_mode` ; Sowel envoie les bons ordres et répond `sent`, `noop`, `refused` ou `failed`, avec la raison. Les routes d'ordres existantes ne changent pas. Voir la [référence API](technical/api-reference.md#intentions-spec-239).
   - `GET /api/v1/equipments` liste les intentions que chaque équipement accepte, avec la plage ou les modes que chacune prend.
   - Les mots ont le même sens sur tous les appareils : la position 100 est ouverte, une luminosité est un pourcentage, et un store s'ouvre en se déployant.
   - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention attend 60 s. L'ouverture est refusée quand le portail demande une confirmation.
-- Feat (auth) : **token d'API assistant** (spec 241). `POST /api/v1/me/tokens` accepte `scope: "assistant"` : le token lit les équipements et envoie des intentions, tout le reste est refusé (403 `token_scope`). Pour un pont d'assistant vocal qui ne doit pas détenir un token administrateur.
+- Feat (zones) : **l'historique d'une pièce se lit mieux, surtout sur téléphone** (spec 232, #1462). Une ligne par mesure, avec sa valeur au curseur, son minimum et son maximum au-dessus de la courbe. L'heure reste à l'écran quand on fait défiler.
+- Fix (énergie) : **les totaux d'un équipement qui a changé de zone sont complets** (#1472). Sa page ne gardait que la partie mesurée dans l'une de ses zones, l'année pouvait donc perdre des mois. Les totaux se corrigent seuls, il n'y a rien à faire.
+- Fix (alarmes) : **une alarme se termine avec sa cause, et revient après un rechargement de la page** (#1469). Elle disparaît quand le plugin, le service ou l'équipement concerné est retiré. Un rechargement ne cache plus une alarme encore active : vous pouvez donc en voir une que vous aviez perdue de vue.
+- Fix (sauvegarde) : **la sauvegarde comprend les tables qu'elle oubliait** (#1466) : secrets de double authentification, téléphones inscrits aux notifications, sources de plugins, relevés de recharge de voiture et de météo. Restaurer une archive plus ancienne garde ce qu'elle ne contient pas. **Deux choses à savoir** : l'archive contient en clair les secrets de double authentification, comme les autres secrets qu'elle avait déjà, gardez-la donc en lieu sûr ; et une version plus ancienne de Sowel refuse une archive faite par celle-ci.
+- Sécurité (#1465) : dix codes de double authentification faux en 15 minutes bloquent un moment la double authentification de cet utilisateur. Relier un compte comme SmartThings n'accepte que la réponse à la demande faite par Sowel, une seule fois et dans les 10 minutes. Les routes d'historique de l'API vérifient les noms et les dates qu'elles reçoivent.
+- Fix (plugins) : **une mise à jour de plugin qui échoue revient à la version d'avant** (#1467). Deux installations en même temps ne se gênent plus. Un plugin dont l'identifiant diffère de celui de son paquet est refusé, et le journal dit pourquoi. Aucun plugin de la liste officielle n'est concerné.
+- Plugins et recettes à mettre à jour, en plus des recettes ci-dessus :
+  - Zigbee2MQTT 2.12.1 : les appareils reviennent en ligne quand le broker redémarre (#1452). LoRa2MQTT 2.4.1 : son état est juste quand Sowel démarre avant le broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 et Netatmo Weather 2.3.1 marquent hors ligne les modules injoignables. Panasonic Comfort Cloud 2.3.3 ne montre plus le mot de passe dans les journaux.
+  - Lumière sur mouvement 1.1.3 et Lumière dimmable sur mouvement 1.0.3 : les lumières restent éteintes une fois coupées par la durée maximale.
+- Dépendances : es-toolkit 1.54.0 dans l'interface (#1461). Les tests du client Solite ne dépendent plus de la vitesse de la machine (#1480).
+- Docs : la page Recettes dans [Recettes](user/recipes.md), [Plugins](user/plugins.md), l'historique d'une pièce dans [Zones](user/zones.md), le contenu d'une sauvegarde dans [Déploiement](technical/deployment.md), et les raisons d'arrêt dans [Développement de recettes](technical/recipe-development.md).
+
+---
 
 ## 1.100.x : Des services installés par Sowel
 

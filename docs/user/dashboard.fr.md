@@ -28,6 +28,8 @@ Sur téléphone, les cartes thermostat et pompe à chaleur de piscine affichent 
 
 Un thermostat ouvre son panneau quand vous touchez sa carte sur téléphone, ou cliquez sa tuile en dehors des boutons sur ordinateur. Le panneau reprend les commandes de sa page équipement : la consigne, le mode de fonctionnement (auto, chaud, froid…) et, repliés sous **Autres réglages**, tous les autres réglages de l'appareil, comme la vitesse de ventilation d'une pompe à chaleur ou le profil d'un poêle.
 
+Un **capteur** ouvre son panneau de la même façon, sur téléphone comme sur ordinateur. Le panneau liste tout ce que le capteur remonte : ses mesures avec leur courbe sur 24 heures, sa batterie quel que soit son niveau et, repliées sous **Autres données**, les autres informations, comme la tension ou la force du signal. Quand plusieurs sources remontent la même chose, deux contacts de fenêtre par exemple, chacune a sa ligne avec son nom. Un capteur hors ligne le signale à côté de son titre. **Voir la fiche ›**, en bas, mène à l'historique complet.
+
 Quand une recette pilote l'équipement et a un mode, sa carte affiche ce mode dans une petite pastille sous le titre, à gauche : « Cocoon » sur le poêle tant que presence-thermostat est en cocoon, « Éco » quand il y revient. Elle suit la recette en direct, sur ordinateur comme sur téléphone, et disparaît quand vous désactivez la recette. Sur ordinateur, un clic sur la pastille passe au mode suivant, comme sur la page de la zone. Sur téléphone, le toucher ouvre le panneau de l'équipement, où la même pastille, à côté du titre, change le mode. Quand le toucher agit tout de suite (une prise s'allume ou s'éteint), il n'y a pas de panneau : changez le mode depuis la tuile de la recette ou la page de la zone. Seul l'équipement que la recette pilote l'affiche, jamais les boutons ou capteurs qu'elle ne fait que lire, et seulement pour les recettes qui disent à quel équipement leur mode s'applique (presence-thermostat et smart-socket-heating).
 
 Sur téléphone, un petit signe dans le coin en haut à droite de chaque tuile indique ce que fait une tape, avant de toucher :
@@ -65,9 +67,11 @@ Affiche les données agrégées d'une zone entière. Vous choisissez quelle **fa
 | **Lumières**  | Nombre de lumières allumées / total, avec une action rapide "tout éteindre"                                                                                                                                         |
 | **Volets**    | Nombre de volets ouverts / total, position moyenne                                                                                                                                                                  |
 | **Chauffage** | Température moyenne, statut de chauffage ; avec des radiateurs, leur mode commun (ou « Mixte ») et un bouton flamme pour tous les mettre dans un mode ; le bouton marche/arrêt seulement si la zone a un thermostat |
-| **Capteurs**  | Température, humidité, statut de mouvement                                                                                                                                                                          |
+| **Capteurs**  | Température et humidité moyennes, statut de mouvement ; ouvre un panneau avec chaque capteur                                                                                                                        |
 
-Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce sans voir les détails de chaque équipement.
+Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce entière.
+
+Un widget **Capteurs** couvre la zone et ses sous-zones, et signale un mouvement dès qu'un de leurs capteurs en détecte un. Un capteur hors ligne ne compte ni dans les moyennes ni dans le statut de mouvement. Cliquez ou touchez-le pour ouvrir son panneau : les moyennes, puis une ligne par capteur avec ses propres mesures, pour qu'une pièce froide ne se cache pas derrière une pièce chaude. Une batterie faible est signalée sur la ligne de son capteur, et un capteur hors ligne affiche « Déconnecté » à la place de ses dernières mesures. Une ligne ouvre la fiche du capteur.
 
 ### Tuile de recette
 
@@ -114,7 +118,7 @@ Une icône choisie suit l'équipement exactement comme celle qu'elle remplace : 
 
 ### Configuration des widgets de capteur
 
-Pour les widgets d'équipements capteurs, vous pouvez choisir quelles liaisons de données afficher. Par défaut, toutes les liaisons sont affichées. Si un capteur remonte température, humidité et pression mais que seule la température vous intéresse, vous pouvez masquer les autres.
+Pour les widgets d'équipements capteurs, vous pouvez choisir quelles liaisons de données afficher. Par défaut, toutes les liaisons sont affichées. Si un capteur remonte température, humidité et pression mais que seule la température vous intéresse, vous pouvez masquer les autres. Cela ne change que la tuile : son panneau liste toujours tout.
 
 ### Supprimer des widgets
 

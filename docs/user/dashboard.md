@@ -28,6 +28,8 @@ On a phone, the thermostat and pool heat pump cards show the setpoint next to th
 
 A thermostat opens its panel when you tap its card on a phone, or click its tile outside the buttons on a computer. The panel holds the same controls as its equipment page: the setpoint, the operation mode (auto, heat, cool...) and, folded under **Other settings**, everything else the unit offers, such as a heat pump's fan speed or a stove's profile.
 
+A **sensor** opens its panel the same way, on a phone and on a computer. The panel lists everything the sensor reports: its readings with their 24-hour curve, its battery at any level and, folded under **Other data**, the rest, such as the voltage or the signal strength. When several sources report the same thing, two window contacts for instance, each has its own line with its name. A sensor that is offline says so beside its title. **Open the page ›** at its foot leads to the full history.
+
 When a recipe drives the equipment and has a mode, its card shows that mode as a small pill under the title, on the left: « Cocoon » on the stove while presence-thermostat is in cocoon, « Eco » when it falls back. It follows the recipe live, on a computer and on a phone, and disappears when you turn the recipe off. On a computer, click the pill to move to the next mode, as on the zone page. On a phone, the tap opens the equipment's panel, where the same pill sits beside the title and changes the mode. Where a tap acts at once (a socket switches on or off), there is no panel: change the mode from the recipe's tile or the zone page. Only the equipment the recipe drives gets it, never the buttons or sensors it merely reads, and only for recipes that say which equipment their mode applies to (presence-thermostat and smart-socket-heating).
 
 On a phone, a small sign in the top-right corner of each tile tells you what a tap does before you tap:
@@ -65,9 +67,11 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 | **Lights**   | Number of lights on / total, with a quick "all off" action                                                                                                                              |
 | **Shutters** | Number of shutters open / total, average position                                                                                                                                       |
 | **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when the zone has a thermostat |
-| **Sensors**  | Temperature, humidity, motion status                                                                                                                                                    |
+| **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                         |
 
-Zone widgets give you a quick overview of an entire room without seeing individual equipment details.
+Zone widgets give you a quick overview of an entire room.
+
+A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. A sensor that is offline counts neither in the averages nor in the motion status. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor, and an offline sensor shows « Disconnected » instead of its last readings. A row opens the sensor's page.
 
 ### Recipe tile
 
@@ -114,7 +118,7 @@ A chosen icon follows the equipment exactly like the default one it replaces: sw
 
 ### Sensor widget configuration
 
-For sensor equipment widgets, you can choose which data bindings to display. By default, all bindings are shown. If a sensor reports temperature, humidity, and pressure but you only care about temperature, you can hide the others.
+For sensor equipment widgets, you can choose which data bindings to display. By default, all bindings are shown. If a sensor reports temperature, humidity, and pressure but you only care about temperature, you can hide the others. This only changes the tile: its panel always lists everything.
 
 ### Removing widgets
 

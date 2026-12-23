@@ -23,6 +23,18 @@ export class RecipeLoader {
     this.logger = logger.child({ module: "recipe-loader" });
   }
 
+  /** Switch a recipe package on: load it and start its instances. */
+  async enable(recipeId: string): Promise<void> {
+    this.packageManager.setEnabled(recipeId, true);
+    await this.loadRecipe(recipeId);
+    this.recipeManager.restartInstancesOfRecipe(recipeId);
+  }
+
+  /** Stop (not disable) every running instance of a recipe: its package is going away or off. */
+  stopInstances(recipeId: string): void {
+    this.recipeManager.stopInstancesOfRecipe(recipeId);
+  }
+
   /**
    * Install a recipe from GitHub — download, register, and load immediately.
    */
@@ -42,6 +54,8 @@ export class RecipeLoader {
   async loadNewlyInstalled(recipeId: string): Promise<void> {
     try {
       await this.loadRecipe(recipeId);
+      // Instances left by an earlier uninstall of this package.
+      this.recipeManager.restartInstancesOfRecipe(recipeId);
       this.logger.info({ recipeId }, "Recipe installed and loaded");
     } catch (err) {
       this.logger.error({ err, recipeId }, "Recipe installed but failed to load");
@@ -55,6 +69,8 @@ export class RecipeLoader {
     // Spec 136: unconfirmed personal update probes before touching files.
     await this.packageManager.probePersonalUpdate(recipeId, opts);
     const newManifest = await this.packageManager.updateFiles(recipeId, opts);
+    // A disabled package gets its new files, and runs nothing until enabled.
+    if (!this.packageManager.getById(recipeId)?.enabled) return;
     try {
       await this.loadRecipe(recipeId);
       // Issue #349: running instances would otherwise keep executing the

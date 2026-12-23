@@ -362,6 +362,15 @@ export class OrderConfirmationTracker {
           this.logger.error({ err }, "Failed order tracking failed");
         }
       }),
+      // Nothing is left to confirm on an equipment that is gone: end its alarms.
+      this.eventBus.onType("equipment.removed", (event) => {
+        for (const [key, entry] of this.pending) {
+          if (entry.equipmentId !== event.equipmentId) continue;
+          if (entry.timer) clearTimeout(entry.timer);
+          if (entry.alarmRaised) this.resolveAlarm(entry, "equipment removed");
+          this.pending.delete(key);
+        }
+      }),
       this.eventBus.onType("system.integration.connected", (event) => {
         try {
           this.handleIntegrationConnected(event.integrationId);
@@ -406,6 +415,8 @@ export class OrderConfirmationTracker {
     source?: OrderSource,
     startedAt?: number,
   ): void {
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
     const key = `${equipmentId}:${alias}`;
 
@@ -1323,6 +1334,8 @@ export class OrderConfirmationTracker {
     // The existing entry already carries retried=true, so the single-replay
     // guarantee holds.
     if (source?.kind === "external" && source.channel === RETRY_CHANNEL) return;
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);

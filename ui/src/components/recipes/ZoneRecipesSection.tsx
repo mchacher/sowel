@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import { ChefHat } from "lucide-react";
 import { useRecipes } from "../../store/useRecipes";
 import { useAuth } from "../../store/useAuth";
@@ -25,6 +26,15 @@ export function ZoneRecipesSection({ zoneId, zoneName }: ZoneRecipesSectionProps
   const [showPicker, setShowPicker] = useState(false);
   const [pickedRecipeId, setPickedRecipeId] = useState<string | null>(null);
   const pickerWrapRef = useRef<HTMLDivElement>(null);
+  // Spec 242 — coming from the recipe page's activation panel.
+  const arrival = useLocation().state as { addedRecipeInstance?: string } | null;
+  const addedId = arrival?.addedRecipeInstance;
+
+  // The browser keeps a page's state across a reload and Back: forget it there,
+  // so « Just added » is only said on arrival.
+  useEffect(() => {
+    if (addedId) window.history.replaceState({ ...window.history.state, usr: null }, "");
+  }, [addedId]);
 
   useEffect(() => {
     fetchRecipes();
@@ -91,6 +101,7 @@ export function ZoneRecipesSection({ zoneId, zoneName }: ZoneRecipesSectionProps
                 key={`group-${block.recipeId}`}
                 recipeId={block.recipeId}
                 instances={block.instances}
+                addedId={addedId}
                 recipes={recipes}
                 zoneId={zoneId}
               />
@@ -100,6 +111,7 @@ export function ZoneRecipesSection({ zoneId, zoneName }: ZoneRecipesSectionProps
                 instance={block.instance}
                 recipes={recipes}
                 zoneId={zoneId}
+                added={block.instance.id === addedId}
               />
             ),
           )}

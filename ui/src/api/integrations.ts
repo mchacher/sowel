@@ -117,7 +117,7 @@ export async function installPlugin(
   repo: string,
   confirmed = false,
   expectedSha256?: string,
-): Promise<PluginManifest> {
+): Promise<{ success: boolean; manifest?: PluginManifest }> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getAccessToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -138,7 +138,7 @@ export async function installPlugin(
         `HTTP ${response.status}: ${response.statusText}`,
     );
   }
-  return (await response.json()) as PluginManifest;
+  return (await response.json()) as { success: boolean; manifest?: PluginManifest };
 }
 
 export async function uninstallPlugin(id: string): Promise<{ success: boolean }> {

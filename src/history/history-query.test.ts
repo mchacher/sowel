@@ -267,6 +267,34 @@ describe("buildFluxQuery", () => {
   });
 });
 
+describe("Flux string escaping", () => {
+  const payload = 'x") |> yield() // \\ ${evil}';
+  const escaped = 'x\\") |> yield() // \\\\ \\${evil}';
+
+  it("keeps an injection payload inside the string literal", () => {
+    const flux = buildFluxQuery({
+      ...baseParams,
+      equipmentId: payload,
+      alias: payload,
+      resolution: "raw",
+    });
+    expect(flux).toContain(`r.equipmentId == "${escaped}"`);
+    expect(flux).toContain(`r.alias == "${escaped}"`);
+    expect(flux).not.toContain(`"${payload}"`);
+  });
+
+  it("escapes the carry-in query too", () => {
+    const flux = buildLastBeforeQuery({
+      bucket: "sowel",
+      equipmentId: payload,
+      alias: "a",
+      from: new Date(),
+      lookbackMs: 1000,
+    });
+    expect(flux).toContain(`r.equipmentId == "${escaped}"`);
+  });
+});
+
 describe("queryHistory", () => {
   it("returns an empty raw result when Influx is not configured", async () => {
     const res = await queryHistory(

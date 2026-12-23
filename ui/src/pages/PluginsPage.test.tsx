@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor, within, userEvent } from "../test-utils";
 import i18n from "../i18n";
 import { PluginsPage } from "./PluginsPage";
@@ -84,14 +85,38 @@ describe("PluginsPage (#749)", () => {
   });
 
   it("keeps the installed version and the description out of the row", async () => {
-    vi.mocked(api.getPlugins).mockResolvedValue([recipe()]);
+    vi.mocked(api.getPlugins).mockResolvedValue([installed()]);
     render(<PluginsPage />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /Recipes/ }));
-
-    expect(await screen.findByText("Solar water heater")).toBeTruthy();
+    expect(await screen.findByText("Zigbee2MQTT")).toBeTruthy();
     // The unclamped description was what made one card fill the whole screen.
-    expect(screen.queryByText(/Heats the water tank/)).toBeNull();
+    expect(screen.queryByText("Zigbee to MQTT bridge.")).toBeNull();
+    expect(screen.queryByText("2.4.0")).toBeNull();
+  });
+
+  it("leaves recipes to their own page, in the lists, the counts and the banner (spec 242)", async () => {
+    vi.mocked(api.getPlugins).mockResolvedValue([
+      installed({ latestVersion: "2.5.0" }),
+      recipe({ latestVersion: "0.2.0" }),
+    ]);
+    vi.mocked(api.getPluginStore).mockResolvedValue([recipe().manifest]);
+    render(
+      <MemoryRouter>
+        <PluginsPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Zigbee2MQTT")).toBeTruthy();
+    expect(screen.queryByText("Solar water heater")).toBeNull();
+    expect(screen.queryByText(/plugin updates available/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Installed ?1$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Store ?0$/ })).toBeTruthy();
+
+    await userEvent.type(screen.getByPlaceholderText("Search plugins..."), "heater");
+    expect(screen.getByRole("link", { name: "Look in the recipes" })).toHaveProperty(
+      "pathname",
+      "/recipes",
+    );
   });
 
   it("opens the detail sheet from the row, uninstall included", async () => {

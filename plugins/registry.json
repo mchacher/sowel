@@ -21,11 +21,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.4.0",
+    "version": "2.4.1",
     "tags": ["lora", "mqtt", "iot", "sensors"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "2979ccd20dfd6994ec6f2ab7f0f03398eb4538fa3ca327c9c9978bb82b84c3ed"
+    "sha256": "76c9b099a77b7c9c0e03c78d839ba4d02d107222df24a7cdc3e817cae1195d29"
   },
   {
     "id": "tasmota",
@@ -49,11 +49,11 @@
     "icon": "AirVent",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-panasonic-cc",
-    "version": "2.3.2",
+    "version": "2.3.3",
     "tags": ["panasonic", "ac", "heating", "cooling", "comfort-cloud"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "447646d981ad664819763e665412e8509fd393ec2297772f0322c94df86a1571"
+    "sha256": "446d4e8d220a38d5de607317be83b04e14c201f1beefd60edeb65ae2777e1cd7"
   },
   {
     "id": "mcz_maestro",
@@ -77,11 +77,11 @@
     "icon": "Zap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-energy",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "tags": ["legrand", "energy", "consumption", "solar", "production"],
     "sowelVersion": ">=1.2.9",
     "owner": "mchacher",
-    "sha256": "7751b012796e3fb8c65b1a9d002f29163afada561615baaa990721d93ea30656"
+    "sha256": "d530114800d5ad7e7072d3b8ad44bc14af58bd20397ae1c8a8e7ca6d51b372ae"
   },
   {
     "id": "legrand_control",
@@ -91,11 +91,11 @@
     "icon": "PlugZap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-control",
-    "version": "2.2.0",
+    "version": "2.2.1",
     "tags": ["legrand", "netatmo", "light", "shutter", "plug"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "7dfd93114b00a4f7d8116143d79945c5fcc540855d2d7bee8acd89cb9bccaefe"
+    "sha256": "cf8c810a8bb425ff2d6e12160a2434941ecb2e0a0728f2cc54c1bd923c9e960b"
   },
   {
     "id": "netatmo_weather",
@@ -105,11 +105,11 @@
     "icon": "CloudSun",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-netatmo-weather",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "tags": ["weather", "netatmo", "temperature", "humidity", "rain", "wind"],
     "sowelVersion": ">=1.74.0",
     "owner": "mchacher",
-    "sha256": "ef26bd3d6c7a0a48e60c4bf7725afcb37a083af65af2015ba5e1fe58387eb6e6"
+    "sha256": "5ef6544a5e27c25bc862e5cfaf9a1d192bb36f80f6ad23a3bd2725f4b2e34292"
   },
   {
     "id": "weather-forecast",
@@ -225,7 +225,7 @@
     "icon": "Heater",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-heater",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "tags": ["automation", "heating", "presence", "heater"],
     "i18n": {
       "fr": {
@@ -235,7 +235,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "bbc14aa00f706f5ec395d3b5fbe28ae300525781021b7bea2ba0c0b6f5126229"
+    "sha256": "a914b0c6c3a5d354a6085c36f4611373c2dbd5abbe3f1cdd007f69f82b111bfc"
   },
   {
     "id": "presence-thermostat",
@@ -246,7 +246,7 @@
     "icon": "Thermometer",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-thermostat",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "tags": ["automation", "heating", "thermostat", "presence"],
     "i18n": {
       "fr": {
@@ -256,7 +256,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "0f648d6aad7c285bd2ffd6a54f7f4864436b73101e6eb2fcc01ec2bf49acc6c0"
+    "sha256": "426652be928f8db324c9f498b2040f63600c749b44eb91697290972cb474e1af"
   },
   {
     "id": "motion-light",
@@ -267,7 +267,7 @@
     "icon": "Lightbulb",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "tags": ["automation", "motion", "light"],
     "i18n": {
       "fr": {
@@ -277,7 +277,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "d245941408843214e69f28f132383f56b0aaea42795616368408ee5dc07896d7"
+    "sha256": "6c3a68b92ab3659f605f60dcc873806ea346d4a342edd21e71328279d80c697c"
   },
   {
     "id": "state-trigger-light",
@@ -309,7 +309,7 @@
     "icon": "SunDim",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light-dimmable",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "tags": ["automation", "motion", "light", "dimmable", "brightness"],
     "i18n": {
       "fr": {
@@ -319,7 +319,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "59f578bee5ad87c26d819eb36c8856a93b7d02a7d797bf58619f9959d57fd822"
+    "sha256": "c216afd2fcbe56e4054a427c4aeb819dcb144411ffd77fd2601ccdc70f43e866"
   },
   {
     "id": "auto-watering",
@@ -330,7 +330,7 @@
     "icon": "Droplets",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-watering",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "tags": ["watering", "irrigation", "garden", "rain", "automation"],
     "i18n": {
       "fr": {
@@ -340,7 +340,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "f2886a226a700f5c5697e1a606789dda58f59833ae745dd0cebf2dd279c52415"
+    "sha256": "c8081bc98df0ba2ef5cfa65b7a86bea49921fee9b8d23ff730dcfa0ca95de5d2"
   },
   {
     "id": "pool-pump-schedule",
@@ -351,7 +351,7 @@
     "icon": "Waves",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-pool-pump-schedule",
-    "version": "1.9.1",
+    "version": "1.9.2",
     "tags": ["pool", "pump", "heating", "schedule", "automation", "temperature", "solar", "energy"],
     "i18n": {
       "fr": {
@@ -361,7 +361,7 @@
     },
     "sowelVersion": ">=1.52.0",
     "owner": "mchacher",
-    "sha256": "db647c7c78ee17e633cf5a064fcba52e7a85848cfc6859e239202434f8bac18c"
+    "sha256": "10f9959089f386043938a2766b16ecb936ce5066f20eeba01ef5a27bb3fd2f40"
   },
   {
     "id": "freecooling",

@@ -6,6 +6,7 @@ import type { IntegrationRegistry } from "../../integrations/integration-registr
 import type { AuthService } from "../../auth/auth-service.js";
 import { optionalAuth } from "../../auth/auth-middleware.js";
 import type { Logger } from "../../core/logger.js";
+import type { ActiveAlarmTracker } from "../../core/active-alarms.js";
 
 const pkg = JSON.parse(
   readFileSync(resolve(import.meta.dirname ?? ".", "../../../package.json"), "utf-8"),
@@ -15,13 +16,15 @@ interface HealthDeps {
   deviceManager: DeviceManager;
   integrationRegistry: IntegrationRegistry;
   authService: AuthService;
+  /** Alarms raised and not resolved, for a client rebuilding its banner after a reconnect. */
+  activeAlarms?: ActiveAlarmTracker;
   logger: Logger;
 }
 
 const startTime = Date.now();
 
 export function registerHealthRoutes(app: FastifyInstance, deps: HealthDeps): void {
-  const { deviceManager, integrationRegistry, authService } = deps;
+  const { deviceManager, integrationRegistry, authService, activeAlarms } = deps;
 
   // The route stays in PUBLIC_ROUTES: `scripts/install.sh` polls it to decide
   // when a fresh stack is ready, and uptime monitors need it to answer without
@@ -55,6 +58,8 @@ export function registerHealthRoutes(app: FastifyInstance, deps: HealthDeps): vo
     return {
       ...liveness,
       integrations,
+      // Same visibility as the `system.alarm.*` events, which every role receives.
+      alarms: activeAlarms?.getAll() ?? [],
       devices: {
         total: deviceManager.getDeviceCount(),
         online: statusCounts.online ?? 0,

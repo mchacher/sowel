@@ -4,6 +4,7 @@ import {
   Box,
   Radio,
   Calendar,
+  ChefHat,
   ReceiptText,
   Sun,
   Plug,
@@ -48,6 +49,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { to: "/equipments", labelKey: "nav.equipments", icon: Box, group: "property", adminOnly: false },
   { to: "/devices", labelKey: "nav.devices", icon: Radio, group: "property", adminOnly: true },
   { to: "/calendar", labelKey: "nav.calendar", icon: Calendar, group: "property", adminOnly: true },
+  // Spec 242 — the automations of the house, out of the Plugins page.
+  { to: "/recipes", labelKey: "nav.recipes", icon: ChefHat, group: "property", adminOnly: true },
   {
     to: "/contract",
     labelKey: "nav.contract",

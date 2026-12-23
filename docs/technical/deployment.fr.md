@@ -226,6 +226,8 @@ Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Se
 
 Les backups capturent SQLite, les données InfluxDB et tous les fichiers `data/*` dynamiques dans un seul ZIP.
 
+Tout ce qui ne peut pas être reconstruit est sauvegardé, y compris les inscriptions MFA (secrets TOTP et codes de secours). Laissés de côté volontairement : les appareils MFA de confiance (un appareil restauré pourrait faire revivre un navigateur révoqué), les actions minutées en attente (restaurées des jours plus tard, elles pourraient déclencher un ordre), les journaux et les compteurs d'exécution. Restaurer une archive antérieure à une table laisse les lignes en place de cette table.
+
 Les sessions ne sont pas sauvegardées : après une restauration, tout le monde se reconnecte. Une restauration ne peut ainsi pas rouvrir une session fermée depuis le backup par un changement de mot de passe, une désactivation ou un changement de rôle (issue #1309).
 
 ### Backup manuel (export)
