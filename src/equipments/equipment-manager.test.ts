@@ -1830,6 +1830,43 @@ describe("EquipmentManager", () => {
         vi.useRealTimers();
       }
     });
+
+    it("ends the order-fail alarm when the integration is uninstalled, and can raise it again", async () => {
+      vi.useFakeTimers();
+      try {
+        const zone = zoneManager.create({ name: "Salon" });
+        const eq = manager.create({ name: "Lampe", type: "light_onoff", zoneId: zone.id });
+        const { orderIds } = seedDevice(db, {
+          name: "Relay",
+          orderKeys: [{ key: "state", type: "boolean", valueOn: "ON", valueOff: "OFF" }],
+        });
+        manager.addOrderBinding(eq.id, orderIds[0], "state");
+        const count = (type: string) =>
+          events.filter(
+            (e) => e.type === type && "alarmId" in e && e.alarmId === "order-fail:zigbee2mqtt",
+          ).length;
+        const fail = async () => {
+          const p = manager.executeOrder(eq.id, "state", true);
+          await vi.advanceTimersByTimeAsync(2000);
+          await p;
+        };
+
+        // Nothing standing: nothing to say.
+        manager.forgetIntegration("zigbee2mqtt");
+        expect(count("system.alarm.resolved")).toBe(0);
+
+        failOrderKeys.add("state");
+        await fail();
+        manager.forgetIntegration("zigbee2mqtt");
+        manager.forgetIntegration("zigbee2mqtt");
+        expect(count("system.alarm.resolved")).toBe(1);
+
+        await fail();
+        expect(count("system.alarm.raised")).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   // ============================================================

@@ -484,7 +484,10 @@ export async function createServer(deps: ServerDeps) {
     pluginLoader,
     recipeLoader,
     integrationRegistry,
-    onUninstalled: (pluginId) => serviceWiring?.forgetPlugin(pluginId),
+    onUninstalled: (pluginId) => {
+      serviceWiring?.forgetPlugin(pluginId);
+      equipmentManager.forgetIntegration(pluginId);
+    },
     auditLogger,
     userManager,
     logger,
