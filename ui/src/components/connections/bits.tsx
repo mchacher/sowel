@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { PluginIcon } from "../plugins/PluginIcon";
 import { Notice } from "../services/ServiceBits";
 import { btnSecondary } from "../shared-access/ui";
+import { copyToClipboard } from "../../lib/clipboard";
 import { useServices } from "../../store/useServices";
 import { reloadHouse } from "./house-store";
 
@@ -165,21 +166,27 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 /** A value to copy onto a device. */
 export function CopyLine({ label, value }: { label: string; value: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const Icon = copied ? Check : Copy;
   return (
     <div className="flex items-center gap-3 py-1.5 text-small">
       <dt className="w-28 text-text-secondary shrink-0">{label}</dt>
-      <dd className="min-w-0 flex-1 text-text break-all">{value}</dd>
+      <dd className="min-w-0 flex-1 text-text break-all">
+        {value}
+        {copied === false && (
+          <span role="status" className="block text-caption text-warning-ink">
+            {t("connections.copyFailed")}
+          </span>
+        )}
+      </dd>
       <button
         type="button"
         aria-label={t("connections.copy", { label })}
         className="p-1.5 rounded-sm text-text-tertiary hover:text-text hover:bg-border-light cursor-pointer"
         onClick={() => {
-          // Only on a secure page: without it, the value is there to be selected.
-          void navigator.clipboard?.writeText(value).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+          void copyToClipboard(value).then((done) => {
+            setCopied(done);
+            if (done) setTimeout(() => setCopied(null), 1500);
           });
         }}
       >

@@ -101,7 +101,7 @@ Le fichier `manifest.json` décrit le plugin à Sowel. Il vit à la racine du r�
 | `name`         | string                  | Oui    | Nom d'affichage lisible présenté dans l'UI.                                                                                                                                                                                                                          |
 | `version`      | string                  | Oui    | Version SemVer (par ex. `0.2.0`). **Doit être mise à jour à chaque release.** Voir [Versioning](#versioning).                                                                                                                                                        |
 | `description`  | string                  | Oui    | Courte description (une phrase) affichée dans le store de plugins et la page intégrations.                                                                                                                                                                           |
-| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur les pages Plugins et Intégrations. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`.                                          |
+| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur la page Connexions. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`.                                                         |
 | `author`       | string                  | Non    | Nom de l'auteur ou organisation.                                                                                                                                                                                                                                     |
 | `sowelVersion` | string                  | Non    | Plage SemVer des versions Sowel compatibles (par ex. `>=0.10.0`).                                                                                                                                                                                                    |
 | `settings`     | IntegrationSettingDef[] | Non    | Tableau de définitions de réglages pour le formulaire de configuration UI. Voir [Réglages](#reglages).                                                                                                                                                               |
@@ -1241,7 +1241,7 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 
 ### Sources personnelles (spec 136)
 
-Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Catalogue, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
+Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Connexions, **Ajouter**, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
 
 | Niveau        | Listé dans                | Ancre d'intégrité                     | Friction à l'installation                     |
 | ------------- | ------------------------- | ------------------------------------- | --------------------------------------------- |
@@ -1267,9 +1267,9 @@ Quand votre plugin est prêt à être partagé, le niveau communautaire est la v
 
 Il y a **deux endroits** où la version compte, et ils ont des objectifs différents :
 
-1. **`manifest.json` (dans le repo du plugin)** : le champ `version` ici est lu lors de l'installation du plugin. Il est stocké dans la base de Sowel et affiché dans l'**onglet "Installed"** de l'UI Plugins.
+1. **`manifest.json` (dans le repo du plugin)** : le champ `version` ici est lu lors de l'installation du plugin. Il est stocké dans la base de Sowel et affiché sur la page de l'intégration, dans **Connexions**.
 
-2. **`plugins/registry.json` (dans le repo Sowel)** : le champ `version` ici est affiché dans l'**onglet "Store"** de l'UI Plugins, montrant aux utilisateurs quelle version est disponible à l'installation.
+2. **`plugins/registry.json` (dans le repo Sowel)** : le champ `version` ici est celle que reçoit une nouvelle installation, et celle que Sowel propose comme mise à jour sur la page **Connexions**.
 
 **Règles :**
 

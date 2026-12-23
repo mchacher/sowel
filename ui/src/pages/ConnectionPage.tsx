@@ -17,6 +17,7 @@ import {
   refreshIntegration,
   restartIntegration,
 } from "../api";
+import { startSetup } from "../api/connections";
 import { providersOf } from "../lib/service-form";
 import { localized, serviceTone, shownInput } from "../lib/service-text";
 import { useServices } from "../store/useServices";
@@ -38,6 +39,7 @@ import {
 import { SourceValues } from "../components/connections/DeviceAccess";
 import { InstallFailure } from "../components/connections/InstallFailure";
 import { faultOf, type Fault } from "../components/connections/faults";
+import { keepMoved, readMoved, signatureOf, type Moved } from "../components/connections/moved";
 import { currentChoices } from "../components/connections/needs";
 import {
   addPath,
@@ -113,6 +115,7 @@ export function ConnectionPage() {
           instances={house.instances}
           onClose={() => setRemoving(null)}
           onRemoved={() => {
+            keepMoved(id, null);
             refreshPluginUpdateCount();
             navigate(CONNECTIONS);
           }}
@@ -137,7 +140,11 @@ function Body({
   const { id, deviceCount, offlineDeviceCount, sources = [] } = integration;
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState<string | null>(null);
-  const [moved, setMoved] = useState<{ capability: string; integrations: string[] } | null>(null);
+  const [moved, setMovedState] = useState(() => readMoved(id));
+  const setMoved = (next: Moved | null) => {
+    keepMoved(id, next);
+    setMovedState(next);
+  };
   const [adding, setAdding] = useState<ServiceCatalogItem | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,8 +159,8 @@ function Body({
   const fault = faultOf(integration, house);
   const { setup } = house;
   const mine = setup?.integrationId === id && setup.status !== "done" ? setup : null;
-  // A change that failed moved nothing.
-  if (moved && mine?.status === "failed") setMoved(null);
+  const sourceNow = (capability: string) =>
+    signatureOf(currentChoices(integration, house)[capability]);
   const personal = entry.tier === "personal";
   // The service it alone uses is set from here.
   const own = house.instances.filter((i) => ownerOf(i, house.entries) === id);
@@ -171,6 +178,14 @@ function Body({
     await reloadHouse();
     setRunning(null);
   };
+  /** These instances, and no other: one more, or one less. */
+  const use = (capability: string, instanceIds: string[]) =>
+    act("use", async () => {
+      const setup = await startSetup(id, {
+        sources: { [capability]: { kind: "instance", instanceIds } },
+      });
+      useServices.setState({ setup });
+    });
   const signIn = () =>
     act("signIn", async () => {
       const { url } = await getPluginOAuthUrl(id);
@@ -244,7 +259,8 @@ function Body({
             onEdit={fields.length + own.length > 0 ? () => setEditing(true) : undefined}
           />
         )}
-        {moved && !mine && (
+        {/* A change that failed, or is not over, moved nothing. */}
+        {moved && !mine && sourceNow(moved.capability) !== moved.from && (
           <Notice
             kind="info"
             title={t("connections.moved.title", {
@@ -327,6 +343,7 @@ function Body({
                   locked={setup?.status === "running"}
                   onChange={() => setChanging(source.capability)}
                   onAdd={setAdding}
+                  onUse={(ids) => void use(source.capability, ids)}
                 />
               ))}
             </ul>
@@ -385,7 +402,11 @@ function Body({
                 house.entries.find((e) => e.id === i)?.kind === "push" &&
                 house.integrations.some((known) => known.id === i && known.deviceCount > 0),
             );
-            setMoved(push.length > 0 ? { capability: changing, integrations: push } : null);
+            setMoved(
+              push.length > 0
+                ? { capability: changing, integrations: push, from: sourceNow(changing) }
+                : null,
+            );
           }}
         />
       )}
@@ -717,6 +738,7 @@ function SourceRow({
   locked,
   onChange,
   onAdd,
+  onUse,
 }: {
   source: IntegrationSource;
   house: ConnectionsHouse;
@@ -724,6 +746,8 @@ function SourceRow({
   locked: boolean;
   onChange: () => void;
   onAdd: (service: ServiceCatalogItem) => void;
+  /** Take these instances from now on. */
+  onUse: (instanceIds: string[]) => void;
 }) {
   const { t } = useTranslation();
   const { capability, instances, multiple } = source;
@@ -734,6 +758,13 @@ function SourceRow({
     multiple &&
     house.canInstall &&
     providersOf(capability, house.services).find((s) => s.compatible && s.manifest.multiple);
+  // Installed on its own, or left earlier: it can be used beside the others.
+  const free =
+    multiple && used.length > 0
+      ? house.instances.filter(
+          (i) => i.provides.includes(capability) && !instances.includes(i.id) && !i.busy,
+        )
+      : [];
   const link = "text-body text-text hover:text-primary hover:underline break-words";
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
@@ -744,6 +775,17 @@ function SourceRow({
               {i.name}
             </Link>
             <ToneLabel tone={serviceTone(i.state)}>{t(`services.state.${i.state}`)}</ToneLabel>
+            {used.length > 1 && (
+              <button
+                type="button"
+                className={btnLink}
+                disabled={locked}
+                aria-label={t("connections.need.stopUsingOne", { name: i.name })}
+                onClick={() => onUse(instances.filter((other) => other !== i.id))}
+              >
+                {t("connections.need.stopUsing")}
+              </button>
+            )}
           </li>
         ))}
         {external && (
@@ -765,7 +807,18 @@ function SourceRow({
           </li>
         )}
       </ul>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {free.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            className={btnLink}
+            disabled={locked}
+            onClick={() => onUse([...instances, i.id])}
+          >
+            {t("connections.need.useToo", { name: i.name })}
+          </button>
+        ))}
         {another && used.length > 0 && (
           <button
             type="button"

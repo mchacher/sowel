@@ -33,9 +33,10 @@ export function NeedsFields({
   const { t } = useTranslation();
   const asked = new Set<string>();
   // Changing one, the others show only if the change brings them.
-  const shown = ({ capability, choice }: Need) =>
+  const shown = ({ capability, choice, sharedWith }: Need) =>
     !open ||
     capability === open ||
+    sharedWith !== null ||
     choice.kind === "new" ||
     (choice.kind === "external" && !choice.key);
   const mustType = form.needs.some(
@@ -143,6 +144,11 @@ function NeedCard({
       1;
     return twice && rest.length > 0 ? `${address} (${rest.join(", ")})` : address;
   };
+  const shared = need.sharedWith && (
+    <p className="mt-1 text-small text-text-secondary">
+      {t("connections.need.sharedWith", { name: need.sharedWith })}
+    </p>
+  );
   const isThere = choice.kind === "instance" || (choice.kind === "external" && !!choice.key);
   if (isThere && !changing) {
     return (
@@ -157,6 +163,7 @@ function NeedCard({
               ? t("connections.need.installed")
               : t("connections.need.elsewhere", { address: nameOf(choice) })}
           </p>
+          {shared}
         </div>
         <button type="button" className={btnLink} onClick={() => setChanging(true)}>
           {t("connections.change.action")}
@@ -177,11 +184,6 @@ function NeedCard({
   );
   const address = (
     <div className="space-y-3">
-      {need.sharedWith && (
-        <p className="text-small text-text-secondary">
-          {t("connections.need.sharedWith", { name: need.sharedWith })}
-        </p>
-      )}
       {fields.map((f) => (
         <TextField
           key={f.key}
@@ -227,6 +229,7 @@ function NeedCard({
           {any && !open && (
             <p className="text-small text-text-secondary">{localized(any.description)}</p>
           )}
+          {shared}
         </div>
       </div>
       <div className="mt-2 sm:pl-[30px]" role={only ? undefined : "radiogroup"} aria-label={label}>

@@ -17,7 +17,7 @@ import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceStore } from "./service-store.js";
-import { mergeList, ServiceWiring } from "./service-wiring.js";
+import { restartIntegration, mergeList, ServiceWiring } from "./service-wiring.js";
 
 const logger = createLogger("silent").logger;
 const catalog = JSON.parse(
@@ -281,6 +281,50 @@ describe("ServiceWiring", () => {
     expect(store.list()).toHaveLength(1);
   });
 
+  it("takes back what the services had written, and leaves what was typed (spec 243)", async () => {
+    settings.set("integration.zigbee2mqtt.base_topic", "maison");
+    z2m("house", "garage");
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"]);
+    expect(value("base_topic")).toBe("maison, garage");
+    expect(value("mqtt_url")).toContain("sowel-broker");
+    manifests = []; // the plugin is gone when it is forgotten
+    wiring.forgetPlugin("zigbee2mqtt");
+    manifests = [plugin];
+    expect(value("base_topic")).toBe("maison");
+    expect(value("mqtt_url")).toBe("");
+    expect(value("mqtt_password")).toBe("");
+    expect(wiring.sources("zigbee2mqtt")[0].external).toBeNull();
+    expect(wiring.externals().filter((e) => e.capability === "mqtt-broker")).toEqual([]);
+  });
+
+  it("keeps an address typed over the one of a service", async () => {
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    settings.set("integration.zigbee2mqtt.mqtt_url", "mqtt://mine:1883");
+    wiring.forgetPlugin("zigbee2mqtt");
+    expect(value("mqtt_url")).toBe("mqtt://mine:1883");
+  });
+
+  it("replaces the list typed when asked to, and keeps an alias of the same topic", async () => {
+    settings.set("integration.zigbee2mqtt.base_topic", "maison, garage:Garage");
+    z2m("house", "garage");
+    await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"], { insteadOf: true });
+    expect(value("base_topic")).toBe("garage:Garage");
+  });
+
+  it("does not start again an integration paused while it was stopping", async () => {
+    let registered: unknown = integration;
+    const registry = { getById: () => registered as never };
+    integration.stop.mockImplementationOnce(async () => {
+      registered = undefined;
+    });
+    await restartIntegration(registry, integration as never);
+    expect(integration.start).not.toHaveBeenCalled();
+    registered = integration;
+    await restartIntegration(registry, integration as never);
+    expect(integration.start).toHaveBeenCalledOnce();
+  });
+
   describe("diagnosis", () => {
     beforeEach(async () => {
       z2m("a", "za");
@@ -361,12 +405,28 @@ describe("ServiceWiring", () => {
     it("keeps a secret left empty, and nothing else", () => {
       type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me", mqtt_password: "hush" });
       const { key } = wiring.externals()[0];
-      expect(wiring.mergeExternal(key, { url: " mqtt://b ", username: "", password: "" })).toEqual({
+      const typed = { url: " mqtt://b ", username: "me", password: "" };
+      expect(wiring.mergeExternal(key, typed)).toEqual({
         url: "mqtt://b",
-        username: "",
+        username: "me",
         password: "hush",
       });
+      // No user any more: a password alone keeps the plugins from connecting.
+      expect(wiring.mergeExternal(key, { ...typed, username: "" })).toEqual({
+        url: "mqtt://b",
+        username: "",
+        password: "",
+      });
       expect(() => wiring.externalValues("nope")).toThrow(/not used any more/);
+    });
+
+    it("carries a login nobody saw over to another address, unless one is typed", () => {
+      type({ mqtt_url: "mqtt://me:s3cret@nas:1883" });
+      const { key } = wiring.externals()[0];
+      const url = (given: string) => wiring.mergeExternal(key, { url: given }).url;
+      expect(url("mqtt://nas:1883")).toBe("mqtt://me:s3cret@nas:1883");
+      expect(url("mqtts://nas2:8883")).toBe("mqtts://me:s3cret@nas2:8883");
+      expect(url("mqtt://you:pw@nas2")).toBe("mqtt://you:pw@nas2");
     });
 
     it("tells every fault of a chain, the end of it first", async () => {

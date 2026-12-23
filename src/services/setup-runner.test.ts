@@ -77,6 +77,7 @@ describe("SetupRunner (spec 243)", () => {
   let runner: SetupRunner;
   let manifests: PluginManifest[];
   let offered: OfferedPackage[];
+  let load: Mock<(id: string) => Promise<void>>;
   let installPackage: Mock<(o: OfferedPackage, confirmed: boolean) => Promise<void>>;
   let dir: string;
   let integration: {
@@ -137,6 +138,9 @@ describe("SetupRunner (spec 243)", () => {
       logger,
     });
     manager.attachWiring(wiring);
+    load = vi.fn(async () => {
+      throw new Error("no such file");
+    });
     runner = new SetupRunner({
       serviceManager: manager,
       wiring,
@@ -144,6 +148,7 @@ describe("SetupRunner (spec 243)", () => {
       integrationRegistry,
       manifests: () => manifests,
       enabled: () => !paused,
+      load,
       offered: (id) => offered.find((o) => o.manifest.id === id),
       installPackage,
       settingInfo: (_, key) => (key === "every" ? { min: 5 } : undefined),
@@ -289,6 +294,10 @@ describe("SetupRunner (spec 243)", () => {
 
   it("asks about every data kept before anything starts", async () => {
     await setup("zigbee2mqtt", { sources: { zigbee2mqtt: newZ2m, "mqtt-broker": newBroker } });
+    await expect(manager.uninstall(instance("zigbee2mqtt").id)).rejects.toMatchObject({
+      code: "in_use",
+    });
+    wiring.forgetPlugin("zigbee2mqtt");
     for (const id of ["zigbee2mqtt", "mosquitto"]) {
       await (
         await manager.uninstall(instance(id).id)
@@ -632,6 +641,64 @@ describe("SetupRunner (spec 243)", () => {
     expect(runner.current()).toBeNull();
   });
 
+  it("does not take the address of a removed service for one elsewhere", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": newBroker } });
+    wiring.forgetPlugin("tasmota");
+    await (
+      await manager.uninstall(instance("mosquitto").id, { deleteData: true })
+    ).done;
+    docker.pulled = [];
+    docker.pull = async () => {
+      throw new Error("no Internet");
+    };
+    const job = await setup("tasmota", { sources: { "mqtt-broker": newBroker } });
+    expect(job.status).toBe("failed");
+    expect(wiring.externals()).toEqual([]);
+    expect(wiring.sources("tasmota")[0]).toMatchObject({ instances: [], external: null });
+  });
+
+  it("leaves the network of a Zigbee2MQTT elsewhere for the one it installs", async () => {
+    settings.setMany({
+      "integration.zigbee2mqtt.mqtt_url": "mqtt://nas:1883",
+      "integration.zigbee2mqtt.base_topic": "maison",
+    });
+    await setup("zigbee2mqtt", { sources: both });
+    expect(value("zigbee2mqtt", "base_topic")).toBe("zigbee2mqtt");
+  });
+
+  it("gives a stopped service its new dongle before starting it", async () => {
+    await setup("zigbee2mqtt", { sources: both });
+    const { id } = instance("zigbee2mqtt");
+    db.prepare(
+      "UPDATE managed_service_instances SET state='needs_attention', state_reason='device_missing' WHERE id=?",
+    ).run(id);
+    const recreate = vi.spyOn(manager, "recreate").mockRejectedValue(new Error("no such dongle"));
+    const job = await setup("zigbee2mqtt", {
+      sources: {
+        zigbee2mqtt: { kind: "instance", instanceIds: [id], inputs: { adapter: "ember" } },
+      },
+    });
+    expect(kinds(job).slice(0, 2)).toEqual(["open done", "run done"]);
+    expect(recreate).not.toHaveBeenCalled();
+    expect(manager.get(id).state).toBe("running");
+  });
+
+  it("goes on when an integration that moves along is removed meanwhile", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": nas() } });
+    await setup("shelly_mqtt", { sources: { "mqtt-broker": nas() } });
+    const pull = docker.pull;
+    docker.pull = async (ref, progress) => {
+      manifests = manifests.filter((m) => m.id !== "shelly_mqtt");
+      return pull(ref, progress);
+    };
+    const job = await setup("tasmota", {
+      sources: { "mqtt-broker": newBroker },
+      alsoFor: { "mqtt-broker": ["shelly_mqtt"] },
+    });
+    expect(job.status).toBe("done");
+    expect(value("tasmota", "mqtt_url")).toContain("sowel-mosquitto");
+  });
+
   it("does not fail the setup of an integration that does not start", async () => {
     integration!.start = async () => {
       throw new Error("wrong password");
@@ -643,6 +710,13 @@ describe("SetupRunner (spec 243)", () => {
     integration = null;
     const job = await setup("lamps", { settings: { hub: "http://x" } });
     expect(job).toMatchObject({ status: "failed", error: { code: "integration_not_loaded" } });
+    // Its download had failed when Sowel started: a second try brings it back.
+    const back = { isConfigured: () => true, start: vi.fn(), stop: vi.fn() };
+    load.mockImplementationOnce(async () => {
+      integration = back;
+    });
+    expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
+    integration = null;
     paused = true;
     expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
   });

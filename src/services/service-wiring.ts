@@ -4,7 +4,10 @@ import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
-import type { IntegrationRegistry } from "../integrations/integration-registry.js";
+import type {
+  IntegrationPlugin,
+  IntegrationRegistry,
+} from "../integrations/integration-registry.js";
 import type {
   CapabilityInfo,
   ExternalService,
@@ -37,10 +40,25 @@ export interface ServiceWiringDeps {
 type External = ExternalService & { secretValues: Map<string, Record<string, string>> };
 
 /** An address may carry a user and a password: `mqtt://user:password@host`. */
-const withoutLogin = (value: string): string => value.replace(/^([a-z][\w+.-]*:\/\/)[^/]*@/i, "$1");
+const LOGIN = /^([a-z][\w+.-]*:\/\/)([^/]*@)/i;
+const withoutLogin = (value: string): string => value.replace(LOGIN, "$1");
 
 /** A plugin that takes longer to restart goes on by itself. */
 const RESTART_TIMEOUT_MS = 30_000;
+
+/**
+ * Stop an integration and start it with its new settings, unless it was paused,
+ * updated or removed while it stopped: the one that was asked to go would run
+ * with nothing left to stop it.
+ */
+export async function restartIntegration(
+  registry: Pick<IntegrationRegistry, "getById">,
+  plugin: IntegrationPlugin,
+): Promise<void> {
+  await plugin.stop();
+  if (registry.getById(plugin.id) !== plugin) return;
+  if (plugin.isConfigured()) await plugin.start();
+}
 
 const splitList = (text: string): string[] =>
   text
@@ -156,8 +174,16 @@ export class ServiceWiring implements PluginWiring {
   /**
    * Link a requirement to these instances and no other. An empty list detaches:
    * the settings keep their last values, to edit by hand.
+   *
+   * What was typed in a list stays beside what the instances give, unless they
+   * come `insteadOf` it: the network one leaves would stay the first of the list.
    */
-  async link(pluginId: string, capability: string, instanceIds: string[]): Promise<void> {
+  async link(
+    pluginId: string,
+    capability: string,
+    instanceIds: string[],
+    { insteadOf = false }: { insteadOf?: boolean } = {},
+  ): Promise<void> {
     const need = requirementsOf(this.manifest(pluginId)).find((n) => n.capability === capability);
     if (!need && instanceIds.length === 0 && this.linksOf(pluginId, capability).length > 0) {
       // Left by a former version of the plugin.
@@ -189,7 +215,7 @@ export class ServiceWiring implements PluginWiring {
           capability,
         });
       }
-      return this.fill(pluginId, left);
+      return this.fill(pluginId, left, insteadOf ? capability : undefined);
     })();
     this.logger.info({ pluginId, capability, instanceIds }, "Plugin requirement linked");
     await this.applied(pluginId, keys);
@@ -409,15 +435,29 @@ export class ServiceWiring implements PluginWiring {
     for (const [field, given] of Object.entries(typed)) {
       const value = given.trim();
       if (value === "" && this.isSecret(capability, field)) continue;
+      const before = (all[field] ?? "").trim();
       // Shown without the login it carries: the same address back changes nothing.
-      if (value === withoutLogin((all[field] ?? "").trim())) continue;
-      merged[field] = value;
+      if (value === withoutLogin(before)) continue;
+      // Another address: the login nobody saw goes with it, unless one is typed.
+      const login = LOGIN.exec(before)?.[2];
+      merged[field] =
+        login && !LOGIN.test(value) ? value.replace(/^([a-z][\w+.-]*:\/\/)/i, `$1${login}`) : value;
+    }
+    // A password belongs to a user: once the user is taken out, it goes too.
+    const required = this.requiredFields(capability);
+    const users = Object.keys(typed).filter(
+      (field) => !required.includes(field) && !this.isSecret(capability, field),
+    );
+    if (users.length > 0 && users.every((field) => !merged[field])) {
+      for (const field of Object.keys(merged)) {
+        if (this.isSecret(capability, field) && !typed[field]?.trim()) merged[field] = "";
+      }
     }
     return merged;
   }
 
   /** The installed plugins linked to an instance. */
-  private pluginsOf(instanceId: string): string[] {
+  pluginsOf(instanceId: string): string[] {
     const linked = this.store
       .links()
       .filter((link) => link.instanceId === instanceId && link.consumerKind === "plugin")
@@ -469,17 +509,37 @@ export class ServiceWiring implements PluginWiring {
     await this.applied(pluginId, keys);
   }
 
-  /** Forget a plugin that was uninstalled. The services stay. */
+  /**
+   * Forget a plugin that was uninstalled. The services stay. Its settings do
+   * too, for it to come back as it was, except what its services had written:
+   * without the link, the address of a service of Sowel would pass for one
+   * typed by hand, on another machine.
+   */
   forgetPlugin(pluginId: string): void {
-    for (const link of this.linksOf(pluginId)) this.store.removeLink(link);
+    this.deps.db.transaction(() => {
+      const entries: Record<string, string> = {};
+      for (const link of this.linksOf(pluginId)) {
+        for (const [key, written] of Object.entries(link.written)) {
+          if (written === "") continue;
+          const current = entries[key] ?? this.setting(pluginId, key);
+          // The manifest is gone: a value found whole is the setting, or a list of one.
+          if (current === written) entries[key] = "";
+          else if (splitList(current).some((p) => p === written || p.startsWith(`${written}:`)))
+            entries[key] = mergeList(current, [{ before: written, now: null }]);
+        }
+        this.store.removeLink(link);
+      }
+      this.write(pluginId, entries);
+    })();
   }
 
   /**
    * Write the settings of a plugin from its links, and give the keys changed.
-   * `left`: links just taken away, whose values go out of the lists. Called in
-   * a transaction: what a link wrote and the setting it wrote go together.
+   * `left`: links just taken away, whose values go out of the lists. `cleared`:
+   * the capability whose lists keep nothing of what was typed. Called in a
+   * transaction: what a link wrote and the setting it wrote go together.
    */
-  private fill(pluginId: string, left: ServiceLink[] = []): string[] {
+  private fill(pluginId: string, left: ServiceLink[] = [], cleared?: string): string[] {
     const entries: Record<string, string> = {};
     for (const need of requirementsOf(this.manifest(pluginId))) {
       const given = this.linksOf(pluginId, need.capability).map((link) => {
@@ -492,10 +552,15 @@ export class ServiceWiring implements PluginWiring {
       });
       if (given.length === 0) continue;
       const gone = left.filter((link) => link.capability === need.capability);
+      /** Of a list, what the services give already: it may carry an alias. */
+      const onlyOf = (key: string) =>
+        splitList(this.setting(pluginId, key))
+          .filter((p) => given.some(({ written: w }) => p === w[key] || p.startsWith(`${w[key]}:`)))
+          .join(", ");
       for (const key of Object.values(need.settings)) {
         entries[key] =
           need.combine === "comma-list"
-            ? mergeList(this.setting(pluginId, key), [
+            ? mergeList(need.capability === cleared ? onlyOf(key) : this.setting(pluginId, key), [
                 ...given.map((g) => ({ before: g.link.written[key] ?? "", now: g.written[key] })),
                 ...gone.map((link) => ({ before: link.written[key] ?? "", now: null })),
               ])
@@ -523,8 +588,7 @@ export class ServiceWiring implements PluginWiring {
     if (!plugin) return; // disabled: it reads its settings when enabled
     const restart = (async () => {
       try {
-        await plugin.stop();
-        if (plugin.isConfigured()) await plugin.start();
+        await restartIntegration(this.deps.integrationRegistry, plugin);
         this.logger.info({ integrationId: pluginId }, "Integration restarted with new settings");
       } catch (err) {
         this.logger.error({ err, integrationId: pluginId }, "Integration restart failed");

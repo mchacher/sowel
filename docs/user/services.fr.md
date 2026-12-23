@@ -101,7 +101,7 @@ La [sauvegarde](../technical/deployment.md#backup-et-restauration) de Sowel comp
 - **Garder les données** : une réinstallation retrouvera le réseau Zigbee et ses appareils.
 - **Supprimer aussi les données** : pour Zigbee2MQTT, tous les appareils seront à réappairer. Sowel vous demande de taper le nom du service.
 
-Un broker encore utilisé par un Zigbee2MQTT ne peut pas être désinstallé.
+Un service encore utilisé par une intégration ou un autre service ne peut pas être désinstallé.
 
 ---
 
@@ -117,7 +117,7 @@ Faites d'abord une [sauvegarde](../technical/deployment.md#backup-et-restauratio
 
 ### Zigbee2MQTT
 
-1. Amenez votre Zigbee2MQTT à la version que propose la page Services, ou proche, pour ne changer qu'une chose à la fois.
+1. Amenez votre Zigbee2MQTT à la version que propose Sowel pour ce service, ou proche, pour ne changer qu'une chose à la fois.
 2. Notez son **topic de base**, son **canal** et son **dossier de données** (souvent `/opt/zigbee2mqtt/data`). Les deux premiers sont dans `configuration.yaml`.
 3. Dans **Administration > Connexions**, choisissez **Ajouter**, puis Zigbee2MQTT parmi les services de la fin. Installez-le avec **la même clé, le même topic de base et le même canal**. Pour le broker, choisissez **Un que j'ai déjà** et donnez l'adresse du vôtre. Pour un broker sur la même machine, c'est `mqtt://` suivi de l'adresse IP de la machine sur votre réseau, par exemple `mqtt://192.168.1.10:1883`. `localhost` et `host.docker.internal` ne marchent pas depuis un service.
 4. Dans les **Réglages avancés**, cochez **Installer sans démarrer**, puis installez.

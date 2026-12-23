@@ -1057,7 +1057,7 @@ describe("ServiceManager", () => {
     });
     const push = vi.fn(async () => {});
     const follow = vi.fn(async () => {});
-    manager.attachWiring({ linkAll, push, follow });
+    manager.attachWiring({ linkAll, push, follow, pluginsOf: () => [] });
     const op = await manager.install({
       serviceId: "mosquitto",
       name: "Mosquitto",

@@ -13,6 +13,7 @@ import {
   fellowUsers,
   orphansAfter,
   resolveNeeds,
+  isThisMachine,
   serverOf,
   setupSources,
   toInstall,
@@ -114,6 +115,15 @@ describe("resolveNeeds", () => {
   it("does not install a new source for a service that runs elsewhere with its own", () => {
     const needs = resolveNeeds(both, { antenna: typed }, house());
     expect(needs[1]).toMatchObject({ sharedWith: "RADIO", choice: { kind: "external" } });
+  });
+
+  it("takes none in the house for a service elsewhere without asking which one it uses", () => {
+    const there = house({ instances: [instance("bus", "messages")] });
+    const typedNeed = resolveNeeds(both, { antenna: typed }, there)[1];
+    expect(typedNeed).toMatchObject({ sharedWith: "RADIO", choice: typed });
+    const answer: NeedChoice = { kind: "instance", instanceIds: ["bus"] };
+    const told = resolveNeeds(both, { antenna: typed, messages: answer }, there)[1];
+    expect(told).toMatchObject({ sharedWith: "RADIO", choice: answer });
   });
 
   it("leaves an optional need out until it is chosen, with what it would need", () => {
@@ -257,7 +267,15 @@ describe("orphansAfter", () => {
 describe("serverOf", () => {
   it("gives the host and port a device asks for", () => {
     expect(serverOf("mqtt://nas.local:1883")).toEqual({ host: "nas.local", port: "1883" });
-    expect(serverOf("mqtt://192.168.1.5")).toEqual({ host: "192.168.1.5", port: "" });
+    expect(serverOf("mqtt://192.168.1.5")).toEqual({ host: "192.168.1.5", port: "1883" });
+    expect(serverOf("odd://192.168.1.5")).toEqual({ host: "192.168.1.5", port: "" });
+  });
+
+  it("knows the names only this machine understands", () => {
+    for (const host of ["localhost", "127.0.0.1", "[::1]", "host.docker.internal"]) {
+      expect(isThisMachine(host)).toBe(true);
+    }
+    for (const host of ["nas", "nas.local", "192.168.1.5"]) expect(isThisMachine(host)).toBe(false);
   });
 
   it("leaves alone an address it would cut something from", () => {
