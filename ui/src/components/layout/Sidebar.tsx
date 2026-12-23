@@ -28,6 +28,7 @@ import { useAuth } from "../../store/useAuth";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { useServiceUpdates } from "./useServiceUpdates";
 import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
@@ -50,7 +51,7 @@ export function Sidebar() {
   const energyAvailable = useEnergy((s) => s.available);
   const hasProduction = useEnergy((s) => s.hasProduction);
   const checkEnergyAvailability = useEnergy((s) => s.checkAvailability);
-  const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   const serviceUpdates = useServiceUpdates(isAdmin ?? false);
@@ -97,7 +98,7 @@ export function Sidebar() {
   const adminIcon = (
     <span className="relative">
       <Shield size={ICON_SIZE} strokeWidth={1.5} />
-      {(updateAvailable || pluginUpdateCount > 0 || soliteUpdates > 0 || serviceUpdates > 0) && (
+      {(updateAvailable || pluginUpdates.total > 0 || soliteUpdates > 0 || serviceUpdates > 0) && (
         <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
       )}
     </span>
@@ -303,9 +304,9 @@ export function Sidebar() {
                         {t(group.labelKey)}
                       </div>
                       {group.items.map((item) => {
-                        const pluginBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                        const badge = packageUpdates(item.to, pluginUpdates);
                         const showDot =
-                          pluginBadge ||
+                          badge > 0 ||
                           (item.to === "/version" && updateAvailable) ||
                           (item.to === "/solite" && soliteUpdates > 0) ||
                           (item.to === "/services" && serviceUpdates > 0);
@@ -324,9 +325,9 @@ export function Sidebar() {
                               </span>
                             }
                             badge={
-                              pluginBadge ? (
+                              badge > 0 ? (
                                 <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                                  {pluginUpdateCount}
+                                  {badge}
                                 </span>
                               ) : undefined
                             }

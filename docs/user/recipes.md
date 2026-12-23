@@ -40,17 +40,58 @@ Sowel ships several recipes through the official plugin registry. New ones land 
 | **State Watch**             | Monitors a data point and raises an alarm when it stays in a watched state too long                                                                                                      |
 | **Auto-off timer**          | Turns an equipment back off a set time after it was turned on, whoever turned it on; a pilot-wire heater goes back to eco                                                                |
 
-Browse the full list in **Administration > Plugins > Recipe**.
+Browse the full list in **Administration > Recipes**, under **Store**.
+
+---
+
+## The Recipes page
+
+**Administration > Recipes** (administrators only) shows every installed recipe, grouped by category, with the rooms where it runs:
+
+- **6 active**: six instances are running, in the rooms named under the recipe.
+- **Paused**: it has instances, all switched off.
+- **Not used**: it is installed, but no room uses it yet.
+- **Disabled**: the recipe itself was disabled, so it runs nowhere.
+
+![The Recipes page: installed recipes by category, with the rooms where each one runs](../screenshots/recipes-en.png)
+
+The search field matches names, descriptions and keywords, and ignores accents. A recipe with a newer version shows its number; when several are behind, a banner updates them all at once.
+
+| Category                  | What you find there                          |
+| ------------------------- | -------------------------------------------- |
+| **Lighting**              | Switch, motion or state driven lights        |
+| **Heating and cooling**   | Presence heaters, thermostats, smart cooling |
+| **Watering and pool**     | Garden watering, pool pump scheduling        |
+| **Scheduling**            | Fixed-time or sun-based on/off programs      |
+| **Safety and monitoring** | State watchers, runtime guards               |
+| **Energy and display**    | Presence-driven displays, energy helpers     |
+
+A recipe without a category, for example one from a personal source, appears under **Other**.
+
+The **Store** tab lists the recipes you have not installed. **Install and choose a room** installs one and opens the panel described below. [Trust levels and personal sources](plugins.md#trust-levels) work as they do for plugins.
+
+### One recipe across the house
+
+Select a recipe to open its page. It lists its instances, each with its room, what it acts on and its own switch. From there you can also:
+
+- update the recipe when a newer version exists;
+- **disable it everywhere**: every room keeps its settings, and you switch it back on room by room;
+- **uninstall it**: the rooms lose the automation, and their settings come back if you reinstall it.
+
+![A recipe's page: the rooms where it runs, each with its switch](../screenshots/recipe-page-en.png)
 
 ---
 
 ## Applying a recipe
 
-Go to **Administration > Recipes** and click **Add Recipe**.
+There are two ways in:
+
+- from the recipe: open it in **Administration > Recipes** and select **Activate in a room**. Only the rooms with the equipments the recipe needs are listed. Optional settings are folded under **Advanced settings**. Once activated, Sowel opens the room, with the new recipe marked **Just added**.
+- from the room: open it in **Home** and select the **+** of its **Recipes** list.
 
 ### Step 1: Pick a pattern
 
-The catalogue shows everything installed locally. Each card displays the recipe name, what it does, and the parameters it needs.
+From a room, the list shows the installed recipes this room can take, each with its name and what it does.
 
 ### Step 2: Fill the slots
 

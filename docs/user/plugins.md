@@ -1,6 +1,8 @@
 # Plugins
 
-Everything Sowel connects to -- and every automation recipe it runs -- comes as a **plugin**. A fresh Sowel install has zero plugins: you pick the integrations and recipes you need from the store, and only those run on your instance.
+Everything Sowel connects to comes as a **plugin**. A fresh Sowel install has zero plugins: you pick the integrations you need from the store, and only those run on your instance.
+
+Automation recipes are installed the same way, from their own page: **Administration > Recipes**. See [Recipes](recipes.md#the-recipes-page).
 
 Plugins are managed from **Administration > Plugins** (admin only).
 
@@ -8,10 +10,7 @@ Plugins are managed from **Administration > Plugins** (admin only).
 
 ## The two tabs
 
-**Installed** lists what runs on your instance:
-
-- **Integrations** show their connection status and how many devices they feed. Selecting one opens its details, where you can disable, re-enable, update or uninstall it.
-- **Recipes** are the automation templates available when you create recipe instances.
+**Installed** lists the integrations of your instance, with their connection status and how many devices they feed. Selecting one opens its details, where you can disable, re-enable, update or uninstall it.
 
 **Store** lists what you can install. Entries come from the official Sowel catalogue, plus your own personal sources (see below). The **Refresh** button re-reads the catalogue immediately, useful right after a new plugin or version is announced.
 
@@ -23,20 +22,7 @@ When several plugins are behind, a banner above the list updates them all at onc
 
 ## Finding a plugin
 
-The **search field** above the list filters both tabs as you type. It matches plugin names, descriptions and keywords in the language you are using, and ignores accents -- typing `eclairage` finds `Éclairage`. The Integrations / Recipes counters follow the search, so you can see at a glance where the matches are. Click the cross in the field to clear it.
-
-Recipes are grouped by **category** in both the Installed and Store tabs, so you can scan for what you want to automate instead of reading every card:
-
-| Category                  | What you find there                          |
-| ------------------------- | -------------------------------------------- |
-| **Lighting**              | Switch, motion or state driven lights        |
-| **Heating and cooling**   | Presence heaters, thermostats, smart cooling |
-| **Watering and pool**     | Garden watering, pool pump scheduling        |
-| **Scheduling**            | Fixed-time or sun-based on/off programs      |
-| **Safety and monitoring** | State watchers, runtime guards               |
-| **Energy and display**    | Presence-driven displays, energy helpers     |
-
-A recipe without a category -- for example one installed from a personal source -- appears under **Other**. Integrations are not categorized: they stay a single list, filtered by the same search field.
+The **search field** above the list filters both tabs as you type. It matches plugin names, descriptions and keywords in the language you are using, and ignores accents -- typing `eclairage` finds `Éclairage`. Click the cross in the field to clear it.
 
 ---
 
@@ -74,7 +60,7 @@ A personal source is a **public GitHub repository** that has at least one releas
 2. Enter the repository as `owner/repo` (for example `jdoe/sowel-recipe-my-recipe`) and click **Add**.
 3. The source appears in the list with its latest release version. If the repository has no release yet, it is kept with a "no release yet" hint and becomes installable as soon as you publish one.
 
-The plugin then shows up in the store with the blue **Personal** badge.
+The plugin then shows up in the store with the blue **Personal** badge. A recipe, whose repository name starts with `sowel-recipe-`, shows up in the store of the **Recipes** page instead. That page has the same **Personal sources** section.
 
 ### Installing: the fingerprint confirmation
 

@@ -1,31 +1,32 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { getPlugins } from "../../api";
+import { countUpdates, type PluginUpdateCounts } from "../../lib/package-updates";
 
 interface PluginUpdateState {
-  count: number;
+  counts: PluginUpdateCounts;
   refresh: () => void;
 }
 
 const usePluginUpdateStore = create<PluginUpdateState>((set) => ({
-  count: 0,
+  counts: { integrations: 0, recipes: 0, total: 0 },
   refresh: () => {
     getPlugins()
-      .then((plugins) => set({ count: plugins.filter((p) => p.latestVersion).length }))
+      .then((plugins) => set({ counts: countUpdates(plugins) }))
       .catch(() => {});
   },
 }));
 
-/** Returns the number of plugins with available updates. Auto-fetches on first admin mount. */
-export function usePluginUpdates(isAdmin: boolean): number {
-  const count = usePluginUpdateStore((s) => s.count);
+/** Returns the numbers of packages with available updates. Auto-fetches on first admin mount. */
+export function usePluginUpdates(isAdmin: boolean): PluginUpdateCounts {
+  const counts = usePluginUpdateStore((s) => s.counts);
   const refresh = usePluginUpdateStore((s) => s.refresh);
 
   useEffect(() => {
     if (isAdmin) refresh();
   }, [isAdmin, refresh]);
 
-  return count;
+  return counts;
 }
 
 /** Call this after a plugin update/install/uninstall to refresh the count everywhere. */

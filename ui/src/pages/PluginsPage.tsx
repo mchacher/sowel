@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import {
   Package,
   Loader2,
@@ -7,62 +8,45 @@ import {
   ChevronRight,
   ArrowUpCircle,
   RefreshCw,
-  AlertTriangle,
   Users,
-  FolderGit2,
-  Plus,
-  Search,
-  SearchX,
-  X,
 } from "lucide-react";
 import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
 import { PluginDetailSheet } from "../components/plugins/PluginDetailSheet";
 import { UpdateAllBanner } from "../components/plugins/UpdateAllBanner";
-import {
-  PersonalBadge,
-  PersonalConfirmModal,
-  type PersonalConfirmInfo,
-} from "../components/plugins/PersonalConfirm";
+import { PersonalBadge } from "../components/plugins/PersonalConfirm";
+import { PersonalSourcesSection } from "../components/plugins/PersonalSources";
+import { NoSearchResults, PackageSearch } from "../components/plugins/PackageSearch";
+import { usePackageInstall } from "../components/plugins/usePackageInstall";
+import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { PluginNeedsHint } from "../components/services/PluginNeeds";
 import {
   getPlugins,
   getPluginStore,
   refreshPluginStore,
-  installPlugin,
   uninstallPlugin,
   enablePlugin,
   disablePlugin,
-  updatePlugin,
   getPluginSources,
-  addPluginSource,
-  removePluginSource,
-  CommunityPluginConfirmationRequiredError,
-  PersonalPluginConfirmationRequiredError,
 } from "../api";
 import type {
   PluginInfo,
   PluginManifest,
   PluginSource,
   IntegrationStatus,
-  PackageType,
   PackageTier,
 } from "../types";
 import {
-  groupByCategory,
   matchesQuery,
   localizedName as getLocalizedName,
   localizedDescription as getLocalizedDescription,
-  type RecipeCategoryId,
 } from "../lib/plugin-categories";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 
 type Tab = "installed" | "store";
-type CategoryFilter = "integration" | "recipe";
 
-function getManifestType(manifest: PluginManifest): PackageType {
-  return manifest.type ?? "integration";
-}
+/** Recipes have their own page (spec 242); a package without a type is an integration. */
+const isIntegration = (manifest: PluginManifest) => (manifest.type ?? "integration") !== "recipe";
 
 export function PluginsPage() {
   const { t, i18n } = useTranslation();
@@ -73,7 +57,6 @@ export function PluginsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("installed");
-  const [category, setCategory] = useState<CategoryFilter>("integration");
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
@@ -83,8 +66,8 @@ export function PluginsPage() {
         getPluginStore(),
         getPluginSources(),
       ]);
-      setPlugins(installedData);
-      setStore(storeData);
+      setPlugins(installedData.filter((p) => isIntegration(p.manifest)));
+      setStore(storeData.filter(isIntegration));
       setSources(sourcesData);
       refreshPluginUpdateCount();
     } catch {
@@ -120,29 +103,10 @@ export function PluginsPage() {
 
   const installedIds = new Set(plugins.map((p) => p.manifest.id));
 
-  // Check if there are any recipes (to show/hide category filter)
-  const hasRecipes =
-    plugins.some((p) => getManifestType(p.manifest) === "recipe") ||
-    store.some((m) => getManifestType(m) === "recipe");
-
   // Search filter (spec 137) — localized name + description + tags
   const searching = query.trim().length > 0;
   const searchedPlugins = plugins.filter((p) => matchesQuery(p.manifest, lang, query));
   const searchedStore = store.filter((m) => matchesQuery(m, lang, query));
-
-  // Filter by category
-  const filteredPlugins = searchedPlugins.filter((p) => getManifestType(p.manifest) === category);
-  const filteredStore = searchedStore.filter((m) => getManifestType(m) === category);
-
-  // Counts per category (reflect the active search)
-  const integrationCount =
-    activeTab === "installed"
-      ? searchedPlugins.filter((p) => getManifestType(p.manifest) === "integration").length
-      : searchedStore.filter((m) => getManifestType(m) === "integration").length;
-  const recipeCount =
-    activeTab === "installed"
-      ? searchedPlugins.filter((p) => getManifestType(p.manifest) === "recipe").length
-      : searchedStore.filter((m) => getManifestType(m) === "recipe").length;
 
   return (
     <div className="p-4 sm:p-6">
@@ -185,52 +149,14 @@ export function PluginsPage() {
           />
         </div>
 
-        {/* Category filter: Integrations / Recipes */}
-        {hasRecipes && (
-          <div className="flex items-center gap-1 mb-4 border-b border-border">
-            <CategoryTab
-              label={t("plugins.integrations")}
-              count={integrationCount}
-              active={category === "integration"}
-              onClick={() => setCategory("integration")}
-            />
-            <CategoryTab
-              label={t("plugins.recipes")}
-              count={recipeCount}
-              active={category === "recipe"}
-              onClick={() => setCategory("recipe")}
-            />
-          </div>
-        )}
+        <PackageSearch
+          value={query}
+          onChange={setQuery}
+          placeholder={t("plugins.search.placeholder")}
+          className="mb-4"
+        />
 
-        {/* Search (spec 137) — shared across tabs and types */}
-        <div className="relative mb-4">
-          <Search
-            size={15}
-            strokeWidth={1.5}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none"
-          />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("plugins.search.placeholder")}
-            spellCheck={false}
-            className="w-full pl-9 pr-9 py-2 text-small text-text border border-border bg-surface rounded-sm placeholder:text-text-tertiary focus:outline-none focus:border-primary transition-colors"
-          />
-          {searching && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              title={t("common.clear")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-tertiary hover:text-text rounded-sm transition-colors cursor-pointer"
-            >
-              <X size={14} strokeWidth={1.5} />
-            </button>
-          )}
-        </div>
-
-        {/* Pending updates across every installed package, whatever the active
-            category filter (#749). */}
+        {/* Pending updates across every installed integration (#749). */}
         {activeTab === "installed" && (
           <UpdateAllBanner plugins={plugins} lang={lang} onRefresh={load} />
         )}
@@ -238,8 +164,7 @@ export function PluginsPage() {
         {/* Content */}
         {activeTab === "installed" ? (
           <InstalledTab
-            plugins={filteredPlugins}
-            grouped={category === "recipe"}
+            plugins={searchedPlugins}
             searching={searching}
             query={query}
             lang={lang}
@@ -247,8 +172,7 @@ export function PluginsPage() {
           />
         ) : (
           <StoreTab
-            store={filteredStore}
-            grouped={category === "recipe"}
+            store={searchedStore}
             searching={searching}
             query={query}
             installedIds={installedIds}
@@ -262,38 +186,16 @@ export function PluginsPage() {
   );
 }
 
-// ── Category Section (spec 137) ──────────────────────────────
-
-function CategorySection({
-  category,
-  count,
-  children,
-}: {
-  category: RecipeCategoryId;
-  count: number;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  return (
-    <section>
-      <h3 className="flex items-baseline gap-1.5 text-lead font-semibold text-text mb-2">
-        {t(`plugins.category.${category}`)}
-        <span className="text-small font-normal text-text-tertiary tabular-nums">{count}</span>
-      </h3>
-      <div className="space-y-2">{children}</div>
-    </section>
-  );
-}
-
 // ── No Results (spec 137) ────────────────────────────────────
 
 function NoResults({ query }: { query: string }) {
   const { t } = useTranslation();
   return (
-    <div className="text-center py-16 text-text-tertiary text-body">
-      <SearchX size={40} strokeWidth={1} className="mx-auto mb-3 text-text-tertiary/50" />
-      {t("plugins.search.noResults", { query: query.trim() })}
-    </div>
+    <NoSearchResults text={t("plugins.search.noResults", { query: query.trim() })}>
+      <Link to="/recipes" className="text-small text-primary hover:underline">
+        {t("plugins.search.seeRecipes")}
+      </Link>
+    </NoSearchResults>
   );
 }
 
@@ -330,54 +232,16 @@ function TabButton({
   );
 }
 
-// ── Category Tab ─────────────────────────────────────────────
-
-function CategoryTab({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`
-        px-3 py-2 text-small font-medium transition-colors duration-150
-        border-b-2 -mb-px cursor-pointer
-        ${
-          active
-            ? "border-primary text-primary"
-            : "border-transparent text-text-tertiary hover:text-text-secondary hover:border-border"
-        }
-      `}
-    >
-      {label}
-      <span
-        className={`ml-1.5 text-micro tabular-nums ${active ? "text-primary/70" : "text-text-tertiary"}`}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
-
 // ── Installed Tab ────────────────────────────────────────────
 
 function InstalledTab({
   plugins,
-  grouped,
   searching,
   query,
   lang,
   onRefresh,
 }: {
   plugins: PluginInfo[];
-  grouped: boolean;
   searching: boolean;
   query: string;
   lang: string;
@@ -391,25 +255,6 @@ function InstalledTab({
       <div className="text-center py-16 text-text-tertiary text-body">
         <Package size={40} strokeWidth={1} className="mx-auto mb-3 text-text-tertiary/50" />
         {t("plugins.noPlugins")}
-      </div>
-    );
-  }
-
-  if (grouped) {
-    return (
-      <div className="space-y-6">
-        {groupByCategory(plugins, (p) => p.manifest, lang).map(({ category, items }) => (
-          <CategorySection key={category} category={category} count={items.length}>
-            {items.map((plugin) => (
-              <PluginRow
-                key={plugin.manifest.id}
-                plugin={plugin}
-                lang={lang}
-                onRefresh={onRefresh}
-              />
-            ))}
-          </CategorySection>
-        ))}
       </div>
     );
   }
@@ -440,49 +285,22 @@ function PluginRow({
   /** Last server refusal on this row — rendered under it, see below. */
   const [actionError, setActionError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [confirmPersonalUpdate, setConfirmPersonalUpdate] = useState<PersonalConfirmInfo | null>(
-    null,
-  );
-
   const hasUpdate = !!plugin.latestVersion;
-  const isRecipe = getManifestType(plugin.manifest) === "recipe";
   const isPersonal = plugin.source === "personal";
 
-  const doUpdate = async (opts: { confirmed?: boolean; expectedSha256?: string } = {}) => {
-    setActionLoading("update");
-    setConfirmUninstall(false);
-    setActionError(null);
-    try {
-      await updatePlugin(plugin.manifest.id, opts);
-      setConfirmPersonalUpdate(null);
-      // Small delay to let the plugin restart before refreshing
-      await new Promise((r) => setTimeout(r, 1500));
-      onRefresh();
-    } catch (err) {
-      // Spec 136: personal package — the server asks for TOFU re-confirmation.
-      if (err instanceof PersonalPluginConfirmationRequiredError) {
-        setConfirmPersonalUpdate({
-          repo: err.repo,
-          owner: err.owner,
-          version: err.version,
-          sha256: err.sha256,
-        });
-      } else {
-        // Everything else used to be dropped right here, which is how a
-        // renamed personal source ("Personal source ... has been removed")
-        // became a button that spins and then does nothing at all.
-        setActionError(err instanceof Error ? err.message : t("plugins.actionFailed"));
-      }
-    } finally {
-      setActionLoading(null);
-    }
-  };
+  const updater = usePackageUpdate(plugin.manifest.id, {
+    onUpdated: onRefresh,
+    onError: setActionError,
+  });
+  const busyAction = updater.updating ? "update" : actionLoading;
 
   // Both the inline desktop shortcuts and the detail sheet drive these, so the
   // event is optional (#749).
   const handleUpdate = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    void doUpdate();
+    setConfirmUninstall(false);
+    setActionError(null);
+    void updater.update();
   };
 
   const handleToggle = async (e?: React.MouseEvent) => {
@@ -550,23 +368,15 @@ function PluginRow({
             {isPersonal && <PersonalBadge />}
           </div>
           <div className="mt-0.5 flex items-center gap-2 min-w-0">
-            {!isRecipe ? (
-              <>
-                <StatusBadge status={plugin.status} />
-                <span className="text-micro text-text-tertiary truncate">
-                  {t("integrations.deviceCount", { count: plugin.deviceCount })}
-                  {plugin.offlineDeviceCount > 0 && (
-                    <span className="text-warning-ink ml-1">
-                      {t("integrations.offlineCount", { count: plugin.offlineDeviceCount })}
-                    </span>
-                  )}
+            <StatusBadge status={plugin.status} />
+            <span className="text-micro text-text-tertiary truncate">
+              {t("integrations.deviceCount", { count: plugin.deviceCount })}
+              {plugin.offlineDeviceCount > 0 && (
+                <span className="text-warning-ink ml-1">
+                  {t("integrations.offlineCount", { count: plugin.offlineDeviceCount })}
                 </span>
-              </>
-            ) : (
-              <span className="text-micro text-text-tertiary truncate">
-                {t("plugins.version")} <span className="font-mono">{plugin.manifest.version}</span>
-              </span>
-            )}
+              )}
+            </span>
             {!plugin.enabled && (
               <span className="text-micro px-1.5 py-0.5 bg-border-light rounded-sm text-text-tertiary shrink-0">
                 {t("plugins.disabledBadge")}
@@ -590,10 +400,10 @@ function PluginRow({
           {hasUpdate && (
             <button
               onClick={handleUpdate}
-              disabled={actionLoading !== null}
+              disabled={busyAction !== null}
               className="flex items-center gap-1 px-2.5 py-1 text-micro font-medium rounded-sm transition-colors cursor-pointer disabled:opacity-50 text-error hover:bg-error/10"
             >
-              {actionLoading === "update" ? (
+              {busyAction === "update" ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
                 <>
@@ -605,7 +415,7 @@ function PluginRow({
           )}
           <button
             onClick={handleToggle}
-            disabled={actionLoading !== null}
+            disabled={busyAction !== null}
             className={`
               px-2.5 py-1 text-micro font-medium rounded-sm transition-colors cursor-pointer disabled:opacity-50
               ${
@@ -615,7 +425,7 @@ function PluginRow({
               }
             `}
           >
-            {actionLoading === "enable" || actionLoading === "disable" ? (
+            {busyAction === "enable" || busyAction === "disable" ? (
               <Loader2 size={14} className="animate-spin" />
             ) : plugin.enabled ? (
               t("plugins.disable")
@@ -642,38 +452,26 @@ function PluginRow({
         name={name}
         description={getLocalizedDescription(plugin.manifest, lang)}
         icon={<PluginIcon name={plugin.manifest.icon} size={18} className="text-text-secondary" />}
-        type={isRecipe ? "recipe" : "integration"}
+        type="integration"
         installedVersion={plugin.manifest.version}
         latestVersion={plugin.latestVersion}
         author={plugin.manifest.author}
         source={plugin.source ?? "registry"}
         enabled={plugin.enabled}
-        status={isRecipe ? undefined : plugin.status}
-        deviceCount={isRecipe ? undefined : plugin.deviceCount}
-        offlineDeviceCount={isRecipe ? undefined : plugin.offlineDeviceCount}
-        actionLoading={actionLoading}
+        status={plugin.status}
+        deviceCount={plugin.deviceCount}
+        offlineDeviceCount={plugin.offlineDeviceCount}
+        actionLoading={busyAction}
         actionError={actionError}
         confirmUninstall={confirmUninstall}
         onUpdate={() => handleUpdate()}
         onToggle={() => void handleToggle()}
         onUninstall={() => void handleUninstall()}
-        needs={
-          sheetOpen && !isRecipe ? <PluginNeedsHint pluginId={plugin.manifest.id} /> : undefined
-        }
+        needs={sheetOpen ? <PluginNeedsHint pluginId={plugin.manifest.id} /> : undefined}
       />
 
       {/* Personal plugin TOFU re-confirmation modal (spec 136) */}
-      {confirmPersonalUpdate && (
-        <PersonalConfirmModal
-          info={confirmPersonalUpdate}
-          mode="update"
-          busy={actionLoading === "update"}
-          onCancel={() => setConfirmPersonalUpdate(null)}
-          onConfirm={() =>
-            doUpdate({ confirmed: true, expectedSha256: confirmPersonalUpdate.sha256 })
-          }
-        />
-      )}
+      {updater.dialog}
     </div>
   );
 }
@@ -682,7 +480,6 @@ function PluginRow({
 
 function StoreTab({
   store,
-  grouped,
   searching,
   query,
   installedIds,
@@ -691,7 +488,6 @@ function StoreTab({
   onRefresh,
 }: {
   store: PluginManifest[];
-  grouped: boolean;
   searching: boolean;
   query: string;
   installedIds: Set<string>;
@@ -722,12 +518,6 @@ function StoreTab({
             {t("plugins.noPlugins")}
           </div>
         )
-      ) : grouped ? (
-        groupByCategory(store, (m) => m, lang).map(({ category, items }) => (
-          <CategorySection key={category} category={category} count={items.length}>
-            {items.map(storeRow)}
-          </CategorySection>
-        ))
       ) : (
         <div className="space-y-2">{store.map(storeRow)}</div>
       )}
@@ -757,44 +547,10 @@ function StoreRow({
   onRefresh: () => void;
 }) {
   const { t } = useTranslation();
-  const [installing, setInstalling] = useState(false);
-  const [installError, setInstallError] = useState<string | null>(null);
-  const [confirmCommunity, setConfirmCommunity] = useState<{ owner: string } | null>(null);
-  const [confirmPersonal, setConfirmPersonal] = useState<PersonalConfirmInfo | null>(null);
+  const { install, installing, error, dialog } = usePackageInstall(manifest, onRefresh);
   const compatible = manifest.compatible !== false;
   const isOfficial = manifest.isOfficial !== false;
   const tier: PackageTier = manifest.tier ?? (isOfficial ? "official" : "community");
-
-  const doInstall = async (confirmed: boolean, expectedSha256?: string) => {
-    setInstalling(true);
-    setInstallError(null);
-    try {
-      await installPlugin(manifest.repo ?? manifest.id, confirmed, expectedSha256);
-      setConfirmCommunity(null);
-      setConfirmPersonal(null);
-      onRefresh();
-    } catch (err) {
-      if (err instanceof CommunityPluginConfirmationRequiredError) {
-        setConfirmCommunity({ owner: err.owner });
-      } else if (err instanceof PersonalPluginConfirmationRequiredError) {
-        // Spec 136: the server computed the tarball identity — show it.
-        setConfirmPersonal({
-          repo: err.repo,
-          owner: err.owner,
-          version: err.version,
-          sha256: err.sha256,
-        });
-      } else {
-        // A refused install (checksum mismatch, incompatible sowelVersion, an
-        // unreachable release) was silent here too.
-        setInstallError(err instanceof Error ? err.message : t("plugins.actionFailed"));
-      }
-    } finally {
-      setInstalling(false);
-    }
-  };
-
-  const handleInstall = () => doInstall(false);
 
   return (
     <div className="card flex flex-col gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -853,7 +609,7 @@ function StoreRow({
           </span>
         ) : compatible ? (
           <button
-            onClick={handleInstall}
+            onClick={install}
             disabled={installing}
             className="flex items-center gap-1.5 px-3 py-1.5 text-caption font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors cursor-pointer disabled:opacity-50"
           >
@@ -879,210 +635,14 @@ function StoreRow({
         )}
       </div>
 
-      {/* Personal plugin TOFU confirm modal (spec 136) */}
-      {confirmPersonal && (
-        <PersonalConfirmModal
-          info={confirmPersonal}
-          mode="install"
-          busy={installing}
-          onCancel={() => setConfirmPersonal(null)}
-          onConfirm={() => doInstall(true, confirmPersonal.sha256)}
-        />
-      )}
+      {dialog}
 
-      {/* Community plugin confirm modal (spec 089 C1) */}
-      {confirmCommunity && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full p-6 space-y-4 shadow-lg">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} className="text-warning-ink" strokeWidth={2} />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-lead font-semibold text-text">
-                  {t("plugins.community.modal.title")}
-                </h3>
-                <p className="text-small text-text-secondary mt-1">
-                  {t("plugins.community.modal.body", { owner: confirmCommunity.owner })}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setConfirmCommunity(null)}
-                disabled={installing}
-                className="px-4 py-2 text-small font-medium text-text-secondary hover:bg-border-light rounded-sm transition-colors disabled:opacity-50"
-              >
-                {t("common.cancel")}
-              </button>
-              <button
-                onClick={() => doInstall(true)}
-                disabled={installing}
-                className="px-4 py-2 text-small font-medium text-on-status bg-warning-ink hover:opacity-90 rounded-sm transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
-              >
-                {installing ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Download size={14} />
-                )}
-                {t("plugins.community.modal.confirm")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {installError && (
+      {error && (
         <p role="alert" className="basis-full text-caption text-error break-words">
-          {installError}
+          {error}
         </p>
       )}
     </div>
-  );
-}
-
-// ── Personal Sources Section (spec 136) ──────────────────────
-
-function PersonalSourcesSection({
-  sources,
-  onRefresh,
-}: {
-  sources: PluginSource[];
-  onRefresh: () => void;
-}) {
-  const { t } = useTranslation();
-  const [repoInput, setRepoInput] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const repo = repoInput.trim();
-    if (!repo || adding) return;
-    setAdding(true);
-    setError(null);
-    try {
-      await addPluginSource(repo);
-      setRepoInput("");
-      onRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAdding(false);
-    }
-  };
-
-  return (
-    <section className="card">
-      {/* Header */}
-      <div className="flex items-start gap-2.5 px-4 py-3">
-        <FolderGit2 size={16} strokeWidth={1.5} className="text-text-secondary mt-0.5 shrink-0" />
-        <div className="min-w-0">
-          <h2 className="text-small font-semibold text-text">{t("plugins.sources.title")}</h2>
-          <p className="text-caption text-text-secondary mt-0.5">{t("plugins.sources.subtitle")}</p>
-        </div>
-      </div>
-
-      {/* Source list */}
-      {sources.length > 0 && (
-        <ul className="border-t border-border-light divide-y divide-border-light">
-          {sources.map((source) => (
-            <SourceRow key={source.repo} source={source} onRefresh={onRefresh} />
-          ))}
-        </ul>
-      )}
-
-      {/* Add form */}
-      <form
-        onSubmit={handleAdd}
-        className="flex items-center gap-2 px-4 py-3 border-t border-border-light"
-      >
-        <input
-          value={repoInput}
-          onChange={(e) => {
-            setRepoInput(e.target.value);
-            setError(null);
-          }}
-          placeholder={t("plugins.sources.placeholder")}
-          spellCheck={false}
-          autoCapitalize="none"
-          className="flex-1 min-w-0 px-3 py-1.5 text-small font-mono text-text bg-background border border-border rounded-sm placeholder:text-text-tertiary placeholder:font-mono focus:outline-none focus:border-primary transition-colors"
-        />
-        <button
-          type="submit"
-          disabled={adding || !repoInput.trim()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-caption font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-        >
-          {adding ? (
-            <Loader2 size={14} className="animate-spin" />
-          ) : (
-            <Plus size={14} strokeWidth={2} />
-          )}
-          {t("plugins.sources.add")}
-        </button>
-      </form>
-      {error && <p className="px-4 pb-3 -mt-1 text-caption text-error">{error}</p>}
-    </section>
-  );
-}
-
-function SourceRow({ source, onRefresh }: { source: PluginSource; onRefresh: () => void }) {
-  const { t } = useTranslation();
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [removing, setRemoving] = useState(false);
-
-  const handleRemove = async () => {
-    if (!confirmRemove) {
-      setConfirmRemove(true);
-      return;
-    }
-    setRemoving(true);
-    try {
-      await removePluginSource(source.repo);
-      onRefresh();
-    } catch {
-      // ignore
-    } finally {
-      setRemoving(false);
-      setConfirmRemove(false);
-    }
-  };
-
-  return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <span className="flex-1 min-w-0 text-small font-mono text-text truncate">{source.repo}</span>
-      {source.latestVersion ? (
-        <span className="text-micro px-1.5 py-0.5 bg-border-light rounded-sm text-text-tertiary font-mono shrink-0">
-          {source.latestVersion}
-        </span>
-      ) : (
-        <span className="text-micro text-text-tertiary shrink-0">
-          {t("plugins.sources.noRelease")}
-        </span>
-      )}
-      <button
-        onClick={handleRemove}
-        onBlur={() => setConfirmRemove(false)}
-        disabled={removing}
-        title={t("plugins.sources.removeHint")}
-        className={`
-          flex items-center gap-1 rounded-sm transition-colors cursor-pointer disabled:opacity-50 shrink-0
-          ${
-            confirmRemove
-              ? "text-error bg-error/10 px-2 py-1 text-caption font-medium"
-              : "p-1.5 text-text-tertiary hover:bg-border-light hover:text-error"
-          }
-        `}
-      >
-        {removing ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : confirmRemove ? (
-          t("plugins.sources.removeConfirm")
-        ) : (
-          <X size={14} />
-        )}
-      </button>
-    </li>
   );
 }
 
