@@ -2,16 +2,19 @@
 // Backfill `sha256` and `owner` fields in plugins/registry.json (spec 089 C1).
 // For each entry, fetch the latest GitHub release asset matching
 // `sowel-*.tar.gz`, download it, compute SHA256, and update the JSON in place.
+// An integration also gets the `settings` and `requires` of the manifest inside
+// the tarball (spec 243), so its form is known before it is installed.
 //
 // Usage: node scripts/backfill-registry-sha256.mjs
 //
-// Idempotent: entries that already have a valid sha256 are skipped unless
-// the env var FORCE=1 is set.
+// Idempotent: entries that already have a valid sha256 (and, for an integration,
+// its settings) are skipped unless the env var FORCE=1 is set.
 
 import { readFileSync, writeFileSync, createWriteStream, mkdtempSync, rmSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 
@@ -37,7 +40,9 @@ for (const entry of registry) {
     console.log(`  ${entry.id}: owner = ${entry.owner}`);
   }
 
-  if (!force && entry.sha256 && SHA256_HEX.test(entry.sha256)) {
+  const hashed = entry.sha256 && SHA256_HEX.test(entry.sha256);
+  const declared = entry.type === "recipe" || Array.isArray(entry.settings);
+  if (!force && hashed && declared) {
     skipped++;
     continue;
   }
@@ -73,6 +78,21 @@ for (const entry of registry) {
     const sha256 = createHash("sha256")
       .update(readFileSync(tarballPath))
       .digest("hex");
+    // Only the settings are missing: they must come from the version the entry
+    // names, and the latest release can be another one.
+    if (!force && hashed && sha256 !== entry.sha256) {
+      console.warn(`  ${entry.id}: the latest release is not ${entry.version}, settings not copied`);
+      failed++;
+      continue;
+    }
+    if (entry.type !== "recipe") {
+      const manifest = JSON.parse(
+        execFileSync("tar", ["-xzOf", tarballPath, "manifest.json"], { encoding: "utf-8" }),
+      );
+      entry.settings = manifest.settings ?? [];
+      if (manifest.requires?.length) entry.requires = manifest.requires;
+      else delete entry.requires;
+    }
     entry.sha256 = sha256;
     updated++;
     console.log(`  ${entry.id}: sha256 = ${sha256.slice(0, 16)}…`);

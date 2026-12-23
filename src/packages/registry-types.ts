@@ -8,6 +8,8 @@
  * official-vs-community UI distinction.
  */
 
+import type { ConnectionInfo, IntegrationSettingDef, PluginRequirement } from "../shared/types.js";
+
 /** Owners considered "official" — no UI friction at install time. */
 export const OFFICIAL_OWNERS = ["mchacher"] as const;
 
@@ -54,6 +56,15 @@ export interface RegistryEntry {
   tags: string[];
   i18n?: Record<string, { name?: string; description?: string }>;
   sowelVersion?: string;
+  /** Spec 243 — how the Connections page presents it. Written here, by hand. */
+  connection?: ConnectionInfo;
+  /**
+   * Spec 243 — copied from the released manifest by the backfill script, so the
+   * form is known before the package is installed. Never typed by hand:
+   * `scripts/check-registry-bump.sh` compares them with the tarball.
+   */
+  settings?: IntegrationSettingDef[];
+  requires?: PluginRequirement[];
 }
 
 /** Returns true if the registry entry's owner is in OFFICIAL_OWNERS. */

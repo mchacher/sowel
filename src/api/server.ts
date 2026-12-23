@@ -415,6 +415,10 @@ export async function createServer(deps: ServerDeps) {
     eventBus,
     auditLogger,
     userManager,
+    settingInfo: (id, key) => {
+      const installed = packageManager.getById(id);
+      return installed && packageManager.resolveConnection(installed.manifest)?.settings?.[key];
+    },
     logger,
   });
   registerIntegrationRoutes(app, {
@@ -423,6 +427,7 @@ export async function createServer(deps: ServerDeps) {
     deviceManager,
     pluginLoader,
     annexCount: annexManager ? () => annexManager.getAll().length : undefined,
+    resolveConnection: (manifest) => packageManager.resolveConnection(manifest),
     logger,
   });
   registerButtonActionRoutes(app, { buttonActionManager, logger });

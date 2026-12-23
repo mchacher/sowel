@@ -4,7 +4,12 @@ import type { IntegrationRegistry } from "../../integrations/integration-registr
 import type { SettingsManager } from "../../core/settings-manager.js";
 import type { DeviceManager } from "../../devices/device-manager.js";
 import type { PluginLoader } from "../../plugins/plugin-loader.js";
-import type { IntegrationSettingDef, IntegrationStatus } from "../../shared/types.js";
+import type {
+  ConnectionInfo,
+  IntegrationSettingDef,
+  IntegrationStatus,
+  PluginManifest,
+} from "../../shared/types.js";
 import { SOLITE_INTEGRATION_ID } from "../../shared/annex-ownership.js";
 
 interface IntegrationsDeps {
@@ -14,6 +19,8 @@ interface IntegrationsDeps {
   pluginLoader?: PluginLoader;
   /** Spec 230 — how many annexes are attached; the core `solite` line shows only then. */
   annexCount?: () => number;
+  /** Spec 243 — how the Connections page presents an installed integration. */
+  resolveConnection?: (manifest: PluginManifest) => ConnectionInfo | undefined;
   logger: Logger;
 }
 
@@ -24,6 +31,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
     deviceManager,
     pluginLoader,
     annexCount,
+    resolveConnection,
     logger: parentLogger,
   } = deps;
   const logger = parentLogger.child({ module: "integration-routes" });
@@ -68,6 +76,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
       const configured =
         loaded?.configured ?? settings.filter((s) => s.required).every((s) => settingValues[s.key]);
       const status: IntegrationStatus = loaded?.status ?? "disconnected";
+      const connection = resolveConnection?.(pkg.manifest);
 
       return {
         id,
@@ -87,6 +96,8 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         ).length,
         ...(loaded?.supportsOAuth !== undefined ? { supportsOAuth: loaded.supportsOAuth } : {}),
         pluginVersion: pkg.manifest.version,
+        ...(pkg.latestVersion ? { latestVersion: pkg.latestVersion } : {}),
+        ...(connection ? { connection } : {}),
         enabled: pkg.enabled,
       };
     });

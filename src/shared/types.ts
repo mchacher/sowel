@@ -2410,6 +2410,52 @@ export interface PluginManifest {
   settings?: IntegrationSettingDef[];
   /** Spec 238 — what the plugin needs beside itself, that Sowel can install. */
   requires?: PluginRequirement[];
+  /** Spec 243 — how the Connections page presents it. The registry entry wins. */
+  connection?: ConnectionInfo;
+}
+
+/** How devices come in through an integration (spec 243). */
+export type ConnectionKind = "pairing" | "push" | "account" | "local" | "none";
+
+/**
+ * What an admin reads about an integration (spec 243). Everything is optional:
+ * without it, the package's own name and description are shown.
+ */
+export interface ConnectionInfo {
+  /** What it brings: "Zigbee", where the package is "Zigbee2MQTT". */
+  name?: LocalizedText;
+  examples?: LocalizedText;
+  /** One of CONNECTION_GROUPS; anything else is listed under "Others". */
+  group?: string;
+  /** Offered in a house that has nothing yet. */
+  featured?: boolean;
+  /** What one must own: "Zigbee USB dongle". */
+  own?: LocalizedText;
+  /** The account it signs in to: "Netatmo". */
+  account?: string;
+  /** Where its credentials are created, host only: "dev.netatmo.com". */
+  portal?: string;
+  /** Brands and words someone would search for. */
+  keywords?: string[];
+  kind?: ConnectionKind;
+  /** `push`: where the broker address is typed, on the device. */
+  menu?: LocalizedText;
+  guide?: { how: LocalizedText; trouble?: LocalizedText[] };
+  /** Setting key → what the plugin's own definition does not say. */
+  settings?: Record<string, SettingInfo>;
+}
+
+/** Texts and limits of one plugin setting (spec 243). */
+export interface SettingInfo {
+  label?: LocalizedText;
+  help?: LocalizedText;
+  unit?: LocalizedText;
+  min?: number;
+  max?: number;
+  /** Regular expression the whole value must match. */
+  pattern?: string;
+  /** Technical: folded in the form. */
+  advanced?: boolean;
 }
 
 /** A capability a plugin needs, and which of its settings it fills (spec 238). */

@@ -18,6 +18,8 @@
 #   2. the asset's SHA256 equals the entry's `sha256`
 #   3. the manifest.json inside the tarball declares the same id and version
 #      — the hash can be right while the entry points at the wrong release
+#   4. an integration's `settings` and `requires` are the manifest's own
+#      (spec 243): the add form is built from them before the install
 #
 # Plus a shape pass over the WHOLE file (sha256 is 64 hex, repo/version/owner
 # present), because spec 089 refuses to install an entry missing either field
@@ -104,7 +106,8 @@ head = json.load(open(sys.argv[2]))
 
 for entry in head:
     was = base.get(entry.get("id"))
-    if was and was.get("version") == entry.get("version") and was.get("sha256") == entry.get("sha256"):
+    same = was and all(was.get(k) == entry.get(k) for k in ("version", "sha256", "settings", "requires"))
+    if same:
         continue  # untouched, or only its description/tags moved
     print("|".join([
         entry["id"], entry["type"], entry["repo"], entry["version"], entry["sha256"],
@@ -113,7 +116,7 @@ PY
 )"
 
 if [ -z "${changed}" ]; then
-  echo "Registry touched, but no version or sha256 changed — nothing to verify."
+  echo "Registry touched, but no version, sha256 or declaration changed — nothing to verify."
   exit 0
 fi
 
@@ -174,14 +177,19 @@ printf '%s\n' "${changed}" | while IFS='|' read -r id type repo version sha; do
 import json, sys
 
 manifest = json.load(sys.stdin)
-want_id, want_version = sys.argv[1], sys.argv[2]
+want_id, want_version, registry = sys.argv[1], sys.argv[2], sys.argv[3]
 got_id = manifest.get("id")
 got_version = manifest.get("version")
 if got_id != want_id:
     print("manifest id is %r, registry says %r" % (got_id, want_id))
 if got_version != want_version:
     print("manifest version is %r, registry says %r" % (got_version, want_version))
-' "${id}" "${version}")"
+entry = next(e for e in json.load(open(registry)) if e.get("id") == want_id)
+if entry.get("type") != "recipe":
+    for field in ("settings", "requires"):
+        if (entry.get(field) or []) != (manifest.get(field) or []):
+            print("%s are not those of the manifest: run the backfill, never type them" % field)
+' "${id}" "${version}" "${REGISTRY}")"
 
   if [ -n "${mismatch}" ]; then
     echo "❌ ${id} ${version}: the tarball is not the release this entry claims"

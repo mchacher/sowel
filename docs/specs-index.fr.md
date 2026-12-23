@@ -366,6 +366,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 238 | Services gérés : des services packagés installés depuis Sowel     | 🟡     | Un admin installe en un clic des services officiels (Mosquitto, Zigbee2MQTT, puis Matter), puis Sowel les gère par le socket Docker : réglages des plugins remplis (`requires`), santé, mises à jour, sauvegardes, diagnostic. Livrée en v1.100.1.    |
 | 239 | Intentions d'équipement : dire « ouvre », le cœur choisit l'ordre | 🟡     | `POST /equipments/:id/intent` : allumer, ouvrir, régler position, consigne ou mode ; le cœur choisit les ordres et applique les règles du portail. L'API liste ce que chaque équipement accepte. Livrée en v1.101.0.                                  |
 | 242 | Page Recettes                                                     | 🟡     | `/recipes` liste les recettes installées et les pièces où elles tournent, avec catalogue, fiche et activation dans une pièce (`recipe-fit.ts`, `recipe-house.ts`) ; elles quittent la page Plugins. UI seule, amende la spec 137. Livrée en v1.101.0. |
+| 243 | Page Connexions : les intégrations et leurs services              | 🟡     | `/connections` remplace les pages Intégrations, Plugins et Services : un formulaire ajoute une intégration et ses services (`SetupRunner`), une source par intégration, pannes et leur remède, ajout d'un appareil. Amende la spec 238. Unreleased.   |
 
 ---
 

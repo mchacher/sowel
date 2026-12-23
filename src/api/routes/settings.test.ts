@@ -46,6 +46,12 @@ async function buildApp(opts: BuildOpts = {}) {
     eventBus: { emit: () => {} } as never,
     auditLogger: { log: (e: unknown) => audited.push(e) } as never,
     userManager: { getById: () => ({ username: "admin" }) } as never,
+    settingInfo: (id, key) =>
+      id === "acme" && key === "poll"
+        ? { min: 60 }
+        : key === "root"
+          ? { pattern: "[a-z]+" }
+          : undefined,
     logger,
   });
 
@@ -194,5 +200,38 @@ describe("internal settings (spec 181)", () => {
     expect(put.json()).toMatchObject({ error: "internal_setting" });
     const res = await app.inject({ method: "GET", url: "/api/v1/settings" });
     expect(res.json()).toEqual({ "home.name": "Maison" });
+  });
+
+  it("refuses a value outside the limits of the integration, and saves nothing (spec 243)", async () => {
+    app = await buildApp({ authed: true });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/settings",
+      payload: {
+        "integration.acme.poll": "5",
+        "integration.acme.root": "a b",
+        "integration.acme.name": "x",
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: "invalid_setting",
+      settings: [
+        { key: "integration.acme.poll", reason: "min", limit: 60 },
+        { key: "integration.acme.root", reason: "pattern" },
+      ],
+    });
+    const after = await app.inject({ method: "GET", url: "/api/v1/settings" });
+    expect(after.json()).toEqual({});
+  });
+
+  it("lets a value stored before the limit go with the rest of the form (spec 243)", async () => {
+    app = await buildApp({ authed: true, seed: { "integration.acme.poll": "5" } });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/settings",
+      payload: { "integration.acme.poll": "5", "integration.acme.name": "x" },
+    });
+    expect(res.statusCode).toBe(200);
   });
 });
