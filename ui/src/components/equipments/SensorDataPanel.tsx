@@ -50,16 +50,20 @@ export function SensorDataPanel({ bindings, equipmentId }: SensorDataPanelProps)
   );
 }
 
-/** Every datum bound on a sensor, shared by its page and its dashboard panel (#1486). */
+/** Every reading bound on a sensor, shared by its page and its dashboard panel (#1486). */
 export function SensorDataRows({ bindings, equipmentId }: SensorDataPanelProps) {
   const { t } = useTranslation();
   const sensorBindings = getSensorBindings(bindings);
   const batteryBindings = getAllBatteryBindings(bindings);
+  // The motion sensitivity is a setting: it has its admin row in Configuration (spec 234).
   const otherBindings = bindings.filter(
-    (b) => !sensorBindings.includes(b) && !batteryBindings.includes(b),
+    (b) =>
+      !sensorBindings.includes(b) &&
+      !batteryBindings.includes(b) &&
+      b.category !== "motion_sensitivity",
   );
 
-  if (bindings.length === 0) {
+  if (sensorBindings.length + batteryBindings.length + otherBindings.length === 0) {
     return <p className="text-small text-text-tertiary">{t("sensors.noData")}</p>;
   }
 

@@ -68,6 +68,14 @@ describe("sensor sheet (#1486)", () => {
     expect(screen.queryByRole("button", { name: /Other data/ })).toBeNull();
   });
 
+  it("leaves the motion sensitivity to its admin row in Configuration (spec 234)", () => {
+    open([
+      ...readings,
+      { id: "6", alias: "sensitivity", category: "motion_sensitivity", value: "low" },
+    ]);
+    expect(screen.queryByRole("button", { name: /Other data/ })).toBeNull();
+  });
+
   it("states each of two contacts, a string-valued one included", () => {
     open([
       { id: "1", alias: "contact", category: "contact_door", value: true },
