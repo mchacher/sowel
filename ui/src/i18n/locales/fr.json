@@ -685,8 +685,6 @@
   "controls.heater.relayOff": "Relais désactivé",
   "sensors.title": "Capteurs",
   "sensors.noData": "Aucune donnée capteur.",
-  "sensors.sources_one": "{{count}} source",
-  "sensors.sources_other": "{{count}} sources",
   "sensors.battery": "Batterie",
   "sensors.otherData": "Autres données ({{n}})",
   "sensors.other.voltage": "Tension",

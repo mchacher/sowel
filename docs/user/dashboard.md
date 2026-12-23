@@ -28,7 +28,7 @@ On a phone, the thermostat and pool heat pump cards show the setpoint next to th
 
 A thermostat opens its panel when you tap its card on a phone, or click its tile outside the buttons on a computer. The panel holds the same controls as its equipment page: the setpoint, the operation mode (auto, heat, cool...) and, folded under **Other settings**, everything else the unit offers, such as a heat pump's fan speed or a stove's profile.
 
-A **sensor** opens its panel the same way, on a phone and on a computer. The panel lists everything the sensor reports: its readings with their 24-hour curve, its battery at any level and, folded under **Other data**, the rest, such as the voltage or the signal strength. **Open the page ›** at its foot leads to the full history.
+A **sensor** opens its panel the same way, on a phone and on a computer. The panel lists everything the sensor reports: its readings with their 24-hour curve, its battery at any level and, folded under **Other data**, the rest, such as the voltage or the signal strength. When several sources report the same thing, two window contacts for instance, each has its own line with its name. A sensor that is offline says so beside its title. **Open the page ›** at its foot leads to the full history.
 
 When a recipe drives the equipment and has a mode, its card shows that mode as a small pill under the title, on the left: « Cocoon » on the stove while presence-thermostat is in cocoon, « Eco » when it falls back. It follows the recipe live, on a computer and on a phone, and disappears when you turn the recipe off. On a computer, click the pill to move to the next mode, as on the zone page. On a phone, the tap opens the equipment's panel, where the same pill sits beside the title and changes the mode. Where a tap acts at once (a socket switches on or off), there is no panel: change the mode from the recipe's tile or the zone page. Only the equipment the recipe drives gets it, never the buttons or sensors it merely reads, and only for recipes that say which equipment their mode applies to (presence-thermostat and smart-socket-heating).
 
@@ -71,7 +71,7 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 
 Zone widgets give you a quick overview of an entire room.
 
-A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. A sensor that is offline counts neither in the averages nor in the motion status. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor. A row opens the sensor's page.
+A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. A sensor that is offline counts neither in the averages nor in the motion status. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor, and an offline sensor shows « Disconnected » instead of its last readings. A row opens the sensor's page.
 
 ### Recipe tile
 
