@@ -47,6 +47,7 @@ import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { shownStatus } from "../../lib/shown-status";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
@@ -1208,7 +1209,7 @@ function SensorEquipmentWidget({
 
   // #1496: offline, the badge replaces the last readings, as on the zone page
   // (spec 116). Buttons share this tile but report presses, not a state.
-  const offline = equipment.type === "sensor" && equipment.status === "offline";
+  const offline = equipment.type === "sensor" && shownStatus(equipment) === "offline";
 
   const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
 

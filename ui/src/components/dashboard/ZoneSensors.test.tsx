@@ -179,6 +179,12 @@ describe("panel", () => {
     expect(rows[1].getAttribute("href")).toBe("/equipments/s2");
   });
 
+  it("marks no row for a sensor with no data bound, whose status is offline too", () => {
+    open([BOTH[0], { ...sensor("s2", {}), status: "offline" }]);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.queryByText("Disconnected")).toBeNull();
+  });
+
   it("flags a low battery on its own row and leaves a healthy one out", () => {
     useWebSocket.setState({
       batteryAlerts: [{ deviceId: "dev-s3", deviceName: "s3", value: "9" } as BatteryAlert],

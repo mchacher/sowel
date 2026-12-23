@@ -74,6 +74,7 @@ import { TapGlyph } from "./TapGlyph";
 import { gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { shownStatus } from "../../lib/shown-status";
 import { ForecastConfidenceMark } from "./ForecastConfidenceMark";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
 import { doorWordPill } from "../equipments/door-pill";
@@ -438,7 +439,7 @@ function useMobileState(
   if (isSensor) {
     const sensorIcon = renderWidgetStateIcon(widget.icon, <MultiSensorIcon />);
     // #1496: offline, the badge replaces the last readings, as on the desktop tile.
-    if (equipment.type === "sensor" && equipment.status === "offline") {
+    if (equipment.type === "sensor" && shownStatus(equipment) === "offline") {
       return {
         icon: sensorIcon,
         stateLines: [],

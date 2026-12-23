@@ -145,6 +145,11 @@ describe("sensor sheet (#1486)", () => {
     expect(screen.queryAllByText("Disconnected")).toHaveLength(s === "offline" ? 1 : 0);
   });
 
+  it("marks nothing beside the title when no data is bound", async () => {
+    await open([], undefined, "offline");
+    expect(screen.queryByText("Disconnected")).toBeNull();
+  });
+
   it("still warns about a device whose battery is not bound", async () => {
     useWebSocket.setState({
       batteryAlerts: [{ deviceId: "dev", deviceName: "SNZB", value: "9" } as BatteryAlert],
