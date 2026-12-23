@@ -1,0 +1,111 @@
+import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
+import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
+import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
+import { isThermostatDevice } from "../../lib/thermostat-contract";
+import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
+
+// Which equipment a device can become: asked by type when an equipment is
+// created, and by device when one arrives (spec 243).
+
+export interface Described {
+  data: DeviceData[];
+  orders?: DeviceOrder[];
+}
+
+/** Maps EquipmentType to required data keys for filtering (when category alone is too broad). */
+const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
+  // thermostat: no entry — compatibility is the contract identity (spec 177),
+  // a `setpoint` data category or a `set_setpoint` order category, never the
+  // raw Panasonic key `targetTemperature` this used to require.
+  weather_forecast: ["j1_condition"],
+  media_player: ["volume", "input_source"],
+  appliance: ["state", "remaining_time"],
+  water_valve: ["flow", "irrigation_capacity", "irrigation_duration", "irrigation_interval"],
+  // Pool equipments are key-driven because vendor data categories are noisy
+  // (Tasmota emits category="generic" for relays and "position" for shutters).
+  // Match on common relay / shutter keys so multi-channel devices appear.
+  pool_pump: ["power1", "power2", "power3", "power4", "POWER", "state"],
+  pool_cover: [
+    "shutter_position",
+    "shutter1_position",
+    "shutter2_position",
+    "shutter_state",
+    "shutter1_state",
+    "shutter2_state",
+  ],
+};
+
+/** Data keys that strongly indicate a smart water valve (used to exclude from light/switch lists). */
+const WATER_VALVE_MARKERS = new Set([
+  "flow",
+  "irrigation_capacity",
+  "irrigation_duration",
+  "irrigation_interval",
+]);
+
+export function looksLikeWaterValve(device: Pick<Described, "data">): boolean {
+  return device.data.some((d) => WATER_VALVE_MARKERS.has(d.key));
+}
+
+/** Can this device make an equipment of this type? */
+export function isCompatibleDevice(type: EquipmentType, device: Described): boolean {
+  const { data, orders = [] } = device;
+  if (CANDIDATE_BASED_TYPES.has(type)) {
+    return computeBindingCandidates(type, data, orders).length > 0;
+  }
+  if (type === "thermostat") return isThermostatDevice(data, orders);
+  // Spec 182 — a charger is identified by its contract categories; spec 193 —
+  // or it is an energy meter, for a charger that reports nothing itself.
+  if (type === "ev_charger") {
+    return isEvChargerDevice(data, orders) || isMeteredChargerDevice(data, orders);
+  }
+  // Spec 183 — a car is identified by its traction-battery level.
+  if (type === "electric_vehicle") return isElectricVehicleDevice(data, orders);
+  const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
+  if (keys) return data.some((d) => keys.includes(d.key));
+  const categories = EQUIPMENT_TYPE_CATEGORIES[type];
+  return !categories?.length || data.some((d) => categories.includes(d.category));
+}
+
+const RELAY: EquipmentType[] = ["switch", "light_onoff", "heater", "water_heater"];
+
+/**
+ * What a device most likely is, first guess first. `isCompatibleDevice` alone
+ * would call any plug a colour lamp: it asks for one of the categories, where a
+ * guess wants the one that sets the type apart.
+ */
+const GUESSES: [
+  EquipmentType[],
+  (d: Described, has: (...c: DataCategory[]) => boolean) => boolean,
+][] = [
+  [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
+  [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],
+  [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
+  [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
+  [["ups"], (_, has) => has("ups_status")],
+  [["weather_forecast"], (d) => isCompatibleDevice("weather_forecast", d)],
+  [["display"], (_, has) => has("display_brightness")],
+  [["water_valve"], (d) => looksLikeWaterValve(d)],
+  [["pool_heat_pump"], (_, has) => has("pool_water_temperature")],
+  [["heater"], (_, has) => has("pilot_wire_mode")],
+  [["shutter", "awning"], (_, has) => has("shutter_position")],
+  [["light_color"], (_, has) => has("light_color")],
+  [["light_dimmable"], (_, has) => has("light_brightness")],
+  [RELAY, (_, has) => has("light_state")],
+  [["button"], (_, has) => has("action")],
+  [["weather"], (_, has) => has("rain", "wind")],
+  [["sensor"], (d) => isCompatibleDevice("sensor", d)],
+  [["energy_meter"], (_, has) => has("energy", "power")],
+];
+
+/** The types to offer for a device that has just arrived, the likeliest first. */
+export function suggestedTypes(device: Described): EquipmentType[] {
+  const has = (...categories: DataCategory[]) =>
+    device.data.some((d) => categories.includes(d.category));
+  const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : []));
+  const rest = (Object.keys(TYPE_LABELS) as EquipmentType[]).filter(
+    (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
+  );
+  return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
+}

@@ -1,6 +1,7 @@
 import type {
   CapabilityInfo,
   ExternalService,
+  PairingState,
   ProbeResult,
   SetupJob,
   SetupRequest,
@@ -34,3 +35,13 @@ export const probeService = (request: {
   fetchJSON<{ result: ProbeResult }>(`${API_BASE}/services/probe`, post(request)).then(
     (r) => r.result,
   );
+
+const pairing = (id: string) => `${API_BASE}/integrations/${encodeURIComponent(id)}/pairing`;
+export const getPairing = (id: string) => fetchJSON<PairingState>(pairing(id));
+export const openPairing = (id: string, network?: string) =>
+  fetchJSON<PairingState>(pairing(id), {
+    method: "POST",
+    body: JSON.stringify(network === undefined ? {} : { network }),
+  });
+export const closePairing = (id: string) =>
+  fetchJSON<PairingState>(pairing(id), { method: "DELETE" });

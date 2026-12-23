@@ -1,0 +1,266 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { CircleCheck } from "lucide-react";
+import type { Device, EquipmentType, EquipmentWithDetails } from "../../types";
+import { createEquipment, getDevice, type DeviceWithDetails } from "../../api";
+import { apiErrorText } from "../../lib/api-error";
+import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import {
+  buildBoundDataKeysByDevice,
+  buildBoundOrderKeysByDevice,
+  freeCandidates,
+} from "../../lib/binding-utils";
+import { formatDataValue } from "../../lib/format";
+import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
+import { useDevices } from "../../store/useDevices";
+import { useEquipments } from "../../store/useEquipments";
+import { useZones } from "../../store/useZones";
+import { applyBindingPlan, computeBindingPlan } from "../equipments/bindingUtils";
+import { suggestedTypes } from "../equipments/device-types";
+import { TYPE_LABELS } from "../equipments/equipment-type-meta";
+import { btnLink } from "../services/ServiceBits";
+import { TextField } from "../services/ServiceForm";
+import { btnPrimary, inputCls, labelCls, Refusal } from "../shared-access/ui";
+
+/** One house has one of each. */
+const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
+/** An address given at the factory says nothing: the field is left to fill in. */
+const isRawName = (name: string) => /^(0x)?[0-9a-f]{12,16}$/i.test(name);
+
+/** A device that has arrived: name it, say where it is, and it is an equipment. */
+export function PlaceDevice({
+  device,
+  equipments,
+  room,
+  onRoom,
+  onLater,
+}: {
+  device: Device;
+  /** Those it already feeds. */
+  equipments: EquipmentWithDetails[];
+  /** The last one chosen: devices are often placed one room at a time. */
+  room: string;
+  onRoom: (zoneId: string) => void;
+  onLater: () => void;
+}) {
+  const { t } = useTranslation();
+  const tree = useZones((s) => s.tree);
+  const all = useEquipments((s) => s.equipments);
+  const values = useDevices((s) => s.deviceData[device.id]);
+  const [details, setDetails] = useState<DeviceWithDetails | null>(null);
+  const [name, setName] = useState(isRawName(device.name) ? "" : device.name);
+  const [picked, setPicked] = useState<EquipmentType | null>(null);
+  const [channel, setChannel] = useState("");
+  const [another, setAnother] = useState(false);
+  const [partial, setPartial] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // What it measures and takes comes with its details, once and again when it says more.
+  const { id, updatedAt } = device;
+  useEffect(() => {
+    let gone = false;
+    getDevice(id)
+      .then((d) => !gone && setDetails(d))
+      .catch((err) => !gone && setError(apiErrorText(err, t)));
+    return () => {
+      gone = true;
+    };
+  }, [id, updatedAt, t]);
+
+  const zones = flattenZonesWithPath(withoutAnnexZones(tree));
+  const zoneId = zones.some((z) => z.id === room) ? room : zones.length === 1 ? zones[0].id : "";
+  const types = details
+    ? suggestedTypes(details).filter(
+        (type) => !ONLY_ONE.includes(type) || !all.some((e) => e.type === type),
+      )
+    : [];
+  const type = picked && types.includes(picked) ? picked : types[0];
+  const channels =
+    details && type && CANDIDATE_BASED_TYPES.has(type)
+      ? freeCandidates(
+          computeBindingCandidates(type, details.data, details.orders),
+          buildBoundOrderKeysByDevice(all)[id],
+          buildBoundDataKeysByDevice(all)[id],
+        )
+      : [];
+  const candidate = channels.find((c) => c.id === channel) ?? channels[0];
+  const model = [device.manufacturer, device.model].filter(Boolean).join(" ");
+  const reading = (values ?? details?.data ?? [])
+    .filter((d) => d.unit && typeof d.value === "number")
+    .slice(0, 2)
+    .map((d) => formatDataValue(d.value, d.unit))
+    .join(", ");
+
+  if (equipments.length > 0 && !another) {
+    return (
+      <div className="flex items-start gap-3 py-3">
+        <CircleCheck size={18} strokeWidth={1.5} className="text-success shrink-0 mt-0.5" />
+        <div className="min-w-0 flex-1">
+          {equipments.map((e) => (
+            <p key={e.id} className="text-body font-medium text-text break-words">
+              {e.name}
+              <span className="block text-caption font-normal text-text-tertiary">
+                {zones.find((z) => z.id === e.zoneId)?.label}
+              </span>
+            </p>
+          ))}
+          {partial && (
+            <p className="text-caption text-warning-ink">{t("connections.addDevice.partial")}</p>
+          )}
+          <div className="flex flex-wrap gap-x-4 mt-1">
+            <Link to={`/equipments/${equipments[0].id}`} className={btnLink}>
+              {t("connections.addDevice.open")}
+            </Link>
+            {channels.length > 0 && (
+              <button
+                type="button"
+                className={btnLink}
+                onClick={() => {
+                  setAnother(true);
+                  setName("");
+                  setChannel("");
+                }}
+              >
+                {t("connections.addDevice.otherChannel")}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const create = async () => {
+    if (!details || !type) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const equipment = await createEquipment({ name: name.trim(), type, zoneId });
+      const { failed } = await applyBindingPlan(
+        equipment.id,
+        computeBindingPlan([details], type, {
+          ...(candidate ? { candidateByDevice: { [id]: candidate.id } } : {}),
+        }),
+      );
+      setPartial(failed.length > 0);
+      onRoom(zoneId);
+      setAnother(false);
+      if (isRawName(device.name)) {
+        // So that it can be told apart among the devices too. The equipment stands without it.
+        await useDevices
+          .getState()
+          .updateDeviceName(id, name.trim())
+          .catch(() => {});
+      }
+      await useEquipments.getState().fetchEquipments();
+    } catch (err) {
+      setError(apiErrorText(err, t));
+    }
+    setSaving(false);
+  };
+
+  const field = (key: string) => `${id}-${key}`;
+  return (
+    <form
+      className="py-4 space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void create();
+      }}
+    >
+      <div>
+        <p className="text-body font-semibold text-text break-words">{model || device.name}</p>
+        {reading && <p className="text-caption text-text-tertiary tabular-nums">{reading}</p>}
+      </div>
+      <TextField
+        id={field("name")}
+        label={t("connections.addDevice.name")}
+        value={name}
+        onChange={setName}
+      />
+      <Choice
+        id={field("room")}
+        label={t("connections.addDevice.room")}
+        value={zoneId}
+        onChange={onRoom}
+        placeholder={t("connections.addDevice.choose")}
+        options={zones.map((z) => ({ value: z.id, label: z.label }))}
+      />
+      {types.length > 1 && (
+        <Choice
+          id={field("type")}
+          label={t("connections.addDevice.usedAs")}
+          value={type}
+          onChange={(value) => setPicked(value as EquipmentType)}
+          options={types.map((value) => ({ value, label: t(TYPE_LABELS[value]) }))}
+        />
+      )}
+      {channels.length > 1 && (
+        <Choice
+          id={field("channel")}
+          label={t("connections.addDevice.channel")}
+          value={candidate.id}
+          onChange={setChannel}
+          options={channels.map((c) => ({ value: c.id, label: c.label }))}
+        />
+      )}
+      {error && <Refusal>{error}</Refusal>}
+      <div className="flex items-center gap-4">
+        <button
+          type="submit"
+          className={btnPrimary}
+          disabled={!name.trim() || !zoneId || !type || saving}
+        >
+          {t("connections.addDevice.create")}
+        </button>
+        <button
+          type="button"
+          className={btnLink}
+          onClick={() => (another ? setAnother(false) : onLater())}
+        >
+          {t(another ? "common.cancel" : "connections.addDevice.later")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Choice({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className={labelCls}>
+        {label}
+      </label>
+      <select
+        id={id}
+        className={`${inputCls} w-full`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {placeholder && value === "" && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

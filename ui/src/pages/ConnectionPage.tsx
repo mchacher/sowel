@@ -139,6 +139,7 @@ function Body({
   const [changing, setChanging] = useState<string | null>(null);
   const [moved, setMoved] = useState<{ capability: string; integrations: string[] } | null>(null);
   const [adding, setAdding] = useState<ServiceCatalogItem | null>(null);
+  const [placing, setPlacing] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const update = usePackageUpdate(id, {
@@ -157,6 +158,10 @@ function Body({
   const own = house.instances.filter((i) => ownerOf(i, house.entries) === id);
   const filled = new Set(sources.flatMap((s) => s.settings));
   const fields = entry.fields.filter((f) => !filled.has(f.key));
+
+  // One that does not run could not bring a device in.
+  const canAdd =
+    ["pairing", "push", "account"].includes(entry.kind) && integration.status === "connected";
 
   const act = async (name: string, call: () => Promise<unknown>) => {
     setRunning(name);
@@ -297,24 +302,16 @@ function Body({
         {!fault && deviceCount === 0 && entry.kind !== "none" && (
           <section className="card px-5 py-5">
             <h2 className="text-body font-semibold text-text">{t("connections.noDevice.title")}</h2>
-            {entry.kind === "pairing" && own.map((s) => <OpenPairing key={s.id} service={s} />)}
-            <p className="text-small text-text-secondary mt-1">
-              {entry.guide?.how ?? t("connections.noDevice.text")}
-            </p>
-            {entry.menu && (
-              <p className="text-small text-text-secondary mt-1">
-                {t("connections.noDevice.menu", { menu: entry.menu })}
-              </p>
+            <p className="text-small text-text-secondary mt-1">{t("connections.noDevice.text")}</p>
+            {canAdd && (
+              <button
+                type="button"
+                className={`${btnPrimary} mt-3`}
+                onClick={() => setPlacing(true)}
+              >
+                {t("connections.addDevice.action")}
+              </button>
             )}
-            {entry.kind === "push" &&
-              sources.map((s) => (
-                <Values
-                  key={s.capability}
-                  integration={integration}
-                  capability={s.capability}
-                  house={house}
-                />
-              ))}
           </section>
         )}
         {fields.length + own.length > 0 && (
@@ -595,27 +592,6 @@ function FaultNotice({
         </Notice>
       );
   }
-}
-
-/** Pairing is opened in the interface of the service that does it. */
-function OpenPairing({ service }: { service: ServiceInstanceView }) {
-  const { t } = useTranslation();
-  const { running, error, openUi } = useServiceActions(service.id);
-  if (!service.hasUi) return null;
-  return (
-    <div className="mt-1 text-small text-text-secondary">
-      <p>{t("connections.noDevice.pairing", { name: service.name })}</p>
-      <button
-        type="button"
-        className={`${btnPrimary} my-2`}
-        disabled={running !== null}
-        onClick={() => void openUi()}
-      >
-        {t("connections.page.open", { name: service.name })}
-      </button>
-      {error && <Refusal>{error}</Refusal>}
-    </div>
-  );
 }
 
 /** Where the devices are to send, as it is now. */

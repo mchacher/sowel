@@ -1,0 +1,425 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { Loader2 } from "lucide-react";
+import type { IntegrationInfo, PairingState } from "../../types";
+import { reconfigureService, refreshIntegration, restartIntegration } from "../../api";
+import { closePairing, getPairing, openPairing } from "../../api/connections";
+import { useDevices } from "../../store/useDevices";
+import { useEquipments } from "../../store/useEquipments";
+import { useServices } from "../../store/useServices";
+import { useZones } from "../../store/useZones";
+import { SidePanel } from "../services/SidePanel";
+import { btnPrimary, btnSecondary, inputCls, labelCls, Refusal } from "../shared-access/ui";
+import type { Entry } from "./catalog";
+import { SourceValues } from "./DeviceAccess";
+import { currentChoices, deviceAccessOf } from "./needs";
+import { OpenPairing } from "./OpenPairing";
+import { PlaceDevice } from "./PlaceDevice";
+import { refusalText } from "./texts";
+import type { ConnectionsHouse } from "./useHouse";
+
+const POLL_MS = 2_000;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** "Add a device" (spec 243, FR9): one panel, what it asks depends on the integration. */
+export function AddDevicePanel({
+  integration,
+  entry,
+  house,
+  onClose,
+}: {
+  integration: IntegrationInfo;
+  entry: Entry;
+  house: ConnectionsHouse;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { id } = integration;
+  const { kind } = entry;
+  const devices = useDevices((s) => s.devices);
+  const equipments = useEquipments((s) => s.equipments);
+  // What was there when the panel opened has not just arrived.
+  const [before, setBefore] = useState<Set<string> | null>(null);
+  const [later, setLater] = useState<Set<string>>(new Set());
+  const [room, setRoom] = useState("");
+  const [joining, setJoining] = useState(0);
+
+  useEffect(() => {
+    let gone = false;
+    void Promise.all([
+      useDevices.getState().fetchDevices(),
+      useEquipments.getState().fetchEquipments(),
+      useZones.getState().fetchZones(),
+    ]).then(() => {
+      if (gone) return;
+      const feeds = new Set(useEquipments.getState().equipments.flatMap(devicesOf));
+      setBefore(
+        new Set(
+          Object.values(useDevices.getState().devices)
+            // An account brings all its devices at once: the ones without an
+            // equipment are what is left to do.
+            .filter((d) => d.integrationId === id && (kind !== "account" || feeds.has(d.id)))
+            .map((d) => d.id),
+        ),
+      );
+    });
+    return () => {
+      gone = true;
+    };
+  }, [id, kind]);
+
+  const arrived = before
+    ? Object.values(devices)
+        .filter((d) => d.integrationId === id && !before.has(d.id) && !later.has(d.id))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    : [];
+  const guide = entry.guide?.how;
+
+  return (
+    <SidePanel
+      icon={entry.icon}
+      title={t("connections.addDevice.action")}
+      subtitle={entry.name}
+      onClose={onClose}
+      footer={
+        <button type="button" className={`${btnSecondary} ml-auto`} onClick={onClose}>
+          {t("connections.addDevice.done")}
+        </button>
+      }
+    >
+      {kind === "pairing" &&
+        (integration.supportsPairing ? (
+          <Search id={id} house={house} onJoining={setJoining}>
+            {arrived.length === 0 && <Guide entry={entry} />}
+          </Search>
+        ) : (
+          <div className="mb-4">
+            {house.instances
+              .filter((s) => s.plugins.includes(id) && s.hasUi)
+              .map((s) => (
+                <OpenPairing key={s.id} service={s} />
+              ))}
+            <Guide entry={entry} />
+          </div>
+        ))}
+      {kind === "push" && (
+        <>
+          <Steps>
+            {entry.menu && <p>{t("connections.addDevice.onDevice", { menu: entry.menu })}</p>}
+            <div>
+              <p className="mb-2">{t("connections.addDevice.copy")}</p>
+              <Destination integration={integration} house={house} />
+            </div>
+            {guide && <p>{guide}</p>}
+          </Steps>
+          {arrived.length === 0 && <Wait>{t("connections.addDevice.waiting")}</Wait>}
+        </>
+      )}
+      {kind === "account" && (
+        <Reread integration={integration} house={house} empty={arrived.length === 0}>
+          <Guide entry={entry} />
+        </Reread>
+      )}
+
+      <div aria-live="polite" className="divide-y divide-border-light">
+        {joining > 0 && <Wait>{t("connections.addDevice.joining")}</Wait>}
+        {arrived.map((device) => (
+          <PlaceDevice
+            key={device.id}
+            device={device}
+            equipments={equipments.filter((e) => devicesOf(e).includes(device.id))}
+            room={room}
+            onRoom={setRoom}
+            onLater={() => setLater((s) => new Set(s).add(device.id))}
+          />
+        ))}
+      </div>
+      {later.size > 0 && (
+        <p className="text-caption text-text-tertiary mt-3">
+          {t("connections.addDevice.leftFor")}{" "}
+          <Link
+            to={`/devices?tab=${encodeURIComponent(id)}`}
+            className="text-primary hover:underline"
+          >
+            {t("connections.addDevice.devices")}
+          </Link>
+          .
+        </p>
+      )}
+    </SidePanel>
+  );
+}
+
+const devicesOf = (e: {
+  dataBindings: { deviceId?: string }[];
+  orderBindings: { deviceId?: string }[];
+}): string[] => [...e.dataBindings, ...e.orderBindings].flatMap((b) => b.deviceId ?? []);
+
+function Wait({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-3 py-3 text-small text-text-secondary">
+      <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-primary shrink-0" />
+      {children}
+    </p>
+  );
+}
+
+function Guide({ entry }: { entry: Entry }) {
+  const { t } = useTranslation();
+  const { how, trouble = [] } = entry.guide ?? {};
+  return (
+    <div className="mt-3 text-small text-text-secondary space-y-2">
+      <p>{how || t("connections.noDevice.text")}</p>
+      {trouble.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-primary font-medium">
+            {t("connections.addDevice.trouble")}
+          </summary>
+          <ul className="list-disc pl-5 mt-2 space-y-1">
+            {trouble.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The network lets new devices in while the panel is open, and no longer. */
+function Search({
+  id,
+  house,
+  onJoining,
+  children,
+}: {
+  id: string;
+  house: ConnectionsHouse;
+  onJoining: (count: number) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<PairingState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [network, setNetwork] = useState<string>();
+  const { entries } = house;
+
+  const show = useCallback(
+    (next: PairingState) => {
+      setState(next);
+      onJoining(next.joining);
+    },
+    [onJoining],
+  );
+  const run = useCallback(
+    async (call: () => Promise<PairingState>) => {
+      setError(null);
+      try {
+        show(await call());
+      } catch (err) {
+        setError(refusalText(err, entries, t));
+      }
+    },
+    [show, entries, t],
+  );
+
+  useEffect(() => {
+    let gone = false;
+    const step = (call: Promise<PairingState>) =>
+      call.then(
+        (next) => !gone && show(next),
+        (err) => !gone && setError(refusalText(err, [], t)),
+      );
+    void step(openPairing(id));
+    const timer = setInterval(
+      () =>
+        void getPairing(id).then(
+          (s) => !gone && show(s),
+          () => {},
+        ),
+      POLL_MS,
+    );
+    return () => {
+      gone = true;
+      clearInterval(timer);
+      onJoining(0);
+      void closePairing(id).catch(() => {});
+    };
+  }, [id, show, onJoining, t]);
+
+  // Between two answers, the time runs here.
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    setNow(state?.secondsLeft ?? 0);
+    if (!state?.open) return;
+    const timer = setInterval(() => setNow((s) => Math.max(0, s - 1)), 1_000);
+    return () => clearInterval(timer);
+  }, [state]);
+
+  const open = state?.open ?? false;
+  return (
+    <section className="bg-background rounded-md p-4 mb-2">
+      <div className="flex items-center justify-between gap-3">
+        <div aria-live="polite">
+          <p className="text-body font-semibold text-text">
+            {t(
+              open || (!state && !error)
+                ? "connections.addDevice.searching"
+                : "connections.addDevice.stopped",
+            )}
+          </p>
+          {open && (
+            <p className="text-caption text-text-secondary tabular-nums" aria-live="off">
+              {t("connections.addDevice.left", { time: clock(now) })}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={!state && !error}
+          onClick={() => void run(() => (open ? closePairing(id) : openPairing(id, network)))}
+        >
+          {t(open ? "connections.addDevice.stop" : "connections.addDevice.again")}
+        </button>
+      </div>
+      {error && <Refusal>{error}</Refusal>}
+      {state?.networks && (
+        <div className="mt-3">
+          <label htmlFor="pairing-network" className={labelCls}>
+            {t("connections.addDevice.network")}
+          </label>
+          <select
+            id="pairing-network"
+            className={`${inputCls} w-full`}
+            value={network ?? state.networks[0]}
+            onChange={(e) => {
+              const next = e.target.value;
+              setNetwork(next);
+              void run(async () => {
+                await closePairing(id);
+                return openPairing(id, next);
+              });
+            }}
+          >
+            {state.networks.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** Numbered: they are done in this order, on the other device. */
+function Steps({ children }: { children: ReactNode[] }) {
+  return (
+    <ol className="space-y-4 mb-4">
+      {children.filter(Boolean).map((child, i) => (
+        <li key={i} className="flex gap-3 text-small text-text-secondary">
+          <span className="w-5 h-5 mt-px rounded-full bg-border-light text-caption font-semibold text-text grid place-items-center shrink-0 tabular-nums">
+            {i + 1}
+          </span>
+          <div className="min-w-0 flex-1">{child}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Where the device is to send, for every service the integration listens to. */
+function Destination({
+  integration,
+  house,
+}: {
+  integration: IntegrationInfo;
+  house: ConnectionsHouse;
+}) {
+  const { t } = useTranslation();
+  const upsert = useServices((s) => s.upsert);
+  const [error, setError] = useState<string | null>(null);
+  const choices = currentChoices(integration, house);
+  return Object.entries(choices).map(([capability, source]) => {
+    const service =
+      source.kind === "instance" && house.instances.find((i) => i.id === source.instanceIds[0]);
+    const access = service ? deviceAccessOf(service, house) : null;
+    if (!service || !access || access.open) {
+      return (
+        <SourceValues key={capability} capability={capability} source={source} house={house} />
+      );
+    }
+    return (
+      <div key={capability} className="bg-background rounded-md p-4">
+        <p>{t("connections.addDevice.closed", { service: service.name })}</p>
+        {error && <Refusal>{error}</Refusal>}
+        <button
+          type="button"
+          className={`${btnPrimary} mt-3`}
+          disabled={service.busy}
+          onClick={() => {
+            setError(null);
+            void reconfigureService(service.id, {
+              inputs: { ...service.inputs, [access.door]: true },
+            }).then(upsert, (err) => setError(refusalText(err, house.entries, t)));
+          }}
+        >
+          {t(service.busy ? "connections.addDevice.letInBusy" : "connections.addDevice.letIn")}
+        </button>
+      </div>
+    );
+  });
+}
+
+/** The maker's application has it first; Sowel reads the account again. */
+function Reread({
+  integration,
+  house,
+  empty,
+  children,
+}: {
+  integration: IntegrationInfo;
+  house: ConnectionsHouse;
+  empty: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<"idle" | "busy" | "read">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const read = async () => {
+    setState("busy");
+    setError(null);
+    try {
+      // One that has no other way reads its account when it starts.
+      await (integration.supportsRefresh ? refreshIntegration : restartIntegration)(integration.id);
+      await useDevices.getState().fetchDevices();
+      setState("read");
+    } catch (err) {
+      setError(refusalText(err, house.entries, t));
+      setState("idle");
+    }
+  };
+  return (
+    <section className="mb-4">
+      {children}
+      {error && <Refusal>{error}</Refusal>}
+      <button
+        type="button"
+        className={`${btnPrimary} mt-3`}
+        disabled={state === "busy"}
+        onClick={() => void read()}
+      >
+        {t(state === "busy" ? "connections.addDevice.rereadBusy" : "connections.addDevice.reread")}
+      </button>
+      {state === "read" && empty && (
+        <p className="text-small text-text-secondary mt-3">
+          {t("connections.addDevice.nothingNew")}
+        </p>
+      )}
+    </section>
+  );
+}

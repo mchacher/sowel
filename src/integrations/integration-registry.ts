@@ -5,6 +5,7 @@ import type {
   IntegrationStatus,
   IntegrationSettingDef,
   Device,
+  PairingState,
   ServiceIssue,
 } from "../shared/types.js";
 
@@ -74,6 +75,37 @@ export interface IntegrationPlugin {
    * Optional — only for OAuth-based integrations.
    */
   handleOAuthCallback?(code: string): Promise<void>;
+
+  /**
+   * Spec 243: let a new device in, from Sowel. Optional, for the integrations
+   * whose devices join a network (Zigbee, Z-Wave). A device that joins arrives
+   * through the usual discovery.
+   */
+  pairing?: PairingControl;
+}
+
+export interface PairingControl {
+  /** `network`: one of `state().networks`; the first when left out. */
+  open(seconds: number, network?: string): Promise<void>;
+  close(): Promise<void>;
+  /** In memory, asked every other second while the panel is open. */
+  state(): PairingState;
+}
+
+/** The longest a Zigbee network stays open: 254 s, for every integration. */
+export const PAIRING_MAX_S = 254;
+
+/** What a plugin says of its pairing, kept to what the panel can show. */
+export function pairingStateOf(control: PairingControl): PairingState {
+  const { open, secondsLeft, joining, networks } = control.state();
+  const count = (n: unknown) => (typeof n === "number" && n > 0 ? Math.floor(n) : 0);
+  const names = Array.isArray(networks) ? networks.filter((n) => typeof n === "string") : [];
+  return {
+    open: open === true,
+    secondsLeft: open === true ? Math.min(count(secondsLeft), PAIRING_MAX_S) : 0,
+    joining: count(joining),
+    ...(names.length > 1 ? { networks: names } : {}),
+  };
 }
 
 /** Longest status detail passed on to the UI (spec 216). */
@@ -315,6 +347,8 @@ export class IntegrationRegistry {
         deviceCount: 0,
         offlineDeviceCount: 0,
         supportsOAuth: typeof plugin.getOAuthUrl === "function",
+        supportsPairing: typeof plugin.pairing?.open === "function",
+        supportsRefresh: typeof plugin.refresh === "function",
       };
     });
   }
