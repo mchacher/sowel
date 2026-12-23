@@ -62,7 +62,12 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
       name: entry(integration.id)?.name ?? integration.name,
       fault: faultOf(integration, house),
     }))
-    .sort((a, b) => faultRank(a.fault) - faultRank(b.fault) || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        faultRank(a.fault) - faultRank(b.fault) ||
+        b.integration.deviceCount - a.integration.deviceCount ||
+        a.name.localeCompare(b.name),
+    );
   const packs = packages.filter((p) => entry(p.manifest.id));
   const active = new Set(integrations.filter((i) => i.enabled !== false).map((i) => i.id));
   // The fault of a shared service is said once, here; its own, on the line of its integration.
@@ -197,7 +202,8 @@ function ServiceLine({
 
 function ExternalLine({ external, house }: { external: ExternalService; house: ConnectionsHouse }) {
   const { t } = useTranslation();
-  const { capability, key, integrations, instances } = external;
+  const { capability, key, values, integrations, instances } = external;
+  const address = Object.values(values).find(Boolean);
   const names = [
     ...integrations.map((id) => nameOf(id, house.entries)),
     ...(integrations.length > 0
@@ -209,7 +215,11 @@ function ExternalLine({ external, house }: { external: ExternalService; house: C
       to={externalPath(key)}
       icon={providersOf(capability, house.services)[0]?.icon ?? "Plug"}
       name={capabilityName(capability, house)}
-      notes={[{ text: t("connections.elsewhere") }]}
+      notes={[
+        {
+          text: address ? t("connections.need.elsewhere", { address }) : t("connections.elsewhere"),
+        },
+      ]}
       aside={<UsedBy names={names} />}
     />
   );

@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { PluginIcon } from "../plugins/PluginIcon";
 import { Notice } from "../services/ServiceBits";
 import { btnSecondary } from "../shared-access/ui";
+import { useServices } from "../../store/useServices";
 import { reloadHouse } from "./house-store";
 
 /** The frame of a page under the list: a way back, then its content or why it is not there. */
@@ -28,10 +29,20 @@ export function SubPage({
         <ChevronLeft size={14} strokeWidth={1.5} />
         {back.label}
       </Link>
+      {ready && error && (
+        <div className="mb-4">
+          <Waiting error={error} />
+        </div>
+      )}
       {ready ? children : <Waiting error={error} />}
     </div>
   );
 }
+
+const readAgain = () => {
+  const { refresh, loadCatalog } = useServices.getState();
+  void Promise.all([reloadHouse(), refresh(), loadCatalog()]);
+};
 
 export function Waiting({ error }: { error: string | null }) {
   const { t } = useTranslation();
@@ -41,7 +52,7 @@ export function Waiting({ error }: { error: string | null }) {
       kind="error"
       title={error}
       actions={
-        <button type="button" className={btnSecondary} onClick={() => void reloadHouse()}>
+        <button type="button" className={btnSecondary} onClick={readAgain}>
           {t("common.retry")}
         </button>
       }

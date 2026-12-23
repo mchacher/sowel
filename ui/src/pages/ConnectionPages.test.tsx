@@ -325,7 +325,113 @@ describe("Adding an integration (spec 243, FR5)", () => {
   });
 });
 
+describe("A setup that does not go as planned (spec 243, FR5 and FR10)", () => {
+  const account = (over = {}) =>
+    integrationOf("smartthings", {
+      configured: false,
+      status: "not_configured",
+      deviceCount: 0,
+      supportsOAuth: true,
+      settingValues: { client_id: "abc", client_secret: "••••", redirect_uri: "https://x" },
+      ...over,
+    });
+
+  it("leads to the first sign in when nothing is left to type", async () => {
+    server.integrations = [account()];
+    visit("/connections/add/smartthings");
+    await waitFor(() => expect(where()).toBe("/connections/smartthings"));
+    expect(
+      await screen.findByText("Sowel is not linked to your Samsung account yet."),
+    ).toBeTruthy();
+    vi.mocked(api.getPluginOAuthUrl).mockRejectedValue(new api.ApiError(400, "No client"));
+    await click("Sign in");
+    expect(api.getPluginOAuthUrl).toHaveBeenCalledWith("smartthings");
+  });
+
+  it("shows a refusal even when an earlier setup of it had ended well", async () => {
+    server.integrations = [
+      integrationOf("legrand_control", { configured: false, status: "not_configured" }),
+    ];
+    visit("/connections/add/legrand_control");
+    await screen.findByLabelText("Client ID");
+    act(() => useServices.setState({ setup: jobOf("legrand_control", { status: "done" }) }));
+    await user().type(screen.getByLabelText("Client ID"), "abc");
+    await user().type(screen.getByLabelText("Client secret"), "secret");
+    await user().type(screen.getByLabelText("Refresh token"), "token");
+    vi.mocked(connections.startSetup).mockRejectedValue(refusal({ code: "busy" }));
+    await click("Finish the installation");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Another operation/);
+    expect(where()).toBe("/connections/add/legrand_control");
+  });
+
+  it("closes a failed setup before the integration is there", async () => {
+    server.setup = jobOf("tasmota", { status: "failed", error: { code: "failed", message: "x" } });
+    vi.mocked(connections.dismissSetup).mockImplementation(async () => {
+      server.setup = null;
+    });
+    visit("/connections/add/tasmota");
+    await click("Close");
+    expect(connections.dismissSetup).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close" })).toBeNull());
+    expect(await button("Add")).toBeTruthy();
+  });
+
+  it("changes nothing while an address is being tried", async () => {
+    let answer: (result: "ok") => void = () => {};
+    vi.mocked(connections.probeService).mockReturnValue(new Promise((r) => (answer = r)));
+    serverInstalls();
+    visit("/connections/add/tasmota");
+    await user().click(await screen.findByRole("radio", { name: "I already have one elsewhere" }));
+    const address = await screen.findByLabelText(/address/i);
+    await user().clear(address);
+    await user().type(address, "mqtt://nas:1883");
+    await click("Add");
+    await waitFor(() => expect(connections.probeService).toHaveBeenCalled());
+    await user().type(address, "9");
+    await act(async () => answer("ok"));
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources![BROKER]).toMatchObject({ values: { url: "mqtt://nas:1883" } });
+  });
+});
+
+describe("What cannot be read (spec 243)", () => {
+  it("says it instead of a house without services, and reads again", async () => {
+    server.integrations = [integrationOf("legrand_control")];
+    vi.mocked(api.getServiceInstances).mockRejectedValueOnce(new api.ApiError(400, "disk full"));
+    visit("/connections");
+    expect(await screen.findByText(/disk full/)).toBeTruthy();
+    expect(screen.queryByText("Integrations")).toBeNull();
+    await click("Retry");
+    expect(await screen.findByText("Integrations")).toBeTruthy();
+    expect(screen.queryByText(/disk full/)).toBeNull();
+  });
+
+  it("says on a form why no service can be offered", async () => {
+    vi.mocked(api.getServiceCatalog).mockRejectedValue(new api.ApiError(400, "no catalogue"));
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText(/no catalogue/)).toBeTruthy();
+  });
+});
+
 describe("The list (spec 243, FR2)", () => {
+  it("puts first those that have the most devices, and tells two brokers apart", async () => {
+    server.integrations = [
+      fedBy("tasmota", { [BROKER]: "ext:nas" }, { deviceCount: 1 }),
+      fedBy("shelly_mqtt", { [BROKER]: "ext:pi" }, { deviceCount: 9 }),
+    ];
+    server.externals = [
+      { ...DESK, integrations: ["tasmota"] },
+      { ...DESK, key: "ext:pi", values: { url: "mqtt://pi:1883" }, integrations: ["shelly_mqtt"] },
+    ];
+    visit("/connections");
+    await screen.findByText("Integrations");
+    const names = screen.getAllByRole("link").map((l) => l.textContent ?? "");
+    const at = (text: RegExp) => names.findIndex((n) => text.test(n));
+    expect(at(/^Shelly/)).toBeLessThan(at(/^Tasmota/));
+    expect(at(/192\.168\.1\.5/)).toBeGreaterThan(-1);
+    expect(at(/mqtt:\/\/pi/)).toBeGreaterThan(-1);
+  });
+
   it("says the fault of a shared service once, with who waits for it", async () => {
     server.instances = [
       instanceOf(mosquitto, { state: "stopped", plugins: ["tasmota", "shelly_mqtt"] }),
@@ -520,6 +626,73 @@ describe("The page of an integration (spec 243, FR3)", () => {
     expect(await screen.findByText(/still send to the former address/)).toBeTruthy();
   });
 
+  it("tells two accounts of one broker apart", async () => {
+    server.integrations = [
+      fedBy("tasmota", { [BROKER]: "ext:nas" }),
+      fedBy("shelly_mqtt", { [BROKER]: "ext:two" }),
+    ];
+    server.externals = [
+      { ...DESK, integrations: ["tasmota"] },
+      {
+        ...DESK,
+        key: "ext:two",
+        values: { ...DESK.values, username: "you" },
+        integrations: ["shelly_mqtt"],
+      },
+    ];
+    visit("/connections/tasmota");
+    await click("Change");
+    expect(await screen.findByRole("radio", { name: /1883 \(me\)/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /1883 \(you\)/ })).toBeTruthy();
+  });
+
+  it("does not say that the devices moved when the change failed", async () => {
+    server.integrations = [fedBy("tasmota", { [BROKER]: "ext:nas" })];
+    server.externals = [{ ...DESK, integrations: ["tasmota"] }];
+    vi.mocked(connections.startSetup).mockImplementation(async (id) => jobOf(id));
+    visit("/connections/tasmota");
+    await click("Change");
+    await user().click(await screen.findByRole("radio", { name: /^Install Mosquitto/ }));
+    const dialog = screen.getByRole("dialog");
+    await user().click(within(dialog).getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const failed = jobOf("tasmota", { status: "failed", error: { code: "failed", message: "" } });
+    await act(() => tell({ setup: failed }));
+    vi.mocked(connections.dismissSetup).mockResolvedValue(undefined as never);
+    server.setup = null;
+    await click("Close");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close" })).toBeNull());
+  });
+
+  it("tells why another service could not be added, once its panel is closed", async () => {
+    server.instances = [instanceOf(zigbee2mqtt, { plugins: ["zigbee2mqtt"] })];
+    server.integrations = [fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1" })];
+    visit("/connections/zigbee2mqtt");
+    await screen.findAllByText("Zigbee2MQTT");
+    act(() =>
+      useServices.setState({
+        install: {
+          serviceIds: ["zigbee2mqtt"],
+          current: 0,
+          instanceId: null,
+          status: "failed",
+          refusal: "The dongle is taken.",
+          made: {},
+          kept: [],
+        },
+      }),
+    );
+    expect(await screen.findByText("The dongle is taken.")).toBeTruthy();
+  });
+
+  it("links the account again while it works", async () => {
+    server.integrations = [integrationOf("smartthings", { supportsOAuth: true })];
+    vi.mocked(api.getPluginOAuthUrl).mockRejectedValue(new api.ApiError(400, "Not now"));
+    visit("/connections/smartthings");
+    await click("Reconnect the account");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Not now/);
+  });
+
   it("removes the services nothing uses any more, one before those it relies on", async () => {
     server.instances = [
       instanceOf(tank, { usedBy: ["orchid-1"] }),
@@ -662,6 +835,14 @@ describe("Services (spec 243, FR7 and FR12)", () => {
     expect(screen.queryByText("s3cret")).toBeNull();
     await click("Show the password");
     expect(await screen.findByText("s3cret")).toBeTruthy();
+    // The machine got another address.
+    await click("Change the address");
+    const again = await screen.findByLabelText("Address of this machine on your network");
+    expect((again as HTMLInputElement).value).toBe("192.168.1.20");
+    await user().clear(again);
+    await user().type(again, "192.168.1.30");
+    await click("Save");
+    expect(await screen.findByText("192.168.1.30")).toBeTruthy();
   });
 
   it("changes an address elsewhere for all that use it, the password staying as it is", async () => {

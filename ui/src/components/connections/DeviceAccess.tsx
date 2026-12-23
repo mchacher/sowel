@@ -6,7 +6,7 @@ import { apiErrorText } from "../../lib/api-error";
 import { localized } from "../../lib/service-text";
 import { TextField } from "../services/ServiceForm";
 import { btnLink } from "../services/ServiceBits";
-import { btnPrimary, Refusal } from "../shared-access/ui";
+import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { CopyLine } from "./bits";
 import { isPrivateIPv4, useLanAddress } from "./lan-address";
 import { deviceAccessOf, serverOf, type House, type NeedChoice } from "./needs";
@@ -18,18 +18,23 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
   const { t } = useTranslation();
   const { address, loaded, save } = useLanAddress();
   const [typed, setTyped] = useState("");
+  const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const access = deviceAccessOf(service, house);
   if (!access?.open || !loaded) return null;
   const valid = isPrivateIPv4(typed.trim());
-  if (!address) {
+  if (!address || editing) {
     return (
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) save(typed.trim()).catch((err) => setError(apiErrorText(err, t)));
+          if (!valid) return;
+          setError(null);
+          save(typed.trim())
+            .then(() => setEditing(false))
+            .catch((err) => setError(apiErrorText(err, t)));
         }}
       >
         <TextField
@@ -41,9 +46,16 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
           onChange={setTyped}
         />
         {error && <Refusal>{error}</Refusal>}
-        <button type="submit" className={btnPrimary} disabled={!valid}>
-          {t("common.save")}
-        </button>
+        <div className="flex gap-3">
+          <button type="submit" className={btnPrimary} disabled={!valid}>
+            {t("common.save")}
+          </button>
+          {editing && (
+            <button type="button" className={btnSecondary} onClick={() => setEditing(false)}>
+              {t("common.cancel")}
+            </button>
+          )}
+        </div>
       </form>
     );
   }
@@ -57,19 +69,31 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
           <CopyLine label={t("connections.access.password")} value={password} />
         )}
       </dl>
-      {password === null && (
+      <div className="flex flex-wrap gap-x-4">
+        {password === null && (
+          <button
+            type="button"
+            className={btnLink}
+            onClick={() =>
+              void revealServiceSecrets(service.id)
+                .then((secrets) => setPassword(secrets[access.secret] ?? ""))
+                .catch((err) => setError(apiErrorText(err, t)))
+            }
+          >
+            {t("connections.access.show")}
+          </button>
+        )}
         <button
           type="button"
           className={btnLink}
-          onClick={() =>
-            void revealServiceSecrets(service.id)
-              .then((secrets) => setPassword(secrets[access.secret] ?? ""))
-              .catch((err) => setError(apiErrorText(err, t)))
-          }
+          onClick={() => {
+            setTyped(address);
+            setEditing(true);
+          }}
         >
-          {t("connections.access.show")}
+          {t("connections.access.edit")}
         </button>
-      )}
+      </div>
       {error && <Refusal>{error}</Refusal>}
     </>
   );

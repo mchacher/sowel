@@ -18,6 +18,7 @@ import {
   type Field,
   type FieldProblem,
 } from "../components/connections/catalog";
+import { isUnfinished } from "../components/connections/faults";
 import { NeedsFields } from "../components/connections/NeedsFields";
 import { currentChoices } from "../components/connections/needs";
 import { addPath, CATALOGUE, integrationPath } from "../components/connections/paths";
@@ -108,7 +109,6 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
       navigate(addPath(packageId), { replace: true });
       return;
     }
-    setStarted(true);
     setBusy(true);
     setError(null);
     try {
@@ -122,6 +122,7 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
           ...(confirmed ? { confirmed } : {}),
         }),
       });
+      setStarted(true);
       setOwner(null);
     } catch (err) {
       const list = refusedFields(err, id);
@@ -153,7 +154,12 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
   const working = busy || pack.installing || status === "running";
   // Its address was kept, but there is nothing left to set.
   const settled =
-    integration?.configured && !integration.missing?.length && status !== "failed" && !working;
+    integration &&
+    !isUnfinished(integration) &&
+    !integration.missing?.length &&
+    status !== "failed" &&
+    !working &&
+    !tried;
   if (integration && (started ? status === "done" : settled)) {
     return <Navigate to={integrationPath(id)} replace />;
   }
@@ -211,79 +217,81 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
       {entry.compatible && status !== "running" && (
         <form
           noValidate
-          className="space-y-6"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          {(main.length > 0 || entry.portal) && (
-            <section className="card p-4 space-y-4">
-              {entry.portal && (
-                <a
-                  href={`https://${entry.portal}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-small font-medium text-primary hover:underline"
-                >
-                  {t("connections.setup.portal", { account: entry.account ?? name })}
-                  <ExternalLink size={14} strokeWidth={1.5} />
-                </a>
-              )}
-              {main.map(input)}
-            </section>
-          )}
-          {needs.needs.length > 0 && (
-            <section>
-              <h2 className="text-lead font-semibold text-text mb-2">
-                {t("connections.setup.needs")}
-              </h2>
-              <NeedsFields
-                form={needs}
-                requires={requires}
-                house={house}
-                onInsist={() => void submit(true)}
-              />
-            </section>
-          )}
-          {more.length > 0 && (
-            <section>
-              <button
-                type="button"
-                aria-expanded={showMore}
-                className={`${btnLink} inline-flex items-center gap-1.5`}
-                onClick={() => setOpen(!open)}
-              >
-                <Chevron size={14} strokeWidth={1.5} />
-                {t("connections.setup.more")}
-              </button>
-              {showMore && <div className="card p-4 space-y-4 mt-1">{more.map(input)}</div>}
-            </section>
-          )}
-          {(error ?? pack.error) && <Refusal>{error ?? pack.error}</Refusal>}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              className={`${btnPrimary} inline-flex items-center gap-2`}
-              disabled={working || other !== null}
-            >
-              {working && <Loader2 size={14} className="animate-spin" />}
-              {t(
-                working
-                  ? "connections.setup.busy"
-                  : job?.status === "failed"
-                    ? "common.retry"
-                    : integration
-                      ? "connections.page.finish"
-                      : "connections.add",
-              )}
-            </button>
-            {integration && (
-              <Link to={integrationPath(id)} className={btnSecondary}>
-                {t("connections.setup.later")}
-              </Link>
+          {/* What was tried is what is sent. */}
+          <fieldset disabled={busy} className="min-w-0 space-y-6">
+            {(main.length > 0 || entry.portal) && (
+              <section className="card p-4 space-y-4">
+                {entry.portal && (
+                  <a
+                    href={`https://${entry.portal}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-small font-medium text-primary hover:underline"
+                  >
+                    {t("connections.setup.portal", { account: entry.account ?? name })}
+                    <ExternalLink size={14} strokeWidth={1.5} />
+                  </a>
+                )}
+                {main.map(input)}
+              </section>
             )}
-          </div>
+            {needs.needs.length > 0 && (
+              <section>
+                <h2 className="text-lead font-semibold text-text mb-2">
+                  {t("connections.setup.needs")}
+                </h2>
+                <NeedsFields
+                  form={needs}
+                  requires={requires}
+                  house={house}
+                  onInsist={() => void submit(true)}
+                />
+              </section>
+            )}
+            {more.length > 0 && (
+              <section>
+                <button
+                  type="button"
+                  aria-expanded={showMore}
+                  className={`${btnLink} inline-flex items-center gap-1.5`}
+                  onClick={() => setOpen(!open)}
+                >
+                  <Chevron size={14} strokeWidth={1.5} />
+                  {t("connections.setup.more")}
+                </button>
+                {showMore && <div className="card p-4 space-y-4 mt-1">{more.map(input)}</div>}
+              </section>
+            )}
+            {(error ?? pack.error) && <Refusal>{error ?? pack.error}</Refusal>}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                className={`${btnPrimary} inline-flex items-center gap-2`}
+                disabled={working || other !== null}
+              >
+                {working && <Loader2 size={14} className="animate-spin" />}
+                {t(
+                  working
+                    ? "connections.setup.busy"
+                    : job?.status === "failed"
+                      ? "common.retry"
+                      : integration
+                        ? "connections.page.finish"
+                        : "connections.add",
+                )}
+              </button>
+              {integration && (
+                <Link to={integrationPath(id)} className={btnSecondary}>
+                  {t("connections.setup.later")}
+                </Link>
+              )}
+            </div>
+          </fieldset>
         </form>
       )}
       {pack.dialog}

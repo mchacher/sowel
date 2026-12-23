@@ -83,7 +83,8 @@ describe("SetupRunner (spec 243)", () => {
     isConfigured: () => boolean;
     start: () => Promise<void>;
     stop: () => Promise<void>;
-  };
+  } | null;
+  let paused: boolean;
 
   beforeEach(() => {
     db = createMigratedTestDb();
@@ -123,7 +124,8 @@ describe("SetupRunner (spec 243)", () => {
       start: vi.fn(async () => {}),
       stop: vi.fn(async () => {}),
     };
-    const integrationRegistry = { getById: () => integration as never };
+    const integrationRegistry = { getById: () => (integration ?? undefined) as never };
+    paused = false;
     wiring = new ServiceWiring({
       db,
       serviceManager: manager,
@@ -141,6 +143,7 @@ describe("SetupRunner (spec 243)", () => {
       settingsManager: settings,
       integrationRegistry,
       manifests: () => manifests,
+      enabled: () => !paused,
       offered: (id) => offered.find((o) => o.manifest.id === id),
       installPackage,
       settingInfo: (_, key) => (key === "every" ? { min: 5 } : undefined),
@@ -186,7 +189,7 @@ describe("SetupRunner (spec 243)", () => {
     expect(value("zigbee2mqtt", "base_topic")).toBe("zigbee2mqtt");
     expect(value("zigbee2mqtt", "battery_refresh_hours")).toBe("12");
     expect(wiring.sources("zigbee2mqtt").every((s) => s.instances.length === 1)).toBe(true);
-    expect(integration.start).toHaveBeenCalled();
+    expect(integration!.start).toHaveBeenCalled();
     expect(runner.current()).toBeNull();
     expect(JSON.stringify(jobs())).not.toContain(
       manager.revealSecrets(instance("mosquitto").id).sowel,
@@ -630,9 +633,17 @@ describe("SetupRunner (spec 243)", () => {
   });
 
   it("does not fail the setup of an integration that does not start", async () => {
-    integration.start = async () => {
+    integration!.start = async () => {
       throw new Error("wrong password");
     };
+    expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
+  });
+
+  it("says that an integration did not load, unless it is paused", async () => {
+    integration = null;
+    const job = await setup("lamps", { settings: { hub: "http://x" } });
+    expect(job).toMatchObject({ status: "failed", error: { code: "integration_not_loaded" } });
+    paused = true;
     expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
   });
 });

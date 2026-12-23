@@ -41,6 +41,26 @@ describe("faultOf (FR8)", () => {
     expect(fault()).toBeNull();
   });
 
+  it("asks to sign in, first and again, once there is nothing left to type", () => {
+    const settings = [{ key: "client", label: "Client", type: "text", required: true }] as never;
+    const first: Partial<IntegrationInfo> = {
+      configured: false,
+      status: "not_configured",
+      deviceCount: 0,
+      supportsOAuth: true,
+      settings,
+      settingValues: { client: "" },
+    };
+    expect(fault(first)?.kind).toBe("unfinished");
+    const filled = { ...first, settingValues: { client: "abc" } };
+    expect(fault(filled)).toEqual({ kind: "auth", again: false });
+    expect(fault({ ...filled, supportsOAuth: false })?.kind).toBe("unfinished");
+    expect(fault({ ...filled, configured: true, status: "error", deviceCount: 2 })).toEqual({
+      kind: "auth",
+      again: true,
+    });
+  });
+
   it("goes through the table in its order", () => {
     const all: Partial<IntegrationInfo> = {
       enabled: false,

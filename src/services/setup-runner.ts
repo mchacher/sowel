@@ -38,6 +38,8 @@ export interface SetupRunnerDeps {
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   manifests: () => PluginManifest[];
+  /** False for an integration that was paused. */
+  enabled: (integrationId: string) => boolean;
   /** An integration of the catalogue that is not installed. A personal one is not offered. */
   offered: (integrationId: string) => OfferedPackage | undefined;
   installPackage: (offered: OfferedPackage, confirmed: boolean) => Promise<void>;
@@ -716,7 +718,15 @@ export class SetupRunner {
 
   private async restart(integrationId: string): Promise<void> {
     const plugin = this.deps.integrationRegistry.getById(integrationId);
-    if (!plugin) return; // paused: it reads its settings when it is resumed
+    if (!plugin) {
+      // Paused, it reads its settings when it is resumed.
+      if (!this.deps.enabled(integrationId)) return;
+      throw new ServiceError(
+        409,
+        "integration_not_loaded",
+        "The integration is installed but could not be loaded",
+      );
+    }
     const work = (async () => {
       await plugin.stop();
       if (plugin.isConfigured()) await plugin.start();

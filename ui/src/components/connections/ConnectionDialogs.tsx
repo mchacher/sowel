@@ -78,6 +78,8 @@ export function SettingsDialog({
   const [answers, setAnswers] = useState<Record<string, InputValues>>(() =>
     Object.fromEntries(own.map((s) => [s.id, s.inputs])),
   );
+  // One may be linked to the integration while this is open.
+  const answersOf = (s: ServiceInstanceView) => answers[s.id] ?? s.inputs;
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState<Record<string, FieldProblem>>({});
   const [busy, setBusy] = useState(false);
@@ -87,7 +89,7 @@ export function SettingsDialog({
     stored(f) && !values[f.key] ? null : (refused[f.key] ?? fieldProblem(f, values[f.key]));
   const wrong =
     fields.some((f) => problemOf(f) !== null) ||
-    own.some((s) => s.form.inputs.some((i) => inputProblem(i, answers[s.id][i.key]) !== null));
+    own.some((s) => s.form.inputs.some((i) => inputProblem(i, answersOf(s)[i.key]) !== null));
 
   const save = async () => {
     setTried(true);
@@ -104,7 +106,7 @@ export function SettingsDialog({
         );
       }
       for (const s of own) {
-        const next = answers[s.id];
+        const next = answersOf(s);
         if (s.form.inputs.every((i) => next[i.key] === s.inputs[i.key])) continue;
         useServices.getState().upsert(await reconfigureService(s.id, { inputs: next }));
       }
@@ -139,14 +141,14 @@ export function SettingsDialog({
                 key={input.key}
                 scope={s.id}
                 input={input}
-                value={answers[s.id][input.key]}
+                value={answersOf(s)[input.key]}
                 showProblem={tried}
                 devices={devices}
                 self={s.name}
                 noDevice={t("connections.need.noDongle")}
                 onChange={(value) => {
                   const found = devices?.find((d) => input.type === "serial" && d.path === value);
-                  const next = { ...answers[s.id], [input.key]: value };
+                  const next = { ...answersOf(s), [input.key]: value };
                   setAnswers({ ...answers, [s.id]: withDevice(s.form.inputs, next, found) });
                 }}
               />
@@ -208,6 +210,8 @@ export function ChangeSourceDialog({
   const chosen = form.needs.find((n) => n.capability === capability)?.choice;
   const same = !chosen || sameSource(current[capability], chosen);
   const name = capabilityName(capability, house);
+  // Doing without is for this one alone.
+  const others = chosen?.kind === "none" ? [] : fellows;
   // The services of this integration that take the same thing move with it.
   const followers = house.instances
     .filter((i) => i.plugins.includes(integration.id) && capability in i.requires)
@@ -218,7 +222,7 @@ export function ChangeSourceDialog({
     setBusy(true);
     try {
       if (!(await form.check(insist))) return;
-      const moved = also ? fellows : [];
+      const moved = also ? others : [];
       const job = await startSetup(integration.id, {
         sources: form.sources(),
         ...(moved.length > 0 ? { alsoFor: { [capability]: moved } } : {}),
@@ -243,18 +247,21 @@ export function ChangeSourceDialog({
           void submit();
         }}
       >
-        <NeedsFields
-          form={form}
-          requires={entry.requires}
-          house={house}
-          open={capability}
-          onInsist={() => void submit(true)}
-        />
-        {fellows.length > 0 && (
+        {/* What was tried is what is sent. */}
+        <fieldset disabled={busy} className="min-w-0">
+          <NeedsFields
+            form={form}
+            requires={entry.requires}
+            house={house}
+            open={capability}
+            onInsist={() => void submit(true)}
+          />
+        </fieldset>
+        {others.length > 0 && (
           <Check checked={also} onChange={setAlso}>
             {t("connections.change.also", {
               names: listNames(
-                fellows.map((id) => nameOf(id, house.entries)),
+                others.map((id) => nameOf(id, house.entries)),
                 t,
               ),
             })}

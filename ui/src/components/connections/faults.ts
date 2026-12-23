@@ -17,6 +17,15 @@ export type Fault =
   | { kind: "down" }
   | { kind: "silent"; since: string };
 
+/**
+ * Whether its form still has something to ask. One that signs in on the maker's
+ * site is not configured before that, with nothing left to type.
+ */
+export function isUnfinished(i: IntegrationInfo): boolean {
+  if (i.configured && i.status !== "not_configured") return false;
+  return !i.supportsOAuth || i.settings.some((s) => s.required && !i.settingValues[s.key]);
+}
+
 /** What is wrong with an integration, the first that applies (spec 243, FR8). */
 export function faultOf(
   integration: IntegrationInfo,
@@ -46,9 +55,7 @@ export function faultOf(
   if (own) return { kind: "own", issue: own };
   if (issues[0]) return { kind: "shared", issue: issues[0] };
 
-  if (integration.status === "not_configured" || !integration.configured) {
-    return { kind: "unfinished" };
-  }
+  if (isUnfinished(integration)) return { kind: "unfinished" };
   if (!connected) {
     return integration.supportsOAuth
       ? { kind: "auth", again: integration.deviceCount > 0 }

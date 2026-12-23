@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { CircleCheck, CircleX, Loader2 } from "lucide-react";
 import type { SetupJob, SetupStep } from "../../types";
+import { dismissSetup } from "../../api/connections";
+import { apiErrorText } from "../../lib/api-error";
 import { useServices } from "../../store/useServices";
-import { Refusal } from "../shared-access/ui";
+import { btnSecondary, Refusal } from "../shared-access/ui";
 import { capabilityName, nameOf, setupErrorText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
 
@@ -21,19 +23,15 @@ const stepText = (step: SetupStep, house: ConnectionsHouse, t: TFunction): strin
 };
 
 /** The setup the server carries: each step, the current one with its detail. */
-export function SetupProgress({
-  job,
-  house,
-  actions,
-}: {
-  job: SetupJob;
-  house: ConnectionsHouse;
-  /** Once it has stopped. */
-  actions?: ReactNode;
-}) {
+export function SetupProgress({ job, house }: { job: SetupJob; house: ConnectionsHouse }) {
   const { t } = useTranslation();
   const progress = useServices((s) => s.progress);
   const failed = job.status === "failed";
+  const [error, setError] = useState<string | null>(null);
+  const close = () =>
+    dismissSetup()
+      .then(() => useServices.setState({ setup: null }))
+      .catch((err) => setError(apiErrorText(err, t)));
   return (
     <section>
       <h2 className="text-lead font-semibold text-text mb-2">
@@ -77,12 +75,15 @@ export function SetupProgress({
         <>
           <Refusal>{setupErrorText(job.error, t)}</Refusal>
           <p className="text-small text-text-secondary mt-3">{t("connections.setup.goesOn")}</p>
+          <button type="button" className={`${btnSecondary} mt-3`} onClick={() => void close()}>
+            {t("common.close")}
+          </button>
+          {error && <Refusal>{error}</Refusal>}
         </>
       )}
       {job.status === "running" && (
         <p className="text-small text-text-secondary mt-3">{t("connections.setup.leave")}</p>
       )}
-      {failed && actions && <div className="flex flex-wrap gap-2 mt-3">{actions}</div>}
     </section>
   );
 }
