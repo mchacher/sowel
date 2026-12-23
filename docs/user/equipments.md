@@ -272,7 +272,7 @@ order: the orderly shutdown belongs to `upsmon` on each protected host.
 
 ## Managing equipments
 
-In the list, an equipment whose devices are all unreachable is marked « Disconnected ». A sensor then no longer shows its last readings, only its battery if it is low. A small warning sign means that only part of the equipment is unreachable or out of date.
+In the list, an equipment whose devices are all unreachable is marked « Disconnected ». A sensor then no longer shows its last readings, only its battery if it is low. A small warning sign means that some of its devices are unreachable, or that some readings are out of date.
 
 ### Detail page
 

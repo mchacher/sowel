@@ -59,8 +59,9 @@ describe("EquipmentCard availability", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe("/equipments/e");
   });
 
-  it("shows it on an offline light, whose control stays", () => {
+  it("shows it on an offline light, whose control stays and whose icon is muted", () => {
     show("light_onoff", "offline");
+    expect(document.querySelector(".opacity-55")).toBeTruthy();
     expect(screen.getByText("Disconnected")).toBeTruthy();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
@@ -80,6 +81,7 @@ describe("EquipmentCard availability", () => {
   it("marks nothing when online", () => {
     show("sensor", "online");
     expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector(".opacity-55")).toBeNull();
     expect(screen.getByText(/Detected/)).toBeTruthy();
   });
 });

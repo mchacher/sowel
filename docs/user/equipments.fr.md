@@ -354,7 +354,7 @@ Un onduleur (via le plugin NUT) a une page de détail en lecture seule, construi
 
 ## Gérer les équipements
 
-Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Un petit signe d'avertissement indique qu'une partie seulement de l'équipement ne répond plus ou n'est plus à jour.
+Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Un petit signe d'avertissement indique qu'une partie de ses appareils ne répond plus, ou que des mesures ne sont plus à jour.
 
 ### Page de détail
 
