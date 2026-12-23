@@ -393,10 +393,14 @@ export class DockerHost {
   }
 
   async start(container: string): Promise<void> {
+    const found = (await this.client()).getContainer(container);
     try {
-      await (await this.client()).getContainer(container).start();
+      await found.start();
     } catch (err) {
-      if (!isNotModified(err)) throw err;
+      if (isNotModified(err)) return;
+      // Docker refuses to start one that was paused, by hand or by another tool.
+      if (!(await this.inspect(container))?.State.Paused) throw err;
+      await found.unpause();
     }
   }
 

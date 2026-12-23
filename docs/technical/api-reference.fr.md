@@ -820,7 +820,7 @@ Les programmes que Sowel installe et fait tourner à côté de lui. **Administra
 
 Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` donne pour chaque jeu de données son `name`, son `containerName` et son `createdAt`.
 
-Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente.
+Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente. `undone` (`{ code, message, at }`) indique que sa dernière modification n'a pas marché et qu'il tourne comme avant, jusqu'à la prochaine opération ou un redémarrage de Sowel.
 
 Événements, sur le topic `system`, livrés aux administrateurs seulement : `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) et `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`). **Spec 243** : `service.setup.changed` (`job`, ou `null` quand un échec est écarté).
 

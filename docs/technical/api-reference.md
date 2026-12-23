@@ -880,7 +880,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 
 A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` lists each set of data with its `name`, `containerName` and `createdAt`.
 
-An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version.
+An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version. `undone` (`{ code, message, at }`) tells that its last change did not work and that it runs as before, until the next operation or a restart of Sowel.
 
 Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`). **Spec 243**: `service.setup.changed` (`job`, or `null` once a failed one is dismissed).
 

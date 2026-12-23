@@ -84,7 +84,10 @@ describe("GET /api/v1/integrations declarations (spec 243)", () => {
 
 describe("GET /api/v1/integrations services (spec 243)", () => {
   const source = { capability: "mqtt-broker", optional: false, instances: [], external: null };
-  const issues = [{ instanceId: "a" }, { instanceId: "b" }];
+  const issues = [
+    { instanceId: "a", state: "stopped" },
+    { instanceId: "b", state: "starting" },
+  ];
   const wiring = (over = {}) => ({
     serviceWiring: { sources: () => [{ ...source, ...over }], diagnoseAll: () => issues },
   });
@@ -110,10 +113,11 @@ describe("GET /api/v1/integrations services (spec 243)", () => {
     expect(await missing(plugin(), "online")).toHaveLength(1);
   });
 
-  it("gives every service at fault, unless the integration is connected", async () => {
+  it("gives every service at fault, and once connected those that do not come back", async () => {
     expect((await list(plugin(), wiring())).serviceIssues).toEqual(issues);
     const connected = plugin({ getStatus: () => "connected" });
-    expect((await list(connected, wiring())).serviceIssues).toBeUndefined();
+    // A broker that works says nothing of the service behind it.
+    expect((await list(connected, wiring())).serviceIssues).toEqual([issues[0]]);
   });
 });
 

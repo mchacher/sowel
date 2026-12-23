@@ -172,6 +172,8 @@ export class ServiceManager implements ServiceDataExporter {
   private restarts = new RestartCounter();
   /** Instances whose state belongs to a running operation, not to Docker. */
   private busy = new Set<string>();
+  /** The last change of each that was given up, for the page that shows it. */
+  private undone = new Map<string, NonNullable<ServiceInstanceView["undone"]>>();
   private alarmed = new Set<string>();
   private wiring: PluginWiring | null = null;
   private stopWatching: (() => void) | null = null;
@@ -252,7 +254,7 @@ export class ServiceManager implements ServiceDataExporter {
     if (!instanceId || this.busy.has(instanceId)) return;
     if (action === "die") this.restarts.record(instanceId);
     // The health check itself runs as an `exec_*` event every 30 s.
-    if (!/^(start|die|stop|destroy|health_status)/.test(action)) return;
+    if (!/^(start|die|stop|destroy|pause|unpause|health_status)/.test(action)) return;
     void this.refresh(instanceId);
   }
 
@@ -425,6 +427,7 @@ export class ServiceManager implements ServiceDataExporter {
       hasUi: manifest.ui !== undefined,
       preciousData: manifest.preciousData === true,
       busy: this.busy.has(instance.id),
+      undone: (instance.state === "running" && this.undone.get(instance.id)) || null,
       state: instance.state,
       stateReason: instance.stateReason,
       createdAt: instance.createdAt,
@@ -1858,6 +1861,7 @@ export class ServiceManager implements ServiceDataExporter {
       }
     };
 
+    this.undone.delete(id);
     const failure = (async () => {
       try {
         const state = await run.work(step);
@@ -1872,9 +1876,13 @@ export class ServiceManager implements ServiceDataExporter {
         const reason = err instanceof ServiceError ? err.code : "failed";
         const attention = reason === "device_missing" || reason === "foreign_container";
         this.setState(id, attention ? "needs_attention" : "error", reason);
+        const message = err instanceof Error ? err.message : String(err);
+        if (operation === "reconfigure" || operation === "update") {
+          this.undone.set(id, { code: reason, message, at: new Date().toISOString() });
+        }
         return {
           code: reason,
-          message: err instanceof Error ? err.message : String(err),
+          message,
           ...(err instanceof ServiceError && err.details ? { details: err.details } : {}),
         };
       } finally {
