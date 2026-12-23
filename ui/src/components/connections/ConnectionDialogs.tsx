@@ -67,7 +67,7 @@ export function SettingsDialog({
 }) {
   const { t } = useTranslation();
   const stored = (f: Field) => f.type === "password" && !!integration.settingValues[f.key];
-  const [values, setValues] = useState(() =>
+  const [shown] = useState(() =>
     Object.fromEntries(
       fields.map((f) => [
         f.key,
@@ -75,9 +75,11 @@ export function SettingsDialog({
       ]),
     ),
   );
-  const [answers, setAnswers] = useState<Record<string, InputValues>>(() =>
+  const [values, setValues] = useState(shown);
+  const [shownInputs] = useState<Record<string, InputValues>>(() =>
     Object.fromEntries(own.map((s) => [s.id, s.inputs])),
   );
+  const [answers, setAnswers] = useState(shownInputs);
   // One may be linked to the integration while this is open.
   const answersOf = (s: ServiceInstanceView) => answers[s.id] ?? s.inputs;
   const [tried, setTried] = useState(false);
@@ -99,7 +101,8 @@ export function SettingsDialog({
     setBusy(true);
     setError(null);
     try {
-      const typed = fields.filter((f) => !(stored(f) && !values[f.key]));
+      // Only what was changed here: the rest may have been changed elsewhere since.
+      const typed = fields.filter((f) => values[f.key].trim() !== shown[f.key]);
       if (typed.length > 0) {
         await updateSettings(
           Object.fromEntries(
@@ -109,8 +112,11 @@ export function SettingsDialog({
       }
       for (const s of own) {
         const next = answersOf(s);
-        if (s.form.inputs.every((i) => next[i.key] === s.inputs[i.key])) continue;
-        useServices.getState().upsert(await reconfigureService(s.id, { inputs: next }));
+        const before = shownInputs[s.id] ?? s.inputs;
+        const changed = s.form.inputs.filter((i) => next[i.key] !== before[i.key]);
+        if (changed.length === 0) continue;
+        const inputs = Object.fromEntries(changed.map((i) => [i.key, next[i.key]]));
+        useServices.getState().upsert(await reconfigureService(s.id, { inputs }));
       }
       if (integration.enabled !== false && fields.length > 0) await restartIntegration(entry.id);
       void reloadHouse();

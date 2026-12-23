@@ -82,7 +82,7 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
               {detail}
             </pre>
           )}
-          <p className="text-small text-text-secondary mt-3">{t("connections.setup.goesOn")}</p>
+          <p className="text-small text-text-secondary mt-3">{t(`connections.${what}.goesOn`)}</p>
           <button type="button" className={`${btnSecondary} mt-3`} onClick={() => void close()}>
             {t("common.close")}
           </button>

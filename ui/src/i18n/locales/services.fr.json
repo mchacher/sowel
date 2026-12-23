@@ -148,7 +148,6 @@
   "services.uninstall.title": "Désinstaller {{name}} ?",
   "services.uninstall.used": "{{users}} utilise {{name}}. Désinstallez-le d'abord, ou donnez-lui une autre source.",
   "services.uninstall.stops": "Le service s'arrête et son conteneur est supprimé.",
-  "services.uninstall.wired": "Le service s'arrête, et les intégrations qui l'utilisent perdent leur connexion.",
   "services.uninstall.keep": "Garder les données",
   "services.uninstall.keepText.plain": "Une réinstallation les retrouvera.",
   "services.uninstall.keepText.precious": "Une réinstallation proposera de les reprendre, avec les appareils appairés avec ce service.",

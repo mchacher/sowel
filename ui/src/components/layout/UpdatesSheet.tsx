@@ -42,7 +42,8 @@ function getManifestType(manifest: PluginManifest): PackageType {
 }
 
 function getLocalizedName(manifest: PluginManifest, lang: string): string {
-  return manifest.i18n?.[lang]?.name ?? manifest.name;
+  const name = manifest.connection?.name;
+  return (lang === "fr" ? name?.fr : name?.en) ?? manifest.i18n?.[lang]?.name ?? manifest.name;
 }
 
 function changelogUrl(
