@@ -126,6 +126,14 @@ describe("sensor sheet (#1486)", () => {
     expect(lines()).toEqual(["Bay, Contact leftOpen", "Bay, Contact rightClosed", "DoorClosed"]);
   });
 
+  it("tells two devices of the same name apart by their alias", async () => {
+    await open([
+      { ...contact("1", "contact", "d1", false), deviceName: "Window" },
+      { ...contact("2", "contact_2", "d2", true), deviceName: "Window" },
+    ]);
+    expect(lines()).toEqual(["ContactOpen", "Contact 2Closed"]);
+  });
+
   it("names nothing for a single source", async () => {
     await open([contact("1", "contact", "North window", false)]);
     expect(screen.queryByRole("listitem")).toBeNull();

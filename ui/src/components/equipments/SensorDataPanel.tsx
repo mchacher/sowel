@@ -132,18 +132,18 @@ function OtherData({ bindings }: { bindings: DataBindingWithValue[] }) {
 
 /**
  * What tells several sources of one kind apart, by binding id; empty for a lone
- * one (#1493). The device's name, or the alias when one device has them all;
- * both when a device shares the category with others and has several of its own.
+ * one (#1493). The device's name, or the alias when they all share that name;
+ * both when only some do. Names may repeat across devices, aliases may not.
  */
 function sourceNames(bindings: DataBindingWithValue[]): Map<string, string> {
   if (bindings.length < 2) return new Map();
-  const perDevice = new Map<string, number>();
-  for (const b of bindings) perDevice.set(b.deviceId, (perDevice.get(b.deviceId) ?? 0) + 1);
+  const uses = new Map<string, number>();
+  for (const b of bindings) uses.set(b.deviceName, (uses.get(b.deviceName) ?? 0) + 1);
   return new Map(
     bindings.map((b) => {
       const alias = humanizeAlias(b.alias);
-      if (perDevice.size === 1) return [b.id, alias];
-      return [b.id, perDevice.get(b.deviceId) === 1 ? b.deviceName : `${b.deviceName}, ${alias}`];
+      if (uses.size === 1) return [b.id, alias];
+      return [b.id, uses.get(b.deviceName) === 1 ? b.deviceName : `${b.deviceName}, ${alias}`];
     }),
   );
 }
@@ -187,14 +187,15 @@ function SensorCategoryRow({
       ) : (
         <div className="flex-1 min-w-0">
           <div className="text-small font-medium text-text-secondary">{label}</div>
-          {/* A line per source: its name wraps, its value keeps its place. */}
+          {/* A line per source. The name wraps; short of room for it, the value
+              goes below, a curve being wide on a phone. */}
           <ul className="mt-1 space-y-1.5">
             {bindings.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-3">
-                <span className="min-w-0 text-caption text-text-tertiary wrap-anywhere">
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span className="flex-1 min-w-20 text-caption text-text-tertiary wrap-anywhere">
                   {names.get(b.id)}
                 </span>
-                <div className="flex-shrink-0">{value(b)}</div>
+                <div className="flex-shrink-0 ml-auto">{value(b)}</div>
               </li>
             ))}
           </ul>
