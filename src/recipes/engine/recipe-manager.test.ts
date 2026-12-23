@@ -344,13 +344,14 @@ describe("RecipeManager", () => {
           },
           { id: "zone", name: "z", description: "", type: "zone", required: true },
           { id: "delay", name: "d", description: "", type: "number", required: true },
+          { id: "sensor", name: "s", description: "", type: "equipment", required: false },
         ],
         validate: () => {},
         createInstance: () => ({ stop: (reason) => void reasons.push(reason) }),
       });
       const base = { light: "a", lights: ["a", "b"], zone: "z1", delay: 1 };
       const i = manager.createInstance("slotted", base);
-      manager.updateInstance(i.id, { ...base, delay: 2, lights: ["b", "a"] }); // same equipments
+      manager.updateInstance(i.id, { ...base, delay: 2, lights: ["b", "a"], sensor: "" }); // same equipments
       manager.updateInstance(i.id, { ...base, light: "c" });
       manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"] });
       manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"], zone: "z2" });
@@ -362,6 +363,12 @@ describe("RecipeManager", () => {
       manager.stopInstancesOfRecipe("reasoned");
       expect(reasons).toEqual(["disable"]);
       expect(manager.getInstances().find((x) => x.id === i.id)?.enabled).toBe(true);
+      // Nothing starts it again while its package is away.
+      expect(manager.getRecipeById("reasoned")).toBeNull();
+      manager.disableInstance(i.id);
+      manager.enableInstance(i.id);
+      manager.stopAll();
+      expect(reasons).toEqual(["disable"]);
     });
 
     it("restart on a package update", () => {
