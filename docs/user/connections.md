@@ -39,7 +39,7 @@ Zigbee, for instance, needs Zigbee2MQTT, which itself needs a broker. Both are i
 
 ### When you sign in with the maker
 
-Some integrations send you to the maker's site to approve the access. You come back to the integration's page. When the approval runs out, the page says so and **Sign in** starts it again.
+Some integrations send you to the maker's site to approve the access. You come back to the integration's page. When the approval runs out, the page says so and **Sign in** starts it again. To link another account, choose **Reconnect the account** at the bottom of the page.
 
 ---
 
@@ -48,7 +48,7 @@ Some integrations send you to the maker's site to approve the access. You come b
 The integration's page says how to get the first one:
 
 - **Zigbee**: open Zigbee2MQTT from the page, allow new devices to join, then put the device in pairing mode.
-- **Devices that connect to the broker themselves** (Tasmota, Shelly): the page gives the address, the port, the username and the password to copy onto the device.
+- **Devices that connect to the broker themselves** (Tasmota, Shelly): the page gives the address, the port, the username and the password to copy onto the device. If this machine gets another address, **Change the address** corrects it there.
 - **Accounts**: the devices arrive by themselves.
 
 They show up in [Devices](devices.md), and become useful once linked to an [equipment](equipments.md).
@@ -86,7 +86,7 @@ The integration goes to the top of the list with the reason, and its page has th
 
 | What the list says     | What to do                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------------- |
-| **Waiting for …**      | The service it goes through has stopped. The notice on top of the page starts it again.   |
+| **Waiting for …**      | The service it goes through has stopped. The notice on top of the list starts it again.   |
 | **Missing: …**         | A service it needs is not there. Open the integration, then **Finish the installation**.  |
 | **To finish**          | Some settings are still missing.                                                          |
 | **Must sign in again** | Open the integration, then **Sign in**.                                                   |

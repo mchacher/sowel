@@ -59,6 +59,8 @@ interface ServicesStore {
   instances: ServiceInstanceView[];
   loaded: boolean;
   error: string | null;
+  /** Why the catalog or the state of Docker could not be read. */
+  catalogError: string | null;
   availability: ServiceAvailability | null;
   catalog: ServiceCatalogItem[];
   /** The steps of the last operation of each instance, in order. */
@@ -90,6 +92,7 @@ export const useServices = create<ServicesStore>((set, get) => ({
   instances: [],
   loaded: false,
   error: null,
+  catalogError: null,
   availability: null,
   catalog: [],
   progress: {},
@@ -107,7 +110,7 @@ export const useServices = create<ServicesStore>((set, get) => ({
         try {
           set({ instances: await getServiceInstances(), loaded: true, error: null });
         } catch (err) {
-          set({ error: apiErrorText(err), loaded: true });
+          set({ error: apiErrorText(err) });
         }
       } while (again);
       reading = null;
@@ -121,9 +124,9 @@ export const useServices = create<ServicesStore>((set, get) => ({
         getServiceAvailability(),
         getServiceCatalog(),
       ]);
-      set({ availability, catalog });
+      set({ availability, catalog, catalogError: null });
     } catch (err) {
-      set({ error: apiErrorText(err) });
+      set({ catalogError: apiErrorText(err) });
     }
   },
 

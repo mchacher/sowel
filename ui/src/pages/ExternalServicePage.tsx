@@ -169,22 +169,24 @@ function EditDialog({
             {t("connections.external.forAll", { count: users })}
           </p>
         )}
-        {fields.map((f) => (
-          <TextField
-            key={f.key}
-            id={`external-${f.key}`}
-            label={
-              f.required
-                ? localized(f.label)
-                : `${localized(f.label)} ${t("connections.form.optional")}`
-            }
-            placeholder={f.secret ? t("connections.form.unchanged") : f.placeholder}
-            value={values[f.key] ?? ""}
-            secret={f.secret}
-            problem={tried && missing(f) ? t("services.form.required") : undefined}
-            onChange={(value) => setValues({ ...values, [f.key]: value })}
-          />
-        ))}
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
+          {fields.map((f) => (
+            <TextField
+              key={f.key}
+              id={`external-${f.key}`}
+              label={
+                f.required
+                  ? localized(f.label)
+                  : `${localized(f.label)} ${t("connections.form.optional")}`
+              }
+              placeholder={f.secret ? t("connections.form.unchanged") : f.placeholder}
+              value={values[f.key] ?? ""}
+              secret={f.secret}
+              problem={tried && missing(f) ? t("services.form.required") : undefined}
+              onChange={(value) => setValues({ ...values, [f.key]: value })}
+            />
+          ))}
+        </fieldset>
         {doubt && (
           <Notice
             inset

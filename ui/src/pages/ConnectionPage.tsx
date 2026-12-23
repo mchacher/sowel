@@ -17,7 +17,6 @@ import {
   refreshIntegration,
   restartIntegration,
 } from "../api";
-import { dismissSetup } from "../api/connections";
 import { providersOf } from "../lib/service-form";
 import { localized, serviceTone, shownInput } from "../lib/service-text";
 import { useServices } from "../store/useServices";
@@ -37,6 +36,7 @@ import {
   SettingsDialog,
 } from "../components/connections/ConnectionDialogs";
 import { SourceValues } from "../components/connections/DeviceAccess";
+import { InstallFailure } from "../components/connections/InstallFailure";
 import { faultOf, type Fault } from "../components/connections/faults";
 import { currentChoices } from "../components/connections/needs";
 import {
@@ -153,6 +153,8 @@ function Body({
   const fault = faultOf(integration, house);
   const { setup } = house;
   const mine = setup?.integrationId === id && setup.status !== "done" ? setup : null;
+  // A change that failed moved nothing.
+  if (moved && mine?.status === "failed") setMoved(null);
   const personal = entry.tier === "personal";
   // The service it alone uses is set from here.
   const own = house.instances.filter((i) => ownerOf(i, house.entries) === id);
@@ -228,24 +230,10 @@ function Body({
       <div className="space-y-3 mb-6 empty:hidden">
         <SignedIn name={entry.name} connected={integration.status === "connected"} />
         {error && <Refusal>{error}</Refusal>}
-        {mine && (
-          <SetupProgress
-            job={mine}
-            house={house}
-            actions={
-              <button
-                type="button"
-                className={btnSecondary}
-                onClick={() =>
-                  void act("dismiss", async () => {
-                    await dismissSetup();
-                    useServices.setState({ setup: null });
-                  })
-                }
-              >
-                {t("common.close")}
-              </button>
-            }
+        {mine && <SetupProgress job={mine} house={house} />}
+        {!adding && (
+          <InstallFailure
+            services={sources.flatMap((s) => providersOf(s.capability, house.services))}
           />
         )}
         {!mine && own.map((s) => <Operation key={s.id} service={s} />)}
@@ -346,6 +334,16 @@ function Body({
             <>
               {integration.polling && action("refresh", () => refreshIntegration(id))}
               {integration.configured && action("restart", () => restartIntegration(id))}
+              {integration.supportsOAuth && fault?.kind !== "auth" && integration.configured && (
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  disabled={running !== null}
+                  onClick={() => void signIn()}
+                >
+                  {t("connections.signIn.change")}
+                </button>
+              )}
               {action("pause", () => disablePlugin(id))}
             </>
           )}

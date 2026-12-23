@@ -194,6 +194,7 @@
   "services.error.setup_running": "Another installation is under way. Wait for it to end.",
   "services.error.invalid_setting": "One of the settings is missing or not valid.",
   "services.error.integration_removed": "The integration was removed meanwhile.",
+  "services.error.integration_not_loaded": "The integration is installed, but it did not load. The logs say why.",
   "services.error.unknown_external": "Nothing uses this service any more.",
   "services.error.kept_data": "Data from an earlier installation is still there. Choose what to do with it.",
   "services.error.single_requirement": "This integration takes only one service of this kind.",

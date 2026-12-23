@@ -135,7 +135,13 @@ function NeedCard({
         .map((id) => house.instances.find((i) => i.id === id)?.name ?? id)
         .join(", ");
     }
-    return source.kind === "external" ? (Object.values(source.values)[0] ?? label) : label;
+    if (source.kind !== "external") return label;
+    const [address = label, ...rest] = Object.values(source.values).filter(Boolean);
+    // Two accounts of one service: the address alone would not tell them apart.
+    const twice =
+      there.filter((s) => s.kind === "external" && Object.values(s.values)[0] === address).length >
+      1;
+    return twice && rest.length > 0 ? `${address} (${rest.join(", ")})` : address;
   };
   const isThere = choice.kind === "instance" || (choice.kind === "external" && !!choice.key);
   if (isThere && !changing) {
@@ -230,7 +236,7 @@ function NeedCard({
           <>
             {there.map((source) => (
               <Choice
-                key={nameOf(source)}
+                key={source.kind === "external" ? source.key : nameOf(source)}
                 name={capability}
                 checked={isChosen(source)}
                 onChange={() => choose(source)}

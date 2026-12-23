@@ -39,7 +39,7 @@ Le Zigbee, par exemple, a besoin de Zigbee2MQTT, qui a lui-même besoin d'un bro
 
 ### Quand il faut se connecter chez le fabricant
 
-Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'accès. Vous revenez ensuite sur la page de l'intégration. Quand l'autorisation expire, la page le dit et **Se connecter** la renouvelle.
+Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'accès. Vous revenez ensuite sur la page de l'intégration. Quand l'autorisation expire, la page le dit et **Se connecter** la renouvelle. Pour relier un autre compte, choisissez **Reconnecter le compte** en bas de la page.
 
 ---
 
@@ -48,7 +48,7 @@ Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'
 La page de l'intégration dit comment obtenir le premier :
 
 - **Zigbee** : ouvrez Zigbee2MQTT depuis la page, autorisez l'appairage, puis mettez l'appareil en mode appairage.
-- **Appareils qui se connectent eux-mêmes au broker** (Tasmota, Shelly) : la page donne l'adresse, le port, l'identifiant et le mot de passe à recopier sur l'appareil.
+- **Appareils qui se connectent eux-mêmes au broker** (Tasmota, Shelly) : la page donne l'adresse, le port, l'identifiant et le mot de passe à recopier sur l'appareil. Si l'adresse de cette machine change, **Changer l'adresse** la corrige au même endroit.
 - **Comptes** : les appareils arrivent tout seuls.
 
 Ils apparaissent dans [Appareils](devices.md), et servent une fois reliés à un [équipement](equipments.md).
@@ -86,7 +86,7 @@ L'intégration passe en haut de la liste avec la raison, et sa page a le bouton 
 
 | Ce que dit la liste       | Que faire                                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Attend …**              | Le service par lequel elle passe s'est arrêté. Le message en haut de la page permet de le relancer.   |
+| **Attend …**              | Le service par lequel elle passe s'est arrêté. Le message en haut de la liste permet de le relancer.  |
 | **Il manque …**           | Un service nécessaire n'est pas là. Ouvrez l'intégration, puis **Terminer l'installation**.           |
 | **À terminer**            | Il manque encore des réglages.                                                                        |
 | **Compte à reconnecter**  | Ouvrez l'intégration, puis **Se connecter**.                                                          |

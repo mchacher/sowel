@@ -5,7 +5,8 @@ import { getSetup } from "../../api/connections";
 import { useHouseStore } from "./house-store";
 import { useDevices } from "../../store/useDevices";
 import { useServices } from "../../store/useServices";
-import { useWebSocket } from "../../store/useWebSocket";
+import { useWsSubscription } from "../../hooks/useWsSubscription";
+import { useWebSocket, type WsTopic } from "../../store/useWebSocket";
 import { buildEntries, type Entry } from "./catalog";
 import type { House } from "./needs";
 
@@ -24,13 +25,19 @@ const BURST_MS = 300;
 /** Without an event for that long, the setup under way is read anyway. */
 const SETUP_POLL_MS = 5_000;
 
+const TOPICS: WsTopic[] = ["devices"];
+
 /** Everything the Connections pages show, read again whenever something changes. */
 export function useHouse(): { house: ConnectionsHouse | null; error: string | null } {
   const { i18n } = useTranslation();
   const lang = i18n.language?.split("-")[0] ?? "en";
-  const { data, error, load } = useHouseStore();
+  const { data, error: houseError, load } = useHouseStore();
   const statuses = useWebSocket((s) => s.integrationStatuses);
-  const { instances, catalog, availability, loaded, setup, refresh, loadCatalog } = useServices();
+  const services = useServices();
+  const { instances, catalog, availability, loaded, setup, refresh, loadCatalog } = services;
+  const error = houseError ?? services.error ?? services.catalogError;
+  // Those of the page before may leave the devices out.
+  useWsSubscription(TOPICS);
   const setupStatus = setup?.status;
   // Devices that come, go, or stop answering: their count is on every page.
   const devices = useDevices((s) => {

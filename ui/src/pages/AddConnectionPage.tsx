@@ -18,6 +18,7 @@ import { PersonalSourcesSection } from "../components/plugins/PersonalSources";
 import { Notice } from "../components/services/ServiceBits";
 import { ServicePanel, type ServicePanelTarget } from "../components/services/ServicePanel";
 import { btnSecondary, Refusal } from "../components/shared-access/ui";
+import { InstallFailure } from "../components/connections/InstallFailure";
 import { Line, Lines, SubPage } from "../components/connections/bits";
 import { GROUPS, matches, type Entry } from "../components/connections/catalog";
 import {
@@ -178,7 +179,6 @@ function Services({
   const { t } = useTranslation();
   const availability = useServices((s) => s.availability);
   const install = useServices((s) => s.install);
-  const clearInstall = useServices((s) => s.clearInstall);
   const [panel, setPanel] = useState<ServicePanelTarget | null>(null);
   const { instances, services, setup } = house;
   const usable = availability?.available === true;
@@ -191,8 +191,7 @@ function Services({
       (s.manifest.multiple || !instances.some((i) => i.serviceId === s.id)) &&
       said(`${s.name} ${localized(s.description)}`),
   );
-  const failed = !panel && install?.status === "failed" ? install : null;
-  const failedId = failed?.serviceIds[failed.current];
+  const failed = !panel && install?.status === "failed";
   const installing = setup?.status === "running" || install?.status === "running";
   const nothing = present.length + offered.length === 0;
 
@@ -214,21 +213,7 @@ function Services({
             {t(installing ? "connections.catalogue.installing" : "connections.catalogue.services")}
           </p>
           <div className="space-y-3">
-            {failed && (
-              <Notice
-                kind="error"
-                title={t("services.install.failedOf", {
-                  name: services.find((s) => s.id === failedId)?.name ?? failedId,
-                })}
-                actions={
-                  <button type="button" className={btnSecondary} onClick={clearInstall}>
-                    {t("common.close")}
-                  </button>
-                }
-              >
-                {failed.refusal ?? t("services.install.noReason")}
-              </Notice>
-            )}
+            {!panel && <InstallFailure services={services} />}
             {availability && !usable && (
               <Notice kind="info" title={t(`services.unavailable.${availability.reason}`)}>
                 {availability.reason !== "shadow" && t("services.unavailable.byHand")}
