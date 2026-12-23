@@ -28,6 +28,8 @@ Sur téléphone, les cartes thermostat et pompe à chaleur de piscine affichent 
 
 Un thermostat ouvre son panneau quand vous touchez sa carte sur téléphone, ou cliquez sa tuile en dehors des boutons sur ordinateur. Le panneau reprend les commandes de sa page équipement : la consigne, le mode de fonctionnement (auto, chaud, froid…) et, repliés sous **Autres réglages**, tous les autres réglages de l'appareil, comme la vitesse de ventilation d'une pompe à chaleur ou le profil d'un poêle.
 
+Un **capteur** ouvre son panneau de la même façon, sur téléphone comme sur ordinateur. Le panneau liste tout ce que le capteur remonte : ses mesures avec leur courbe sur 24 heures, sa batterie quel que soit son niveau et, repliées sous **Autres données**, les autres informations, comme la tension ou la force du signal. **Voir la fiche ›**, en bas, mène à l'historique complet.
+
 Quand une recette pilote l'équipement et a un mode, sa carte affiche ce mode dans une petite pastille sous le titre, à gauche : « Cocoon » sur le poêle tant que presence-thermostat est en cocoon, « Éco » quand il y revient. Elle suit la recette en direct, sur ordinateur comme sur téléphone, et disparaît quand vous désactivez la recette. Sur ordinateur, un clic sur la pastille passe au mode suivant, comme sur la page de la zone. Sur téléphone, le toucher ouvre le panneau de l'équipement, où la même pastille, à côté du titre, change le mode. Quand le toucher agit tout de suite (une prise s'allume ou s'éteint), il n'y a pas de panneau : changez le mode depuis la tuile de la recette ou la page de la zone. Seul l'équipement que la recette pilote l'affiche, jamais les boutons ou capteurs qu'elle ne fait que lire, et seulement pour les recettes qui disent à quel équipement leur mode s'applique (presence-thermostat et smart-socket-heating).
 
 Sur téléphone, un petit signe dans le coin en haut à droite de chaque tuile indique ce que fait une tape, avant de toucher :
@@ -114,7 +116,7 @@ Une icône choisie suit l'équipement exactement comme celle qu'elle remplace : 
 
 ### Configuration des widgets de capteur
 
-Pour les widgets d'équipements capteurs, vous pouvez choisir quelles liaisons de données afficher. Par défaut, toutes les liaisons sont affichées. Si un capteur remonte température, humidité et pression mais que seule la température vous intéresse, vous pouvez masquer les autres.
+Pour les widgets d'équipements capteurs, vous pouvez choisir quelles liaisons de données afficher. Par défaut, toutes les liaisons sont affichées. Si un capteur remonte température, humidité et pression mais que seule la température vous intéresse, vous pouvez masquer les autres. Cela ne change que la tuile : son panneau liste toujours tout.
 
 ### Supprimer des widgets
 

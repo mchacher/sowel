@@ -41,6 +41,7 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
+import { SensorDataRows } from "../equipments/SensorDataPanel";
 import {
   formatSensorValue,
   getBatteryColor,
@@ -344,10 +345,7 @@ export function EquipmentDetailSheet({
         icon={customIcon}
         aside={modePills}
       >
-        <SensorDetailContent
-          equipment={equipment}
-          visibleBindings={widget.config?.visibleBindings}
-        />
+        <SensorDetailContent equipment={equipment} />
       </BottomSheet>
     );
   }
@@ -1729,33 +1727,21 @@ function GateDetailContent({
 // Sensor detail content
 // ============================================================
 
-function SensorDetailContent({
-  equipment,
-  visibleBindings,
-}: {
-  equipment: EquipmentWithDetails;
-  visibleBindings?: string[];
-}) {
-  const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
-
-  const filteredBindings =
-    visibleBindings && visibleBindings.length > 0
-      ? visibleBindings
-          .map((alias) => sensorBindings.find((b) => b.alias === alias))
-          .filter((b): b is (typeof sensorBindings)[number] => !!b)
-      : sensorBindings;
+function SensorDetailContent({ equipment }: { equipment: EquipmentWithDetails }) {
+  const { batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-center">
-        <MultiSensorIcon />
-      </div>
-      <SensorValues
-        sensorBindings={filteredBindings}
-        batteryBindings={batteryBindings}
-        batteryAlert={batteryAlert}
-        layout="column"
-      />
+      {/* The alert also covers a device whose battery level is not bound (spec 143). */}
+      {batteryAlert && (
+        <SensorValues
+          sensorBindings={[]}
+          batteryBindings={batteryBindings}
+          batteryAlert={batteryAlert}
+        />
+      )}
+      {/* All of it: `visibleBindings` only chooses what the tile shows (#1486). */}
+      <SensorDataRows bindings={equipment.dataBindings} equipmentId={equipment.id} />
     </div>
   );
 }
