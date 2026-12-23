@@ -86,9 +86,9 @@ describe("desktop tile", () => {
       <ZoneWidget widget={WIDGET} zone={ZONE} equipments={BOTH} onOpenDetail={onOpenDetail} />,
     );
     expect(screen.getByText("Motion")).toBeTruthy();
-    fireEvent.click(screen.getByText("Floor"));
+    fireEvent.click(screen.getByText("Floor", { selector: "span:not(.sr-only)" }));
     expect(onOpenDetail).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /open details/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Floor.*Motion.*open details$/ }));
     expect(onOpenDetail).toHaveBeenCalledTimes(2);
   });
 

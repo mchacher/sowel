@@ -67,7 +67,7 @@ Affiche les données agrégées d'une zone entière. Vous choisissez quelle **fa
 | **Chauffage** | Température moyenne, statut de chauffage ; avec des radiateurs, leur mode commun (ou « Mixte ») et un bouton flamme pour tous les mettre dans un mode ; le bouton marche/arrêt seulement si la zone a un thermostat |
 | **Capteurs**  | Température et humidité moyennes, statut de mouvement ; ouvre un panneau avec chaque capteur                                                                                                                        |
 
-Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce sans voir les détails de chaque équipement.
+Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce entière.
 
 Un widget **Capteurs** couvre la zone et ses sous-zones, et signale un mouvement dès qu'un de leurs capteurs en détecte un. Cliquez ou touchez-le pour ouvrir son panneau : les moyennes, puis une ligne par capteur avec ses propres mesures, pour qu'une pièce froide ne se cache pas derrière une pièce chaude. Une batterie faible est signalée sur la ligne de son capteur. Une ligne ouvre la fiche du capteur.
 

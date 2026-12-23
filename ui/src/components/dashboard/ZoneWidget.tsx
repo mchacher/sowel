@@ -729,9 +729,13 @@ function ZoneSensorsWidget({
           open ? "cursor-pointer" : ""
         }`}
       >
+        {open && <span className="sr-only">{`${label}, `}</span>}
         <div />
-        <MultiSensorIcon />
-        <div className="flex flex-col items-start gap-1 pl-2">
+        {/* The drawing yields before the readings, as on a sensor's own tile. */}
+        <div className="min-w-[72px] [&>svg]:max-w-full [&>svg]:h-auto">
+          <MultiSensorIcon />
+        </div>
+        <div className="flex flex-col items-start gap-1 pl-2 min-w-fit">
           {avgTemp !== null && (
             <span className="text-title font-semibold text-text tabular-nums leading-none">
               {formatTemperature(avgTemp, { style: "compact" })}
