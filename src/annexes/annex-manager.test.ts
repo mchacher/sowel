@@ -21,21 +21,27 @@ const FAST: Partial<AnnexTimings> = {
   busyRetryMs: 50,
 };
 
-const fastClients: AnnexClientFactory = (row, hooks) =>
-  new AnnexClient({
-    annexId: row.id,
-    address: row.address,
-    token: row.token,
-    logger: silentLogger,
-    topics: ["system"],
-    timings: FAST,
-    ...hooks,
-  });
+const clientsWith =
+  (timings: Partial<AnnexTimings>): AnnexClientFactory =>
+  (row, hooks) =>
+    new AnnexClient({
+      annexId: row.id,
+      address: row.address,
+      token: row.token,
+      logger: silentLogger,
+      topics: ["system"],
+      timings,
+      ...hooks,
+    });
+const fastClients = clientsWith(FAST);
 
-async function waitFor(check: () => boolean, ms = 3000): Promise<void> {
+/** `saw` is read when the time is up, for the error to say what was there instead. */
+async function waitFor(check: () => boolean, ms = 3000, saw?: () => unknown): Promise<void> {
   const end = Date.now() + ms;
   while (!check()) {
-    if (Date.now() > end) throw new Error("timed out waiting");
+    if (Date.now() > end) {
+      throw new Error(`timed out waiting${saw ? `, saw ${JSON.stringify(saw())}` : ""}`);
+    }
     await new Promise((r) => setTimeout(r, 10));
   }
 }
@@ -268,6 +274,14 @@ describe("AnnexManager (spec 230, slice A)", () => {
   });
 
   it("a new address closes the old socket and tries the new one at once", async () => {
+    // #1479: a busy machine can take longer than the fast request timeout, which
+    // drops the link and connects again. The silence delay is past every wait
+    // below: a socket left open would otherwise be alone after a silence.
+    manager.stop();
+    manager = new AnnexManager(db, new EventBus(silentLogger), settings, zones, silentLogger, {
+      makeClient: clientsWith({ ...FAST, silenceMs: 10_000, requestTimeoutMs: 3000 }),
+    });
+    manager.start();
     const box = await newBox();
     const { annex } = await manager.attach(attachInput(box));
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
@@ -276,9 +290,19 @@ describe("AnnexManager (spec 230, slice A)", () => {
       address: box.address.replace("127.0.0.1", "localhost"),
     });
     expect(updated.address).toContain("localhost");
-    await waitFor(() => box.connections === 2);
+    // The address itself, not a number of connections: a link that reconnected
+    // on its own would make the count right for the wrong reason, or never right.
+    await waitFor(
+      () => box.acceptedHosts.some((host) => host?.startsWith("localhost:")),
+      3000,
+      () => box.acceptedHosts,
+    );
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
-    expect(box.liveSockets).toBe(1);
+    await waitFor(
+      () => box.liveSockets === 1,
+      3000,
+      () => box.liveSockets,
+    );
   });
 
   it("in shadow mode, a removal does not ask the box to revoke production's token", async () => {
