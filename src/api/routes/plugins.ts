@@ -400,6 +400,13 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     },
   );
 
+  // A recipe package's instances run from its files: stop them (handing their
+  // load back) before the files go or the package is switched off. Their
+  // enabled flag stays, so a reinstall or a re-enable starts them again.
+  const stopRecipeInstances = (id: string): void => {
+    if (packageManager.getById(id)?.type === "recipe") recipeLoader.stopInstances(id);
+  };
+
   // POST /api/v1/plugins/:id/uninstall
   app.post<{ Params: { id: string } }>("/api/v1/plugins/:id/uninstall", async (request, reply) => {
     if (!request.auth || request.auth.role !== "admin") {
@@ -407,6 +414,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.uninstall(request.params.id);
       deps.onUninstalled?.(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin uninstalled via API");
@@ -519,7 +527,11 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
-      await pluginLoader.enable(request.params.id);
+      if (packageManager.getById(request.params.id)?.type === "recipe") {
+        await recipeLoader.enable(request.params.id);
+      } else {
+        await pluginLoader.enable(request.params.id);
+      }
       logger.info({ pluginId: request.params.id }, "Plugin enabled via API");
       auditLogger.log({
         ...buildActor(request, userManager),
@@ -544,6 +556,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.disable(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin disabled via API");
       auditLogger.log({

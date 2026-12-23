@@ -70,6 +70,17 @@ export function createRecipe(): RecipeDefinition {
 
 `RecipeManager` appelle `createInstance()` par instance en cours ; le `stop()` du handle retourné est invoqué à la désactivation, à la modification des params (stop -> validate -> createInstance), à la mise à jour de la recette, et à l'arrêt du moteur.
 
+`stop(reason?)` reçoit la raison de l'arrêt. L'argument est facultatif : une recette qui l'ignore fonctionne comme avant, et les recettes existantes ne sont pas touchées.
+
+| `reason`   | Quand                                                                                                                                                                | Ce que la recette devrait faire                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `restart`  | modification des params qui garde les mêmes équipements et la même zone, mise à jour du paquet, redémarrage : la même instance repart aussitôt                       | Annuler timers et abonnements, mais laisser la charge telle quelle (pas d'extinction, pas de clignotement) |
+| `disable`  | l'utilisateur ou un mode a désactivé l'instance, ou une modification des params a changé un équipement ou une zone (la nouvelle instance ne connaît pas les anciens) | Rendre la charge : éteindre ce que la recette a allumé, fermer ce qu'elle a ouvert                         |
+| `delete`   | l'instance est supprimée                                                                                                                                             | Comme `disable` : plus rien ne pilotera la charge                                                          |
+| `shutdown` | le moteur s'arrête ; les instances activées repartent au démarrage                                                                                                   | Annuler timers et abonnements ; laisser la charge, elle sera reprise au démarrage                          |
+
+Quand `reason` est absent (appelant ancien), se comporter comme avant.
+
 ### 3. Écrire des tests
 
 Créez `src/index.test.ts` dans le dépôt de la recette (vitest). Suivez le pattern de `sowel-recipe-schedule-on-off` :
@@ -564,9 +575,9 @@ if (ctx.helpers.history) {
 1. **Chargement** : `RecipeLoader.loadAll()` importe chaque package installé et activé et enregistre la définition de `createRecipe()` via `RecipeManager.registerExternal()`. Comme pour les plugins, le loader copie `dist/` dans un nouveau `.hot/<timestamp>/` à chaque chargement (les deux derniers sont gardés) et importe `index.js` depuis cette copie : un `dist/` de plusieurs fichiers est rechargé en entier (issue #1073). Les fichiers hors de `dist/` ne sont pas copiés : un fichier qu'une recette lit à l'exécution doit être livré dans `dist/` et atteint relativement à `import.meta.url`
 2. **Instanciation** : l'utilisateur crée via l'API → `validate()` → persisté en SQLite → `createInstance()`
 3. **Restauration** : au redémarrage moteur, les instances activées sont chargées depuis la DB et `createInstance()` est appelé
-4. **Mise à jour des params** : `stop()` → mise à jour des params en DB → `validate()` → `createInstance()` avec les nouveaux params
+4. **Mise à jour des params** : `stop("restart")` (`stop("disable")` si un équipement ou une zone change) → mise à jour des params en DB → `validate()` → `createInstance()` avec les nouveaux params
 5. **Mise à jour de la recette** : nouvelle version du package installée → définition ré-enregistrée depuis une nouvelle copie de `dist/`, tous fichiers compris → les instances en cours sont redémarrées pour exécuter la nouvelle version (issue #349). Inutile de redémarrer Sowel, et inutile de bundler la recette en un seul fichier pour cela
-6. **Suppression** : `stop()` → retiré de la DB (cascade sur state + logs)
+6. **Suppression** : `stop("delete")` → retiré de la DB (cascade sur state + logs)
 
 ## Recettes existantes
 

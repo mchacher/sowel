@@ -956,9 +956,21 @@ export interface RecipeLogEntry {
   level: "info" | "warn" | "error";
 }
 
+/**
+ * Why a recipe instance is being stopped.
+ * - `restart`: an instance with the same id starts again right away (parameter
+ *   update, package update, restart). Keep the load as it is.
+ * - `disable`: the user or a mode switched the instance off, or a parameter
+ *   update moved it to other equipments or another zone (the new instance no
+ *   longer knows the old ones). Hand the load back.
+ * - `delete`: the instance is being removed for good. Hand the load back.
+ * - `shutdown`: the engine is stopping (it will restart the instance at boot).
+ */
+export type RecipeStopReason = "restart" | "disable" | "delete" | "shutdown";
+
 /** Handle returned by RecipeDefinition.createInstance() */
 export interface RecipeInstanceHandle {
-  stop(): void;
+  stop(reason?: RecipeStopReason): void;
   onAction?(action: string, payload?: Record<string, unknown>): void;
 }
 
