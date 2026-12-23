@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import Fastify, { type FastifyRequest } from "fastify";
+import Fastify from "fastify";
 import Database from "better-sqlite3";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -7,9 +7,9 @@ import { AuthService } from "./auth-service.js";
 import { MfaService } from "./mfa-service.js";
 import { UserManager } from "./user-manager.js";
 import { registerMeRoutes } from "../api/routes/me.js";
+import { registerHealthRoutes } from "../api/routes/health.js";
 import {
   registerAuthMiddleware,
-  optionalAuth,
   isStandardWriteAllowed,
   isAssistantAllowed,
 } from "./auth-middleware.js";
@@ -66,9 +66,12 @@ describe("assistant-scoped API token (spec 241)", () => {
     app.get("/api/v1/managed-services", ok);
     // A fixed-word sibling of `/equipments/:id`, and the health route (spec 241 review).
     app.get("/api/v1/equipments/summary", ok);
-    app.get("/api/v1/health", async (request: FastifyRequest) => ({
-      anonymous: !optionalAuth(request, auth),
-    }));
+    registerHealthRoutes(app, {
+      deviceManager: { getStatusCounts: () => ({}), getDeviceCount: () => 0 } as never,
+      integrationRegistry: { getAllInfo: () => [] } as never,
+      authService: auth,
+      logger,
+    });
     await app.ready();
   });
 
@@ -185,8 +188,8 @@ describe("assistant-scoped API token (spec 241)", () => {
   it("answers GET /health as anonymous to a scoped token, not to a plain one", async () => {
     const scoped = auth.createAssistantToken(userId, "matter").token;
     const plain = auth.createApiToken(userId, "plain", null).token;
-    expect((await call("GET", "/api/v1/health", scoped)).json()).toEqual({ anonymous: true });
-    expect((await call("GET", "/api/v1/health", plain)).json()).toEqual({ anonymous: false });
+    expect((await call("GET", "/api/v1/health", scoped)).json()).not.toHaveProperty("devices");
+    expect((await call("GET", "/api/v1/health", plain)).json()).toHaveProperty("devices");
   });
 
   it("keeps the role gate behind the allowlist: every allowed write is one a standard user may do", () => {
