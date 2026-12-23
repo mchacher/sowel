@@ -5,7 +5,9 @@
 // An integration also gets the `settings` and `requires` of the manifest inside
 // the tarball (spec 243), so its form is known before it is installed.
 //
-// Usage: node scripts/backfill-registry-sha256.mjs
+// Usage: node scripts/backfill-registry-sha256.mjs [id ...]
+// The ids given are read again even when they already have a hash: this is what a
+// new release needs.
 //
 // Idempotent: entries that already have a valid sha256 (and, for an integration,
 // its settings) are skipped unless the env var FORCE=1 is set.
@@ -23,7 +25,8 @@ const __dirname = dirname(__filename);
 const REGISTRY_PATH = resolve(__dirname, "..", "plugins", "registry.json");
 const SHA256_HEX = /^[a-f0-9]{64}$/i;
 
-const force = process.env.FORCE === "1";
+const wanted = new Set(process.argv.slice(2));
+const forceAll = process.env.FORCE === "1";
 
 const registry = JSON.parse(readFileSync(REGISTRY_PATH, "utf-8"));
 const tmpRoot = mkdtempSync(resolve(tmpdir(), "sowel-backfill-"));
@@ -32,7 +35,14 @@ let updated = 0;
 let skipped = 0;
 let failed = 0;
 
+const unknown = [...wanted].filter((id) => !registry.some((entry) => entry.id === id));
+if (unknown.length > 0) {
+  console.error(`Not in the registry: ${unknown.join(", ")}`);
+  process.exit(1);
+}
+
 for (const entry of registry) {
+  const force = forceAll || wanted.has(entry.id);
   // Backfill owner if missing — derive from repo.
   if (!entry.owner && entry.repo) {
     entry.owner = entry.repo.split("/")[0];
@@ -108,6 +118,6 @@ rmSync(tmpRoot, { recursive: true, force: true });
 console.log("");
 console.log(`Done: ${updated} updated, ${skipped} skipped, ${failed} failed.`);
 if (failed > 0) {
-  console.log("Some entries could not be hashed — they will be rejected at install time.");
+  console.log("Some entries could not be read. One without a valid sha256 is rejected at install time.");
   process.exit(1);
 }

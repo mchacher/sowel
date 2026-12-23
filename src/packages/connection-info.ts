@@ -44,6 +44,7 @@ function compact<T extends object>(value: T): T | undefined {
 export function settingPattern(pattern: string | undefined): RegExp | null {
   if (!pattern || pattern.length > MAX_PATTERN_LENGTH) return null;
   try {
+    new RegExp(pattern); // alone first: "a)|(b" would close our own group
     return new RegExp(`^(?:${pattern})$`);
   } catch {
     return null;
@@ -53,12 +54,15 @@ export function settingPattern(pattern: string | undefined): RegExp | null {
 function parseSetting(raw: unknown): SettingInfo | undefined {
   if (!isRecord(raw)) return undefined;
   const pattern = word(raw.pattern);
+  const [min, max] = [finite(raw.min), finite(raw.max)];
+  // Limits nothing can meet would make the setting impossible to change.
+  const possible = min === undefined || max === undefined || min <= max;
   return compact<SettingInfo>({
     label: text(raw.label),
     help: text(raw.help),
     unit: text(raw.unit),
-    min: finite(raw.min),
-    max: finite(raw.max),
+    min: possible ? min : undefined,
+    max: possible ? max : undefined,
     pattern: settingPattern(pattern) ? pattern : undefined,
     advanced: raw.advanced === true ? true : undefined,
   });
@@ -122,4 +126,18 @@ export function settingProblem(
   }
   const pattern = settingPattern(info.pattern);
   return pattern && !pattern.test(typed) ? { reason: "pattern" } : null;
+}
+
+/** The same in one English sentence, for a client that does not word it itself. */
+export function describeProblem(key: string, problem: SettingProblem): string {
+  switch (problem.reason) {
+    case "number":
+      return `${key}: a number is expected`;
+    case "min":
+      return `${key}: ${problem.limit} at least`;
+    case "max":
+      return `${key}: ${problem.limit} at most`;
+    case "pattern":
+      return `${key}: this value is not accepted`;
+  }
 }

@@ -215,7 +215,8 @@ describe("internal settings (spec 181)", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
-      error: "invalid_setting",
+      error: "poll: 60 at least, root: this value is not accepted",
+      code: "invalid_setting",
       settings: [
         { key: "integration.acme.poll", reason: "min", limit: 60 },
         { key: "integration.acme.root", reason: "pattern" },

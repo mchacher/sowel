@@ -604,10 +604,10 @@ Every write here is admin-only, enforced before validation so a non-admin sendin
 
 Admin-only key-value settings store (used for integration config, home settings, etc.).
 
-| Method | Path               | Description                                                                                                                                                                                                                                                              |
-| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET`  | `/api/v1/settings` | Get all settings.                                                                                                                                                                                                                                                        |
-| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. **Spec 243**: `400 invalid_setting` with `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) when a new value is outside the limits its integration declares; nothing is saved. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                            |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Get all settings.                                                                                                                                                                                                                                                                      |
+| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. **Spec 243**: `400` with `code: "invalid_setting"` and `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) when a new value is outside the limits its integration declares; nothing is saved. |
 
 ---
 

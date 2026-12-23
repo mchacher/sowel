@@ -289,8 +289,8 @@
       },
       "guide": {
         "how": {
-          "en": "Give each device its own topic, then save: it restarts and shows up here.",
-          "fr": "Donnez à chaque appareil son propre topic, puis enregistrez : il redémarre et apparaît ici."
+          "en": "Give each device its own Topic, and set Full Topic to tasmota/%prefix%/%topic%/. Save: it restarts and shows up here.",
+          "fr": "Donnez à chaque appareil son propre Topic, et mettez tasmota/%prefix%/%topic%/ dans Full Topic. Enregistrez : il redémarre et apparaît ici."
         }
       },
       "settings": {
@@ -460,8 +460,8 @@
         "fr": "Poêle MCZ"
       },
       "examples": {
-        "en": "Maestro pellet stoves",
-        "fr": "Poêles à granulés Maestro"
+        "en": "Maestro pellet stoves, through the MCZ cloud",
+        "fr": "Poêles à granulés Maestro, par le cloud MCZ"
       },
       "group": "climate",
       "own": {
@@ -469,7 +469,7 @@
         "fr": "L'application Maestro"
       },
       "keywords": ["pellet", "granulés", "maestro", "chauffage"],
-      "kind": "local",
+      "kind": "none",
       "settings": {
         "serial_number": {
           "label": {
@@ -511,7 +511,6 @@
             "en": "comfort, dynamic or overnight. Empty: unchanged.",
             "fr": "comfort, dynamic ou overnight. Vide : inchangé."
           },
-          "pattern": "comfort|dynamic|overnight",
           "advanced": true
         },
         "startup_eco_mode": {
@@ -523,7 +522,6 @@
             "en": "on or off. Empty: unchanged.",
             "fr": "on ou off. Vide : inchangé."
           },
-          "pattern": "on|off",
           "advanced": true
         }
       }
@@ -943,7 +941,6 @@
             "en": "°C",
             "fr": "°C"
           },
-          "min": 0,
           "advanced": true
         },
         "confidence_medium_max": {
@@ -955,7 +952,6 @@
             "en": "°C",
             "fr": "°C"
           },
-          "min": 0,
           "advanced": true
         }
       }
@@ -1463,6 +1459,12 @@
       "menu": {
         "en": "Settings, then MQTT",
         "fr": "Settings, puis MQTT"
+      },
+      "guide": {
+        "how": {
+          "en": "Set the MQTT prefix to shelly/ followed by a name of its own, and turn on the status updates over MQTT. The meter must be in single-phase profile (three separate channels).",
+          "fr": "Mettez comme préfixe MQTT shelly/ suivi d'un nom qui lui est propre, et activez l'envoi des états par MQTT. Le compteur doit être en profil monophasé (trois canaux séparés)."
+        }
       },
       "settings": {
         "mqtt_client_id": {
@@ -2410,6 +2412,8 @@
             "en": "seconds",
             "fr": "secondes"
           },
+          "min": 10,
+          "max": 300,
           "advanced": true
         }
       }
@@ -2557,7 +2561,7 @@
             "en": "Language of the account",
             "fr": "Langue du compte"
           },
-          "pattern": "[a-z]{2}_[A-Z]{2}",
+          "pattern": "[A-Za-z]{2}[_-][A-Za-z]{2}",
           "advanced": true
         },
         "home_radius_m": {

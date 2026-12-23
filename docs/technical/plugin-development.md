@@ -1318,9 +1318,9 @@ There is a helper script in the Sowel repo to compute the hash for every entry:
 
 ```bash
 # In the sowel repo, after pushing a new plugin release
-node scripts/backfill-registry-sha256.mjs
+node scripts/backfill-registry-sha256.mjs my-device
 
-# Force re-hash (e.g. after a release was re-uploaded)
+# Force re-hash of every entry (e.g. after a release was re-uploaded)
 FORCE=1 node scripts/backfill-registry-sha256.mjs
 ```
 

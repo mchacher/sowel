@@ -8,7 +8,7 @@ Four pull requests, each one releasable. A and B change nothing visible. C repla
 
 - [x] A.1 Types: `ConnectionInfo`, `SettingInfo`, and the reader that leaves out what is malformed
 - [x] A.2 `backfill-registry-sha256.mjs` copies `settings` and `requires`; `check-registry-bump.sh` compares them
-- [x] A.3 Registry: `connection` for every integration, EN and FR. Each "what one must have" and each guide checked against the plugin's README, not taken from the demo
+- [x] A.3 Registry: `connection` for every integration, EN and FR. Each "what one must have" and each guide checked against the plugin's code, and its README when it has one, not taken from the demo
 - [x] A.4 `GET /integrations` and the store serve them; bounds enforced by `PUT /settings`
 
 ### Slice B: server (after PR #1459)
@@ -56,7 +56,7 @@ Four pull requests, each one releasable. A and B change nothing visible. C repla
 | setup-runner        | need met by an installed instance (18)                                  | the link is written                                                  |
 | setup-runner        | plugin uninstalled during the job                                       | stops, says it, services stay                                        |
 | routes              | setup, probe, external, pairing without the admin role                  | 403                                                                  |
-| settings route      | below `min`, pattern not matched, bad pattern in a manifest (12)        | 400; 400; ignored with a warning                                     |
+| settings route      | below `min`, pattern not matched, bad pattern in a manifest (12)        | 400; 400; ignored                                                    |
 | integrations route  | need not met (3); outside the registry (16); two causes at once         | `missing`; manifest used; both in `serviceIssues`                    |
 | registry data       | every integration: both languages, known group, keys that exist         | no entry incomplete; no shipped default refused by our limits        |
 | capabilities data   | every capability of the service catalogue; secret and port that exist   | an entry each; nothing dangling                                      |

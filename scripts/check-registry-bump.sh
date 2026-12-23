@@ -188,7 +188,7 @@ entry = next(e for e in json.load(open(registry)) if e.get("id") == want_id)
 if entry.get("type") != "recipe":
     for field in ("settings", "requires"):
         if (entry.get(field) or []) != (manifest.get(field) or []):
-            print("%s are not those of the manifest: run the backfill, never type them" % field)
+            print("%s are not those of the manifest: run node scripts/backfill-registry-sha256.mjs %s" % (field, want_id))
 ' "${id}" "${version}" "${REGISTRY}")"
 
   if [ -n "${mismatch}" ]; then
@@ -207,7 +207,7 @@ if [ "${failed}" -ne 0 ]; then
   echo
   echo "A wrong version/sha256 pair breaks the install on every instance once the"
   echo "registry propagates (spec 089). Re-run the backfill after the release is"
-  echo "published: node scripts/backfill-registry-sha256.mjs"
+  echo "published: node scripts/backfill-registry-sha256.mjs <id>"
   exit 1
 fi
 

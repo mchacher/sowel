@@ -39,7 +39,13 @@ describe("parseConnection (spec 243)", () => {
         portal: "https://evil.example/x",
         keywords: ["ok", 3],
         guide: { trouble: [t("no how")] },
-        settings: { a: { min: "5" }, b: { pattern: "(" }, c: { advanced: true }, d: null },
+        settings: {
+          a: { min: "5" },
+          b: { pattern: "(" },
+          c: { advanced: true, min: 9, max: 1 },
+          d: null,
+          e: { pattern: "a)|(b" },
+        },
         surprise: 1,
       }),
     ).toEqual({ keywords: ["ok"], settings: { c: { advanced: true } } });

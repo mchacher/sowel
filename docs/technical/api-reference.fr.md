@@ -532,10 +532,10 @@ Toutes les écritures ici sont réservées aux admins, et la vérification s'app
 
 Stockage clé-valeur des réglages admin (utilisé pour les configs d'intégration, les réglages maison, etc.).
 
-| Method | Path               | Description                                                                                                                                                                                                                                                                                       |
-| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/settings` | Récupère tous les réglages.                                                                                                                                                                                                                                                                       |
-| `PUT`  | `/api/v1/settings` | Met à jour les réglages. Body : objet clé-valeur `{ "key": "value", ... }`. **Spec 243** : `400 invalid_setting` avec `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) quand une nouvelle valeur sort des limites déclarées par son intégration ; rien n'est enregistré. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Récupère tous les réglages.                                                                                                                                                                                                                                                                                    |
+| `PUT`  | `/api/v1/settings` | Met à jour les réglages. Body : objet clé-valeur `{ "key": "value", ... }`. **Spec 243** : `400` avec `code: "invalid_setting"` et `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) quand une nouvelle valeur sort des limites déclarées par son intégration ; rien n'est enregistré. |
 
 ---
 

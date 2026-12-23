@@ -6,7 +6,7 @@ import { AuditLogger } from "../../core/audit-logger.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import { pathIs, requireAdmin } from "../../auth/auth-middleware.js";
 import { buildActor } from "../audit-context.js";
-import { settingProblem } from "../../packages/connection-info.js";
+import { describeProblem, settingProblem } from "../../packages/connection-info.js";
 import type { SettingInfo } from "../../shared/types.js";
 import { SETTING_LINK_SECRET } from "../../shared-access/shared-access-manager.js";
 
@@ -73,10 +73,14 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: SettingsDeps)
         const match = INTEGRATION_SETTING.exec(key);
         if (!match || settingsManager.get(key) === value) return [];
         const problem = settingProblem(deps.settingInfo?.(match[1], match[2]), value);
-        return problem ? [{ key, ...problem }] : [];
+        return problem ? [{ key, ...problem, text: describeProblem(match[2], problem) }] : [];
       });
       if (refused.length > 0) {
-        return reply.code(400).send({ error: "invalid_setting", settings: refused });
+        return reply.code(400).send({
+          error: refused.map((r) => r.text).join(", "),
+          code: "invalid_setting",
+          settings: refused.map(({ text: _, ...rest }) => rest),
+        });
       }
 
       // Capture old values BEFORE the write for the audit meta.
