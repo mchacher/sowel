@@ -70,6 +70,17 @@ describe("phone tile", () => {
     expect(stateOf(BOTH)).toBe("Floor20.0° – 50% – Motion, open details");
   });
 
+  it("leaves an offline sensor out of the averages and of the motion", () => {
+    const stuck = sensor("s3", { temperature: 40, humidity: 90, motion: true });
+    expect(stateOf([BOTH[0], { ...stuck, status: "offline" }])).toBe(
+      "Floor18.0° – 40% – Calm, open details",
+    );
+  });
+
+  it("shows no reading when every sensor is offline", () => {
+    expect(stateOf([{ ...BOTH[1], status: "offline" }])).toBe("Floor, open details");
+  });
+
   it.each([
     [{ humidity: 40 }, "Floor40%, open details"],
     [{ motion: false }, "FloorCalm, open details"],

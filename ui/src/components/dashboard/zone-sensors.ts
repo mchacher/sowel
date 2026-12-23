@@ -11,9 +11,15 @@ export interface ZoneSensorsSummary {
 const average = (values: number[]): number | null =>
   values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
 
-/** What a zone "Sensors" widget sums up, on its tile and in its panel (#1487). */
+/**
+ * What a zone "Sensors" widget sums up, on its tile and in its panel (#1487).
+ * An offline sensor is left out, as in the zone's own aggregation (spec 116):
+ * its last value would otherwise hold the tile on "Motion" for good.
+ */
 export function summarizeZoneSensors(equipments: EquipmentWithDetails[]): ZoneSensorsSummary {
-  const bindings = equipments.flatMap((eq) => eq.dataBindings);
+  const bindings = equipments
+    .filter((eq) => eq.status !== "offline")
+    .flatMap((eq) => eq.dataBindings);
   const numbers = (category: string) =>
     bindings.flatMap((b) =>
       b.category === category && typeof b.value === "number" ? [b.value] : [],

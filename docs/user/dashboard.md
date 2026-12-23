@@ -71,7 +71,7 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 
 Zone widgets give you a quick overview of an entire room.
 
-A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor. A row opens the sensor's page.
+A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. A sensor that is offline counts neither in the averages nor in the motion status. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor. A row opens the sensor's page.
 
 ### Recipe tile
 
