@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, createElement } from "react";
+import { Suspense, lazy, useState, useMemo, useCallback, createElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import {
@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { importWithReload } from "../../lib/lazy-page";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
@@ -41,7 +42,6 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
-import { SensorDataRows } from "../equipments/SensorDataPanel";
 import {
   formatSensorValue,
   getBatteryColor,
@@ -75,6 +75,13 @@ import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { formatNumber, formatPercent, formatTemperature } from "../../lib/format";
+
+// Fetched when a sensor opens: its curves stay out of the first load (#1187).
+const SensorDataRows = lazy(() =>
+  importWithReload(() => import("../equipments/SensorDataPanel")).then((m) => ({
+    default: m.SensorDataRows,
+  })),
+);
 
 // ============================================================
 // Equipment detail sheets
@@ -1741,7 +1748,11 @@ function SensorDetailContent({ equipment }: { equipment: EquipmentWithDetails })
         />
       )}
       {/* All of it: `visibleBindings` only chooses what the tile shows (#1486). */}
-      <SensorDataRows bindings={equipment.dataBindings} equipmentId={equipment.id} />
+      <Suspense
+        fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+      >
+        <SensorDataRows bindings={equipment.dataBindings} equipmentId={equipment.id} />
+      </Suspense>
     </div>
   );
 }

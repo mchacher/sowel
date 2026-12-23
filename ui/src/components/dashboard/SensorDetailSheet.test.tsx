@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, userEvent } from "../../test-utils";
+import { render, screen, userEvent, waitFor } from "../../test-utils";
 import { useWebSocket } from "../../store/useWebSocket";
 import { EquipmentDetailSheet } from "./WidgetDetailSheet";
 import type { BatteryAlert, DashboardWidget, EquipmentWithDetails } from "../../types";
@@ -19,7 +19,7 @@ const technical = [
   { id: "5", alias: "rssi", category: "generic", value: -67, unit: "dBm" },
 ];
 
-function open(data: object[], config?: DashboardWidget["config"]) {
+async function open(data: object[], config?: DashboardWidget["config"]) {
   render(
     <MemoryRouter>
       <EquipmentDetailSheet
@@ -41,13 +41,15 @@ function open(data: object[], config?: DashboardWidget["config"]) {
       />
     </MemoryRouter>,
   );
+  // The rows come from their own chunk.
+  await waitFor(() => expect(document.querySelector(".animate-spin")).toBeNull());
 }
 
 describe("sensor sheet (#1486)", () => {
   afterEach(() => useWebSocket.setState({ batteryAlerts: [] }));
 
-  it("shows a healthy battery and the readings the tile hides", () => {
-    open(readings, { visibleBindings: ["temperature"] });
+  it("shows a healthy battery and the readings the tile hides", async () => {
+    await open(readings, { visibleBindings: ["temperature"] });
     expect(screen.getByText(/21[.,]5/)).toBeTruthy();
     expect(screen.getByText("48")).toBeTruthy();
     expect(screen.getByText("87")).toBeTruthy();
@@ -55,7 +57,7 @@ describe("sensor sheet (#1486)", () => {
   });
 
   it("folds the technical data, which open on a click", async () => {
-    open([...readings, ...technical]);
+    await open([...readings, ...technical]);
     expect(screen.queryByText("Signal (RSSI)")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Other data (2)" }));
     expect(screen.getByText("Voltage")).toBeTruthy();
@@ -63,21 +65,21 @@ describe("sensor sheet (#1486)", () => {
     expect(screen.getByText(/67/)).toBeTruthy();
   });
 
-  it("offers no fold when the device reports nothing else", () => {
-    open(readings);
+  it("offers no fold when the device reports nothing else", async () => {
+    await open(readings);
     expect(screen.queryByRole("button", { name: /Other data/ })).toBeNull();
   });
 
-  it("leaves the motion sensitivity to its admin row in Configuration (spec 234)", () => {
-    open([
+  it("leaves the motion sensitivity to its admin row in Configuration (spec 234)", async () => {
+    await open([
       ...readings,
       { id: "6", alias: "sensitivity", category: "motion_sensitivity", value: "low" },
     ]);
     expect(screen.queryByRole("button", { name: /Other data/ })).toBeNull();
   });
 
-  it("states each of two contacts, a string-valued one included", () => {
-    open([
+  it("states each of two contacts, a string-valued one included", async () => {
+    await open([
       { id: "1", alias: "contact", category: "contact_door", value: true },
       { id: "2", alias: "contact_2", category: "contact_door", value: "OPEN" },
     ]);
@@ -85,11 +87,11 @@ describe("sensor sheet (#1486)", () => {
     expect(screen.getByText("Open").className).not.toContain("text-text-tertiary");
   });
 
-  it("still warns about a device whose battery is not bound", () => {
+  it("still warns about a device whose battery is not bound", async () => {
     useWebSocket.setState({
       batteryAlerts: [{ deviceId: "dev", deviceName: "SNZB", value: "9" } as BatteryAlert],
     });
-    open(readings.slice(0, 2));
+    await open(readings.slice(0, 2));
     expect(screen.getByTitle(/SNZB/)).toBeTruthy();
   });
 });
