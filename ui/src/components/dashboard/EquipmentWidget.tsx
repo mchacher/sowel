@@ -334,6 +334,8 @@ function EquipmentWidgetBody({
         equipment={equipment}
         iconKey={widget.icon}
         visibleBindings={widget.config?.visibleBindings}
+        // #1486: a sensor opens the panel a phone opens; a button opens none there.
+        onOpenDetail={equipment.type === "sensor" ? onOpenDetail : undefined}
       />
     );
   if (equipment.type === "camera")
@@ -1192,12 +1194,14 @@ function SensorEquipmentWidget({
   equipment,
   iconKey,
   visibleBindings,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
   iconKey?: string;
   visibleBindings?: string[];
+  onOpenDetail?: () => void;
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
@@ -1212,7 +1216,12 @@ function SensorEquipmentWidget({
       : sensorBindings;
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Zone 2: Picto + État — centered vertically (no bottom controls).
        *
        * The readings, unlike the one short word the other tiles put in this

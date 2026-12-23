@@ -138,7 +138,7 @@ export function SensorValues({
  * Live elapsed counter — ticks every second.
  * Uses last_changed timestamp (only updates on actual value transitions).
  */
-function ElapsedCounter({ origin }: { origin: string | null }) {
+export function ElapsedCounter({ origin }: { origin: string | null }) {
   const [, tick] = useReducer((x: number) => x + 1, 0);
 
   useEffect(() => {

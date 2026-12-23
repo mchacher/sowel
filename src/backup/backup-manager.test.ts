@@ -1323,7 +1323,9 @@ describe("exportToFile — InfluxDB buckets are streamed", () => {
     expect(events).toContain("done sowel");
     expect(events).toContain("done sowel-hourly");
     archive.destroy();
-  });
+    // Compressing 400,000 rows is real CPU work: 3 to 5 s on a CI runner, too
+    // close to the default 5 s. A read that hangs still fails, later.
+  }, 30_000);
 
   it("stops querying once the archive is destroyed, without hanging", async () => {
     // A dropped download destroys the archive (fastify does on disconnect).
