@@ -79,6 +79,7 @@ The Event Bus is a typed `EventEmitter` using TypeScript discriminated unions (`
 
 - All handlers must be non-blocking and must never throw.
 - Events are batched (200ms interval) before being sent to WebSocket clients.
+- Zone aggregates are recomputed on equipment data, status (offline sensors drop out) and zone changes; `zone.data.changed` is emitted only for zones whose aggregate really changed. The first computation at boot is silent. `EquipmentStatusTracker` rechecks only the equipments bound to a reporting device, plus a full pass on equipment changes and every minute.
 - High-frequency data events (`device.data.updated`, `equipment.data.changed`, `zone.data.changed`) are deduplicated per batch -- only the latest value per key is sent.
 
 ### Event Types
