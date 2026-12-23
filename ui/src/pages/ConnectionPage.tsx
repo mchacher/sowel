@@ -36,6 +36,7 @@ import {
   RemoveDialog,
   SettingsDialog,
 } from "../components/connections/ConnectionDialogs";
+import { UndoneNotice } from "../components/services/UndoneNotice";
 import { SourceValues } from "../components/connections/DeviceAccess";
 import { InstallFailure } from "../components/connections/InstallFailure";
 import { faultOf, type Fault } from "../components/connections/faults";
@@ -429,7 +430,7 @@ function Operation({ service }: { service: ServiceInstanceView }) {
   const { t } = useTranslation();
   const steps = useServices((s) => s.progress[service.id]);
   const failed = steps?.some((s) => s.status === "failed") === true;
-  if (!steps || !(service.busy || failed)) return null;
+  if (!steps || !(service.busy || failed)) return <UndoneNotice service={service} />;
   const back = failed && !service.busy && service.state === "running";
   return (
     <section className="card p-4 space-y-3">
@@ -518,6 +519,10 @@ function FaultNotice({
       {label}
     </Link>
   );
+  // Its address is not among the settings: it is changed on its own page.
+  const elsewhere = [
+    ...new Set((integration.sources ?? []).flatMap((s) => (s.external ? [s.external] : []))),
+  ].filter((key) => house.externals.some((e) => e.key === key));
   const retry = button(
     busy === "retry" ? "connections.action.retryBusy" : "common.retry",
     () => void onAct("retry", () => restartIntegration(id)),
@@ -584,6 +589,11 @@ function FaultNotice({
           actions={
             <>
               {retry}
+              {elsewhere.map((key) => (
+                <Link key={key} to={externalPath(key)} className={btnLink}>
+                  {t("connections.external.see")}
+                </Link>
+              ))}
               {onEdit && button("connections.settings.see", onEdit, true)}
               <Link to={`/logs?module=${encodeURIComponent(`plugin:${id}`)}`} className={btnLink}>
                 {t("connections.page.logs")}

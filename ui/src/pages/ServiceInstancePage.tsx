@@ -20,6 +20,7 @@ import { updateService } from "../api";
 import { useServices } from "../store/useServices";
 import { newQuestions } from "../lib/service-form";
 import { localized, shownInput } from "../lib/service-text";
+import { UndoneNotice } from "../components/services/UndoneNotice";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { btnPrimary, btnSecondary, Dialog, Refusal } from "../components/shared-access/ui";
 import { Notice, OperationSteps, ServiceStateLabel } from "../components/services/ServiceBits";
@@ -113,7 +114,7 @@ function InstanceBody({
     }
   };
 
-  // One that has another instance, or can do without, is not stopped by it.
+  // One that has another instance, or can do without, only has to let it go.
   const needed = instance.plugins.filter((id) =>
     house.integrations
       .find((i) => i.id === id)
@@ -121,6 +122,11 @@ function InstanceBody({
         (s) => !s.optional && s.instances.length === 1 && s.instances[0] === instance.id,
       ),
   );
+  const named = (ids: string[]) =>
+    listNames(
+      ids.map((id) => nameOf(id, house.entries)),
+      t,
+    );
   const owner = ownerOf(instance, house.entries);
   const access = deviceAccessOf(instance, house);
   const signedInTo = instance.provides.some((c) =>
@@ -194,10 +200,12 @@ function InstanceBody({
       {availability && !usable && (
         <Notice kind="info" title={t(`services.unavailable.${availability.reason}`)} />
       )}
-      {(busy || failed) && steps && (
+      {(busy || failed) && steps ? (
         <section className="card p-4">
           <OperationSteps steps={steps} />
         </section>
+      ) : (
+        <UndoneNotice service={instance} />
       )}
       {free && (
         <ServiceBanner
@@ -246,24 +254,26 @@ function InstanceBody({
       )}
       {panel && <ServicePanel target={panel} onClose={() => setPanel(null)} />}
       {uninstalling &&
-        (needed.length > 0 ? (
+        (instance.plugins.length > 0 ? (
           <Dialog
             title={t("services.uninstall.title", { name: instance.name })}
             onClose={() => setUninstalling(false)}
           >
             <p className="text-body text-text">
-              {t("connections.service.needed", {
-                count: needed.length,
-                service: instance.name,
-                names: listNames(
-                  needed.map((id) => nameOf(id, house.entries)),
-                  t,
-                ),
-              })}
+              {needed.length > 0
+                ? t("connections.service.needed", {
+                    count: needed.length,
+                    service: instance.name,
+                    names: named(needed),
+                  })
+                : t("connections.service.used", {
+                    service: instance.name,
+                    names: named(instance.plugins),
+                  })}
             </p>
             <p className="mt-3 text-small">
               <Links
-                links={needed.map((id) => ({
+                links={instance.plugins.map((id) => ({
                   to: integrationPath(id),
                   name: nameOf(id, house.entries),
                 }))}

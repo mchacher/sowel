@@ -49,9 +49,9 @@ export function faultOf(
   if (integration.missing?.length) return { kind: "missing", capabilities: integration.missing };
 
   const connected = integration.status === "connected";
-  const issues = connected
-    ? []
-    : (integration.serviceIssues ?? (integration.serviceIssue ? [integration.serviceIssue] : []));
+  // Connected as well: an integration sees the broker, not the service behind it.
+  const issues =
+    integration.serviceIssues ?? (integration.serviceIssue ? [integration.serviceIssue] : []);
   const isOwn = (issue: ServiceIssue) => {
     const service = instances.find((i) => i.id === issue.instanceId);
     return service !== undefined && ownerOf(service, entries) === integration.id;

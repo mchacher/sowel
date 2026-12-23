@@ -371,6 +371,16 @@ describe("ServiceInstancePage (spec 238)", () => {
     expect(screen.queryByText("s3cret")).toBeNull();
   });
 
+  it("asks an integration to let a second one go before it is uninstalled", async () => {
+    server.integrations = [fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1" })];
+    const source = server.integrations[0].sources!.find((s) => s.instances.length > 0)!;
+    source.instances = ["zigbee2mqtt-1", "zigbee2mqtt-2"];
+    showOne({ plugins: ["zigbee2mqtt"] });
+    await click("Uninstall");
+    expect(await screen.findByText(/First tell it to stop, from its page/)).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
   it("names who uses a service instead of uninstalling it", async () => {
     show("/connections/services/mosquitto-1", [
       instanceOf(mosquitto, { usedBy: ["zigbee2mqtt-1"] }),

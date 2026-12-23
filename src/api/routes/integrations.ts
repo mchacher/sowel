@@ -5,6 +5,7 @@ import type { SettingsManager } from "../../core/settings-manager.js";
 import type { DeviceManager } from "../../devices/device-manager.js";
 import type { PluginLoader } from "../../plugins/plugin-loader.js";
 import type {
+  ServiceState,
   ConnectionInfo,
   IntegrationSettingDef,
   IntegrationStatus,
@@ -26,6 +27,9 @@ interface IntegrationsDeps {
   serviceWiring?: Pick<ServiceWiring, "sources" | "diagnoseAll">;
   logger: Logger;
 }
+
+/** States a service leaves by itself. */
+const PASSING_STATES: ReadonlySet<ServiceState> = new Set(["installing", "starting", "updating"]);
 
 export function registerIntegrationRoutes(app: FastifyInstance, deps: IntegrationsDeps): void {
   const {
@@ -96,7 +100,11 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         (last, d) => (d.lastSeen && (!last || d.lastSeen > last) ? d.lastSeen : last),
         null,
       );
-      const serviceIssues = status === "connected" ? [] : (serviceWiring?.diagnoseAll(id) ?? []);
+      // Connected only tells that the first of the chain answers: Zigbee2MQTT may
+      // be stopped behind a broker that works. Not one that is merely starting.
+      const serviceIssues = (serviceWiring?.diagnoseAll(id) ?? []).filter(
+        (issue) => status !== "connected" || !PASSING_STATES.has(issue.state),
+      );
 
       return {
         id,

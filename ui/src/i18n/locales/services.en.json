@@ -148,7 +148,6 @@
   "services.uninstall.title": "Uninstall {{name}}?",
   "services.uninstall.used": "{{users}} uses {{name}}. Uninstall it first, or give it another source.",
   "services.uninstall.stops": "The service stops and its container is removed.",
-  "services.uninstall.wired": "The service stops, and the integrations that use it lose their connection.",
   "services.uninstall.keep": "Keep the data",
   "services.uninstall.keepText.plain": "A new install finds it again.",
   "services.uninstall.keepText.precious": "A new installation will offer to take it back, with the devices paired with this service.",

@@ -215,3 +215,23 @@ describe("DockerHost.watchEvents", () => {
     expect(getEvents).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("DockerHost.start", () => {
+  const container = (Paused: boolean) => ({
+    start: vi.fn().mockRejectedValue(status(409)),
+    unpause: vi.fn(async () => {}),
+    inspect: async () => ({ State: { Paused } }),
+  });
+
+  it("wakes a paused container, which Docker refuses to start", async () => {
+    const paused = container(true);
+    await host({ getContainer: () => paused }).start("sowel-mosquitto");
+    expect(paused.unpause).toHaveBeenCalled();
+  });
+
+  it("tells any other refusal", async () => {
+    const other = container(false);
+    await expect(host({ getContainer: () => other }).start("x")).rejects.toThrow("409");
+    expect(other.unpause).not.toHaveBeenCalled();
+  });
+});

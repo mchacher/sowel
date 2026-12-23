@@ -415,6 +415,13 @@ describe("ServiceManager", () => {
       expect(manager.get(op.instance.id)).toMatchObject({ state: "running" });
       expect(manager.get(op.instance.id).inputs.adapter).toBe("zstack");
       expect(envOf("sowel-zigbee2mqtt")).toContain("ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER=zstack");
+      // Told to a page opened afterwards, until something else is done to it.
+      expect(manager.get(op.instance.id).undone).toMatchObject({ code: "not_healthy" });
+      docker.onStart = works;
+      await (
+        await manager.reconfigure(op.instance.id, { inputs: { adapter: "ember" } })
+      ).done;
+      expect(manager.get(op.instance.id).undone).toBeNull();
     });
 
     it("leaves a stopped instance stopped", async () => {

@@ -59,9 +59,7 @@ export function UninstallDialog({
   const precious = instance.preciousData ? "precious" : "plain";
   return (
     <Dialog title={title} onClose={onClose}>
-      <p className="text-small text-text-secondary mb-2">
-        {t(instance.plugins.length > 0 ? "services.uninstall.wired" : "services.uninstall.stops")}
-      </p>
+      <p className="text-small text-text-secondary mb-2">{t("services.uninstall.stops")}</p>
       <RadioRow
         name="uninstall-data"
         label={t("services.uninstall.keep")}

@@ -2627,6 +2627,8 @@ export interface ServiceInstanceView {
   preciousData: boolean;
   /** An operation is running on it. */
   busy: boolean;
+  /** Its last change did not work, and it runs as it did before. */
+  undone?: { code: string; message: string; at: string } | null;
   state: ServiceState;
   stateReason: string | null;
   createdAt: string;

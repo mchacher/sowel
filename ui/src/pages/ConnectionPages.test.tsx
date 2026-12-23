@@ -582,10 +582,8 @@ describe("The page of an integration (spec 243, FR3)", () => {
     await user().type(dialog.getByLabelText("Pot number"), "4");
     await user().click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(api.updateSettings).toHaveBeenCalledWith({ "integration.orchids.species": "vanda" });
-    expect(api.reconfigureService).toHaveBeenCalledWith("orchid-1", {
-      inputs: { pot: "4", light: "7" },
-    });
+    expect(api.updateSettings).not.toHaveBeenCalled();
+    expect(api.reconfigureService).toHaveBeenCalledWith("orchid-1", { inputs: { pot: "4" } });
     expect(api.restartIntegration).toHaveBeenCalledWith("orchids");
   });
 
@@ -613,6 +611,45 @@ describe("The page of an integration (spec 243, FR3)", () => {
     expect(screen.getByText("No such pot")).toBeTruthy();
   });
 
+  it("still says it to a page opened afterwards, until it is closed", async () => {
+    const undone = { code: "not_healthy", message: "No such pot", at: "2026-12-24T00:10:00Z" };
+    server.instances = [instanceOf(orchid, { plugins: ["orchids"], state: "running", undone })];
+    server.integrations = [fedBy("orchids", { "orchid-bridge": "orchid-1" })];
+    const first = visit("/connections/orchids");
+    expect(await screen.findByText("No such pot")).toBeTruthy();
+    await click("Close");
+    expect(screen.queryByText("No such pot")).toBeNull();
+    first.unmount();
+    visit("/connections/orchids");
+    await screen.findByText("Pot number");
+    expect(screen.queryByText("No such pot")).toBeNull();
+  });
+
+  it("tells of its own service stopped while it is connected", async () => {
+    server.instances = [instanceOf(orchid, { plugins: ["orchids"], state: "stopped" })];
+    server.integrations = [
+      fedBy(
+        "orchids",
+        { "orchid-bridge": "orchid-1" },
+        {
+          status: "connected",
+          serviceIssues: [
+            {
+              instanceId: "orchid-1",
+              name: "Orchid bridge",
+              state: "stopped",
+              reason: null,
+              action: "start",
+            },
+          ],
+        },
+      ),
+    ];
+    visit("/connections/orchids");
+    expect(await screen.findByRole("button", { name: "Start" })).toBeTruthy();
+    expect(screen.queryByText("Connected")).toBeNull();
+  });
+
   it("counts a device as soon as it arrives", async () => {
     server.integrations = [integrationOf("legrand_control", { deviceCount: 0 })];
     visit("/connections/legrand_control");
@@ -635,11 +672,15 @@ describe("The page of an integration (spec 243, FR3)", () => {
     ];
     visit("/connections/legrand_control");
     await click("Edit");
-    await user().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const client = dialog.getByDisplayValue("abc");
+    await user().clear(client);
+    await user().type(client, "xyz");
+    await user().click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+    // Nor the rest: another page may have changed it since.
     expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toEqual({
-      "integration.legrand_control.client_id": "abc",
-      "integration.legrand_control.polling_interval": "300",
+      "integration.legrand_control.client_id": "xyz",
     });
   });
 
