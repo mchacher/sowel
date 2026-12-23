@@ -21,11 +21,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.4.0",
+    "version": "2.4.1",
     "tags": ["lora", "mqtt", "iot", "sensors"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "2979ccd20dfd6994ec6f2ab7f0f03398eb4538fa3ca327c9c9978bb82b84c3ed"
+    "sha256": "76c9b099a77b7c9c0e03c78d839ba4d02d107222df24a7cdc3e817cae1195d29"
   },
   {
     "id": "tasmota",
