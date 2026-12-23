@@ -51,6 +51,7 @@ A package's manifest id is its recipe id; the zone of an instance is `params.zon
 | `ui/src/components/layout/usePluginUpdates.ts`                              | Counts integrations and recipes apart, and their total            |
 | `ui/src/components/layout/{admin-nav-items,Sidebar,AppLayout}`              | Entry, badges, page name                                          |
 | `ui/src/App.tsx`, `ui/src/i18n/locales/{en,fr}.json`                        | Routes, texts                                                     |
+| `ui/src/i18n/recipes.ts`, `locales/recipes.{en,fr}.json`                    | Texts of the two pages, out of the first load (#1187)             |
 
 ## Choices
 
