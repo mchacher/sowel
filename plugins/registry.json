@@ -105,11 +105,11 @@
     "icon": "CloudSun",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-netatmo-weather",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "tags": ["weather", "netatmo", "temperature", "humidity", "rain", "wind"],
     "sowelVersion": ">=1.74.0",
     "owner": "mchacher",
-    "sha256": "ef26bd3d6c7a0a48e60c4bf7725afcb37a083af65af2015ba5e1fe58387eb6e6"
+    "sha256": "5ef6544a5e27c25bc862e5cfaf9a1d192bb36f80f6ad23a3bd2725f4b2e34292"
   },
   {
     "id": "weather-forecast",
