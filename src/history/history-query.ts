@@ -173,7 +173,7 @@ union(tables: [rain(bucket: "${params.rainHourlyBucket}", src: "1"), rain(bucket
   |> timeShift(duration: -1h, columns: ["_time"])
   |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
     }
     if (isRainLike(category)) {
       const every = resolution === "1h" ? "1h" : "1d";
@@ -187,16 +187,18 @@ from(bucket: "${bucket}")
   |> timeShift(duration: -1h)
   |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
     }
+    // The energy buckets are written by `to()` after a sum: their field is still
+    // value_number, there is no mean.
     return `from(bucket: "${bucket}")
   |> range(start: ${fromStr}, stop: ${toStr})
   |> filter(fn: (r) => r._measurement == "equipment_data")
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
-  |> filter(fn: (r) => r._field == "mean")
+  |> filter(fn: (r) => r._field == "${category === "energy" ? "value_number" : "mean"}")
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
   }
 
   // Raw bucket: filter by value_number, optionally aggregate on the fly
@@ -212,7 +214,7 @@ from(bucket: "${bucket}")
     const limit = isDiscrete ? 2000 : 2500;
     query += `
   |> sort(columns: ["_time"])
-  |> limit(n: ${limit})`;
+  |> tail(n: ${limit})`;
   } else if (isRainLike(category)) {
     // Raw-bucket fallback for rain: raw points carry the time the rain fell, so
     // only the window labelling needs fixing — stamp each window at its start,
@@ -222,7 +224,7 @@ from(bucket: "${bucket}")
 ${query}
   |> aggregateWindow(every: ${every}, fn: sum, createEmpty: false, timeSrc: "_start", location: timezone.location(name: "${tz}"))
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
   } else {
     // Raw-bucket fallback for aggregated resolution — sum (cumulative) or mean (continuous)
     const every = resolution === "1h" ? "1h" : "1d";
@@ -230,7 +232,7 @@ ${query}
     query += `
   |> aggregateWindow(every: ${every}, fn: ${fn}, createEmpty: false)
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
   }
 
   return query;
@@ -336,7 +338,7 @@ function buildAggregatedFluxQuery(params: {
   |> filter(fn: (r) => r._field == "mean" or r._field == "min" or r._field == "max")
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
   }
 
   // Fallback: compute aggregation on the fly from raw data
@@ -356,7 +358,7 @@ max = data |> aggregateWindow(every: ${every}, fn: max, createEmpty: false) |> s
 union(tables: [mean, min, max])
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
   |> sort(columns: ["_time"])
-  |> limit(n: 500)`;
+  |> tail(n: 500)`;
 }
 
 /**
@@ -648,7 +650,7 @@ export async function querySparkline(
   |> filter(fn: (r) => r._field == "value_number")
   |> aggregateWindow(every: 30m, fn: mean, createEmpty: false)
   |> sort(columns: ["_time"])
-  |> limit(n: 48)`;
+  |> tail(n: 48)`;
 
     for await (const { values: rowValues, tableMeta } of queryApi.iterateRows(flux)) {
       const o = tableMeta.toObject(rowValues);
@@ -696,7 +698,7 @@ export async function queryZoneSparkline(
   |> mean()
   |> group()
   |> sort(columns: ["_time"])
-  |> limit(n: 48)`;
+  |> tail(n: 48)`;
 
     for await (const { values: rowValues, tableMeta } of queryApi.iterateRows(flux)) {
       const o = tableMeta.toObject(rowValues);
