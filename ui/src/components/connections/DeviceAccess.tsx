@@ -9,54 +9,73 @@ import { btnLink } from "../services/ServiceBits";
 import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { CopyLine } from "./bits";
 import { isPrivateIPv4, useLanAddress } from "./lan-address";
-import { deviceAccessOf, serverOf, type House, type NeedChoice } from "./needs";
+import { deviceAccessOf, isThisMachine, serverOf, type House, type NeedChoice } from "./needs";
 
 type Known = Pick<House, "capabilities" | "services">;
+
+/** Where this machine is on the house network: asked when nothing tells it. */
+function LanAddressForm({
+  initial = "",
+  onSave,
+  onCancel,
+}: {
+  initial?: string;
+  onSave: (address: string) => Promise<void>;
+  onCancel?: () => void;
+}) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const valid = isPrivateIPv4(typed.trim());
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!valid) return;
+        setError(null);
+        onSave(typed.trim()).catch((err) => setError(apiErrorText(err, t)));
+      }}
+    >
+      <TextField
+        id="lan-address"
+        label={t("connections.access.address")}
+        help={t("connections.access.addressHelp")}
+        placeholder="192.168.1.10"
+        value={typed}
+        onChange={setTyped}
+      />
+      {error && <Refusal>{error}</Refusal>}
+      <div className="flex gap-3">
+        <button type="submit" className={btnPrimary} disabled={!valid}>
+          {t("common.save")}
+        </button>
+        {onCancel && (
+          <button type="button" className={btnSecondary} onClick={onCancel}>
+            {t("common.cancel")}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
 
 /** The values to copy onto a device so that it reaches this service. */
 export function DeviceAccess({ service, house }: { service: ServiceInstanceView; house: Known }) {
   const { t } = useTranslation();
   const { address, loaded, save } = useLanAddress();
-  const [typed, setTyped] = useState("");
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const access = deviceAccessOf(service, house);
   if (!access?.open || !loaded) return null;
-  const valid = isPrivateIPv4(typed.trim());
   if (!address || editing) {
     return (
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!valid) return;
-          setError(null);
-          save(typed.trim())
-            .then(() => setEditing(false))
-            .catch((err) => setError(apiErrorText(err, t)));
-        }}
-      >
-        <TextField
-          id="lan-address"
-          label={t("connections.access.address")}
-          help={t("connections.access.addressHelp")}
-          placeholder="192.168.1.10"
-          value={typed}
-          onChange={setTyped}
-        />
-        {error && <Refusal>{error}</Refusal>}
-        <div className="flex gap-3">
-          <button type="submit" className={btnPrimary} disabled={!valid}>
-            {t("common.save")}
-          </button>
-          {editing && (
-            <button type="button" className={btnSecondary} onClick={() => setEditing(false)}>
-              {t("common.cancel")}
-            </button>
-          )}
-        </div>
-      </form>
+      <LanAddressForm
+        initial={address ?? ""}
+        onSave={(next) => save(next).then(() => setEditing(false))}
+        onCancel={editing ? () => setEditing(false) : undefined}
+      />
     );
   }
   return (
@@ -83,14 +102,7 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
             {t("connections.access.show")}
           </button>
         )}
-        <button
-          type="button"
-          className={btnLink}
-          onClick={() => {
-            setTyped(address);
-            setEditing(true);
-          }}
-        >
+        <button type="button" className={btnLink} onClick={() => setEditing(true)}>
           {t("connections.access.edit")}
         </button>
       </div>
@@ -110,12 +122,20 @@ export function SourceValues({
   house: House;
 }) {
   const { t } = useTranslation();
+  const lan = useLanAddress();
   if (source.kind === "instance") {
     const service = house.instances.find((i) => i.id === source.instanceIds[0]);
     return service ? <DeviceAccess service={service} house={house} /> : null;
   }
   if (source.kind !== "external") return null;
   const fields = house.capabilities[capability]?.fields ?? [];
+  // Sowel reaches it on its own machine, by a name a device does not know.
+  const here = fields.some((f) => {
+    const at = !f.secret && serverOf(source.values[f.key] ?? "");
+    return at && isThisMachine(at.host);
+  });
+  if (here && !lan.loaded) return null;
+  if (here && !lan.address) return <LanAddressForm onSave={lan.save} />;
   return (
     <dl className="divide-y divide-border-light">
       {fields
@@ -126,7 +146,11 @@ export function SourceValues({
             return <CopyLine key={f.key} label={localized(f.label)} value={source.values[f.key]} />;
           }
           return [
-            <CopyLine key={f.key} label={t("connections.access.server")} value={at.host} />,
+            <CopyLine
+              key={f.key}
+              label={t("connections.access.server")}
+              value={isThisMachine(at.host) ? lan.address! : at.host}
+            />,
             at.port && (
               <CopyLine
                 key={`${f.key}-port`}

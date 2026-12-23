@@ -27,6 +27,8 @@ const packagesOf = (integrations: IntegrationInfo[]) =>
 /** A read asked while another runs is done once more after it, not beside it. */
 let reading: Promise<void> | null = null;
 let again: "all" | "live" | null = null;
+/** Something of the last whole read is missing: the next one is whole too. */
+let partial = false;
 
 export const useHouseStore = create<{
   data: Data | null;
@@ -41,25 +43,34 @@ export const useHouseStore = create<{
       getIntegrations(),
       getExternalServices().catch(() => before?.externals ?? []),
     ]);
-    if (what === "live" && before) {
+    if (what === "live" && before && !partial) {
       const [integrations, externals] = await live;
       if (packagesOf(integrations) === packagesOf(before.integrations)) {
         return set({ data: { ...before, integrations, externals }, error: null });
       }
     }
+    let missing: unknown = null;
+    /** Keeps what was known, and says what could not be read: an empty catalogue is no fact. */
+    const orKnown =
+      <T>(known: T) =>
+      (err: unknown): T => {
+        missing = err;
+        return known;
+      };
     const [[integrations, externals], packages, store, sources, capabilities] = await Promise.all([
       live,
       getPlugins(),
-      getPluginStore().catch(() => before?.store ?? []),
+      getPluginStore().catch(orKnown(before?.store ?? [])),
       getPluginSources().catch(() => before?.sources ?? []),
       before && Object.keys(before.capabilities).length > 0
         ? before.capabilities // shipped with Sowel
-        : getCapabilities().catch(() => ({})),
+        : getCapabilities().catch(orKnown({})),
     ]);
     set({
       data: { integrations, packages, store, sources, externals, capabilities },
-      error: null,
+      error: missing === null ? null : apiErrorText(missing),
     });
+    partial = missing !== null;
   };
   return {
     data: null,

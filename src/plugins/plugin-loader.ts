@@ -26,6 +26,9 @@ type CoreDeps = Omit<PluginDeps, "pluginDir" | "sharedAccess"> & {
   sharedAccessFor?: (pluginId: string) => SharedAccessApi;
 };
 
+/** Long enough for a cloud login, short enough for who waits for the answer. */
+const HOT_START_TIMEOUT_MS = 30_000;
+
 /**
  * Integration-specific plugin loader.
  * Uses PackageManager for distribution, handles integration lifecycle
@@ -364,12 +367,33 @@ export class PluginLoader {
     // Auto-start if this is a hot-load (install/update), not the initial boot.
     // During boot, startAll() handles staggered startup for all plugins.
     if (this.booted && plugin.isConfigured()) {
-      await plugin.start({});
-      this.logger.info({ pluginId }, "Plugin started after hot-load");
+      await this.startHotLoaded(pluginId, plugin);
+    }
+  }
+
+  /** A plugin that never ends its start must not hold who installs or updates it. */
+  private async startHotLoaded(pluginId: string, plugin: IntegrationPlugin): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolveLate) => {
+      timer = setTimeout(() => resolveLate("late"), HOT_START_TIMEOUT_MS);
+    });
+    const started = plugin.start({});
+    started.catch(() => {}); // told by the race, unless it comes after it
+    try {
+      if ((await Promise.race([started, late])) === "late") {
+        this.logger.warn({ pluginId }, "Plugin still starting, not waited for");
+      } else {
+        this.logger.info({ pluginId }, "Plugin started after hot-load");
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   private async unloadPlugin(pluginId: string): Promise<void> {
+    // Out of the registry first: whoever restarts it at this moment sees that it
+    // is gone, and does not start it again behind its stop (spec 243).
+    this.integrationRegistry.unregister(pluginId);
     const plugin = this.loadedPlugins.get(pluginId);
     if (plugin) {
       // Always call stop() — plugin.stop() must be idempotent. The previous
@@ -384,8 +408,6 @@ export class PluginLoader {
       }
       this.loadedPlugins.delete(pluginId);
     }
-
-    this.integrationRegistry.unregister(pluginId);
 
     // The next plugin object cannot resolve this one's alarms: do it here.
     for (const raised of this.openAlarms.get(pluginId)?.values() ?? []) {

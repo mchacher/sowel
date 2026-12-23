@@ -86,7 +86,9 @@ export function SettingsDialog({
   const [error, setError] = useState<string | null>(null);
   const devices = useSerialDevices(own.some((s) => s.form.inputs.some((i) => i.type === "serial")));
   const problemOf = (f: Field) =>
-    stored(f) && !values[f.key] ? null : (refused[f.key] ?? fieldProblem(f, values[f.key]));
+    stored(f) && !values[f.key]
+      ? null
+      : (refused[f.key] ?? fieldProblem(f, values[f.key], integration.settingValues[f.key]));
   const wrong =
     fields.some((f) => problemOf(f) !== null) ||
     own.some((s) => s.form.inputs.some((i) => inputProblem(i, answersOf(s)[i.key]) !== null));

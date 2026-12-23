@@ -724,6 +724,7 @@ async function main() {
     integrationRegistry,
     manifests: () => packageManager.getInstalledByType("integration").map((p) => p.manifest),
     enabled: (id) => packageManager.getById(id)?.enabled !== false,
+    load: (id) => pluginLoader.enable(id),
     offered: (id) => {
       const entry = packageManager.getStore().find((e) => e.id === id);
       // A personal package is only known once downloaded, and trusted by its fingerprint.

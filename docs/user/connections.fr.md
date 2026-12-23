@@ -62,7 +62,7 @@ Quelques intégrations n'ont pas ce bouton : leurs appareils se trouvent tout se
 Choisissez une intégration pour ouvrir sa page.
 
 - **Réglages**, avec **Modifier**. Les réglages d'un service que cette intégration est seule à utiliser y sont aussi, comme la clé et le canal Zigbee. Laissez un mot de passe vide pour garder celui en place.
-- **Services utilisés**, avec **Changer** pour passer par un autre.
+- **Services utilisés**, avec **Changer** pour passer par un autre. Une intégration qui en accepte plusieurs, comme deux réseaux Zigbee, peut **en utiliser aussi un autre**, ou ne plus utiliser l'un d'eux.
 - **Mettre en pause** garde l'intégration et ses réglages, et Sowel ne lit plus ses appareils. **Reprendre** la relance.
 - **Mettre à jour**, quand une version est disponible. Les réglages, les appareils et l'historique sont gardés. Si plusieurs sont en retard, un bandeau au-dessus de la liste les met toutes à jour d'un coup.
 

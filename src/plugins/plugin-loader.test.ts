@@ -171,6 +171,33 @@ describe("PluginLoader.unloadPlugin", () => {
     expect(p.stopCalls).toBe(1);
   });
 
+  it("is out of the registry before it is stopped (spec 243)", async () => {
+    const p = makeStubPlugin({ status: "connected" });
+    const order: string[] = [];
+    p.stop = async () => {
+      order.push(`stop, out of ${registry.unregisterCalls.join()}`);
+    };
+    inject(p);
+    await unload(p.id);
+    expect(order).toEqual([`stop, out of ${p.id}`]);
+  });
+
+  it("does not wait for ever for a plugin that never ends its start (spec 243)", async () => {
+    vi.useFakeTimers();
+    try {
+      const p = makeStubPlugin({ status: "disconnected" });
+      p.start = () => new Promise(() => {});
+      const { startHotLoaded } = loader as unknown as {
+        startHotLoaded: (id: string, plugin: IntegrationPlugin) => Promise<void>;
+      };
+      const started = startHotLoaded.call(loader, p.id, p);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(started).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("removes the plugin from the registry even if stop() throws", async () => {
     const p = makeStubPlugin({ status: "connected" });
     p.stop = async () => {

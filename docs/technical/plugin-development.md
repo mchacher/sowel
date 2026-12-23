@@ -101,7 +101,7 @@ The `manifest.json` file describes the plugin to Sowel. It lives at the root of 
 | `name`         | string                  | Yes      | Human-readable display name shown in the UI.                                                                                                                                                                                                 |
 | `version`      | string                  | Yes      | SemVer version (e.g. `0.2.0`). **Must be updated with each release.** See [Versioning](#versioning).                                                                                                                                         |
 | `description`  | string                  | Yes      | Short description (one sentence) shown in the plugin store and integrations page.                                                                                                                                                            |
-| `icon`         | string                  | Yes      | Lucide icon name (e.g. `CloudSun`, `Camera`), shown on the Plugins and Integrations pages. Closed set: the icons the official registry uses, listed in `ui/src/lib/plugin-icons.ts`; any other name shows `Cpu`.                             |
+| `icon`         | string                  | Yes      | Lucide icon name (e.g. `CloudSun`, `Camera`), shown on the Connections page. Closed set: the icons the official registry uses, listed in `ui/src/lib/plugin-icons.ts`; any other name shows `Cpu`.                                           |
 | `repo`         | string                  | Yes      | GitHub `owner/repo`. Install throws `Package manifest missing 'repo'` without it, and a backup restore reinstalls from it.                                                                                                                   |
 | `author`       | string                  | No       | Author name or organization.                                                                                                                                                                                                                 |
 | `type`         | string                  | No       | `integration` (default) or `recipe`.                                                                                                                                                                                                         |
@@ -1351,7 +1351,7 @@ Two things the modal wording hides. The install path **throws** `CommunityPlugin
 
 ### Personal sources (spec 136)
 
-Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Plugins page, Store tab, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
+Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
 
 | Tier      | Listed in               | Integrity anchor                     | Install friction                         |
 | --------- | ----------------------- | ------------------------------------ | ---------------------------------------- |
@@ -1395,9 +1395,9 @@ Since spec 059, Sowel fetches `plugins/registry.json` from `https://raw.githubus
 
 There are **two places** where the version matters, and they serve different purposes:
 
-1. **`manifest.json` (in the plugin repository)** -- the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed in the **"Installed" tab** of the Plugins UI.
+1. **`manifest.json` (in the plugin repository)** -- the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed on the integration's page, under **Connections**.
 
-2. **`plugins/registry.json` (in the Sowel repository)** -- the `version` field here is displayed in the **"Store" tab** of the Plugins UI, showing users what version is available for installation.
+2. **`plugins/registry.json` (in the Sowel repository)** -- the `version` field here is the one a new install gets, and the one Sowel offers as an update on the **Connections** page.
 
 **Rules:**
 

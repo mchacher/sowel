@@ -69,8 +69,14 @@ describe("faultOf (FR8)", () => {
       serviceIssues: [issue(shared.id), issue(own.id)],
       configured: false,
     };
-    const job = { integrationId: "one", status: "running" } as SetupJob;
-    expect(fault(all, job)?.kind).toBe("installing");
+    const job = {
+      integrationId: "one",
+      status: "running",
+      steps: [{ kind: "package", status: "running" }],
+    } as SetupJob;
+    expect(fault(all, job)).toEqual({ kind: "installing" });
+    const change = { ...job, steps: [{ kind: "link", status: "running" }] } as SetupJob;
+    expect(fault(all, change)).toEqual({ kind: "installing", change: true });
     expect(fault(all, { ...job, status: "failed" })?.kind).toBe("paused");
     expect(fault({ ...all, enabled: true })?.kind).toBe("missing");
     const down = { ...all, enabled: true, missing: undefined };

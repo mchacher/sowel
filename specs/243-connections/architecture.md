@@ -69,6 +69,12 @@ A file of its own, not new fields in `services/registry.json`: installed version
 
 ## Components
 
+### What a link wrote goes with it
+
+Removing an integration keeps its settings, for a new install to find them, except what its services had written there. Without the link, `mqtt://sowel-mosquitto:1883` would pass for an address typed by hand and a retry would settle on a service that is gone. For the same reason, a service an installed integration is linked to cannot be uninstalled (409 `in_use`), and an integration that leaves a service elsewhere for one of Sowel keeps nothing of the list typed for it.
+
+An integration paused, updated or removed while a setup restarts it is not started again: the loader takes it out of the registry before stopping it, and the restart looks there after its own stop.
+
 ### New: `ui/src/components/connections/needs.ts`
 
 `resolveNeeds(requires, chosen, house)`, pure: each need once, in install order, with cycles, optional needs, two needs met by one service, choices the house has outgrown. It decides what the form offers, and stays in the UI. The server does not trust its order: it receives one source per capability, works out the order from the catalogue and refuses what does not hold together.

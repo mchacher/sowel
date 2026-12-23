@@ -7,6 +7,7 @@ import { dismissSetup } from "../../api/connections";
 import { apiErrorText } from "../../lib/api-error";
 import { useServices } from "../../store/useServices";
 import { btnSecondary, Refusal } from "../shared-access/ui";
+import { isChange } from "./faults";
 import { capabilityName, nameOf, setupErrorText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
 
@@ -27,6 +28,7 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
   const { t } = useTranslation();
   const progress = useServices((s) => s.progress);
   const failed = job.status === "failed";
+  const what = isChange(job) ? "change" : "setup";
   const [error, setError] = useState<string | null>(null);
   const close = () =>
     dismissSetup()
@@ -35,7 +37,7 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
   return (
     <section>
       <h2 className="text-lead font-semibold text-text mb-2">
-        {t(`connections.setup.${job.status}`)}
+        {t(`connections.${what}.${job.status}`)}
       </h2>
       <ol className="card divide-y divide-border-light" aria-live="polite">
         {job.steps.map((step, i) => {

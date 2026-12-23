@@ -142,10 +142,10 @@ export function resolveNeeds(
     const optional = (before?.optional ?? true) && asked.optional === true;
     const shared = before?.sharedWith ?? sharedWith;
     const wanted = chosen[capability];
-    let choice =
-      wanted && stillValid(wanted, capability, house)
-        ? wanted
-        : defaultChoice(capability, optional, house);
+    const holds = wanted !== undefined && stillValid(wanted, capability, house);
+    let choice = holds ? wanted : defaultChoice(capability, optional, house);
+    // Only the admin knows which one the service elsewhere goes through.
+    if (!holds && shared && choice.kind !== "none") choice = { kind: "external", values: {} };
     if (choice.kind === "none" && !optional) choice = defaultChoice(capability, false, house);
     if (choice.kind === "new" && shared) choice = { kind: "external", values: {} };
     const { kind } = choice;
@@ -351,6 +351,13 @@ export function orphansAfter(
   }
 }
 
+/** The port an address leaves out, when it is the usual one. */
+const USUAL_PORTS: Record<string, string> = { "mqtt:": "1883", "http:": "80", "ws:": "80" };
+
+/** An address only the machine itself understands: a device needs its place on the network. */
+export const isThisMachine = (host: string) =>
+  /^(localhost|127(\.\d+){3}|\[::1\]|host\.docker\.internal)$/i.test(host);
+
 /**
  * The host and port a device's own settings ask for, out of an address typed as a URL. Null when
  * taking it apart would lose something: a path, an encrypted link, or an address that is no URL.
@@ -359,5 +366,5 @@ export function serverOf(value: string): { host: string; port: string } | null {
   if (!/^[a-z]+:\/\//i.test(value) || !URL.canParse(value)) return null;
   const { hostname, port, pathname, protocol } = new URL(value);
   if (!hostname || pathname.replace("/", "") || protocol.endsWith("s:")) return null;
-  return { host: hostname, port };
+  return { host: hostname, port: port || (USUAL_PORTS[protocol] ?? "") };
 }

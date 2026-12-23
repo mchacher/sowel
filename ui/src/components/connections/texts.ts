@@ -64,6 +64,8 @@ export function faultText(
       return t(fault.again ? "connections.fault.authAgain" : "connections.fault.auth");
     case "silent":
       return t("connections.fault.silent", { duration: daysSince(fault.since, t) });
+    case "installing":
+      return t(fault.change ? "connections.fault.changing" : "connections.fault.installing");
     default:
       return t(`connections.fault.${fault.kind}`);
   }

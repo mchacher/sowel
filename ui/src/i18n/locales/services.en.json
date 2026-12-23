@@ -180,7 +180,7 @@
   "services.error.interrupted": "An operation was cut short: settle it first.",
   "services.error.update_unproven": "Start it once before updating it again.",
   "services.error.up_to_date": "There is no newer version.",
-  "services.error.in_use": "Another service uses it.",
+  "services.error.in_use": "An integration or another service uses it.",
   "services.error.confirm_name": "The name does not match.",
   "services.error.unknown_service": "This service is not in the catalog any more.",
   "services.error.unknown_instance": "This service does not exist any more.",

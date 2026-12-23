@@ -5,7 +5,8 @@ import { ownerOf, type Entry } from "./catalog";
 const SILENT_MS = 2 * 86_400_000;
 
 export type Fault =
-  | { kind: "installing" }
+  /** `change`: nothing is installed, what was there is set otherwise. */
+  | { kind: "installing"; change?: true }
   | { kind: "paused" }
   | { kind: "missing"; capabilities: string[] }
   /** The service of this integration alone: its fault is the integration's. */
@@ -16,6 +17,10 @@ export type Fault =
   | { kind: "auth"; again: boolean }
   | { kind: "down" }
   | { kind: "silent"; since: string };
+
+/** A setup that installs nothing. */
+export const isChange = (job: SetupJob): boolean =>
+  !job.steps.some((s) => s.kind === "package" || s.kind === "service");
 
 /**
  * Whether its form still has something to ask. One that signs in on the maker's
@@ -38,7 +43,7 @@ export function faultOf(
 ): Fault | null {
   const { entries, instances, setup, now = Date.now() } = context;
   if (setup?.integrationId === integration.id && setup.status === "running") {
-    return { kind: "installing" };
+    return isChange(setup) ? { kind: "installing", change: true } : { kind: "installing" };
   }
   if (integration.enabled === false) return { kind: "paused" };
   if (integration.missing?.length) return { kind: "missing", capabilities: integration.missing };

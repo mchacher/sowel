@@ -93,7 +93,9 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
   const [accepted, setAccepted] = useState(false);
 
   const problemOf = (f: Field) =>
-    stored(f) && !typed[f.key] ? null : (refused[f.key] ?? fieldProblem(f, valueOf(f)));
+    stored(f) && !typed[f.key]
+      ? null
+      : (refused[f.key] ?? fieldProblem(f, valueOf(f), saved[f.key]));
   const main = fields.filter((f) => f.required && !f.advanced);
   const more = fields.filter((f) => !main.includes(f));
   const showMore = open || (tried && more.some((f) => problemOf(f) !== null));

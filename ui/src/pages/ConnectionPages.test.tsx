@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, userEvent, waitFor, within } from "../test-utils";
 import * as api from "../api";
 import * as connections from "../api/connections";
+import * as clipboard from "../lib/clipboard";
 import i18n from "../i18n";
 import { useDevices } from "../store/useDevices";
 import { useServices } from "../store/useServices";
@@ -92,6 +93,7 @@ const serverInstalls = () =>
   });
 
 beforeEach(async () => {
+  localStorage.removeItem("sowel-connections-moved");
   await i18n.changeLanguage("en");
   vi.clearAllMocks();
   emptyHouse();
@@ -406,6 +408,15 @@ describe("What cannot be read (spec 243)", () => {
     expect(screen.queryByText(/disk full/)).toBeNull();
   });
 
+  it("does not take a catalogue it could not read for an empty one", async () => {
+    vi.mocked(api.getPluginStore).mockRejectedValueOnce(new api.ApiError(400, "no network"));
+    visit("/connections/add/tasmota");
+    expect(await screen.findByText(/no network/)).toBeTruthy();
+    await click("Retry");
+    expect(await screen.findByRole("heading", { name: /Tasmota/ })).toBeTruthy();
+    expect(screen.queryByText(/no network/)).toBeNull();
+  });
+
   it("says on a form why no service can be offered", async () => {
     vi.mocked(api.getServiceCatalog).mockRejectedValue(new api.ApiError(400, "no catalogue"));
     visit("/connections/add/tasmota");
@@ -626,6 +637,65 @@ describe("The page of an integration (spec 243, FR3)", () => {
     expect(await screen.findByText(/still send to the former address/)).toBeTruthy();
   });
 
+  it("still says that the devices have to move to who left the page meanwhile", async () => {
+    server.externals = [{ ...DESK, integrations: ["tasmota"] }];
+    server.integrations = [fedBy("tasmota", { [BROKER]: DESK.key })];
+    vi.mocked(connections.startSetup).mockImplementation(async (id) => {
+      server.setup = jobOf(id);
+      return server.setup;
+    });
+    const page = visit("/connections/tasmota");
+    await click("Change");
+    await user().click(await screen.findByRole("radio", { name: /^Install Mosquitto/ }));
+    await user().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    page.unmount();
+    server.instances = [instanceOf(mosquitto, { plugins: ["tasmota"], inputs: { lan: true } })];
+    server.integrations = [fedBy("tasmota", { [BROKER]: "mosquitto-1" })];
+    server.externals = [];
+    server.setup = null;
+    useServices.setState({ setup: null });
+    const again = visit("/connections/tasmota");
+    expect(await screen.findByText(/still send to the former address/)).toBeTruthy();
+    await click("Close");
+    again.unmount();
+    visit("/connections/tasmota");
+    await screen.findByText("Services used");
+    expect(screen.queryByText(/still send to the former address/)).toBeNull();
+  });
+
+  it("uses a second service installed on its own, and stops using one of two", async () => {
+    const twins = ["zigbee2mqtt-1", "zigbee2mqtt-2"].map((id, i) =>
+      instanceOf(zigbee2mqtt, {
+        id,
+        name: ["House", "Garage"][i],
+        plugins: i ? [] : ["zigbee2mqtt"],
+      }),
+    );
+    server.instances = [instanceOf(mosquitto, { plugins: ["zigbee2mqtt"] }), ...twins];
+    server.integrations = [
+      fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1", [BROKER]: "mosquitto-1" }),
+    ];
+    vi.mocked(connections.startSetup).mockImplementation(async (id) => jobOf(id));
+    visit("/connections/zigbee2mqtt");
+    await click("Use Garage too");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    const chosen = (i: number) => setups()[i][1].sources?.zigbee2mqtt;
+    expect(chosen(0)).toEqual({
+      kind: "instance",
+      instanceIds: ["zigbee2mqtt-1", "zigbee2mqtt-2"],
+    });
+
+    const both = fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1", [BROKER]: "mosquitto-1" });
+    both.sources!.find((s) => s.capability === "zigbee2mqtt")!.instances.push("zigbee2mqtt-2");
+    await act(() =>
+      tell({ integrations: [both], setup: jobOf("zigbee2mqtt", { status: "done" }) }),
+    );
+    await click("Stop using House");
+    await waitFor(() => expect(setups()).toHaveLength(2));
+    expect(chosen(1)).toEqual({ kind: "instance", instanceIds: ["zigbee2mqtt-2"] });
+  });
+
   it("tells two accounts of one broker apart", async () => {
     server.integrations = [
       fedBy("tasmota", { [BROKER]: "ext:nas" }),
@@ -843,6 +913,18 @@ describe("Services (spec 243, FR7 and FR12)", () => {
     await user().type(again, "192.168.1.30");
     await click("Save");
     expect(await screen.findByText("192.168.1.30")).toBeTruthy();
+  });
+
+  it("copies over plain HTTP too, and says when the browser refuses", async () => {
+    server.instances = [instanceOf(mosquitto, { plugins: ["tasmota"], inputs: { lan: true } })];
+    server.integrations = [fedBy("tasmota", { [BROKER]: "mosquitto-1" })];
+    vi.mocked(api.getSettings).mockResolvedValue({ "system.lan_address": "192.168.1.20" });
+    const copy = vi.spyOn(clipboard, "copyToClipboard").mockResolvedValue(false);
+    visit("/connections/services/mosquitto-1");
+    await click("Copy: Address");
+    expect(copy).toHaveBeenCalledWith("192.168.1.20");
+    expect(await screen.findByText(/refuses to copy/)).toBeTruthy();
+    copy.mockRestore();
   });
 
   it("changes an address elsewhere for all that use it, the password staying as it is", async () => {

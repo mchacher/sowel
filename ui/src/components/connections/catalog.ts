@@ -152,10 +152,14 @@ export function ownerOf(service: ServiceInstanceView, entries: Entry[]): string 
 export type FieldProblem =
   { reason: "required" | "number" | "pattern" } | { reason: "min" | "max"; limit: number };
 
-/** The rules the server applies (`settingProblem`), before asking it. */
-export function fieldProblem(field: Field, value: string): FieldProblem | null {
+/**
+ * The rules the server applies (`settingProblem`), before asking it. A value it
+ * already has is not in question: it may be older than the rule.
+ */
+export function fieldProblem(field: Field, value: string, saved?: string): FieldProblem | null {
   const text = value.trim();
   if (text === "") return field.required ? { reason: "required" } : null;
+  if (text === saved) return null;
   if (field.type === "number") {
     const n = Number(text);
     if (!Number.isFinite(n)) return { reason: "number" };

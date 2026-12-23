@@ -106,6 +106,8 @@ export interface PluginWiring {
   follow(instanceId: string, before: ServiceSources): Promise<void>;
   /** Link a plugin to an instance, for every capability both know. */
   linkAll(pluginId: string, instanceId: string): Promise<void>;
+  /** The installed plugins that take something from an instance. */
+  pluginsOf(instanceId: string): string[];
 }
 
 /** What a new version asks that the instance does not have yet. */
@@ -1737,7 +1739,10 @@ export class ServiceManager implements ServiceDataExporter {
   ): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
-    const consumers = this.consumersOf(id).map((c) => this.require(c).name);
+    const consumers = [
+      ...this.consumersOf(id).map((c) => this.require(c).name),
+      ...(this.wiring?.pluginsOf(id) ?? []),
+    ];
     if (consumers.length > 0) {
       throw new ServiceError(409, "in_use", `Used by ${consumers.join(", ")}`);
     }
