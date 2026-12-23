@@ -1,7 +1,7 @@
 {
   "name": "ui",
   "private": true,
-  "version": "1.100.1",
+  "version": "1.101.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
