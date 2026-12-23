@@ -712,6 +712,8 @@ A backup ZIP contains:
 
 The SQLite JSON export covers a curated list of tables (`BACKUP_TABLES` constant in `backup-manager.ts`) in dependency order (parents first for restore).
 
+The list holds every table that cannot be rebuilt, MFA (`user_mfa_totp`, `user_mfa_backup_codes`; the TOTP secret is stored in clear, so there is no key to carry), push subscriptions, personal plugin sources, EV charge sessions and the weather extremes included. `BACKUP_EXCLUDED_TABLES` names the rest with a reason (logs, runtime counters, trusted MFA devices, `timed_actions` which could fire a stale order after a late restore), and a test fails when a migration adds a table found in neither. On restore, a table added to the list after an archive was made is left alone when the archive does not carry it (an older archive must not wipe MFA), and rows of tables the archive does not carry whose parent it lacks are deleted before the foreign-key check rather than failing the restore.
+
 Sessions (`refresh_tokens`) are left out of that list and the restore empties the table, so everyone signs in again after a restore and a session revoked since the backup stays revoked (issue #1309). An archive taken before that change still carries the table: the restore accepts it and inserts none of its rows.
 
 The `.instance-id` marker is excluded on purpose, in both directions: it describes the deployment currently running, and an archive that carried it would hand a restoring instance the identity of the machine the data came from, disarming the #401 restored-data guardrail. See the "Restoring a backup from another deployment" section of [deployment.md](deployment.md).

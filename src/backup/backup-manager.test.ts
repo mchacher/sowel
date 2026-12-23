@@ -20,6 +20,7 @@ import {
   escapeFieldString,
   escapeTag,
   BACKUP_TABLES,
+  BACKUP_EXCLUDED_TABLES,
   BackupManager,
   BackupSizeCapExceededError,
   dataFileExtension,
@@ -1773,5 +1774,106 @@ describe("managed services in a backup (spec 238)", () => {
     zip.updateFile("sowel-backup.json", Buffer.from(JSON.stringify(payload)));
     await manager().restoreFromBuffer(zip.toBuffer());
     expect(existsSync(resolve(dataDir, "service-restore"))).toBe(false);
+  });
+});
+
+describe("tables a restore must not lose or choke on (audit)", () => {
+  let dataDir: string;
+  let db: Database.Database;
+  let backup: BackupManager;
+  beforeEach(() => {
+    dataDir = mkdtempSync(resolve(tmpdir(), "sowel-tables-backup-"));
+    db = createTestDb();
+    backup = new BackupManager({ db, influxClient: stubInflux, logger, dataDir });
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  const seedUserWithMfa = () => {
+    db.prepare(
+      `INSERT INTO users (id, username, display_name, password_hash) VALUES ('u1','alice','Alice','h')`,
+    ).run();
+    db.prepare(`INSERT INTO user_mfa_totp (user_id, secret) VALUES ('u1', 'SECRET')`).run();
+    db.prepare(
+      `INSERT INTO user_mfa_backup_codes (id, user_id, code_hash) VALUES ('b1','u1','hash')`,
+    ).run();
+  };
+  const zipOf = (tables: Record<string, unknown[]>) => {
+    const zip = new AdmZip();
+    zip.addFile(
+      "sowel-backup.json",
+      Buffer.from(JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), tables })),
+    );
+    return zip.toBuffer();
+  };
+
+  it("covers every migration table: exported or excluded on purpose", () => {
+    const all = (
+      db
+        .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)
+        .all() as { name: string }[]
+    ).map((r) => r.name);
+    const known = new Set<string>([...BACKUP_TABLES, ...Object.keys(BACKUP_EXCLUDED_TABLES)]);
+    expect(all.filter((t) => !known.has(t))).toEqual([]);
+    // Neither list may name a table that no longer exists.
+    expect([...known].filter((t) => !all.includes(t))).toEqual([]);
+    expect(BACKUP_TABLES.filter((t) => t in BACKUP_EXCLUDED_TABLES)).toEqual([]);
+  });
+
+  it("round-trips the MFA rows", async () => {
+    seedUserWithMfa();
+    await backup.exportToFile("mfa.zip");
+    db.prepare(`DELETE FROM users`).run(); // cascades the MFA rows away
+    await backup.restoreFromFile("mfa.zip");
+    expect(db.prepare(`SELECT secret FROM user_mfa_totp WHERE user_id='u1'`).get()).toEqual({
+      secret: "SECRET",
+    });
+    expect(db.prepare(`SELECT COUNT(*) n FROM user_mfa_backup_codes`).get()).toEqual({ n: 1 });
+  });
+
+  it("an older archive keeps the live MFA rows of a user it still has", async () => {
+    seedUserWithMfa();
+    const old = Object.fromEntries(
+      BACKUP_TABLES.filter((t) => !["user_mfa_totp", "user_mfa_backup_codes"].includes(t)).map(
+        (t) => [t, [] as unknown[]],
+      ),
+    );
+    old.users = [{ id: "u1", username: "alice", display_name: "Alice", password_hash: "h" }];
+    await backup.restoreFromBuffer(zipOf(old));
+    expect(db.prepare(`SELECT COUNT(*) n FROM user_mfa_totp`).get()).toEqual({ n: 1 });
+    expect(db.prepare(`SELECT COUNT(*) n FROM user_mfa_backup_codes`).get()).toEqual({ n: 1 });
+  });
+
+  it("an older archive restores despite rows of excluded tables whose parent is gone", async () => {
+    seedUserWithMfa();
+    db.prepare(`INSERT INTO zones (id, name) VALUES ('z1','Z')`).run();
+    db.prepare(`INSERT INTO equipments (id, name, zone_id) VALUES ('e1','E','z1')`).run();
+    db.prepare(
+      `INSERT INTO timed_actions (equipment_id, alias, action_value, revert_value, expires_at, armed_at)
+       VALUES ('e1','a','1','0',1,1)`,
+    ).run();
+    db.prepare(
+      `INSERT INTO pool_runtime_state (equipment_id, current_state, state_since, last_reset_date)
+       VALUES ('e1','ON','x','y')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO mfa_trusted_devices (id, user_id, token_hash, expires_at) VALUES ('t1','u1','h','2099-01-01')`,
+    ).run();
+    // Archive from before the equipment and the user existed.
+    const old = Object.fromEntries(BACKUP_TABLES.map((t) => [t, [] as unknown[]]));
+    delete old.user_mfa_totp;
+    delete old.user_mfa_backup_codes;
+    const result = await backup.restoreFromBuffer(zipOf(old));
+    expect(result.success).toBe(true);
+    for (const t of [
+      "timed_actions",
+      "pool_runtime_state",
+      "mfa_trusted_devices",
+      "user_mfa_totp",
+    ]) {
+      expect(db.prepare(`SELECT COUNT(*) n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
   });
 });
