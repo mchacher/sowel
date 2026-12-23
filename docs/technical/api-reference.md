@@ -903,7 +903,7 @@ Body of a setup: `{ settings?, sources?, alsoFor? }`. `sources` gives each capab
 - `{ kind: "external", key }` or `{ kind: "external", values }`: on another machine;
 - `{ kind: "none" }`: do without, for an optional requirement.
 
-`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. The job is in memory: after a restart of Sowel, the integration shows what is `missing` and the same request goes on from there.
+`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. After a failure, the same request goes on: what was installed is taken as it is. A chosen service that is stopped is started, one that is broken is made again. The job is in memory: after a restart of Sowel, the integration shows what is `missing`, and the services already installed are chosen as `instance`.
 
 ---
 

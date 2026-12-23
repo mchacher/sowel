@@ -8,6 +8,7 @@ import type {
   ServiceCatalogEntry,
   ServiceInstanceView,
   ServiceRequirementSource,
+  ServiceState,
   SettingInfo,
   SetupJob,
   SetupRequest,
@@ -22,11 +23,17 @@ import { requirementsOf, type ServiceWiring } from "./service-wiring.js";
 export interface SetupRunnerDeps {
   serviceManager: Pick<
     ServiceManager,
-    "preflight" | "install" | "reconfigure" | "list" | "availability"
+    "preflight" | "install" | "reconfigure" | "checkInputs" | "startInstance" | "recreate" | "list"
   >;
   wiring: Pick<
     ServiceWiring,
-    "link" | "adopt" | "sources" | "sourcesOf" | "externalValues" | "mergeExternal"
+    | "link"
+    | "adopt"
+    | "sources"
+    | "sourcesOf"
+    | "externalValues"
+    | "mergeExternal"
+    | "requiredFields"
   >;
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
@@ -41,6 +48,21 @@ interface NewService {
   choice: NewChoice;
   entry: ServiceCatalogEntry;
 }
+/** What a failed job had installed, and the integrations it had linked to it. */
+interface Made {
+  instanceId: string;
+  /** Another one could be installed beside it. */
+  multiple: boolean;
+  linked: Set<string>;
+}
+/** States that need nothing before the service is used. */
+const WORKING: ReadonlySet<ServiceState> = new Set([
+  "running",
+  "starting",
+  "unhealthy",
+  "installing",
+  "updating",
+]);
 /** A step, what it does, and what it needs to tell of itself on the way. */
 interface Task {
   step: SetupStep;
@@ -48,6 +70,8 @@ interface Task {
 }
 
 const START_TIMEOUT_MS = 30_000;
+/** The longest name the service manager takes. */
+const NAME_LENGTH = 60;
 const bad = (code: string, message: string) => new ServiceError(400, code, message);
 
 /**
@@ -62,9 +86,12 @@ export class SetupRunner {
   private logger: Logger;
   private job: SetupJob | null = null;
   /** Between the request and the first step: checking asks Docker. */
-  private checking = false;
-  /** What the last job installed, to be taken as it is by the next one. */
-  private made: { integrationId: string; instances: Map<string, string> } | null = null;
+  private checking: { integrationId: string | null } | null = null;
+  /**
+   * Per integration, then per service: what its failed job installed, for the
+   * same request to go on with. Forgotten once a setup ends well or is dismissed.
+   */
+  private made = new Map<string, Map<string, Made>>();
 
   constructor(private deps: SetupRunnerDeps) {
     this.logger = deps.logger.child({ module: "setup-runner" });
@@ -80,6 +107,7 @@ export class SetupRunner {
     if (this.job?.status === "running") {
       throw new ServiceError(409, "setup_running", "A setup is in progress");
     }
+    if (this.job?.integrationId) this.made.delete(this.job.integrationId);
     this.job = null;
     this.deps.eventBus.emit({ type: "service.setup.changed", job: null });
   }
@@ -94,16 +122,25 @@ export class SetupRunner {
   changeExternal(key: string, typed: Record<string, string>): Promise<SetupJob> {
     return this.exclusive(null, async () => {
       const { capability, integrations, instances } = this.deps.wiring.externalValues(key);
-      const source = {
-        kind: "external" as const,
-        values: this.deps.wiring.mergeExternal(key, typed),
+      // Read now: the key changes with the first user moved. Each keeps its own
+      // password when none is typed.
+      const sourceFor = (user: string) => {
+        const values = this.deps.wiring.mergeExternal(key, typed, user);
+        this.requireFields(capability, values);
+        return { kind: "external" as const, values };
       };
       return [
-        ...instances.map((instanceId) => this.moveTask(instanceId, capability, () => source)),
-        ...integrations.map((id): Task => ({
-          step: { kind: "link", integrationId: id, capability, status: "pending" },
-          run: () => this.deps.wiring.adopt(id, capability, source),
-        })),
+        ...instances.map((instanceId) => {
+          const source = sourceFor(instanceId);
+          return this.moveTask(instanceId, capability, () => source);
+        }),
+        ...integrations.map((id): Task => {
+          const source = sourceFor(id);
+          return {
+            step: { kind: "link", integrationId: id, capability, status: "pending" },
+            run: () => this.deps.wiring.adopt(id, capability, source),
+          };
+        }),
       ];
     });
   }
@@ -114,10 +151,10 @@ export class SetupRunner {
   ): Promise<SetupJob> {
     if (this.checking || this.job?.status === "running") {
       throw new ServiceError(409, "setup_running", "Another setup is in progress", undefined, {
-        integrationId: this.job?.integrationId ?? null,
+        integrationId: (this.checking ?? this.job)?.integrationId ?? null,
       });
     }
-    this.checking = true;
+    this.checking = { integrationId };
     try {
       const tasks = await plan();
       this.job = {
@@ -130,7 +167,7 @@ export class SetupRunner {
       void this.run(this.job, tasks);
       return structuredClone(this.job);
     } finally {
-      this.checking = false;
+      this.checking = null;
     }
   }
 
@@ -171,7 +208,7 @@ export class SetupRunner {
       }
     }
     job.status = "done";
-    this.made = null;
+    if (job.integrationId) this.made.delete(job.integrationId);
     // Nothing left to show once it is done: the integration speaks for itself.
     if (this.job === job) this.job = null;
     this.logger.info({ integrationId: job.integrationId }, "Setup done");
@@ -190,26 +227,21 @@ export class SetupRunner {
       throw new ServiceError(404, "unknown_plugin", "This integration is not installed");
     }
     const settings = this.checkSettings(manifest, request.settings ?? {});
-    const sources = { ...request.sources };
+    const sources = request.sources ?? {};
     const needs = requirementsOf(manifest);
-    if (this.made?.integrationId !== integrationId) {
-      this.made = { integrationId, instances: new Map() };
-    }
-    const { instances } = this.made;
-
-    // What a former attempt installed is there: it is taken, not made twice.
-    for (const [capability, choice] of Object.entries(sources)) {
-      if (choice.kind !== "new") continue;
-      const id = instances.get(choice.serviceId);
-      if (id && this.deps.serviceManager.list().some((i) => i.id === id)) {
-        sources[capability] = { kind: "instance", instanceIds: [id], inputs: choice.inputs };
-      } else {
-        instances.delete(choice.serviceId);
-      }
-    }
-    const services = await this.checkServices(sources);
+    const reused = this.reusable(integrationId);
+    /** Service → its instance: made by a former attempt, then by this one. */
+    const instances = new Map(reused);
+    const services = await this.checkServices(sources, reused);
     this.checkChoices(sources, needs, services);
     const alsoFor = this.checkOthers(integrationId, request.alsoFor ?? {}, sources);
+
+    // Read now: a key is not known any more once its last user has moved.
+    const external = new Map<SourceChoice, ServiceRequirementSource>();
+    for (const choice of Object.values(sources)) {
+      if (choice.kind !== "external") continue;
+      external.set(choice, { kind: "external", values: this.externalValues(choice) });
+    }
 
     /** Where a capability comes from, once what had to be installed is. */
     const sourceOf = (capability: string): ServiceRequirementSource => {
@@ -220,7 +252,7 @@ export class SetupRunner {
         case "instance":
           return { kind: "instance", instanceId: choice.instanceIds[0] };
         case "external":
-          return { kind: "external", values: this.externalValues(choice) };
+          return external.get(choice)!;
         default:
           throw bad("requirement_unmet", `${capability}: is required`);
       }
@@ -228,6 +260,7 @@ export class SetupRunner {
 
     const tasks: Task[] = [];
     for (const { choice, entry } of services) {
+      if (reused.has(entry.id)) continue;
       tasks.push({
         step: { kind: "service", serviceId: entry.id, status: "pending" },
         run: async (step) => {
@@ -244,18 +277,32 @@ export class SetupRunner {
           this.emit();
           await this.finish(operation);
           instances.set(entry.id, operation.instance.id);
+          const made = this.made.get(integrationId) ?? new Map<string, Made>();
+          made.set(entry.id, {
+            instanceId: operation.instance.id,
+            multiple: entry.manifest.multiple === true,
+            linked: new Set(),
+          });
+          this.made.set(integrationId, made);
         },
       });
     }
-    for (const choice of Object.values(sources)) {
-      if (choice.kind !== "instance" || !this.changesInputs(choice)) continue;
-      const [instanceId] = choice.instanceIds;
+    for (const { instanceId, inputs } of this.chosen(sources, reused)) {
+      const state = this.instance(instanceId)?.state;
+      if (state && !WORKING.has(state)) {
+        tasks.push({
+          step: { kind: "run", instanceId, status: "pending" },
+          run: async () => {
+            if (state === "stopped") await this.deps.serviceManager.startInstance(instanceId);
+            else await this.finish(await this.deps.serviceManager.recreate(instanceId));
+          },
+        });
+      }
+      if (!this.changesInputs(instanceId, inputs)) continue;
       tasks.push({
         step: { kind: "open", instanceId, status: "pending" },
         run: async () =>
-          this.finish(
-            await this.deps.serviceManager.reconfigure(instanceId, { inputs: choice.inputs }),
-          ),
+          this.finish(await this.deps.serviceManager.reconfigure(instanceId, { inputs })),
       });
     }
     // Before the links: linking restarts the integration, which then reads both.
@@ -274,12 +321,21 @@ export class SetupRunner {
       if (!choice) continue;
       const users = [integrationId, ...(alsoFor[need.capability] ?? [])];
       if (choice.kind !== "none") {
+        // `users` grows on the way: who shares a service that moves goes along.
         for (const user of users) {
-          for (const instanceId of this.ownServices(user, user === integrationId ? sources : {})) {
+          const theirs = this.givenTo(user, integrationId, sources, alsoFor);
+          for (const instanceId of this.ownServices(user, theirs, reused)) {
             const key = `${instanceId} ${need.capability}`;
-            if (moved.has(key) || !this.takesAnother(instanceId, need.capability, choice)) continue;
+            if (
+              moved.has(key) ||
+              !this.takesAnother(instanceId, need.capability, choice, instances)
+            )
+              continue;
             moved.add(key);
             tasks.push(this.moveTask(instanceId, need.capability, () => sourceOf(need.capability)));
+            for (const other of this.instance(instanceId)?.plugins ?? []) {
+              if (!users.includes(other) && this.uses(other, need.capability)) users.push(other);
+            }
           }
         }
       }
@@ -291,7 +347,10 @@ export class SetupRunner {
             capability: need.capability,
             status: "pending",
           },
-          run: () => this.give(user, need.capability, choice, sourceOf),
+          run: async () => {
+            await this.give(user, need.capability, choice, sourceOf);
+            for (const made of this.made.get(integrationId)?.values() ?? []) made.linked.add(user);
+          },
         });
       }
     }
@@ -324,8 +383,29 @@ export class SetupRunner {
     );
   }
 
+  /**
+   * What a former attempt installed: taken as it is, not made twice. When there
+   * can be several, not one that something else uses since: the request may be
+   * about another.
+   */
+  private reusable(integrationId: string): Map<string, string> {
+    const found = new Map<string, string>();
+    for (const [serviceId, { instanceId, multiple, linked }] of this.made.get(integrationId) ??
+      []) {
+      const instance = this.instance(instanceId);
+      if (!instance) continue;
+      if (!multiple || instance.plugins.every((id) => linked.has(id))) {
+        found.set(serviceId, instanceId);
+      }
+    }
+    return found;
+  }
+
   /** The services to install, each once, a service after those it relies on. */
-  private async checkServices(sources: Record<string, SourceChoice>): Promise<NewService[]> {
+  private async checkServices(
+    sources: Record<string, SourceChoice>,
+    reused: Map<string, string>,
+  ): Promise<NewService[]> {
     const found = new Map<string, NewService & { state: "open" | "placed" }>();
     const kept: Record<string, KeptData[]> = {};
     const placed: NewService[] = [];
@@ -336,9 +416,11 @@ export class SetupRunner {
       const checked = await this.deps.serviceManager.preflight({
         serviceId: choice.serviceId,
         inputs: choice.inputs,
+        instanceId: reused.get(choice.serviceId),
       });
       if (checked.kept.length > 0 && !choice.keptData) kept[choice.serviceId] = checked.kept;
       if (
+        !reused.has(choice.serviceId) &&
         choice.keptData &&
         choice.keptData !== "new" &&
         !checked.kept.some((k) => k.containerName === choice.keptData)
@@ -397,6 +479,7 @@ export class SetupRunner {
               throw bad("invalid_requirement", `${capability}: not provided`);
             }
           }
+          this.deps.serviceManager.checkInputs(choice.instanceIds[0], choice.inputs ?? {});
           break;
         case "new": {
           const service = services.find((s) => s.entry.id === choice.serviceId);
@@ -406,11 +489,17 @@ export class SetupRunner {
           break;
         }
         case "external":
-          // Refused here when the key is not known any more, or nothing was typed.
-          if (Object.values(this.externalValues(choice)).every((v) => v.trim() === "")) {
-            throw bad("requirement_unmet", `${capability}: is required`);
-          }
+          // Refused here when the key is not known any more, or no address typed.
+          this.requireFields(capability, this.externalValues(choice));
       }
+    }
+  }
+
+  private requireFields(capability: string, values: Record<string, string>): void {
+    const empty = (field: string) => !values[field]?.trim();
+    const required = this.deps.wiring.requiredFields(capability);
+    if (required.some(empty) || Object.keys(values).every(empty)) {
+      throw bad("requirement_unmet", `${capability}: is required`);
     }
   }
 
@@ -425,14 +514,42 @@ export class SetupRunner {
         throw bad("invalid_requirement", `${capability}: no source to give to the others`);
       }
       for (const id of others) {
-        const manifest = this.manifestOf(id);
-        const known = manifest && requirementsOf(manifest).some((n) => n.capability === capability);
-        if (!known || id === integrationId) {
+        const need = this.needOf(id, capability);
+        if (!need || id === integrationId) {
           throw bad("invalid_requirement", `${id}: does not use ${capability}`);
+        }
+        if (
+          choice.kind === "instance" &&
+          choice.instanceIds.length > 1 &&
+          need.combine !== "comma-list"
+        ) {
+          throw bad("single_requirement", `${id}: takes one ${capability}`);
         }
       }
     }
     return alsoFor;
+  }
+
+  private needOf(integrationId: string, capability: string) {
+    const manifest = this.manifestOf(integrationId);
+    return manifest && requirementsOf(manifest).find((n) => n.capability === capability);
+  }
+
+  private uses(integrationId: string, capability: string): boolean {
+    return this.needOf(integrationId, capability) !== undefined;
+  }
+
+  /** The choices another integration is given too. */
+  private givenTo(
+    user: string,
+    integrationId: string,
+    sources: Record<string, SourceChoice>,
+    alsoFor: Record<string, string[]>,
+  ): Record<string, SourceChoice> {
+    if (user === integrationId) return sources;
+    return Object.fromEntries(
+      Object.entries(sources).filter(([capability]) => alsoFor[capability]?.includes(user)),
+    );
   }
 
   // ── Doing ─────────────────────────────────────────────────
@@ -453,38 +570,75 @@ export class SetupRunner {
   private freeName(wanted: string): string {
     const taken = new Set(this.deps.serviceManager.list().map((i) => i.name.toLowerCase()));
     let name = wanted;
-    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) {
+      const suffix = ` ${n}`;
+      name = wanted.slice(0, NAME_LENGTH - suffix.length) + suffix;
+    }
     return name;
   }
 
-  private changesInputs(choice: Extract<SourceChoice, { kind: "instance" }>): boolean {
-    const now = this.instance(choice.instanceIds[0])?.inputs ?? {};
-    return Object.entries(choice.inputs ?? {}).some(([key, value]) => now[key] !== value);
+  /** The services already there that the request takes, with the inputs it gives them. */
+  private chosen(sources: Record<string, SourceChoice>, reused: Map<string, string>) {
+    const found = new Map<string, Record<string, string | boolean>>();
+    for (const choice of Object.values(sources)) {
+      if (choice.kind === "instance") {
+        choice.instanceIds.forEach((id, i) => {
+          found.set(id, { ...found.get(id), ...(i === 0 ? choice.inputs : {}) });
+        });
+      } else if (choice.kind === "new" && reused.has(choice.serviceId)) {
+        found.set(reused.get(choice.serviceId)!, choice.inputs ?? {});
+      }
+    }
+    return [...found].map(([instanceId, inputs]) => ({ instanceId, inputs }));
+  }
+
+  private changesInputs(instanceId: string, inputs: Record<string, string | boolean>): boolean {
+    const now = this.instance(instanceId)?.inputs ?? {};
+    return Object.entries(inputs).some(([key, value]) => now[key] !== value);
   }
 
   private instance(id: string): ServiceInstanceView | undefined {
     return this.deps.serviceManager.list().find((i) => i.id === id);
   }
 
-  /** The managed services that run for an integration, those it is being given included. */
-  private ownServices(integrationId: string, sources: Record<string, SourceChoice>): string[] {
-    const given = Object.values(sources).flatMap((c) =>
-      c.kind === "instance" ? c.instanceIds : [],
-    );
-    const linked = this.deps.wiring.sources(integrationId).flatMap((s) => s.instances);
+  /**
+   * The managed services that run for an integration once the request is done:
+   * those it is being given included, those it leaves not.
+   */
+  private ownServices(
+    integrationId: string,
+    sources: Record<string, SourceChoice>,
+    reused: Map<string, string>,
+  ): string[] {
+    const given = Object.values(sources).flatMap((c) => {
+      if (c.kind === "instance") return c.instanceIds;
+      const id = c.kind === "new" ? reused.get(c.serviceId) : undefined;
+      return id ? [id] : [];
+    });
+    const linked = this.deps.wiring.sources(integrationId).flatMap((s) => {
+      const choice = sources[s.capability];
+      const stay = !choice || (choice.kind === "new" && s.multiple);
+      return stay ? s.instances : [];
+    });
     return [...new Set([...linked, ...given])];
   }
 
   /** Whether an instance takes this capability, and not from the source chosen. */
-  private takesAnother(instanceId: string, capability: string, choice: SourceChoice): boolean {
+  private takesAnother(
+    instanceId: string,
+    capability: string,
+    choice: SourceChoice,
+    instances: Map<string, string>,
+  ): boolean {
     const now = this.deps.wiring.sourcesOf(instanceId)[capability];
     if (!now) return false;
-    if (choice.kind === "instance") {
-      return now.kind !== "instance" || now.instanceId !== choice.instanceIds[0];
+    if (choice.kind === "external" && now.kind === "external") {
+      const wanted = this.externalValues(choice);
+      return Object.entries(now.values).some(([field, value]) => (wanted[field] ?? "") !== value);
     }
-    if (choice.kind !== "external" || now.kind !== "external") return true;
-    const wanted = this.externalValues(choice);
-    return Object.entries(now.values).some(([field, value]) => (wanted[field] ?? "") !== value);
+    if (now.kind !== "instance") return true;
+    if (choice.kind === "instance") return now.instanceId !== choice.instanceIds[0];
+    return choice.kind !== "new" || now.instanceId !== instances.get(choice.serviceId);
   }
 
   private moveTask(
@@ -508,7 +662,10 @@ export class SetupRunner {
     sourceOf: (capability: string) => ServiceRequirementSource,
   ): Promise<void> {
     const { wiring } = this.deps;
-    if (choice.kind === "none") return wiring.link(integrationId, capability, []);
+    // Doing without empties the settings: a detached link would leave its values.
+    if (choice.kind === "none") {
+      return wiring.adopt(integrationId, capability, { kind: "external", values: {} });
+    }
     if (choice.kind === "instance") {
       return wiring.link(integrationId, capability, choice.instanceIds);
     }
@@ -529,7 +686,10 @@ export class SetupRunner {
     })();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, START_TIMEOUT_MS);
+      timer = setTimeout(() => {
+        this.logger.warn({ integrationId }, "Integration still starting, not waited for");
+        resolve();
+      }, START_TIMEOUT_MS);
     });
     try {
       await Promise.race([work, late]);

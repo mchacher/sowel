@@ -100,8 +100,14 @@ describe("GET /api/v1/integrations services (spec 243)", () => {
     const device = (status: string) => ({
       deviceManager: { getAll: () => [{ integrationId: "zigbee2mqtt", status }] },
     });
-    expect((await list(plugin(), { ...wiring(), ...device("online") })).missing).toBeUndefined();
-    expect((await list(plugin(), { ...wiring(), ...device("offline") })).missing).toHaveLength(1);
+    const missing = async (p: IntegrationPlugin, status: string) =>
+      (await list(p, { ...wiring(), ...device(status) })).missing;
+    const connected = plugin({ getStatus: () => "connected" });
+    expect(await missing(connected, "online")).toBeUndefined();
+    expect(await missing(connected, "offline")).toHaveLength(1);
+    expect(await missing(connected, "unknown")).toHaveLength(1);
+    // Devices keep their last status when the integration stops.
+    expect(await missing(plugin(), "online")).toHaveLength(1);
   });
 
   it("gives every service at fault, unless the integration is connected", async () => {

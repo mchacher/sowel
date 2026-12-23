@@ -363,6 +363,184 @@ describe("SetupRunner (spec 243)", () => {
     expect(manager.list()[0].plugins).toEqual([]);
   });
 
+  const secondZ2m = (over = {}): SourceChoice => ({
+    kind: "new",
+    serviceId: "zigbee2mqtt",
+    inputs: { coordinator: "tcp://10.0.0.9:6638", adapter: "ember", base_topic: "garage", ...over },
+  });
+  const installed = (...serviceIds: string[]): SourceChoice => ({
+    kind: "instance",
+    instanceIds: serviceIds.map((id) => instance(id).id),
+  });
+  /** A setup whose services are installed, and that fails when linking. */
+  const failedLink = async (id: string, request: SetupRequest) => {
+    const link = vi.spyOn(wiring, "link").mockRejectedValueOnce(new Error("no luck"));
+    expect((await setup(id, request)).status).toBe("failed");
+    link.mockRestore();
+  };
+  const both = { zigbee2mqtt: newZ2m, "mqtt-broker": newBroker };
+
+  it("keeps the first dongle when the second one is tried again", async () => {
+    await setup("zigbee2mqtt", { sources: both });
+    const first = instance("zigbee2mqtt").id;
+    const request: SetupRequest = {
+      sources: { "mqtt-broker": installed("mosquitto"), zigbee2mqtt: secondZ2m() },
+    };
+    await failedLink("zigbee2mqtt", request);
+    const job = await setup("zigbee2mqtt", request);
+    expect(job.status).toBe("done");
+    expect(job.steps.map((s) => s.kind)).not.toContain("service");
+    expect(value("zigbee2mqtt", "base_topic")).toBe("zigbee2mqtt, garage");
+    expect(manager.get(first).plugins).toEqual(["zigbee2mqtt"]);
+    expect(manager.list()).toHaveLength(3);
+  });
+
+  it("changes what was installed when the second attempt corrects it", async () => {
+    await failedLink("zigbee2mqtt", { sources: both });
+    const corrected = { ...newZ2m, inputs: { coordinator: DONGLE, adapter: "ember" } };
+    const job = await setup("zigbee2mqtt", {
+      sources: { ...both, zigbee2mqtt: corrected as SourceChoice },
+    });
+    expect(kinds(job)[0]).toBe("open done");
+    expect(manager.list()).toHaveLength(2);
+    expect(instance("zigbee2mqtt").inputs.adapter).toBe("ember");
+  });
+
+  it("does not take over a service once the failed setup is dismissed, or it is used", async () => {
+    await failedLink("zigbee2mqtt", { sources: both });
+    const dongle = instance("zigbee2mqtt").id;
+    await wiring.linkAll("zigbee2mqtt", dongle);
+    // Linked by hand since: another one is installed even without dismissing.
+    const other = { sources: { "mqtt-broker": installed("mosquitto"), zigbee2mqtt: secondZ2m() } };
+    expect((await setup("zigbee2mqtt", other)).status).toBe("done");
+    expect(manager.list()).toHaveLength(3);
+    expect(manager.get(dongle).inputs.coordinator).toBe(DONGLE);
+
+    const third = secondZ2m({ coordinator: "tcp://10.0.0.8:6638", base_topic: "attic" });
+    const next = { sources: { "mqtt-broker": installed("mosquitto"), zigbee2mqtt: third } };
+    await failedLink("zigbee2mqtt", next);
+    runner.dismiss();
+    await expect(runner.start("zigbee2mqtt", next)).rejects.toMatchObject({ code: "input_taken" });
+  });
+
+  it("remembers a failed setup when another integration is refused or set up", async () => {
+    await failedLink("zigbee2mqtt", { sources: both });
+    await expect(
+      runner.start("tasmota", { sources: { "mqtt-broker": { kind: "none" } } }),
+    ).rejects.toMatchObject({ code: "requirement_unmet" });
+    await setup("tasmota", { sources: { "mqtt-broker": installed("mosquitto") } });
+    expect((await setup("zigbee2mqtt", { sources: both })).status).toBe("done");
+    expect(manager.list()).toHaveLength(2);
+  });
+
+  it("refuses an address left empty, typed or changed", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": nas() } });
+    const [{ key }] = wiring.externals();
+    await expect(runner.changeExternal(key, { url: " " })).rejects.toMatchObject({
+      code: "requirement_unmet",
+    });
+    await expect(
+      runner.start("shelly_mqtt", { sources: { "mqtt-broker": nas({ url: "" }) } }),
+    ).rejects.toMatchObject({ code: "requirement_unmet" });
+    expect(value("tasmota", "mqtt_url")).toBe("mqtt://nas:1883");
+  });
+
+  it("keeps the password of each user of one address", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": nas({ password: "old" }) } });
+    await setup("shelly_mqtt", { sources: { "mqtt-broker": nas({ password: "good" }) } });
+    const [{ key }] = wiring.externals();
+    await runner.changeExternal(key, { url: "mqtt://nas2:1883", password: "" });
+    await vi.waitFor(() => expect(runner.current()).toBeNull());
+    expect(value("tasmota", "mqtt_password")).toBe("old");
+    expect(value("shelly_mqtt", "mqtt_password")).toBe("good");
+    expect(value("shelly_mqtt", "mqtt_url")).toBe("mqtt://nas2:1883");
+  });
+
+  it("never shows a login typed in the address, and keeps it", async () => {
+    const url = "mqtt://me:s3cret@nas:1883";
+    await setup("tasmota", {
+      sources: { "mqtt-broker": nas({ url, username: "", password: "" }) },
+    });
+    const [external] = wiring.externals();
+    expect(external.values).toEqual({ url: "mqtt://nas:1883" });
+    await runner.changeExternal(external.key, { url: "mqtt://nas:1883", username: "you" });
+    await vi.waitFor(() => expect(runner.current()).toBeNull());
+    expect(value("tasmota", "mqtt_url")).toBe(url);
+    expect(value("tasmota", "mqtt_username")).toBe("you");
+  });
+
+  it("starts a chosen service that is stopped, and makes again one that is gone", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": newBroker } });
+    const { id } = instance("mosquitto");
+    await manager.stopInstance(id);
+    const again = { sources: { "mqtt-broker": installed("mosquitto") } };
+    expect(kinds(await setup("shelly_mqtt", again))[0]).toBe("run done");
+    expect(manager.get(id).state).toBe("running");
+
+    docker.containers.delete("sowel-mosquitto");
+    db.prepare(
+      "UPDATE managed_service_instances SET state='error', state_reason='interrupted' WHERE id=?",
+    ).run(id);
+    expect(kinds(await setup("shelly_mqtt", again))[0]).toBe("run done");
+    expect(manager.get(id).state).toBe("running");
+    expect(docker.containers.has("sowel-mosquitto")).toBe(true);
+  });
+
+  it("tells every integration that moves with a service they share", async () => {
+    const twin = structuredClone(registry.find((e) => e.id === "zigbee2mqtt")!);
+    twin.id = "twin";
+    manifests.push(twin);
+    await setup("zigbee2mqtt", { sources: both });
+    await setup("twin", {
+      sources: { zigbee2mqtt: installed("zigbee2mqtt"), "mqtt-broker": installed("mosquitto") },
+    });
+    const job = await setup("zigbee2mqtt", { sources: { "mqtt-broker": nas() } });
+    expect(job.steps.map((s) => `${s.kind} ${s.integrationId ?? ""}`)).toEqual([
+      "move ",
+      "link zigbee2mqtt",
+      "link twin",
+      "start zigbee2mqtt",
+    ]);
+    expect(value("twin", "mqtt_url")).toBe("mqtt://nas:1883");
+  });
+
+  it("empties the settings of a service done without", async () => {
+    manifests.push({
+      ...lamps,
+      id: "maybe",
+      requires: [{ ...lamps.requires![0], optional: true }],
+    });
+    await setup("maybe", {
+      sources: { "lamp-hub": { kind: "new", serviceId: "lamphub", inputs: { zone: "attic" } } },
+    });
+    expect(value("maybe", "hub")).toBe("http://sowel-lamphub:8080");
+    await setup("maybe", { sources: { "lamp-hub": { kind: "none" } } });
+    expect(value("maybe", "hub")).toBe("");
+    expect(manager.list()[0].plugins).toEqual([]);
+  });
+
+  it("refuses what a service there would not take, before anything starts", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": newBroker } });
+    const before = manager.list();
+    const broker = { ...installed("mosquitto"), inputs: { nope: true } } as SourceChoice;
+    await expect(
+      runner.start("zigbee2mqtt", { sources: { "mqtt-broker": broker, zigbee2mqtt: newZ2m } }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(manager.list()).toEqual(before);
+  });
+
+  it("numbers a long name without going past what is allowed", async () => {
+    await setup("zigbee2mqtt", {
+      sources: { ...both, zigbee2mqtt: { ...newZ2m, name: "z".repeat(60) } as SourceChoice },
+    });
+    const second = { ...secondZ2m(), name: "z".repeat(60) } as SourceChoice;
+    const job = await setup("zigbee2mqtt", {
+      sources: { "mqtt-broker": installed("mosquitto"), zigbee2mqtt: second },
+    });
+    expect(job.status).toBe("done");
+    expect(manager.list().map((i) => i.name)).toContain(`${"z".repeat(58)} 2`);
+  });
+
   it("refuses what is not right before anything starts", async () => {
     const refused = async (id: string, request: SetupRequest, code: string) => {
       await expect(runner.start(id, request)).rejects.toMatchObject({ code });

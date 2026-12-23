@@ -472,12 +472,23 @@ export class ServiceManager implements ServiceDataExporter {
    * one left, for the admin to choose.
    */
   async preflight(
-    request: Pick<InstallRequest, "serviceId" | "inputs">,
+    request: Pick<InstallRequest, "serviceId" | "inputs"> & { instanceId?: string },
   ): Promise<{ entry: ServiceCatalogEntry; kept: KeptData[] }> {
+    // One already there, that the request goes on with: nothing to install.
+    if (request.instanceId) {
+      this.checkInputs(request.instanceId, request.inputs ?? {});
+      return { entry: this.require(request.instanceId).entry, kept: [] };
+    }
     const entry = await this.installable(request.serviceId);
     this.checkUnique(entry, resolveInputs(entry.manifest, request.inputs ?? {}), null);
     const taken = new Set(this.store.list().map((i) => i.containerName));
     return { entry, kept: entry.manifest.preciousData ? await this.keptData(entry, taken) : [] };
+  }
+
+  /** Whether an instance would take these inputs: throws when not. */
+  checkInputs(id: string, inputs: Record<string, unknown>): void {
+    const { entry, inputs: now } = this.require(id);
+    this.checkUnique(entry, resolveInputs(entry.manifest, { ...now, ...inputs }), id);
   }
 
   private async installable(serviceId: string): Promise<ServiceCatalogEntry> {

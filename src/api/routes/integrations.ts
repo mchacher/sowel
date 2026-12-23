@@ -84,10 +84,10 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
       const own = allDevices.filter((d) => d.integrationId === id);
       const offline = own.filter((d) => d.status === "offline").length;
       const sources = serviceWiring?.sources(id) ?? [];
-      // A plugin may live on its default address, never saved: devices that
-      // answer prove its service is there.
+      // A plugin may live on its default address, never saved: connected, with
+      // devices that answer, it proves its service is there.
       const missing =
-        own.length > offline
+        status === "connected" && own.some((d) => d.status === "online")
           ? []
           : sources
               .filter((s) => !s.optional && s.instances.length === 0 && s.external === null)

@@ -51,7 +51,12 @@ const setupSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
-    settings: { type: "object", maxProperties: 100, additionalProperties: text },
+    // A setting may hold a key or a certificate, longer than an input.
+    settings: {
+      type: "object",
+      maxProperties: 100,
+      additionalProperties: { type: "string", maxLength: 8192 },
+    },
     sources: {
       type: "object",
       maxProperties: 10,

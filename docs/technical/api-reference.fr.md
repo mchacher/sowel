@@ -843,7 +843,7 @@ Corps d'une mise en place : `{ settings?, sources?, alsoFor? }`. `sources` donne
 - `{ kind: "external", key }` ou `{ kind: "external", values }` : sur une autre machine ;
 - `{ kind: "none" }` : faire sans, pour un besoin facultatif.
 
-`alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et la même requête reprend de là.
+`alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Après un échec, la même requête reprend : ce qui a été installé est repris tel quel. Un service choisi qui est arrêté est démarré, un service cassé est recréé. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et les services déjà installés se choisissent en `instance`.
 
 ---
 

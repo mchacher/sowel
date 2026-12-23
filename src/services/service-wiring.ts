@@ -33,6 +33,12 @@ export interface ServiceWiringDeps {
   logger: Logger;
 }
 
+/** With the values of each user, passwords included. */
+type External = ExternalService & { secretValues: Map<string, Record<string, string>> };
+
+/** An address may carry a user and a password: `mqtt://user:password@host`. */
+const withoutLogin = (value: string): string => value.replace(/^([a-z][\w+.-]*:\/\/)[^/]*@/i, "$1");
+
 /** A plugin that takes longer to restart goes on by itself. */
 const RESTART_TIMEOUT_MS = 30_000;
 
@@ -304,10 +310,29 @@ export class ServiceWiring implements PluginWiring {
     );
   }
 
+  /** The fields without which a service elsewhere cannot be reached. */
+  requiredFields(capability: string): string[] {
+    const known = this.deps.capabilities?.[capability];
+    if (known) return known.fields.filter((f) => f.required).map((f) => f.key);
+    return [
+      ...new Set(
+        this.deps.manifests().flatMap((manifest) =>
+          requirementsOf(manifest)
+            .filter((need) => need.capability === capability)
+            .flatMap((need) =>
+              Object.entries(need.settings)
+                .filter(([, key]) => manifest.settings?.some((s) => s.key === key && s.required))
+                .map(([field]) => field),
+            ),
+        ),
+      ),
+    ];
+  }
+
   private publicValues(capability: string, values: Record<string, string>) {
     return Object.fromEntries(
       Object.entries(values)
-        .map(([field, value]) => [field, value.trim()] as const)
+        .map(([field, value]) => [field, withoutLogin(value.trim())] as const)
         .filter(([field, value]) => value !== "" && !this.isSecret(capability, field))
         .sort(([a], [b]) => a.localeCompare(b)),
     );
@@ -322,24 +347,25 @@ export class ServiceWiring implements PluginWiring {
    * The services that run elsewhere (spec 243, FR7), read from what plugins and
    * instances use: same capability and same values, secrets aside, make one.
    */
-  private readExternals(): Array<ExternalService & { secretValues: Record<string, string> }> {
-    const found = new Map<string, ExternalService & { secretValues: Record<string, string> }>();
+  private readExternals(): External[] {
+    const found = new Map<string, External>();
     const add = (
       capability: string,
       values: Record<string, string>,
       user: { integration?: string; instance?: string },
     ) => {
       const key = this.externalKey(capability, values);
-      const entry = found.get(key) ?? {
+      const entry: External = found.get(key) ?? {
         key,
         capability,
         values: this.publicValues(capability, values),
         integrations: [],
         instances: [],
-        secretValues: values,
+        secretValues: new Map(),
       };
       if (user.integration) entry.integrations.push(user.integration);
       if (user.instance) entry.instances.push(user.instance);
+      entry.secretValues.set((user.integration ?? user.instance)!, values);
       found.set(key, entry);
     };
     for (const manifest of this.deps.manifests()) {
@@ -363,22 +389,29 @@ export class ServiceWiring implements PluginWiring {
     return this.readExternals().map(({ secretValues: _, ...entry }) => entry);
   }
 
-  /** The values in use behind a key, secrets included: for the server only. */
-  externalValues(key: string): ExternalService & { all: Record<string, string> } {
+  /**
+   * The values in use behind a key, secrets included: for the server only. Two
+   * users of one address may have their own password: `user` says whose.
+   */
+  externalValues(key: string, user?: string): ExternalService & { all: Record<string, string> } {
     const entry = this.readExternals().find((e) => e.key === key);
     if (!entry)
       throw new ServiceError(404, "unknown_external", "This service is not used any more");
     const { secretValues, ...rest } = entry;
-    return { ...rest, all: secretValues };
+    const [first] = secretValues.values();
+    return { ...rest, all: (user && secretValues.get(user)) || first };
   }
 
-  /** What was typed over what is in use: a secret left empty is kept. */
-  mergeExternal(key: string, typed: Record<string, string>): Record<string, string> {
-    const { capability, all } = this.externalValues(key);
+  /** What was typed over what is in use: a secret left as it was shown is kept. */
+  mergeExternal(key: string, typed: Record<string, string>, user?: string): Record<string, string> {
+    const { capability, all } = this.externalValues(key, user);
     const merged = { ...all };
-    for (const [field, value] of Object.entries(typed)) {
+    for (const [field, given] of Object.entries(typed)) {
+      const value = given.trim();
       if (value === "" && this.isSecret(capability, field)) continue;
-      merged[field] = value.trim();
+      // Shown without the login it carries: the same address back changes nothing.
+      if (value === withoutLogin((all[field] ?? "").trim())) continue;
+      merged[field] = value;
     }
     return merged;
   }

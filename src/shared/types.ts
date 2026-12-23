@@ -3565,8 +3565,11 @@ export interface SetupRequest {
 }
 
 export interface SetupStep {
-  /** `service`: install one. `open`: change its inputs. `move`: give it another source. */
-  kind: "service" | "open" | "move" | "settings" | "link" | "start";
+  /**
+   * `service`: install one. `run`: start or repair one that was there. `open`:
+   * change its inputs. `move`: give it another source.
+   */
+  kind: "service" | "run" | "open" | "move" | "settings" | "link" | "start";
   serviceId?: string;
   instanceId?: string;
   integrationId?: string;
