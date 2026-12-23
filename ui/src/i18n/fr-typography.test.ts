@@ -87,8 +87,6 @@ const SAME_AS_EN = new Set<string>([
   "binding.alias",
   "controls.stop",
   "controls.position",
-  "sensors.sources_one",
-  "sensors.sources_other",
   "category.co2",
   "category.action",
   "category.value.water_leak.ok",

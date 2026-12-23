@@ -42,6 +42,7 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import {
   booleanSensorTone,
   formatSensorValue,
@@ -357,7 +358,12 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={
+          <>
+            <EquipmentStatusBadge status={equipment.status} reason={equipment.statusReason} />
+            {modePills}
+          </>
+        }
       >
         <SensorDetailContent equipment={equipment} />
       </BottomSheet>
@@ -1193,6 +1199,7 @@ function ZoneSensorsDetail({
 function ZoneSensorRow({ equipment, label }: { equipment: EquipmentWithDetails; label: string }) {
   const { t } = useTranslation();
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
+  const offline = equipment.status === "offline";
   return (
     <Link
       to={`/equipments/${equipment.id}`}
@@ -1201,12 +1208,15 @@ function ZoneSensorRow({ equipment, label }: { equipment: EquipmentWithDetails; 
     >
       <span className="flex-1 min-w-0 text-small font-medium text-text break-words">{label}</span>
       <span className="flex items-center justify-end gap-2 max-w-[60%]">
+        {/* Offline, the badge replaces the last readings, as on the zone page
+            (spec 116); a low battery stays, being the likely cause (#1492). */}
         <SensorValues
-          sensorBindings={sensorBindings}
+          sensorBindings={offline ? [] : sensorBindings}
           batteryBindings={batteryBindings}
           batteryAlert={batteryAlert}
           layout="wrap"
         />
+        {offline && <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />}
       </span>
       <ChevronRight size={16} strokeWidth={1.5} className="flex-shrink-0 text-text-tertiary" />
     </Link>

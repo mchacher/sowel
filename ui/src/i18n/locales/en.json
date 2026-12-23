@@ -685,8 +685,6 @@
   "controls.heater.relayOff": "Relay off",
   "sensors.title": "Sensors",
   "sensors.noData": "No sensor data.",
-  "sensors.sources_one": "{{count}} source",
-  "sensors.sources_other": "{{count}} sources",
   "sensors.battery": "Battery",
   "sensors.otherData": "Other data ({{n}})",
   "sensors.other.voltage": "Voltage",

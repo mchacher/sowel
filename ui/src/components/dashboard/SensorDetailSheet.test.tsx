@@ -19,7 +19,11 @@ const technical = [
   { id: "5", alias: "rssi", category: "generic", value: -67, unit: "dBm" },
 ];
 
-async function open(data: object[], config?: DashboardWidget["config"]) {
+async function open(
+  data: object[],
+  config?: DashboardWidget["config"],
+  status: EquipmentWithDetails["status"] = "online",
+) {
   render(
     <MemoryRouter>
       <EquipmentDetailSheet
@@ -31,7 +35,7 @@ async function open(data: object[], config?: DashboardWidget["config"]) {
             zoneId: "z",
             type: "sensor",
             enabled: true,
-            status: "online",
+            status,
             dataBindings: data.map((b) => ({ deviceId: "dev", deviceName: "SNZB", ...b })),
             orderBindings: [],
           } as unknown as EquipmentWithDetails
@@ -85,6 +89,52 @@ describe("sensor sheet (#1486)", () => {
     ]);
     expect(screen.getByText("Closed").className).toContain("text-text-tertiary");
     expect(screen.getByText("Open").className).not.toContain("text-text-tertiary");
+  });
+
+  const contact = (id: string, alias: string, device: string, value: boolean) => ({
+    id,
+    alias,
+    category: "contact_window",
+    value,
+    deviceId: device,
+    deviceName: device,
+  });
+  const lines = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+
+  it("names each source by its device (#1493)", async () => {
+    await open([
+      contact("1", "contact", "North window", false),
+      contact("2", "contact_2", "South window", true),
+    ]);
+    expect(lines()).toEqual(["North windowOpen", "South windowClosed"]);
+  });
+
+  it("names the sources of one device by their alias, numbers included", async () => {
+    await open([
+      { id: "1", alias: "temperature", category: "temperature", value: 21, unit: "°C" },
+      { id: "2", alias: "temperature_floor", category: "temperature", value: 25, unit: "°C" },
+    ]);
+    expect(lines()).toEqual(["Temperature21°C", "Temperature floor25°C"]);
+  });
+
+  it("adds the alias to a device that has several sources among others", async () => {
+    await open([
+      contact("1", "contact_left", "Bay", false),
+      contact("2", "contact_right", "Bay", true),
+      contact("3", "contact", "Door", true),
+    ]);
+    expect(lines()).toEqual(["Bay, Contact leftOpen", "Bay, Contact rightClosed", "DoorClosed"]);
+  });
+
+  it("names nothing for a single source", async () => {
+    await open([contact("1", "contact", "North window", false)]);
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.queryByText("North window")).toBeNull();
+  });
+
+  it.each(["online", "offline"] as const)("says beside the title when %s (#1492)", async (s) => {
+    await open(readings, undefined, s);
+    expect(screen.queryAllByText("Disconnected")).toHaveLength(s === "offline" ? 1 : 0);
   });
 
   it("still warns about a device whose battery is not bound", async () => {

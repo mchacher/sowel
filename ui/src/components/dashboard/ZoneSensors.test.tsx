@@ -166,6 +166,19 @@ describe("panel", () => {
     expect(screen.getByText("Climate, Bathroom")).toBeTruthy();
   });
 
+  it("marks an offline sensor instead of giving its last readings, and keeps its battery", () => {
+    open([
+      sensor("s1", { temperature: 18, battery: 95 }),
+      { ...sensor("s2", { temperature: 22, motion: true, battery: 9 }), status: "offline" },
+    ]);
+    const rows = screen.getAllByRole("link");
+    expect(within(rows[0]).queryByText("Disconnected")).toBeNull();
+    expect(within(rows[1]).getByText("Disconnected")).toBeTruthy();
+    expect(within(rows[1]).queryByText(/^22|Detected/)).toBeNull();
+    expect(within(rows[1]).getByText("9%")).toBeTruthy();
+    expect(rows[1].getAttribute("href")).toBe("/equipments/s2");
+  });
+
   it("flags a low battery on its own row and leaves a healthy one out", () => {
     useWebSocket.setState({
       batteryAlerts: [{ deviceId: "dev-s3", deviceName: "s3", value: "9" } as BatteryAlert],
