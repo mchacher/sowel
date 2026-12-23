@@ -1872,6 +1872,20 @@ export class EquipmentManager {
   }
 
   /**
+   * The integration was uninstalled: no later order can end its `order-fail:<id>`
+   * alarm, so end it here.
+   */
+  forgetIntegration(integrationId: string): void {
+    if (!this.failedIntegrations.delete(integrationId)) return;
+    this.eventBus.emit({
+      type: "system.alarm.resolved",
+      alarmId: `order-fail:${integrationId}`,
+      source: integrationId,
+      message: `${integrationId} was uninstalled`,
+    });
+  }
+
+  /**
    * Gate `command` order (spec 146): mark the equipment state as "unknown" until
    * the next sensor update, since a gate has no immediate position feedback.
    * No-op for any other equipment type / alias.

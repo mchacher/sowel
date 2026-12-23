@@ -96,6 +96,8 @@ export class TimedActionManager {
   private readonly logger: Logger;
 
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** `equipmentId:alias` of the revert-failed alarms standing; they end with the next good arm or revert. */
+  private readonly failedAlarms = new Set<string>();
   private readonly unsubscribes: (() => void)[] = [];
   private readonly stmts;
   private started = false;
@@ -177,6 +179,9 @@ export class TimedActionManager {
       }),
       this.eventBus.onType("equipment.removed", (event) => {
         this.clearTimer(event.equipmentId);
+        for (const key of [...this.failedAlarms]) {
+          if (key.startsWith(`${event.equipmentId}:`)) this.resolveFailed(key);
+        }
       }),
     );
   }
@@ -403,6 +408,7 @@ export class TimedActionManager {
       durationMs: row.duration_ms,
     });
     this.schedule(row);
+    this.resolveFailed(`${equipmentId}:${input.alias}`);
 
     this.logger.info(
       {
@@ -502,6 +508,7 @@ export class TimedActionManager {
       );
       if (!result.success) throw new Error(result.error ?? "dispatch failed");
       this.logger.info({ equipmentId, alias: row.alias, reason }, "Timed action reverted");
+      this.resolveFailed(`${equipmentId}:${row.alias}`);
       this.eventBus.emit({
         type: "equipment.timed_action.reverted",
         equipmentId,
@@ -524,6 +531,9 @@ export class TimedActionManager {
         revertValue,
         error: message,
       });
+      // Removed while the order was retried: nobody would ever end the alarm.
+      if (!this.equipmentManager.getById(equipmentId)) return;
+      this.failedAlarms.add(`${equipmentId}:${row.alias}`);
       this.eventBus.emit({
         type: "system.alarm.raised",
         alarmId: `timed-action-failed:${equipmentId}:${row.alias}`,
@@ -532,6 +542,16 @@ export class TimedActionManager {
         message: `Timed action could not revert ${name} (${row.alias}): ${message}`,
       });
     }
+  }
+
+  private resolveFailed(key: string): void {
+    if (!this.failedAlarms.delete(key)) return;
+    this.eventBus.emit({
+      type: "system.alarm.resolved",
+      alarmId: `timed-action-failed:${key}`,
+      source: ALARM_SOURCE,
+      message: "Timed action is back in order",
+    });
   }
 
   // ── Rule 2: somebody got there first ─────────────────────────

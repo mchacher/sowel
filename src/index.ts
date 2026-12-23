@@ -8,6 +8,7 @@ import { installProcessCrashHandlers } from "./core/process-crash-handlers.js";
 import { AuditLogger } from "./core/audit-logger.js";
 import { openDatabase, runMigrations } from "./core/database.js";
 import { detectTimezone, probeTimezone, readHomeCoordinatesRaw } from "./core/timezone.js";
+import { ActiveAlarmTracker } from "./core/active-alarms.js";
 import { EventBus } from "./core/event-bus.js";
 import { DeviceManager } from "./devices/device-manager.js";
 import { ZoneManager } from "./zones/zone-manager.js";
@@ -272,6 +273,7 @@ async function main() {
 
   // 5. Create Event Bus
   const eventBus = new EventBus(logger);
+  const activeAlarms = new ActiveAlarmTracker(eventBus);
 
   // 6. Create Device Manager
   const deviceManager = new DeviceManager(db, eventBus, logger);
@@ -792,6 +794,7 @@ async function main() {
     tzInfo,
     sunlightManager,
     eventBus,
+    activeAlarms,
     integrationRegistry,
     logBuffer,
     activityBuffer,
@@ -1011,6 +1014,11 @@ async function main() {
       priceFileSync.stop();
     } catch (err) {
       logger.error({ err }, "Error stopping price file sync");
+    }
+    try {
+      activeAlarms.destroy();
+    } catch (err) {
+      logger.error({ err }, "Error stopping active alarm tracker");
     }
     try {
       versionChecker.stop();

@@ -1047,10 +1047,20 @@ integration statuses, the device counts and the engine version:
   "status": "ok",
   "uptime": { "ms": 10212688, "human": "2h 50m" },
   "integrations": { "zigbee2mqtt": { "status": "connected" } },
+  "alarms": [
+    {
+      "alarmId": "order-fail:eq1",
+      "level": "error",
+      "source": "order-confirmation",
+      "message": "..."
+    }
+  ],
   "devices": { "total": 110, "online": 100, "offline": 4, "unknown": 6 },
   "version": "1.69.0"
 }
 ```
+
+`alarms` lists the alarms raised and not yet resolved (`system.alarm.raised` minus `system.alarm.resolved`, in memory, at most 200). The UI rebuilds its banner from it after a reconnect, so an alarm resolved while the socket was down does not stay. Every role gets it, as every role receives the alarm events.
 
 The engine version and the installed plugin list are reconnaissance material, so they are not
 served anonymously (issue #926). A token that is absent, malformed or expired degrades to the
