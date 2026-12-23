@@ -11,16 +11,39 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
-## 1.101.x: Intents
+## 1.101.x: Every recipe on one page
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
 
-An assistant or a bridge had to know how each device is wired to act on it. It can now say what it wants, and Sowel picks the order.
+You could see your recipes one room at a time only. They now have their own page, which shows where each one runs. This version also makes backups, alarms and second-factor sign-in safer, thanks to an audit by @computingify.
 
+- Feat (recipes): **the new page Administration > Recipes** (spec 242, #1478) lists the installed recipes with the rooms where they run, and tells which ones are paused or not used.
+  - A recipe's page switches it on or off room by room, updates it and uninstalls it. **Disable everywhere** switches it off in all its rooms and keeps their settings.
+  - **Activate in a room** offers only the rooms that have the equipments the recipe needs. The "+" of a room still works as before.
+  - **What moves**: recipes leave the Plugins page, which now shows integrations only. A recipe can no longer be disabled as a package: **Disable everywhere** replaces it.
+- Feat (recipes): **a recipe knows why it stops** (#1470), so it can leave its equipments in a safe state when you switch it off, and leave them alone when Sowel restarts. Uninstalling a recipe now stops it at once, and it starts again with its settings if you reinstall it. **Update Sowel first, then your recipes**, to get:
+  - eco setpoint when you switch off Presence Thermostat 1.3.1 or Presence Heater 1.0.3;
+  - valves closed when you switch off Auto Watering 1.2.2;
+  - a pool pump that is no longer cut when Sowel restarts, with Pool Pump Schedule 1.9.2.
+- Fix (modes): **a mode has the last word** (#1471). It switches its recipes off before sending its own orders. A recipe that takes time to stop can still send its last order after the mode's.
 - Feat (api): **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). Say `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` or `set_mode`; Sowel sends the right orders and answers `sent`, `noop`, `refused` or `failed`, with the reason. The existing order routes are unchanged. See the [API reference](technical/api-reference.md#intents-spec-239).
   - `GET /api/v1/equipments` lists the intents each equipment accepts, with the range or the modes each one takes.
   - The words mean the same thing on every device: position 100 is open, a brightness is a percentage, and an awning opens when it extends.
   - A gate moved by one impulse gets it only when its state says it moves the requested way. After an impulse from any source (tile, recipe, API), another one through an intent waits 60 s. Opening is refused when the gate asks for a confirmation.
+- Feat (zones): **the room history is easier to read, mostly on a phone** (spec 232, #1462). One row per measure, with its value at the cursor, its lowest and its highest above the curve. The time stays on screen while you scroll.
+- Fix (energy): **the totals of an equipment that changed zone are complete** (#1472). Its page kept only the part measured in one of its zones, so the year could miss months. The totals correct themselves, there is nothing to do.
+- Fix (alarms): **an alarm ends with its cause, and comes back after a page reload** (#1469). It goes away when the plugin, service or equipment it is about is removed. An alarm still active is no longer hidden by a reload, so you may see one you had lost sight of.
+- Fix (backup): **the backup includes the tables it left out** (#1466): second-factor secrets, phones registered for notifications, plugin sources, car charging and weather records. Restoring an older archive keeps what it does not contain. **Two things to know**: the archive holds the second-factor secrets in clear, like the other secrets it already had, so keep it in a safe place; and an older version of Sowel refuses an archive made by this one.
+- Security (#1465): ten wrong second-factor codes in 15 minutes block that user's second factor for a while. Linking an account such as SmartThings accepts only an answer to the request Sowel made, once and within 10 minutes. The history routes of the API check the names and dates they receive.
+- Fix (plugins): **a plugin update that fails goes back to the version before** (#1467). Two installs at the same time no longer collide. A plugin whose own id differs from its package's is refused, and the log says why. None of the plugins in the official list is affected.
+- Plugins and recipes to update, besides the recipes above:
+  - Zigbee2MQTT 2.12.1: devices come back online when the broker restarts (#1452). LoRa2MQTT 2.4.1: its status is right when Sowel starts before the broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 and Netatmo Weather 2.3.1 mark unreachable modules offline. Panasonic Comfort Cloud 2.3.3 no longer shows the password in the logs.
+  - Motion Light 1.1.3 and Motion Light (Dimmable) 1.0.3: the lights stay off once the maximum duration has switched them off.
+- Dependencies: es-toolkit 1.54.0 in the UI (#1461). Tests of the Solite client no longer depend on the machine's speed (#1480).
+- Docs: the Recipes page in [Recipes](user/recipes.md), [Plugins](user/plugins.md), the room history in [Zones](user/zones.md), what a backup contains in [Deployment](technical/deployment.md), and the stop reasons in [Recipe development](technical/recipe-development.md).
+
+---
 
 ## 1.100.x: Services installed by Sowel
 
