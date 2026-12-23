@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, userEvent, waitFor } from "../../test-utils";
+import { act, render, screen, userEvent, waitFor, within } from "../../test-utils";
 import capabilities from "../../../../services/capabilities.json";
 import * as api from "../../api";
 import * as connections from "../../api/connections";
@@ -165,7 +165,9 @@ describe("A device that is paired (spec 243, FR9)", () => {
     expect(await screen.findByText(/21\.4/)).toBeTruthy();
     // An address is no name.
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("");
-    expect(screen.queryByText("old")).toBeNull();
+    // The one that was there is offered apart, and has no form of its own accord.
+    const idle = screen.getByText("One device already there, without an equipment");
+    expect(within(idle.parentElement!).getByText("old")).toBeTruthy();
     expect(screen.queryByText("lamp")).toBeNull();
     unmount();
     expect(connections.closePairing).toHaveBeenCalledWith("zigbee2mqtt");
@@ -198,6 +200,73 @@ describe("A device that is paired (spec 243, FR9)", () => {
     expect(link.getAttribute("href")).toBe("/equipments/e-probe");
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("second");
     expect((screen.getByLabelText("Room") as HTMLSelectElement).value).toBe("kitchen");
+  });
+
+  it("sets up one that came while no panel was open", async () => {
+    arrives(deviceOf("old", "zigbee2mqtt"));
+    vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);
+    show(zigbee());
+    await screen.findByText("One device already there, without an equipment");
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    await click("Set up");
+    await waitFor(() => expect(screen.getByText(/21\.4/)).toBeTruthy());
+    await click("Create the equipment");
+    const link = await screen.findByRole("link", { name: "See the equipment" });
+    expect(link.getAttribute("href")).toBe("/equipments/e-old");
+  });
+
+  it("creates nothing of a device that has not said what it does, and waits for it", async () => {
+    vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);
+    vi.mocked(api.getDevice).mockImplementation(async (id) => ({
+      ...devices.find((d) => d.id === id)!,
+      data: [],
+      orders: [],
+    }));
+    show(zigbee());
+    await screen.findByText("3:20 left");
+    arrives(deviceOf("probe", "zigbee2mqtt"));
+    expect(await screen.findByText(/has not sent anything Sowel can use/)).toBeTruthy();
+    const create = screen.getByRole("button", { name: "Create the equipment" });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+    vi.mocked(api.getDevice).mockImplementation(async (id) => ({
+      ...devices.find((d) => d.id === id)!,
+      data: temperature(id),
+      orders: [],
+    }));
+    await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false), {
+      timeout: 4_000,
+    });
+  });
+
+  it("does not make the same equipment twice when its connection is refused", async () => {
+    vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);
+    vi.mocked(api.addDataBinding).mockRejectedValueOnce(new api.ApiError(429, "Too many"));
+    // Without a binding, nothing in the list says that it is this device's.
+    vi.mocked(api.createEquipment).mockImplementation(
+      async ({ name, zoneId }) =>
+        ({ id: "bare", name, zoneId, dataBindings: [], orderBindings: [] }) as never,
+    );
+    show(zigbee());
+    await screen.findByText("3:20 left");
+    arrives(deviceOf("probe", "zigbee2mqtt"));
+    await waitFor(() => expect(screen.getByText(/21\.4/)).toBeTruthy());
+    await click("Create the equipment");
+    expect(await screen.findByText(/some of its readings are missing/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create the equipment" })).toBeNull();
+    await click("Retry");
+    await waitFor(() => expect(screen.queryByText(/some of its readings are missing/)).toBeNull());
+    expect(api.createEquipment).toHaveBeenCalledOnce();
+    expect(api.addDataBinding).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a device again after a failure, and forgets it", async () => {
+    vi.mocked(api.getDevice).mockRejectedValueOnce(new api.ApiError(400, "Not now"));
+    show(zigbee());
+    await screen.findByText("3:20 left");
+    arrives(deviceOf("probe", "zigbee2mqtt"));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Not now/);
+    await waitFor(() => expect(screen.getByText(/21\.4/)).toBeTruthy(), { timeout: 4_000 });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says a refusal, and leaves a device for later", async () => {
@@ -260,6 +329,22 @@ describe("A device that is paired (spec 243, FR9)", () => {
     expect(await screen.findByRole("button", { name: "Open Zigbee2MQTT" })).toBeTruthy();
     expect(connections.openPairing).not.toHaveBeenCalled();
   });
+
+  it("says to open the network when the service runs on another machine", async () => {
+    const key = "ext:z2m";
+    show(fedBy("zigbee2mqtt", { zigbee2mqtt: key }), {
+      externals: [
+        {
+          key,
+          capability: "zigbee2mqtt",
+          values: { base_topic: "zigbee2mqtt" },
+          integrations: ["zigbee2mqtt"],
+          instances: [],
+        },
+      ],
+    });
+    expect(await screen.findByText(/^Open Zigbee2MQTT and allow/)).toBeTruthy();
+  });
 });
 
 describe("A device that connects by itself (spec 243, FR9)", () => {
@@ -272,6 +357,30 @@ describe("A device that connects by itself (spec 243, FR9)", () => {
     arrives(deviceOf("plug", "tasmota"));
     expect(await screen.findByLabelText("Name")).toBeTruthy();
     expect(screen.queryByText("Waiting for the first message")).toBeNull();
+  });
+
+  it("gives the address of this machine for a broker it runs itself", async () => {
+    const key = "ext:here";
+    show(fedBy("tasmota", { [BROKER]: key }), {
+      externals: [
+        {
+          key,
+          capability: BROKER,
+          values: { url: "mqtt://host.docker.internal" },
+          integrations: ["tasmota"],
+          instances: [],
+        },
+      ],
+    });
+    expect(await screen.findByText("192.168.1.20")).toBeTruthy();
+    expect(screen.getByText("1883")).toBeTruthy();
+    expect(screen.queryByText(/host\.docker/)).toBeNull();
+  });
+
+  it("does not say to copy values it does not have", async () => {
+    show(integrationOf("supla_mqtt"));
+    expect(await screen.findByText(/Give it the address and credentials set for/)).toBeTruthy();
+    expect(screen.queryByText("Copy these values, then save.")).toBeNull();
   });
 
   it("opens the broker to the house first when it is closed", async () => {
@@ -298,6 +407,11 @@ describe("A device of an account (spec 243, FR9)", () => {
     vi.mocked(api.refreshIntegration).mockRejectedValue(new api.ApiError(400, "Token refused"));
     await click("Read the list again");
     expect((await screen.findByRole("alert")).textContent).toMatch(/Token refused/);
+    expect(screen.queryByText("List read again. Nothing new.")).toBeNull();
+    vi.mocked(api.refreshIntegration).mockResolvedValue(undefined as never);
+    vi.mocked(api.getDevices).mockRejectedValue(new api.ApiError(400, "Disk full"));
+    await click("Read the list again");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Disk full/);
     expect(screen.queryByText("List read again. Nothing new.")).toBeNull();
   });
 

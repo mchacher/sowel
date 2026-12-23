@@ -16,9 +16,16 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const box = ref.current;
-      // Another dialog opened over this one has the focus: it keeps it.
-      if (e.key !== "Tab" || !box?.contains(document.activeElement)) return;
+      if (e.key !== "Tab" || !box) return;
       const inside = box.querySelectorAll<HTMLElement>(FOCUSABLE);
+      // The button that had it is gone, with the form it was in: back inside.
+      if (document.activeElement === document.body && inside.length > 0) {
+        e.preventDefault();
+        inside[0].focus();
+        return;
+      }
+      // Another dialog opened over this one has the focus: it keeps it.
+      if (!box.contains(document.activeElement)) return;
       if (inside.length === 0) return;
       const [first, last] = [inside[0], inside[inside.length - 1]];
       const active = document.activeElement;

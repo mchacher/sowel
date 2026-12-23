@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
-import type { IntegrationInfo, PairingState } from "../../types";
+import type { Device, IntegrationInfo, PairingState } from "../../types";
 import { reconfigureService, refreshIntegration, restartIntegration } from "../../api";
 import { closePairing, getPairing, openPairing } from "../../api/connections";
+import { providersOf } from "../../lib/service-form";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
 import { useServices } from "../../store/useServices";
@@ -13,13 +14,15 @@ import { SidePanel } from "../services/SidePanel";
 import { btnPrimary, btnSecondary, inputCls, labelCls, Refusal } from "../shared-access/ui";
 import type { Entry } from "./catalog";
 import { SourceValues } from "./DeviceAccess";
-import { currentChoices, deviceAccessOf } from "./needs";
+import { currentChoices, deviceAccessOf, type NeedChoice } from "./needs";
 import { OpenPairing } from "./OpenPairing";
 import { PlaceDevice } from "./PlaceDevice";
-import { refusalText } from "./texts";
+import { capabilityName, refusalText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
 
 const POLL_MS = 2_000;
+/** Beyond, the devices left without an equipment stay folded. */
+const FEW = 5;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** "Add a device" (spec 243, FR9): one panel, what it asks depends on the integration. */
@@ -39,8 +42,9 @@ export function AddDevicePanel({
   const { kind } = entry;
   const devices = useDevices((s) => s.devices);
   const equipments = useEquipments((s) => s.equipments);
-  // What was there when the panel opened has not just arrived.
-  const [before, setBefore] = useState<Set<string> | null>(null);
+  // What was there when the panel opened has not just arrived. `idle`: those of
+  // them nothing uses, come while no panel was open, or paired again.
+  const [before, setBefore] = useState<{ all: Set<string>; idle: Set<string> } | null>(null);
   const [later, setLater] = useState<Set<string>>(new Set());
   const [room, setRoom] = useState("");
   const [joining, setJoining] = useState(0);
@@ -63,14 +67,16 @@ export function AddDevicePanel({
       setError(failed);
       if (failed) return;
       const feeds = new Set(useEquipments.getState().equipments.flatMap(devicesOf));
+      const there = Object.values(useDevices.getState().devices).filter(
+        (d) => d.integrationId === id,
+      );
+      const idle = new Set(there.filter((d) => !feeds.has(d.id)).map((d) => d.id));
+      // An account brings all its devices at once: the ones without an equipment
+      // are what is left to do.
       setBefore(
-        new Set(
-          Object.values(useDevices.getState().devices)
-            // An account brings all its devices at once: the ones without an
-            // equipment are what is left to do.
-            .filter((d) => d.integrationId === id && (kind !== "account" || feeds.has(d.id)))
-            .map((d) => d.id),
-        ),
+        kind === "account"
+          ? { all: new Set(there.filter((d) => !idle.has(d.id)).map((d) => d.id)), idle: new Set() }
+          : { all: new Set(there.map((d) => d.id)), idle },
       );
     });
     return () => {
@@ -78,16 +84,35 @@ export function AddDevicePanel({
     };
   }, [id, kind, attempt]);
 
-  const arrived = before
+  const mine = before
     ? Object.values(devices)
-        .filter((d) => d.integrationId === id && !before.has(d.id) && !later.has(d.id))
+        .filter((d) => d.integrationId === id && !later.has(d.id))
         // The next ones come below: the form being filled in stays where it is.
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     : [];
+  const arrived = mine.filter((d) => !before!.all.has(d.id));
+  const idle = mine.filter((d) => before!.idle.has(d.id));
   const feeding = (deviceId: string) => equipments.filter((e) => devicesOf(e).includes(deviceId));
   const toPlace = arrived.filter((d) => feeding(d.id).length === 0);
-  const current = toPlace.find((d) => d.id === chosen) ?? toPlace[0];
+  const current =
+    [...toPlace, ...idle.filter((d) => feeding(d.id).length === 0)].find((d) => d.id === chosen) ??
+    toPlace[0];
+  const placeOf = (device: Device) => (
+    <PlaceDevice
+      key={device.id}
+      device={device}
+      equipments={feeding(device.id)}
+      open={device === current}
+      onOpen={() => setChosen(device.id)}
+      room={room}
+      onRoom={setRoom}
+      onLater={() => setLater((s) => new Set(s).add(device.id))}
+    />
+  );
   const guide = entry.guide?.how;
+  const destinations = Object.entries(currentChoices(integration, house)).filter(
+    ([capability, source]) => tellsWhere(capability, source, house),
+  );
 
   return (
     <SidePanel
@@ -113,6 +138,11 @@ export function AddDevicePanel({
               .map((s) => (
                 <OpenPairing key={s.id} service={s} />
               ))}
+            {elsewhereWithPage(integration, house).map((name) => (
+              <p key={name} className="mt-1 text-small text-text-secondary">
+                {t("connections.noDevice.pairing", { name })}
+              </p>
+            ))}
             <Guide entry={entry} />
           </div>
         ))}
@@ -120,10 +150,14 @@ export function AddDevicePanel({
         <>
           <Steps>
             {entry.menu && <p>{t("connections.addDevice.onDevice", { menu: entry.menu })}</p>}
-            <div>
-              <p className="mb-2">{t("connections.addDevice.copy")}</p>
-              <Destination integration={integration} house={house} />
-            </div>
+            {destinations.length > 0 ? (
+              <div>
+                <p className="mb-2">{t("connections.addDevice.copy")}</p>
+                <Destination choices={destinations} house={house} />
+              </div>
+            ) : (
+              <p>{t("connections.addDevice.sameService", { name: entry.name })}</p>
+            )}
             {guide && <p>{guide}</p>}
           </Steps>
           {arrived.length === 0 && <Wait>{t("connections.addDevice.waiting")}</Wait>}
@@ -135,7 +169,11 @@ export function AddDevicePanel({
         </Reread>
       )}
 
-      <div aria-live="polite" className="divide-y divide-border-light">
+      {/* The forms change as one types: only what arrives is said aloud. */}
+      <p role="status" className="sr-only">
+        {arrived.length > 0 && t("connections.addDevice.found", { count: arrived.length })}
+      </p>
+      <div className="divide-y divide-border-light">
         {error && (
           <div className="py-3">
             <Refusal>{error}</Refusal>
@@ -148,20 +186,17 @@ export function AddDevicePanel({
             </button>
           </div>
         )}
-        {arrived.map((device) => (
-          <PlaceDevice
-            key={device.id}
-            device={device}
-            equipments={feeding(device.id)}
-            open={device === current}
-            onOpen={() => setChosen(device.id)}
-            room={room}
-            onRoom={setRoom}
-            onLater={() => setLater((s) => new Set(s).add(device.id))}
-          />
-        ))}
+        {arrived.map(placeOf)}
         {joining > 0 && <Wait>{t("connections.addDevice.joining")}</Wait>}
       </div>
+      {idle.length > 0 && (
+        <details className="mt-4" open={idle.length <= FEW}>
+          <summary className="cursor-pointer text-small font-semibold text-text">
+            {t("connections.addDevice.idle", { count: idle.length })}
+          </summary>
+          <div className="divide-y divide-border-light">{idle.map(placeOf)}</div>
+        </details>
+      )}
       {later.size > 0 && (
         <p className="text-caption text-text-tertiary mt-3">
           {t("connections.addDevice.leftFor")}{" "}
@@ -177,6 +212,24 @@ export function AddDevicePanel({
     </SidePanel>
   );
 }
+
+/** Whether there is an address to show for this source, or a door to open. */
+function tellsWhere(capability: string, source: NeedChoice, house: ConnectionsHouse): boolean {
+  if (source.kind === "instance") {
+    const service = house.instances.find((i) => i.id === source.instanceIds[0]);
+    return service !== undefined && deviceAccessOf(service, house) !== null;
+  }
+  const fields = house.capabilities[capability]?.fields ?? [];
+  return source.kind === "external" && fields.some((f) => !f.secret && source.values[f.key]);
+}
+
+/** The services on another machine that have a page of their own, where pairing is opened. */
+const elsewhereWithPage = (integration: IntegrationInfo, house: ConnectionsHouse): string[] =>
+  (integration.sources ?? [])
+    .filter(
+      (s) => s.external && providersOf(s.capability, house.services).some((p) => p.manifest.ui),
+    )
+    .map((s) => capabilityName(s.capability, house));
 
 const devicesOf = (e: {
   dataBindings: { deviceId?: string }[];
@@ -361,17 +414,16 @@ function Steps({ children }: { children: ReactNode[] }) {
 
 /** Where the device is to send, for every service the integration listens to. */
 function Destination({
-  integration,
+  choices,
   house,
 }: {
-  integration: IntegrationInfo;
+  choices: [string, NeedChoice][];
   house: ConnectionsHouse;
 }) {
   const { t } = useTranslation();
   const upsert = useServices((s) => s.upsert);
   const [error, setError] = useState<string | null>(null);
-  const choices = currentChoices(integration, house);
-  return Object.entries(choices).map(([capability, source]) => {
+  return choices.map(([capability, source]) => {
     const service =
       source.kind === "instance" && house.instances.find((i) => i.id === source.instanceIds[0]);
     const access = service ? deviceAccessOf(service, house) : null;
@@ -424,6 +476,11 @@ function Reread({
       // One that has no other way reads its account when it starts.
       await (integration.supportsRefresh ? refreshIntegration : restartIntegration)(integration.id);
       await useDevices.getState().fetchDevices();
+      const { error: unread } = useDevices.getState();
+      if (unread) {
+        setError(unread);
+        return setState("idle");
+      }
       setState("read");
     } catch (err) {
       setError(refusalText(err, house.entries, t));

@@ -390,6 +390,11 @@ describe("wrapPluginMethods", () => {
     expectError(logger, { pluginId: "stub", method: "refresh" });
   });
 
+  it("loads a plugin that means something else by pairing (spec 243)", () => {
+    const odd = { pairing: true } as unknown as Partial<IntegrationPlugin>;
+    expect(wrapPluginMethods(makeStubPlugin(odd), "stub", logger).pairing).toBeUndefined();
+  });
+
   it("hands the pairing over, tells its failures, and survives a broken state (spec 243)", async () => {
     let seconds = 0;
     const pairing = {

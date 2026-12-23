@@ -47,11 +47,11 @@ Some integrations send you to the maker's site to approve the access. You come b
 
 On the integration's page, choose **Add a device**. What the panel asks depends on the integration:
 
-- **Zigbee**: Sowel looks for new devices while the panel is open, four minutes at a time. Put the device in pairing mode. If you have several Zigbee dongles, choose the network first.
+- **Zigbee**: Sowel looks for new devices while the panel is open, four minutes at a time. Put the device in pairing mode. If you have several Zigbee dongles, choose the network first. With an integration older than version 2.13, open Zigbee2MQTT and allow new devices there: the panel says so.
 - **Devices that connect to the broker themselves** (Tasmota, Shelly): the panel gives the address, the port, the username and the password to copy onto the device. If this machine gets another address, **Change the address** corrects it there.
 - **Accounts**: add it in the maker's application first, then choose **Read the list again**.
 
-When it arrives, give it a name and a room. Sowel proposes what it can be used as, and creates the [equipment](equipments.md). With **Later**, it stays in [Devices](devices.md) until you need it.
+When it arrives, give it a name and a room. Sowel proposes what it can be used as, and creates the [equipment](equipments.md). With **Later**, it stays in [Devices](devices.md), and the panel offers it again next time.
 
 A few integrations have no such button: their devices are found without you doing anything, or are typed in the settings.
 

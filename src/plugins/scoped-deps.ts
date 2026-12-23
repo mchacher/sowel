@@ -350,7 +350,10 @@ export function wrapPluginMethods(
     };
   }
 
-  const { pairing } = plugin;
+  // A plugin written before this contract may have a member of the same name.
+  const given = plugin.pairing as Partial<PairingControl> | undefined;
+  const whole = [given?.open, given?.close, given?.state].every((f) => typeof f === "function");
+  const pairing = whole ? plugin.pairing : undefined;
   return {
     id: plugin.id,
     name: plugin.name,

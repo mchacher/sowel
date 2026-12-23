@@ -226,5 +226,11 @@
   "connections.addDevice.open": "See the equipment",
   "connections.addDevice.otherChannel": "Use another channel",
   "connections.addDevice.partial": "The equipment is created, but some of its readings are missing. Complete it on its page.",
+  "connections.addDevice.found_one": "One device found",
+  "connections.addDevice.found_other": "{{count}} devices found",
+  "connections.addDevice.idle_one": "One device already there, without an equipment",
+  "connections.addDevice.idle_other": "{{count}} devices already there, without an equipment",
+  "connections.addDevice.sameService": "Give it the address and credentials set for {{name}}.",
+  "connections.addDevice.nothingToUse": "This device has not sent anything Sowel can use yet. You can wait here, or come back to it later.",
   "connections.addDevice.leftFor": "A device left for later stays in"
 }

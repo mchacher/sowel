@@ -2574,6 +2574,8 @@ export interface ServiceCatalogItem {
     network: "sowel" | "host";
     provides: { capability: string }[];
     preciousData?: boolean;
+    /** Set when it has pages of its own. */
+    ui?: object;
     /** `publish`: opened to the home network when this input is on. */
     ports?: { port: number; protocol: string; publish?: { input: string; hostPort: number } }[];
   };

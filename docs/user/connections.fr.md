@@ -47,11 +47,11 @@ Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'
 
 Sur la page de l'intégration, choisissez **Ajouter un appareil**. Ce que demande le panneau dépend de l'intégration :
 
-- **Zigbee** : Sowel cherche les nouveaux appareils tant que le panneau est ouvert, quatre minutes à la fois. Mettez l'appareil en mode appairage. Si vous avez plusieurs clés Zigbee, choisissez d'abord le réseau.
+- **Zigbee** : Sowel cherche les nouveaux appareils tant que le panneau est ouvert, quatre minutes à la fois. Mettez l'appareil en mode appairage. Si vous avez plusieurs clés Zigbee, choisissez d'abord le réseau. Si l'intégration est antérieure à la version 2.13, il faut ouvrir Zigbee2MQTT et y autoriser les nouveaux appareils : le panneau le dit.
 - **Appareils qui se connectent eux-mêmes au broker** (Tasmota, Shelly) : le panneau donne l'adresse, le port, l'identifiant et le mot de passe à recopier sur l'appareil. Si l'adresse de cette machine change, **Changer l'adresse** la corrige au même endroit.
 - **Comptes** : ajoutez-le d'abord dans l'application du fabricant, puis choisissez **Relire la liste**.
 
-Quand il arrive, donnez-lui un nom et une pièce. Sowel propose ce à quoi il peut servir et crée l'[équipement](equipments.md). Avec **Plus tard**, il reste dans [Appareils](devices.md) en attendant.
+Quand il arrive, donnez-lui un nom et une pièce. Sowel propose ce à quoi il peut servir et crée l'[équipement](equipments.md). Avec **Plus tard**, il reste dans [Appareils](devices.md) et le panneau le proposera à nouveau.
 
 Quelques intégrations n'ont pas ce bouton : leurs appareils se trouvent tout seuls, ou se saisissent dans les réglages.
 

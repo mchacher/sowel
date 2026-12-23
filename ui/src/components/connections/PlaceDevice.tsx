@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
-import type { Device, DeviceWithDetails, EquipmentType, EquipmentWithDetails } from "../../types";
+import type {
+  Device,
+  DeviceWithDetails,
+  Equipment,
+  EquipmentType,
+  EquipmentWithDetails,
+} from "../../types";
 import { createEquipment, getDevice } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
@@ -16,7 +22,11 @@ import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
-import { applyBindingPlan, computeBindingPlan } from "../equipments/bindingUtils";
+import {
+  applyBindingPlan,
+  computeBindingPlan,
+  type PlannedBinding,
+} from "../equipments/bindingUtils";
 import { suggestedTypes } from "../equipments/device-types";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
 import { btnLink } from "../services/ServiceBits";
@@ -27,6 +37,7 @@ import { btnPrimary, inputCls, labelCls, Refusal } from "../shared-access/ui";
 const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
 const READ_AGAIN_MS = 2_000;
 const MAX_READS = 10;
+const READ_LATER_MS = 10_000;
 /** An address given at the factory says nothing: the field is left to fill in. */
 const isRawName = (name: string) => /^(0x)?[0-9a-f]{12,16}$/i.test(name);
 
@@ -59,32 +70,41 @@ export function PlaceDevice({
   const [picked, setPicked] = useState<EquipmentType | null>(null);
   const [channel, setChannel] = useState("");
   const [another, setAnother] = useState(false);
-  const [partial, setPartial] = useState(false);
+  /** The equipment made here, with what could not be connected to it yet. */
+  const [made, setMade] = useState<{ equipment: Equipment; left: PlannedBinding[] } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
 
   // What it measures and takes comes with its details, read again until it has
   // sent a first value: that is how two sensors of a kind are told apart.
   const { id, updatedAt } = device;
   const [reads, setReads] = useState(0);
   const silent = details !== null && details.data.every((d) => d.value == null);
-  const wanted = open || equipments.length > 0;
+  const wanted = open || equipments.length > 0 || made !== null;
   useEffect(() => {
     if (!wanted) return;
     let gone = false;
     getDevice(id)
-      .then((d) => !gone && setDetails(d))
-      .catch((err) => !gone && setError(apiErrorText(err, t)));
+      .then((d) => {
+        if (gone) return;
+        setDetails(d);
+        setReadError(null);
+      })
+      .catch((err) => !gone && setReadError(apiErrorText(err, t)));
     return () => {
       gone = true;
     };
   }, [id, updatedAt, reads, wanted, t]);
 
   useEffect(() => {
-    if (!silent || !wanted || reads >= MAX_READS) return;
-    const timer = setTimeout(() => setReads(reads + 1), READ_AGAIN_MS);
+    if (!(silent || readError) || !wanted) return;
+    const timer = setTimeout(
+      () => setReads(reads + 1),
+      reads < MAX_READS ? READ_AGAIN_MS : READ_LATER_MS,
+    );
     return () => clearTimeout(timer);
-  }, [silent, wanted, reads]);
+  }, [silent, readError, wanted, reads]);
 
   const zones = flattenZonesWithPath(withoutAnnexZones(tree));
   const zoneId = zones.some((z) => z.id === room) ? room : zones.length === 1 ? zones[0].id : "";
@@ -103,6 +123,13 @@ export function PlaceDevice({
         )
       : [];
   const candidate = channels.find((c) => c.id === channel) ?? channels[0];
+  // Without any of it, the equipment would show nothing and control nothing.
+  const plan =
+    details && type
+      ? computeBindingPlan([details], type, {
+          ...(candidate ? { candidateByDevice: { [id]: candidate.id } } : {}),
+        })
+      : [];
   const model = [device.manufacturer, device.model].filter(Boolean).join(" ");
   const reading = (details?.data ?? [])
     .filter((d) => d.unit && typeof d.value === "number")
@@ -110,12 +137,33 @@ export function PlaceDevice({
     .map((d) => formatDataValue(d.value, d.unit))
     .join(", ");
 
-  if (equipments.length > 0 && !another) {
+  /** One by one, to know which to try again. */
+  const connect = async (equipment: Equipment, wantedPlan: PlannedBinding[]) => {
+    const left: PlannedBinding[] = [];
+    for (const item of wantedPlan) {
+      const { failed } = await applyBindingPlan(equipment.id, [item]);
+      if (failed.length > 0) left.push(item);
+    }
+    setMade({ equipment, left });
+    await useEquipments.getState().fetchEquipments();
+  };
+
+  // The list may not have it yet, or not be readable: it is there all the same.
+  const shown: Equipment[] =
+    made && !equipments.some((e) => e.id === made.equipment.id)
+      ? [...equipments, made.equipment]
+      : equipments;
+  if (shown.length > 0 && !another) {
+    const retry = async () => {
+      setSaving(true);
+      await connect(made!.equipment, made!.left);
+      setSaving(false);
+    };
     return (
       <div className="flex items-start gap-3 py-3">
         <CircleCheck size={18} strokeWidth={1.5} className="text-success shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          {equipments.map((e) => (
+          {shown.map((e) => (
             <p key={e.id} className="text-body font-medium text-text break-words">
               {e.name}
               <span className="block text-caption font-normal text-text-tertiary">
@@ -123,11 +171,21 @@ export function PlaceDevice({
               </span>
             </p>
           ))}
-          {partial && (
+          {made && made.left.length > 0 && (
             <p className="text-caption text-warning-ink">{t("connections.addDevice.partial")}</p>
           )}
           <div className="flex flex-wrap gap-x-4 mt-1">
-            <Link to={`/equipments/${equipments[0].id}`} className={btnLink}>
+            {made && made.left.length > 0 && (
+              <button
+                type="button"
+                className={btnLink}
+                disabled={saving}
+                onClick={() => void retry()}
+              >
+                {t("common.retry")}
+              </button>
+            )}
+            <Link to={`/equipments/${shown[0].id}`} className={btnLink}>
               {t("connections.addDevice.open")}
             </Link>
             {channels.length > 0 && (
@@ -163,18 +221,13 @@ export function PlaceDevice({
   }
 
   const create = async () => {
-    if (!details || !type) return;
+    if (!type || plan.length === 0) return;
     setSaving(true);
     setError(null);
     try {
       const equipment = await createEquipment({ name: name.trim(), type, zoneId });
-      const { failed } = await applyBindingPlan(
-        equipment.id,
-        computeBindingPlan([details], type, {
-          ...(candidate ? { candidateByDevice: { [id]: candidate.id } } : {}),
-        }),
-      );
-      setPartial(failed.length > 0);
+      // From here it exists: whatever fails next, the form must not offer it again.
+      setMade({ equipment, left: plan });
       onRoom(zoneId);
       setAnother(false);
       if (isRawName(device.name)) {
@@ -184,7 +237,7 @@ export function PlaceDevice({
           .updateDeviceName(id, name.trim())
           .catch(() => {});
       }
-      await useEquipments.getState().fetchEquipments();
+      await connect(equipment, plan);
     } catch (err) {
       setError(apiErrorText(err, t));
     }
@@ -236,12 +289,17 @@ export function PlaceDevice({
           options={channels.map((c) => ({ value: c.id, label: c.label }))}
         />
       )}
-      {error && <Refusal>{error}</Refusal>}
+      {details && plan.length === 0 && (
+        <p role="status" className="text-small text-text-secondary">
+          {t("connections.addDevice.nothingToUse")}
+        </p>
+      )}
+      {(error ?? readError) && <Refusal>{error ?? readError}</Refusal>}
       <div className="flex items-center gap-4">
         <button
           type="submit"
           className={btnPrimary}
-          disabled={!name.trim() || !zoneId || !type || saving}
+          disabled={!name.trim() || !zoneId || plan.length === 0 || saving}
         >
           {t("connections.addDevice.create")}
         </button>
