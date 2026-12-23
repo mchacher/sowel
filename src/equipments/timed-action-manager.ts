@@ -531,6 +531,8 @@ export class TimedActionManager {
         revertValue,
         error: message,
       });
+      // Removed while the order was retried: nobody would ever end the alarm.
+      if (!this.equipmentManager.getById(equipmentId)) return;
       this.failedAlarms.add(`${equipmentId}:${row.alias}`);
       this.eventBus.emit({
         type: "system.alarm.raised",
