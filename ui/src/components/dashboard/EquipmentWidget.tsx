@@ -46,6 +46,7 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
@@ -1205,6 +1206,10 @@ function SensorEquipmentWidget({
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
+  // #1496: offline, the badge replaces the last readings, as on the zone page
+  // (spec 116). Buttons share this tile but report presses, not a state.
+  const offline = equipment.type === "sensor" && equipment.status === "offline";
+
   const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
 
   // Filter and order bindings according to visibleBindings config
@@ -1241,13 +1246,19 @@ function SensorEquipmentWidget({
         <div className="min-w-[72px] [&>svg]:max-w-full [&>svg]:h-auto">{sensorIcon}</div>
         <div className="flex flex-col items-start pl-2 min-w-fit max-h-full overflow-y-auto overflow-x-hidden">
           <SensorValues
-            sensorBindings={filteredBindings}
+            sensorBindings={offline ? [] : filteredBindings}
             batteryBindings={batteryBindings}
             batteryAlert={batteryAlert}
             layout="column"
           />
         </div>
       </div>
+      {/* Under the drawing: beside it, a narrow tile would cut the badge. */}
+      {offline && (
+        <div className="flex justify-center pb-2">
+          <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />
+        </div>
+      )}
     </WidgetCard>
   );
 }
