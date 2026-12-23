@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import type { Logger } from "../core/logger.js";
 import type {
   IntegrationRegistry,
@@ -172,8 +172,24 @@ export class PluginLoader {
     // Stop plugin
     await this.unloadPlugin(pluginId);
 
-    // Update files + DB
-    const newManifest = await this.packageManager.updateFiles(pluginId, opts);
+    // Update files + DB. If it fails the old files are still there: bring the
+    // old version back instead of leaving an enabled plugin silently stopped.
+    let newManifest: PluginManifest;
+    try {
+      newManifest = await this.packageManager.updateFiles(pluginId, opts);
+    } catch (err) {
+      if (pkg.enabled) {
+        try {
+          await this.loadPlugin(pluginId);
+        } catch (reloadErr) {
+          this.logger.error(
+            { err: reloadErr, pluginId },
+            "Failed to restart plugin after a failed update",
+          );
+        }
+      }
+      throw err;
+    }
 
     // Reload if was enabled
     if (pkg.enabled) {
@@ -279,8 +295,6 @@ export class PluginLoader {
       throw new Error(`Plugin directory or manifest.json not found for "${pluginId}"`);
     }
 
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as PluginManifest;
-
     // Build deps for this plugin. Spec 111: every plugin runs with
     // scoped Proxies (settings, event bus, device manager) and a method
     // wrapper that confines lifecycle errors. The wrapping is transparent
@@ -323,6 +337,14 @@ export class PluginLoader {
 
     const rawPlugin = factory(deps);
 
+    // The registry is keyed on the plugin's own id: a package whose createPlugin
+    // returns another id would replace that other integration.
+    if (rawPlugin.id !== pluginId) {
+      throw new Error(
+        `Plugin package "${pluginId}" returned a plugin with id "${rawPlugin.id}", refusing to register it`,
+      );
+    }
+
     // Spec 111: wrap lifecycle methods to confine errors and surface
     // slow calls. Transparent to callers (same IntegrationPlugin shape).
     const plugin: IntegrationPlugin = wrapPluginMethods(rawPlugin, pluginId, pluginLogger);
@@ -336,14 +358,6 @@ export class PluginLoader {
     if (this.booted && plugin.isConfigured()) {
       await plugin.start({});
       this.logger.info({ pluginId }, "Plugin started after hot-load");
-    }
-
-    // Update manifest in DB if it changed on disk
-    const pkg = this.packageManager.getById(pluginId);
-    if (pkg && pkg.manifest.version !== manifest.version) {
-      // Re-read from PackageManager to trigger DB update would need a method,
-      // but since we validated manifest already, this is a minor edge case.
-      // The version in DB stays correct from install/update flows.
     }
   }
 

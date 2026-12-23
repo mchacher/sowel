@@ -129,6 +129,16 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
     }
 
     try {
+      // Stop first (stop() is idempotent): starting a running plugin would leak
+      // a second client, e.g. a reconnecting MQTT plugin counting energy twice.
+      try {
+        await integration.stop();
+      } catch (err) {
+        logger.warn(
+          { err, integrationId: integration.id },
+          "Stop before start failed, starting anyway",
+        );
+      }
       await integration.start();
       logger.info({ integrationId: integration.id }, "Integration started via API");
       return { success: true, status: integration.getStatus() };

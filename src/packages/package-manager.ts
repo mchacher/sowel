@@ -3,6 +3,7 @@ import {
   existsSync,
   readFileSync,
   mkdirSync,
+  mkdtempSync,
   rmSync,
   createWriteStream,
   lstatSync,
@@ -160,6 +161,22 @@ export class PackageManager {
     if (!existsSync(this.pluginsDir)) {
       mkdirSync(this.pluginsDir, { recursive: true });
     }
+    // Leftovers of an install that was killed mid-way (no package id starts with a dot).
+    for (const e of readdirSync(this.pluginsDir)) {
+      if (e === ".tmp" || e.startsWith(".tmp-")) {
+        rmSync(resolve(this.pluginsDir, e), { recursive: true, force: true });
+      }
+    }
+  }
+
+  /**
+   * A private scratch directory per install/update/probe, on the same
+   * filesystem as the plugins (the final step is a rename). Operations can run
+   * in parallel, so they must not share one `.tmp`.
+   */
+  private makeTmpDir(): string {
+    mkdirSync(this.pluginsDir, { recursive: true });
+    return mkdtempSync(resolve(this.pluginsDir, ".tmp-"));
   }
 
   /**
@@ -366,7 +383,7 @@ export class PackageManager {
       throw new CommunityPluginConfirmationRequiredError(entry.id, owner);
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
 
@@ -436,7 +453,7 @@ export class PackageManager {
     opts: InstallOptions,
   ): Promise<PluginManifest> {
     const owner = repo.split("/")[0] ?? "unknown";
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       if (!opts.confirmed) {
         const probe = await this.downloadAndHash(repo, tmpDir);
@@ -555,7 +572,7 @@ export class PackageManager {
       logId = row.id;
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, expectedSha256, logId);
 
@@ -620,7 +637,7 @@ export class PackageManager {
       throw new RegistryEntryInvalidError(entry.id, "sha256");
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
 
@@ -673,7 +690,7 @@ export class PackageManager {
       );
     }
     const owner = repo.split("/")[0] ?? "unknown";
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       let expected: string;
       if (opts.confirmed) {
@@ -773,7 +790,7 @@ export class PackageManager {
       );
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const probe = await this.downloadAndHash(repo, tmpDir);
       if (probe.sha256 !== (row.pinned_sha256 ?? "").toLowerCase()) {
