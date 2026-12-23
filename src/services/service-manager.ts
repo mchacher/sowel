@@ -86,6 +86,12 @@ export interface InstallRequest {
   plugins?: string[];
 }
 
+/** What an uninstalled instance left, and the name it had. */
+export interface KeptData {
+  containerName: string;
+  name: string;
+}
+
 /** Where an instance takes what it requires from. */
 export interface ServiceSources {
   links: Record<string, string>;
@@ -111,10 +117,12 @@ export interface ReconfigureRequest {
   requires?: Record<string, ServiceRequirementSource>;
 }
 
-/** An operation that goes on after its answer; `done` never rejects. */
+/** An operation that goes on after its answer; neither promise rejects. */
 export interface StartedOperation {
   instance: ServiceInstanceView;
   done: Promise<void>;
+  /** Why it failed, or null. */
+  failure: Promise<{ code: string; message: string } | null>;
 }
 
 /** What changes when an instance's container is replaced. */
@@ -458,11 +466,25 @@ export class ServiceManager implements ServiceDataExporter {
 
   // ── Installing ────────────────────────────────────────────
 
-  async install(request: InstallRequest): Promise<StartedOperation> {
+  /**
+   * Whether this service can be installed, before anything is (spec 243): what
+   * would make `install` refuse, but its sources. Gives the data an uninstalled
+   * one left, for the admin to choose.
+   */
+  async preflight(
+    request: Pick<InstallRequest, "serviceId" | "inputs">,
+  ): Promise<{ entry: ServiceCatalogEntry; kept: KeptData[] }> {
+    const entry = await this.installable(request.serviceId);
+    this.checkUnique(entry, resolveInputs(entry.manifest, request.inputs ?? {}), null);
+    const taken = new Set(this.store.list().map((i) => i.containerName));
+    return { entry, kept: entry.manifest.preciousData ? await this.keptData(entry, taken) : [] };
+  }
+
+  private async installable(serviceId: string): Promise<ServiceCatalogEntry> {
     const { available, architecture, hostNetwork, reason } = await this.availability();
     if (!available) throw this.unavailable(reason);
 
-    const entry = this.catalog.get(request.serviceId);
+    const entry = this.catalog.get(serviceId);
     if (!entry)
       throw new ServiceError(404, "unknown_service", "This service is not in the catalog");
     if (!this.catalog.isCompatible(entry)) {
@@ -477,7 +499,11 @@ export class ServiceManager implements ServiceDataExporter {
     if (!entry.manifest.multiple && this.store.list().some((i) => i.serviceId === entry.id)) {
       throw new ServiceError(409, "already_installed", `${entry.name} is already installed`);
     }
+    return entry;
+  }
 
+  async install(request: InstallRequest): Promise<StartedOperation> {
+    const entry = await this.installable(request.serviceId);
     const name = this.checkName(request.name);
     const inputs = resolveInputs(entry.manifest, request.inputs ?? {});
     this.checkUnique(entry, inputs, null);
@@ -699,10 +725,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /** What uninstalled instances of a service left, by the container it was for. */
-  private async keptData(
-    entry: ServiceCatalogEntry,
-    taken: Set<string>,
-  ): Promise<Array<{ containerName: string; name: string }>> {
+  private async keptData(entry: ServiceCatalogEntry, taken: Set<string>): Promise<KeptData[]> {
     const volumes = await this.docker.listVolumes({
       [LABEL_SOWEL_ID]: this.deps.sowelId,
       [LABEL_SERVICE]: entry.id,
@@ -1095,7 +1118,7 @@ export class ServiceManager implements ServiceDataExporter {
       !JSON.stringify(entry.manifest).includes("instance.name");
     if (onlyName) {
       this.store.update(id, { name });
-      return { instance: this.get(id), done: Promise.resolve() };
+      return { instance: this.get(id), done: Promise.resolve(), failure: Promise.resolve(null) };
     }
 
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
@@ -1789,7 +1812,7 @@ export class ServiceManager implements ServiceDataExporter {
       }
     };
 
-    const done = (async () => {
+    const failure = (async () => {
       try {
         const state = await run.work(step);
         if (state) this.setState(id, state, null);
@@ -1797,18 +1820,20 @@ export class ServiceManager implements ServiceDataExporter {
           { instanceId: id, service: view.name, operation },
           "Service operation done",
         );
+        return null;
       } catch (err) {
         this.logger.error({ err, instanceId: id, operation }, "Service operation failed");
         const reason = err instanceof ServiceError ? err.code : "failed";
         const attention = reason === "device_missing" || reason === "foreign_container";
         this.setState(id, attention ? "needs_attention" : "error", reason);
+        return { code: reason, message: err instanceof Error ? err.message : String(err) };
       } finally {
         this.busy.delete(id);
         release();
         await this.refresh(id);
       }
     })();
-    return { instance: view, done };
+    return { instance: view, done: failure.then(() => undefined), failure };
   }
 
   private owns(

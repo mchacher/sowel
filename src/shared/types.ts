@@ -2258,6 +2258,8 @@ export type EngineEvent =
       reason: string | null;
     }
   | { type: "service.removed"; instanceId: string }
+  /** Spec 243 — a setup moved on, ended, or was dismissed (null). */
+  | { type: "service.setup.changed"; job: SetupJob | null }
   | {
       type: "service.operation.progress";
       instanceId: string;
@@ -3512,6 +3514,101 @@ export interface ServiceCatalogEntry {
   changelog: string;
   manifest: ServiceManifest;
 }
+
+/** A value to type for a service that runs elsewhere (spec 243). */
+export interface CapabilityField {
+  key: string;
+  label: LocalizedText;
+  required?: boolean;
+  secret?: boolean;
+  placeholder?: string;
+}
+
+/**
+ * What the pages say of a capability (spec 243), from `services/capabilities.json`.
+ * Apart from the service catalog: an installed Sowel refuses a catalog entry that
+ * carries a field it does not know.
+ */
+export interface CapabilityInfo {
+  label: LocalizedText;
+  fields: CapabilityField[];
+  /** How to try an address, and the field that holds it. */
+  probe?: { kind: "mqtt" | "http" | "tcp"; url: string };
+  /** Service id → what a device of the house signs in with. */
+  deviceAccess?: Record<string, { username: string; secret: string }>;
+}
+
+/** Where an integration takes a capability from, as an admin chooses it (spec 243). */
+export type SourceChoice =
+  /** `inputs`: changed on the way, to open a port to the devices for example. */
+  | { kind: "instance"; instanceIds: string[]; inputs?: Record<string, ServiceInputValue> }
+  | {
+      kind: "new";
+      serviceId: string;
+      name?: string;
+      inputs?: Record<string, ServiceInputValue>;
+      keptData?: string;
+    }
+  /** `key`: one already used by others, whose password the browser never had. */
+  | { kind: "external"; key: string }
+  | { kind: "external"; values: Record<string, string> }
+  /** Optional requirements only. */
+  | { kind: "none" };
+
+export interface SetupRequest {
+  /** Setting key of the integration → value. */
+  settings?: Record<string, string>;
+  /** Capability → its source, those only a new service asks for included. */
+  sources?: Record<string, SourceChoice>;
+  /** Capability → other integrations that take the same source. */
+  alsoFor?: Record<string, string[]>;
+}
+
+export interface SetupStep {
+  /** `service`: install one. `open`: change its inputs. `move`: give it another source. */
+  kind: "service" | "open" | "move" | "settings" | "link" | "start";
+  serviceId?: string;
+  instanceId?: string;
+  integrationId?: string;
+  capability?: string;
+  status: "pending" | "running" | "done" | "failed";
+}
+
+/** One setup at a time, carried by the server (spec 243, FR10). */
+export interface SetupJob {
+  /** Null when it changes a service elsewhere, for all who use it. */
+  integrationId: string | null;
+  status: "running" | "done" | "failed";
+  steps: SetupStep[];
+  error: { code: string; message: string } | null;
+  startedAt: string;
+}
+
+/** A service that runs on another machine, read from the values in use. */
+export interface ExternalService {
+  /** Made from the capability and its values, never from a secret. */
+  key: string;
+  capability: string;
+  /** Without the secrets. */
+  values: Record<string, string>;
+  integrations: string[];
+  /** Managed instances that take it. */
+  instances: string[];
+}
+
+/** Where an installed integration takes a capability from. */
+export interface IntegrationSource {
+  capability: string;
+  optional: boolean;
+  multiple: boolean;
+  /** Setting keys it fills. */
+  settings: string[];
+  instances: string[];
+  /** Key of the external service, or null. */
+  external: string | null;
+}
+
+export type ProbeResult = "ok" | "unreachable" | "refused" | "unknown";
 
 /** What an instance is doing, as Docker and Sowel see it (spec 238, FR8). */
 export type ServiceState =

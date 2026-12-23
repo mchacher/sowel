@@ -69,9 +69,9 @@ A file of its own, not new fields in `services/registry.json`: installed version
 
 ## Components
 
-### New: `src/services/needs.ts`, shared by the server and the UI
+### New: `ui/src/components/connections/needs.ts`
 
-`resolveNeeds(requires, chosen, house)`, pure: each need once, in install order, with cycles, optional needs, two needs met by one service, choices the house has outgrown. The demo's version and its 14 tests are the start. The UI displays its result, and the server recomputes it from the request: it never trusts an order sent by the browser. The UI imports it as it does the other shared modules, or through a copied file guarded by a test if the build does not allow it.
+`resolveNeeds(requires, chosen, house)`, pure: each need once, in install order, with cycles, optional needs, two needs met by one service, choices the house has outgrown. It decides what the form offers, and stays in the UI. The server does not trust its order: it receives one source per capability, works out the order from the catalogue and refuses what does not hold together.
 
 ### New: `src/services/setup-runner.ts`
 
@@ -79,15 +79,19 @@ Owns the job: `{ integrationId, steps: [{ kind, serviceId?, instanceId?, status 
 
 `InstallRequest.plugins` is not used here: links are written by the runner, explicitly, for every need, "already installed" included. That answers who writes the link.
 
-### New: `src/services/sources.ts`
+### Sources, in `ServiceWiring`
 
 - `externals()`: groups the unlinked, filled requirements of the plugins and the `external` values of the instances by capability and non-secret values. Key: a hash of both, without secrets, so it can be in a URL.
-- `change(integrationId, capability, source, alsoFor)`: for each integration, moves its own services that take the capability (`ServiceManager.reconfigure` with `requires`, then `follow` brings the plugin), then the integration itself. Run by the setup runner, since a new instance may have to be installed first.
-- `probe(capability, values)`: 5 s, one try, answers `ok`, `unreachable`, `refused` or `unknown`. Admin only; the raw error goes to the log, not to the answer.
+- Changing a source is a setup like another: the services of the integration that take the capability move first (`ServiceManager.reconfigure` with `requires`), then the integration itself, then those named in `alsoFor`.
+- A choice can name an external service by its key: the browser never had its password.
+
+### New: `src/services/probe.ts`
+
+5 s, one try, answers `ok`, `unreachable`, `refused` or `unknown`. Admin only.
 
 ### Changed: `GET /api/v1/integrations`
 
-Adds `connection`, `latestVersion`, `missing` (capabilities not met), `sources` (per capability: instance ids, external key or none). `serviceIssue` stays the first cause; `serviceIssues` lists all of them (FR8, two faults at once).
+Adds `connection`, `latestVersion`, `missing` (capabilities not met, unless devices answer: a plugin may live on its default address, never saved), `sources` (per capability: instance ids, external key or none). `serviceIssue` stays the first cause; `serviceIssues` lists all of them (FR8, two faults at once).
 
 ### Changed: `IntegrationPlugin`
 
@@ -141,7 +145,7 @@ No migration.
 
 ## Related work
 
-- PR #1459 (spec 240, host-network services) touches `service-manager.ts` and `manifest.ts`. Slice B starts after it is merged or closed.
+- PR #1459 (spec 240, host-network services) touches `service-manager.ts` and `manifest.ts`. It is still open: slice B is written on `main` and changes few lines there, whichever comes second is rebased.
 - PR #1460 is being split; its parts in `service-manager.ts` and `plugin-loader.ts` are rebased the same way.
 
 ## Files changed

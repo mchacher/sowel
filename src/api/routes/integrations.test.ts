@@ -82,6 +82,35 @@ describe("GET /api/v1/integrations declarations (spec 243)", () => {
   });
 });
 
+describe("GET /api/v1/integrations services (spec 243)", () => {
+  const source = { capability: "mqtt-broker", optional: false, instances: [], external: null };
+  const issues = [{ instanceId: "a" }, { instanceId: "b" }];
+  const wiring = (over = {}) => ({
+    serviceWiring: { sources: () => [{ ...source, ...over }], diagnoseAll: () => issues },
+  });
+
+  it("tells a required service that is missing, not an optional or a linked one", async () => {
+    expect((await list(plugin(), wiring())).missing).toEqual(["mqtt-broker"]);
+    expect((await list(plugin(), wiring({ optional: true }))).missing).toBeUndefined();
+    expect((await list(plugin(), wiring({ instances: ["i"] }))).missing).toBeUndefined();
+    expect((await list(plugin(), wiring({ external: "key" }))).missing).toBeUndefined();
+  });
+
+  it("takes devices that answer as the proof that nothing is missing", async () => {
+    const device = (status: string) => ({
+      deviceManager: { getAll: () => [{ integrationId: "zigbee2mqtt", status }] },
+    });
+    expect((await list(plugin(), { ...wiring(), ...device("online") })).missing).toBeUndefined();
+    expect((await list(plugin(), { ...wiring(), ...device("offline") })).missing).toHaveLength(1);
+  });
+
+  it("gives every service at fault, unless the integration is connected", async () => {
+    expect((await list(plugin(), wiring())).serviceIssues).toEqual(issues);
+    const connected = plugin({ getStatus: () => "connected" });
+    expect((await list(connected, wiring())).serviceIssues).toBeUndefined();
+  });
+});
+
 describe("POST /api/v1/integrations/:id/start", () => {
   async function post(p: IntegrationPlugin) {
     const registry = new IntegrationRegistry(logger);

@@ -1,10 +1,14 @@
 import type Database from "better-sqlite3";
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type {
+  CapabilityInfo,
+  ExternalService,
+  IntegrationSource,
   PluginManifest,
   PluginRequirement,
   PluginRequirementView,
@@ -23,6 +27,8 @@ export interface ServiceWiringDeps {
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   /** Manifests of the installed plugins, disabled ones included. */
   manifests: () => PluginManifest[];
+  /** Spec 243 — says which fields of a capability are secret. */
+  capabilities?: Record<string, CapabilityInfo>;
   eventBus: EventBus;
   logger: Logger;
 }
@@ -241,6 +247,142 @@ export class ServiceWiring implements PluginWiring {
     }
   }
 
+  /** Every source of an instance, as `reconfigure` takes them (spec 243). */
+  sourcesOf(instanceId: string): Record<string, ServiceRequirementSource> {
+    const needs = this.store.get(instanceId)?.entry.manifest.requires ?? [];
+    return Object.fromEntries(
+      needs.flatMap(({ capability }) => {
+        const source = this.sourceOf(instanceId, capability);
+        return source ? [[capability, source] as const] : [];
+      }),
+    );
+  }
+
+  /** Where an installed plugin takes each of its requirements from (spec 243). */
+  sources(pluginId: string): IntegrationSource[] {
+    const manifest = this.manifest(pluginId);
+    return this.requirements(pluginId).map((view) => {
+      const need = requirementsOf(manifest).find((n) => n.capability === view.capability)!;
+      return {
+        capability: view.capability,
+        optional: view.optional,
+        multiple: view.multiple,
+        settings: view.settings,
+        instances: view.instances,
+        external:
+          view.met && view.instances.length === 0
+            ? this.externalKey(view.capability, this.typedValues(pluginId, need))
+            : null,
+      };
+    });
+  }
+
+  /** The values a plugin has in its own settings for a requirement. */
+  private typedValues(pluginId: string, need: PluginRequirement): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(need.settings).map(([field, key]) => [field, this.setting(pluginId, key)]),
+    );
+  }
+
+  /** A field is secret as soon as anything that knows the capability says so. */
+  private isSecret(capability: string, field: string): boolean {
+    if (this.deps.capabilities?.[capability]?.fields.some((f) => f.key === field && f.secret)) {
+      return true;
+    }
+    const inServices = this.store
+      .list()
+      .flatMap((i) => i.entry.manifest.requires)
+      .some(
+        (r) => r.capability === capability && r.fields.some((f) => f.key === field && f.secret),
+      );
+    if (inServices) return true;
+    return this.deps.manifests().some((manifest) =>
+      requirementsOf(manifest).some((need) => {
+        const setting = need.capability === capability ? need.settings[field] : undefined;
+        return manifest.settings?.some((s) => s.key === setting && s.type === "password");
+      }),
+    );
+  }
+
+  private publicValues(capability: string, values: Record<string, string>) {
+    return Object.fromEntries(
+      Object.entries(values)
+        .map(([field, value]) => [field, value.trim()] as const)
+        .filter(([field, value]) => value !== "" && !this.isSecret(capability, field))
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  }
+
+  private externalKey(capability: string, values: Record<string, string>): string {
+    const text = JSON.stringify([capability, this.publicValues(capability, values)]);
+    return createHash("sha256").update(text).digest("hex").slice(0, 16);
+  }
+
+  /**
+   * The services that run elsewhere (spec 243, FR7), read from what plugins and
+   * instances use: same capability and same values, secrets aside, make one.
+   */
+  private readExternals(): Array<ExternalService & { secretValues: Record<string, string> }> {
+    const found = new Map<string, ExternalService & { secretValues: Record<string, string> }>();
+    const add = (
+      capability: string,
+      values: Record<string, string>,
+      user: { integration?: string; instance?: string },
+    ) => {
+      const key = this.externalKey(capability, values);
+      const entry = found.get(key) ?? {
+        key,
+        capability,
+        values: this.publicValues(capability, values),
+        integrations: [],
+        instances: [],
+        secretValues: values,
+      };
+      if (user.integration) entry.integrations.push(user.integration);
+      if (user.instance) entry.instances.push(user.instance);
+      found.set(key, entry);
+    };
+    for (const manifest of this.deps.manifests()) {
+      const views = this.requirements(manifest.id);
+      for (const need of requirementsOf(manifest)) {
+        const view = views.find((v) => v.capability === need.capability);
+        if (!view?.met || view.instances.length > 0) continue;
+        add(need.capability, this.typedValues(manifest.id, need), { integration: manifest.id });
+      }
+    }
+    for (const instance of this.store.list()) {
+      for (const [capability, values] of Object.entries(instance.external)) {
+        add(capability, values, { instance: instance.id });
+      }
+    }
+    return [...found.values()];
+  }
+
+  /** Without any secret. */
+  externals(): ExternalService[] {
+    return this.readExternals().map(({ secretValues: _, ...entry }) => entry);
+  }
+
+  /** The values in use behind a key, secrets included: for the server only. */
+  externalValues(key: string): ExternalService & { all: Record<string, string> } {
+    const entry = this.readExternals().find((e) => e.key === key);
+    if (!entry)
+      throw new ServiceError(404, "unknown_external", "This service is not used any more");
+    const { secretValues, ...rest } = entry;
+    return { ...rest, all: secretValues };
+  }
+
+  /** What was typed over what is in use: a secret left empty is kept. */
+  mergeExternal(key: string, typed: Record<string, string>): Record<string, string> {
+    const { capability, all } = this.externalValues(key);
+    const merged = { ...all };
+    for (const [field, value] of Object.entries(typed)) {
+      if (value === "" && this.isSecret(capability, field)) continue;
+      merged[field] = value.trim();
+    }
+    return merged;
+  }
+
   /** The installed plugins linked to an instance. */
   private pluginsOf(instanceId: string): string[] {
     const linked = this.store
@@ -273,8 +415,8 @@ export class ServiceWiring implements PluginWiring {
     );
   }
 
-  /** Give a plugin the source an instance uses: a link, or the values typed for it. */
-  private async adopt(
+  /** Give a plugin a source: a link, or values typed for a service elsewhere. */
+  async adopt(
     pluginId: string,
     capability: string,
     source: ServiceRequirementSource,
@@ -369,40 +511,39 @@ export class ServiceWiring implements PluginWiring {
 
   // ── Diagnosis ─────────────────────────────────────────────
 
-  /**
-   * The managed service that keeps a plugin from connecting, or null. Goes to
-   * the end of the chain first: Zigbee2MQTT stops when its broker does, and it
-   * is the broker one has to start.
-   */
+  /** The first of `diagnoseAll`: what one has to fix before anything else. */
   diagnose(pluginId: string): ServiceIssue | null {
+    return this.diagnoseAll(pluginId)[0] ?? null;
+  }
+
+  /**
+   * Every managed service that keeps a plugin from connecting. The end of the
+   * chain comes first: Zigbee2MQTT stops when its broker does, and it is the
+   * broker one has to start. A dongle unplugged meanwhile is still told.
+   */
+  diagnoseAll(pluginId: string): ServiceIssue[] {
     const seen = new Set<string>();
-    const look = (instanceId: string): ServiceInstance | null => {
-      if (seen.has(instanceId)) return null;
+    const found: ServiceInstance[] = [];
+    const look = (instanceId: string): void => {
+      if (seen.has(instanceId)) return;
       seen.add(instanceId);
-      for (const providerId of Object.values(this.store.requiresOf(instanceId))) {
-        const deeper = look(providerId);
-        if (deeper) return deeper;
-      }
+      for (const providerId of Object.values(this.store.requiresOf(instanceId))) look(providerId);
       const instance = this.store.get(instanceId);
-      return instance && instance.state !== "running" ? instance : null;
+      if (instance && instance.state !== "running") found.push(instance);
     };
     const manifest = this.deps.manifests().find((m) => m.id === pluginId);
-    if (!manifest) return null;
+    if (!manifest) return [];
     // A link may outlive the requirement, when an update of the plugin drops it.
     const needs = new Set(requirementsOf(manifest).map((need) => need.capability));
-    for (const link of this.linksOf(pluginId).filter((l) => needs.has(l.capability))) {
-      const found = look(link.instanceId);
-      if (found) {
-        return {
-          instanceId: found.id,
-          name: found.name,
-          state: found.state,
-          reason: found.stateReason,
-          action: actionFor(found),
-        };
-      }
-    }
-    return null;
+    for (const link of this.linksOf(pluginId))
+      if (needs.has(link.capability)) look(link.instanceId);
+    return found.map((instance) => ({
+      instanceId: instance.id,
+      name: instance.name,
+      state: instance.state,
+      reason: instance.stateReason,
+      action: actionFor(instance),
+    }));
   }
 }
 

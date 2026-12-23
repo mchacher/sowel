@@ -11,12 +11,12 @@ Four pull requests, each one releasable. A and B change nothing visible. C repla
 - [x] A.3 Registry: `connection` for every integration, EN and FR. Each "what one must have" and each guide checked against the plugin's code, and its README when it has one, not taken from the demo
 - [x] A.4 `GET /integrations` and the store serve them; bounds enforced by `PUT /settings`
 
-### Slice B: server (after PR #1459)
+### Slice B: server
 
-- [ ] B.1 `needs.ts` and its tests, from the demo
-- [ ] B.2 `services/capabilities.json` and its loader; `sources.ts`: externals, change, probe
-- [ ] B.3 `setup-runner.ts`, routes, event; kept data asked before the start
-- [ ] B.4 `missing`, `sources`, `serviceIssues` in `GET /integrations`
+- [x] B.1 Order and checks of the services to install, in `setup-runner.ts`; what the form offers (`needs.ts`) comes with the pages
+- [x] B.2 `services/capabilities.json` and its loader; `sources.ts`: externals, change, probe
+- [x] B.3 `setup-runner.ts`, routes, event; kept data asked before the start
+- [x] B.4 `missing`, `sources`, `serviceIssues` in `GET /integrations`
 
 ### Slice C: pages
 

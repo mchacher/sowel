@@ -12,6 +12,7 @@ import type {
   ServiceCatalogEntry,
   ServiceInstance,
 } from "../shared/types.js";
+import { loadCapabilities } from "./capabilities.js";
 import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
@@ -122,6 +123,10 @@ describe("ServiceWiring", () => {
       settingsManager: settings,
       integrationRegistry: { getById: () => integration as never },
       manifests: () => manifests,
+      capabilities: loadCapabilities(
+        logger,
+        resolve(import.meta.dirname, "../../services/capabilities.json"),
+      ),
       eventBus,
       logger,
     });
@@ -305,6 +310,74 @@ describe("ServiceWiring", () => {
     ] as const)("%s (%s): %s", (state, stateReason, action) => {
       store.update("a", { state, stateReason });
       expect(wiring.diagnose("zigbee2mqtt")).toMatchObject({ state, action });
+    });
+  });
+
+  describe("sources and services elsewhere (spec 243)", () => {
+    const type = (values: Record<string, string>) =>
+      settings.setMany(
+        Object.fromEntries(
+          Object.entries(values).map(([k, v]) => [`integration.zigbee2mqtt.${k}`, v]),
+        ),
+      );
+
+    it("makes one entry of the same address, whoever uses it, and never shows a secret", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me", mqtt_password: "hush" });
+      const external = { url: "mqtt://nas:1883", username: "me", password: "other" };
+      z2m("house", "zigbee2mqtt", { external: { "mqtt-broker": external } });
+      // Linked to the broker in the fixture: an address typed beside does not count.
+      const found = wiring.externals().filter((e) => e.capability === "mqtt-broker");
+      expect(found).toEqual([
+        {
+          key: expect.stringMatching(/^[0-9a-f]{16}$/),
+          capability: "mqtt-broker",
+          values: { url: "mqtt://nas:1883", username: "me" },
+          integrations: ["zigbee2mqtt"],
+          instances: ["house"],
+        },
+      ]);
+    });
+
+    it("makes two entries of two users at the same address", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me" });
+      z2m("house", "t", {
+        external: { "mqtt-broker": { url: "mqtt://nas:1883", username: "you", password: "" } },
+      });
+      expect(new Set(wiring.externals().map((e) => e.key)).size).toBe(2);
+    });
+
+    it("tells the source of each requirement, and none for a default never saved", async () => {
+      expect(wiring.sources("zigbee2mqtt").map((s) => [s.instances, s.external])).toEqual([
+        [[], null],
+        [[], null],
+      ]);
+      await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+      type({ base_topic: "zigbee2mqtt" });
+      const [broker, topic] = wiring.sources("zigbee2mqtt");
+      expect(broker).toMatchObject({ instances: ["broker"], external: null });
+      expect(topic).toMatchObject({ instances: [], external: expect.any(String), multiple: true });
+    });
+
+    it("keeps a secret left empty, and nothing else", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me", mqtt_password: "hush" });
+      const { key } = wiring.externals()[0];
+      expect(wiring.mergeExternal(key, { url: " mqtt://b ", username: "", password: "" })).toEqual({
+        url: "mqtt://b",
+        username: "",
+        password: "hush",
+      });
+      expect(() => wiring.externalValues("nope")).toThrow(/not used any more/);
+    });
+
+    it("tells every fault of a chain, the end of it first", async () => {
+      z2m("house", "zigbee2mqtt", { state: "needs_attention", stateReason: "device_missing" });
+      await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"]);
+      store.update("broker", { state: "stopped" });
+      expect(wiring.diagnoseAll("zigbee2mqtt")).toMatchObject([
+        { instanceId: "broker", action: "start" },
+        { instanceId: "house", action: "choose_device" },
+      ]);
+      expect(wiring.diagnose("zigbee2mqtt")?.instanceId).toBe("broker");
     });
   });
 });
