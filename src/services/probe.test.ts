@@ -44,7 +44,7 @@ describe("probe (spec 243, FR7)", () => {
     );
     expect(Date.now() - started).toBeLessThan(2_000);
     for (const url of ["", "nas", "file:///etc/passwd", "http://nas"]) {
-      expect(await probe(info("mqtt"), { url }, 200)).toBe("unreachable");
+      expect(await probe(info("mqtt"), { url }, 200)).toBe("malformed");
     }
   });
 
@@ -56,7 +56,7 @@ describe("probe (spec 243, FR7)", () => {
     status = 401;
     expect(await probe(info("http"), { url: `http://${address}` })).toBe("refused");
     expect(await probe(info("tcp"), { url: address })).toBe("ok");
-    expect(await probe(info("tcp"), { url: "127.0.0.1" })).toBe("unreachable");
+    expect(await probe(info("tcp"), { url: "127.0.0.1" })).toBe("malformed");
   });
 
   it("does not claim anything of a capability it cannot try", async () => {

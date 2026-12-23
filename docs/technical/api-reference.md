@@ -878,7 +878,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | `GET`    | `/api/v1/plugins/:id/requirements`              | What a plugin needs, and the services linked to it.                                                               |
 | `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Link services to a need. Body: `{ instanceIds }`; an empty list detaches.                                         |
 
-A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` lists each set of data with its `name`, `containerName` and `createdAt`.
 
 An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version.
 
@@ -886,15 +886,15 @@ Events, on the `system` topic, delivered to administrators only: `service.status
 
 #### An integration and its services in one go (spec 243)
 
-| Method   | Endpoint                         | Description                                                                                                                                                                              |
-| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/api/v1/integrations/:id/setup` | Download an integration, install the services it needs, link them, save its settings, start it. Body below. 202 with the job; everything is checked first, and a refusal starts nothing. |
-| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`.                                                                                                                     |
-| `DELETE` | `/api/v1/integrations/setup`     | Dismiss a failed job. 409 while one runs.                                                                                                                                                |
-| `GET`    | `/api/v1/services/capabilities`  | Per capability: its label, the fields of an external one, how to try it, what a device signs in with.                                                                                    |
-| `GET`    | `/api/v1/services/external`      | The services that run elsewhere, read from the settings in use: `key`, `capability`, `values` (no secret), `integrations`, `instances`.                                                  |
-| `PUT`    | `/api/v1/services/external/:key` | New values, for all its users. Body: `{ values }`; a secret left empty is kept. 202 with a job.                                                                                          |
-| `POST`   | `/api/v1/services/probe`         | Try an address once. Body: `{ capability, values }` or `{ key, values? }`. Answers `{ result }`: `ok`, `unreachable`, `refused` or `unknown`.                                            |
+| Method   | Endpoint                         | Description                                                                                                                                                                                    |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/integrations/:id/setup` | Download an integration, install the services it needs, link them, save its settings, start it. Body below. 202 with the job; everything is checked first, and a refusal starts nothing.       |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`.                                                                                                                           |
+| `DELETE` | `/api/v1/integrations/setup`     | Dismiss a failed job. 409 while one runs.                                                                                                                                                      |
+| `GET`    | `/api/v1/services/capabilities`  | Per capability: its label, the fields of an external one, how to try it, what a device signs in with.                                                                                          |
+| `GET`    | `/api/v1/services/external`      | The services that run elsewhere, read from the settings in use: `key`, `capability`, `values` (no secret), `integrations`, `instances`.                                                        |
+| `PUT`    | `/api/v1/services/external/:key` | New values, for all its users. Body: `{ values }`; a secret left empty is kept. 202 with a job.                                                                                                |
+| `POST`   | `/api/v1/services/probe`         | Try an address once. Body: `{ capability, values }` or `{ key, values? }`. Answers `{ result }`: `ok`, `unreachable`, `refused`, `malformed` (not an address, nothing was tried) or `unknown`. |
 
 Body of a setup: `{ settings?, sources?, alsoFor?, confirmed? }`. An integration of the registry that is not installed yet is downloaded first, so the caller can leave at once (one from a personal source is installed beforehand, by fingerprint). `confirmed` accepts a community plugin. `sources` gives each capability one of:
 
@@ -903,7 +903,7 @@ Body of a setup: `{ settings?, sources?, alsoFor?, confirmed? }`. An integration
 - `{ kind: "external", key }` or `{ kind: "external", values }`: on another machine;
 - `{ kind: "none" }`: do without, for an optional requirement.
 
-`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, with `owner`: ask, then send again with `confirmed`), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. A job that ends with `integration_not_loaded` has set everything up, but Sowel could not load the integration: its logs say why. After a failure, the same request goes on: what was installed is taken as it is. A chosen service that is stopped is started, one that is broken is made again. The job is in memory: after a restart of Sowel, the integration shows what is `missing`, and the services already installed are chosen as `instance`.
+`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, with `owner`: ask, then send again with `confirmed`), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. A job that ends with `integration_not_loaded` has set everything up, but Sowel could not load the integration: its logs say why. After a failure, the same request goes on: what was installed is taken as it is. A chosen service that is stopped is started, one that is broken is made again. The job is in memory: after a restart of Sowel, the integration shows what is `missing`, and the services already installed are chosen as `instance`. A failed job carries `error: { code, message, port? }`, `port` being the one already taken.
 
 ---
 

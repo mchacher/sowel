@@ -42,6 +42,7 @@ export interface InstallRun {
 export interface KeptData {
   containerName: string;
   name: string;
+  createdAt?: string;
 }
 
 /** What a `kept_data` refusal lists; nothing for any other error. */

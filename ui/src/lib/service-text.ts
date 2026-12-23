@@ -42,11 +42,19 @@ export function serviceReasonText(
   return t("services.reason.failed", { name });
 }
 
+/** The words for a stable code of the server; undefined for one it did not foresee. */
+export function reasonOf(code: string, port: unknown, t: TFunction): string | undefined {
+  if (code === "port_taken" && typeof port === "number") {
+    return t("services.error.port_taken_known", { port });
+  }
+  const key = `services.error.${code}`;
+  return i18n.exists(key) ? t(key) : undefined;
+}
+
 /** A refusal of the services routes, in words. */
 export function serviceErrorText(err: unknown, t: TFunction): string {
-  const code = err instanceof ApiError ? err.body.code : undefined;
-  const key = `services.error.${String(code)}`;
-  return typeof code === "string" && i18n.exists(key) ? t(key) : apiErrorText(err, t);
+  const { code, port } = err instanceof ApiError ? err.body : {};
+  return (typeof code === "string" && reasonOf(code, port, t)) || apiErrorText(err, t);
 }
 
 /** `2.14.4 → 2.15.0`, or the catalog's own numbers when the software is the same. */

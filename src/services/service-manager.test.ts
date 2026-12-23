@@ -174,7 +174,10 @@ describe("ServiceManager", () => {
     const first = docker.containers.get("sowel-mosquitto")!.id;
 
     docker.portsTaken = true;
-    await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "port_taken" });
+    await expect(manager.startInstance(id)).rejects.toMatchObject({
+      code: "port_taken",
+      details: { port: 1883 },
+    });
     docker.portsTaken = false;
 
     // Cut while the container is made again, it would lack its files.
@@ -202,7 +205,8 @@ describe("ServiceManager", () => {
 
     it("at the pull", async () => {
       docker.failPull = true;
-      await installBroker();
+      const op = await manager.install({ serviceId: "mosquitto", name: "Mosquitto" });
+      expect(await op.failure).toEqual({ code: "download_failed", message: "no Internet" });
       expect(steps().at(-1)).toBe("pull failed");
       nothingLeft();
     });
@@ -1014,6 +1018,25 @@ describe("ServiceManager", () => {
       await fresh.done;
       expect(fresh.instance.containerName).toBe("sowel-zigbee2mqtt-2");
       expect(docker.volumes.size).toBe(3);
+    });
+
+    it("tells two of one name apart by their date, always in that order", async () => {
+      const broker = await uninstalled();
+      const again = await manager.install(z2m(broker, { keptData: "new" }));
+      await again.done;
+      await (
+        await manager.uninstall(again.instance.id)
+      ).done;
+      docker.volumeDates.set("sowel-zigbee2mqtt-data", "2026-12-24T10:00:00Z");
+      docker.volumeDates.set("sowel-zigbee2mqtt-2-data", "2026-03-01T10:00:00Z");
+      await expect(manager.install(z2m(broker))).rejects.toMatchObject({
+        details: {
+          kept: [
+            { containerName: "sowel-zigbee2mqtt-2", createdAt: "2026-03-01T10:00:00Z" },
+            { containerName: "sowel-zigbee2mqtt", createdAt: "2026-12-24T10:00:00Z" },
+          ],
+        },
+      });
     });
 
     it("comes back when it is chosen", async () => {

@@ -23,8 +23,8 @@ export async function probe(
       case "tcp":
         return await probeTcp(address, timeoutMs);
     }
-  } catch {
-    return "unreachable"; // not even an address
+  } catch (err) {
+    return (err as { code?: string }).code === "ERR_INVALID_URL" ? "malformed" : "unreachable";
   }
 }
 
@@ -34,7 +34,7 @@ function probeMqtt(
   timeoutMs: number,
 ): Promise<ProbeResult> {
   if (!/^(mqtts?|wss?|tcp|ssl):$/.test(new URL(address).protocol)) {
-    return Promise.resolve("unreachable");
+    return Promise.resolve("malformed");
   }
   return new Promise((resolve) => {
     const client = mqtt.connect(address, {
@@ -62,7 +62,7 @@ function probeMqtt(
 }
 
 async function probeHttp(address: string, timeoutMs: number): Promise<ProbeResult> {
-  if (!/^https?:$/.test(new URL(address).protocol)) return "unreachable";
+  if (!/^https?:$/.test(new URL(address).protocol)) return "malformed";
   const res = await fetch(address, { signal: AbortSignal.timeout(timeoutMs), redirect: "manual" });
   await res.body?.cancel();
   return res.status === 401 || res.status === 403 ? "refused" : "ok";
@@ -70,7 +70,7 @@ async function probeHttp(address: string, timeoutMs: number): Promise<ProbeResul
 
 function probeTcp(address: string, timeoutMs: number): Promise<ProbeResult> {
   const { hostname, port } = new URL(address.includes("://") ? address : `tcp://${address}`);
-  if (!port) return Promise.resolve("unreachable");
+  if (!port) return Promise.resolve("malformed");
   return new Promise((resolve) => {
     const socket = connectTcp({ host: hostname, port: Number(port), timeout: timeoutMs });
     const answer = (result: ProbeResult) => {

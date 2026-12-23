@@ -21,6 +21,8 @@ export class FakeDocker {
   lock = new OperationLock();
   containers = new Map<string, FakeContainer>();
   volumes = new Map<string, Record<string, string>>();
+  /** When a volume was made, for those a test dates. */
+  volumeDates = new Map<string, string>();
   networks: string[] = [];
   pulled: string[] = [];
   calls: string[] = [];
@@ -59,7 +61,7 @@ export class FakeDocker {
     this.volumes.has(name) ? { labels: this.volumes.get(name)! } : null;
   listVolumes = async (labels: Record<string, string>) =>
     [...this.volumes]
-      .map(([name, own]) => ({ name, labels: own }))
+      .map(([name, own]) => ({ name, labels: own, createdAt: this.volumeDates.get(name) }))
       .filter((v) => Object.entries(labels).every(([k, x]) => v.labels[k] === x));
   createVolume = async (name: string, labels: Record<string, string>) =>
     void this.volumes.set(name, labels);
@@ -120,7 +122,8 @@ export class FakeDocker {
     this.calls.push(`start ${name}`);
     if (this.portsTaken) {
       this.closed.add(c.id);
-      c.error = "failed to bind host port: address already in use";
+      c.error =
+        "failed to bind host port for 0.0.0.0:1883:172.18.0.2:1883/tcp: address already in use";
       throw new Error(c.error);
     }
     const missing = (c.options.HostConfig.Devices ?? []).some(

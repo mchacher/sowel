@@ -90,6 +90,8 @@ export interface InstallRequest {
 export interface KeptData {
   containerName: string;
   name: string;
+  /** When it was installed: two networks of one name are told apart by it. */
+  createdAt?: string;
 }
 
 /** Where an instance takes what it requires from. */
@@ -119,12 +121,18 @@ export interface ReconfigureRequest {
   requires?: Record<string, ServiceRequirementSource>;
 }
 
+interface OperationFailure {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
 /** An operation that goes on after its answer; neither promise rejects. */
 export interface StartedOperation {
   instance: ServiceInstanceView;
   done: Promise<void>;
   /** Why it failed, or null. */
-  failure: Promise<{ code: string; message: string } | null>;
+  failure: Promise<OperationFailure | null>;
 }
 
 /** What changes when an instance's container is replaced. */
@@ -743,7 +751,7 @@ export class ServiceManager implements ServiceDataExporter {
       [LABEL_SOWEL_ID]: this.deps.sowelId,
       [LABEL_SERVICE]: entry.id,
     });
-    const kept = new Map<string, string>();
+    const kept = new Map<string, KeptData>();
     for (const volume of volumes) {
       const suffix = entry.manifest.volumes
         .map((v) => volumeName("", v.name))
@@ -751,10 +759,19 @@ export class ServiceManager implements ServiceDataExporter {
       if (!suffix) continue;
       const containerName = volume.name.slice(0, -suffix.length);
       if (!taken.has(containerName)) {
-        kept.set(containerName, volume.labels[LABEL_NAME] ?? containerName);
+        kept.set(containerName, {
+          containerName,
+          name: volume.labels[LABEL_NAME] ?? containerName,
+          ...(volume.createdAt ? { createdAt: volume.createdAt } : {}),
+        });
       }
     }
-    return [...kept].map(([containerName, name]) => ({ containerName, name }));
+    // Docker lists them in any order: the form must not change under one's eyes.
+    return [...kept.values()].sort(
+      (a, b) =>
+        (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
+        a.containerName.localeCompare(b.containerName),
+    );
   }
 
   /** The Docker network of the services, with Sowel on it when it can be. */
@@ -823,6 +840,8 @@ export class ServiceManager implements ServiceDataExporter {
           409,
           "port_taken",
           `Port ${publish.hostPort} is already used on this machine`,
+          undefined,
+          { port: publish.hostPort },
         );
       }
     }
@@ -864,16 +883,21 @@ export class ServiceManager implements ServiceDataExporter {
     }
     const ref = imageRef(entry, entry.digest);
     if (await this.docker.hasImage(ref)) return;
-    await this.docker.pull(ref, (percent) => {
-      this.eventBus.emit({
-        type: "service.operation.progress",
-        instanceId,
-        operation,
-        step: "pull",
-        status: "running",
-        percent,
+    try {
+      await this.docker.pull(ref, (percent) => {
+        this.eventBus.emit({
+          type: "service.operation.progress",
+          instanceId,
+          operation,
+          step: "pull",
+          status: "running",
+          percent,
+        });
       });
-    });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      throw new ServiceError(503, "download_failed", why, { cause: err });
+    }
   }
 
   private async prepareVolumes(instance: ServiceInstance, created: string[]): Promise<void> {
@@ -1028,9 +1052,15 @@ export class ServiceManager implements ServiceDataExporter {
         });
       }
       if (/port is already allocated|address already in use/i.test(message)) {
-        throw new ServiceError(409, "port_taken", "A port it needs is already used", {
-          cause: err,
-        });
+        // "Bind for 0.0.0.0:1883 failed", "listen tcp4 0.0.0.0:1883", "[::]:1883".
+        const port = /[\d\]]:(\d+)/.exec(message)?.[1];
+        throw new ServiceError(
+          409,
+          "port_taken",
+          "A port it needs is already used",
+          { cause: err },
+          port ? { port: Number(port) } : undefined,
+        );
       }
       throw err;
     }
@@ -1842,7 +1872,11 @@ export class ServiceManager implements ServiceDataExporter {
         const reason = err instanceof ServiceError ? err.code : "failed";
         const attention = reason === "device_missing" || reason === "foreign_container";
         this.setState(id, attention ? "needs_attention" : "error", reason);
-        return { code: reason, message: err instanceof Error ? err.message : String(err) };
+        return {
+          code: reason,
+          message: err instanceof Error ? err.message : String(err),
+          ...(err instanceof ServiceError && err.details ? { details: err.details } : {}),
+        };
       } finally {
         this.busy.delete(id);
         release();

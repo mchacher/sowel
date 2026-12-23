@@ -9,7 +9,7 @@ import { PluginIcon } from "../plugins/PluginIcon";
 import { btnLink, Notice } from "../services/ServiceBits";
 import { InputField, TextField } from "../services/ServiceForm";
 import { KeptDataChoice } from "../services/ServicePanel";
-import { btnSecondary } from "../shared-access/ui";
+import { ProbeDoubt } from "./ProbeDoubt";
 import { externalFields, installable, sourcesInUse, type House, type Need } from "./needs";
 import { CATALOGUE } from "./paths";
 import { capabilityName } from "./texts";
@@ -90,21 +90,7 @@ export function NeedsFields({
             </div>
           ),
       )}
-      {form.doubt && (
-        <Notice
-          kind="warn"
-          title={t(`connections.probe.${form.doubt.result}`, {
-            name: capabilityName(form.doubt.capability, house),
-          })}
-          actions={
-            <button type="button" className={btnSecondary} onClick={onInsist}>
-              {t("connections.probe.insist")}
-            </button>
-          }
-        >
-          {t("connections.probe.hint")}
-        </Notice>
-      )}
+      {form.doubt && <ProbeDoubt {...form.doubt} house={house} onInsist={onInsist} />}
     </div>
   );
 }

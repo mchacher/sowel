@@ -139,6 +139,7 @@ describe("the catalogue", () => {
     expect(entry.group).toBe("other");
     expect(matches(entry, "pluviometre acme")).toBe(true);
     expect(matches(entry, "brok", ["Broker"])).toBe(true);
+    expect(matches(entry, "weather", ["Weather and air"])).toBe(true);
     expect(matches(entry, "lamp")).toBe(false);
   });
 
