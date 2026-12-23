@@ -14,6 +14,7 @@ import { VmcControl } from "./VmcControl";
 import { useEquipmentState } from "./useEquipmentState";
 import { TYPE_LABELS } from "./equipment-type-meta";
 import { familyOf, tileClasses } from "../../lib/equipment-family";
+import { shownStatus } from "../../lib/shown-status";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import type { Translate } from "../../i18n/translate";
@@ -61,10 +62,8 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
   } = useEquipmentState(equipment);
 
   // Spec 116 — offline, nothing on the card reads as live, as on the zone page.
-  // An equipment with no data bound counts as offline there too, but no device
-  // is lost and the subtitle already says it.
-  const hasData = equipment.dataBindings.length > 0;
-  const offline = hasData && (equipment.status === "offline" || annexOrders.down);
+  const status = shownStatus(equipment);
+  const offline = status === "offline" || annexOrders.down;
 
   return (
     <div
@@ -101,13 +100,11 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
             {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
           </span>
           {/* With the type, so it wraps below it on a narrow card (#1499). */}
-          {hasData && (
-            <EquipmentStatusBadge
-              status={equipment.status}
-              reason={equipment.statusReason}
-              iconOnly={equipment.status === "degraded"}
-            />
-          )}
+          <EquipmentStatusBadge
+            status={status}
+            reason={equipment.statusReason}
+            iconOnly={status === "degraded"}
+          />
         </div>
       </Link>
 

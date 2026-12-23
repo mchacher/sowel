@@ -43,6 +43,7 @@ import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { shownStatus } from "../../lib/shown-status";
 import {
   booleanSensorTone,
   formatSensorValue,
@@ -360,7 +361,7 @@ export function EquipmentDetailSheet({
         icon={customIcon}
         aside={
           <>
-            <EquipmentStatusBadge status={equipment.status} reason={equipment.statusReason} />
+            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
             {modePills}
           </>
         }
@@ -1199,7 +1200,7 @@ function ZoneSensorsDetail({
 function ZoneSensorRow({ equipment, label }: { equipment: EquipmentWithDetails; label: string }) {
   const { t } = useTranslation();
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
-  const offline = equipment.status === "offline";
+  const offline = shownStatus(equipment) === "offline";
   return (
     <Link
       to={`/equipments/${equipment.id}`}

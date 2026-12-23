@@ -72,6 +72,11 @@ describe.each([
     expect(screen.getByText(/21[.,]5/)).toBeTruthy();
   });
 
+  it("marks nothing on a sensor with no data bound, whose status is offline too", () => {
+    show({ ...make("offline"), dataBindings: [] });
+    expect(screen.queryByText("Disconnected")).toBeNull();
+  });
+
   it("leaves an offline button's last press alone", () => {
     show(make("offline", "button"));
     expect(screen.queryByText("Disconnected")).toBeNull();
