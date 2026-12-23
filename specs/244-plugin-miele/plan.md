@@ -5,7 +5,7 @@
 ### Slice A: API check
 
 - A.1: get client credentials from the Miele developer portal.
-- A.2: a throwaway script logs in, reads the devices, the levels and the stream of the WCH870. It settles the "To Confirm" list. Payloads are anonymized (serial number) before they become test fixtures.
+- A.2: a throwaway script logs in, reads the devices, the levels and the stream of the WCH870. It settles what the documentation leaves open (see `spec.md`). Payloads are anonymized (serial number) before they become test fixtures.
 
 ### Slice B: Plugin (own repository)
 

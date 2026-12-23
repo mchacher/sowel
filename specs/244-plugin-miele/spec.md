@@ -1,6 +1,7 @@
 # Spec 244: Miele washing machine
 
 Status: draft, for the maintainer's review before any registry change.
+Issue: mchacher/sowel#1503.
 
 ## Context
 
@@ -60,8 +61,8 @@ One device per washing machine. All keys are maker-neutral, and the first six ar
 | `failure`            | boolean | `generic`         |      | `signalFailure`                                                         |
 | `cycle_energy`       | number  | `generic`         | kWh  | `ecoFeedback.currentEnergyConsumption`, as the machine reports it       |
 | `cycle_water`        | number  | `generic`         | L    | `ecoFeedback.currentWaterConsumption`                                   |
-| `detergent_level_1`  | number  | `generic`         | %    | `fillingLevels.twinDosContainer1FillingLevel`                           |
-| `detergent_level_2`  | number  | `generic`         | %    | `fillingLevels.twinDosContainer2FillingLevel`                           |
+| `detergent_level_1`  | number  | `generic`         | %    | `twinDosContainer1FillingLevel`                                         |
+| `detergent_level_2`  | number  | `generic`         | %    | `twinDosContainer2FillingLevel`                                         |
 
 A value of `null` or `-32768` means "not available" and is never published as a number. The two detergent keys are declared only on a machine that reports at least one level.
 
@@ -107,7 +108,11 @@ A machine that also sits behind a metering plug has two sources for the same ene
 - `CUSTOM_ICON_REGISTRY` gains `washing_machine`, a drawing in the style of the others with an `on` state, offered first for `appliance`.
 - The appliance tile, on desktop and mobile, shows the chosen icon. With no choice, the tile looks as it does today.
 
-### FR9: Privacy
+### FR9: Appliance tile opens its panel
+
+A click or a tap on an appliance tile opens a sheet with the content of the equipment page's panel (FR7), and the link to that page. Until now such a tile did nothing. In edit mode it still does nothing.
+
+### FR10: Privacy
 
 Miele uses the serial number as the device id. Sowel only gets a stable name made of the model and the last four digits (`Miele WCH870 1234`), because the core uses it as the source id and logs it. The plugin logs neither the full serial number, nor tokens, nor raw payloads.
 
@@ -119,9 +124,10 @@ Miele uses the serial number as the device id. Sowel only gets a stable name mad
 - [ ] AC4: a new `appliance` equipment on that device binds `state` with no manual step.
 - [ ] AC5: over a full cycle, the sum of `energy` equals the machine's final figure, including with a plugin restart in the middle.
 - [ ] AC6: the user can pick the washing machine icon, and the tile shows it on desktop and mobile.
-- [ ] AC7: phases and states read in English and in French.
-- [ ] AC8: a SmartThings washer already in use looks and works as before.
-- [ ] AC9: with a revoked token the integration says to connect again, and makes no further token request.
+- [ ] AC7: clicking the tile, on desktop and mobile, shows the detergent levels, also with the machine off.
+- [ ] AC8: phases and states read in English and in French.
+- [ ] AC9: a SmartThings washer already in use looks and works as before.
+- [ ] AC10: with a revoked token the integration says to connect again, and makes no further token request.
 
 ## Edge Cases
 
@@ -137,21 +143,24 @@ Miele uses the serial number as the device id. Sowel only gets a stable name mad
 2. Are the neutral keys of FR3 (`cycle_energy`, `cycle_water`, `detergent_level_1`, `detergent_level_2`) the ones you want other appliance plugins to follow?
 3. Spec 243 (#1491, open) adds a `connection` block to each registry entry. Should the Miele entry carry one from the start, if #1491 is merged first?
 
-## To Confirm on the Real Machine
+## Checked on the Real Machine
 
-These come from Miele's documentation and from the open-source client Home Assistant uses, not from our own test:
+Read on a WCH870 (EK057 module), switched off, on 2026-12-24:
 
-- Miele has two login servers. The plan is to use the new one, `auth.domestic.miele-iot.com`, whose scopes match the current documentation. Home Assistant's code still points to the older one.
-- Whether Miele accepts a local network address as `redirect_uri`.
-- How long tokens last, and whether the refresh token changes at each use.
-- Which FR3 values the WCH870 really reports.
+- The new login server, `auth.domestic.miele-iot.com`, accepts new credentials and a `http://localhost` redirect.
+- An access token lasts 1 hour, a refresh token 1 year, and the refresh token changes at each use.
+- The machine stays readable when off: status 1, `ecoFeedback` null, both detergent levels present.
+- The answer for one machine's levels has the fields at its top level, with no `fillingLevels` wrapper.
+- The stream sends the state of every device right after the connection.
+
+Still to check: a full cycle (phases, times, consumption, status codes), and a local network address as `redirect_uri`.
 
 ## Docs Delta
 
-| Page (EN and FR)                     | Change                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| `docs/user/equipments.md` + `.fr.md` | Appliance row: program, door, cycle consumption, detergent levels, new states |
-| `docs/user/dashboard.md` + `.fr.md`  | The washing machine icon can be picked for an appliance tile                  |
+| Page (EN and FR)                     | Change                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `docs/user/equipments.md` + `.fr.md` | Appliance row: program, door, cycle consumption, detergent levels, new states        |
+| `docs/user/dashboard.md` + `.fr.md`  | The washing machine icon can be picked for an appliance tile; the tile opens a panel |
 
 Screenshots to retake: none planned.
 
