@@ -248,11 +248,14 @@ export class ModeManager {
   }
 
   /**
-   * Recipes are switched off first, across all impacts: stopping one may send
-   * its own eco/off order, which must not land after (and beat) the mode's.
+   * Recipes are switched off, then given their new params, before anything
+   * else, across all impacts: stopping one may send its own eco/off order, and
+   * the mode's must go out after it. This orders the calls: a stop() that waits
+   * before sending can still land last.
    */
   private executeImpacts(impacts: ZoneModeImpact[], modeName: string, source: OrderSource): void {
-    const isOff = (a: ZoneModeImpactAction) => a.type === "recipe_toggle" && !a.enabled;
+    const pass = (a: ZoneModeImpactAction) =>
+      a.type === "recipe_toggle" && !a.enabled ? 0 : a.type === "recipe_params" ? 1 : 2;
     const run = (impact: ZoneModeImpact, action: ZoneModeImpactAction) => {
       try {
         this.executeAction(action, modeName, source);
@@ -263,9 +266,9 @@ export class ModeManager {
         );
       }
     };
-    for (const impact of impacts) for (const a of impact.actions.filter(isOff)) run(impact, a);
-    for (const impact of impacts)
-      for (const a of impact.actions.filter((x) => !isOff(x))) run(impact, a);
+    for (const current of [0, 1, 2])
+      for (const impact of impacts)
+        for (const a of impact.actions.filter((x) => pass(x) === current)) run(impact, a);
   }
 
   private executeAction(action: ZoneModeImpactAction, modeName: string, source: OrderSource): void {
