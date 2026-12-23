@@ -11,10 +11,10 @@ import type { EventBus } from "../../core/event-bus.js";
 
 const logger = createLogger("silent").logger;
 
-async function makeApp(opts: { connected: boolean; equipments?: unknown[] }) {
+async function makeApp(opts: { connected: boolean; equipments?: unknown[]; known?: boolean }) {
   const app = Fastify();
   const equipmentManager = {
-    getById: () => null,
+    getById: () => (opts.known ? ({ id: "eq1" } as never) : null),
     getAllWithDetails: () => opts.equipments ?? [],
     getDataBindingsWithValues: () => [],
   } as unknown as EquipmentManager;
@@ -85,5 +85,24 @@ describe("GET /api/v1/history/zone/:zoneId", () => {
     // The equipment route would answer 404 "Equipment not found"
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ zoneId: "z1", resolution: "raw" });
+  });
+});
+
+describe("GET /api/v1/history/:equipmentId/:alias — date validation", () => {
+  it.each(["from=garbage", "from=-5x", "to=not-a-date"])("answers 400 for %s", async (q) => {
+    const app = await makeApp({ connected: true, known: true });
+    const res = await app.inject({ method: "GET", url: `/api/v1/history/eq1/power?${q}` });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("GET /api/v1/history/sparkline/zone/:zoneId/:category", () => {
+  it("answers 404 for an unknown zone", async () => {
+    const app = await makeApp({ connected: true });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/history/sparkline/zone/nope/power",
+    });
+    expect(res.statusCode).toBe(404);
   });
 });

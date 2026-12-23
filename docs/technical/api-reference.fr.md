@@ -518,7 +518,7 @@ Les bodies des routes plugins sont validés par schéma (issue #597). `repo` doi
 
 `confirmed` et `expectedSha256`, sur l'installation et la mise à jour, acceptent leur propre type ou `null`, `null` valant absent comme auparavant. Une valeur du mauvais type est désormais refusée : `"confirmed": "true"` installait comme si l'admin avait confirmé, parce que le drapeau n'était lu que pour sa véracité, ce qui neutralisait silencieusement l'étape de confirmation. Un body qui n'est pas un objet est refusé sur la mise à jour, là où il était déstructuré en rien et la mise à jour effectuée quand même.
 
-Toutes les écritures ici sont réservées aux admins, et la vérification s'applique avant la validation pour qu'un non-admin envoyant un body malformé apprenne d'abord qu'il n'y a pas droit. `GET /api/v1/plugins/:id/oauth/callback` fait exception et ne porte aucune session : c'est le fournisseur OAuth qui y redirige.
+Toutes les écritures ici sont réservées aux admins, et la vérification s'applique avant la validation pour qu'un non-admin envoyant un body malformé apprenne d'abord qu'il n'y a pas droit. `GET /api/v1/plugins/:id/oauth/callback` fait exception et ne porte aucune session : c'est le fournisseur OAuth qui y redirige. Elle est liée au clic de l'admin : `GET /plugins/:id/oauth/url` pose un `state` aléatoire à usage unique (10 minutes, remplaçant celui que le plugin aurait mis dans son URL) et le callback refuse tout autre appel avec `?oauth_error=state`, avant d'appeler le plugin.
 
 !!! note "Poignées de confirmation (409)"
 `install` et `update` répondent `409` quand une confirmation explicite est requise :

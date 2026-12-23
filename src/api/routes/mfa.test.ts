@@ -172,6 +172,23 @@ describe("MFA routes (spec 151)", () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it("answers 429 at /auth/mfa/verify after 10 wrong codes, even with a fresh mfaToken", async () => {
+    const { accessToken } = await login();
+    await enrollAndConfirm(accessToken);
+    const verify = async (code: string) => {
+      const { mfaToken } = await login();
+      return ctx.app.inject({
+        method: "POST",
+        url: "/api/v1/auth/mfa/verify",
+        payload: { mfaToken, code },
+      });
+    };
+    for (let i = 0; i < 10; i++) expect((await verify("000000")).statusCode).toBe(401);
+    const locked = await verify("000000");
+    expect(locked.statusCode).toBe(429);
+    expect(Number(locked.headers["retry-after"])).toBeGreaterThan(0);
+  }, 20_000); // 12 password hashes: over 5 s on a loaded machine
+
   it("issues full tokens on a correct code at /auth/mfa/verify", async () => {
     const { accessToken } = await login();
     const { secret } = await enrollAndConfirm(accessToken);

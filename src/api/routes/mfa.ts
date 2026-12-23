@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AuthService } from "../../auth/auth-service.js";
 import { AuthError } from "../../auth/auth-service.js";
-import type { MfaService } from "../../auth/mfa-service.js";
+import { MfaLockedError, type MfaService } from "../../auth/mfa-service.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { AuditLogger } from "../../core/audit-logger.js";
@@ -64,7 +64,18 @@ export function registerMfaRoutes(app: FastifyInstance, deps: MfaDeps): void {
       }
 
       const user = userManager.getById(userId);
-      const valid = await verifyCode(mfaService, userId, code, isBackupCode);
+      let valid: boolean;
+      try {
+        valid = await verifyCode(mfaService, userId, code, isBackupCode);
+      } catch (err) {
+        if (err instanceof MfaLockedError) {
+          return reply
+            .code(429)
+            .header("Retry-After", err.retryAfterSec)
+            .send({ error: err.message });
+        }
+        throw err;
+      }
       if (!valid) {
         auditLogger.log({
           actorKind: "user",
@@ -252,7 +263,13 @@ async function requireReauth(
     : false;
   if (!validPassword) return { status: 401, message: "Current password is incorrect" };
 
-  const validCode = await verifyCode(mfaService, userId, code, isBackupCode);
+  let validCode: boolean;
+  try {
+    validCode = await verifyCode(mfaService, userId, code, isBackupCode);
+  } catch (err) {
+    if (err instanceof MfaLockedError) return { status: 429, message: err.message };
+    throw err;
+  }
   if (!validCode) return { status: 401, message: "Invalid code" };
 
   return null;

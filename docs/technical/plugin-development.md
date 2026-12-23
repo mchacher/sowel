@@ -502,19 +502,19 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 
 ### Method Reference
 
-| Method                  | Required | Description                                                                                      |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `getStatus()`           | Yes      | Return the current connection status. Return `"not_configured"` if `isConfigured()` is false.    |
-| `isConfigured()`        | Yes      | Return true if all required settings are present. Sowel only calls `start()` when this is true.  |
-| `getSettingsSchema()`   | Yes      | Return the settings form definition (same as manifest `settings`).                               |
-| `start(options?)`       | Yes      | Start the integration. `pollOffset` is provided by Sowel to stagger multiple polling plugins.    |
-| `stop()`                | Yes      | Stop gracefully: cancel timers, close connections.                                               |
-| `executeOrder()`        | Yes      | Execute a command on a device. Throw an error if the plugin does not support orders.             |
-| `refresh()`             | No       | Force an immediate data refresh (e.g. re-poll the cloud API). Called from the UI refresh button. |
-| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll** — see the warning below.   |
-| `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.   |
-| `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear.             |
-| `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                           |
+| Method                  | Required | Description                                                                                                                                                                                                              |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `getStatus()`           | Yes      | Return the current connection status. Return `"not_configured"` if `isConfigured()` is false.                                                                                                                            |
+| `isConfigured()`        | Yes      | Return true if all required settings are present. Sowel only calls `start()` when this is true.                                                                                                                          |
+| `getSettingsSchema()`   | Yes      | Return the settings form definition (same as manifest `settings`).                                                                                                                                                       |
+| `start(options?)`       | Yes      | Start the integration. `pollOffset` is provided by Sowel to stagger multiple polling plugins.                                                                                                                            |
+| `stop()`                | Yes      | Stop gracefully: cancel timers, close connections.                                                                                                                                                                       |
+| `executeOrder()`        | Yes      | Execute a command on a device. Throw an error if the plugin does not support orders.                                                                                                                                     |
+| `refresh()`             | No       | Force an immediate data refresh (e.g. re-poll the cloud API). Called from the UI refresh button.                                                                                                                         |
+| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll** — see the warning below.                                                                                                                           |
+| `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.                                                                                                                           |
+| `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear. The core replaces any `state` parameter of the URL with its own single-use one and checks it on the callback: do not rely on yours. |
+| `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                                                                                                                                                   |
 
 !!! warning "Polling plugins: implement `getPollingInfo()`"
 Since spec 141, Sowel watches every order it dispatches and expects the equipment to report
