@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, createElement } from "react";
+import { Suspense, lazy, useState, useMemo, useCallback, createElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useInRouterContext } from "react-router-dom";
 import {
@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { importWithReload } from "../../lib/lazy-page";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
@@ -74,6 +75,13 @@ import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
 import { formatNumber, formatPercent, formatTemperature } from "../../lib/format";
+
+// Fetched when a sensor opens: its curves stay out of the first load (#1187).
+const SensorDataRows = lazy(() =>
+  importWithReload(() => import("../equipments/SensorDataPanel")).then((m) => ({
+    default: m.SensorDataRows,
+  })),
+);
 
 // ============================================================
 // Equipment detail sheets
@@ -344,10 +352,7 @@ export function EquipmentDetailSheet({
         icon={customIcon}
         aside={modePills}
       >
-        <SensorDetailContent
-          equipment={equipment}
-          visibleBindings={widget.config?.visibleBindings}
-        />
+        <SensorDetailContent equipment={equipment} />
       </BottomSheet>
     );
   }
@@ -1729,33 +1734,25 @@ function GateDetailContent({
 // Sensor detail content
 // ============================================================
 
-function SensorDetailContent({
-  equipment,
-  visibleBindings,
-}: {
-  equipment: EquipmentWithDetails;
-  visibleBindings?: string[];
-}) {
-  const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
-
-  const filteredBindings =
-    visibleBindings && visibleBindings.length > 0
-      ? visibleBindings
-          .map((alias) => sensorBindings.find((b) => b.alias === alias))
-          .filter((b): b is (typeof sensorBindings)[number] => !!b)
-      : sensorBindings;
+function SensorDetailContent({ equipment }: { equipment: EquipmentWithDetails }) {
+  const { batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-center">
-        <MultiSensorIcon />
-      </div>
-      <SensorValues
-        sensorBindings={filteredBindings}
-        batteryBindings={batteryBindings}
-        batteryAlert={batteryAlert}
-        layout="column"
-      />
+      {/* The alert also covers a device whose battery level is not bound (spec 143). */}
+      {batteryAlert && (
+        <SensorValues
+          sensorBindings={[]}
+          batteryBindings={batteryBindings}
+          batteryAlert={batteryAlert}
+        />
+      )}
+      {/* All of it: `visibleBindings` only chooses what the tile shows (#1486). */}
+      <Suspense
+        fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+      >
+        <SensorDataRows bindings={equipment.dataBindings} equipmentId={equipment.id} />
+      </Suspense>
     </div>
   );
 }

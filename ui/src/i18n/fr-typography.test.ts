@@ -30,6 +30,8 @@ function offenders(test: (value: string) => boolean): string[] {
 }
 
 const SAME_AS_EN = new Set<string>([
+  // #1486 — « Signal » is the same word, RSSI the same acronym.
+  "sensors.other.rssi",
   // Spec 238 — « Services » and « version » are the same words, the rest is names.
   "nav.services",
   "updates.badge.service",
