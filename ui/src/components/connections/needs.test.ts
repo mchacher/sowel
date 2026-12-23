@@ -142,6 +142,18 @@ describe("resolveNeeds", () => {
     expect(names(needs)).toEqual(["x", "y"]);
   });
 
+  it("keeps to the service just installed, whatever others use elsewhere", () => {
+    const chosen: Record<string, NeedChoice> = { messages: { kind: "new", serviceId: "bus" } };
+    const now = house({
+      instances: [instance("bus", "messages")],
+      externals: [external("nas", "messages", ["a"])],
+    });
+    expect(resolveNeeds([both[0]], chosen, now)[0].choice).toEqual({
+      kind: "instance",
+      instanceIds: ["bus"],
+    });
+  });
+
   it("drops a choice the house has outgrown", () => {
     const first: Record<string, NeedChoice> = { messages: { kind: "new", serviceId: "bus" } };
     const now = house({ instances: [instance("bus", "messages")] });
