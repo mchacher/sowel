@@ -102,6 +102,9 @@ export class DeviceManager {
    */
   readonly cadence = new ReadingCadenceTracker();
 
+  /** Device id → integration id, for the devices set offline by {@link presumeOffline}. */
+  private readonly presumedOffline = new Map<string, string>();
+
   constructor(db: Database.Database, eventBus: EventBus, logger: Logger) {
     this.db = db;
     this.eventBus = eventBus;
@@ -562,6 +565,7 @@ export class DeviceManager {
           deviceId: device.id,
           timestamp: new Date().toISOString(),
         });
+        this.presumedOffline.delete(device.id);
         if (device.status !== "online") {
           this.stmts.updateDeviceStatus.run("online", device.id);
           events.push({
@@ -709,6 +713,7 @@ export class DeviceManager {
     const device = this.stmts.findDeviceBySource.get(integrationId, sourceDeviceId) as
       DeviceRow | undefined;
     if (!device) return;
+    this.presumedOffline.delete(device.id);
 
     if (device.status !== status) {
       this.stmts.updateDeviceStatus.run(status, device.id);
@@ -722,6 +727,36 @@ export class DeviceManager {
         deviceName: device.name,
         status,
       });
+    }
+  }
+
+  /** Every integration that has at least one device. */
+  getIntegrationIds(): string[] {
+    return this.db.prepare("SELECT DISTINCT integration_id FROM devices").pluck().all() as string[];
+  }
+
+  /**
+   * The integration is down: its online devices go offline, and are remembered
+   * until something is heard about them. Returns how many changed.
+   */
+  presumeOffline(integrationId: string): number {
+    const online = this.getAll().filter(
+      (d) => d.integrationId === integrationId && d.status === "online",
+    );
+    for (const d of online) {
+      this.updateDeviceStatus(integrationId, d.sourceDeviceId, "offline");
+      this.presumedOffline.set(d.id, integrationId);
+    }
+    return online.length;
+  }
+
+  /** The integration is back: undo {@link presumeOffline} for the devices it said nothing about. */
+  restorePresumedOffline(integrationId: string): void {
+    for (const [deviceId, owner] of this.presumedOffline) {
+      if (owner !== integrationId) continue;
+      this.presumedOffline.delete(deviceId);
+      const device = this.getById(deviceId);
+      if (device) this.updateDeviceStatus(integrationId, device.sourceDeviceId, "online");
     }
   }
 

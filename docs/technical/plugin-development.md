@@ -301,6 +301,10 @@ Plugins that do not maintain `device.status` leave their devices stuck at `onlin
 
 An audit on a 96-device production instance (2026-05-24) found 24 devices stuck at `online` with `lastSeen` between 1 hour and 49 days — every one of those is a missed `updateDeviceStatus("offline")` call in the upstream plugin.
 
+### What Sowel core does for you
+
+When an integration stays down for 10 minutes (stopped, disabled, uninstalled, a status other than `connected`, or an active `poll-fail:<integrationId>` alarm), Sowel sets its `online` devices to `offline`. When it is back, they return to `online`, except those the plugin has reported on in between. This covers the plugin or its broker being down, never a single device: that one is still yours to report. It relies on `getStatus()` being live, so do not freeze it at the end of `start()`.
+
 ### Limitations Sowel core does NOT compensate for
 
 Sowel core does **not** add a generic `device.lastSeen > timeout` watchdog on top of plugin-reported status. Battery-powered Zigbee endpoints (PIR, contact, water-leak) can legitimately stay silent for days without being offline, and any generic timeout produces too many false positives. The contract above is the only mechanism. Plugins that cannot meet it (fire-and-forget LoRa receivers, etc.) should consider implementing their own staleness logic and calling `updateDeviceStatus("offline")` on their own terms.
