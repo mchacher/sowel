@@ -65,9 +65,11 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 | **Lights**   | Number of lights on / total, with a quick "all off" action                                                                                                                              |
 | **Shutters** | Number of shutters open / total, average position                                                                                                                                       |
 | **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when the zone has a thermostat |
-| **Sensors**  | Temperature, humidity, motion status                                                                                                                                                    |
+| **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                         |
 
 Zone widgets give you a quick overview of an entire room without seeing individual equipment details.
+
+A **Sensors** widget covers the zone and its sub-zones, and shows motion as soon as one of their sensors detects it. Click or tap it to open its panel: the averages, then one row per sensor with its own readings, so a cold room does not hide behind a warm one. A low battery is flagged on the row of its sensor. A row opens the sensor's page.
 
 ### Recipe tile
 

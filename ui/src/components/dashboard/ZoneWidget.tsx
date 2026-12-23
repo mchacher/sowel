@@ -33,6 +33,8 @@ import {
 } from "./WidgetIcons";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { shutterLevel } from "./widget-icons";
+import { summarizeZoneSensors } from "./zone-sensors";
+import { booleanSensorTone } from "../equipments/sensorUtils";
 import { WidgetCard } from "./WidgetCard";
 import { formatTemperature } from "../../lib/format";
 import { zoneHeaterModes } from "../../lib/heater-contract";
@@ -58,6 +60,8 @@ interface ZoneWidgetProps {
   /** Path-aware zone label (spec 139), preferred over the bare zone name. */
   zoneLabel?: string;
   equipments: EquipmentWithDetails[];
+  /** Opens the zone panel; only the sensors family uses it (#1487). */
+  onOpenDetail?: () => void;
 }
 
 function getDescendantZoneIds(zone: ZoneWithChildren): string[] {
@@ -68,7 +72,7 @@ function getDescendantZoneIds(zone: ZoneWithChildren): string[] {
   return ids;
 }
 
-export function ZoneWidget({ widget, zone, zoneLabel, equipments }: ZoneWidgetProps) {
+export function ZoneWidget({ widget, zone, zoneLabel, equipments, onOpenDetail }: ZoneWidgetProps) {
   const { t } = useTranslation();
   const [commandLoading, setCommandLoading] = useState<string | null>(null);
 
@@ -149,7 +153,13 @@ export function ZoneWidget({ widget, zone, zoneLabel, equipments }: ZoneWidgetPr
   }
 
   if (family === "sensors") {
-    return <ZoneSensorsWidget label={label} filteredEquipments={filteredEquipments} />;
+    return (
+      <ZoneSensorsWidget
+        label={label}
+        filteredEquipments={filteredEquipments}
+        onOpenDetail={onOpenDetail}
+      />
+    );
   }
 
   if (family === "water") {
@@ -167,14 +177,20 @@ function ZoneWidgetCard({
   label,
   children,
   empty,
+  onClick,
 }: {
   label: string;
   children: React.ReactNode;
   empty?: boolean;
+  onClick?: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <WidgetCard label={label}>
+    <WidgetCard
+      label={label}
+      onClick={onClick}
+      className={onClick ? "hover:bg-primary-light/30" : ""}
+    >
       {empty ? (
         <span className="text-caption text-text-tertiary text-center">
           {t("dashboard.noEquipments")}
@@ -687,62 +703,61 @@ function ZoneHeatingWidget({
 function ZoneSensorsWidget({
   label,
   filteredEquipments,
+  onOpenDetail,
 }: {
   label: string;
   filteredEquipments: EquipmentWithDetails[];
+  onOpenDetail?: () => void;
 }) {
-  // Aggregate key sensor values: avg temperature, avg humidity
-  const aggregates = useMemo(() => {
-    const temps: number[] = [];
-    const humidities: number[] = [];
+  const { t } = useTranslation();
+  const { avgTemp, avgHumidity, motion } = useMemo(
+    () => summarizeZoneSensors(filteredEquipments),
+    [filteredEquipments],
+  );
 
-    for (const eq of filteredEquipments) {
-      for (const b of eq.dataBindings) {
-        if (b.category === "temperature" && typeof b.value === "number") {
-          temps.push(b.value);
-        }
-        if (b.category === "humidity" && typeof b.value === "number") {
-          humidities.push(b.value);
-        }
-      }
-    }
-
-    const avg = (arr: number[]) =>
-      arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-
-    return {
-      avgTemp: avg(temps),
-      avgHumidity: avg(humidities),
-    };
-  }, [filteredEquipments]);
+  const empty = filteredEquipments.length === 0;
+  const open = empty ? undefined : onOpenDetail;
+  // A zone title is no link, so the readings are the button a keyboard reaches.
+  const Content = open ? "button" : "div";
 
   return (
-    <ZoneWidgetCard label={label} empty={filteredEquipments.length === 0}>
+    <ZoneWidgetCard label={label} empty={empty} onClick={open}>
       {/* Zone 2: Picto + État horizontal */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
+      <Content
+        {...(open && { type: "button", onClick: open })}
+        className={`grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto w-full text-left ${
+          open ? "cursor-pointer" : ""
+        }`}
+      >
         <div />
         <MultiSensorIcon />
         <div className="flex flex-col items-start gap-1 pl-2">
-          {aggregates.avgTemp !== null && (
-            <div className="flex items-baseline gap-0.5">
-              <span className="text-title font-semibold text-text tabular-nums leading-none">
-                {formatTemperature(aggregates.avgTemp, { style: "compact" })}
-              </span>
-            </div>
+          {avgTemp !== null && (
+            <span className="text-title font-semibold text-text tabular-nums leading-none">
+              {formatTemperature(avgTemp, { style: "compact" })}
+            </span>
           )}
-          {aggregates.avgHumidity !== null && (
+          {avgHumidity !== null && (
             <div className="flex items-baseline gap-0.5">
               <span className="text-body font-semibold text-text tabular-nums leading-none">
-                {Math.round(aggregates.avgHumidity)}
+                {Math.round(avgHumidity)}
               </span>
               <span className="text-caption font-medium text-text-tertiary">%</span>
             </div>
           )}
-          {aggregates.avgTemp === null && aggregates.avgHumidity === null && (
+          {motion !== null && (
+            <span
+              className={`text-caption font-medium ${booleanSensorTone("motion", motion).text}`}
+            >
+              {t(motion ? "aggregation.motion" : "aggregation.calm")}
+            </span>
+          )}
+          {avgTemp === null && avgHumidity === null && motion === null && (
             <span className="text-title text-text-tertiary">{"\u2013"}</span>
           )}
         </div>
-      </div>
+        {open && <span className="sr-only">{`, ${t("dashboard.tap.sheet")}`}</span>}
+      </Content>
     </ZoneWidgetCard>
   );
 }

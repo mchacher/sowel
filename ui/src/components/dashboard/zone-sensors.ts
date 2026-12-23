@@ -1,0 +1,27 @@
+import type { EquipmentWithDetails } from "../../types";
+import { isBooleanActive } from "../equipments/sensorUtils";
+
+export interface ZoneSensorsSummary {
+  avgTemp: number | null;
+  avgHumidity: number | null;
+  /** True as soon as one sensor detects motion; null when none can. */
+  motion: boolean | null;
+}
+
+const average = (values: number[]): number | null =>
+  values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null;
+
+/** What a zone "Sensors" widget sums up, on its tile and in its panel (#1487). */
+export function summarizeZoneSensors(equipments: EquipmentWithDetails[]): ZoneSensorsSummary {
+  const bindings = equipments.flatMap((eq) => eq.dataBindings);
+  const numbers = (category: string) =>
+    bindings.flatMap((b) =>
+      b.category === category && typeof b.value === "number" ? [b.value] : [],
+    );
+  const motions = bindings.filter((b) => b.category === "motion");
+  return {
+    avgTemp: average(numbers("temperature")),
+    avgHumidity: average(numbers("humidity")),
+    motion: motions.length > 0 ? motions.some((b) => isBooleanActive(b.category, b.value)) : null,
+  };
+}
