@@ -5,6 +5,7 @@ import { LightControl } from "./LightControl";
 import { SolarControl } from "./SolarControl";
 import { findMainOnOffOrder } from "./bindingUtils";
 import { SensorValues } from "./SensorValues";
+import { EquipmentStatusBadge } from "./EquipmentStatusBadge";
 import { ShutterControl } from "./ShutterControl";
 import { ThermostatCard } from "./ThermostatCard";
 import { GateControl } from "./GateControl";
@@ -81,25 +82,38 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
         className="flex-1 min-w-0 hover:opacity-80"
       >
         <div className="text-body font-medium text-text truncate">{equipment.name}</div>
-        <div className="text-caption text-text-tertiary">
-          {t(TYPE_LABELS[equipment.type])}
-          {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
-          {!equipment.enabled && `, ${t("common.disabled")}`}
-          {equipment.type === "display" &&
-            equipment.enabled &&
-            displayBrightnessSummary(equipment, t) &&
-            `, ${displayBrightnessSummary(equipment, t)}`}
-          {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-text-tertiary">
+          <span>
+            {t(TYPE_LABELS[equipment.type])}
+            {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
+            {!equipment.enabled && `, ${t("common.disabled")}`}
+            {equipment.type === "display" &&
+              equipment.enabled &&
+              displayBrightnessSummary(equipment, t) &&
+              `, ${displayBrightnessSummary(equipment, t)}`}
+            {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
+          </span>
+          {/* Spec 116 — with the type, so it wraps below it on a narrow card. An
+              equipment with no data bound counts as offline there; the text
+              above already says it, and no device is lost. */}
+          {equipment.dataBindings.length > 0 && (
+            <EquipmentStatusBadge
+              status={equipment.status}
+              reason={equipment.statusReason}
+              iconOnly={equipment.status === "degraded"}
+            />
+          )}
         </div>
       </Link>
 
       {/* Sensor / Button values */}
       {/* On phones the values take a second line, aligned under the name
-          (36 px icon + 12 px gap = pl-12). */}
+          (36 px icon + 12 px gap = pl-12). Offline, the badge stands for the
+          last readings, as on the zone page; a low battery stays (#1499). */}
       {isSensor && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 basis-full sm:basis-auto pl-12 sm:pl-0 empty:hidden">
           <SensorValues
-            sensorBindings={sensorBindings}
+            sensorBindings={equipment.status === "offline" ? [] : sensorBindings}
             batteryBindings={batteryBindings}
             batteryAlert={batteryAlert}
             layout="wrap"
