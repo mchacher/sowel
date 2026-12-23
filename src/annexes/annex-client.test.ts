@@ -139,8 +139,9 @@ describe("AnnexClient (spec 230, FR3)", () => {
   });
 
   it("a closed socket: unreachable, then one attempt per delay, never two at once", async () => {
-    // A long silence delay, so that no silence closes the socket during the count.
-    const c = await attachedClient({ ...FAST, silenceMs: 5000 });
+    // Long silence and request delays, so that neither a silence nor a slow
+    // machine (#1479) closes the socket during the count.
+    const c = await attachedClient({ ...FAST, silenceMs: 5000, requestTimeoutMs: 3000 });
     c.start();
     await waitFor(() => last() === "connected");
     box.closeAll(1001, "Going away");
