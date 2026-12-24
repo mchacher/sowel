@@ -374,3 +374,56 @@ describe("system alarm broadcast (spec 143)", () => {
     h.svc.destroy();
   });
 });
+
+// Issue #1528: the logs are readable through the API.
+it("does not write a private value in the logs", () => {
+  const info = vi.fn();
+  const quiet = { info, debug: vi.fn(), warn: vi.fn(), error: vi.fn(), trace: vi.fn() };
+  let handler: ((e: EngineEvent) => void) | null = null;
+  const publisher = {
+    id: "pub-1",
+    name: "Test",
+    channelType: "telegram",
+    channelConfig: { botToken: "t", chatId: "c" },
+    enabled: true,
+    mappings: [
+      {
+        id: "map-1",
+        publisherId: "pub-1",
+        message: "Camera",
+        sourceType: "equipment",
+        sourceId: "cam",
+        sourceKey: "picture",
+        throttleMs: 0,
+        repeatMs: null,
+        repeatMax: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  };
+  const svc = new NotificationPublishService(
+    ...([
+      { on: (h: (e: EngineEvent) => void) => ((handler = h), () => {}) },
+      { getAllWithMappings: () => [publisher], getById: () => publisher },
+      { getDataBindingsWithValues: () => [] },
+      { getAll: () => ({}) },
+      { getInstanceState: () => ({}) },
+      {},
+      { publicKey: "p", privateKey: "k", subject: "mailto:a@b.c" },
+      { ...quiet, child: () => quiet },
+    ] as unknown as ConstructorParameters<typeof NotificationPublishService>),
+  );
+  svc.init();
+  handler!({
+    type: "equipment.data.changed",
+    equipmentId: "cam",
+    alias: "picture",
+    value: "https://relay.example.invalid/abc",
+    previous: null,
+    private: true,
+  });
+  svc.destroy();
+  const dispatched = info.mock.calls.find((c) => c[1] === "Notifications dispatched");
+  expect(dispatched?.[0]).toMatchObject({ value: "[private]" });
+  expect(JSON.stringify(info.mock.calls)).not.toContain("relay.example.invalid");
+});

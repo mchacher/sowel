@@ -27,6 +27,7 @@ import type {
   AnnexOrderDispatcher,
   AnnexOrderResult,
 } from "../shared/types.js";
+import { maskPrivateValue } from "../shared/private-values.js";
 import {
   computeBindingCandidates,
   inferBindingCategory,
@@ -258,6 +259,7 @@ export class EquipmentManager {
             event.value,
             event.previous,
             event.sourceTimestamp,
+            event.private,
           );
         } catch (err) {
           this.logger.error({ err }, "Error handling device.data.updated for equipment bindings");
@@ -2599,6 +2601,7 @@ export class EquipmentManager {
     value: unknown,
     previous: unknown,
     sourceTimestamp?: number,
+    isPrivate?: true,
   ): void {
     const bindings = this.stmts.getDataBindingsByDeviceData.all(dataId) as DataBindingRow[];
 
@@ -2610,8 +2613,8 @@ export class EquipmentManager {
           equipmentId: binding.equipment_id,
           equipmentName: equipment?.name,
           alias: binding.alias,
-          value,
-          previous,
+          value: isPrivate ? maskPrivateValue(value) : value,
+          previous: isPrivate ? maskPrivateValue(previous) : previous,
         },
         "Equipment binding propagated",
       );
@@ -2633,6 +2636,7 @@ export class EquipmentManager {
         value,
         previous,
         ...(sourceTimestamp !== undefined && { sourceTimestamp }),
+        ...(isPrivate && { private: true as const }),
       });
 
       // For gates, also emit derived abstract state

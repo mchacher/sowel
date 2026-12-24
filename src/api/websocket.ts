@@ -5,6 +5,7 @@ import type { AuthService } from "../auth/auth-service.js";
 import { verifyBearerToken } from "../auth/auth-middleware.js";
 import type { LogRingBuffer } from "../core/log-buffer.js";
 import type { Logger } from "../core/logger.js";
+import { maskPrivateEvent } from "../shared/private-values.js";
 import type { EngineEvent, UserRole } from "../shared/types.js";
 
 interface WebSocketDeps {
@@ -347,8 +348,9 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
   // Listen for all engine events and enqueue for subscribed clients.
   // canReceiveEvent enforces both the topic subscription and the role gate on
   // admin-only topics/events (security audit S01).
-  eventBus.on((event) => {
+  eventBus.on((raw) => {
     if (clients.size === 0) return;
+    const event = maskPrivateEvent(raw); // for every role (#1528)
 
     for (const [, state] of clients) {
       if (canReceiveEvent(event, state)) {

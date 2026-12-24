@@ -218,13 +218,13 @@ All events are typed via `EngineEvent`, a TypeScript discriminated union. Handle
 
 ### Device
 
-| Event                   | Payload                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `device.discovered`     | `device: Device`                                                                  |
-| `device.removed`        | `deviceId, deviceName`                                                            |
-| `device.status_changed` | `deviceId, deviceName, status`                                                    |
-| `device.data.updated`   | `deviceId, deviceName, dataId, key, value, previous, timestamp, sourceTimestamp?` |
-| `device.heartbeat`      | `deviceId, timestamp`                                                             |
+| Event                   | Payload                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `device.discovered`     | `device: Device`                                                                            |
+| `device.removed`        | `deviceId, deviceName`                                                                      |
+| `device.status_changed` | `deviceId, deviceName, status`                                                              |
+| `device.data.updated`   | `deviceId, deviceName, dataId, key, value, previous, timestamp, sourceTimestamp?, private?` |
+| `device.heartbeat`      | `deviceId, timestamp`                                                                       |
 
 ### Zone
 
@@ -242,7 +242,7 @@ All events are typed via `EngineEvent`, a TypeScript discriminated union. Handle
 | `equipment.created`        | `equipment: Equipment`                                                |
 | `equipment.updated`        | `equipment: Equipment`                                                |
 | `equipment.removed`        | `equipmentId, equipmentName, zoneId`                                  |
-| `equipment.data.changed`   | `equipmentId, alias, value, previous, sourceTimestamp?`               |
+| `equipment.data.changed`   | `equipmentId, alias, value, previous, sourceTimestamp?, private?`     |
 | `equipment.order.started`  | `equipmentId, orderAlias, source?`                                    |
 | `equipment.order.executed` | `equipmentId, orderAlias, value, source?, partOf?, composite?`        |
 | `equipment.order.failed`   | `equipmentId, orderAlias, value, error`                               |

@@ -590,8 +590,16 @@ export function formatDataValue(value: unknown, unit?: string): string {
   if (value === null || value === undefined) return EMPTY;
   if (typeof value === "boolean") return value ? i18n.t("controls.on") : i18n.t("controls.off");
   if (typeof value === "number") return formatWithUnit(value, unit);
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return formatRawValue(value);
   return JSON.stringify(value);
+}
+
+/** A value as the device reports it, unformatted: the lists of bindings and data. */
+export function formatRawValue(value: unknown): string {
+  if (value === null || value === undefined) return EMPTY;
+  // The server keeps it, a camera address for one (PRIVATE_VALUE, #1528).
+  if (value === "[private]") return i18n.t("devices.privateValue");
+  return String(value);
 }
 
 /**

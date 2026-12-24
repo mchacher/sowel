@@ -90,7 +90,7 @@ import { useWsSubscription } from "../hooks/useWsSubscription";
 import { HistoryPanel } from "../components/history/HistoryPanel";
 import { useEquipmentDetail } from "../hooks/useEquipmentDetail";
 import { apiErrorMessage, apiErrorText } from "../lib/api-error";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatRawValue } from "../lib/format";
 import { readEquipmentOrigin, type EquipmentOrigin } from "../lib/equipment-origin";
 import { flattenZonesWithPath } from "../lib/zone-path";
 import { mainHistoryAlias } from "../components/history/main-series";
@@ -755,9 +755,7 @@ export function EquipmentDetailPage() {
                             {binding.deviceName}, {binding.key}
                           </span>
                           <span className="ml-auto tabular-nums text-text">
-                            {binding.value !== null && binding.value !== undefined
-                              ? String(binding.value)
-                              : "–"}
+                            {formatRawValue(binding.value)}
                             {binding.unit && (
                               <span className="text-text-tertiary ml-0.5">{binding.unit}</span>
                             )}

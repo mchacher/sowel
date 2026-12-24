@@ -340,11 +340,17 @@ browser never learns the camera's real address or the plugin's upstream
 credentials — no plugin code runs on this path at all, it is a plain HTTP
 proxy over whatever URL is currently bound.
 
-| Method | Path                                                   | Description                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/equipments/:id/camera/snapshot`               | Current still frame. Binary passthrough of the upstream `Content-Type`.                                                                                                                        |
-| `GET`  | `/api/v1/equipments/:id/camera/stream`                 | Live stream. HLS manifests are rewritten to route segments through the sub-resource proxy below; other content types are passed through as-is (e.g. MJPEG).                                    |
-| `GET`  | `/api/v1/equipments/:id/camera/stream/segment?u=<url>` | Sub-resource proxy for HLS segments/child playlists referenced by a rewritten manifest. `u` must resolve to the same origin as the camera's current `camera_stream_url` value — 403 otherwise. |
+The address itself never leaves the server, whatever the role: some vendors
+serve the picture to anyone who has it. Wherever the API or the WebSocket
+carries one of these two values, a client reads `"[private]"` instead. A value
+that is not set stays `null`, so a client can still tell whether the camera has
+a picture to offer.
+
+| Method | Path                                                   | Description                                                                                                                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/equipments/:id/camera/snapshot`               | Current still frame. Binary passthrough of the upstream `Content-Type`.                                                                                                                                                                                                                                                   |
+| `GET`  | `/api/v1/equipments/:id/camera/stream`                 | Live stream. HLS manifests are rewritten to route segments through the sub-resource proxy below; other content types are passed through as-is (e.g. MJPEG).                                                                                                                                                               |
+| `GET`  | `/api/v1/equipments/:id/camera/stream/segment?u=<ref>` | Sub-resource proxy for HLS segments/child playlists referenced by a rewritten manifest. `u` is the opaque reference written in the manifest: 400 for anything else, or for a reference made before Sowel restarted. It must resolve to the same origin as the camera's current `camera_stream_url` value — 403 otherwise. |
 
 **Binding-gated, enforced server-side, not just hidden in the UI:**
 

@@ -189,6 +189,7 @@
   "devices.col.category": "Category",
   "devices.col.value": "Value",
   "devices.col.updated": "Updated",
+  "devices.privateValue": "Kept by Sowel",
   "devices.col.range": "Range / Values",
   "devices.col.topic": "Topic",
   "devices.deleteConfirm": "Delete this device from Sowel? It will be re-discovered automatically if still active on the bridge.",
