@@ -34,7 +34,7 @@ Integrations and the services they need are now on one page, from the installati
   - The indoor module of a weather station no longer counts in a room's history page, as it already did not in its live average.
 - Feat (equipments): **a washing machine type** (spec 246, #1503, #1510). Its panel shows the state, the phase, the progress, the time left, the door, and the energy and water of the cycle. What only its maker reports, such as the detergent levels, is listed under **Other data**, even when it is off.
   - A tap or a click on the tile of a washing machine or an appliance opens the panel. The tile shows the icon you choose.
-  - Appliances you already have keep working and are not converted. **Update the Appliance cycle recipe to 0.2.0 before changing the type of a machine it follows**: older versions refuse the new type.
+  - Appliances you already have keep working and are not converted: the type is chosen when you create an equipment, and the edit form does not change it. **Update the Appliance cycle recipe to 0.2.0 before using it on a washing machine**: older versions refuse the new type.
   - API: creating an `appliance` or a `washing_machine` from a metering plug no longer binds the plug's on/off command, so a mode cannot cut the machine. Existing equipments keep theirs.
 - Feat (dashboard): **a sensor's tile opens a panel with all its data** (#1486, #1488), by @luca95b: readings, battery at any level and, folded, voltage, signal and the rest.
 - Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
