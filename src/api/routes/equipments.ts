@@ -67,6 +67,11 @@ const createEquipmentBodySchema = {
   },
 };
 
+import {
+  DETECTION_KINDS,
+  MAX_NOTIFY_THROTTLE_MS,
+  type CameraNotify,
+} from "../../shared/camera-detection.js";
 import { validateSolarProfile } from "../../energy/pv/solar-profile.js";
 import { NON_SUBMETER_TYPES } from "../../equipments/metering.js";
 import { wouldCycle } from "../../energy/metering-nesting.js";
@@ -123,6 +128,21 @@ const updateEquipmentBodySchema = {
         // usable (increasing, in bounds, 2..6 rungs) are named one by one in
         // the handler, so a rejection says which one was broken.
         durationStepsMs: { type: "array", items: { type: "number" } },
+      },
+    },
+    // Spec 251: a camera's notifications, or null to turn them off. An absent
+    // field takes its default: every kind the camera reports, five minutes.
+    cameraNotify: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      properties: {
+        kinds: {
+          type: "array",
+          minItems: 1,
+          uniqueItems: true,
+          items: { type: "string", enum: [...DETECTION_KINDS] },
+        },
+        throttleMs: { type: "integer", minimum: 0, maximum: MAX_NOTIFY_THROTTLE_MS },
       },
     },
     // Spec 160 — declared array geometry. The bounds are the same ones
@@ -379,6 +399,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       plugInHybrid?: boolean;
       usualVehicleId?: string | null;
       timedCommand?: TimedCommand | null;
+      cameraNotify?: Partial<CameraNotify> | null;
     };
   }>(
     "/api/v1/equipments/:id",
@@ -617,6 +638,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           plugInHybrid: body.plugInHybrid,
           usualVehicleId: body.usualVehicleId,
           timedCommand: body.timedCommand,
+          cameraNotify: body.cameraNotify,
         });
         if (!equipment) {
           return reply.code(404).send({ error: "Equipment not found" });

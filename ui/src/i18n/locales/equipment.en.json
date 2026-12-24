@@ -117,5 +117,16 @@
   "equipments.evSessions.current.reason.waiting-vehicle": "Waiting for the car: the charger is on, the car is not charging.",
   "equipments.evSessions.current.willAttribute": "Will be attributed to {{name}} automatically around {{time}}.",
   "equipments.evSessions.current.confirm": "That's {{name}}",
-  "equipments.evSessions.current.notThisCar": "It wasn't this car"
+  "equipments.evSessions.current.notThisCar": "It wasn't this car",
+  "cameras.notify.label": "Receive notifications",
+  "cameras.notify.kind.person": "Persons",
+  "cameras.notify.kind.animal": "Animals",
+  "cameras.notify.kind.vehicle": "Vehicles",
+  "cameras.notify.kind.movement": "Movements",
+  "cameras.notify.delayByKind": "At most one of each kind every",
+  "cameras.notify.delay": "At most one every",
+  "cameras.notify.minutes_one": "{{count}} minute",
+  "cameras.notify.minutes_other": "{{count}} minutes",
+  "cameras.notify.noDevice": "You have not turned notifications on on any device.",
+  "cameras.notify.openAccount": "Open My account"
 }

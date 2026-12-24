@@ -260,7 +260,11 @@ While the monitoring of a camera is off, Sowel shows its last view, blurred, wit
 
 #### Be notified of a detection
 
-Bind the detection on the camera's page, then add a notification on it in **Administration**, **Notifications**. A detection then sends one, such as « Person detected », under the message you typed, even when the same kind was seen before. A push uses your language; Telegram is always in English. The **Anti-spam** delay, five minutes unless you change it, applies to persons, animals, vehicles and movements apart: a cat does not hide the person who comes a minute later. A second person within the delay sends nothing, then or later. Reminders do not apply to detections. The notification carries no picture, and how soon it comes depends on the integration of the camera.
+Turn on **Receive notifications** on the camera's page, or when you add the camera. Every phone and computer that turned notifications on in **My account** is then told of what the camera sees, for example « Person detected ». A press on the notification opens the camera.
+
+Under the switch, choose among what your camera can tell apart (persons, animals, vehicles, movements) and the delay between two notifications of a same kind, five minutes unless you change it. Each kind counts apart: a cat does not hide the person who comes a minute later. A second person within the delay sends nothing, then or later. The switch is off at first, and only an administrator sees it. The notification carries no picture, and how soon it comes depends on the integration of the camera.
+
+For Telegram, or a text of your own, bind the detection on the camera's page and add a notification on it in **Administration**, **Notifications**. Telegram is always in English. Turn the switch off in that case, or your phones are told twice.
 
 ### Other
 

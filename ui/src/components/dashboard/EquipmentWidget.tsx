@@ -38,7 +38,7 @@ import { Switch } from "../ui/Switch";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
-import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
+import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -2083,11 +2083,7 @@ function CameraEquipmentWidget({
   editMode?: boolean;
 }) {
   const { t } = useTranslation();
-  const reported = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
-  const order = findOrderByCategory(equipment.orderBindings, ["set_camera_monitoring"], []);
-  const monitoring = useCameraMonitoring(reported?.value, async (on) => {
-    if (order) await onExecuteOrder(equipment.id, order.alias, on);
-  });
+  const { state, canSwitch, note } = useCameraSwitch(equipment, onExecuteOrder);
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
@@ -2105,13 +2101,19 @@ function CameraEquipmentWidget({
           <CameraPicture camera={equipment} />
         </Link>
       )}
-      {(order || typeof reported?.value === "boolean") && (
+      {(canSwitch || state.known) && (
         <div className="flex items-center justify-between gap-2 mt-2 min-h-6 text-caption">
-          <CameraMonitoringState monitoring={monitoring} />
-          {order && (
+          {note ? (
+            <span role="status" title={note} className="line-clamp-2 text-warning-ink">
+              {note}
+            </span>
+          ) : (
+            <CameraMonitoringState monitoring={state} />
+          )}
+          {canSwitch && (
             <Switch
-              checked={monitoring.on}
-              onChange={monitoring.toggle}
+              checked={state.on}
+              onChange={state.toggle}
               disabled={!equipment.enabled || editMode}
               label={`${label}, ${t("cameras.monitoring.label")}`}
             />

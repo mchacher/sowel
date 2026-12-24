@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, userEvent } from "../../test-utils";
+import { render, screen, userEvent, waitFor } from "../../test-utils";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 
 vi.mock("../../hooks/useCameraSnapshot", () => ({
@@ -38,8 +38,8 @@ const pictures = (root: HTMLElement) =>
   [...root.querySelectorAll("img")].map((i) => i.getAttribute("src"));
 
 describe("camera tile (spec 252)", () => {
-  function desktop(eq: EquipmentWithDetails, editMode = false) {
-    const onExecuteOrder = vi.fn(async () => {});
+  function desktop(eq: EquipmentWithDetails, editMode = false, order = async () => {}) {
+    const onExecuteOrder = vi.fn(order);
     const { container } = render(
       <MemoryRouter>
         <EquipmentWidget
@@ -62,10 +62,24 @@ describe("camera tile (spec 252)", () => {
     expect(onExecuteOrder).toHaveBeenCalledExactlyOnceWith("cam", "monitoring", false);
   });
 
-  it("does nothing while the dashboard is edited, nor on a disabled camera", () => {
+  it("says when the camera could not be switched", async () => {
+    desktop(camera(true), false, async () => {
+      throw new Error("no");
+    });
+    await userEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("does nothing while the dashboard is edited", () => {
     const { container } = desktop(camera(true), true);
     expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
     expect(container.querySelector("a img")).toBeNull();
+  });
+
+  it("does not switch a disabled camera", () => {
+    desktop(camera(true, { enabled: false }));
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
   });
 
   it("has no switch on a camera that takes no order", () => {
@@ -76,13 +90,14 @@ describe("camera tile (spec 252)", () => {
   it("on a phone, the picture fills the tile, blurred when monitoring is off", () => {
     const on = render(<MobileWidgetCard widget={widget} equipment={camera(true)} />);
     expect(pictures(on.container)).toEqual(["blob:view"]);
+    expect(on.container.textContent).toMatch(/active|on$/i);
     on.unmount();
     const off = render(<MobileWidgetCard widget={widget} equipment={camera(false)} />);
     expect(pictures(off.container)).toEqual(["data:last"]);
     expect(screen.getByRole("img", { name: /.+/ })).not.toBeNull();
   });
 
-  it("its sheet holds the monitoring switch, none on a disabled camera", async () => {
+  it("its sheet holds the monitoring switch, not the siren, and nothing on a disabled camera", async () => {
     const onExecuteOrder = vi.fn(async () => {});
     const sheet = (eq: EquipmentWithDetails) => (
       <MemoryRouter>
@@ -94,9 +109,14 @@ describe("camera tile (spec 252)", () => {
         />
       </MemoryRouter>
     );
-    const { rerender } = render(sheet(camera(true)));
+    const siren = { alias: "siren", category: "trigger_camera_siren", type: "boolean" };
+    const armed = camera(true);
+    const { rerender } = render(
+      sheet({ ...armed, orderBindings: [...armed.orderBindings, siren as never] }),
+    );
     await userEvent.click(await screen.findByRole("switch"));
     expect(onExecuteOrder).toHaveBeenCalledExactlyOnceWith("cam", "monitoring", false);
+    expect(screen.queryByRole("button", { name: /siren|sirène/i })).toBeNull();
     rerender(sheet(camera(true, { enabled: false })));
     expect(screen.queryByRole("switch")).toBeNull();
   });

@@ -82,6 +82,7 @@ import { gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { shownStatus } from "../../lib/shown-status";
+import { isMonitoringOff } from "../../lib/cameras";
 import { ForecastConfidenceMark } from "./ForecastConfidenceMark";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
 import { doorWordPill } from "../equipments/door-pill";
@@ -150,6 +151,16 @@ export function MobileWidgetCard({
       {equipment.type === "camera" ? (
         <div className="flex-1 min-h-0 w-full mt-1">
           <CameraPicture camera={equipment} />
+          {/* The shield says « off »: a screen reader needs the other states too. */}
+          {!isMonitoringOff(equipment) && (
+            <span className="sr-only">{`, ${t(
+              equipment.dataBindings.some(
+                (b) => b.category === "camera_monitoring" && b.value === true,
+              )
+                ? "cameras.monitoring.on"
+                : "cameras.monitoring.unknown",
+            )}`}</span>
+          )}
         </div>
       ) : (
         <div className="flex-1 flex items-center justify-center min-h-0">

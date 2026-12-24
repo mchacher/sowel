@@ -12,6 +12,7 @@ import type {
   SolarProfile,
   TimedAction,
   TimedCommand,
+  CameraNotify,
 } from "../types";
 import { fetchJSON, API_BASE, getAccessToken } from "./client";
 
@@ -73,6 +74,8 @@ export async function updateEquipment(
     usualVehicleId?: string | null;
     /** Spec 174 phase 2 — the timed command this equipment offers; null clears it. */
     timedCommand?: TimedCommand | null;
+    /** Spec 251 — a camera's notifications, `{}` for the defaults; null turns them off. */
+    cameraNotify?: Partial<CameraNotify> | null;
   },
 ): Promise<Equipment> {
   return fetchJSON<Equipment>(`${API_BASE}/equipments/${id}`, {
