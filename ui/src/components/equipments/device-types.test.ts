@@ -25,6 +25,14 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     expect(
       first(
         device([
+          ["machine_state", "appliance_state"],
+          ["power", "power"],
+        ]),
+      ),
+    ).toBe("washing_machine");
+    expect(
+      first(
+        device([
           ["state", "light_state"],
           ["brightness", "light_brightness"],
           ["color", "light_color"],
