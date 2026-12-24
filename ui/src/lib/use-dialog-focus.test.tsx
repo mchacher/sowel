@@ -25,6 +25,16 @@ function Page() {
 }
 
 describe("useDialogFocus", () => {
+  it("gives it back to a button that was disabled while the dialog was coming", async () => {
+    const user = userEvent.setup();
+    render(<Page />);
+    const open = screen.getByText("open");
+    open.addEventListener("click", () => open.blur(), { capture: true });
+    await user.click(open);
+    await user.click(screen.getByText("last"));
+    expect(document.activeElement).toBe(open);
+  });
+
   it("takes the focus, keeps it, and gives it back", async () => {
     const user = userEvent.setup();
     render(<Page />);

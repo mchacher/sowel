@@ -9,7 +9,7 @@ const job = { integrationId: "acme", status: "running", steps: [], error: null, 
 
 function build(role: "admin" | "standard" | null) {
   const setupRunner = {
-    current: vi.fn(() => job),
+    view: vi.fn(() => job),
     dismiss: vi.fn(),
     start: vi.fn(async () => job),
     changeExternal: vi.fn(async () => job),

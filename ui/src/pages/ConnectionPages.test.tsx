@@ -287,8 +287,12 @@ describe("Adding an integration (spec 243, FR5)", () => {
     await click("Finish the installation");
     expect(await screen.findByRole("radio", { name: /My orchids.*March 1, 2026/ })).toBeTruthy();
     const reuse = screen.getByRole("radio", { name: /My orchids.*December 24, 2026/ });
+    // The question comes up under what was filled in: it leads there, twice.
+    expect(document.activeElement?.contains(reuse)).toBe(true);
     await click("Finish the installation");
     expect(setups()).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement?.contains(reuse)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
     await user().click(reuse);
     vi.mocked(connections.startSetup).mockResolvedValue(jobOf("orchids"));
     await click("Finish the installation");
@@ -431,6 +435,53 @@ describe("A setup that does not go as planned (spec 243, FR5 and FR10)", () => {
     expect(connections.dismissSetup).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Close" })).toBeNull());
     expect(await button("Add")).toBeTruthy();
+  });
+
+  it("goes on after a reload with what was asked", async () => {
+    vi.mocked(api.getSerialDevices).mockResolvedValue([DONGLE]);
+    serverInstalls();
+    const sources = {
+      zigbee2mqtt: {
+        kind: "new" as const,
+        serviceId: "zigbee2mqtt",
+        inputs: { coordinator: DONGLE.path, adapter: "zstack", channel: "20" },
+        keptData: "new",
+      },
+      [BROKER]: { kind: "external" as const, values: { url: "mqtt://nas:1883" } },
+    };
+    server.setup = jobOf("zigbee2mqtt", {
+      status: "failed",
+      error: { code: "download_failed", message: "x" },
+      request: { settings: { battery_refresh_hours: "12" }, sources },
+    });
+    visit("/connections/add/zigbee2mqtt");
+    await screen.findByDisplayValue("mqtt://nas:1883");
+    await click("Retry");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources).toEqual({
+      ...sources,
+      zigbee2mqtt: { ...sources.zigbee2mqtt, inputs: expect.objectContaining({ channel: "20" }) },
+    });
+    expect(setups()[0][1].settings).toMatchObject({ battery_refresh_hours: "12" });
+  });
+
+  it("says that another setup runs only while it does", async () => {
+    vi.mocked(connections.startSetup).mockImplementation(async () => {
+      server.setup = jobOf("shelly_mqtt");
+      throw refusal({ code: "setup_running", integrationId: "shelly_mqtt" });
+    });
+    visit("/connections/add/tasmota");
+    await click("Add");
+    expect(await screen.findByText(/Shelly.* is being installed/)).toBeTruthy();
+    await act(() => tell({ setup: jobOf("shelly_mqtt", { status: "done" }) }));
+    await waitFor(() => expect(screen.queryByText(/is being installed/)).toBeNull());
+  });
+
+  it("leads to the first field that is missing", async () => {
+    visit("/connections/add/legrand_control");
+    await click("Add");
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true"));
+    expect(document.activeElement).toBe(document.querySelector('[aria-invalid="true"]'));
   });
 
   it("sends nothing once it is closed while an address is being tried", async () => {
@@ -846,12 +897,43 @@ describe("The page of an integration (spec 243, FR3)", () => {
     expect(screen.queryByText(/still send to the former address/)).toBeNull();
   });
 
+  it("installs another service on the source of the integration, whatever else is there", async () => {
+    vi.mocked(api.getSerialDevices).mockResolvedValue([
+      { ...DONGLE, path: "/dev/serial/by-id/usb-Other-if00" },
+    ]);
+    server.externals = [{ ...DESK, integrations: ["zigbee2mqtt"] }];
+    server.instances = [
+      instanceOf(mosquitto),
+      instanceOf(zigbee2mqtt, { plugins: ["zigbee2mqtt"], requires: { [BROKER]: null } }),
+    ];
+    server.integrations = [
+      fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1", [BROKER]: DESK.key }),
+    ];
+    vi.mocked(connections.startSetup).mockResolvedValue(jobOf("zigbee2mqtt"));
+    visit("/connections/zigbee2mqtt");
+    await click("Add another");
+    const dialog = within(screen.getByRole("dialog"));
+    const name = dialog.getByLabelText("Name");
+    await user().clear(name);
+    await user().type(name, "Garage");
+    await waitFor(() => expect(dialog.getByDisplayValue(/Sonoff/)).toBeTruthy());
+    const topic = dialog.queryByLabelText(/topic/i) as HTMLInputElement | null;
+    if (topic) expect(topic.value).not.toBe("zigbee2mqtt");
+    await user().click(dialog.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    expect(setups()[0][1].sources).toMatchObject({
+      zigbee2mqtt: { kind: "new", serviceId: "zigbee2mqtt", name: "Garage" },
+      [BROKER]: { kind: "external", key: DESK.key },
+    });
+  });
+
   it("uses a second service installed on its own, and stops using one of two", async () => {
     const twins = ["zigbee2mqtt-1", "zigbee2mqtt-2"].map((id, i) =>
       instanceOf(zigbee2mqtt, {
         id,
         name: ["House", "Garage"][i],
         plugins: i ? [] : ["zigbee2mqtt"],
+        requires: { [BROKER]: null },
       }),
     );
     server.instances = [instanceOf(mosquitto, { plugins: ["zigbee2mqtt"] }), ...twins];
@@ -862,6 +944,11 @@ describe("The page of an integration (spec 243, FR3)", () => {
     visit("/connections/zigbee2mqtt");
     await click("Use Garage too");
     await waitFor(() => expect(setups()).toHaveLength(1));
+    // Not on the broker it happens to use, but on the integration's.
+    expect(setups()[0][1].sources?.[BROKER]).toEqual({
+      kind: "instance",
+      instanceIds: ["mosquitto-1"],
+    });
     const chosen = (i: number) => setups()[i][1].sources?.zigbee2mqtt;
     expect(chosen(0)).toEqual({
       kind: "instance",
@@ -1160,6 +1247,9 @@ describe("The catalogue (spec 243, FR4)", () => {
     await user().clear(search);
     await user().type(search, "orchid bridge");
     expect(await link(/^Orchids/)).toBeTruthy();
+    await user().clear(search);
+    await user().type(search, "broker");
+    expect(await link(/^Tasmota/)).toBeTruthy();
     await user().clear(search);
     await user().type(search, "submarine");
     expect(await screen.findByText(/Nothing for/)).toBeTruthy();

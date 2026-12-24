@@ -21,6 +21,7 @@ export function NeedsFields({
   requires,
   house,
   open,
+  adding = false,
   onInsist,
 }: {
   form: NeedsForm;
@@ -28,6 +29,8 @@ export function NeedsFields({
   house: House;
   /** Capability whose choices show at once: the one being changed. */
   open?: string;
+  /** One more service for `open`: what it asks, and no other choice. */
+  adding?: boolean;
   onInsist: () => void;
 }) {
   const { t } = useTranslation();
@@ -69,6 +72,7 @@ export function NeedsFields({
               requires={requires}
               house={house}
               open={need.capability === open}
+              adding={adding && need.capability === open}
             />
           );
         })}
@@ -101,12 +105,14 @@ function NeedCard({
   requires,
   house,
   open,
+  adding,
 }: {
   need: Need;
   form: NeedsForm;
   requires: PluginRequirement[];
   house: House;
   open: boolean;
+  adding: boolean;
 }) {
   const { t } = useTranslation();
   const { capability, choice } = need;
@@ -159,6 +165,18 @@ function NeedCard({
         >
           {t("connections.change.action")}
         </button>
+      </li>
+    );
+  }
+
+  if (adding) {
+    return (
+      <li className="px-4 py-3">
+        {form.fresh.map(
+          (s) =>
+            choice.kind === "new" &&
+            s.id === choice.serviceId && <ServiceInputs key={s.id} service={s} form={form} />,
+        )}
       </li>
     );
   }

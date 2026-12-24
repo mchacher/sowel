@@ -3588,6 +3588,11 @@ export interface SetupJob {
   /** `port`: the one already taken, when that is the reason. */
   error: { code: string; message: string; port?: number } | null;
   startedAt: string;
+  /**
+   * What was asked, without a secret, for a form opened again to go on from.
+   * Only in the answer of the route: events never carry it.
+   */
+  request?: SetupRequest;
 }
 
 /** A service that runs on another machine, read from the values in use. */

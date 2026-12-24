@@ -860,7 +860,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | Method   | Path                                            | Description                                                                                                       |
 | -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/services/availability`                 | Whether Sowel can install services here, and why not: `{ available, reason, architecture, hostNetwork }`.         |
-| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`.                                                                        |
+| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`. `?refresh=true` reads the published one first.                         |
 | `GET`    | `/api/v1/services/host/serial-devices`          | USB serial devices of the host, with the adapter type when known.                                                 |
 | `GET`    | `/api/v1/services/instances`                    | The installed services.                                                                                           |
 | `GET`    | `/api/v1/services/instances/:id`                | One of them.                                                                                                      |
@@ -889,7 +889,7 @@ Events, on the `system` topic, delivered to administrators only: `service.status
 | Method   | Endpoint                         | Description                                                                                                                                                                                    |
 | -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST`   | `/api/v1/integrations/:id/setup` | Download an integration, install the services it needs, link them, save its settings, start it. Body below. 202 with the job; everything is checked first, and a refusal starts nothing.       |
-| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`.                                                                                                                           |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`. The job carries its `request`, without any secret.                                                                        |
 | `DELETE` | `/api/v1/integrations/setup`     | Dismiss a failed job. 409 while one runs.                                                                                                                                                      |
 | `GET`    | `/api/v1/services/capabilities`  | Per capability: its label, the fields of an external one, how to try it, what a device signs in with.                                                                                          |
 | `GET`    | `/api/v1/services/external`      | The services that run elsewhere, read from the settings in use: `key`, `capability`, `values` (no secret), `integrations`, `instances`.                                                        |

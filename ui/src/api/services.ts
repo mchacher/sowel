@@ -35,7 +35,9 @@ export interface ServiceInstallRequest extends ServiceSettings {
 }
 
 export const getServiceAvailability = () => fetchJSON<ServiceAvailability>(`${BASE}/availability`);
-export const getServiceCatalog = () => fetchJSON<ServiceCatalogItem[]>(`${BASE}/catalog`);
+/** `fresh`: the published one, read now. */
+export const getServiceCatalog = (fresh = false) =>
+  fetchJSON<ServiceCatalogItem[]>(`${BASE}/catalog${fresh ? "?refresh=true" : ""}`);
 export const getServiceInstances = () => fetchJSON<ServiceInstanceView[]>(`${BASE}/instances`);
 export const getSerialDevices = () => fetchJSON<SerialDevice[]>(`${BASE}/host/serial-devices`);
 

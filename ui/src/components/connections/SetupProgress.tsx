@@ -11,25 +11,35 @@ import { isChange } from "./faults";
 import { capabilityName, nameOf, setupErrorDetail, setupErrorText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
 
+const serviceOf = (step: SetupStep | undefined, house: ConnectionsHouse): string | undefined =>
+  house.instances.find((i) => i.id === step?.instanceId)?.name ??
+  house.services.find((s) => s.id === step?.serviceId)?.name ??
+  step?.serviceId;
+
 const stepText = (step: SetupStep, house: ConnectionsHouse, t: TFunction): string => {
-  const service =
-    house.instances.find((i) => i.id === step.instanceId)?.name ??
-    house.services.find((s) => s.id === step.serviceId)?.name ??
-    step.serviceId;
   return t(`connections.step.${step.kind}`, {
-    service,
+    service: serviceOf(step, house),
     capability: step.capability && capabilityName(step.capability, house),
     name: step.integrationId && nameOf(step.integrationId, house.entries),
   });
 };
 
 /** The setup the server carries: each step, the current one with its detail. */
-export function SetupProgress({ job, house }: { job: SetupJob; house: ConnectionsHouse }) {
+export function SetupProgress({
+  job,
+  house,
+  adding = false,
+}: {
+  job: SetupJob;
+  house: ConnectionsHouse;
+  /** On the form that adds: a second try has nothing left to install, and is no change. */
+  adding?: boolean;
+}) {
   const { t } = useTranslation();
   const progress = useServices((s) => s.progress);
   const failed = job.status === "failed";
   const detail = failed && setupErrorDetail(job.error);
-  const what = isChange(job) ? "change" : "setup";
+  const what = !adding && isChange(job) ? "change" : "setup";
   const [error, setError] = useState<string | null>(null);
   const close = () =>
     dismissSetup()
@@ -76,7 +86,16 @@ export function SetupProgress({ job, house }: { job: SetupJob; house: Connection
       </ol>
       {failed && (
         <>
-          <Refusal>{setupErrorText(job.error, t)}</Refusal>
+          <Refusal>
+            {setupErrorText(
+              job.error,
+              t,
+              serviceOf(
+                job.steps.find((s) => s.status === "failed"),
+                house,
+              ),
+            )}
+          </Refusal>
           {detail && (
             <pre className="card mt-2 p-3 max-h-40 overflow-auto font-mono text-micro text-text-secondary whitespace-pre-wrap break-words">
               {detail}

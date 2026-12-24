@@ -81,6 +81,7 @@
   "connections.setup.goesOn": "Ce qui est déjà fait est gardé. Un nouvel essai reprendra à partir de là.",
   "connections.setup.other": "Une autre installation est en cours. Attendez qu'elle se termine.",
   "connections.setup.otherOf": "{{name}} est en cours d'installation. Attendez la fin.",
+  "connections.setup.notHealthy": "{{name}} n'a pas démarré correctement. Ses propres messages sont ci-dessous : vérifiez ses réglages, puis réessayez.",
   "connections.setup.noReason": "Sowel ne sait pas pourquoi. Ses journaux en disent plus.",
   "connections.setup.useIt": "Si ce programme rend déjà ce service, gardez-le : choisissez « {{choice}} ».",
   "connections.step.package": "Télécharger {{name}}",

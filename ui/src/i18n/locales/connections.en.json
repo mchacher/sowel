@@ -81,6 +81,7 @@
   "connections.setup.goesOn": "What is already done is kept. Another try goes on from there.",
   "connections.setup.other": "Another installation is under way. Wait for it to end.",
   "connections.setup.otherOf": "{{name}} is being installed. Wait for it to end.",
+  "connections.setup.notHealthy": "{{name}} did not start correctly. Its own messages are below: check its settings, then try again.",
   "connections.setup.noReason": "Sowel does not know why. Its logs say more.",
   "connections.setup.useIt": "If that program already does this job, keep it: choose \"{{choice}}\".",
   "connections.step.package": "Download {{name}}",

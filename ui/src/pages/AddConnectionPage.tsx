@@ -27,7 +27,7 @@ import {
   integrationPath,
   servicePath,
 } from "../components/connections/paths";
-import { listNames } from "../components/connections/texts";
+import { capabilityName, listNames } from "../components/connections/texts";
 import { reloadHouse } from "../components/connections/house-store";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 
@@ -71,7 +71,10 @@ function Catalogue({ house }: { house: ConnectionsHouse }) {
   const found = house.entries.filter((e) =>
     matches(e, query, [
       t(`connections.group.${e.group}`),
-      ...e.requires.flatMap((r) => providersOf(r.capability, house.services).map((s) => s.name)),
+      ...e.requires.flatMap((r) => [
+        capabilityName(r.capability, house),
+        ...providersOf(r.capability, house.services).map((s) => s.name),
+      ]),
     ]),
   );
 
@@ -80,7 +83,7 @@ function Catalogue({ house }: { house: ConnectionsHouse }) {
     setError(null);
     try {
       await refreshPluginStore();
-      await Promise.all([reloadHouse(), useServices.getState().loadCatalog()]);
+      await Promise.all([reloadHouse(), useServices.getState().loadCatalog(true)]);
       refreshPluginUpdateCount();
     } catch (err) {
       setError(apiErrorText(err, t));

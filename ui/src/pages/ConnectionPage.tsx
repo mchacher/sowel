@@ -27,7 +27,6 @@ import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
 import { useServiceActions } from "../components/services/useServiceActions";
-import { ServicePanel } from "../components/services/ServicePanel";
 import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
@@ -41,7 +40,7 @@ import { SourceValues } from "../components/connections/DeviceAccess";
 import { InstallFailure } from "../components/connections/InstallFailure";
 import { faultOf, type Fault } from "../components/connections/faults";
 import { keepMoved, readMoved, signatureOf, type Moved } from "../components/connections/moved";
-import { currentChoices } from "../components/connections/needs";
+import { currentChoices, sourceOf } from "../components/connections/needs";
 import {
   addPath,
   CATALOGUE,
@@ -146,7 +145,10 @@ function Body({
     keepMoved(id, next);
     setMovedState(next);
   };
-  const [adding, setAdding] = useState<ServiceCatalogItem | null>(null);
+  const [adding, setAdding] = useState<{
+    capability: string;
+    service: ServiceCatalogItem;
+  } | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const update = usePackageUpdate(id, {
@@ -182,8 +184,19 @@ function Body({
   /** These instances, and no other: one more, or one less. */
   const use = (capability: string, instanceIds: string[]) =>
     act("use", async () => {
+      const kept = integration.sources?.find((s) => s.capability === capability)?.instances ?? [];
+      // One more has to go through the same sources as the integration.
+      const shared = house.instances
+        .filter((i) => instanceIds.includes(i.id) && !kept.includes(i.id))
+        .flatMap((i) => Object.keys(i.requires));
+      const now = Object.entries(currentChoices(integration, house)).filter(([c]) =>
+        shared.includes(c),
+      );
       const setup = await startSetup(id, {
-        sources: { [capability]: { kind: "instance", instanceIds } },
+        sources: {
+          ...Object.fromEntries(now.map(([c, choice]) => [c, sourceOf(choice)])),
+          [capability]: { kind: "instance", instanceIds },
+        },
       });
       useServices.setState({ setup });
     });
@@ -343,7 +356,7 @@ function Body({
                   house={house}
                   locked={setup?.status === "running"}
                   onChange={() => setChanging(source.capability)}
-                  onAdd={setAdding}
+                  onAdd={(service) => setAdding({ capability: source.capability, service })}
                   onUse={(ids) => void use(source.capability, ids)}
                 />
               ))}
@@ -412,10 +425,14 @@ function Body({
         />
       )}
       {adding && (
-        <ServicePanel
-          target={{ mode: "install", service: adding, plugins: [id] }}
+        <ChangeSourceDialog
+          integration={integration}
+          entry={entry}
+          capability={adding.capability}
+          adding={adding.service}
+          house={house}
           onClose={() => setAdding(null)}
-          onDone={() => void reloadHouse()}
+          onStarted={() => void reloadHouse()}
         />
       )}
     </>

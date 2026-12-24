@@ -311,6 +311,15 @@ export class ServiceWiring implements PluginWiring {
     });
   }
 
+  /** Values typed for a service elsewhere, as they can be shown again. */
+  shownValues(capability: string, values: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(values)
+        .filter(([field]) => !this.isSecret(capability, field))
+        .map(([field, value]) => [field, withoutLogin(value.trim())]),
+    );
+  }
+
   /** The values a plugin has in its own settings for a requirement. */
   private typedValues(pluginId: string, need: PluginRequirement): Record<string, string> {
     return Object.fromEntries(

@@ -1931,6 +1931,7 @@ export type SetupSource =
   | {
       kind: "new";
       serviceId: string;
+      name?: string;
       inputs?: Record<string, ServiceInputValue>;
       keptData?: string;
     }
@@ -1962,6 +1963,8 @@ export interface SetupJob {
   /** `port`: the one already taken, when that is the reason. */
   error: { code: string; message: string; port?: number } | null;
   startedAt: string;
+  /** What was asked, without a secret. Only when it is read, never in an event. */
+  request?: SetupRequest;
 }
 
 export interface ExternalService {

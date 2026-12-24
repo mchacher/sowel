@@ -43,7 +43,7 @@ describe("probe (spec 243, FR7)", () => {
       "unreachable",
     );
     expect(Date.now() - started).toBeLessThan(2_000);
-    for (const url of ["", "nas", "file:///etc/passwd", "http://nas"]) {
+    for (const url of ["", "nas", "mqtt://", "file:///etc/passwd", "http://nas"]) {
       expect(await probe(info("mqtt"), { url }, 200)).toBe("malformed");
     }
   });
