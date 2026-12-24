@@ -17,7 +17,13 @@ import type {
 } from "../shared/types.js";
 import { OperationInProgressError } from "./operation-lock.js";
 import { ServiceError } from "./service-error.js";
-import type { KeptData, ServiceManager, StartedOperation } from "./service-manager.js";
+import {
+  checkNameForm,
+  isAcceptedValue,
+  type KeptData,
+  type ServiceManager,
+  type StartedOperation,
+} from "./service-manager.js";
 import { requirementsOf, restartIntegration, type ServiceWiring } from "./service-wiring.js";
 
 export interface SetupRunnerDeps {
@@ -263,10 +269,16 @@ export class SetupRunner {
       }
     };
 
-    const tasks: Task[] = [];
+    /** What to install or to get running, with the capabilities each relies on. */
+    const units = new Map<string, { relies: string[]; tasks: Task[] }>();
+    const unitsBehind = (capability: string): string[] => {
+      const choice = sources[capability];
+      if (choice?.kind === "instance") return choice.instanceIds;
+      return choice?.kind === "new" ? [reused.get(choice.serviceId) ?? choice.serviceId] : [];
+    };
     for (const { choice, entry } of services) {
       if (reused.has(entry.id)) continue;
-      tasks.push({
+      const install: Task = {
         step: { kind: "service", serviceId: entry.id, status: "pending" },
         run: async (step) => {
           const operation = await this.deps.serviceManager.install({
@@ -290,19 +302,58 @@ export class SetupRunner {
           });
           this.made.set(integrationId, made);
         },
+      };
+      units.set(entry.id, {
+        relies: entry.manifest.requires.map((r) => r.capability),
+        tasks: [install],
       });
     }
+    /** `instance capability` moved along with the rest of what an instance is told. */
+    const combined = new Set<string>();
     for (const { instanceId, inputs } of this.chosen(sources, reused)) {
-      // First what it is told to use: it may have stopped for want of it.
-      if (this.changesInputs(instanceId, inputs)) {
-        tasks.push({
-          step: { kind: "open", instanceId, status: "pending" },
-          run: async () =>
-            this.finish(await this.deps.serviceManager.reconfigure(instanceId, { inputs })),
+      const unit: Task[] = [];
+      const now = this.deps.wiring.sourcesOf(instanceId);
+      units.set(instanceId, { relies: Object.keys(now), tasks: unit });
+      const opens = this.changesInputs(instanceId, inputs);
+      const down = this.isDown(instanceId);
+      // All it is told, at once: with only a part of it, one that stopped for
+      // want of another broker or another dongle would not come back.
+      const moves =
+        opens || down
+          ? needs
+              .map((n) => n.capability)
+              .filter((c) => {
+                const choice = sources[c];
+                return (
+                  choice &&
+                  choice.kind !== "none" &&
+                  this.takesAnother(instanceId, c, choice, instances)
+                );
+              })
+          : [];
+      for (const capability of moves) combined.add(`${instanceId} ${capability}`);
+      if (opens || moves.length > 0) {
+        unit.push({
+          step:
+            moves.length > 0
+              ? { kind: "move", instanceId, capability: moves[0], status: "pending" }
+              : { kind: "open", instanceId, status: "pending" },
+          run: async () => {
+            const requires =
+              moves.length > 0
+                ? {
+                    ...this.deps.wiring.sourcesOf(instanceId),
+                    ...Object.fromEntries(moves.map((c) => [c, sourceOf(c)])),
+                  }
+                : undefined;
+            await this.finish(
+              await this.deps.serviceManager.reconfigure(instanceId, { inputs, requires }),
+            );
+          },
         });
       }
-      if (this.isDown(instanceId)) {
-        tasks.push({
+      if (down) {
+        unit.push({
           step: { kind: "run", instanceId, status: "pending" },
           run: async () => {
             if (!this.isDown(instanceId)) return;
@@ -313,6 +364,17 @@ export class SetupRunner {
         });
       }
     }
+    // What the others rely on first, whether it is new or only stopped.
+    const tasks: Task[] = [];
+    const placed = new Set<string>();
+    const place = (key: string): void => {
+      const unit = units.get(key);
+      if (!unit || placed.has(key)) return;
+      placed.add(key);
+      unit.relies.flatMap(unitsBehind).forEach(place);
+      tasks.push(...unit.tasks);
+    };
+    for (const key of units.keys()) place(key);
     // Before the links: linking restarts the integration, which then reads both.
     if (Object.keys(settings).length > 0) {
       tasks.push({
@@ -340,7 +402,11 @@ export class SetupRunner {
             )
               continue;
             moved.add(key);
-            tasks.push(this.moveTask(instanceId, need.capability, () => sourceOf(need.capability)));
+            if (!combined.has(key)) {
+              tasks.push(
+                this.moveTask(instanceId, need.capability, () => sourceOf(need.capability)),
+              );
+            }
             for (const other of this.instance(instanceId)?.plugins ?? []) {
               if (!users.includes(other) && this.uses(other, need.capability)) users.push(other);
             }
@@ -423,6 +489,7 @@ export class SetupRunner {
       const known = found.get(choice.serviceId);
       if (known?.state === "placed") return;
       if (known) throw bad("service_cycle", `${choice.serviceId}: relies on itself`);
+      if (choice.name !== undefined) checkNameForm(choice.name);
       const checked = await this.deps.serviceManager.preflight({
         serviceId: choice.serviceId,
         inputs: choice.inputs,
@@ -507,6 +574,8 @@ export class SetupRunner {
 
   private requireFields(capability: string, values: Record<string, string>): void {
     const empty = (field: string) => !values[field]?.trim();
+    const refused = Object.keys(values).find((field) => !isAcceptedValue(values[field]));
+    if (refused) throw bad("invalid_requirement", `${capability}.${refused}: is not valid`);
     const required = this.deps.wiring.requiredFields(capability);
     if (required.some(empty) || Object.keys(values).every(empty)) {
       throw bad("requirement_unmet", `${capability}: is required`);

@@ -429,6 +429,22 @@ describe("ServiceWiring", () => {
       expect(url("mqtt://you:pw@nas2")).toBe("mqtt://you:pw@nas2");
     });
 
+    it("lets a typed user or password win over the login the address hides", () => {
+      type({ mqtt_url: "mqtt://me:s3cret@nas:1883" });
+      const [{ key }] = wiring.externals();
+      const shown = { url: "mqtt://nas:1883", username: "", password: "" };
+      expect(wiring.mergeExternal(key, { ...shown, username: "you", password: "n:w@" })).toEqual({
+        url: "mqtt://nas:1883",
+        username: "you",
+        password: "n:w@",
+      });
+      expect(wiring.mergeExternal(key, { ...shown, password: "n:w@" }).url).toBe(
+        "mqtt://me:n%3Aw%40@nas:1883",
+      );
+      expect(wiring.mergeExternal(key, { password: "new" }).url).toBe("mqtt://me:new@nas:1883");
+      expect(wiring.mergeExternal(key, shown).url).toBe("mqtt://me:s3cret@nas:1883");
+    });
+
     it("tells every fault of a chain, the end of it first", async () => {
       z2m("house", "zigbee2mqtt", { state: "needs_attention", stateReason: "device_missing" });
       await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"]);
