@@ -297,17 +297,25 @@ TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
 
 ### Électroménager
 
-#### Appareil électroménager
+#### Lave-linge
 
-Appareil électroménager connecté tel que lave-linge, sèche-linge ou lave-vaisselle (par ex. Samsung SmartThings Washer).
+Lave-linge connecté, ou lave-linge derrière une prise mesurée.
 
 - **Contrôles :** Affichage de statut en lecture seule
-- **Données attendues :** état d'alimentation, état de fonctionnement (prêt/en cours/en pause), phase courante (lavage/rinçage/essorage), progression (%), temps restant, consommation d'énergie
+- **Données attendues :** état de marche, phase (lavage, rinçage, essorage...), progression (%), temps restant, énergie et eau consommées par le cycle, porte, puissance et énergie
 
-**État de marche depuis une prise mesurée.** Un appareil qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
+#### Appareil électroménager
+
+Les mêmes données, pour toute autre machine qui exécute un cycle (sèche-linge, lave-vaisselle).
+
+La tuile et la page de l'équipement affichent l'état, puis la phase, la progression et le temps restant pendant un cycle. Toucher ou cliquer la tuile ouvre le panneau. Ce qu'une seule marque fournit, comme le programme, la vitesse d'essorage ou les niveaux de lessive, y est listé sous **Autres données** et reste visible quand la machine est éteinte.
+
+**Passer d'Appareil électroménager à Lave-linge.** Rien n'est converti à votre place : un appareil existant continue de fonctionner. Si vous changez son type et que la recette `appliance-cycle` le suit, mettez d'abord cette recette à jour, car ses anciennes versions refusent le nouveau type.
+
+**État de marche depuis une prise mesurée.** Une machine qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
 
 !!! tip "Notification de fin de cycle"
-Utilisez une recette de surveillance d'état sur l'état de fonctionnement : `ready` pour un lave-linge SmartThings, `finished` pour un état qu'une recette déduit de la puissance.
+Utilisez une recette de surveillance d'état sur l'état de marche, avec la valeur `finished`. Un lave-linge SmartThings la fournit à partir de la version 2.2.0 de son plugin ; une alarme déjà réglée sur `ready` continue de fonctionner.
 
 ---
 

@@ -140,6 +140,12 @@ type DataCategory =
   | "media_mute"
   | "media_input"
   | "appliance_state"
+  | "cycle_phase"
+  | "cycle_progress"
+  | "cycle_remaining_time"
+  | "cycle_energy"
+  | "cycle_water"
+  | "appliance_door"
   | "pool_water_temperature"
   | "pool_temperature_setpoint"
   | "generic";

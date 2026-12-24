@@ -122,7 +122,7 @@ export class PluginLoader {
       }
       this.logger.warn({ pluginId, repo }, "Plugin missing on disk, downloading");
       try {
-        await this.packageManager.downloadMissing(repo);
+        await this.packageManager.downloadMissing(pluginId);
       } catch (err) {
         this.logger.error({ err, pluginId }, "Failed to auto-download plugin");
         return false;

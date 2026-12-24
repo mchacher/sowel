@@ -30,15 +30,17 @@ Un thermostat ouvre son panneau quand vous touchez sa carte sur téléphone, ou 
 
 Un **capteur** ouvre son panneau de la même façon, sur téléphone comme sur ordinateur. Le panneau liste tout ce que le capteur remonte : ses mesures avec leur courbe sur 24 heures, sa batterie quel que soit son niveau et, repliées sous **Autres données**, les autres informations, comme la tension ou la force du signal. Quand plusieurs sources remontent la même chose, deux contacts de fenêtre par exemple, chacune a sa ligne avec son nom. Un capteur hors ligne affiche « Déconnecté » sur sa tuile à la place de ses dernières mesures, et à côté du titre de son panneau. **Voir la fiche ›**, en bas, mène à l'historique complet.
 
+Un **lave-linge** ou un autre appareil électroménager ouvre son panneau de la même façon : son état, son cycle et, sous **Autres données**, ce que seule sa marque fournit.
+
 Quand une recette pilote l'équipement et a un mode, sa carte affiche ce mode dans une petite pastille sous le titre, à gauche : « Cocoon » sur le poêle tant que presence-thermostat est en cocoon, « Éco » quand il y revient. Elle suit la recette en direct, sur ordinateur comme sur téléphone, et disparaît quand vous désactivez la recette. Sur ordinateur, un clic sur la pastille passe au mode suivant, comme sur la page de la zone. Sur téléphone, le toucher ouvre le panneau de l'équipement, où la même pastille, à côté du titre, change le mode. Quand le toucher agit tout de suite (une prise s'allume ou s'éteint), il n'y a pas de panneau : changez le mode depuis la tuile de la recette ou la page de la zone. Seul l'équipement que la recette pilote l'affiche, jamais les boutons ou capteurs qu'elle ne fait que lire, et seulement pour les recettes qui disent à quel équipement leur mode s'applique (presence-thermostat et smart-socket-heating).
 
 Sur téléphone, un petit signe dans le coin en haut à droite de chaque tuile indique ce que fait une tape, avant de toucher :
 
 - **symbole marche** : la tape agit tout de suite -- elle allume ou éteint l'équipement, ou envoie à un portail sa commande unique ;
-- **›** : la tape ouvre un panneau avec les contrôles de la tuile (variateur, volet, thermostat, borne...) ou son détail (capteurs, météo) ;
+- **›** : la tape ouvre un panneau avec les contrôles de la tuile (variateur, volet, thermostat, borne...) ou son détail (capteurs, météo, lave-linge) ;
 - **bouclier** : la tape demande de glisser pour confirmer avant que quoi que ce soit ne bouge : un portail à commande unique dont la **Confirmation avant action** est activée, et la tuile temporisée d'un tel portail. Un portail protégé à plusieurs commandes affiche **›** : son panneau s'ouvre, et ses boutons demandent là.
 
-Une tuile sans signe ne fait rien à la tape, et ne s'enfonce pas sous le doigt : compteurs, panneaux solaires, électroménager, caméras. Un équipement désactivé ne se commande jamais depuis sa tuile. Une voiture dont le dernier relevé est ancien affiche son âge au bout de la ligne d'état.
+Une tuile sans signe ne fait rien à la tape, et ne s'enfonce pas sous le doigt : compteurs, panneaux solaires, caméras. Un équipement désactivé ne se commande jamais depuis sa tuile. Une voiture dont le dernier relevé est ancien affiche son âge au bout de la ligne d'état.
 
 Pour aller sur la fiche de l'équipement (son graphique des dernières 24 heures, ses réglages), cliquez sur le **titre de la tuile** sur ordinateur, ou touchez **Voir la fiche ›** au pied du panneau qu'ouvre une tuile sur téléphone. **Retour** sur cette fiche ramène à l'accueil.
 

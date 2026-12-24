@@ -24,6 +24,7 @@ import {
   PoolCoverIcon,
   WaterValveWidgetIcon,
   EnergyMeterIcon,
+  WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
@@ -33,7 +34,12 @@ import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
 import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { formatRelative } from "../../lib/format-relative";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
+import {
+  applianceIsOn,
+  applianceShownState,
+  applianceStateLabelKey,
+  cycleRemaining,
+} from "../../lib/appliance";
 import {
   EMPTY,
   formatEnergy,
@@ -61,7 +67,7 @@ import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainLine, RainMobileHeadline } from "./RainGauge";
 import { TempExtremes } from "../TempExtremes";
-import { Cloud, WashingMachine, Camera, Fan, BatteryCharging, EvCharger } from "lucide-react";
+import { Cloud, Camera, Fan, BatteryCharging, EvCharger } from "lucide-react";
 import { evChargerStateOf, evVehicleKey } from "../equipments/evChargerState";
 import {
   electricVehicleStateOf,
@@ -504,30 +510,25 @@ function useMobileState(
   }
 
   if (isAppliance) {
-    const remainingBinding = equipment.dataBindings.find((b) => b.alias === "remaining_time_str");
     // Spec 213 — on/off from the run state, reported or derived from watts.
     const applianceOn = applianceIsOn(equipment.dataBindings);
-    const state = applianceState(equipment.dataBindings) ?? "off";
+    const state = applianceShownState(equipment.dataBindings);
     const stateLabelKey = applianceStateLabelKey(state);
-    const remainingStr =
-      typeof remainingBinding?.value === "string" ? remainingBinding.value : null;
+    const remaining = cycleRemaining(equipment.dataBindings);
     const isRunning = state === "running";
 
     const lines: string[] = [];
     if (!applianceOn || state === "off") {
       lines.push(t("controls.off"));
-    } else if (isRunning && remainingStr) {
-      lines.push(remainingStr);
+    } else if (isRunning && remaining) {
+      lines.push(remaining);
     } else {
       lines.push(stateLabelKey ? t(stateLabelKey) : state);
     }
     return {
-      icon: (
-        <WashingMachine
-          size={96}
-          strokeWidth={1}
-          className={isRunning ? "text-active" : "text-text-tertiary"}
-        />
+      icon: renderWidgetStateIcon(
+        widget.icon,
+        <WashingMachineWidgetIcon on={isRunning} idle={applianceOn} size={96} />,
       ),
       stateLines: lines,
     };

@@ -1003,6 +1003,8 @@ interface DiscoveredDevice {
 
 **Temperature and humidity** (spec 245). `temperature` and `humidity` mean the air inside a room, and nothing else: the zone averages every reading of these two categories, whatever its key. Declare anything else under its own category: `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (a chip, an inverter), `humidity_outdoor`, `humidity_soil`. Use `temperature_other` or `humidity_other` when none fits. When your protocol does not say where the probe is, declare `temperature`: the owner can correct it on the equipment's page.
 
+**Machines that run a cycle** (spec 246). A washing machine, a dryer or a dishwasher publishes `appliance_state`, `cycle_phase`, `cycle_progress` (%), `cycle_remaining_time` (min), `cycle_energy` (kWh) and `cycle_water` (L), both counted from the start of the cycle, and `appliance_door` (`open` / `closed`), whatever the keys. Translate your protocol's words to the closed lists and declare them in `enumValues`: `off`, `ready`, `running`, `paused`, `finished`, `interrupted`, `failure` for the state; `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` for the phase. Never use `energy` for the cycle's own total, nor `contact_door` for its door: Sowel adds up the first and counts the second as an open door of the zone. What only your maker has (programs, spin speed, detergent levels) stays `generic`, and the panel lists it.
+
 **Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
 
 **Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
@@ -1339,6 +1341,12 @@ The Sowel code hard-codes a small `OFFICIAL_OWNERS` whitelist (currently `["mcha
 To become an official owner today, ping the Sowel maintainer — the whitelist is intentionally short and grows by review.
 
 Two things the modal wording hides. The install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. And three separate refusals sit in front of it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`), a tarball whose hash does not match fails after (`ChecksumMismatchError`), and a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
+
+#### Moving a plugin to another owner
+
+A plugin becomes official when its repository is transferred to an official owner. Keep the same `id`: Sowel finds an installed package in the registry by its `id`, so existing installs keep receiving updates from the new repository. Sowel versions up to v1.101.0 looked it up by the repository recorded at install time, and refuse the update with `Package not found in registry`. A move to a different owner that is not official is refused: the user uninstalls the plugin and installs it again, which asks for confirmation.
+
+After the transfer, change `repo` in the plugin's `manifest.json`, release a new version, then update `repo`, `owner`, `version` and `sha256` in the registry entry.
 
 ### Personal sources (spec 136)
 
