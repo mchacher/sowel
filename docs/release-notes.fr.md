@@ -11,6 +11,26 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.104.x : Des caméras plus simples à couper et à réactiver
+
+### v1.104.0 — 2026-12-24 { #v1-104-0 }
+
+Couper ou réactiver la surveillance d'une caméra devient clair et immédiat, et une caméra coupée montre sa dernière vue, floutée.
+
+- Fix (interface) : **la surveillance devient un interrupteur** (spec 248, #1535), sur la page Caméras et sur la page de la caméra. L'ancien bouton ressemblait à une étiquette, et ne bougeait qu'à la lecture suivante de l'état de la caméra.
+  - L'interrupteur bouge dès que vous appuyez. Le texte à côté du bouclier dit « Coupure en cours » ou « Activation en cours » jusqu'à ce que la caméra annonce son nouvel état.
+  - Si la caméra n'a pas confirmé au bout de 70 secondes, l'interrupteur revient à l'état réel et Sowel le dit.
+  - Sur la page Caméras, ce texte prend la place du nom de la pièce.
+- Feat (interface) : **une caméra coupée montre sa dernière vue, floutée** (spec 248, #1536), au lieu d'un cadre gris. On reconnaît la caméra sur la page Caméras, sur sa page, sur le tableau de bord et dans la pièce.
+  - Sowel ne garde qu'une copie minuscule de cette vue, de 32 pixels de large, dans le navigateur de votre téléphone ou de votre ordinateur. La déconnexion l'efface. Un appareil qui n'a pas encore affiché la caméra garde le cadre gris.
+  - **Ce qui change** : quand la surveillance est coupée, Sowel ne montre plus d'image nette, même si la caméra en envoie encore une, et un direct en cours s'arrête.
+- Plugins, à mettre à jour depuis **Connexions** :
+  - **Netatmo Camera 1.2.0** (#1533, #1534, #1537). L'état suit un ordre tout de suite, alors qu'il pouvait prendre une minute, et un ordre refusé par Netatmo dit pourquoi. Une courte panne chez Netatmo n'envoie plus de notification. Le plugin appelle aussi beaucoup moins Netatmo, avant la baisse de sa limite le 1er mars 2027. En contrepartie, un changement fait dans l'application Netatmo peut mettre environ 5 minutes à s'afficher.
+  - **Netatmo Weather 2.4.0** (#1537) lit la station toutes les 10 minutes par défaut au lieu de 5, pour la même raison. Un intervalle que vous avez déjà enregistré est conservé.
+- Docs : l'interrupteur et la vue floutée dans [Équipements](user/equipments.md#la-page-cameras).
+
+---
+
 ## 1.103.x : Toutes les caméras dans un onglet
 
 ### v1.103.0 — 2026-12-24 { #v1-103-0 }

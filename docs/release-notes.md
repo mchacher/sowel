@@ -11,6 +11,26 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.104.x: Cameras easier to switch on and off
+
+### v1.104.0 — 2026-12-24 { #v1-104-0 }
+
+Turning a camera's monitoring on or off is now clear and immediate, and a camera that is off shows its last view, blurred.
+
+- Fix (ui): **monitoring is now a switch** (spec 248, #1535), on the Cameras page and on the camera's page. The former button looked like a label, and did not move until the camera's state was next read.
+  - The switch moves as soon as you press it. The text beside the shield says « Turning off » or « Turning on » until the camera reports its new state.
+  - If the camera has not confirmed after 70 seconds, the switch returns to the real state and Sowel says so.
+  - On the Cameras page, this text takes the place of the room name.
+- Feat (ui): **a camera that is off shows its last view, blurred** (spec 248, #1536), instead of a grey frame. You can tell which camera it is, on the Cameras page, the camera's page, the dashboard and the room.
+  - Sowel keeps only a tiny copy of that view, 32 pixels wide, in the browser of your phone or computer. Signing out erases it. A device that has not shown the camera yet keeps the grey frame.
+  - **What changes**: with monitoring off, Sowel no longer shows a sharp picture, even if the camera still sends one, and a live view in progress stops.
+- Plugins, to update from **Connections**:
+  - **Netatmo Camera 1.2.0** (#1533, #1534, #1537). The state follows an order at once, where it could take a minute, and an order that Netatmo refuses says why. A short outage at Netatmo no longer sends a notification. The plugin also calls Netatmo much less, ahead of the lower limit of 1 March 2027. In return, a change made in the Netatmo app can take about 5 minutes to show.
+  - **Netatmo Weather 2.4.0** (#1537) reads the station every 10 minutes by default instead of 5, for the same reason. An interval you have already saved is kept.
+- Docs: the switch and the blurred view in [Equipments](user/equipments.md#the-cameras-page).
+
+---
+
 ## 1.103.x: Every camera in one tab
 
 ### v1.103.0 — 2026-12-24 { #v1-103-0 }
