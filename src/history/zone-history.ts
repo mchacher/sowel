@@ -80,14 +80,15 @@ function isHistorized(b: DataBindingWithValue): boolean {
  */
 /**
  * Whether a binding feeds one of the sheet's groups, historized or not. Power
- * only on a submeter, a temperature only under the alias `temperature`: the
- * rules of the zone's live aggregation (spec 235), so a water heater's or a
- * stove's own temperature stays out of the room mean.
+ * only on a submeter: the rules of the zone's live aggregation (spec 235). A
+ * water heater's or a stove's own temperature has another category (spec 245).
  */
 function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithValue): boolean {
+  // A weather station is about outside, wherever it is filed: the live
+  // aggregation skips it whole, its indoor module included.
+  if (equipment.type === "weather") return false;
   if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) return false;
   if (binding.category === "light_state" && !keepsLightState(equipment)) return false;
-  if (binding.category === "temperature" && binding.alias !== "temperature") return false;
   if (
     binding.category === "power" &&
     !isSubmeterEquipment(equipment.type, equipment.dataBindings)

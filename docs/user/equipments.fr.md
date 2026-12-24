@@ -187,6 +187,8 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 
 - **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
 
+**Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
+
 **Sensibilité du détecteur.** Quand un détecteur de mouvement expose un réglage de sensibilité, la page de son équipement affiche une ligne **Sensibilité du détecteur** dans la carte Configuration (admins uniquement), avec Basse, Moyenne et Haute. Un détecteur sur pile dort entre deux détections : il reçoit la nouvelle valeur à son prochain réveil, c'est-à-dire au prochain mouvement détecté, et la ligne affiche **En attente du capteur** d'ici là. Baissez-la quand un détecteur se déclenche sans personne.
 
 #### Station météo
@@ -353,6 +355,8 @@ Un onduleur (via le plugin NUT) a une page de détail en lecture seule, construi
 ---
 
 ## Gérer les équipements
+
+Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Un petit signe d'avertissement indique qu'une partie de ses appareils ne répond plus, ou que des mesures ne sont plus à jour.
 
 ### Page de détail
 

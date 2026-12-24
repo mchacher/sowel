@@ -12,7 +12,22 @@ import type { EquipmentType, HistoryBindingState } from "../../types";
 const PREFERENCES: Partial<Record<EquipmentType, { aliases?: string[]; categories: string[] }>> = {
   thermostat: { aliases: ["temperature"], categories: ["temperature"] },
   heater: { aliases: ["temperature"], categories: ["temperature"] },
-  sensor: { categories: ["temperature", "humidity", "co2", "luminosity"] },
+  sensor: {
+    categories: [
+      "temperature",
+      "temperature_water",
+      "temperature_other",
+      "temperature_soil",
+      "temperature_outdoor",
+      "temperature_device",
+      "humidity",
+      "humidity_soil",
+      "humidity_other",
+      "humidity_outdoor",
+      "co2",
+      "luminosity",
+    ],
+  },
   weather: { categories: ["temperature", "temperature_outdoor", "rain", "wind"] },
   ev_charger: { aliases: ["power"], categories: ["power"] },
   shutter: { categories: ["shutter_position"] },
@@ -21,13 +36,13 @@ const PREFERENCES: Partial<Record<EquipmentType, { aliases?: string[]; categorie
   electric_vehicle: { categories: ["battery"] },
   pool_heat_pump: {
     aliases: ["effective_water_temperature", "water_temperature"],
-    categories: ["temperature"],
+    categories: ["pool_water_temperature", "temperature_water"],
   },
   main_energy_meter: { categories: ["power"] },
   energy_meter: { categories: ["power"] },
   energy_production_meter: { categories: ["power"] },
   switch: { categories: ["power"] },
-  water_heater: { categories: ["power", "temperature"] },
+  water_heater: { categories: ["power", "temperature_water"] },
   solar_panel: { categories: ["power"] },
 };
 
