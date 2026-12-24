@@ -10,7 +10,7 @@ export function CameraOffNotice({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const title = `${t("cameras.off.title")}, ${t("cameras.monitoring.off")}`;
   return (
-    <div className="w-full h-full bg-background flex flex-col items-center justify-center gap-1 px-4 text-center">
+    <div className="w-full h-full bg-border-light flex flex-col items-center justify-center gap-1 px-4 text-center">
       {compact ? (
         <ShieldOff
           size={16}
