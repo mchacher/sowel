@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sidebar } from "./Sidebar";
@@ -889,22 +889,21 @@ function MobileNavLink({
   /** The page shown belongs to this tab though its route does not say so. */
   selected?: boolean;
 }) {
+  const matches = useMatch({ path: to, end: false }) !== null;
+  const isActive = matches || selected;
   return (
-    <NavLink
+    <Link
       to={to}
-      className={({ isActive }) =>
-        isActive || selected
+      aria-current={isActive ? "page" : undefined}
+      className={
+        isActive
           ? `${TAB_SELECTED_CLASS} bg-text/8 text-primary font-semibold`
           : `${TAB_CLASS} text-text-secondary font-medium`
       }
     >
-      {({ isActive }) => (
-        <>
-          <MobileNavIcon icon={icon} active={isActive || selected} />
-          <span className="text-micro leading-3">{label}</span>
-        </>
-      )}
-    </NavLink>
+      <MobileNavIcon icon={icon} active={isActive} />
+      <span className="text-micro leading-3">{label}</span>
+    </Link>
   );
 }
 

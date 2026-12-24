@@ -463,6 +463,7 @@
   "cameras.live.retry": "Réessayer",
   "cameras.monitoring.on": "Surveillance active",
   "cameras.monitoring.off": "Surveillance coupée",
+  "cameras.monitoring.unknown": "Surveillance inconnue",
   "cameras.lightMode.auto": "Auto",
   "cameras.lightMode.on": "Allumé",
   "cameras.lightMode.off": "Éteint",

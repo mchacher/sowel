@@ -9,6 +9,7 @@ import type {
   OrderCategory,
 } from "../../types";
 import { getCameraStreamUrl, getAccessToken } from "../../api";
+import { apiErrorText } from "../../lib/api-error";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { RelativeTime } from "../RelativeTime";
 import { btnSecondarySm } from "../ui/buttons";
@@ -20,6 +21,8 @@ interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   equipmentId: string;
+  /** The page already words the refusals of an annex's camera (spec 230). */
+  annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
 }
 
@@ -43,9 +46,11 @@ export function CameraPanel({
   dataBindings,
   orderBindings,
   equipmentId,
+  annexId,
   onExecuteOrder,
 }: CameraPanelProps) {
   const { t } = useTranslation();
+  const [failure, setFailure] = useState<string | null>(null);
 
   const dataByCategory = new Map<DataCategory, DataBindingWithValue>();
   for (const b of dataBindings) {
@@ -107,8 +112,16 @@ export function CameraPanel({
         <div className="flex flex-wrap items-center gap-2">
           {monitoringOrder && (
             <CameraMonitoringButton
-              on={monitoringBinding?.value === true}
-              onToggle={(on) => onExecuteOrder(monitoringOrder.alias, on)}
+              on={monitoringBinding?.value}
+              onToggle={async (on) => {
+                setFailure(null);
+                try {
+                  await onExecuteOrder(monitoringOrder.alias, on);
+                } catch (err) {
+                  if (!annexId) setFailure(apiErrorText(err, t));
+                  throw err;
+                }
+              }}
             />
           )}
 
@@ -137,6 +150,12 @@ export function CameraPanel({
             </button>
           )}
         </div>
+      )}
+
+      {failure && (
+        <p role="status" className="text-caption text-warning-ink">
+          {failure}
+        </p>
       )}
 
       {detectionBinding && detectionBinding.value != null && (
@@ -184,7 +203,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
     refresh: refreshSnapshot,
   } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS, monitoring);
   // Spec 248 — monitoring off explains the missing picture: not a fault.
-  const off = !live && monitoring === false && (snapshotError || !snapshotUrl);
+  const off = !live && monitoring === false && snapshotError;
 
   useEffect(() => {
     if (!live || !videoRef.current) return;

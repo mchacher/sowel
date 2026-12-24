@@ -17,6 +17,7 @@ export function CamerasPage() {
   const { t } = useTranslation();
   const equipments = useEquipments((s) => s.equipments);
   const loading = useEquipments((s) => s.loading);
+  const error = useEquipments((s) => s.error);
   const tree = useZones((s) => s.tree);
   const cameras = useMemo(() => listCameras(equipments, tree), [equipments, tree]);
 
@@ -38,9 +39,11 @@ export function CamerasPage() {
           <div className="w-16 h-16 rounded-full bg-border-light flex items-center justify-center mb-4">
             <Camera size={28} strokeWidth={1.5} className="text-text-tertiary" />
           </div>
-          <h2 className="text-lead font-medium text-text mb-1">{t("cameras.empty.title")}</h2>
+          <h2 className="text-lead font-medium text-text mb-1">
+            {t(error ? "equipments.error.title" : "cameras.empty.title")}
+          </h2>
           <p className="text-small text-text-secondary max-w-[320px]">
-            {t("cameras.empty.message")}
+            {error ?? t("cameras.empty.message")}
           </p>
         </div>
       )}

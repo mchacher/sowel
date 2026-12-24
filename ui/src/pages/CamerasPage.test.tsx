@@ -18,7 +18,7 @@ vi.mock("../hooks/useCameraSnapshot", () => ({
 
 import { CamerasPage } from "./CamerasPage";
 
-const camera = (id: string, name: string, monitoring: boolean, order = true) =>
+const camera = (id: string, name: string, monitoring: boolean | null, order = true) =>
   ({
     id,
     name,
@@ -62,6 +62,7 @@ describe("CamerasPage", () => {
     useEquipments.setState({
       equipments: [camera("a", "Garage", true), camera("b", "Living room", false)],
       loading: false,
+      error: null,
       executeOrder,
     });
   });
@@ -97,6 +98,24 @@ describe("CamerasPage", () => {
     await userEvent.click(within(card("Garage")).getByRole("button"));
     expect(executeOrder).toHaveBeenLastCalledWith("a", "monitoring", false);
     expect((await within(card("Garage")).findByRole("status")).textContent).toBeTruthy();
+  });
+
+  it("does not say off for a camera that does not report its monitoring", async () => {
+    useEquipments.setState({ equipments: [camera("a", "Garage", null)] });
+    show();
+    const button = within(card("Garage")).getByRole("button");
+    expect(button.textContent).toBe("Monitoring unknown");
+    await userEvent.click(button);
+    expect(executeOrder).toHaveBeenLastCalledWith("a", "monitoring", true);
+    await userEvent.click(button);
+    expect(executeOrder).toHaveBeenLastCalledWith("a", "monitoring", false);
+  });
+
+  it("does not take a failed load for a house without a camera", () => {
+    useEquipments.setState({ equipments: [], error: "Server unreachable" });
+    show();
+    expect(screen.getByText("Server unreachable")).toBeTruthy();
+    expect(screen.queryByText("No camera")).toBeNull();
   });
 
   it("offers no monitoring button on a camera without the order", () => {

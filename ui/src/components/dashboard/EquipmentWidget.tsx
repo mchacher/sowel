@@ -2079,7 +2079,7 @@ function CameraEquipmentWidget({
   return (
     <WidgetCard label={label} sublabel={sublabel}>
       <div className="flex-1 min-h-0 rounded-sm bg-black overflow-hidden flex items-center justify-center">
-        {off && (error || !url) ? (
+        {off && error ? (
           <CameraOffNotice compact />
         ) : url ? (
           <img src={url} alt="" className="w-full h-full object-cover" />
@@ -2087,7 +2087,7 @@ function CameraEquipmentWidget({
           <Camera size={32} strokeWidth={1.5} className="text-white/40" />
         )}
       </div>
-      {monitoringBinding && (
+      {typeof monitoringBinding?.value === "boolean" && (
         <span
           className={`text-micro font-medium px-2 py-0.5 rounded-full mt-2 self-center ${
             monitoringBinding.value === true

@@ -679,7 +679,7 @@ function CompactCameraThumbnail({ equipment }: { equipment: EquipmentWithDetails
 
   return (
     <div className="w-11 h-8 rounded-sm bg-black/80 overflow-hidden flex items-center justify-center flex-shrink-0">
-      {off && (error || !url) ? (
+      {off && error ? (
         <CameraOffNotice compact />
       ) : url ? (
         <img src={url} alt="" className="w-full h-full object-cover" />

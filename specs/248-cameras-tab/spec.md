@@ -38,13 +38,15 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 
 ## Edge cases
 
-| Case                                         | Behaviour                                              |
-| -------------------------------------------- | ------------------------------------------------------ |
-| No camera, `/cameras` opened by its address  | « No camera », with how one gets there                 |
-| Camera without the monitoring order          | No button                                              |
-| Camera that does not report its monitoring   | Never « monitoring is off »; a failure stays a failure |
-| Camera whose room is not loaded              | Listed last, without a room                            |
-| Refresh that fails after a picture was shown | The last picture stays, its age tells how old it is    |
+| Case                                         | Behaviour                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| No camera, `/cameras` opened by its address  | « No camera », with how one gets there                           |
+| Camera without the monitoring order          | No button                                                        |
+| Camera that does not report its monitoring   | « Monitoring unknown », never « off »; a failure stays a failure |
+| Camera switched back on                      | No fault while it wakes up: Sowel retries for about 12 s         |
+| Equipments that could not be loaded          | The reason, not « No camera »                                    |
+| Camera whose room is not loaded              | Listed last, without a room                                      |
+| Refresh that fails after a picture was shown | The last picture stays, its age tells how old it is              |
 
 ## Acceptance criteria
 

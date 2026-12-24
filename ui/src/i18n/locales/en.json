@@ -463,6 +463,7 @@
   "cameras.live.retry": "Retry",
   "cameras.monitoring.on": "Monitoring on",
   "cameras.monitoring.off": "Monitoring off",
+  "cameras.monitoring.unknown": "Monitoring unknown",
   "cameras.lightMode.auto": "Auto",
   "cameras.lightMode.on": "On",
   "cameras.lightMode.off": "Off",

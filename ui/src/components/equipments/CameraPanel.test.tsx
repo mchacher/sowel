@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
-import type { DataBindingWithValue } from "../../types";
+import type { DataBindingWithValue, OrderBindingWithDetails } from "../../types";
 
 // #1187 — hls.js left the first load: it is imported when a live view starts
 // (a static import is rejected by the lint rule, see lib/bundle-lint.test.ts).
@@ -161,6 +161,29 @@ describe("CameraPanel without a picture", () => {
     show(true);
     expect(screen.getByText("Snapshot unavailable")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it.each([
+    [undefined, true],
+    ["annex-1", false],
+  ])("says why an order failed, unless the page does (annex %s)", async (annexId, said) => {
+    render(
+      <CameraPanel
+        dataBindings={[binding("camera_monitoring", true)]}
+        orderBindings={
+          [
+            { alias: "monitoring", category: "set_camera_monitoring" },
+          ] as unknown as OrderBindingWithDetails[]
+        }
+        equipmentId="eq-1"
+        annexId={annexId}
+        onExecuteOrder={async () => {
+          throw new Error("boom");
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Monitoring on" }));
+    expect(screen.queryByRole("status") !== null).toBe(said);
   });
 
   it("names the last detection in the user's language", () => {

@@ -43,6 +43,7 @@ export function CameraCard({
       await annexOrders.exec(monitoringOrder.alias, on);
     } catch (err) {
       setFailure(apiErrorText(err, t));
+      throw err;
     }
   };
   // An annex's camera words its own refusals (spec 230).
@@ -56,7 +57,7 @@ export function CameraCard({
         aria-label={camera.name}
         className="relative flex aspect-video items-center justify-center bg-black"
       >
-        {off && (error || !url) ? (
+        {off && error ? (
           <CameraOffNotice />
         ) : url ? (
           <>
@@ -81,7 +82,7 @@ export function CameraCard({
         </div>
         {monitoringOrder && (
           <CameraMonitoringButton
-            on={monitoring?.value === true}
+            on={monitoring?.value}
             onToggle={setMonitoring}
             cameraName={camera.name}
           />
