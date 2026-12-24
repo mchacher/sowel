@@ -250,6 +250,14 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
 
+#### The Cameras page
+
+As soon as the house has an enabled camera, a **Cameras** entry appears: a tab in the bottom bar on a phone, a line in the menu on a computer. The page shows every camera, one under the other on a phone, with its latest picture (renewed every 30 seconds), how old that picture is, its room and, when the camera allows it, the button that turns monitoring on or off. Press a picture to open the camera's page, where the live view and the other controls are. Each camera also stays in its room, like any other equipment.
+
+On a phone, the bar holds five tabs at most. In a house that has both cameras and energy data, **Modes** moves to the top of the **More** menu.
+
+A camera whose monitoring is off may serve no picture. Sowel then writes « No picture, monitoring is off »: nothing is broken, turn monitoring back on to see the picture again.
+
 ### Other
 
 | Type              | Controls                    | Expected data                         |

@@ -19,7 +19,9 @@
 └──────────────────────────────────────────────────────┘  12 px with no safe area
 ```
 
-Order matters: **Dashboard / Maison / Énergie / Modes / Plus** — confirmed by production via Playwright inspection. Énergie is the SECOND most accessed scope after Maison, so it sits right next to Maison.
+Énergie and Caméras only show in a house that has energy data, or cameras. Five tabs at most: with both, Modes leaves the bar and becomes the first entry of Plus (spec 248, `ui/src/lib/phone-tabs.ts`).
+
+Order matters: **Dashboard / Maison / Énergie / Caméras / Modes / Plus** — confirmed by production via Playwright inspection. Énergie is the SECOND most accessed scope after Maison, so it sits right next to Maison.
 
 ---
 
@@ -149,7 +151,7 @@ This ordering reflects **usage frequency** on mobile (Dashboard glance > Zone co
 
 ## Do / Don't
 
-✅ **Do**: respect the production order (Dashboard / Maison / Énergie / Modes / Plus).
+✅ **Do**: respect the production order (Dashboard / Maison / Énergie / Caméras / Modes / Plus).
 ✅ **Do**: keep the Plus tab as a menu trigger, not a route.
 ✅ **Do**: use the hamburger icon (3 lines) for Plus — matches production.
 

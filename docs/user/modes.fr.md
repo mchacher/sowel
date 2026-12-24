@@ -17,6 +17,8 @@ Voyez les modes comme des préréglages pour toute votre maison. Au lieu d'étei
 
 Plusieurs modes peuvent être actifs ensemble, par exemple Nuit et Invités. Quand des modes doivent s'exclure, comme Maison, Absence et Vacances, rangez-les dans un [groupe](#groupes-de-modes).
 
+Sur téléphone, Modes est un onglet de la barre du bas. Dans une maison qui a à la fois des caméras et des données d'énergie, c'est la première entrée du menu **Plus**.
+
 ![Page Modes avec trois profils nommés et un toggle pour activer le mode courant](../screenshots/modes-fr.png)
 
 ## Créer un mode

@@ -371,6 +371,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 242 | Page Recettes                                                     | 🟡     | `/recipes` liste les recettes installées et les pièces où elles tournent, avec catalogue, fiche et activation dans une pièce (`recipe-fit.ts`, `recipe-house.ts`) ; elles quittent la page Plugins. UI seule, amende la spec 137. Livrée en v1.101.0.       |
 | 243 | Page Connexions : les intégrations et leurs services              | 🟡     | `/connections` remplace les pages Intégrations, Plugins et Services : un formulaire ajoute une intégration et ses services (`SetupRunner`), une source par intégration, pannes et leur remède, ajout d'un appareil. Amende la spec 238. Livrée en v1.102.1. |
 | 247 | Un seul jeu de boutons                                            | 🟡     | Un fichier dessine tous les boutons (`buttons.ts`, `PageAddButton`) : le bleu plein valide un formulaire ou répare une panne, l'ajout a un contour bleu, une valeur choisie est en bleu clair (`choice`), trois hauteurs. UI seule. Livrée en v1.102.1.     |
+| 248 | Onglet Caméras                                                    | 🟡     | `/cameras` montre toutes les caméras de la maison ; onglet du téléphone et entrée du menu dès qu'il y en a une, Modes passe dans « Plus » si Énergie est là (`phone-tabs.ts`) ; surveillance coupée dite. UI seule, amende 208. Non publiée.                |
 
 ---
 

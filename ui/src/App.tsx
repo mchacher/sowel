@@ -37,6 +37,7 @@ const ExternalServicePage = lazyPage(
 );
 const RecipesPage = lazyPage(() => import("./pages/RecipesPage"), "RecipesPage");
 const RecipePage = lazyPage(() => import("./pages/RecipePage"), "RecipePage");
+const CamerasPage = lazyPage(() => import("./pages/CamerasPage"), "CamerasPage");
 const ModesPage = lazyPage(() => import("./pages/ModesPage"), "ModesPage");
 const ModeDetailPage = lazyPage(() => import("./pages/ModeDetailPage"), "ModeDetailPage");
 const CalendarPage = lazyPage(() => import("./pages/CalendarPage"), "CalendarPage");
@@ -123,6 +124,8 @@ export default function App() {
             <Route path="/equipments/:id" element={<EquipmentDetailPage />} />
             <Route path="/zones" element={<ZonesPage />} />
             <Route path="/zones/:id" element={<ZoneDetailPage />} />
+            {/* Spec 248 — every camera of the house */}
+            <Route path="/cameras" element={<CamerasPage />} />
             <Route path="/modes" element={<ModesPage />} />
             <Route path="/modes/:id" element={<ModeDetailPage />} />
             <Route

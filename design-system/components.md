@@ -52,7 +52,7 @@ All three row types share a **3-column grid** with a 32×32 icon, 1fr name, and 
 | ------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | **Sidebar nav**    | Vertical nav with item pills, expand chevrons for sub-zones, separator rules around Modes/Analyse/Énergie. | [components/sidebar-nav.md](components/sidebar-nav.md)     |
 | **Topbar**         | Horizontal header with breadcrumb, time chip, sunlight chip, connection status, alarms, avatar.            | [components/topbar.md](components/topbar.md)               |
-| **Mobile tab bar** | Bottom navigation: Dashboard / Maison / Énergie / Modes / Plus.                                            | [components/mobile-tabbar.md](components/mobile-tabbar.md) |
+| **Mobile tab bar** | Bottom navigation: Dashboard / Maison / Énergie / Caméras / Modes / Plus, five at most.                    | [components/mobile-tabbar.md](components/mobile-tabbar.md) |
 
 ### Overlays
 

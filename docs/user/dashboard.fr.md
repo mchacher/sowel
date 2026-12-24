@@ -40,7 +40,7 @@ Sur téléphone, un petit signe dans le coin en haut à droite de chaque tuile i
 - **›** : la tape ouvre un panneau avec les contrôles de la tuile (variateur, volet, thermostat, borne...) ou son détail (capteurs, météo, lave-linge) ;
 - **bouclier** : la tape demande de glisser pour confirmer avant que quoi que ce soit ne bouge : un portail à commande unique dont la **Confirmation avant action** est activée, et la tuile temporisée d'un tel portail. Un portail protégé à plusieurs commandes affiche **›** : son panneau s'ouvre, et ses boutons demandent là.
 
-Une tuile sans signe ne fait rien à la tape, et ne s'enfonce pas sous le doigt : compteurs, panneaux solaires, caméras. Un équipement désactivé ne se commande jamais depuis sa tuile. Une voiture dont le dernier relevé est ancien affiche son âge au bout de la ligne d'état.
+Une tuile sans signe ne fait rien à la tape, et ne s'enfonce pas sous le doigt : compteurs, panneaux solaires, caméras. Les images des caméras sont dans l'[onglet Caméras](equipments.md#la-page-cameras). Un équipement désactivé ne se commande jamais depuis sa tuile. Une voiture dont le dernier relevé est ancien affiche son âge au bout de la ligne d'état.
 
 Pour aller sur la fiche de l'équipement (son graphique des dernières 24 heures, ses réglages), cliquez sur le **titre de la tuile** sur ordinateur, ou touchez **Voir la fiche ›** au pied du panneau qu'ouvre une tuile sur téléphone. **Retour** sur cette fiche ramène à l'accueil.
 

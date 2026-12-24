@@ -508,6 +508,7 @@ export function EquipmentDetailPage() {
           dataBindings={equipment.dataBindings}
           orderBindings={equipment.orderBindings}
           equipmentId={equipment.id}
+          annexId={equipment.annexId}
           onExecuteOrder={annexOrders.exec}
         />
       ) : equipment.type === "ups" ? (

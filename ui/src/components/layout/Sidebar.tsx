@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import {
+  Camera,
   CircleUser,
   Shield,
   Home,
@@ -35,6 +36,7 @@ import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
 import { getSectionForPath, isAnalyseSubRoute, type SidebarSection } from "./sidebar-section";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
 import { useEquipments } from "../../store/useEquipments";
+import { isUsedCamera } from "../../lib/cameras";
 import { useSharedAccess } from "../../store/useSharedAccess";
 
 const ADMIN_ROUTES = ADMIN_NAV_ITEMS.map((item) => item.to);
@@ -50,6 +52,7 @@ export function Sidebar() {
   const updateAvailable = useUpdateAvailable();
   const energyAvailable = useEnergy((s) => s.available);
   const hasProduction = useEnergy((s) => s.hasProduction);
+  const hasCameras = useEquipments((s) => s.equipments.some(isUsedCamera));
   const checkEnergyAvailability = useEnergy((s) => s.checkAvailability);
   const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
@@ -159,6 +162,20 @@ export function Sidebar() {
               }
             }}
           />
+        )}
+
+        {/* Caméras (spec 248) — visible only when the house has some */}
+        {hasCameras && (
+          <>
+            <SidebarSeparator />
+            <SidebarSectionHeader
+              to="/cameras"
+              label={t("nav.cameras")}
+              icon={<Camera size={ICON_SIZE} strokeWidth={1.5} />}
+              collapsed={collapsed}
+              title={collapsed ? t("nav.cameras") : undefined}
+            />
+          </>
         )}
 
         <SidebarSeparator />
