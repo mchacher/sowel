@@ -1,3 +1,4 @@
+import "../../i18n/equipment";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Thermometer } from "lucide-react";

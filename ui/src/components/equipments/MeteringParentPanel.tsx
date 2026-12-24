@@ -1,3 +1,4 @@
+import "../../i18n/equipment";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GitMerge, Loader2 } from "lucide-react";
