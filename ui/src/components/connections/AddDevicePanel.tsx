@@ -8,6 +8,7 @@ import { closePairing, getPairing, openPairing } from "../../api/connections";
 import { providersOf } from "../../lib/service-form";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
+import { useMounted } from "../../lib/useMounted";
 import { useServices } from "../../store/useServices";
 import { useZones } from "../../store/useZones";
 import { SidePanel } from "../services/SidePanel";
@@ -283,6 +284,8 @@ function Search({
   const [state, setState] = useState<PairingState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [network, setNetwork] = useState<string>();
+  const [switching, setSwitching] = useState(false);
+  const mounted = useMounted();
   const { entries } = house;
 
   const show = useCallback(
@@ -390,13 +393,19 @@ function Search({
             id="pairing-network"
             className={`${inputCls} w-full`}
             value={network ?? state.networks[0]}
+            disabled={switching}
             onChange={(e) => {
               const next = e.target.value;
               setNetwork(next);
+              setSwitching(true);
               void run(async () => {
-                await closePairing(id);
-                return openPairing(id, next);
-              });
+                const closed = await closePairing(id);
+                // The panel was closed meanwhile: nothing would close this one.
+                if (!mounted.current) return closed;
+                const opened = await openPairing(id, next);
+                if (!mounted.current) void closePairing(id).catch(() => {});
+                return opened;
+              }).finally(() => setSwitching(false));
             }}
           >
             {state.networks.map((n) => (

@@ -325,6 +325,23 @@ describe("A device that is paired (spec 243, FR9)", () => {
     );
   });
 
+  it("opens no other network once the panel is closed", async () => {
+    const networks = ["zigbee2mqtt", "garage"];
+    vi.mocked(connections.openPairing).mockResolvedValue({ ...searching, networks });
+    vi.mocked(connections.getPairing).mockResolvedValue({ ...searching, networks });
+    const page = show(zigbee());
+    const select = await screen.findByLabelText("Network");
+    let answer = () => {};
+    vi.mocked(connections.closePairing).mockReturnValueOnce(
+      new Promise((done) => (answer = () => done(closed))),
+    );
+    await user().selectOptions(select, "garage");
+    expect((select as HTMLSelectElement).disabled).toBe(true);
+    page.unmount();
+    await act(async () => answer());
+    expect(connections.openPairing).toHaveBeenCalledTimes(1);
+  });
+
   it("does not take what was there for new when it could not be read", async () => {
     arrives(deviceOf("old", "zigbee2mqtt"));
     vi.mocked(api.getDevices).mockRejectedValueOnce(new api.ApiError(400, "Try later"));
