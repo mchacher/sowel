@@ -95,7 +95,7 @@ export function CameraCard({
           <Switch
             checked={state.on}
             onChange={state.toggle}
-            label={`${camera.name}, ${t("cameras.monitoring.label")}`}
+            label={`${camera.name}, ${t(state.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown")}`}
           />
         )}
       </div>

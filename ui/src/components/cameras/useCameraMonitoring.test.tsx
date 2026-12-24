@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { CONFIRM_TIMEOUT_MS, useCameraMonitoring } from "./useCameraMonitoring";
+import { CONFIRM_TIMEOUT_MS, SETTLE_MS, useCameraMonitoring } from "./useCameraMonitoring";
 
 const order = vi.fn();
 const mount = (reported: unknown) =>
@@ -50,12 +50,33 @@ describe("useCameraMonitoring (spec 248, FR11)", () => {
     expect(hook.result.current).toMatchObject({ on: true, pending: false, unconfirmed: false });
   });
 
-  it("can be turned back while it waits", async () => {
+  it("holds the last order when the one before shows up late", async () => {
     const hook = mount(true);
     await toggle(hook, false);
     await toggle(hook, true);
     expect(order.mock.calls).toEqual([[false], [true]]);
+    expect(hook.result.current).toMatchObject({ on: true, pending: true });
+    hook.rerender({ value: false });
+    expect(hook.result.current).toMatchObject({ on: true, pending: true });
+    act(() => void vi.advanceTimersByTime(SETTLE_MS));
+    expect(hook.result.current).toMatchObject({ on: true, pending: true });
+    hook.rerender({ value: true });
     expect(hook.result.current).toMatchObject({ on: true, pending: false });
+  });
+
+  it("stops waiting when the order before never shows up", async () => {
+    const hook = mount(true);
+    await toggle(hook, false);
+    await toggle(hook, true);
+    act(() => void vi.advanceTimersByTime(SETTLE_MS));
+    expect(hook.result.current).toMatchObject({ on: true, pending: false, unconfirmed: false });
+  });
+
+  it("forgets the order once a silent camera starts reporting", async () => {
+    const hook = mount(null);
+    await toggle(hook, true);
+    hook.rerender({ value: false });
+    expect(hook.result.current).toMatchObject({ on: false, known: true, pending: false });
   });
 
   it("does not wait for a camera that never reports its monitoring", async () => {

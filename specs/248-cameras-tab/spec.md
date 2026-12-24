@@ -35,7 +35,7 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 - **FR8** A change of monitoring asks for a new picture at once.
 - **FR9** The last detection is written in the user's language: person, animal, vehicle, movement. An unknown kind is shown as the camera sent it.
 - **FR10** An order that fails says why under the camera.
-- **FR11** Monitoring is a switch, with its state in words and a shield beside it. The switch moves at once, and the words say « Turning on » or « Turning off » until the camera reports the state asked. After 20 s without it, the switch returns to the reported state and a line says that the camera did not confirm. It can be turned back while it waits. (Amended 2026-12-24, after the first day in production: the button wrote the state in green, looked like a label, and did not move until the next poll. The maintainer pressed it three times.)
+- **FR11** Monitoring is a switch, with its state in words and a shield beside it. The switch moves at once, and the words say « Turning on » or « Turning off » until the camera reports the state asked. After 70 s without it (longer than a one-minute poll), the switch returns to the reported state and a line says that the camera did not confirm. It can be turned back while it waits, and then holds the last order for 5 s, since the first one may still show up. (Amended 2026-12-24, after the first day in production: the button wrote the state in green, looked like a label, and did not move until the next poll. The maintainer pressed it three times.)
 
 ## Edge cases
 

@@ -129,7 +129,9 @@ export function CameraPanel({
               <Switch
                 checked={monitoring.on}
                 onChange={monitoring.toggle}
-                label={t("cameras.monitoring.label")}
+                label={t(
+                  monitoring.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown",
+                )}
               />
               <CameraMonitoringState monitoring={monitoring} />
             </div>
