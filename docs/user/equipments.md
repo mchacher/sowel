@@ -258,6 +258,10 @@ On a phone, the bar holds five tabs at most. In a house that has both cameras an
 
 While the monitoring of a camera is off, Sowel shows its last view, blurred, with « Monitoring off »: nothing is broken, turn monitoring back on to see the picture again. Only a tiny copy of that view, 32 pixels wide, is kept, on your phone or computer, and signing out erases it. A device that has not shown this camera yet has a grey background and « No picture » instead.
 
+#### Be notified of a detection
+
+Bind the detection on the camera's page, then add a notification on it in **Administration**, **Notifications**. Every detection then sends one, such as « Person detected », under the message you typed. The **Anti-spam** delay, five minutes unless you change it, applies to persons, animals, vehicles and movements apart: a cat does not hide the person who comes a minute later. Reminders do not apply to detections. The notification carries no picture, and how soon it comes depends on the integration of the camera.
+
 ### Other
 
 | Type              | Controls                    | Expected data                         |
