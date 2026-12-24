@@ -13,6 +13,7 @@ import type {
 } from "../shared/types.js";
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
+import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
 
 // ============================================================
 // Spec 141 — order delivery confirmation
@@ -928,12 +929,32 @@ export class OrderConfirmationTracker {
     }
   }
 
+  /**
+   * #1522 — an EV charger's `state` says that the car draws, not that the
+   * charger is on. A start that times out with a car plugged in and not
+   * drawing was not lost: the car declines the current.
+   */
+  private vehicleNotAsking(entry: PendingOrder): boolean {
+    if (entry.alias !== EV_CHARGER_ALIASES.state || !valuesMatch(entry.value, true)) return false;
+    if (this.equipmentManager.getById(entry.equipmentId)?.type !== "ev_charger") return false;
+    const vehicle = this.equipmentManager
+      .getDataBindingsWithValues(entry.equipmentId)
+      .find((b) => b.alias === EV_CHARGER_ALIASES.vehicle)?.value;
+    return vehicle === "connected";
+  }
+
   /** O6 — the i18n key and parameters the UI words a tracked order's alarm from. */
   private outcomeAlarmWording(
     entry: PendingOrder,
     name: string,
     reason: "timeout" | "device_offline" | "integration_disconnected" | "device_fault",
   ): { messageKey: string; messageParams: Record<string, string> } | null {
+    if (reason === "timeout" && this.vehicleNotAsking(entry)) {
+      return {
+        messageKey: "alarms.orderOutcome.vehicleNotAsking",
+        messageParams: { equipment: name },
+      };
+    }
     // A held order never reached its integration: spec 141's English message,
     // « (integration unreachable) », says so; an outcome wording would read
     // as a command lost on the way (O9).

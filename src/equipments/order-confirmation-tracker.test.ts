@@ -87,15 +87,20 @@ describe("OrderConfirmationTracker", () => {
 
   /** Spec 230 — the equipment is an annex's (its orders go to the box). */
   let annexEquipment = false;
+  let equipmentType = "switch";
+  /** #1522 — the `vehicle` reading of an EV charger; undefined: not bound. */
+  let vehicle: unknown;
 
   const equipmentManager = {
     getById: (id: string) => ({
       id,
       name: "Pompe Piscine",
+      type: equipmentType,
       ...(annexEquipment ? { annexId: "annex-1" } : {}),
     }),
     getDataBindingsWithValues: vi.fn(() => [
       { alias: "state", value: bindingValue, enumValues: ["ON", "OFF"], deviceId: "dev-1" },
+      ...(vehicle === undefined ? [] : [{ alias: "vehicle", value: vehicle, deviceId: "dev-1" }]),
     ]),
     getOrderBindingsWithDetails: vi.fn(() => [{ alias: "state", deviceId: "dev-1" }]),
     executeOrder: vi.fn(async (equipmentId: string, alias: string, value: unknown) => {
@@ -177,6 +182,8 @@ describe("OrderConfirmationTracker", () => {
     bindingValue = "OFF";
     executeOrderCalls = [];
     annexEquipment = false;
+    equipmentType = "switch";
+    vehicle = undefined;
     pollingIntervalMs = null;
     integrationStatus = "connected";
     noteUnreachableCalls = [];
@@ -276,6 +283,65 @@ describe("OrderConfirmationTracker", () => {
     const resolved = alarmsResolved()[0] as { message: string; messageKey?: string };
     expect(resolved.message).toMatch(/^Order confirmation recovered: Pompe Piscine state/);
     expect(resolved.messageKey).toBe("alarms.orderOutcome.recovered");
+  });
+
+  describe("an EV charger's start the car declines (#1522)", () => {
+    const wordingKey = (): string | undefined =>
+      (alarmsRaised()[0] as { messageKey?: string } | undefined)?.messageKey;
+
+    it("says that the vehicle is not asking for current, and clears once it draws", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      expect(alarmsRaised()).toHaveLength(1);
+      expect(alarmsRaised()[0]).toMatchObject({
+        alarmId: "order-unconfirmed:eq-1:state",
+        messageKey: "alarms.orderOutcome.vehicleNotAsking",
+        messageParams: { equipment: "Pompe Piscine" },
+      });
+      expect((alarmsRaised()[0] as { message: string }).message).toMatch(
+        /^Pompe Piscine: switched on, but the vehicle is not asking for current/,
+      );
+
+      emitData("ON");
+      expect(alarmsResolved()).toHaveLength(1);
+    });
+
+    it("keeps the generic wording for a stop order", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      bindingValue = "ON";
+      emitOrder(false);
+      vi.advanceTimersByTime(31_000);
+      expect(wordingKey()).toBe("alarms.orderOutcome.notConfirmedTimeout");
+    });
+
+    it.each(["disconnected", "charging", null, undefined])(
+      "keeps the generic wording when the vehicle reads %s",
+      (reading) => {
+        equipmentType = "ev_charger";
+        vehicle = reading;
+        emitOrder(true);
+        vi.advanceTimersByTime(31_000);
+        expect(wordingKey()).toBe("alarms.orderOutcome.notConfirmedTimeout");
+      },
+    );
+
+    it("keeps the generic wording for another equipment type", () => {
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      expect(wordingKey()).toBe("alarms.orderOutcome.notConfirmedTimeout");
+    });
+
+    it("keeps the offline wording for an offline charger", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      emitDeviceStatus("offline");
+      emitOrder(true);
+      expect(wordingKey()).toBe("alarms.orderOutcome.notConfirmedOffline");
+    });
   });
 
   it("keys an offline device's not-confirmed alarm", () => {

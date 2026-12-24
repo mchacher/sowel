@@ -2296,6 +2296,7 @@
   "alarms.orderOutcome.faultDetail": "{{equipment}}: fault ({{detail}})",
   "alarms.orderOutcome.recovered": "{{equipment}}: the expected state arrived after all",
   "alarms.orderOutcome.superseded": "{{equipment}}: alarm cleared by a later order",
+  "alarms.orderOutcome.vehicleNotAsking": "{{equipment}}: switched on, but the vehicle is not asking for current (battery full, vehicle asleep, or a charge scheduled in the vehicle)",
   "alarms.orderOutcome.notConfirmedTimeout": "{{equipment}}: order {{alias}} → {{value}} not confirmed (no state change within {{seconds}} s)",
   "alarms.orderOutcome.notConfirmedOffline": "{{equipment}}: order {{alias}} → {{value}} not confirmed (device offline)",
   "alarms.orderOutcome.notConfirmedUnreachable": "{{equipment}}: order {{alias}} → {{value}} not confirmed (integration unreachable)",
