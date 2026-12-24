@@ -11,6 +11,46 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.102.x: One Connections page
+
+### v1.102.0 — 2026-12-24 { #v1-102-0 }
+
+Integrations and the services they need are now on one page, from the installation to the updates. A room's temperature comes from every sensor that measures its air, whatever the sensor calls it. Washing machines get their own type and panel, and the sensors' tiles open one too. Much of it started with the reports and pull requests of @luca95b.
+
+- Feat (ui): **one Connections page for integrations and services** (spec 243, #1491, #1494, #1502, #1504). **Administration > Connections** replaces the Integrations, Plugins and Services pages. The former addresses lead to it.
+  - Each line says how it is doing. What does not work comes first, with the reason and the button that settles it. The **⋯** button restarts, pauses or stops, and Sowel says which integrations a service cuts off before it stops.
+  - **An integration installs with the services it needs**, in one form: the one already there, a new one, or yours elsewhere, whose address is tried before it is saved. You can leave the page during the installation.
+  - Each integration has its own broker. **Change** moves it to another one, and the others with it if you want.
+  - **Add a device** from the page of its integration, then give it a name and a room. For Zigbee this needs the plugin 2.13.0.
+  - Updates of integrations and services show on their line, in the menu and in the top bar.
+  - Removing an integration keeps its devices, offline, and offers to remove the services nothing uses any more.
+  - A service that stays down for more than two minutes raises an alarm, unless you stopped it.
+  - API: new routes to set up an integration, change or try the address of a service, and let devices in. `PUT /api/v1/settings` refuses a value outside the limits its integration declares (400 `invalid_setting`).
+- Feat (ui): **calmer buttons across Sowel** (spec 247, #1514). Filled blue is kept for the button that sends a form or repairs a fault. The button that adds is outlined in blue, at the right of the title, and a chosen value is light blue. No button changed what it does.
+- Feat (zones): **the kind of measure alone decides what a room averages** (spec 245, #1498, #1505). A temperature sensor was left out of its room without a word when its reading had another name than `temperature`.
+  - **What may change for you**: a sensor left out until now counts in its room's average after the update. A probe in a freezer or in a closed box may therefore shift it.
+  - To take a sensor out, open its page and choose what it measures under **What the sensor measures**, in the Configuration card. Its history stays.
+  - Water, soil and device temperatures have their own kind and are never mixed with the room's air. Sowel corrects the readings it already has at startup.
+  - The indoor module of a weather station no longer counts in a room's history page, as it already did not in its live average.
+- Feat (equipments): **a washing machine type** (spec 246, #1503, #1510). Its panel shows the state, the phase, the progress, the time left, the door, and the energy and water of the cycle. What only its maker reports, such as the detergent levels, is listed under **Other data**, even when it is off.
+  - A tap or a click on the tile of a washing machine or an appliance opens the panel. The tile shows the icon you choose.
+  - Appliances you already have keep working and are not converted. **Update the Appliance cycle recipe to 0.2.0 before changing the type of a machine it follows**: older versions refuse the new type.
+  - API: creating an `appliance` or a `washing_machine` from a metering plug no longer binds the plug's on/off command, so a mode cannot cut the machine. Existing equipments keep theirs.
+- Feat (dashboard): **a sensor's tile opens a panel with all its data** (#1486, #1488), by @luca95b: readings, battery at any level and, folded, voltage, signal and the rest.
+- Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
+- Fix (ui): **an offline sensor says so** (#1492, #1496, #1499) on its tile, in its panel and on the Equipments page, instead of showing its last readings as if they were live. A sensor with no data bound is not marked as disconnected (#1501).
+- Feat (api): **an API token limited to an assistant** (spec 241, #1477), by @computingify. Created with `scope: "assistant"`, it reads equipments and zones and sends intents, and nothing else. There is no screen for it yet.
+- Fix (plugins): **a plugin still updates after its repository moved to an official owner** (#1511, #1512). The update used to fail, and so did the download of a missing plugin at startup. A move to another community owner is refused.
+- Perf (docker): **the image is 40 % smaller** (#1490), about 150 MB to download instead of 250. This update still downloads it whole; the next ones fetch only what changed.
+- Plugins and recipes to update, **after Sowel**:
+  - **Zigbee2MQTT 2.13.0, right after Sowel**: it lets devices in from Sowel, and says what each temperature and humidity measures. Until it is updated, do not choose **Stop using** on a Zigbee network: the older version deletes its devices.
+  - LoRa2MQTT 2.4.2 says what each temperature and humidity measures.
+  - Samsung SmartThings 2.2.0 reports the washer's phase in Sowel's words and says when a cycle is finished. An alarm set on `ready` still works, one reading later than before.
+  - Appliance cycle 0.2.0 accepts the washing machine type. State Watch 3.2.0 names every state of a machine.
+- Docs: the new [Connections](user/connections.md) page, with [Services](user/services.md) and [Plugins](user/plugins.md) shortened; sensors and washing machines in [Equipments](user/equipments.md), the tiles in [Dashboard](user/dashboard.md), and the kinds of measure and machines that run a cycle in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.101.x: Every recipe on one page
 
 ### v1.101.0 — 2026-12-23 { #v1-101-0 }
