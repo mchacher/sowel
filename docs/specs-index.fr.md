@@ -376,6 +376,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 250 | Notifications des détections caméra                               | 🟡     | Une notification sur une détection de caméra part à chaque fois, même pour un type déjà vu ; l'anti-spam compte par type ; texte en FR ou EN. Pas encore d'image. Livrée en v1.105.0.                                                                       |
 | 251 | Notifications depuis la page d'une caméra                         | 🟡     | Un interrupteur sur la caméra, et à son ajout : tous les téléphones prévenus, types et délai au choix. Ni liaison, ni ligne dans Administration. Un appui ouvre la caméra. Amende 250. Non livrée.                                                          |
 | 252 | Tuiles des caméras sur l'accueil                                  | 🟡     | La tuile d'une caméra montre son image sur téléphone aussi, floutée si la surveillance est coupée ; le toucher ouvre un panneau (image, direct, interrupteur) ; sur ordinateur, interrupteur sur la tuile. UI seule. Non livrée.                            |
+| 253 | Images des caméras plus rapides                                   | 🟡     | Une image déjà vue s'affiche tout de suite ; le serveur garde la dernière une minute, en mémoire, et fait des vignettes légères (`sharp`, nouvelle dépendance). Effacée quand la surveillance est coupée. Non livrée.                                       |
 
 ---
 

@@ -4,7 +4,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 const api = vi.hoisted(() => ({ fetchCameraSnapshot: vi.fn() }));
 vi.mock("../api", () => api);
 
+import { forgetCameraPictures } from "../lib/camera-pictures";
 import { useCameraSnapshot } from "./useCameraSnapshot";
+
+const answer = () => ({ picture: new Blob(["x"]), takenAt: new Date().toISOString() });
 
 describe("useCameraSnapshot", () => {
   let made = 0;
@@ -13,11 +16,12 @@ describe("useCameraSnapshot", () => {
   beforeEach(() => {
     made = 0;
     revoked.length = 0;
-    api.fetchCameraSnapshot.mockReset().mockResolvedValue(new Blob(["x"]));
+    api.fetchCameraSnapshot.mockReset().mockResolvedValue(answer());
     URL.createObjectURL = () => `blob:${++made}`;
     URL.revokeObjectURL = (url) => void revoked.push(url);
   });
   afterEach(() => {
+    forgetCameraPictures();
     vi.restoreAllMocks();
     localStorage.clear();
   });
@@ -52,7 +56,41 @@ describe("useCameraSnapshot", () => {
     expect(revoked).toEqual(["blob:1"]);
 
     act(() => unmount());
-    expect(revoked).toEqual(["blob:1", "blob:2"]);
+    // Kept for the next page that shows this camera.
+    expect(revoked).toEqual(["blob:1"]);
+  });
+
+  it("shows at once what another page showed, then what it reads", async () => {
+    const first = mount();
+    await waitFor(() => expect(first.result.current.url).toBe("blob:1"));
+    first.unmount();
+    const { result } = mount();
+    expect(result.current).toMatchObject({ url: "blob:1", last: null });
+    await waitFor(() => expect(result.current.url).toBe("blob:2"));
+  });
+
+  it("opens on what the server has, then reads the camera when asked", async () => {
+    const { result } = renderHook(() => useCameraSnapshot("cam", true, 60_000, true, 480));
+    await waitFor(() => expect(result.current.url).toBe("blob:1"));
+    expect(api.fetchCameraSnapshot).toHaveBeenLastCalledWith("cam", { width: 480, maxAge: 60 });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.url).toBe("blob:2"));
+    expect(api.fetchCameraSnapshot).toHaveBeenLastCalledWith("cam", { width: 480, maxAge: 0 });
+  });
+
+  it("reads the camera again after a pause, the live view", async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useCameraSnapshot("cam", enabled, 60_000, true),
+      { initialProps: { enabled: true } },
+    );
+    await waitFor(() => expect(result.current.url).toBe("blob:1"));
+    rerender({ enabled: false });
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.url).toBe("blob:2"));
+    expect(api.fetchCameraSnapshot).toHaveBeenLastCalledWith("cam", {
+      width: undefined,
+      maxAge: 0,
+    });
   });
 
   it("does not call a camera switched back on broken while it wakes up", async () => {
@@ -70,7 +108,7 @@ describe("useCameraSnapshot", () => {
       await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
       expect(result.current.error).toBe(false);
 
-      api.fetchCameraSnapshot.mockResolvedValue(new Blob(["x"]));
+      api.fetchCameraSnapshot.mockResolvedValue(answer());
       await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
       expect(result.current.url).toBe("blob:1");
     } finally {
