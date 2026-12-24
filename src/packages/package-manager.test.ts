@@ -596,6 +596,83 @@ describe("PackageManager — forced registry refresh (issue #353)", () => {
     expect(urls.some((u) => u.includes("api.github.com"))).toBe(true);
     expect(urls.some((u) => u.includes("raw.githubusercontent.com"))).toBe(true);
   });
+
+  describe("checks asked by the opening of a page (spec 249)", () => {
+    const answering = () =>
+      vi.fn(async () => new Response(JSON.stringify(REGISTRY), { status: 200 }));
+    afterEach(() => vi.useRealTimers());
+
+    it("asks GitHub once in ten minutes, and always on demand", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T10:00:00Z") });
+      const fetch = answering();
+      vi.stubGlobal("fetch", fetch);
+      const first = await manager.refreshRegistryNow({ auto: true });
+      expect(first).toMatchObject({ skipped: false, checkedAt: "2026-12-24T10:00:00.000Z" });
+
+      vi.setSystemTime(new Date("2026-12-24T10:09:59Z"));
+      const second = await manager.refreshRegistryNow({ auto: true });
+      expect(second).toMatchObject({ skipped: true, source: "remote", checkedAt: first.checkedAt });
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      expect((await manager.refreshRegistryNow()).skipped).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      vi.setSystemTime(new Date("2026-12-24T10:20:00Z"));
+      expect((await manager.refreshRegistryNow({ auto: true })).skipped).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it("shares the check under way", async () => {
+      const fetch = answering();
+      vi.stubGlobal("fetch", fetch);
+      await Promise.all([
+        manager.refreshRegistryNow({ auto: true }),
+        manager.refreshRegistryNow({ auto: true }),
+        manager.refreshRegistryNow(),
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the versions known when GitHub stops answering, and tries again", async () => {
+      // Shipped with this version of Sowel, so older than what was read since.
+      writeFileSync(
+        resolve(tmpDir, "plugins", "registry.json"),
+        JSON.stringify([{ ...REGISTRY[0], version: "1.0.0" }]),
+      );
+      vi.stubGlobal("fetch", answering());
+      const { checkedAt } = await manager.refreshRegistryNow();
+      const down = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      vi.stubGlobal("fetch", down);
+      const failed = await manager.refreshRegistryNow();
+      expect(failed).toMatchObject({ source: "local", checkedAt, skipped: false });
+      expect(manager.getStore().map((e) => e.version)).toEqual(["1.2.0"]);
+    });
+
+    it("reads an expired registry once for all the packages", async () => {
+      vi.stubGlobal("fetch", answering());
+      await manager.refreshRegistryNow();
+      (manager as unknown as { registryCacheTime: number }).registryCacheTime = 0;
+      const pending = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", pending);
+      for (let i = 0; i < 5; i++) manager.getStore();
+      expect(pending).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not count a failure as a check", async () => {
+      const down = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      vi.stubGlobal("fetch", down);
+      expect(await manager.refreshRegistryNow({ auto: true })).toMatchObject({
+        source: "local",
+        checkedAt: null,
+      });
+      expect((await manager.refreshRegistryNow({ auto: true })).skipped).toBe(false);
+      expect(down).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 // ─── Spec 136 — Personal plugin sources (TOFU trust model) ────────────────

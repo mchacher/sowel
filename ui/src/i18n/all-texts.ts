@@ -10,6 +10,22 @@ import enRecipes from "./locales/recipes.en.json";
 import frRecipes from "./locales/recipes.fr.json";
 import enServices from "./locales/services.en.json";
 import frServices from "./locales/services.fr.json";
+import enUpdates from "./locales/updates.en.json";
+import frUpdates from "./locales/updates.fr.json";
 
-export const en = { ...enMain, ...enConnections, ...enEquipment, ...enRecipes, ...enServices };
-export const fr = { ...frMain, ...frConnections, ...frEquipment, ...frRecipes, ...frServices };
+export const en = {
+  ...enMain,
+  ...enConnections,
+  ...enEquipment,
+  ...enRecipes,
+  ...enServices,
+  ...enUpdates,
+};
+export const fr = {
+  ...frMain,
+  ...frConnections,
+  ...frEquipment,
+  ...frRecipes,
+  ...frServices,
+  ...frUpdates,
+};

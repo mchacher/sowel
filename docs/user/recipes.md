@@ -55,7 +55,7 @@ Browse the full list in **Administration > Recipes**, under **Store**.
 
 ![The Recipes page: installed recipes by category, with the rooms where each one runs](../screenshots/recipes-en.png)
 
-The search field matches names, descriptions and keywords, and ignores accents. A recipe with a newer version shows its number; when several are behind, a banner updates them all at once.
+The search field matches names, descriptions and keywords, and ignores accents. Opening the page looks for new versions, at most once every ten minutes, and **Refresh** does it at once. A recipe with a newer version shows its number in red, and a banner above the list does the updates.
 
 | Category                  | What you find there                          |
 | ------------------------- | -------------------------------------------- |

@@ -43,11 +43,19 @@ export async function getPluginStore(): Promise<PluginManifest[]> {
   return fetchJSON<PluginManifest[]>(`${API_BASE}/plugins/store`);
 }
 
-export async function refreshPluginStore(): Promise<{ count: number; source: "remote" | "local" }> {
-  return fetchJSON<{ count: number; source: "remote" | "local" }>(
-    `${API_BASE}/plugins/store/refresh`,
-    { method: "POST" },
-  );
+export interface RegistryCheck {
+  count: number;
+  /** `local`: GitHub did not answer. */
+  source: "remote" | "local";
+  checkedAt: string | null;
+  skipped: boolean;
+}
+
+/** Reads the published versions now. With `auto`, only when the last read is not recent. */
+export async function refreshPluginStore(auto = false): Promise<RegistryCheck> {
+  return fetchJSON<RegistryCheck>(`${API_BASE}/plugins/store/refresh${auto ? "?auto=true" : ""}`, {
+    method: "POST",
+  });
 }
 
 /** Thrown by installPlugin when the server requires explicit confirmation for a community plugin (spec 089). */

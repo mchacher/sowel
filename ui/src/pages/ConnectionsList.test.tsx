@@ -34,6 +34,7 @@ vi.mock("../api", async (orig) => ({
   getPlugins: vi.fn(),
   getPluginStore: vi.fn(),
   getPluginSources: vi.fn(),
+  refreshPluginStore: vi.fn(),
   getPluginRequirements: vi.fn(),
   getPluginOAuthUrl: vi.fn(),
   getSettings: vi.fn(),
@@ -202,7 +203,9 @@ describe("An update", () => {
     expect(line.getByText("Version 9.0.0 available")).toBeTruthy();
     let refuse: (err: Error) => void = () => {};
     vi.mocked(api.updatePlugin).mockReturnValue(new Promise((_, no) => (refuse = no)));
-    await user().click(line.getByRole("button", { name: "Update" }));
+    // The only update has its button above, so the row has none.
+    expect(line.queryByRole("button", { name: "Update" })).toBeNull();
+    await user().click(screen.getByRole("button", { name: "Update" }));
     expect(line.getByText("Updating")).toBeTruthy();
     expect(line.queryByRole("button")).toBeNull();
     await act(async () => refuse(new Error("checksum mismatch")));
@@ -218,7 +221,7 @@ describe("An update", () => {
     const line = await row(/^Mosquitto/);
     expect(line.getByText("Version 9.9.9 available")).toBeTruthy();
     vi.mocked(api.updateService).mockResolvedValue({ ...old, state: "updating", busy: true });
-    await user().click(line.getByRole("button", { name: "Update" }));
+    await user().click(screen.getByRole("button", { name: "Update" }));
     expect(line.getByText("Updating")).toBeTruthy();
     // Gone back to the version before.
     await act(() => tell({ instances: [old] }));
@@ -232,5 +235,83 @@ describe("An update", () => {
     });
     expect(await screen.findByText("2 updates available")).toBeTruthy();
     expect(server.instances).toHaveLength(1);
+    // From two, each row has its own button again.
+    expect(screen.getAllByRole("button", { name: "Update" })).toHaveLength(2);
+  });
+
+  it("from a personal source keeps the button of its row, which has to ask", async () => {
+    await tell({
+      integrations: [integrationOf("shelly_mqtt", { latestVersion: "9.0.0" })],
+      packages: { shelly_mqtt: { source: "personal" } },
+    });
+    const line = await row(/^Shelly/);
+    expect(line.getByRole("button", { name: "Update" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Update" })).toHaveLength(1);
+  });
+});
+
+describe("Looking for updates (spec 249)", () => {
+  const answer = (over: object) => ({
+    count: 1,
+    source: "remote" as const,
+    checkedAt: new Date().toISOString(),
+    skipped: false,
+    ...over,
+  });
+
+  it("is done by opening the page, which then shows what is new", async () => {
+    vi.mocked(api.refreshPluginStore).mockImplementation(async () => {
+      server.integrations = [integrationOf("shelly_mqtt", { latestVersion: "9.0.0" })];
+      return answer({});
+    });
+    await tell({ integrations: [integrationOf("shelly_mqtt")] });
+    expect(await screen.findByText("1 update available")).toBeTruthy();
+    expect(screen.getByText("Shelly, version 9.0.0")).toBeTruthy();
+    expect(screen.getByText(/^Updates checked/)).toBeTruthy();
+    expect(api.refreshPluginStore).toHaveBeenCalledTimes(1);
+    expect(api.refreshPluginStore).toHaveBeenCalledWith(true);
+    expect(api.getServiceCatalog).toHaveBeenCalledWith(true);
+  });
+
+  it("does not hold the list back", async () => {
+    vi.mocked(api.refreshPluginStore).mockReturnValue(new Promise(() => {}));
+    await tell({ integrations: [integrationOf("shelly_mqtt")] });
+    expect((await row(/^Shelly/)).getByText("Connected")).toBeTruthy();
+    expect(screen.getByText("Looking for updates")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+  });
+
+  it("is done again on demand, whenever the last time was", async () => {
+    await tell({ integrations: [integrationOf("shelly_mqtt")] });
+    expect(await screen.findByText(/^Everything is up to date, checked/)).toBeTruthy();
+    await user().click(screen.getByRole("button", { name: "Refresh" }));
+    expect(api.refreshPluginStore).toHaveBeenLastCalledWith(false);
+  });
+
+  it("is not done again by coming back a moment later", async () => {
+    await tell({ integrations: [integrationOf("shelly_mqtt")] });
+    await screen.findByText(/^Everything is up to date/);
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(api.refreshPluginStore).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the server again when it left the last one out", async () => {
+    vi.mocked(api.refreshPluginStore).mockResolvedValue(answer({ skipped: true }));
+    await tell({ integrations: [integrationOf("shelly_mqtt")] });
+    await screen.findByText(/^Everything is up to date/);
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(api.refreshPluginStore).toHaveBeenCalledTimes(2);
+  });
+
+  it("says when GitHub does not answer, and since when, without losing the known update", async () => {
+    vi.mocked(api.refreshPluginStore).mockResolvedValue(
+      answer({ source: "local", checkedAt: new Date(Date.now() - 7_200_000).toISOString() }),
+    );
+    await tell({ integrations: [integrationOf("shelly_mqtt", { latestVersion: "9.0.0" })] });
+    expect(await screen.findByText(/^Could not look for updates\. Last check: 2/)).toBeTruthy();
+    expect(screen.getByText("1 update available")).toBeTruthy();
+    vi.mocked(api.refreshPluginStore).mockRejectedValue(new Error("offline"));
+    await user().click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
   });
 });

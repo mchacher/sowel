@@ -54,7 +54,7 @@ import { HeaderPill } from "./HeaderPill";
 import { AlarmsSheet } from "./AlarmsSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
-import { usePluginUpdates } from "./usePluginUpdates";
+import { usePluginUpdates, useUpdateWatch } from "./usePluginUpdates";
 import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { useServiceUpdates } from "./useServiceUpdates";
@@ -114,6 +114,7 @@ export function AppLayout() {
   // null while the settings load: the top bar shows a placeholder, not « Maison ».
   const [homeName, setHomeName] = useState<string | null>(null);
   const { total: pluginUpdateCount } = usePluginUpdates(user?.role === "admin");
+  useUpdateWatch(user?.role === "admin");
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(user?.role === "admin");
   const serviceUpdates = useServiceUpdates(user?.role === "admin");

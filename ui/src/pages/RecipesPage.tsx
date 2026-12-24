@@ -18,12 +18,12 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { refreshPluginStore } from "../api";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 import { NoSearchResults, PackageSearch } from "../components/plugins/PackageSearch";
 import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PersonalSourcesSection } from "../components/plugins/PersonalSources";
 import { UpdateAllBanner } from "../components/plugins/UpdateAllBanner";
+import { UpdateCheckLine } from "../components/plugins/UpdateCheckLine";
 import { usePackageInstall } from "../components/plugins/usePackageInstall";
 import { RecipeIconTile } from "../components/recipes/RecipeIconTile";
 import { RecipeStateLabel } from "../components/recipes/RecipeStateLabel";
@@ -41,6 +41,7 @@ import {
 } from "../lib/plugin-categories";
 import { recipeUsage, shortRooms, type RecipeUsage } from "../lib/recipe-house";
 import { useRecipes } from "../store/useRecipes";
+import { useUpdateCheck } from "../store/useUpdateCheck";
 import { useZones } from "../store/useZones";
 import type { PackageTier, PluginInfo, PluginManifest } from "../types";
 import { btnSecondary } from "../components/ui/buttons";
@@ -65,7 +66,7 @@ export function RecipesPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "catalogue" ? "catalogue" : "installed";
   const [query, setQuery] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  const refreshing = useUpdateCheck((s) => s.checking);
   const instances = useRecipes((s) => s.instances);
   const zoneTree = useZones((s) => s.tree);
   const { allZones } = useZoneOptions(zoneTree);
@@ -85,14 +86,9 @@ export function RecipesPage() {
     setParams(next === "catalogue" ? { tab: "catalogue" } : {}, { replace: true });
 
   const refreshCatalogue = async () => {
-    setRefreshing(true);
-    try {
-      await refreshPluginStore();
-    } catch {
-      // The reload below shows what the server still has, or its error.
-    }
+    // Whatever GitHub answered, this shows what the server has.
+    await useUpdateCheck.getState().check();
     await reload();
-    setRefreshing(false);
   };
 
   const installed = data?.installed ?? [];
@@ -105,7 +101,7 @@ export function RecipesPage() {
   return (
     <div className="p-4 sm:p-6">
       <div className="max-w-[1200px]">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="lg:mr-auto">
             <h1 className={TOP_LEVEL_H1}>{t("recipes.title")}</h1>
           </div>
@@ -156,12 +152,11 @@ export function RecipesPage() {
           !error && <Loader2 size={20} className="animate-spin text-text-tertiary" />
         ) : tab === "installed" ? (
           <>
-            <UpdateAllBanner
-              kind="recipes"
-              plugins={installed}
-              lang={lang}
-              onRefresh={() => void reload()}
+            <UpdateCheckLine
+              pending={installed.filter((p) => p.latestVersion).length}
+              onChecked={reload}
             />
+            <UpdateAllBanner kind="recipes" plugins={installed} lang={lang} onRefresh={reload} />
             <InstalledRecipes
               installed={installed.filter((p) => matchesQuery(p.manifest, lang, query))}
               usages={usages}

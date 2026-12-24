@@ -1,17 +1,16 @@
 import "../i18n/services";
 import "../i18n/connections";
+import "../i18n/updates";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { RefreshCw, Users } from "lucide-react";
-import { refreshPluginStore } from "../api";
-import { apiErrorText } from "../lib/api-error";
 import { normalizeForSearch } from "../lib/plugin-categories";
 import { providersOf } from "../lib/service-form";
 import { blockedBy } from "../lib/service-blocked";
 import { localized } from "../lib/service-text";
 import { useServices } from "../store/useServices";
-import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
+import { useUpdateCheck } from "../store/useUpdateCheck";
 import { NoSearchResults, PackageSearch } from "../components/plugins/PackageSearch";
 import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PersonalSourcesSection } from "../components/plugins/PersonalSources";
@@ -65,7 +64,7 @@ function useOwned(house: ConnectionsHouse): (entry: Entry) => string {
 function Catalogue({ house }: { house: ConnectionsHouse }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  const { checking: refreshing, check } = useUpdateCheck();
   const [error, setError] = useState<string | null>(null);
   const owned = useOwned(house);
   const installed = new Set(house.integrations.map((i) => i.id));
@@ -80,16 +79,10 @@ function Catalogue({ house }: { house: ConnectionsHouse }) {
   );
 
   const refresh = async () => {
-    setRefreshing(true);
     setError(null);
-    try {
-      await refreshPluginStore();
-      await Promise.all([reloadHouse(), useServices.getState().loadCatalog(true)]);
-      refreshPluginUpdateCount();
-    } catch (err) {
-      setError(apiErrorText(err, t));
-    }
-    setRefreshing(false);
+    await check();
+    if (useUpdateCheck.getState().failed) setError(t("updates.check.failed"));
+    await reloadHouse();
   };
 
   return (

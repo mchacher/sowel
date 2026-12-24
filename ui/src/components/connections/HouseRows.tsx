@@ -43,12 +43,15 @@ export function IntegrationRow({
   icon,
   fault,
   house,
+  updateAbove,
 }: {
   integration: IntegrationInfo;
   name: string;
   icon: string;
   fault: Fault | null;
   house: ConnectionsHouse;
+  /** The banner has the button of the only update. */
+  updateAbove: boolean;
 }) {
   const { t } = useTranslation();
   const { id, latestVersion, pluginVersion, statusDetail, deviceCount } = integration;
@@ -97,7 +100,7 @@ export function IntegrationRow({
             })
           : null;
       default:
-        return !fault && latestVersion
+        return !fault && latestVersion && !updateAbove
           ? {
               label: t("connections.update.action"),
               disabled: running !== null,
@@ -184,9 +187,11 @@ export function IntegrationRow({
 export function ServiceRow({
   service,
   house,
+  updateAbove,
 }: {
   service: ServiceInstanceView;
   house: ConnectionsHouse;
+  updateAbove: boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -258,7 +263,7 @@ export function ServiceRow({
   }
   const free = usable && !busy && !updating;
   const update: RowButton | null =
-    free && updateVersion && tone === "ok"
+    free && updateVersion && tone === "ok" && !updateAbove
       ? {
           label: t("services.action.update"),
           disabled: running !== null,

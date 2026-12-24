@@ -3,12 +3,14 @@ import "../i18n/connections";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import type { ServiceInstanceView } from "../types";
-import { serviceTone } from "../lib/service-text";
+import { serviceTone, updateVersions } from "../lib/service-text";
 import { useServices } from "../store/useServices";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { PageAddButton, PageHeader } from "../components/layout/PageHeader";
 import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
+import { bannerDoesIt } from "../components/plugins/banner-updates";
 import { UpdateAllBanner } from "../components/plugins/UpdateAllBanner";
+import { UpdateCheckLine } from "../components/plugins/UpdateCheckLine";
 import { asksOnUpdate, runServiceUpdate } from "../components/services/update";
 import { ServiceTrouble } from "../components/connections/ServiceTrouble";
 import { Line, Lines, Waiting } from "../components/connections/bits";
@@ -79,12 +81,29 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
   const troubles = instances.filter(
     (i) => i.plugins.some((id) => active.has(id)) && !ownerOf(i, entries),
   );
+  const serviceUpdates = instances
+    .filter((i) => i.updateVersion && !i.busy)
+    .map((i) => {
+      const asks = asksOnUpdate(i, house.services);
+      return {
+        id: i.id,
+        name: i.name,
+        version: updateVersions(i).to,
+        asks,
+        update: usable && !asks ? () => runServiceUpdate(i, t) : null,
+      };
+    });
+  const updateAbove = bannerDoesIt(packs, serviceUpdates);
   return (
     <div className="p-4 sm:p-6 max-w-[760px]">
       <PageHeader
         title={t("connections.title")}
-        className={mobile ? "" : "mb-6"}
+        className={mobile ? "" : "mb-1"}
         actions={!mobile && <PageAddButton label={t("connections.add")} to={CATALOGUE} />}
+      />
+      <UpdateCheckLine
+        pending={packs.filter((p) => p.latestVersion).length + serviceUpdates.length}
+        onChecked={reloadHouse}
       />
       <div className="space-y-3 mb-6 empty:hidden">
         {error && <Waiting error={error} />}
@@ -101,17 +120,10 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
       </div>
       <UpdateAllBanner
         plugins={packs}
-        services={instances
-          .filter((i) => i.updateVersion && !i.busy)
-          .map((i) => ({
-            id: i.id,
-            name: i.name,
-            update:
-              usable && !asksOnUpdate(i, house.services) ? () => runServiceUpdate(i, t) : null,
-          }))}
+        services={serviceUpdates}
         lang={i18n.language?.split("-")[0] ?? "en"}
-        onRefresh={() => {
-          void reloadHouse();
+        onRefresh={async () => {
+          await reloadHouse();
           refreshPluginUpdateCount();
         }}
       />
@@ -143,6 +155,7 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
               icon={integration.icon}
               fault={fault}
               house={house}
+              updateAbove={updateAbove}
             />
           ))}
           {core.map((line) => (
@@ -167,7 +180,12 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
           <p className="text-small text-text-secondary mb-2">{t("connections.servicesText")}</p>
           <Lines>
             {services.map((service) => (
-              <ServiceRow key={service.id} service={service} house={house} />
+              <ServiceRow
+                key={service.id}
+                service={service}
+                house={house}
+                updateAbove={updateAbove}
+              />
             ))}
             {externals.map((external) => (
               <ExternalRow key={external.key} external={external} house={house} />

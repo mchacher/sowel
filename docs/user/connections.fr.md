@@ -71,7 +71,9 @@ Choisissez une intégration pour ouvrir sa page.
 - **Réglages**, avec **Modifier**. Les réglages d'un service que cette intégration est seule à utiliser y sont aussi, comme la clé et le canal Zigbee. Laissez un mot de passe vide pour garder celui en place.
 - **Services utilisés**, avec **Changer** pour passer par un autre. Une intégration qui en accepte plusieurs, comme deux réseaux Zigbee, peut **en utiliser aussi un autre**, ou ne plus utiliser l'un d'eux. Ses appareils restent alors dans Sowel, hors ligne, et fonctionnent à nouveau quand vous l'utilisez à nouveau.
 - **Mettre en pause** garde l'intégration et ses réglages, et Sowel ne lit plus ses appareils. **Reprendre** la relance.
-- **Mettre à jour**, quand une version est disponible, ici ou depuis la liste. Les réglages, les appareils et l'historique sont gardés. **Voir les nouveautés** dit ce que la version apporte. Si la mise à jour échoue, la version d'avant reste en place et la page dit pourquoi. S'il y en a plusieurs, services compris, un bandeau au-dessus de la liste fait toutes les mises à jour.
+- **Mettre à jour**, quand une version est disponible, ici ou depuis la liste. Les réglages, les appareils et l'historique sont gardés. **Voir les nouveautés** dit ce que la version apporte. Si la mise à jour échoue, la version d'avant reste en place et la page dit pourquoi. S'il y en a plusieurs, services compris, le bandeau au-dessus de la liste fait toutes les mises à jour.
+
+Ouvrir la page Connexions cherche les nouvelles versions, au plus une fois toutes les dix minutes. La ligne sous le titre dit quand la recherche a été faite, et **Rafraîchir** la refait tout de suite. Ce qui peut être mis à jour s'affiche en rouge, dans un bandeau au-dessus de la liste et sur sa ligne.
 
 ### Changer de service
 

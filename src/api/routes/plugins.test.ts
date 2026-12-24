@@ -55,6 +55,10 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       opts.removeSource?.(repo);
     },
     getStore: () => [],
+    refreshRegistryNow: async (o?: unknown) => {
+      calls.push(["refreshRegistryNow", o]);
+      return { count: 1, source: "remote", checkedAt: null, skipped: false };
+    },
     getById: (id: string) => (id.startsWith("recipe-") ? { type: "recipe" } : undefined),
     getCurrentVersion: () => "1.63.0",
     sources: new Map((opts.personalSources ?? []).map((r) => [r, {}])),
@@ -508,5 +512,28 @@ describe("uninstalling or disabling a recipe package", () => {
     app = await buildApp();
     await app.inject({ method: "POST", url: "/api/v1/plugins/some-plugin/uninstall" });
     expect(calls).toEqual([["pluginLoader.uninstall", "some-plugin"]]);
+  });
+});
+
+describe("POST /plugins/store/refresh (spec 249)", () => {
+  const refresh = (query = "") =>
+    app!.inject({ method: "POST", url: `/api/v1/plugins/store/refresh${query}` });
+
+  it.each([
+    ["", false],
+    ["?auto=true", true],
+  ])("passes on whether the page asked by itself: %s", async (query, auto) => {
+    app = await buildApp();
+    expect((await refresh(query)).json()).toMatchObject({ source: "remote", skipped: false });
+    expect(calls).toEqual([["refreshRegistryNow", { auto }]]);
+  });
+
+  it("refuses another value, and a standard user", async () => {
+    app = await buildApp();
+    expect((await refresh("?auto=maybe")).statusCode).toBe(400);
+    await app.close();
+    app = await buildApp({ role: "standard" });
+    expect((await refresh("?auto=true")).statusCode).toBe(403);
+    expect(calls).toEqual([]);
   });
 });

@@ -53,6 +53,12 @@ const REGISTRY_URL = "https://raw.githubusercontent.com/mchacher/sowel/main/plug
 const REGISTRY_API_URL =
   "https://api.github.com/repos/mchacher/sowel/contents/plugins/registry.json";
 const REGISTRY_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+/**
+ * Spec 249: opening a page asks for a check, at most this often for the whole
+ * instance. GitHub allows 60 unauthenticated calls an hour, and every personal
+ * source costs one too.
+ */
+const AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const SHA256_HEX = /^[a-f0-9]{64}$/i;
 
 interface PackageRow {
@@ -76,6 +82,17 @@ export interface InstallOptions {
    * match it. Required on the personal path when `confirmed` is true.
    */
   expectedSha256?: string;
+}
+
+/** The answer to a check of the registry. */
+export interface RegistryCheck {
+  count: number;
+  /** `local`: GitHub did not answer, the list is the one already known. */
+  source: "remote" | "local";
+  /** When GitHub last answered a check, null when never since the start. */
+  checkedAt: string | null;
+  /** An automatic check left out: the last one is recent. */
+  skipped: boolean;
 }
 
 /** Store entry shape returned by getStore() (registry + personal sources). */
@@ -110,6 +127,11 @@ export class PackageManager {
   private stmts: ReturnType<typeof this.prepareStatements>;
   private registryCache: RegistryEntry[] | null = null;
   private registryCacheTime = 0;
+  /** When GitHub last answered a check (spec 249), and the check under way. */
+  private lastCheckAt: number | null = null;
+  private checking: Promise<boolean> | null = null;
+  /** One background read at a time: every package asks for the registry. */
+  private refreshing = false;
   private sowelVersionCache: string | null = null;
   /** Personal plugin sources (spec 136). */
   readonly sources: PersonalSourceManager;
@@ -953,21 +975,39 @@ export class PackageManager {
   }
 
   /**
-   * Force refresh the remote registry, bypassing the CDN cache. Used by the
-   * "Refresh" button on the Plugins page. Also force-refreshes the
-   * personal-source release cache (spec 136).
+   * Force refresh the remote registry, bypassing the CDN cache, and the
+   * personal-source release cache (spec 136). Behind the "Refresh" buttons, and
+   * with `auto` behind the opening of a page: skipped then when GitHub answered
+   * a moment ago (spec 249). Those who ask during a check share its answer.
    */
-  async refreshRegistryNow(): Promise<{ count: number; source: "remote" | "local" }> {
+  async refreshRegistryNow({ auto = false } = {}): Promise<RegistryCheck> {
+    const recent =
+      this.lastCheckAt !== null && Date.now() - this.lastCheckAt < AUTO_CHECK_INTERVAL_MS;
+    const skipped = auto && recent && !this.checking;
+    let fetched = true;
+    if (!skipped) {
+      this.checking ??= this.checkRemote().finally(() => {
+        this.checking = null;
+      });
+      fetched = await this.checking;
+    }
+    return {
+      count: this.registryCache?.length ?? 0,
+      source: fetched ? "remote" : "local",
+      checkedAt: this.lastCheckAt === null ? null : new Date(this.lastCheckAt).toISOString(),
+      skipped,
+    };
+  }
+
+  private async checkRemote(): Promise<boolean> {
     const fetched = await this.fetchRemoteRegistry(true);
     try {
       await this.sources.refreshAll(true);
     } catch (err) {
       this.logger.warn({ err }, "Failed to refresh personal source cache");
     }
-    return {
-      count: this.registryCache?.length ?? 0,
-      source: fetched ? "remote" : "local",
-    };
+    if (fetched) this.lastCheckAt = Date.now();
+    return fetched;
   }
 
   /**
@@ -1016,8 +1056,13 @@ export class PackageManager {
     } catch {
       // Remote unreachable — fall back to local
     }
-    this.readLocalRegistry();
-    this.logger.info({ count: this.registryCache?.length ?? 0 }, "Using local registry fallback");
+    // What was read before is newer than the file shipped with this version:
+    // going back to that one would hide the updates already known (spec 249).
+    if (!this.registryCache) this.readLocalRegistry();
+    this.logger.info(
+      { count: this.registryCache?.length ?? 0 },
+      "Remote registry unreachable, using the one known",
+    );
     return false;
   }
 
@@ -1052,7 +1097,12 @@ export class PackageManager {
   }
 
   private refreshRegistryInBackground(): void {
-    fetch(REGISTRY_URL, { headers: { Accept: "application/json" } })
+    if (this.refreshing) return;
+    this.refreshing = true;
+    fetch(REGISTRY_URL, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    })
       .then(async (res) => {
         if (!res.ok) return;
         const entries = (await res.json()) as RegistryEntry[];
@@ -1064,6 +1114,9 @@ export class PackageManager {
       })
       .catch(() => {
         // Silently fall back to cache/local
+      })
+      .finally(() => {
+        this.refreshing = false;
       });
   }
 

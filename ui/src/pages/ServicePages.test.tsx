@@ -25,6 +25,7 @@ vi.mock("../api", async (orig) => ({
   getPlugins: vi.fn(),
   getPluginStore: vi.fn(),
   getPluginSources: vi.fn(),
+  refreshPluginStore: vi.fn(),
   getSettings: vi.fn(),
   getPluginRequirements: vi.fn().mockResolvedValue([]),
   linkPluginRequirement: vi.fn().mockResolvedValue([]),
