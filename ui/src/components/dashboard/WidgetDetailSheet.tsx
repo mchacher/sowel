@@ -26,6 +26,7 @@ import type {
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { importWithReload } from "../../lib/lazy-page";
+import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
@@ -99,6 +100,45 @@ const ApplianceDetails = lazy(() =>
     default: m.ApplianceDetails,
   })),
 );
+
+// Fetched when a camera opens, like its page.
+const CameraPanel = lazy(() =>
+  importWithReload(() => import("../equipments/CameraPanel")).then((m) => ({
+    default: m.CameraPanel,
+  })),
+);
+
+/** The camera's page without what a tap in passing must not reach: siren and spot light. */
+function CameraDetailContent({
+  equipment,
+  onExecuteOrder,
+}: {
+  equipment: EquipmentWithDetails;
+  onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
+}) {
+  const annexOrders = useAnnexOrders(equipment, onExecuteOrder);
+  return (
+    <>
+      <CameraPanel
+        bare
+        dataBindings={equipment.dataBindings}
+        orderBindings={
+          equipment.enabled
+            ? equipment.orderBindings.filter((o) => o.category === "set_camera_monitoring")
+            : []
+        }
+        equipmentId={equipment.id}
+        annexId={equipment.annexId}
+        onExecuteOrder={annexOrders.exec}
+      />
+      {annexOrders.note && (
+        <p role="status" className="mt-3 text-caption text-warning-ink">
+          {annexOrders.note}
+        </p>
+      )}
+    </>
+  );
+}
 
 // ============================================================
 // Equipment detail sheets
@@ -307,6 +347,18 @@ export function EquipmentDetailSheet({
         ) : (
           <WeatherDetailContent equipment={equipment} />
         )}
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "camera") {
+    return (
+      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={modePills}>
+        <div className="p-4">
+          <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
+            <CameraDetailContent equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
+        </div>
       </BottomSheet>
     );
   }

@@ -35,6 +35,8 @@ interface CameraPanelProps {
   /** The page already words the refusals of an annex's camera (spec 230). */
   annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
+  /** Without its card and title, in a sheet that already has them. */
+  bare?: boolean;
 }
 
 const SNAPSHOT_REFRESH_MS = 30_000;
@@ -63,6 +65,7 @@ export function CameraPanel({
   onUpdated,
   annexId,
   onExecuteOrder,
+  bare = false,
 }: CameraPanelProps) {
   const { t } = useTranslation();
   const [failure, setFailure] = useState<string | null>(null);
@@ -124,11 +127,13 @@ export function CameraPanel({
   }
 
   return (
-    <div className="card p-4 mb-6 space-y-4">
-      <h3 className="text-body font-semibold text-text flex items-center gap-2">
-        <Camera size={16} strokeWidth={1.5} className="text-text-tertiary" />
-        {t("cameras.panel.title")}
-      </h3>
+    <div className={bare ? "space-y-4" : "card p-4 mb-6 space-y-4"}>
+      {!bare && (
+        <h3 className="text-body font-semibold text-text flex items-center gap-2">
+          <Camera size={16} strokeWidth={1.5} className="text-text-tertiary" />
+          {t("cameras.panel.title")}
+        </h3>
+      )}
 
       {(hasSnapshot || hasStream) && (
         <CameraView
@@ -141,17 +146,22 @@ export function CameraPanel({
         />
       )}
 
-      {(monitoringOrder || (lightModeOrder && lightModeBinding) || sirenOrder) && (
+      {(monitoringOrder ||
+        monitoring.known ||
+        (lightModeOrder && lightModeBinding) ||
+        sirenOrder) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {monitoringOrder && (
+          {(monitoringOrder || monitoring.known) && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
-              <Switch
-                checked={monitoring.on}
-                onChange={monitoring.toggle}
-                label={t(
-                  monitoring.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown",
-                )}
-              />
+              {monitoringOrder && (
+                <Switch
+                  checked={monitoring.on}
+                  onChange={monitoring.toggle}
+                  label={t(
+                    monitoring.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown",
+                  )}
+                />
+              )}
               <CameraMonitoringState monitoring={monitoring} />
             </div>
           )}

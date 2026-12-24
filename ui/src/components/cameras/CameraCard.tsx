@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Camera, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -7,14 +6,12 @@ import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { isMonitoringOff } from "../../lib/cameras";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { useEquipments } from "../../store/useEquipments";
-import { useAnnexOrders } from "../annexes/useAnnexOrders";
-import { apiErrorText } from "../../lib/api-error";
 import { RelativeTime } from "../RelativeTime";
 import { Switch } from "../ui/Switch";
 import { CameraMonitoringState } from "./CameraMonitoringState";
 import { CameraLastPicture } from "./CameraLastPicture";
 import { CameraOffNotice } from "./CameraOffNotice";
-import { useCameraMonitoring } from "./useCameraMonitoring";
+import { useCameraSwitch } from "./useCameraSwitch";
 
 const REFRESH_MS = 30_000;
 
@@ -28,32 +25,11 @@ export function CameraCard({
 }) {
   const { t } = useTranslation();
   const executeOrder = useEquipments((s) => s.executeOrder);
-  const annexOrders = useAnnexOrders(camera, (alias, value) =>
-    executeOrder(camera.id, alias, value),
-  );
-  const [failure, setFailure] = useState<string | null>(null);
+  const { state, canSwitch, note } = useCameraSwitch(camera, executeOrder);
 
-  const monitoring = camera.dataBindings.find((b) => b.category === "camera_monitoring");
-  const monitoringOrder = camera.orderBindings.find((o) => o.category === "set_camera_monitoring");
   const hasSnapshot = camera.dataBindings.some((b) => b.category === "camera_snapshot_url");
   const off = isMonitoringOff(camera);
   const { url, takenAt, last, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off);
-
-  const setMonitoring = async (on: boolean) => {
-    if (!monitoringOrder) return;
-    setFailure(null);
-    try {
-      await annexOrders.exec(monitoringOrder.alias, on);
-    } catch (err) {
-      setFailure(apiErrorText(err, t));
-      throw err;
-    }
-  };
-  const state = useCameraMonitoring(monitoring?.value, setMonitoring);
-  // An annex's camera words its own refusals (spec 230).
-  const note =
-    (camera.annexId ? annexOrders.note : failure) ??
-    (state.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
 
   return (
     <article className="card overflow-hidden">
@@ -86,7 +62,7 @@ export function CameraCard({
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-text truncate">{camera.name}</h2>
-          {monitoringOrder ? (
+          {canSwitch ? (
             <p className="text-caption">
               <CameraMonitoringState monitoring={state} />
             </p>
@@ -94,7 +70,7 @@ export function CameraCard({
             room && <p className="text-caption text-text-secondary truncate">{room}</p>
           )}
         </div>
-        {monitoringOrder && (
+        {canSwitch && (
           <Switch
             checked={state.on}
             onChange={state.toggle}
