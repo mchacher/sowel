@@ -40,6 +40,8 @@ export function useCameraSnapshot(
 
   // The view from before the cut must not come back, sharp, with the monitoring.
   if (monitoring === false && picture) setPicture(null);
+  // Nor a failure from before it: the camera gets its time to wake up.
+  if (monitoring === false && failed !== null) setFailed(null);
 
   useEffect(() => {
     if (monitoring === false) {

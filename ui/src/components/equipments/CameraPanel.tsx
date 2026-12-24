@@ -216,8 +216,10 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
     error: snapshotError,
     refresh: refreshSnapshot,
   } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS, monitoring);
-  // Spec 248 — monitoring off explains the missing picture: not a fault.
-  const off = !live && monitoring === false;
+  // Spec 248 — monitoring off explains the missing picture: not a fault. It
+  // ends the live view too, which must not stay on its last frame.
+  const off = monitoring === false;
+  if (off && live) setLive(false);
 
   useEffect(() => {
     if (!live || !videoRef.current) return;
@@ -374,7 +376,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
             {t("cameras.snapshot.refresh")}
           </button>
         )}
-        {hasStream && (
+        {hasStream && !off && (
           <button
             onClick={() => {
               if (!live) setLiveError(false);

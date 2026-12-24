@@ -67,6 +67,7 @@ function saveTokens(accessToken: string, refreshToken: string): void {
 function clearTokens(): void {
   localStorage.removeItem(STORAGE_KEY_ACCESS);
   localStorage.removeItem(STORAGE_KEY_REFRESH);
+  forgetLastPictures();
   setAccessToken(null);
   useAuth.setState({ accessToken: null });
 }
@@ -197,7 +198,6 @@ export const useAuth = create<AuthState>((set, get) => {
         }
       }
       clearTokens();
-      forgetLastPictures();
       set({ user: null, isAuthenticated: false });
     },
 

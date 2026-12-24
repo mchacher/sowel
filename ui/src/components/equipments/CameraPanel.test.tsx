@@ -110,6 +110,31 @@ describe("CameraPanel live view (hls.js on demand)", () => {
     expect(hls.instances).toHaveLength(0);
   });
 
+  it("stops the live view when monitoring goes off", async () => {
+    const panel = (on: boolean) => (
+      <CameraPanel
+        dataBindings={[
+          streamBinding,
+          {
+            alias: "m",
+            category: "camera_monitoring",
+            value: on,
+          } as unknown as DataBindingWithValue,
+        ]}
+        orderBindings={[]}
+        equipmentId="eq-1"
+        onExecuteOrder={async () => {}}
+      />
+    );
+    const { rerender } = render(panel(true));
+    await userEvent.click(screen.getByRole("button", { name: "Live view" }));
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    rerender(panel(false));
+    expect(hls.instances[0].destroyed).toBe(true);
+    expect(screen.getByText("Monitoring is off.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Live view" })).toBeNull();
+  });
+
   it("creates no player when the live view stops before hls.js arrives", async () => {
     renderPanel();
     // Start and stop in the same tick: the import has not resolved yet.

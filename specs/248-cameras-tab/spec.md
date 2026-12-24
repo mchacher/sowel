@@ -31,7 +31,7 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 - **FR4** When the house has both cameras and energy data, Modes leaves the bar and becomes the first entry of « Plus ». Otherwise it stays in the bar. Without a camera, nothing changes.
 - **FR5** On a computer, the sidebar has a Cameras entry after Maison under the same condition. Modes stays where it is.
 - **FR6** The Cameras tab stays selected on a camera's page opened from it.
-- **FR7** While a camera reports its monitoring off, every view says so in a neutral colour: words on the Cameras page and the camera's page, an icon on the dashboard tile (computer) and the room's row. No picture is fetched, and none is shown sharp, even from a camera that would still serve one. (Amended 2026-12-24 with FR12. Before, a picture still served was shown.)
+- **FR7** While a camera reports its monitoring off, every view says so in a neutral colour: words on the Cameras page and the camera's page, an icon on the dashboard tile (computer) and the room's row. No picture is fetched, and none is shown sharp, even from a camera that would still serve one. A live view in progress stops. (Amended 2026-12-24 with FR12. Before, a picture still served was shown.)
 - **FR8** A change of monitoring asks for a new picture at once.
 - **FR9** The last detection is written in the user's language: person, animal, vehicle, movement. An unknown kind is shown as the camera sent it.
 - **FR10** An order that fails says why under the camera.

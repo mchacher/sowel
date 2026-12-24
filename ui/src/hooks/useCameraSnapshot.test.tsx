@@ -78,6 +78,22 @@ describe("useCameraSnapshot", () => {
     }
   });
 
+  it("forgets a failure from before the cut", async () => {
+    vi.useFakeTimers();
+    try {
+      api.fetchCameraSnapshot.mockRejectedValue(new Error("502"));
+      const { result, rerender } = mount();
+      await act(async () => {});
+      expect(result.current.error).toBe(true);
+      rerender({ on: false });
+      rerender({ on: true });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
+      expect(result.current.error).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says so when it never comes back", async () => {
     vi.useFakeTimers();
     try {

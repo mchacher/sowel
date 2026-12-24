@@ -17,6 +17,8 @@ export function readLastPicture(cameraId: string): string | null {
 export async function keepLastPicture(cameraId: string, picture: Blob): Promise<void> {
   try {
     const small = await shrink(picture);
+    // Signed out while it was shrinking, here or in another tab.
+    if (!localStorage.getItem("sowel_access_token")) return;
     if (small) localStorage.setItem(PREFIX + cameraId, small);
   } catch {
     // No room, or a picture this browser cannot read: the notice stays grey.
@@ -26,8 +28,10 @@ export async function keepLastPicture(cameraId: string, picture: Blob): Promise<
 /** On sign-out: the next person on this device has no reason to see them. */
 export function forgetLastPictures(): void {
   try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    // Backwards: removing one moves the next ones down.
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
     }
   } catch {
     // Storage refused: nothing was kept.
