@@ -2,6 +2,8 @@
 // Data Types
 // ============================================================
 
+import type { CameraNotify, DetectionKind } from "./camera-detection.js";
+
 export type DataType = "boolean" | "number" | "enum" | "text" | "json";
 
 export type DataCategory =
@@ -512,6 +514,8 @@ export interface Equipment {
    * asks two questions: draw the control at all, and is it counting down.
    */
   timedCommand?: TimedCommand | null;
+  /** Spec 251: the detections of this camera that notify; absent = none. */
+  cameraNotify?: CameraNotify | null;
 }
 
 /**
@@ -798,6 +802,8 @@ export interface EquipmentWithDetails extends Equipment {
   statusReason?: EquipmentStatusReason;
   /** Spec 174 — the revert this equipment owes, when a window is running. */
   timedAction?: TimedAction;
+  /** Spec 251: a camera whose device reports detections, bound or not. */
+  cameraDetection?: { kinds: DetectionKind[]; last: { value: string; at: string } | null };
 }
 
 // ============================================================

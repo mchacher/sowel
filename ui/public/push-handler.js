@@ -1,5 +1,5 @@
 /* Spec 127 — Web Push handlers, imported into the generated service worker.
- * The backend sends a JSON payload { title, body }. */
+ * The backend sends a JSON payload { title, body, url? }. */
 /* global self, clients */
 
 self.addEventListener("push", (event) => {
@@ -14,21 +14,24 @@ self.addEventListener("push", (event) => {
     body: data.body || "",
     icon: "/pwa-192x192.png",
     badge: "/pwa-192x192.png",
-    tag: data.tag || "sowel",
-    data: { url: data.url || "/dashboard" },
+    // No tag: a shared one made each notification replace the one before.
+    data: { url: data.url },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/dashboard";
+  const url = event.notification.data && event.notification.data.url;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if ("focus" in client) return client.focus();
+        // The page already open goes where the notification points, if anywhere.
+        if ("focus" in client) {
+          return client.focus().then((c) => (url && c && "navigate" in c ? c.navigate(url) : c));
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      if (self.clients.openWindow) return self.clients.openWindow(url || "/dashboard");
       return undefined;
     }),
   );

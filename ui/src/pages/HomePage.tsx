@@ -9,7 +9,7 @@ import { useZoneAggregation } from "../store/useZoneAggregation";
 import { useRecipes } from "../store/useRecipes";
 import { useModes } from "../store/useModes";
 import { Panel } from "../components/home/Panel";
-import { executeZoneOrder, getHistoryStatus } from "../api";
+import { executeZoneOrder, getHistoryStatus, updateEquipment } from "../api";
 import { ZoneEquipmentsView } from "../components/home/ZoneEquipmentsView";
 import { ZoneAggregationPills } from "../components/home/ZoneAggregationPills";
 import { useZoneHistoryGroups } from "../components/history/useZoneHistoryGroups";
@@ -303,6 +303,7 @@ export function HomePage() {
                 data.type,
                 data.candidateByDevice,
               );
+              if (data.notifyDetections) await updateEquipment(equipment.id, { cameraNotify: {} });
               await fetchEquipments();
             }
           }}

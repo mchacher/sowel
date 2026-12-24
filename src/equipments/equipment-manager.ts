@@ -1,4 +1,10 @@
 import { randomUUID } from "node:crypto";
+import {
+  DEFAULT_NOTIFY_THROTTLE_MS,
+  declaredKinds,
+  isDetectionKind,
+  type CameraNotify,
+} from "../shared/camera-detection.js";
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
@@ -177,6 +183,8 @@ interface UpdateEquipmentInput {
   usualVehicleId?: string | null;
   /** Spec 174 phase 2 — the timed command this equipment offers. `null` clears it. */
   timedCommand?: TimedCommand | null;
+  /** Spec 251: the camera's notifications; an absent field takes its default, `null` turns them off. */
+  cameraNotify?: Partial<CameraNotify> | null;
 }
 
 /** Spec 230 — an equipment as the annex mirror writes it. */
@@ -380,8 +388,24 @@ export class EquipmentManager {
          metering_parent_id = @meteringParentId, separate_supply = @separateSupply,
          local_production = @localProduction, family = @family,
          plug_in_hybrid = @plugInHybrid, usual_vehicle_id = @usualVehicleId,
-         timed_command = @timedCommand,
+         timed_command = @timedCommand, camera_notify = @cameraNotify,
          updated_at = datetime('now') WHERE id = @id`,
+      ),
+      // Spec 251: through the device, so that the detection needs no binding.
+      getDetectionData: this.db.prepare(
+        `SELECT dd.value, dd.enum_values, dd.last_updated FROM device_data dd
+          WHERE dd.category = 'camera_detection' AND dd.device_id IN (
+            SELECT d2.device_id FROM data_bindings b
+              JOIN device_data d2 ON d2.id = b.device_data_id WHERE b.equipment_id = ?)
+          ORDER BY dd.last_updated DESC LIMIT 1`,
+      ),
+      getCamerasNotifying: this.db.prepare(
+        `SELECT DISTINCT e.id, e.name, e.camera_notify FROM device_data dd
+           JOIN device_data d2 ON d2.device_id = dd.device_id
+           JOIN data_bindings b ON b.device_data_id = d2.id
+           JOIN equipments e ON e.id = b.equipment_id
+          WHERE dd.id = ? AND dd.category = 'camera_detection'
+            AND e.type = 'camera' AND e.enabled = 1 AND e.camera_notify IS NOT NULL`,
       ),
       updateEquipmentEnergyProfile: this.db.prepare(
         `UPDATE equipments SET energy_profile = ?, updated_at = datetime('now') WHERE id = ?`,
@@ -689,6 +713,7 @@ export class EquipmentManager {
     const orderBindings = this.getOrderBindingsWithDetails(id);
     const computedData = this.getComputedData(id);
     const timedAction = this.getTimedAction(id);
+    const cameraDetection = equipment.type === "camera" ? this.getCameraDetection(id) : null;
 
     // Spec 116: derive equipment status from bindings + backing devices.
     const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
@@ -707,6 +732,7 @@ export class EquipmentManager {
       ...(reason !== null ? { statusReason: reason } : {}),
       ...(computedData.length > 0 ? { computedData } : {}),
       ...(timedAction !== null ? { timedAction } : {}),
+      ...(cameraDetection ? { cameraDetection } : {}),
     };
   }
 
@@ -717,6 +743,7 @@ export class EquipmentManager {
       const orderBindings = this.getOrderBindingsWithDetails(eq.id);
       const computedData = this.getComputedData(eq.id);
       const timedAction = this.getTimedAction(eq.id);
+      const cameraDetection = eq.type === "camera" ? this.getCameraDetection(eq.id) : null;
       const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
       const { status, reason } = deriveEquipmentStatus(
         dataBindings,
@@ -732,8 +759,59 @@ export class EquipmentManager {
         ...(reason !== null ? { statusReason: reason } : {}),
         ...(computedData.length > 0 ? { computedData } : {}),
         ...(timedAction !== null ? { timedAction } : {}),
+        ...(cameraDetection ? { cameraDetection } : {}),
       };
     });
+  }
+
+  /** Spec 251: the kinds this camera reports and its last detection; null when it reports none. */
+  private getCameraDetection(id: string): EquipmentWithDetails["cameraDetection"] | null {
+    const row = this.stmts.getDetectionData.get(id) as
+      { value: string | null; enum_values: string | null; last_updated: string | null } | undefined;
+    if (!row) return null;
+    const value = parseJson(row.value);
+    const declared = parseJson(row.enum_values);
+    const at = toISOUtc(row.last_updated);
+    return {
+      kinds: declaredKinds(Array.isArray(declared) ? declared.map(String) : undefined),
+      last: typeof value === "string" && at ? { value, at } : null,
+    };
+  }
+
+  /** Spec 251: the cameras to notify for, when this device data is a detection. */
+  getCamerasNotifying(dataId: string): { id: string; name: string; notify: CameraNotify }[] {
+    const rows = this.stmts.getCamerasNotifying.all(dataId) as {
+      id: string;
+      name: string;
+      camera_notify: string;
+    }[];
+    return rows.flatMap(({ id, name, camera_notify }) => {
+      const notify = parseCameraNotify(camera_notify);
+      return notify ? [{ id, name, notify }] : [];
+    });
+  }
+
+  /** The column to store: absent keeps it, `null` or another type clears it. */
+  private resolveCameraNotify(
+    id: string,
+    type: string,
+    input: Partial<CameraNotify> | null | undefined,
+    existing: EquipmentRow,
+  ): string | null {
+    if (type !== "camera") {
+      if (input) throw new EquipmentError("Only a camera notifies of its detections", 400);
+      return null;
+    }
+    if (input === undefined) return existing.camera_notify;
+    if (input === null) return null;
+    const known = this.getCameraDetection(id)?.kinds ?? [];
+    if (known.length === 0) throw new EquipmentError("This camera reports no detection", 400);
+    const kinds = known.filter((k) => !input.kinds || input.kinds.includes(k));
+    if (kinds.length === 0) {
+      throw new EquipmentError(`This camera only reports: ${known.join(", ")}`, 400);
+    }
+    const throttleMs = input.throttleMs ?? DEFAULT_NOTIFY_THROTTLE_MS;
+    return JSON.stringify({ kinds, throttleMs } satisfies CameraNotify);
   }
 
   update(id: string, input: UpdateEquipmentInput): Equipment | null {
@@ -771,8 +849,11 @@ export class EquipmentManager {
           ? input.usualVehicleId
           : existing.usual_vehicle_id;
 
+    const cameraNotify = this.resolveCameraNotify(id, newType, input.cameraNotify, existing);
+
     this.stmts.updateEquipment.run({
       id,
+      cameraNotify,
       name: input.name ?? existing.name,
       zoneId: newZoneId,
       type: input.type ?? existing.type,
@@ -2716,6 +2797,7 @@ interface EquipmentRow {
   plug_in_hybrid: number;
   usual_vehicle_id: string | null;
   timed_command: string | null;
+  camera_notify: string | null;
   /** Spec 230 — set on an annex's equipments. */
   annex_id: string | null;
   annex_remote_id: string | null;
@@ -2817,6 +2899,23 @@ function parseEnergyProfile(json: string | null): EnergyLoadProfile | undefined 
   }
 }
 
+function parseJson(json: string | null): unknown {
+  if (json === null) return null;
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+/** Parse the camera_notify JSON column (spec 251); null when it says nothing usable. */
+function parseCameraNotify(json: string): CameraNotify | null {
+  const parsed = parseJson(json) as Partial<CameraNotify> | null;
+  if (!Array.isArray(parsed?.kinds) || typeof parsed.throttleMs !== "number") return null;
+  const kinds = parsed.kinds.filter(isDetectionKind);
+  return kinds.length > 0 ? { kinds, throttleMs: parsed.throttleMs } : null;
+}
+
 /**
  * Parse the timed_command JSON column (spec 174 phase 2).
  *
@@ -2903,6 +3002,7 @@ function rowToEquipment(row: EquipmentRow): Equipment {
     ...(row.plug_in_hybrid === 1 && { plugInHybrid: true }),
     ...(row.usual_vehicle_id !== null && { usualVehicleId: row.usual_vehicle_id }),
     timedCommand: parseTimedCommand(row.timed_command),
+    ...(row.camera_notify !== null && { cameraNotify: parseCameraNotify(row.camera_notify) }),
     ...(row.annex_id ? { annexId: row.annex_id } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),

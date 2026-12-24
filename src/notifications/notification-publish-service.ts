@@ -11,7 +11,8 @@ import { TelegramChannel } from "./channels/telegram.js";
 import { WebPushChannel } from "./channels/web-push.js";
 import type { PushSubscriptionManager } from "./push-subscription-manager.js";
 import type { VapidKeys } from "./vapid.js";
-import { detectionKind, wordDetection } from "./detection-words.js";
+import { wordDetection } from "./detection-words.js";
+import { detectionKind } from "../shared/camera-detection.js";
 import {
   ORDER_OUTCOME_ALARM_SOURCE,
   wordOrderOutcomeAlarm,

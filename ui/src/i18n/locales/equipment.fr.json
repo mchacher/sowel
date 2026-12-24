@@ -117,5 +117,16 @@
   "equipments.evSessions.current.reason.waiting-vehicle": "En attente de la voiture : la borne est allumée, la voiture ne charge pas.",
   "equipments.evSessions.current.willAttribute": "Sera attribuée automatiquement à {{name}} vers {{time}}.",
   "equipments.evSessions.current.confirm": "C'est bien {{name}}",
-  "equipments.evSessions.current.notThisCar": "Ce n'était pas elle"
+  "equipments.evSessions.current.notThisCar": "Ce n'était pas elle",
+  "cameras.notify.label": "Recevoir des notifications",
+  "cameras.notify.kind.person": "Personnes",
+  "cameras.notify.kind.animal": "Animaux",
+  "cameras.notify.kind.vehicle": "Véhicules",
+  "cameras.notify.kind.movement": "Mouvements",
+  "cameras.notify.delayByKind": "Au plus une par type toutes les",
+  "cameras.notify.delay": "Au plus une toutes les",
+  "cameras.notify.minutes_one": "{{count}} minute",
+  "cameras.notify.minutes_other": "{{count}} minutes",
+  "cameras.notify.noDevice": "Vous n'avez activé les notifications sur aucun appareil.",
+  "cameras.notify.openAccount": "Ouvrir Mon compte"
 }

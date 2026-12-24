@@ -60,7 +60,11 @@ export class WebPushChannel implements NotificationChannel {
     const payloadFor = (userId: string): string => {
       const language = content.localized ? this.languageOf(userId) : undefined;
       const worded = (language && content.localized?.[language]) || content;
-      return JSON.stringify({ title: worded.title, body: worded.body ?? "" });
+      return JSON.stringify({
+        title: worded.title,
+        body: worded.body ?? "",
+        ...(content.url && { url: content.url }),
+      });
     };
     const vapidDetails = {
       subject: this.vapid.subject,

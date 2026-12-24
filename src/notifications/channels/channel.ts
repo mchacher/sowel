@@ -17,6 +17,8 @@ export interface NotificationContent {
    * user) picks it; the others send `title` / `body`.
    */
   localized?: Partial<Record<"en" | "fr", { title: string; body?: string }>>;
+  /** Spec 251: the page of Sowel a press opens, for the channels that can. */
+  url?: string;
 }
 
 export interface NotificationChannel {

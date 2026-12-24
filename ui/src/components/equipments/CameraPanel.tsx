@@ -7,6 +7,7 @@ import type {
   OrderBindingWithDetails,
   DataCategory,
   OrderCategory,
+  EquipmentWithDetails,
 } from "../../types";
 import { getCameraStreamUrl, getAccessToken } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
@@ -18,12 +19,19 @@ import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraLastPicture } from "../cameras/CameraLastPicture";
 import { CameraOffNotice } from "../cameras/CameraOffNotice";
 import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
+import { CameraNotify } from "../cameras/CameraNotify";
 import { detectionLabel } from "../../lib/cameras";
 
 interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   equipmentId: string;
+  /** Spec 251: what the device reports, and what the phones are told of. */
+  detection?: EquipmentWithDetails["cameraDetection"];
+  notify?: EquipmentWithDetails["cameraNotify"];
+  /** An admin sets the notifications, on a camera of this Sowel. */
+  canNotify?: boolean;
+  onUpdated?: () => void;
   /** The page already words the refusals of an annex's camera (spec 230). */
   annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
@@ -49,6 +57,10 @@ export function CameraPanel({
   dataBindings,
   orderBindings,
   equipmentId,
+  detection,
+  notify,
+  canNotify = false,
+  onUpdated,
   annexId,
   onExecuteOrder,
 }: CameraPanelProps) {
@@ -72,6 +84,12 @@ export function CameraPanel({
   const lightModeOrder = orderByCategory.get("set_camera_light_mode");
   const sirenOrder = orderByCategory.get("trigger_camera_siren");
   const detectionBinding = dataByCategory.get("camera_detection");
+  // Bound, or read for the notifications: either way the house asked for it.
+  const lastDetection = detectionBinding
+    ? { value: detectionBinding.value, at: detectionBinding.lastUpdated }
+    : notify
+      ? detection?.last
+      : null;
 
   const monitoring = useCameraMonitoring(monitoringBinding?.value, async (on) => {
     if (!monitoringOrder) return;
@@ -171,18 +189,27 @@ export function CameraPanel({
         </p>
       )}
 
-      {detectionBinding && detectionBinding.value != null && (
+      {lastDetection && lastDetection.value != null && (
         <p className="text-small text-text-secondary">
           {t("cameras.lastDetection")}
           {": "}
-          <span className="font-medium text-text">{detectionLabel(detectionBinding.value, t)}</span>
-          {detectionBinding.lastUpdated && (
+          <span className="font-medium text-text">{detectionLabel(lastDetection.value, t)}</span>
+          {lastDetection.at && (
             <>
               {", "}
-              <RelativeTime iso={detectionBinding.lastUpdated} />
+              <RelativeTime iso={lastDetection.at} />
             </>
           )}
         </p>
+      )}
+
+      {canNotify && detection && (
+        <CameraNotify
+          equipmentId={equipmentId}
+          setting={notify}
+          kinds={detection.kinds}
+          onUpdated={onUpdated}
+        />
       )}
     </div>
   );
