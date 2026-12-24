@@ -393,7 +393,7 @@ export class EquipmentManager {
       ),
       // Spec 251: through the device, so that the detection needs no binding.
       getDetectionData: this.db.prepare(
-        `SELECT dd.value, dd.enum_values, dd.last_updated FROM device_data dd
+        `SELECT dd.id, dd.value, dd.enum_values, dd.last_updated FROM device_data dd
           WHERE dd.category = 'camera_detection' AND dd.device_id IN (
             SELECT d2.device_id FROM data_bindings b
               JOIN device_data d2 ON d2.id = b.device_data_id WHERE b.equipment_id = ?)
@@ -767,13 +767,23 @@ export class EquipmentManager {
   /** Spec 251: the kinds this camera reports and its last detection; null when it reports none. */
   private getCameraDetection(id: string): EquipmentWithDetails["cameraDetection"] | null {
     const row = this.stmts.getDetectionData.get(id) as
-      { value: string | null; enum_values: string | null; last_updated: string | null } | undefined;
+      | {
+          id: string;
+          value: string | null;
+          enum_values: string | null;
+          last_updated: string | null;
+        }
+      | undefined;
     if (!row) return null;
     const value = parseJson(row.value);
     const declared = parseJson(row.enum_values);
+    const kinds = declaredKinds(Array.isArray(declared) ? declared.map(String) : undefined);
+    // Only words Sowel does not know: nothing it could notify of.
+    if (kinds.length === 0) return null;
     const at = toISOUtc(row.last_updated);
     return {
-      kinds: declaredKinds(Array.isArray(declared) ? declared.map(String) : undefined),
+      dataId: row.id,
+      kinds,
       last: typeof value === "string" && at ? { value, at } : null,
     };
   }

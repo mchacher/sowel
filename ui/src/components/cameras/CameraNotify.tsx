@@ -1,5 +1,5 @@
 import "../../i18n/equipment";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Bell, BellOff } from "lucide-react";
@@ -37,14 +37,16 @@ export function CameraNotify({
   setting: Setting | null | undefined;
   /** What this camera can tell apart. */
   kinds: DetectionKind[];
-  onUpdated?: () => void;
+  /** Reads the camera again, with what was saved. */
+  onUpdated?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  // What was asked, shown until the page is read again with it.
-  const [asked, setAsked] = useState<{ value: Setting | null; from: typeof setting } | null>(null);
+  // What was asked, shown until the last save is read again.
+  const [asked, setAsked] = useState<{ value: Setting | null } | null>(null);
+  const saves = useRef({ count: 0, last: Promise.resolve() });
   const [error, setError] = useState<string | null>(null);
   const [noDevice, setNoDevice] = useState(false);
-  const current = (asked && asked.from === setting ? asked.value : setting) ?? null;
+  const current = (asked ? asked.value : setting) ?? null;
   const on = current !== null;
 
   useEffect(() => {
@@ -59,25 +61,31 @@ export function CameraNotify({
     };
   }, [on]);
 
-  const save = async (value: Setting | null) => {
+  // One at a time, so that quick presses are saved in their order.
+  const save = (value: Setting | null) => {
+    const mine = ++saves.current.count;
+    const latest = () => mine === saves.current.count;
     setError(null);
-    setAsked({ value, from: setting });
-    try {
-      await updateEquipment(equipmentId, { cameraNotify: value });
-      onUpdated?.();
-    } catch (err) {
-      setAsked(null);
-      setError(apiErrorText(err, t));
-    }
+    setAsked({ value });
+    saves.current.last = saves.current.last.then(async () => {
+      try {
+        await updateEquipment(equipmentId, { cameraNotify: value });
+        if (latest()) await onUpdated?.();
+      } catch (err) {
+        if (latest()) setError(apiErrorText(err, t));
+      }
+      if (latest()) setAsked(null);
+    });
   };
 
   return (
     <div className="border-t border-border-light pt-4 space-y-3">
       <NotifySwitch
         on={on}
-        onChange={(next) => void save(next ? { kinds, throttleMs: DELAYS_MIN[1] * 60_000 } : null)}
+        onChange={(next) => save(next ? { kinds, throttleMs: DELAYS_MIN[1] * 60_000 } : null)}
       />
-      {current && kinds.length > 1 && (
+      {/* Also when none of its kinds is chosen: another device took its place. */}
+      {current && (kinds.length > 1 || !kinds.some((k) => current.kinds.includes(k))) && (
         <div className="flex flex-wrap gap-2">
           {kinds.map((kind) => {
             const chosen = current.kinds.includes(kind);
@@ -91,7 +99,7 @@ export function CameraNotify({
                     k === kind ? !chosen : current.kinds.includes(k),
                   );
                   // Nothing left to tell of: that is off.
-                  void save(next.length > 0 ? { ...current, kinds: next } : null);
+                  save(next.length > 0 ? { ...current, kinds: next } : null);
                 }}
                 className={`min-h-10 sm:min-h-8 px-3 rounded-sm text-small font-medium cursor-pointer ${
                   chosen ? choiceOn : choiceOff
@@ -108,7 +116,7 @@ export function CameraNotify({
           {t(kinds.length > 1 ? "cameras.notify.delayByKind" : "cameras.notify.delay")}
           <select
             value={current.throttleMs / 60_000}
-            onChange={(e) => void save({ ...current, throttleMs: Number(e.target.value) * 60_000 })}
+            onChange={(e) => save({ ...current, throttleMs: Number(e.target.value) * 60_000 })}
             className="bg-bg border border-border rounded-sm px-2 py-1.5 text-text"
           >
             {[...new Set([...DELAYS_MIN, current.throttleMs / 60_000])]

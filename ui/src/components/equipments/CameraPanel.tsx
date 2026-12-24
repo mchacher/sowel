@@ -31,7 +31,7 @@ interface CameraPanelProps {
   notify?: EquipmentWithDetails["cameraNotify"];
   /** An admin sets the notifications, on a camera of this Sowel. */
   canNotify?: boolean;
-  onUpdated?: () => void;
+  onUpdated?: () => Promise<void>;
   /** The page already words the refusals of an annex's camera (spec 230). */
   annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;

@@ -4,7 +4,7 @@
 
 Migration 056: `equipments.camera_notify`, JSON `{ kinds, throttleMs }`, NULL when off.
 
-`EquipmentWithDetails.cameraDetection` (`kinds`, `last`) is read from the data of category `camera_detection` of the device behind the camera, whichever of its data is bound.
+`EquipmentWithDetails.cameraDetection` (`dataId`, `kinds`, `last`) is read from the data of category `camera_detection` of the device behind the camera, whichever of its data is bound.
 
 ## API
 

@@ -64,6 +64,7 @@ export class WebPushChannel implements NotificationChannel {
         title: worded.title,
         body: worded.body ?? "",
         ...(content.url && { url: content.url }),
+        ...(content.tag && { tag: content.tag }),
       });
     };
     const vapidDetails = {

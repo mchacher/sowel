@@ -53,6 +53,7 @@ interface EquipmentsState {
   handleEquipmentRemoved: () => void;
   handleEquipmentDataChanged: (equipmentId: string, alias: string, value: unknown) => void;
   handleEquipmentStatusChanged: (equipmentId: string, newStatus: EquipmentStatus) => void;
+  handleCameraDetection: (dataId: string, value: unknown, at: string) => void;
 }
 
 /** Equipment WS events arrive in batches — one refetch per batch, not one per event. */
@@ -129,6 +130,20 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
   handleEquipmentRemoved: () => {
     refetchEquipments();
   },
+  // Spec 251: a detection needs no binding, so no equipment event tells of it.
+  handleCameraDetection: (dataId, value, at) => {
+    if (typeof value !== "string") return;
+    const seen = (eq: EquipmentWithDetails) => eq.cameraDetection?.dataId === dataId;
+    if (!get().equipments.some(seen)) return;
+    set((state) => ({
+      equipments: state.equipments.map((eq) =>
+        eq.cameraDetection && seen(eq)
+          ? { ...eq, cameraDetection: { ...eq.cameraDetection, last: { value, at } } }
+          : eq,
+      ),
+    }));
+  },
+
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
     useOrderTiming.getState().markReceived(equipmentId, alias);
     const now = new Date().toISOString();

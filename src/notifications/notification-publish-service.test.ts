@@ -118,6 +118,11 @@ describe("re-notify lifecycle (spec 128)", () => {
     expect(telegramSend).toHaveBeenCalledTimes(2); // reminder 1
     vi.advanceTimersByTime(1000);
     expect(telegramSend).toHaveBeenCalledTimes(3); // reminder 2
+    // On a phone each one takes the place of the one before.
+    expect(new Set(telegramSend.mock.calls.map(([, c]) => (c as { tag?: string }).tag)).size).toBe(
+      1,
+    );
+    expect(telegramSend.mock.calls[0][1]).toHaveProperty("tag");
 
     h.setState("alarm", false);
     h.fire();

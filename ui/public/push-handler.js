@@ -1,5 +1,5 @@
 /* Spec 127 — Web Push handlers, imported into the generated service worker.
- * The backend sends a JSON payload { title, body, url? }. */
+ * The backend sends a JSON payload { title, body, url?, tag? }. */
 /* global self, clients */
 
 self.addEventListener("push", (event) => {
@@ -14,7 +14,8 @@ self.addEventListener("push", (event) => {
     body: data.body || "",
     icon: "/pwa-192x192.png",
     badge: "/pwa-192x192.png",
-    // No tag: a shared one made each notification replace the one before.
+    // Only a reminder has a tag: it replaces the one before, and rings again.
+    ...(data.tag ? { tag: data.tag, renotify: true } : {}),
     data: { url: data.url },
   };
   event.waitUntil(self.registration.showNotification(title, options));
@@ -28,7 +29,11 @@ self.addEventListener("notificationclick", (event) => {
       for (const client of windowClients) {
         // The page already open goes where the notification points, if anywhere.
         if ("focus" in client) {
-          return client.focus().then((c) => (url && c && "navigate" in c ? c.navigate(url) : c));
+          return client.focus().then((c) => {
+            if (!url || !c || !("navigate" in c)) return c;
+            // Refused on a page this worker does not control yet.
+            return c.navigate(url).catch(() => self.clients.openWindow(url));
+          });
         }
       }
       if (self.clients.openWindow) return self.clients.openWindow(url || "/dashboard");

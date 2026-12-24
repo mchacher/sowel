@@ -303,7 +303,10 @@ export function HomePage() {
                 data.type,
                 data.candidateByDevice,
               );
-              if (data.notifyDetections) await updateEquipment(equipment.id, { cameraNotify: {} });
+              // The camera exists by now: a failure here must not keep the form open,
+              // a second press would create another one. Its page has the switch.
+              if (data.notifyDetections)
+                await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
               await fetchEquipments();
             }
           }}

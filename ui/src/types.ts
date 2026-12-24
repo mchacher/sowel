@@ -789,7 +789,12 @@ export interface TimedAction {
 
 export interface EquipmentWithDetails extends Equipment {
   /** Spec 251: a camera whose device reports detections, bound or not. */
-  cameraDetection?: { kinds: DetectionKind[]; last: { value: string; at: string } | null };
+  cameraDetection?: {
+    /** The device data it is read from: `device.data.updated` carries the next ones. */
+    dataId: string;
+    kinds: DetectionKind[];
+    last: { value: string; at: string } | null;
+  };
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   computedData?: ComputedDataEntry[];

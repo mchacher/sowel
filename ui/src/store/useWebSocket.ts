@@ -537,6 +537,7 @@ function handleEvent(event: EngineEvent): void {
       break;
     case "device.data.updated":
       devices.updateDeviceDataValue(event.deviceId, event.key, event.value, event.timestamp);
+      useEquipments.getState().handleCameraDetection(event.dataId, event.value, event.timestamp);
       break;
     case "device.heartbeat":
       devices.updateDeviceHeartbeat(event.deviceId, event.timestamp);

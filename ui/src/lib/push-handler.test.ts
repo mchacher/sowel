@@ -38,6 +38,22 @@ describe("push-handler", () => {
     expect(options).toMatchObject({ body: "x", data: { url: "/equipments/c" } });
   });
 
+  it("lets a reminder replace the one before, ringing again", async () => {
+    const { self, fire } = load();
+    await fire("push", { data: { json: () => ({ title: "Alarm", tag: "m1" }) } });
+    expect(self.registration.showNotification.mock.calls[0][1]).toMatchObject({
+      tag: "m1",
+      renotify: true,
+    });
+  });
+
+  it("opens a window when the page already open refuses to move", async () => {
+    const page = { navigate: vi.fn(async () => Promise.reject(new Error("no"))) };
+    const { self, fire } = load([{ ...page, focus: async () => page }]);
+    await fire("notificationclick", press("/equipments/c"));
+    expect(self.clients.openWindow).toHaveBeenCalledWith("/equipments/c");
+  });
+
   it("opens the page it points to, or the dashboard", async () => {
     const { self, fire } = load();
     await fire("notificationclick", press("/equipments/c"));
@@ -46,7 +62,7 @@ describe("push-handler", () => {
   });
 
   it("moves the page already open, only when it points somewhere", async () => {
-    const page = { navigate: vi.fn(), focus: vi.fn(async () => page) } as {
+    const page = { navigate: vi.fn(async () => {}), focus: vi.fn(async () => page) } as {
       navigate: ReturnType<typeof vi.fn>;
       focus: () => Promise<unknown>;
     };

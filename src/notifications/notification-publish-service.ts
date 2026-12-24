@@ -371,7 +371,10 @@ export class NotificationPublishService {
   // ── Re-notify / repeat (spec 128) ────────────────────────────
 
   private activateRepeat(ref: MappingRef, value: unknown): void {
-    this.sendNotification(ref, formatNotificationContent(ref.message, value));
+    this.sendNotification(ref, {
+      ...formatNotificationContent(ref.message, value),
+      tag: ref.mappingId,
+    });
     this.activeMappings.add(ref.mappingId);
     this.repeatCount.set(ref.mappingId, 0);
     this.startRepeatTimer(ref);
@@ -401,7 +404,10 @@ export class NotificationPublishService {
       this.clearRepeatTimer(ref.mappingId);
       return;
     }
-    this.sendNotification(ref, formatNotificationContent(ref.message, value));
+    this.sendNotification(ref, {
+      ...formatNotificationContent(ref.message, value),
+      tag: ref.mappingId,
+    });
     this.lastSent.set(ref.mappingId, Date.now());
     this.repeatCount.set(ref.mappingId, count + 1);
     this.startRepeatTimer(ref);

@@ -511,7 +511,7 @@ export function EquipmentDetailPage() {
           detection={equipment.cameraDetection}
           notify={equipment.cameraNotify}
           canNotify={isAdmin && !equipment.annexId}
-          onUpdated={() => void fetchEquipments()}
+          onUpdated={fetchEquipments}
           annexId={equipment.annexId}
           onExecuteOrder={annexOrders.exec}
         />

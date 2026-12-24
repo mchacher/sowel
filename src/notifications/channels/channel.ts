@@ -19,6 +19,8 @@ export interface NotificationContent {
   localized?: Partial<Record<"en" | "fr", { title: string; body?: string }>>;
   /** Spec 251: the page of Sowel a press opens, for the channels that can. */
   url?: string;
+  /** Spec 128: a reminder takes the place of the one before, and alerts again. */
+  tag?: string;
 }
 
 export interface NotificationChannel {
