@@ -1,6 +1,6 @@
 # Spec 248: Cameras tab
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.103.0
 - **Related**: spec 133 (camera equipment), spec 196 (navigation), spec 208 (phone bar), issue #1264
 
 ## Context
