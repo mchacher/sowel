@@ -133,6 +133,43 @@ Un plugin qui travaille avec un programme que Sowel sait installer le déclare. 
 
 Un Sowel antérieur à cette fonction ignore ce champ : inutile de relever `sowelVersion` pour lui.
 
+### Comment elle est présentée (`connection`, spec 243)
+
+Ce qu'un administrateur lit d'une intégration. Tous les champs sont facultatifs ; sans ce bloc, le nom et la description du manifest sont affichés. Pour un plugin du registre, écrivez-le dans son entrée de `plugins/registry.json` : il passe avant le manifest, et corriger un texte ne demande pas de release. Un plugin installé depuis une source personnelle le porte dans son manifest.
+
+```json
+"connection": {
+  "name": { "en": "Acme heating", "fr": "Chauffage Acme" },
+  "examples": { "en": "Radiators and thermostats", "fr": "Radiateurs et thermostats" },
+  "group": "climate",
+  "own": { "en": "Acme gateway", "fr": "Passerelle Acme" },
+  "kind": "local",
+  "keywords": ["radiator", "radiateur"],
+  "settings": {
+    "polling_interval": {
+      "label": { "en": "Refresh every", "fr": "Relevé toutes les" },
+      "unit": { "en": "seconds", "fr": "secondes" },
+      "min": 60
+    }
+  }
+}
+```
+
+| Champ               | Description                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `examples`  | Ce qu'elle amène, et quelques exemples.                                                                                                                                                                         |
+| `group`             | `devices`, `climate`, `energy`, `weather`, `car` ou `security`. Le reste est rangé dans « Autres ».                                                                                                             |
+| `own`               | Ce qu'il faut avoir avant de commencer.                                                                                                                                                                         |
+| `account`, `portal` | Le compte auquel elle se connecte, et le site où créer ses identifiants (l'hôte seul).                                                                                                                          |
+| `keywords`          | Les marques et les mots qu'on chercherait.                                                                                                                                                                      |
+| `kind`              | Comment un appareil arrive : `pairing` (appairage), `push` (il envoie de lui-même au broker), `account` (il est dans le compte du fabricant), `local` ou `none`.                                                |
+| `menu`              | Pour `push` : où saisir l'adresse du broker, sur l'appareil.                                                                                                                                                    |
+| `guide`             | `how` (une phrase) et `trouble` (quoi essayer quand rien n'arrive).                                                                                                                                             |
+| `featured`          | Proposée dans une maison qui n'a encore rien. C'est le mainteneur qui décide.                                                                                                                                   |
+| `settings`          | Par clé de réglage : `label`, `help`, `unit`, `min`, `max`, `pattern` (toute la valeur doit correspondre, 200 caractères au plus) et `advanced` (replié). Sowel refuse une nouvelle valeur hors de ces limites. |
+
+Les textes demandent `en` et `fr`. Un champ mal formé est ignoré.
+
 **Champs qui n'existent PAS dans le manifest :** `entry`, `integrationId`, `license`, `repository`. Ne les incluez pas.
 
 ---
@@ -1184,17 +1221,19 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 
 #### Schéma d'entrée du registre
 
-| Champ         | Type     | Requis | Description                                                                                                                             |
-| ------------- | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | string   | Oui    | Doit correspondre à l'`id` du `manifest.json` du plugin                                                                                 |
-| `type`        | string   | Oui    | `integration` ou `recipe`, route vers PluginLoader ou RecipeLoader au moment de l'install                                               |
-| `name`        | string   | Oui    | Nom affiché dans le store                                                                                                               |
-| `description` | string   | Oui    | Courte description                                                                                                                      |
-| `icon`        | string   | Oui    | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue |
-| `author`      | string   | Oui    | Nom de l'auteur                                                                                                                         |
-| `repo`        | string   | Oui    | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                        |
-| `version`     | string   | Non    | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                               |
-| `tags`        | string[] | Oui    | Tags cherchables (par ex. `["camera", "security"]`)                                                                                     |
+| Champ                  | Type     | Requis       | Description                                                                                                                                |
+| ---------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                   | string   | Oui          | Doit correspondre à l'`id` du `manifest.json` du plugin                                                                                    |
+| `type`                 | string   | Oui          | `integration` ou `recipe`, route vers PluginLoader ou RecipeLoader au moment de l'install                                                  |
+| `name`                 | string   | Oui          | Nom affiché dans le store                                                                                                                  |
+| `description`          | string   | Oui          | Courte description                                                                                                                         |
+| `icon`                 | string   | Oui          | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue    |
+| `author`               | string   | Oui          | Nom de l'auteur                                                                                                                            |
+| `repo`                 | string   | Oui          | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                           |
+| `version`              | string   | Non          | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                                  |
+| `tags`                 | string[] | Oui          | Tags cherchables (par ex. `["camera", "security"]`)                                                                                        |
+| `connection`           | object   | Non          | Comment elle est présentée, voir [plus haut](#comment-elle-est-presentee-connection-spec-243)                                              |
+| `settings`, `requires` | array    | Intégrations | Copiés du manifest publié par le script de backfill (spec 243), pour connaître le formulaire avant l'installation. Jamais saisis à la main |
 
 #### Récupération du registre distant
 

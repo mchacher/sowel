@@ -283,7 +283,7 @@ git checkout main && git pull
 When the plugin author later cuts a new release (v0.2.0, v0.3.0, …), the Sowel registry MUST be kept in sync:
 
 1. In the plugin repo: build, tag, `gh release create v<new> sowel-plugin-<name>-<new>.tar.gz`.
-2. In the sowel repo on a `chore(registry): bump <name> to <new>` branch: run `node scripts/backfill-registry-sha256.mjs`, commit `plugins/registry.json`, open a PR.
+2. In the sowel repo on a `chore(registry): bump <name> to <new>` branch: set the new `version` in the entry, run `node scripts/backfill-registry-sha256.mjs <id>` (it rewrites `sha256`, and for an integration the `settings` and `requires` of the released manifest: never type them), commit `plugins/registry.json`, open a PR.
 3. Once merged, the new version is live for all Sowel instances within ~1h (CDN cache).
 
 Skipping step 2 will cause **all installs of the new version to fail** with `ChecksumMismatchError` — the SHA256 in the registry won't match the new tarball.

@@ -23,7 +23,7 @@ function plugin(over: Partial<IntegrationPlugin> = {}): IntegrationPlugin {
   };
 }
 
-async function list(p: IntegrationPlugin) {
+async function list(p: IntegrationPlugin, over: Record<string, unknown> = {}) {
   const registry = new IntegrationRegistry(logger);
   registry.register(p);
   const app = Fastify({ logger: false });
@@ -39,10 +39,12 @@ async function list(p: IntegrationPlugin) {
         {
           manifest: { id: p.id, name: p.name, type: "integration", version: "1.0.0" },
           enabled: true,
+          latestVersion: "1.1.0",
         },
       ],
     },
     logger,
+    ...over,
   } as unknown as Parameters<typeof registerIntegrationRoutes>[1]);
   apps.push(app);
   const res = await app.inject({ method: "GET", url: "/api/v1/integrations" });
@@ -63,6 +65,20 @@ describe("GET /api/v1/integrations statusDetail (spec 216)", () => {
 
   it("leaves the field out when the plugin has none", async () => {
     expect("statusDetail" in (await list(plugin()))).toBe(false);
+  });
+});
+
+describe("GET /api/v1/integrations declarations (spec 243)", () => {
+  it("gives how the integration is presented, and its newer version", async () => {
+    const connection = { name: { en: "Zigbee", fr: "Zigbee" } };
+    const body = await list(plugin(), { resolveConnection: () => connection });
+    expect(body).toMatchObject({ connection, pluginVersion: "1.0.0", latestVersion: "1.1.0" });
+  });
+
+  it("leaves the block out when nothing declares one", async () => {
+    expect("connection" in (await list(plugin(), { resolveConnection: () => undefined }))).toBe(
+      false,
+    );
   });
 });
 

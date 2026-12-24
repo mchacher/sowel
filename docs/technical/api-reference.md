@@ -559,13 +559,13 @@ Live updates on the `energy` WebSocket topic: `energy.ev_session.updated` (`{ se
 
 Admin-only routes for managing device integration plugins.
 
-| Method | Path                               | Description                                                                                                                                   |
-| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. |
-| `POST` | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                             |
-| `POST` | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                          |
-| `POST` | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                        |
-| `POST` | `/api/v1/integrations/:id/refresh` | Force a data refresh (polling integrations only).                                                                                             |
+| Method | Path                               | Description                                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. **Spec 243**: `connection` (how it is presented: name, group, `kind`, texts and limits of its settings) and `latestVersion` when a newer one is published. |
+| `POST` | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                                                                                                                                                                                        |
+| `POST` | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                                                                                                                                                                                     |
+| `POST` | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                                                                                                                                                                                   |
+| `POST` | `/api/v1/integrations/:id/refresh` | Force a data refresh (polling integrations only).                                                                                                                                                                                                                                                        |
 
 ---
 
@@ -573,19 +573,19 @@ Admin-only routes for managing device integration plugins.
 
 Admin-only routes for third-party plugin management.
 
-| Method | Path                             | Description                                                                        |
-| ------ | -------------------------------- | ---------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                            |
-| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`).  |
-| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                 |
-| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                           |
-| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).              |
-| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.            |
-| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                |
-| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only). |
-| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                |
-| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                             |
-| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                           |
+| Method | Path                             | Description                                                                                                                                                     |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                                                                                                         |
+| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`). **Spec 243**: an integration carries `settings`, `requires` and `connection`. |
+| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                                                                                              |
+| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                                                                                                        |
+| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).                                                                                           |
+| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.                                                                                         |
+| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                                                                                             |
+| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only).                                                                              |
+| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                                                                                             |
+| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                                                                                                          |
+| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                                                                                                        |
 
 The plugin bodies are schema-validated (issue #597). `repo` must carry the `owner/repo` shape when **adding a personal source** and when **installing**: it is interpolated into a `api.github.com/repos/<repo>` URL and joined onto the plugin directory, so its shape is a security boundary. Removal only needs a non-empty key, since it is a lookup against what is already stored. On the two `sources` routes `repo` is trimmed before it is checked, so a paste with a trailing newline still works, and a non-string `repo` there now answers 400 where it used to crash the handler with a 500 (install already answered 400).
 
@@ -605,10 +605,10 @@ Every write here is admin-only, enforced before validation so a non-admin sendin
 
 Admin-only key-value settings store (used for integration config, home settings, etc.).
 
-| Method | Path               | Description                                                        |
-| ------ | ------------------ | ------------------------------------------------------------------ |
-| `GET`  | `/api/v1/settings` | Get all settings.                                                  |
-| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                            |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Get all settings.                                                                                                                                                                                                                                                                      |
+| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. **Spec 243**: `400` with `code: "invalid_setting"` and `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) when a new value is outside the limits its integration declares; nothing is saved. |
 
 ---
 

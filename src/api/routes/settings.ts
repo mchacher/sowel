@@ -6,6 +6,8 @@ import { AuditLogger } from "../../core/audit-logger.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import { pathIs, requireAdmin } from "../../auth/auth-middleware.js";
 import { buildActor } from "../audit-context.js";
+import { describeProblem, settingProblem } from "../../packages/connection-info.js";
+import type { SettingInfo } from "../../shared/types.js";
 import { SETTING_LINK_SECRET } from "../../shared-access/shared-access-manager.js";
 
 /**
@@ -20,8 +22,12 @@ interface SettingsDeps {
   eventBus: EventBus;
   auditLogger: AuditLogger;
   userManager: UserManager;
+  /** Spec 243 — limits of an integration's setting, by plugin id and key. */
+  settingInfo?: (integrationId: string, key: string) => SettingInfo | undefined;
   logger: Logger;
 }
+
+const INTEGRATION_SETTING = /^integration\.([^.]+)\.(.+)$/;
 
 // A settings write is a flat key -> string map. `additionalProperties` typed as
 // string (with coerceTypes:false, issue #452) rejects non-string values exactly
@@ -59,6 +65,22 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: SettingsDeps)
       const internal = Object.keys(entries).filter((key) => INTERNAL_SETTINGS.has(key));
       if (internal.length > 0) {
         return reply.code(400).send({ error: "internal_setting", keys: internal });
+      }
+
+      // Only what changes is checked: a value stored before the limit existed
+      // must not keep the admin from saving the rest of the form.
+      const refused = Object.entries(entries).flatMap(([key, value]) => {
+        const match = INTEGRATION_SETTING.exec(key);
+        if (!match || settingsManager.get(key) === value) return [];
+        const problem = settingProblem(deps.settingInfo?.(match[1], match[2]), value);
+        return problem ? [{ key, ...problem, text: describeProblem(match[2], problem) }] : [];
+      });
+      if (refused.length > 0) {
+        return reply.code(400).send({
+          error: refused.map((r) => r.text).join(", "),
+          code: "invalid_setting",
+          settings: refused.map(({ text: _, ...rest }) => rest),
+        });
       }
 
       // Capture old values BEFORE the write for the audit meta.

@@ -136,6 +136,43 @@ A plugin that works with a program Sowel can install declares it. An administrat
 
 A Sowel older than this feature ignores the field: there is no need to raise `sowelVersion` for it.
 
+### How it is presented (`connection`, spec 243)
+
+What an administrator reads about an integration. Every field is optional; without the block, the name and description of the manifest are shown. For a plugin of the registry, write it in its entry of `plugins/registry.json`: it wins over the manifest, and correcting a text needs no release. A plugin installed from a personal source carries it in its manifest.
+
+```json
+"connection": {
+  "name": { "en": "Acme heating", "fr": "Chauffage Acme" },
+  "examples": { "en": "Radiators and thermostats", "fr": "Radiateurs et thermostats" },
+  "group": "climate",
+  "own": { "en": "Acme gateway", "fr": "Passerelle Acme" },
+  "kind": "local",
+  "keywords": ["radiator", "radiateur"],
+  "settings": {
+    "polling_interval": {
+      "label": { "en": "Refresh every", "fr": "Relevé toutes les" },
+      "unit": { "en": "seconds", "fr": "secondes" },
+      "min": 60
+    }
+  }
+}
+```
+
+| Field               | Description                                                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `examples`  | What it brings, and a few examples.                                                                                                                                                             |
+| `group`             | `devices`, `climate`, `energy`, `weather`, `car` or `security`. Anything else is listed under "Others".                                                                                         |
+| `own`               | What one must have before starting.                                                                                                                                                             |
+| `account`, `portal` | The account it signs in to, and the host where its credentials are created.                                                                                                                     |
+| `keywords`          | Brands and words someone would search for.                                                                                                                                                      |
+| `kind`              | How a device comes in: `pairing`, `push` (it sends to the broker by itself), `account` (it is in the maker's account), `local` or `none`.                                                       |
+| `menu`              | For `push`: where the broker address is typed, on the device.                                                                                                                                   |
+| `guide`             | `how` (one sentence) and `trouble` (what to try when nothing comes).                                                                                                                            |
+| `featured`          | Offered in a house that has nothing yet. The maintainer decides.                                                                                                                                |
+| `settings`          | Per setting key: `label`, `help`, `unit`, `min`, `max`, `pattern` (the whole value must match, 200 characters at most) and `advanced` (folded). Sowel refuses a new value outside these limits. |
+
+Texts need both `en` and `fr`. A field that is not well formed is left out.
+
 **Fields that do NOT exist in the manifest:** `entry`, `integrationId`, `license`, `repository`. Do not include these. Note `repo` above is required and is a different field from `repository`.
 
 ---
@@ -1257,19 +1294,21 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 
 #### Registry Entry Schema
 
-| Field         | Type     | Required | Description                                                                                                                             |
-| ------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | string   | Yes      | Must match the plugin's `manifest.json` id                                                                                              |
-| `type`        | string   | Yes      | `integration` or `recipe` — routes to PluginLoader or RecipeLoader at install time                                                      |
-| `name`        | string   | Yes      | Display name in the store                                                                                                               |
-| `description` | string   | Yes      | Short description                                                                                                                       |
-| `icon`        | string   | Yes      | Lucide icon name. A new name must be added to `ui/src/lib/plugin-icons.ts` in the same bump PR, or `plugin-icons.test.ts` fails         |
-| `author`      | string   | Yes      | Author name (free-form display)                                                                                                         |
-| `repo`        | string   | Yes      | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
-| `owner`       | string   | Yes      | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
-| `version`     | string   | No       | Latest available version (shown in the store "Available" tab)                                                                           |
-| `sha256`      | string   | **Yes**  | SHA256 of the release tarball (64 hex chars). Required since spec 089 — installs fail without it.                                       |
-| `tags`        | string[] | Yes      | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
+| Field                  | Type     | Required     | Description                                                                                                                             |
+| ---------------------- | -------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | string   | Yes          | Must match the plugin's `manifest.json` id                                                                                              |
+| `type`                 | string   | Yes          | `integration` or `recipe` — routes to PluginLoader or RecipeLoader at install time                                                      |
+| `name`                 | string   | Yes          | Display name in the store                                                                                                               |
+| `description`          | string   | Yes          | Short description                                                                                                                       |
+| `icon`                 | string   | Yes          | Lucide icon name. A new name must be added to `ui/src/lib/plugin-icons.ts` in the same bump PR, or `plugin-icons.test.ts` fails         |
+| `author`               | string   | Yes          | Author name (free-form display)                                                                                                         |
+| `repo`                 | string   | Yes          | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
+| `owner`                | string   | Yes          | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
+| `version`              | string   | No           | Latest available version (shown in the store "Available" tab)                                                                           |
+| `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089 — installs fail without it.                                       |
+| `tags`                 | string[] | Yes          | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
+| `connection`           | object   | No           | How it is presented, see [above](#how-it-is-presented-connection-spec-243)                                                              |
+| `settings`, `requires` | array    | Integrations | Copied from the released manifest by the backfill script (spec 243), so the form is known before the install. Never typed by hand       |
 
 #### Security: SHA256 integrity & community plugins (spec 089)
 
@@ -1283,9 +1322,9 @@ There is a helper script in the Sowel repo to compute the hash for every entry:
 
 ```bash
 # In the sowel repo, after pushing a new plugin release
-node scripts/backfill-registry-sha256.mjs
+node scripts/backfill-registry-sha256.mjs my-device
 
-# Force re-hash (e.g. after a release was re-uploaded)
+# Force re-hash of every entry (e.g. after a release was re-uploaded)
 FORCE=1 node scripts/backfill-registry-sha256.mjs
 ```
 
