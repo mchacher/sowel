@@ -88,21 +88,21 @@ solar_panel`.
 
 ### Scenarios
 
-| Module             | Scenario                                           | Expected                                                                     |
-| ------------------ | -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| binding-candidates | device with `ch1_*` + `ch2_*` + `inverter_temp`    | 2 candidates `ch1`/`ch2`, each = 4 channel keys + `inverter_temp`, no orders |
-| binding-candidates | device with only `ch1_*` (+ `inverter_temp`)       | 1 candidate `ch1` incl. `inverter_temp`                                      |
-| binding-candidates | device with `ch1_*` but no `inverter_temp`         | 1 candidate `ch1` with 4 keys only                                           |
-| binding-candidates | device with no `ch<N>_*` keys                      | `[]`                                                                         |
-| binding-candidates | inverter-level keys only (`power`,`inverter_temp`) | `[]` (no channel → no candidate)                                             |
-| apsystems-parser   | single inverter, 2 channels                        | 1 serial → discovered with inverter + ch1 + ch2 points, values match         |
-| apsystems-parser   | two inverters                                      | 2 serials, independent                                                       |
-| apsystems-parser   | inverter with only Ch1 fields                      | `ch2_*` absent                                                               |
-| apsystems-parser   | `Temperature` field                                | mapped to `inverter_temp` / `temperature_device`                             |
-| apsystems-parser   | `Name` present                                     | parsed, not emitted as data point                                            |
-| apsystems-parser   | malformed / non-object JSON                        | empty result, no throw                                                       |
-| apsystems-engine   | serial present then absent next cycle              | `updateDeviceStatus(serial,"offline")` on absent cycle                       |
-| apsystems-engine   | LWT `Offline`                                      | all known serials → offline + integration `disconnected`                     |
+| Module             | Scenario                                        | Expected                                                                     |
+| ------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| binding-candidates | device with `ch1_*` + `ch2_*` + `inverter_temp` | 2 candidates `ch1`/`ch2`, each = 4 channel keys + `inverter_temp`, no orders |
+| binding-candidates | device with only `ch1_*` (+ `inverter_temp`)    | 1 candidate `ch1` incl. `inverter_temp`                                      |
+| binding-candidates | device with `ch1_*` but no `inverter_temp`      | 1 candidate `ch1` with 4 keys only                                           |
+| binding-candidates | no `ch<N>_*` keys, no `power` or an order       | `[]`                                                                         |
+| binding-candidates | no `ch<N>_*` keys, a `power` and no order       | 1 candidate, one reading per category (amended 2026-12-24)                   |
+| apsystems-parser   | single inverter, 2 channels                     | 1 serial → discovered with inverter + ch1 + ch2 points, values match         |
+| apsystems-parser   | two inverters                                   | 2 serials, independent                                                       |
+| apsystems-parser   | inverter with only Ch1 fields                   | `ch2_*` absent                                                               |
+| apsystems-parser   | `Temperature` field                             | mapped to `inverter_temp` / `temperature_device`                             |
+| apsystems-parser   | `Name` present                                  | parsed, not emitted as data point                                            |
+| apsystems-parser   | malformed / non-object JSON                     | empty result, no throw                                                       |
+| apsystems-engine   | serial present then absent next cycle           | `updateDeviceStatus(serial,"offline")` on absent cycle                       |
+| apsystems-engine   | LWT `Offline`                                   | all known serials → offline + integration `disconnected`                     |
 
 ### Retro-compat
 

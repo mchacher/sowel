@@ -522,6 +522,21 @@ describe("computeBindingCandidates", () => {
     expect(computeBindingCandidates("solar_panel", datas, [])[0].dataKeys).toEqual(["watts"]);
   });
 
+  it("solar_panel takes the panel's side even when the grid's bears the plain name", () => {
+    const datas = [
+      data("current", "number", { category: "current" }),
+      data("dc_current", "number", { category: "current" }),
+      data("dc_voltage", "number", { category: "voltage" }),
+      data("power", "number", { category: "power" }),
+      data("voltage", "number", { category: "voltage" }),
+    ];
+    expect(computeBindingCandidates("solar_panel", datas, [])[0].dataKeys).toEqual([
+      "power",
+      "dc_voltage",
+      "dc_current",
+    ]);
+  });
+
   it("solar_panel keeps the grid voltage when it is the only one", () => {
     const datas = microInverter.filter((d) => d.key !== "dc_voltage");
     expect(computeBindingCandidates("solar_panel", datas, [])[0].dataKeys).toContain("ac_voltage");

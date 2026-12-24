@@ -598,8 +598,8 @@ function singlePanelCandidate(
       (d) => d.category === category && (d.type === undefined || d.type === "number"),
     );
     const own =
-      same.find((d) => d.key === category) ??
       same.find((d) => /^dc_/i.test(d.key)) ??
+      same.find((d) => d.key === category) ??
       same.find((d) => !/^ac_/i.test(d.key)) ??
       same[0];
     return own ? [{ category, key: own.key }] : [];
