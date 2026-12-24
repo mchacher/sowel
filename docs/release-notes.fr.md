@@ -13,7 +13,7 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.102.x : Une seule page Connexions
 
-### v1.102.0 — 2026-12-24 { #v1-102-0 }
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
 
 Les intégrations et les services dont elles ont besoin sont maintenant sur une seule page, de l'installation aux mises à jour. La température d'une pièce vient de tous les capteurs qui mesurent son air, quel que soit le nom qu'ils lui donnent. Les lave-linge ont leur type et leur panneau, et les tuiles des capteurs en ouvrent un aussi. Une bonne partie est née des signalements et des contributions de @luca95b.
 

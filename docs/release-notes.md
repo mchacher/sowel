@@ -13,7 +13,7 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.102.x: One Connections page
 
-### v1.102.0 — 2026-12-24 { #v1-102-0 }
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
 
 Integrations and the services they need are now on one page, from the installation to the updates. A room's temperature comes from every sensor that measures its air, whatever the sensor calls it. Washing machines get their own type and panel, and the sensors' tiles open one too. Much of it started with the reports and pull requests of @luca95b.
 
