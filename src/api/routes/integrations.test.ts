@@ -82,6 +82,45 @@ describe("GET /api/v1/integrations declarations (spec 243)", () => {
   });
 });
 
+describe("GET /api/v1/integrations services (spec 243)", () => {
+  const source = { capability: "mqtt-broker", optional: false, instances: [], external: null };
+  const issues = [
+    { instanceId: "a", state: "stopped" },
+    { instanceId: "b", state: "starting" },
+  ];
+  const wiring = (over = {}) => ({
+    serviceWiring: { sources: () => [{ ...source, ...over }], diagnoseAll: () => issues },
+  });
+
+  it("tells a required service that is missing, not an optional or a linked one", async () => {
+    expect((await list(plugin(), wiring())).missing).toEqual(["mqtt-broker"]);
+    expect((await list(plugin(), wiring({ optional: true }))).missing).toBeUndefined();
+    expect((await list(plugin(), wiring({ instances: ["i"] }))).missing).toBeUndefined();
+    expect((await list(plugin(), wiring({ external: "key" }))).missing).toBeUndefined();
+  });
+
+  it("takes devices that answer as the proof that nothing is missing", async () => {
+    const device = (status: string) => ({
+      deviceManager: { getAll: () => [{ integrationId: "zigbee2mqtt", status }] },
+    });
+    const missing = async (p: IntegrationPlugin, status: string) =>
+      (await list(p, { ...wiring(), ...device(status) })).missing;
+    const connected = plugin({ getStatus: () => "connected" });
+    expect(await missing(connected, "online")).toBeUndefined();
+    expect(await missing(connected, "offline")).toHaveLength(1);
+    expect(await missing(connected, "unknown")).toHaveLength(1);
+    // Devices keep their last status when the integration stops.
+    expect(await missing(plugin(), "online")).toHaveLength(1);
+  });
+
+  it("gives every service at fault, and once connected those that do not come back", async () => {
+    expect((await list(plugin(), wiring())).serviceIssues).toEqual(issues);
+    const connected = plugin({ getStatus: () => "connected" });
+    // A broker that works says nothing of the service behind it.
+    expect((await list(connected, wiring())).serviceIssues).toEqual([issues[0]]);
+  });
+});
+
 describe("POST /api/v1/integrations/:id/start", () => {
   async function post(p: IntegrationPlugin) {
     const registry = new IntegrationRegistry(logger);

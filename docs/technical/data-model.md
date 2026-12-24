@@ -364,6 +364,7 @@ row with an annex is changed only by the mirror; every other change is 409 `Mana
 | Event                        | Payload                                                   |
 | ---------------------------- | --------------------------------------------------------- |
 | `service.status.changed`     | `instanceId, state, reason`                               |
+| `service.setup.changed`      | `job` (spec 243)                                          |
 | `service.removed`            | `instanceId`                                              |
 | `service.operation.progress` | `instanceId, operation, step, status, percent?, message?` |
 

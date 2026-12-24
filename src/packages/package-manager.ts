@@ -25,6 +25,7 @@ import type {
   PackageTier,
   PackageSource,
   PluginSource,
+  SettingInfo,
 } from "../shared/types.js";
 import { isNewerVersion, satisfiesMinVersion } from "../shared/version.js";
 import {
@@ -298,6 +299,12 @@ export class PackageManager {
   resolveConnection(manifest: PluginManifest): ConnectionInfo | undefined {
     const entry = this.getRegistryEntries().find((e) => e.id === manifest.id);
     return parseConnection(entry?.connection) ?? parseConnection(manifest.connection);
+  }
+
+  /** What is declared of one setting of an installed integration (spec 243). */
+  settingInfo(integrationId: string, key: string): SettingInfo | undefined {
+    const installed = this.getById(integrationId);
+    return installed && this.resolveConnection(installed.manifest)?.settings?.[key];
   }
 
   private connectionOf(entry: RegistryEntry): { connection?: ConnectionInfo } {

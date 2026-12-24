@@ -123,6 +123,17 @@ export interface ServiceRoutesDeps {
 
 type Id = { Params: { id: string } };
 
+/** A refusal of the services, with the code the UI words it from. */
+export function answerServiceError(err: unknown, _: FastifyRequest, reply: FastifyReply) {
+  if (err instanceof ServiceError) {
+    return reply.code(err.status).send({ error: err.message, code: err.code, ...err.details });
+  }
+  if (err instanceof OperationInProgressError) {
+    return reply.code(409).send({ error: err.message, code: "busy", holder: err.holder });
+  }
+  throw err;
+}
+
 export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesDeps): void {
   const { serviceManager, serviceCatalog, serviceWiring, auditLogger, userManager } = deps;
 
@@ -130,16 +141,6 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
   const preHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     requireAdmin(request, reply);
     if (reply.sent) return reply;
-  };
-
-  const errorHandler = (err: unknown, _: FastifyRequest, reply: FastifyReply) => {
-    if (err instanceof ServiceError) {
-      return reply.code(err.status).send({ error: err.message, code: err.code, ...err.details });
-    }
-    if (err instanceof OperationInProgressError) {
-      return reply.code(409).send({ error: err.message, code: "busy", holder: err.holder });
-    }
-    throw err;
   };
 
   const audit = (
@@ -158,7 +159,7 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
     });
   };
 
-  const options = { preHandler, errorHandler };
+  const options = { preHandler, errorHandler: answerServiceError };
 
   app.get(`${BASE}/availability`, options, async () => serviceManager.availability());
 

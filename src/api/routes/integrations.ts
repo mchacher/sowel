@@ -5,11 +5,13 @@ import type { SettingsManager } from "../../core/settings-manager.js";
 import type { DeviceManager } from "../../devices/device-manager.js";
 import type { PluginLoader } from "../../plugins/plugin-loader.js";
 import type {
+  ServiceState,
   ConnectionInfo,
   IntegrationSettingDef,
   IntegrationStatus,
   PluginManifest,
 } from "../../shared/types.js";
+import type { ServiceWiring } from "../../services/service-wiring.js";
 import { SOLITE_INTEGRATION_ID } from "../../shared/annex-ownership.js";
 
 interface IntegrationsDeps {
@@ -21,8 +23,13 @@ interface IntegrationsDeps {
   annexCount?: () => number;
   /** Spec 243 — how the Connections page presents an installed integration. */
   resolveConnection?: (manifest: PluginManifest) => ConnectionInfo | undefined;
+  /** Spec 243 — where an integration takes what it requires, and what is wrong there. */
+  serviceWiring?: Pick<ServiceWiring, "sources" | "diagnoseAll">;
   logger: Logger;
 }
+
+/** States a service leaves by itself. */
+const PASSING_STATES: ReadonlySet<ServiceState> = new Set(["installing", "starting", "updating"]);
 
 export function registerIntegrationRoutes(app: FastifyInstance, deps: IntegrationsDeps): void {
   const {
@@ -32,6 +39,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
     pluginLoader,
     annexCount,
     resolveConnection,
+    serviceWiring,
     logger: parentLogger,
   } = deps;
   const logger = parentLogger.child({ module: "integration-routes" });
@@ -77,6 +85,22 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         loaded?.configured ?? settings.filter((s) => s.required).every((s) => settingValues[s.key]);
       const status: IntegrationStatus = loaded?.status ?? "disconnected";
       const connection = resolveConnection?.(pkg.manifest);
+      const own = allDevices.filter((d) => d.integrationId === id);
+      const offline = own.filter((d) => d.status === "offline").length;
+      const sources = serviceWiring?.sources(id) ?? [];
+      // A plugin may live on its default address, never saved: connected, with
+      // devices that answer, it proves its service is there.
+      const missing =
+        status === "connected" && own.some((d) => d.status === "online")
+          ? []
+          : sources
+              .filter((s) => !s.optional && s.instances.length === 0 && s.external === null)
+              .map((s) => s.capability);
+      // Connected only tells that the first of the chain answers: Zigbee2MQTT may
+      // be stopped behind a broker that works. Not one that is merely starting.
+      const serviceIssues = (serviceWiring?.diagnoseAll(id) ?? []).filter(
+        (issue) => status !== "connected" || !PASSING_STATES.has(issue.state),
+      );
 
       return {
         id,
@@ -90,10 +114,11 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         ...(loaded?.polling ? { polling: loaded.polling } : {}),
         ...(loaded?.statusDetail ? { statusDetail: loaded.statusDetail } : {}),
         ...(loaded?.serviceIssue ? { serviceIssue: loaded.serviceIssue } : {}),
-        deviceCount: allDevices.filter((d) => d.integrationId === id).length,
-        offlineDeviceCount: allDevices.filter(
-          (d) => d.integrationId === id && d.status === "offline",
-        ).length,
+        ...(serviceIssues.length > 0 ? { serviceIssues } : {}),
+        ...(sources.length > 0 ? { sources } : {}),
+        ...(missing.length > 0 ? { missing } : {}),
+        deviceCount: own.length,
+        offlineDeviceCount: offline,
         ...(loaded?.supportsOAuth !== undefined ? { supportsOAuth: loaded.supportsOAuth } : {}),
         pluginVersion: pkg.manifest.version,
         ...(pkg.latestVersion ? { latestVersion: pkg.latestVersion } : {}),

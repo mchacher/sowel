@@ -79,7 +79,7 @@ A service runs on its own: restarting or updating Sowel does not stop it.
 | **Error**       | The last operation failed. The page gives the reason and what you can do.                          |
 | **Removed**     | Its container was deleted outside Sowel. **Create it again** brings it back with its data.         |
 
-A service that keeps restarting also raises an alarm.
+A service that keeps restarting, or that stays down for more than two minutes without you having stopped it, also raises an alarm.
 
 ---
 
@@ -116,7 +116,7 @@ Sowel's [backup](../technical/deployment.md#backup-restore) includes the service
 - **Keep the data**: a new install finds the Zigbee network and its devices again.
 - **Delete the data too**: for Zigbee2MQTT, every device will have to be paired again. Sowel asks you to type the service's name.
 
-A broker still used by a Zigbee2MQTT cannot be uninstalled.
+A service still used by an integration or another service cannot be uninstalled.
 
 ---
 

@@ -79,7 +79,7 @@ Un service tourne de son côté : redémarrer ou mettre à jour Sowel ne l'arrê
 | **Erreur**     | La dernière opération a échoué. La page donne la raison et ce que vous pouvez faire.            |
 | **Supprimé**   | Son conteneur a été effacé en dehors de Sowel. **Le recréer** le ramène avec ses données.       |
 
-Un service qui redémarre sans arrêt déclenche aussi une alarme.
+Un service qui redémarre sans arrêt, ou qui reste arrêté plus de deux minutes sans que vous l'ayez demandé, déclenche aussi une alarme.
 
 ---
 
@@ -116,7 +116,7 @@ La [sauvegarde](../technical/deployment.md#backup-et-restauration) de Sowel comp
 - **Garder les données** : une réinstallation retrouvera le réseau Zigbee et ses appareils.
 - **Supprimer aussi les données** : pour Zigbee2MQTT, tous les appareils seront à réappairer. Sowel vous demande de taper le nom du service.
 
-Un broker encore utilisé par un Zigbee2MQTT ne peut pas être désinstallé.
+Un service encore utilisé par une intégration ou un autre service ne peut pas être désinstallé.
 
 ---
 
