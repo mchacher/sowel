@@ -106,8 +106,9 @@ head = json.load(open(sys.argv[2]))
 
 for entry in head:
     was = base.get(entry.get("id"))
-    same = was and all(was.get(k) == entry.get(k) for k in ("version", "sha256", "settings", "requires"))
-    if same:
+    # repo and owner too: installed copies follow the entry to its repository.
+    fields = ("version", "sha256", "repo", "owner", "settings", "requires")
+    if was and all(was.get(k) == entry.get(k) for k in fields):
         continue  # untouched, or only its description/tags moved
     print("|".join([
         entry["id"], entry["type"], entry["repo"], entry["version"], entry["sha256"],

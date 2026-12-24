@@ -354,13 +354,19 @@ describe("mobile tap table (spec 196)", () => {
       kind: "sheet",
       glyph: "chevron",
     },
+    // Spec 246 — a machine opens its panel.
+    ...(["washing_machine", "appliance"] as const).map((type) => ({
+      name: type,
+      equipment: eq({ type, orderBindings: [] }),
+      kind: "sheet" as const,
+      glyph: "chevron" as const,
+    })),
     ...(
       [
         "energy_meter",
         "main_energy_meter",
         "energy_production_meter",
         "solar_panel",
-        "appliance",
         "display",
         "camera",
         "ups",

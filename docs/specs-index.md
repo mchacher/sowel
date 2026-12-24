@@ -374,6 +374,7 @@ Specs are grouped by theme and annotated with status:
 | 235 | A zone's history includes its sub-zones                                 | 🟡     | `GET /history/zone/:zoneId` reads the zone and its descendants (power from submeters only), lanes computed over all, one detail line per direct sub-zone; amends spec 231's sub-zones non-goal. Shipped in v1.97.0.                                                   |
 | 236 | An order declares its step                                              | 🟡     | Optional `step` on `DeviceOrder` (`device_orders.step_value`, migration 050), carried to order bindings and annexes; `resolveSetpoint` steps by it, else 0.5; first user `supla_mqtt` 0.1.1 (0.1 °C). Shipped in v1.99.0.                                             |
 | 245 | `temperature` means the air of a room                                   | 🟡     | A zone averages `temperature` and `humidity` on the category alone, whatever the alias; five new categories (water, soil, other), migration 055, and the owner says what a sensor measures (#1498). Unreleased.                                                       |
+| 246 | Washing machine                                                         | 🟡     | New `washing_machine` type and the cycle machine contract: `cycle_*` and `appliance_door` categories, closed lists of states and phases, panel opened from the tile; `appliance` kept, nothing converted (#1503). Unreleased.                                         |
 
 ## Solite annexes (draft)
 

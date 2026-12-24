@@ -114,6 +114,15 @@ export type DataCategory =
   | "pilot_wire_mode"
   // Spec 234 — a motion sensor's detection sensitivity (enum, e.g. low/medium/high).
   | "motion_sensitivity"
+  // Spec 246 — a machine that runs a cycle. Closed lists and meanings in
+  // cycle-machine-contract.ts. `cycle_energy` (kWh) and `cycle_water` (L)
+  // restart at each cycle: never the additive `energy`.
+  | "cycle_phase"
+  | "cycle_progress"
+  | "cycle_remaining_time"
+  | "cycle_energy"
+  | "cycle_water"
+  | "appliance_door"
   | "generic";
 
 export type OrderCategory =
@@ -383,6 +392,8 @@ export type EquipmentType =
   | "solar_panel"
   | "media_player"
   | "appliance"
+  // Spec 246 — contract in src/shared/cycle-machine-contract.ts.
+  | "washing_machine"
   | "water_valve"
   | "pool_pump"
   | "pool_cover"

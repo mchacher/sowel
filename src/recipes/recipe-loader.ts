@@ -112,7 +112,7 @@ export class RecipeLoader {
             "Recipe missing on disk, downloading",
           );
           try {
-            await this.packageManager.downloadMissing(repo);
+            await this.packageManager.downloadMissing(pkg.manifest.id);
           } catch (err) {
             this.logger.error({ err, recipeId: pkg.manifest.id }, "Failed to auto-download recipe");
             continue;
