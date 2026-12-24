@@ -151,6 +151,25 @@ describe("websocket role authorization (S01)", () => {
   });
 
   describe("canReceiveEvent", () => {
+    it("gives an admin-owned assistant client equipment events only, never `system`", () => {
+      const client = {
+        role: "admin",
+        scope: "assistant",
+        topics: resolveSubscribedTopics(["equipments"], "admin"),
+      } as const;
+      for (const type of [
+        "notification-publisher.updated",
+        "shared_access.opened",
+        "service.operation.progress",
+        "system.error",
+        "system.update.progress",
+        "annex.link.changed",
+      ]) {
+        expect(canReceiveEvent(ev(type), client), type).toBe(false);
+      }
+      expect(canReceiveEvent(ev("equipment.data.changed"), client)).toBe(true);
+    });
+
     it("delivers ordinary events to a subscribed non-admin", () => {
       expect(
         canReceiveEvent(ev("device.data.updated"), {

@@ -28,13 +28,31 @@ COPY services/registry.json services/capabilities.json /app/services/
 COPY ui/ ./
 RUN npm run build
 
-# ── Stage 3: Production runtime (Debian Trixie for Python 3.13+) ─
+# ── Stage 3: Production dependencies ─────────────────────
+# Apart from the runtime stage, so the compiler never reaches the image: a layer
+# keeps its weight even when a later one deletes its files.
+FROM node:24 AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+# npm's hidden lockfile carries Sowel's own version. Without it, the folder is
+# identical from one release to the next when no dependency changed, and so is
+# its layer.
+RUN npm ci --omit=dev --ignore-scripts \
+    && npm rebuild better-sqlite3 \
+    && rm -f node_modules/.package-lock.json
+
+# ── Stage 4: Production runtime (Debian Trixie for Python 3.13+) ─
 FROM debian:trixie-slim
 WORKDIR /app
 
-# Install Node.js 24 + Python 3.13 + build tools + gosu (for entrypoint privilege drop)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl ca-certificates python3 python3-venv make g++ gosu \
+# Release builds reuse this layer from the previous image, so an instance does
+# not download it again at every update. The release workflow passes the current
+# month: the packages, Node.js included, are never more than a month old.
+ARG SYSTEM_PACKAGES_MONTH=unset
+
+# Install Node.js 24 + Python 3.13 + gosu (for entrypoint privilege drop)
+RUN echo "System packages: ${SYSTEM_PACKAGES_MONTH}" && apt-get update && apt-get install -y --no-install-recommends \
+      curl ca-certificates python3 python3-venv gosu \
     && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
@@ -43,12 +61,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # at runtime, after fixing volume ownership idempotently. See docker-entrypoint.sh.
 RUN groupadd -g 1000 sowel && useradd -u 1000 -g 1000 -m -s /bin/bash sowel
 
-# Install production dependencies
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts \
-    && npm rebuild better-sqlite3 \
-    && apt-get purge -y make g++ && apt-get autoremove -y \
-    && rm -rf /root/.npm
+# Copy production dependencies. Before anything that changes at every release,
+# package.json (it holds the version) included.
+COPY --from=prod-deps /app/node_modules/ node_modules/
 
 # Copy compiled backend
 COPY --from=backend-build /app/dist/ dist/
@@ -62,7 +77,7 @@ COPY plugins/registry.json plugins/registry.json
 COPY services/registry.json services/capabilities.json services/
 
 # Copy package.json (for version reading)
-COPY package.json ./
+COPY package.json package-lock.json ./
 
 # Prepare directories (ownership fixed at runtime by entrypoint)
 RUN mkdir -p data plugins

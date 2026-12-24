@@ -436,6 +436,8 @@ describe("querySparkline", () => {
     });
     const res = await querySparkline(influx, { equipmentId: "eq-1", alias: "temperature" }, logger);
     expect(res).toEqual([1, 2, 3]);
+    // One series over the day, even when a tag (zone, category) changed in it.
+    expect(capture[0]).toMatch(/group\(\)\s*\|> sort/);
     expect(capture[0]).toContain("range(start: -24h)");
     expect(capture[0]).toContain("aggregateWindow(every: 30m");
   });

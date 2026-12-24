@@ -25,7 +25,7 @@ import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-f
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
 import { EQUIPMENT_INTENTS } from "../../shared/types.js";
-import type { EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
+import type { DataCategory, EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
 
 interface EquipmentsDeps {
   equipmentManager: EquipmentManager;
@@ -185,6 +185,11 @@ const addDataBindingBodySchema = {
   type: "object",
   required: ["deviceDataId", "alias"],
   properties: { deviceDataId: { type: "string", minLength: 1 }, alias: nonBlankAlias },
+};
+const setDataBindingBodySchema = {
+  type: "object",
+  required: ["category"],
+  properties: { category: { type: ["string", "null"] } },
 };
 const addOrderBindingBodySchema = {
   type: "object",
@@ -782,6 +787,24 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           alias.trim(),
         );
         return reply.code(201).send(binding);
+      } catch (err) {
+        return handleEquipmentError(reply, err);
+      }
+    },
+  );
+
+  // PATCH /api/v1/equipments/:id/data-bindings/:bindingId — What the reading measures (spec 245)
+  app.patch<{
+    Params: { id: string; bindingId: string };
+    Body: { category: DataCategory | null };
+  }>(
+    "/api/v1/equipments/:id/data-bindings/:bindingId",
+    { schema: { body: setDataBindingBodySchema } },
+    async (request, reply) => {
+      const { id, bindingId } = request.params;
+      try {
+        equipmentManager.setDataBindingCategory(id, bindingId, request.body.category);
+        return reply.code(204).send();
       } catch (err) {
         return handleEquipmentError(reply, err);
       }

@@ -256,3 +256,46 @@ describe("WebSocket liveness probe", () => {
     expect(aliceSocket.received.some((f) => f.type === "pong")).toBe(false);
   });
 });
+
+describe("WebSocket of an API token (spec 241)", () => {
+  const scopedToken = (scope: "assistant" | null) => {
+    const root = userManager.getByUsername("root")!;
+    return authService.createApiToken(root.id, "bridge", null, scope);
+  };
+
+  it("deleting the token closes the sockets opened with it, and only those", async () => {
+    const root = await login("root");
+    const { token, id } = scopedToken("assistant");
+    const bridge = await connect(token);
+    const session = await connect(root.accessToken);
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/me/tokens/${id}`,
+      headers: bearer(root.accessToken),
+    });
+    expect(res.statusCode).toBe(204);
+
+    expect(await closeCode(bridge)).toBe(WS_CLOSE_SESSION_REVOKED);
+    expect(await closeCode(session, 100)).toBeNull();
+  });
+
+  it("an admin-owned assistant token receives equipment events and nothing from system", async () => {
+    const { token } = scopedToken("assistant");
+    const bridge = await connect(token);
+    bridge.ws.send(JSON.stringify({ type: "subscribe", topics: ["equipments", "system"] }));
+    await new Promise((r) => setTimeout(r, 30));
+
+    eventBus.emit(ev("notification-publisher.updated", { channelConfig: { botToken: "secret" } }));
+    eventBus.emit(ev("shared_access.opened", { who: "guest" }));
+    eventBus.emit(ev("service.operation.progress", { instanceId: "i" }));
+    eventBus.emit(ev("system.error", { message: "boom" }));
+    eventBus.emit(ev("annex.link.changed", { annexId: "a" }));
+    eventBus.emit(ev("equipment.data.changed", { equipmentId: "e1", alias: "state" }));
+    await until(() => bridge.received.some((f) => f.type === "equipment.data.changed"));
+
+    expect(bridge.received.map((f) => f.type).filter((t) => t !== "connected")).toEqual([
+      "equipment.data.changed",
+    ]);
+  });
+});

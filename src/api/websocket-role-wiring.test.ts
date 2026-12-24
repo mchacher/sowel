@@ -64,6 +64,7 @@ const authService = {
     return { userId: "u-" + role, role };
   },
   onSessionsRevoked: () => () => {},
+  onApiTokenRevoked: () => () => {},
 } as unknown as AuthService;
 
 /** A real fan-out, so the log-stream gate can actually be driven. */

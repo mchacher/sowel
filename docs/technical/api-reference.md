@@ -134,15 +134,15 @@ button bound to a mode, neither of which carries a role.
 
 Authenticated user's own profile and tokens.
 
-| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/me`             | Get current user profile.                                                                                                                                                                                                                                                                                                                                                                                         |
-| `PUT`    | `/api/v1/me`             | Update display name. Body: `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                     |
-| `PUT`    | `/api/v1/me/preferences` | Update preferences (language, theme, etc.). Body: `{ preferences }`.                                                                                                                                                                                                                                                                                                                                              |
-| `PUT`    | `/api/v1/me/password`    | Change password. Body: `{ currentPassword, newPassword }`. Ends every session of the account at once (refresh tokens deleted, access tokens issued before the change refused) and, when called with a session (JWT), returns a fresh `{ accessToken, refreshToken, expiresIn, user }` that the client must adopt. Called with an API token, it returns `{ success: true }` only, and the API token keeps working. |
-| `GET`    | `/api/v1/me/tokens`      | List own API tokens.                                                                                                                                                                                                                                                                                                                                                                                              |
-| `POST`   | `/api/v1/me/tokens`      | Create API token. Body: `{ name, expiresAt? }`. Returns token string (shown only once).                                                                                                                                                                                                                                                                                                                           |
-| `DELETE` | `/api/v1/me/tokens/:id`  | Revoke an API token. Returns 204.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/me`             | Get current user profile.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PUT`    | `/api/v1/me`             | Update display name. Body: `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `PUT`    | `/api/v1/me/preferences` | Update preferences (language, theme, etc.). Body: `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `PUT`    | `/api/v1/me/password`    | Change password. Body: `{ currentPassword, newPassword }`. Ends every session of the account at once (refresh tokens deleted, access tokens issued before the change refused) and, when called with a session (JWT), returns a fresh `{ accessToken, refreshToken, expiresIn, user }` that the client must adopt. Called with an API token, it returns `{ success: true }` only, and the API token keeps working.                                                     |
+| `GET`    | `/api/v1/me/tokens`      | List own API tokens.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `POST`   | `/api/v1/me/tokens`      | Create API token. Body: `{ name, expiresAt?, scope? }`. Returns token string (shown only once). `scope: "assistant"` (spec 241) limits the token to `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent` and the `equipments` WebSocket topic; anything else answers 403 `{ code: "token_scope" }`. The token string starts with `swa_`. The owner's role still applies. The list returns each token's `scope` (`null` = full role). |
+| `DELETE` | `/api/v1/me/tokens/:id`  | Revoke an API token. Returns 204.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -317,10 +317,11 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                         |
-| -------- | ------------------------------------------------- | --------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                  |
+| Method   | Path                                              | Description                                                                                                                                                                           |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`.                                                                                                                                   |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Say what a temperature or a humidity measures (spec 245). Body: `{ category }`, a category of the same kind, or `null` for the default. Returns 204; 400 for another kind of reading. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                                                                                                                                                    |
 
 ### Order Bindings
 
@@ -1090,7 +1091,7 @@ integration statuses, the device counts and the engine version:
 
 The engine version and the installed plugin list are reconnaissance material, so they are not
 served anonymously (issue #926). A token that is absent, malformed or expired degrades to the
-anonymous shape rather than failing, so a monitor is never broken by a stale credential.
+anonymous shape (so does a scoped token) rather than failing, so a monitor is never broken by a stale credential.
 
 ---
 
@@ -1098,7 +1099,7 @@ anonymous shape rather than failing, so a monitor is never broken by a stale cre
 
 **Endpoint**: `ws://<host>:3000/ws?token=<jwt_or_api_token>`
 
-Authentication is passed via the `token` query parameter. Both JWT access tokens and API tokens (`swl_` prefix) are accepted.
+Authentication is passed via the `token` query parameter. Both JWT access tokens and API tokens (`swl_` prefix, or `swa_` for a scoped token) are accepted. A token deleted with `DELETE /me/tokens/:id` closes the sockets opened with it (code 1008).
 
 ### Connection
 
@@ -1146,6 +1147,10 @@ Events are batched every 200ms and sent as a JSON array. High-frequency data eve
 ```
 
 The `equipment.status.changed` event (spec 116) is emitted by the EquipmentStatusTracker on every transition between `online` / `degraded` / `offline`. Deduplicated per equipment ID per batch.
+
+### Assistant-scoped clients (spec 241)
+
+A client connected with an `assistant` token receives only `equipment.*` events, whatever its owner's role: no `system` event reaches it (no publisher configuration, shared access, service or update event), and no other topic. It never gets admin-level redaction exemptions either. The welcome message is not an event and is still sent.
 
 ### Role filtering (security audit S01)
 

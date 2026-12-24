@@ -7,6 +7,7 @@ import type {
   ArbiterTimeline,
   EquipmentWithDetails,
   DataBinding,
+  DataCategory,
   OrderBinding,
   SolarProfile,
   TimedAction,
@@ -163,6 +164,18 @@ export async function addDataBinding(
   return fetchJSON<DataBinding>(`${API_BASE}/equipments/${equipmentId}/data-bindings`, {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+/** Spec 245 — what a reading measures; null goes back to what the device declares. */
+export async function setDataBindingCategory(
+  equipmentId: string,
+  bindingId: string,
+  category: DataCategory | null,
+): Promise<void> {
+  return fetchJSON<void>(`${API_BASE}/equipments/${equipmentId}/data-bindings/${bindingId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ category }),
   });
 }
 

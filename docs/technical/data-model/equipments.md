@@ -233,9 +233,13 @@ CREATE TABLE data_bindings (
   device_data_id TEXT NOT NULL REFERENCES device_data(id) ON DELETE CASCADE,
   alias TEXT NOT NULL,
   historize INTEGER DEFAULT NULL,
+  category_override TEXT, -- set by Sowel from the equipment type and the alias
+  user_category TEXT, -- what the owner says the reading measures (spec 245)
   UNIQUE(equipment_id, alias)
 );
 ```
+
+A binding's effective category is `COALESCE(user_category, category_override, device_data.category)`. When the owner chose one, `defaultCategory` carries the category without that choice.
 
 ---
 
