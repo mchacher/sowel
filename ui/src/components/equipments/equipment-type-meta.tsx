@@ -108,6 +108,8 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
   // Spec 156 — UPS. Only the three UPS-specific categories discriminate:
   // `battery` and `voltage` would match every Zigbee sensor in the house.
   ups: ["ups_status", "battery_runtime", "ups_load"],
+  // Spec 246 — a machine that reports its cycle, or the plug that meters it.
+  washing_machine: ["appliance_state", "cycle_phase", "power"],
 };
 
 export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
@@ -132,6 +134,7 @@ export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
   solar_panel: <SolarPanelIcon size={18} strokeWidth={1.5} />,
   media_player: <Tv size={18} strokeWidth={1.5} />,
   appliance: <WashingMachine size={18} strokeWidth={1.5} />,
+  washing_machine: <WashingMachine size={18} strokeWidth={1.5} />,
   water_valve: <WaterValveIcon size={18} strokeWidth={1.5} />,
   pool_pump: <Waves size={18} strokeWidth={1.5} />,
   pool_cover: <ShutterClosedIcon size={18} strokeWidth={1.5} />,
@@ -166,6 +169,7 @@ export const TYPE_LABELS: Record<EquipmentType, string> = {
   solar_panel: "equipments.type.solar_panel",
   media_player: "equipments.type.media_player",
   appliance: "equipments.type.appliance",
+  washing_machine: "equipments.type.washing_machine",
   water_valve: "equipments.type.water_valve",
   pool_pump: "equipments.type.pool_pump",
   pool_cover: "equipments.type.pool_cover",

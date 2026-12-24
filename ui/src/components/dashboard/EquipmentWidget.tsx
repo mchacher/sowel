@@ -10,7 +10,6 @@ import {
   Square,
   Flame,
   Snowflake,
-  WashingMachine,
   Timer,
   Camera,
   Fan,
@@ -63,7 +62,13 @@ import {
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
+import {
+  applianceIsOn,
+  applianceState,
+  applianceStateLabelKey,
+  cycleProgress,
+  cycleRemaining,
+} from "../../lib/appliance";
 import {
   LightBulbIcon,
   ShutterWidgetIcon,
@@ -77,6 +82,7 @@ import {
   GarageDoorIcon,
   EnergyMeterIcon,
   PoolCoverIcon,
+  WashingMachineWidgetIcon,
   WaterValveWidgetIcon,
 } from "./WidgetIcons";
 import { WeatherForecastWidget } from "./WeatherForecastWidget";
@@ -306,7 +312,15 @@ function EquipmentWidgetBody({
       />
     );
   if (isAppliance)
-    return <ApplianceEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <ApplianceEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+        onOpenDetail={onOpenDetail}
+      />
+    );
   if (isWaterValve)
     return (
       <WaterValveEquipmentWidget
@@ -1744,53 +1758,47 @@ function ApplianceEquipmentWidget({
   label,
   sublabel,
   equipment,
+  iconKey,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  iconKey?: string;
+  /** Spec 246 — opens the machine's panel, unset in edit mode. */
+  onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
-
-  const remainingTimeStrBinding = equipment.dataBindings.find(
-    (b) => b.alias === "remaining_time_str",
-  );
-  const progressBinding = equipment.dataBindings.find((b) => b.alias === "progress");
 
   // Spec 213 — on/off from the run state, reported or derived from watts.
   const isOn = applianceIsOn(equipment.dataBindings);
   const state = applianceState(equipment.dataBindings) ?? "off";
   const stateLabelKey = applianceStateLabelKey(state);
-  const remainingStr =
-    typeof remainingTimeStrBinding?.value === "string" ? remainingTimeStrBinding.value : null;
-  const progress = typeof progressBinding?.value === "number" ? progressBinding.value : 0;
+  const remaining = cycleRemaining(equipment.dataBindings);
+  const progress = cycleProgress(equipment.dataBindings) ?? 0;
 
-  const isRunning = state === "running";
+  const isRunning = isOn && state === "running";
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Icon + state */}
       <div className="flex flex-col items-center justify-center flex-1 min-h-0 gap-1">
-        <WashingMachine
-          size={120}
-          strokeWidth={0.8}
-          className={
-            isRunning
-              ? "text-active animate-pulse"
-              : isOn
-                ? "text-text-secondary"
-                : "text-text-tertiary"
-          }
-        />
+        {renderWidgetStateIcon(iconKey, <WashingMachineWidgetIcon on={isRunning} idle={isOn} />)}
 
         {!isOn || state === "off" ? (
           <span className="text-caption text-text-tertiary">{t("controls.off")}</span>
         ) : isRunning ? (
           <div className="flex flex-col items-center gap-0.5">
             <span className="text-caption font-medium text-active-ink">{t("common.running")}</span>
-            {remainingStr && (
+            {remaining && (
               <span className="flex items-center gap-1 text-small tabular-nums text-text">
                 <Timer size={12} />
-                {remainingStr}
+                {remaining}
               </span>
             )}
             {progress > 0 && (

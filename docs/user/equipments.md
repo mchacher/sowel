@@ -200,14 +200,19 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 ### Appliances
 
-| Type          | Controls / Display       | Expected data                                                                                                 |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| **Appliance** | Read-only status display | power state, operating state (ready/running/paused), current phase, progress (%), remaining time, energy used |
+| Type                | Controls / Display       | Expected data                                                                                                                     |
+| ------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Washing machine** | Read-only status display | run state, phase (wash, rinse, spin...), progress (%), remaining time, energy and water used by the cycle, door, power and energy |
+| **Appliance**       | Read-only status display | the same, for any other machine that runs a cycle (dryer, dishwasher)                                                             |
 
-**Run state from a metering plug.** An appliance that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
+The tile and the equipment page show the state, then the phase, the progress and the remaining time while a cycle runs. A tap or a click on the tile opens the panel. What only one maker reports, such as the program, the spin speed or the detergent levels, is listed there under **Other data** and stays visible when the machine is off.
+
+**From Appliance to Washing machine.** Nothing is converted for you: an existing appliance keeps working. If you change its type and the `appliance-cycle` recipe follows it, update that recipe first, because its older versions refuse the new type.
+
+**Run state from a metering plug.** A machine that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
 
 !!! tip "End-of-cycle notification"
-Use a `state-watch` recipe on the operating state: `ready` for a SmartThings washer, `finished` for a state a recipe derives from power.
+Use a `state-watch` recipe on the run state, with the value `finished`. A SmartThings washer reports it from version 2.2.0 of its plugin; an alarm already set on `ready` keeps working.
 
 ### Water
 

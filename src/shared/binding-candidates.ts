@@ -423,6 +423,7 @@ export function computeBindingCandidates(
     case "energy_production_meter":
     case "button":
     case "appliance":
+    case "washing_machine":
     case "media_player":
     case "display":
     case "ups": {

@@ -24,6 +24,10 @@ import {
 import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-contract";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
+import {
+  CYCLE_MACHINE_CATEGORIES,
+  CYCLE_MACHINE_CATEGORY_ALIASES,
+} from "../../lib/cycle-machine-contract";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
@@ -234,7 +238,10 @@ const RELEVANT_DATA: Record<string, string[]> = {
   energy_production_meter: ["energy", "power"],
   solar_panel: ["power", "energy", "voltage", "current", "temperature_device"],
   media_player: ["generic"],
-  appliance: ["generic", "energy"],
+  appliance: [...CYCLE_MACHINE_CATEGORIES, "generic", "energy"],
+  // Spec 246 — `power` too: a machine behind a metering plug gets its state
+  // from a recipe that reads it.
+  washing_machine: [...CYCLE_MACHINE_CATEGORIES, "generic", "energy", "power"],
   water_valve: ["light_state", "battery", "generic"],
   // Accept both the spec-correct Sowel categories and the legacy Tasmota
   // categories (generic for relays, position for shutter) so users on older
@@ -295,6 +302,7 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   solar_panel: [],
   media_player: ["power", "input_source"],
   appliance: [],
+  washing_machine: [],
   water_valve: [
     "state",
     "irrigation_duration",
@@ -489,13 +497,19 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   // Spec 217 — the heater contract.
   heater: HEATER_CATEGORY_ALIASES,
+  // Spec 246 — the cycle machine contract.
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
-/** Types whose contract points bind first (specs 182, 183, 217). */
+/** Types whose contract points bind first (specs 182, 183, 217, 246). */
 const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
+  // Spec 246 — the cycle machine contract.
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /**

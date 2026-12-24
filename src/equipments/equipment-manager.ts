@@ -51,6 +51,7 @@ import {
   pilotWireBindingKeys,
   resolveHeaterState,
 } from "../shared/heater-contract.js";
+import { CYCLE_MACHINE_CATEGORY_ALIASES } from "../shared/cycle-machine-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -71,13 +72,15 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /** A function that returns computed data entries for a given equipment. */
@@ -112,6 +115,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "solar_panel",
   "media_player",
   "appliance",
+  "washing_machine",
   "water_valve",
   "pool_pump",
   "pool_cover",

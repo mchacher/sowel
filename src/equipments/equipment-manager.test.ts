@@ -1465,6 +1465,42 @@ describe("EquipmentManager", () => {
       },
     );
 
+    it.each(["washing_machine", "appliance"] as const)(
+      "binds a %s under the cycle contract through the API path (spec 246)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Buanderie" });
+        const { deviceId } = seedDevice(db, {
+          name: "Machine",
+          dataKeys: [
+            // A maker point whose key equals a contract alias, listed first.
+            { key: "state", type: "text", category: "generic" },
+            { key: "status", type: "enum", category: "appliance_state" },
+            { key: "programPhase", type: "enum", category: "cycle_phase" },
+            { key: "left", type: "number", category: "cycle_remaining_time" },
+            { key: "eco_kwh", type: "number", category: "cycle_energy" },
+            { key: "signal_door", type: "enum", category: "appliance_door" },
+            { key: "detergent_level_1", type: "number", category: "generic" },
+          ],
+        });
+        const eq = manager.createWithAutoBindings({
+          name: "Lave-linge",
+          type,
+          zoneId: zone.id,
+          deviceIds: [deviceId],
+        });
+        const aliasOf = Object.fromEntries(eq.dataBindings.map((b) => [b.key, b.alias]));
+        expect(aliasOf).toEqual({
+          status: "state",
+          programPhase: "phase",
+          left: "remaining_time",
+          eco_kwh: "cycle_energy",
+          signal_door: "door",
+          detergent_level_1: "detergent_level_1",
+        });
+        expect(eq.orderBindings).toEqual([]);
+      },
+    );
+
     it("binds an electric vehicle under its contract aliases through the API path (spec 183)", () => {
       const zone = zoneManager.create({ name: "Garage" });
       const { deviceId } = seedDevice(db, {

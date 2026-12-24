@@ -92,6 +92,13 @@ const SensorDataRows = lazy(() =>
   })),
 );
 
+// Spec 246 — fetched when a machine opens, with its texts.
+const ApplianceDetails = lazy(() =>
+  importWithReload(() => import("../equipments/AppliancePanel")).then((m) => ({
+    default: m.ApplianceDetails,
+  })),
+);
+
 // ============================================================
 // Equipment detail sheets
 // ============================================================
@@ -121,6 +128,7 @@ export function EquipmentDetailSheet({
     isSensor,
     isGate,
     isPoolHeatPump,
+    isAppliance,
     isShutterFamily,
     shutterIsOpen,
     isOn,
@@ -346,6 +354,30 @@ export function EquipmentDetailSheet({
       >
         <div className="p-4">
           <VmcControl equipment={equipment} onExecuteOrder={execOrder} />
+        </div>
+      </BottomSheet>
+    );
+  }
+
+  if (isAppliance) {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={
+          <>
+            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
+            {modePills}
+          </>
+        }
+      >
+        <div className="p-4">
+          <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
+            <ApplianceDetails equipment={equipment} />
+          </Suspense>
         </div>
       </BottomSheet>
     );

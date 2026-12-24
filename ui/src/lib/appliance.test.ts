@@ -1,6 +1,16 @@
 import { describe, it, expect } from "vitest";
 import type { DataBindingWithValue } from "../types";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "./appliance";
+import { en, fr } from "../i18n/all-texts";
+import {
+  applianceExtras,
+  applianceIsOn,
+  applianceState,
+  applianceStateLabelKey,
+  cyclePhase,
+  cycleProgress,
+  cycleRemaining,
+} from "./appliance";
+import { APPLIANCE_STATE_VALUES, CYCLE_PHASE_VALUES } from "./cycle-machine-contract";
 
 function bindings(values: Record<string, unknown>): DataBindingWithValue[] {
   return Object.entries(values).map(
@@ -41,5 +51,66 @@ describe("applianceStateLabelKey", () => {
     expect(applianceStateLabelKey("ready")).toBe("appliance.state.ready");
     expect(applianceStateLabelKey("running")).toBe("common.running");
     expect(applianceStateLabelKey("delayWash")).toBeNull();
+  });
+});
+
+describe("the cycle machine contract (spec 246)", () => {
+  const b = (alias: string, category: string, value: unknown) =>
+    ({ id: alias, alias, category, value }) as unknown as DataBindingWithValue;
+
+  it("reads each point by its category, whatever it is called", () => {
+    const miele = [
+      b("status", "appliance_state", "running"),
+      b("programPhase", "cycle_phase", "rinse"),
+      b("done", "cycle_progress", 40),
+      b("left", "cycle_remaining_time", 65),
+    ];
+    expect(applianceState(miele)).toBe("running");
+    expect(cyclePhase(miele)).toBe("rinse");
+    expect(cycleProgress(miele)).toBe(40);
+    expect(cycleRemaining(miele)).toMatch(/^1\sh\s05$/);
+  });
+
+  it("still reads a SmartThings washer by the former names", () => {
+    const washer = [
+      b("state", "appliance_state", "running"),
+      b("job_phase", "generic", "wash"),
+      b("progress", "generic", 12),
+      b("remaining_time", "generic", 30),
+      b("remaining_time_str", "generic", "00:30"),
+    ];
+    expect(cyclePhase(washer)).toBe("wash");
+    expect(cycleProgress(washer)).toBe(12);
+    expect(cycleRemaining(washer)).toMatch(/^30\smin$/);
+    // Read above, so not repeated among the other data.
+    expect(applianceExtras(washer)).toEqual([]);
+  });
+
+  it("prefers the category to a maker point that has the former name", () => {
+    expect(cycleProgress([b("progress", "generic", 1), b("done", "cycle_progress", 2)])).toBe(2);
+  });
+
+  it("keeps the state aliased `state` when a recipe and the machine both give one", () => {
+    const both = [
+      b("state_2", "appliance_state", "ready"),
+      b("state", "appliance_state", "running"),
+    ];
+    expect(applianceState(both)).toBe("running");
+  });
+
+  it("shows no time left at 0, and the text of a machine that gives only that", () => {
+    expect(cycleRemaining([b("left", "cycle_remaining_time", 0)])).toBeNull();
+    expect(cycleRemaining([b("remaining_time_str", "generic", "00:30")])).toBe("00:30");
+  });
+
+  it("has a label in both languages for every state and phase", () => {
+    for (const texts of [en, fr] as Record<string, string>[]) {
+      for (const state of APPLIANCE_STATE_VALUES) {
+        expect(texts[applianceStateLabelKey(state) ?? ""], state).toBeTruthy();
+      }
+      for (const phase of CYCLE_PHASE_VALUES.filter((p) => p !== "none")) {
+        expect(texts[`appliance.phase.${phase}`], phase).toBeTruthy();
+      }
+    }
   });
 });

@@ -1009,3 +1009,47 @@ describe("motion sensor sensitivity (spec 234)", () => {
     expect(plan.some((p) => p.key === "sensitivity")).toBe(false);
   });
 });
+
+describe("computeBindingPlan — washing machine (spec 246)", () => {
+  const device = (data: [string, string, string][], orders: object[] = []) =>
+    ({
+      id: "dev",
+      name: "Machine",
+      data: data.map(([key, category, type]) => ({ id: key, key, category, type })),
+      orders,
+    }) as unknown as DeviceWithDetails;
+  const plan = (d: DeviceWithDetails, type = "washing_machine") =>
+    computeBindingPlan([d], type).map((p) => `${p.kind}:${p.key}=${p.alias}`);
+
+  it("binds the contract by category and the maker's points under their own name", () => {
+    const miele = device([
+      ["state", "generic", "text"],
+      ["status", "appliance_state", "enum"],
+      ["programPhase", "cycle_phase", "enum"],
+      ["left", "cycle_remaining_time", "number"],
+      ["detergent_level_1", "generic", "number"],
+      ["firmware", "firmware_version", "text"],
+    ]);
+    for (const type of ["washing_machine", "appliance"]) {
+      expect(plan(miele, type)).toEqual([
+        "data:status=state",
+        "data:programPhase=phase",
+        "data:left=remaining_time",
+        "data:state=state_2",
+        "data:detergent_level_1=detergent_level_1",
+      ]);
+    }
+  });
+
+  it("binds what a plug measures, and nothing that could cut the machine", () => {
+    const plug = device(
+      [
+        ["state", "light_state", "boolean"],
+        ["power", "power", "number"],
+        ["energy", "energy", "number"],
+      ],
+      [{ id: "o", key: "state", type: "boolean", category: "light_toggle" }],
+    );
+    expect(plan(plug)).toEqual(["data:power=power", "data:energy=energy"]);
+  });
+});
