@@ -3094,5 +3094,149 @@
         "placeholder": "api: encryption: key: from the node's YAML (empty if none)"
       }
     ]
+  },
+  {
+    "id": "enphase-envoy",
+    "type": "integration",
+    "name": "Enphase Envoy",
+    "description": "Enphase IQ Gateway / Envoy-S over the local network: production, consumption, grid and every micro-inverter",
+    "icon": "Sun",
+    "author": "ArnaudPLAT",
+    "repo": "ArnaudPLAT/sowel-plugin-enphase-envoy",
+    "version": "0.1.2",
+    "tags": ["enphase", "envoy", "solar", "energy", "micro-inverter"],
+    "sowelVersion": ">=1.21.0",
+    "owner": "ArnaudPLAT",
+    "sha256": "25c7495e8679c6abb6cc4acb220f0c06b830939fe22ec283ab07578ce22df1cc",
+    "connection": {
+      "name": {
+        "en": "Enphase",
+        "fr": "Enphase"
+      },
+      "examples": {
+        "en": "Envoy-S and IQ Gateway, micro-inverters, production and consumption meters",
+        "fr": "Envoy-S et IQ Gateway, micro-onduleurs, mesure de production et de consommation"
+      },
+      "group": "energy",
+      "account": "Enphase Enlighten",
+      "keywords": [
+        "enphase",
+        "envoy",
+        "iq gateway",
+        "solaire",
+        "solar",
+        "micro-onduleur",
+        "microinverter"
+      ],
+      "kind": "local",
+      "settings": {
+        "envoy_host": {
+          "label": {
+            "en": "Address of the gateway",
+            "fr": "Adresse de la passerelle"
+          },
+          "help": {
+            "en": "Its IP address on your network. Reserve it in your router.",
+            "fr": "Son adresse IP sur votre réseau. Réservez-la dans votre box."
+          }
+        },
+        "enlighten_email": {
+          "label": {
+            "en": "Enphase account email",
+            "fr": "Adresse e-mail du compte Enphase"
+          },
+          "help": {
+            "en": "Used only to renew the gateway's access token.",
+            "fr": "Sert seulement à renouveler le jeton d'accès de la passerelle."
+          }
+        },
+        "enlighten_password": {
+          "label": {
+            "en": "Password",
+            "fr": "Mot de passe"
+          }
+        },
+        "token": {
+          "label": {
+            "en": "Access token",
+            "fr": "Jeton d'accès"
+          },
+          "help": {
+            "en": "Filled in automatically. Paste one from entrez.enphaseenergy.com only if you give no account.",
+            "fr": "Rempli automatiquement. Collez-en un venant d'entrez.enphaseenergy.com seulement si vous ne donnez pas de compte."
+          },
+          "advanced": true
+        },
+        "meter_interval_s": {
+          "label": {
+            "en": "Meters read every",
+            "fr": "Relevé des compteurs toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 5,
+          "max": 3600,
+          "advanced": true
+        },
+        "inverter_interval_s": {
+          "label": {
+            "en": "Micro-inverters read every",
+            "fr": "Relevé des micro-onduleurs toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 30,
+          "max": 3600,
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "envoy_host",
+        "label": "Gateway address (IP)",
+        "type": "text",
+        "required": true,
+        "placeholder": "192.168.1.50"
+      },
+      {
+        "key": "enlighten_email",
+        "label": "Enphase account email (to renew the token)",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "enlighten_password",
+        "label": "Enphase account password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "token",
+        "label": "Access token (filled in automatically)",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "meter_interval_s",
+        "label": "Meter reading every (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "15",
+        "placeholder": "Min 5, default 15"
+      },
+      {
+        "key": "inverter_interval_s",
+        "label": "Micro-inverter reading every (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "60",
+        "placeholder": "Min 30, default 60"
+      }
+    ]
   }
 ]
