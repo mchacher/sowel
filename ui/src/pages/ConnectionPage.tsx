@@ -26,8 +26,13 @@ import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
-import { ServicePanel } from "../components/services/ServicePanel";
-import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import {
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  Dialog,
+  Refusal,
+} from "../components/shared-access/ui";
 import { AddDevicePanel } from "../components/connections/AddDevicePanel";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
@@ -41,7 +46,7 @@ import { SourceValues } from "../components/connections/DeviceAccess";
 import { InstallFailure } from "../components/connections/InstallFailure";
 import { faultOf, type Fault } from "../components/connections/faults";
 import { keepMoved, readMoved, signatureOf, type Moved } from "../components/connections/moved";
-import { currentChoices } from "../components/connections/needs";
+import { currentChoices, sourceOf } from "../components/connections/needs";
 import {
   addPath,
   CATALOGUE,
@@ -146,7 +151,16 @@ function Body({
     keepMoved(id, next);
     setMovedState(next);
   };
-  const [adding, setAdding] = useState<ServiceCatalogItem | null>(null);
+  const [adding, setAdding] = useState<{
+    capability: string;
+    service: ServiceCatalogItem;
+  } | null>(null);
+  /** The service about to be set aside, and those that stay. */
+  const [leaving, setLeaving] = useState<{
+    capability: string;
+    service: ServiceInstanceView;
+    left: string[];
+  } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,8 +204,19 @@ function Body({
   /** These instances, and no other: one more, or one less. */
   const use = (capability: string, instanceIds: string[]) =>
     act("use", async () => {
+      const kept = integration.sources?.find((s) => s.capability === capability)?.instances ?? [];
+      // One more has to go through the same sources as the integration.
+      const shared = house.instances
+        .filter((i) => instanceIds.includes(i.id) && !kept.includes(i.id))
+        .flatMap((i) => Object.keys(i.requires));
+      const now = Object.entries(currentChoices(integration, house)).filter(([c]) =>
+        shared.includes(c),
+      );
       const setup = await startSetup(id, {
-        sources: { [capability]: { kind: "instance", instanceIds } },
+        sources: {
+          ...Object.fromEntries(now.map(([c, choice]) => [c, sourceOf(choice)])),
+          [capability]: { kind: "instance", instanceIds },
+        },
       });
       useServices.setState({ setup });
     });
@@ -361,8 +386,11 @@ function Body({
                   house={house}
                   locked={setup?.status === "running"}
                   onChange={() => setChanging(source.capability)}
-                  onAdd={setAdding}
+                  onAdd={(service) => setAdding({ capability: source.capability, service })}
                   onUse={(ids) => void use(source.capability, ids)}
+                  onLeave={(service, left) =>
+                    setLeaving({ capability: source.capability, service, left })
+                  }
                 />
               ))}
             </ul>
@@ -407,6 +435,32 @@ function Body({
           onClose={() => setEditing(false)}
         />
       )}
+      {leaving && (
+        <Dialog
+          title={t("connections.leave.title", { name: leaving.service.name })}
+          onClose={() => setLeaving(null)}
+        >
+          <p className="text-body text-text">
+            {t("connections.leave.text", { name: leaving.service.name, integration: entry.name })}
+          </p>
+          <p className="text-small text-text-secondary mt-2">{t("connections.leave.back")}</p>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" className={btnSecondary} onClick={() => setLeaving(null)}>
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => {
+                setLeaving(null);
+                void use(leaving.capability, leaving.left);
+              }}
+            >
+              {t("connections.need.stopUsing")}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {changing && (
         <ChangeSourceDialog
           integration={integration}
@@ -421,6 +475,12 @@ function Body({
                 house.entries.find((e) => e.id === i)?.kind === "push" &&
                 house.integrations.some((known) => known.id === i && known.deviceCount > 0),
             );
+            // Told on the page of each of them, whichever page it was done from.
+            for (const other of push.filter((i) => i !== id)) {
+              const it = house.integrations.find((known) => known.id === other)!;
+              const from = signatureOf(currentChoices(it, house)[changing]);
+              keepMoved(other, { capability: changing, integrations: [other], from });
+            }
             setMoved(
               push.length > 0
                 ? { capability: changing, integrations: push, from: sourceNow(changing) }
@@ -438,10 +498,14 @@ function Body({
         />
       )}
       {adding && (
-        <ServicePanel
-          target={{ mode: "install", service: adding, plugins: [id] }}
+        <ChangeSourceDialog
+          integration={integration}
+          entry={entry}
+          capability={adding.capability}
+          adding={adding.service}
+          house={house}
           onClose={() => setAdding(null)}
-          onDone={() => void reloadHouse()}
+          onStarted={() => void reloadHouse()}
         />
       )}
     </>
@@ -749,6 +813,7 @@ function SourceRow({
   onChange,
   onAdd,
   onUse,
+  onLeave,
 }: {
   source: IntegrationSource;
   house: ConnectionsHouse;
@@ -758,6 +823,7 @@ function SourceRow({
   onAdd: (service: ServiceCatalogItem) => void;
   /** Take these instances from now on. */
   onUse: (instanceIds: string[]) => void;
+  onLeave: (service: ServiceInstanceView, left: string[]) => void;
 }) {
   const { t } = useTranslation();
   const { capability, instances, multiple } = source;
@@ -791,7 +857,12 @@ function SourceRow({
                 className={btnLink}
                 disabled={locked}
                 aria-label={t("connections.need.stopUsingOne", { name: i.name })}
-                onClick={() => onUse(instances.filter((other) => other !== i.id))}
+                onClick={() =>
+                  onLeave(
+                    i,
+                    instances.filter((other) => other !== i.id),
+                  )
+                }
               >
                 {t("connections.need.stopUsing")}
               </button>

@@ -70,12 +70,18 @@ export interface NeedsForm {
 export function useNeedsForm(
   requires: PluginRequirement[],
   house: House,
-  options: { push: boolean; initial?: Record<string, NeedChoice> },
+  options: {
+    push: boolean;
+    initial?: Record<string, NeedChoice>;
+    /** Of a form sent before: service → what was answered for it. */
+    answers?: Record<string, InputValues>;
+    kept?: Record<string, string>;
+  },
 ): NeedsForm {
   const [chosen, setChosen] = useState<Record<string, NeedChoice>>(options.initial ?? {});
-  const [answers, setAnswers] = useState<Record<string, InputValues>>({});
+  const [answers, setAnswers] = useState<Record<string, InputValues>>(options.answers ?? {});
   const [kept, setKept] = useState<Record<string, KeptData[]>>({});
-  const [keptChoice, setKeptChoice] = useState<Record<string, string>>({});
+  const [keptChoice, setKeptChoice] = useState<Record<string, string>>(options.kept ?? {});
   const [tried, setTried] = useState(false);
   const [doubt, setDoubt] = useState<NeedsForm["doubt"]>(null);
   const mounted = useMounted();
@@ -88,9 +94,9 @@ export function useNeedsForm(
 
   // One free dongle: that one, without a question.
   const answersOf = (service: ServiceCatalogItem): InputValues => {
-    if (answers[service.id]) return answers[service.id];
     const { inputs } = service.manifest;
     const start = initialValues(service.id, inputs, {}, house.instances);
+    if (answers[service.id]) return { ...start, ...answers[service.id] };
     const free = devices?.filter((d) => d.usedBy === null) ?? [];
     const serial = inputs.find((i) => i.type === "serial");
     if (!serial || free.length !== 1) return start;

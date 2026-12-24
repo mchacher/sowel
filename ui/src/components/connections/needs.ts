@@ -129,6 +129,53 @@ export function currentChoices(
   return found;
 }
 
+/** A choice already made, as the server takes it. */
+export function sourceOf(choice: NeedChoice): SetupSource {
+  if (choice.kind !== "external") return choice;
+  return choice.key
+    ? { kind: "external", key: choice.key }
+    : { kind: "external", values: trimmed(choice.values) };
+}
+
+/** What a form was sent with, for one opened again to start from it. */
+export function choicesOf(
+  sources: Record<string, SetupSource>,
+  house: Pick<House, "externals">,
+): {
+  chosen: Record<string, NeedChoice>;
+  answers: Record<string, InputValues>;
+  kept: Record<string, string>;
+} {
+  const chosen: Record<string, NeedChoice> = {};
+  const answers: Record<string, InputValues> = {};
+  const kept: Record<string, string> = {};
+  for (const [capability, source] of Object.entries(sources)) {
+    switch (source.kind) {
+      case "instance":
+        chosen[capability] = { kind: "instance", instanceIds: source.instanceIds };
+        break;
+      case "new":
+        chosen[capability] = { kind: "new", serviceId: source.serviceId };
+        if (source.inputs) answers[source.serviceId] = source.inputs;
+        if (source.keptData) kept[source.serviceId] = source.keptData;
+        break;
+      case "external": {
+        const key = "key" in source ? source.key : undefined;
+        const values = "values" in source ? source.values : undefined;
+        chosen[capability] = {
+          kind: "external",
+          ...(key ? { key } : {}),
+          values: values ?? house.externals.find((e) => e.key === key)?.values ?? {},
+        };
+        break;
+      }
+      case "none":
+        chosen[capability] = source;
+    }
+  }
+  return { chosen, answers, kept };
+}
+
 /**
  * What an integration needs, and what the services chosen for it need, each
  * once. A service comes before those it relies on.
@@ -275,12 +322,7 @@ export function setupSources(
           ];
         }
         case "external":
-          return [
-            capability,
-            choice.key
-              ? { kind: "external", key: choice.key }
-              : { kind: "external", values: trimmed(choice.values) },
-          ];
+          return [capability, sourceOf(choice)];
         case "none":
           return [capability, choice];
       }

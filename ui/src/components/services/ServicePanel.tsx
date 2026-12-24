@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -32,6 +32,7 @@ import {
 } from "../../lib/service-form";
 import { formatDateTime } from "../../lib/format";
 import { serviceErrorText } from "../../lib/service-text";
+import { useShown } from "../../lib/show-problem";
 import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { InputField, SourceField, TextField, ToggleField } from "./ServiceForm";
 import { btnLink, OperationSteps } from "./ServiceBits";
@@ -425,6 +426,8 @@ export function KeptDataChoice({
   missing: boolean;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLFieldSetElement>(null);
+  useShown(box);
   const options = [
     ...kept.map((k) => ({
       value: k.containerName,
@@ -439,7 +442,13 @@ export function KeptDataChoice({
     { value: NEW_DATA, label: t("services.kept.fresh"), text: t("services.kept.freshHint") },
   ];
   return (
-    <fieldset className="bg-background rounded-md p-3">
+    <fieldset
+      ref={box}
+      role="radiogroup"
+      tabIndex={-1}
+      aria-invalid={missing || undefined}
+      className="bg-background rounded-md p-3 outline-none"
+    >
       <legend className="sr-only">{t("services.kept.title")}</legend>
       <p className="text-small font-semibold text-text">{t("services.kept.title")}</p>
       {options.map((o) => (

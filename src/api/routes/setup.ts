@@ -115,7 +115,7 @@ export function registerSetupRoutes(app: FastifyInstance, deps: SetupRoutesDeps)
       meta,
     });
 
-  app.get("/api/v1/integrations/setup", options, async () => ({ job: setupRunner.current() }));
+  app.get("/api/v1/integrations/setup", options, async () => ({ job: setupRunner.view() }));
 
   app.delete("/api/v1/integrations/setup", options, async (_, reply) => {
     setupRunner.dismiss();

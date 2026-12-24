@@ -1,10 +1,12 @@
 import "../i18n/services";
 import "../i18n/connections";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ExternalLink, Loader2 } from "lucide-react";
-import { startSetup } from "../api/connections";
+import { getSetup, startSetup } from "../api/connections";
+import type { SetupRequest } from "../types";
+import { showProblem } from "../lib/show-problem";
 import { useServices } from "../store/useServices";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { CommunityConfirmModal } from "../components/plugins/CommunityConfirm";
@@ -20,12 +22,13 @@ import {
 } from "../components/connections/catalog";
 import { isUnfinished } from "../components/connections/faults";
 import { NeedsFields } from "../components/connections/NeedsFields";
-import { currentChoices } from "../components/connections/needs";
+import { choicesOf, currentChoices } from "../components/connections/needs";
 import { addPath, CATALOGUE, integrationPath } from "../components/connections/paths";
 import { SettingInput } from "../components/connections/SettingInput";
 import { SetupProgress } from "../components/connections/SetupProgress";
 import {
   communityOwner,
+  isSetupRunning,
   nameOf,
   refusalText,
   refusedFields,
@@ -41,6 +44,7 @@ export function ConnectionSetupPage() {
   const { id = "" } = useParams();
   const { house, error } = useHouse();
   const entry = house?.entries.find((e) => e.id === id);
+  const asked = house?.opened?.integrationId === id ? house.opened.request : undefined;
   return (
     <SubPage
       back={{ to: CATALOGUE, label: t("connections.catalogue.title") }}
@@ -48,7 +52,8 @@ export function ConnectionSetupPage() {
       error={error}
     >
       {house && entry ? (
-        <SetupForm key={id} entry={entry} house={house} />
+        // Read again with what was asked, once it is known: the page was reloaded.
+        <SetupForm key={asked ? `${id} again` : id} entry={entry} house={house} asked={asked} />
       ) : (
         <Notice
           kind="info"
@@ -64,7 +69,16 @@ export function ConnectionSetupPage() {
   );
 }
 
-function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) {
+function SetupForm({
+  entry,
+  house,
+  asked,
+}: {
+  entry: Entry;
+  house: ConnectionsHouse;
+  /** What was asked of the setup in progress, or that stopped. */
+  asked?: SetupRequest;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id, name, requires } = entry;
@@ -78,11 +92,18 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
   const saved = integration?.settingValues ?? {};
   const stored = (f: Field) => f.type === "password" && !!saved[f.key];
   // What was typed; the rest follows what is saved, or the default.
-  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useState<Record<string, string>>(asked?.settings ?? {});
   const valueOf = (f: Field) =>
     typed[f.key] ?? (f.type === "password" ? "" : saved[f.key] || (f.defaultValue ?? ""));
-  const [initial] = useState(() => currentChoices(integration, house));
-  const needs = useNeedsForm(requires, house, { push: entry.kind === "push", initial });
+  const [before] = useState(() => choicesOf(asked?.sources ?? {}, house));
+  const [initial] = useState(() => ({ ...currentChoices(integration, house), ...before.chosen }));
+  const needs = useNeedsForm(requires, house, {
+    push: entry.kind === "push",
+    initial,
+    answers: before.answers,
+    kept: before.kept,
+  });
+  const box = useRef<HTMLFormElement>(null);
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState<Record<string, FieldProblem>>({});
   const [open, setOpen] = useState(false);
@@ -129,10 +150,17 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
     } catch (err) {
       const list = refusedFields(err, id);
       const thirdParty = communityOwner(err);
+      if (isSetupRunning(err)) {
+        // Said by the notice, which goes away with it.
+        const running = await getSetup().catch(() => null);
+        if (running) return useServices.setState({ setup: running });
+      }
       if (thirdParty) return setOwner(thirdParty);
       setOwner(null);
-      if (list) setRefused(list);
-      else if (!needs.takeRefusal(err)) setError(refusalText(err, house.entries, t));
+      if (list) {
+        setRefused(list);
+        showProblem(box.current);
+      } else if (!needs.takeRefusal(err)) setError(refusalText(err, house.entries, t));
     } finally {
       setBusy(false);
       void reloadHouse();
@@ -147,7 +175,7 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
     setBusy(true);
     const ready = await needs.check(insist);
     setBusy(false);
-    if (wrong || !ready) return;
+    if (wrong || !ready) return showProblem(box.current);
     // The server downloads it with the rest. A personal one shows its fingerprint first.
     if (integration || entry.tier !== "personal") await begin(id);
     else pack.install();
@@ -198,7 +226,7 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
       </header>
       {job && job.status !== "done" && (
         <div className="mb-6">
-          <SetupProgress job={job} house={house} />
+          <SetupProgress job={job} house={house} adding />
         </div>
       )}
       {other && (
@@ -218,6 +246,7 @@ function SetupForm({ entry, house }: { entry: Entry; house: ConnectionsHouse }) 
       {!entry.compatible && <Notice kind="warn" title={t("services.error.sowel_too_old")} />}
       {entry.compatible && status !== "running" && (
         <form
+          ref={box}
           noValidate
           onSubmit={(e) => {
             e.preventDefault();

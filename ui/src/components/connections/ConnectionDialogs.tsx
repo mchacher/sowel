@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import type { IntegrationInfo, ServiceInstanceView } from "../../types";
+import type { IntegrationInfo, ServiceCatalogItem, ServiceInstanceView } from "../../types";
 import {
   reconfigureService,
   restartIntegration,
@@ -10,9 +10,10 @@ import {
   updateSettings,
 } from "../../api";
 import { startSetup } from "../../api/connections";
-import { inputProblem, withDevice, type InputValues } from "../../lib/service-form";
+import { freeName, inputProblem, withDevice, type InputValues } from "../../lib/service-form";
+import { showProblem } from "../../lib/show-problem";
 import { useServices } from "../../store/useServices";
-import { InputField } from "../services/ServiceForm";
+import { InputField, TextField } from "../services/ServiceForm";
 import { btnDanger, btnPrimary, btnSecondary, Dialog, Refusal } from "../shared-access/ui";
 import { fieldProblem, type Entry, type Field, type FieldProblem } from "./catalog";
 import { NeedsFields } from "./NeedsFields";
@@ -86,6 +87,7 @@ export function SettingsDialog({
   const [refused, setRefused] = useState<Record<string, FieldProblem>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLFormElement>(null);
   /** A part went through before the refusal. */
   const [partly, setPartly] = useState(false);
   const devices = useSerialDevices(own.some((s) => s.form.inputs.some((i) => i.type === "serial")));
@@ -99,7 +101,7 @@ export function SettingsDialog({
 
   const save = async () => {
     setTried(true);
-    if (wrong) return;
+    if (wrong) return showProblem(box.current);
     setBusy(true);
     setError(null);
     setPartly(false);
@@ -146,6 +148,7 @@ export function SettingsDialog({
   return (
     <Dialog title={t("connections.settings.of", { name: entry.name })} onClose={onClose}>
       <form
+        ref={box}
         noValidate
         className="space-y-4"
         onSubmit={(e) => {
@@ -209,6 +212,7 @@ export function ChangeSourceDialog({
   integration,
   entry,
   capability,
+  adding,
   house,
   onClose,
   onStarted,
@@ -216,6 +220,8 @@ export function ChangeSourceDialog({
   integration: IntegrationInfo;
   entry: Entry;
   capability: string;
+  /** A service to install beside those in use, through the same sources as them. */
+  adding?: ServiceCatalogItem;
   house: ConnectionsHouse;
   onClose: () => void;
   /** The integrations that move, this one first. */
@@ -223,13 +229,19 @@ export function ChangeSourceDialog({
 }) {
   const { t } = useTranslation();
   const [current] = useState(() => currentChoices(integration, house));
-  const [fellows] = useState(() => fellowUsers(integration, capability, house.integrations));
+  const [fellows] = useState(() =>
+    adding ? [] : fellowUsers(integration, capability, house.integrations),
+  );
+  const [serviceName, setServiceName] = useState(() =>
+    adding ? freeName(adding.name, house.instances) : "",
+  );
+  const box = useRef<HTMLFormElement>(null);
   const [also, setAlso] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const form = useNeedsForm(entry.requires, house, {
     push: entry.kind === "push",
-    initial: current,
+    initial: adding ? { ...current, [capability]: { kind: "new", serviceId: adding.id } } : current,
   });
   const chosen = form.needs.find((n) => n.capability === capability)?.choice;
   const same = !chosen || sameSource(current[capability], chosen);
@@ -238,6 +250,7 @@ export function ChangeSourceDialog({
   const others = chosen?.kind === "none" ? [] : fellows;
   // One more of a kind it can have several of: the one it has stays.
   const stays =
+    !adding &&
     chosen?.kind === "new" &&
     entry.requires.some((r) => r.capability === capability && r.combine === "comma-list")
       ? house.instances.filter(
@@ -253,10 +266,13 @@ export function ChangeSourceDialog({
     setError(null);
     setBusy(true);
     try {
-      if (!(await form.check(insist))) return;
+      if (!(await form.check(insist))) return showProblem(box.current);
       const moved = also ? others : [];
+      const sources = form.sources();
+      const mine = sources[capability];
+      if (adding && mine.kind === "new" && serviceName.trim()) mine.name = serviceName.trim();
       const job = await startSetup(integration.id, {
-        sources: form.sources(),
+        sources,
         ...(moved.length > 0 ? { alsoFor: { [capability]: moved } } : {}),
       });
       useServices.setState({ setup: job });
@@ -270,8 +286,17 @@ export function ChangeSourceDialog({
   };
 
   return (
-    <Dialog title={t("connections.change.title", { name })} onClose={onClose} wide>
+    <Dialog
+      title={
+        adding
+          ? t("connections.setup.title", { name: adding.name })
+          : t("connections.change.title", { name })
+      }
+      onClose={onClose}
+      wide
+    >
       <form
+        ref={box}
         noValidate
         className="space-y-4"
         onSubmit={(e) => {
@@ -280,8 +305,18 @@ export function ChangeSourceDialog({
         }}
       >
         {/* What was tried is what is sent. */}
-        <fieldset disabled={busy} className="min-w-0">
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
+          {adding && (
+            <TextField
+              id="service-name"
+              label={t("services.form.name")}
+              value={serviceName}
+              onChange={setServiceName}
+              help={t("services.form.nameHint")}
+            />
+          )}
           <NeedsFields
+            adding={adding !== undefined}
             form={form}
             requires={entry.requires}
             house={house}
@@ -323,8 +358,8 @@ export function ChangeSourceDialog({
           onClose={onClose}
           busy={busy}
           disabled={same}
-          label={t("connections.change.action")}
-          busyLabel={t("connections.change.busy")}
+          label={t(adding ? "connections.add" : "connections.change.action")}
+          busyLabel={t(adding ? "connections.setup.busy" : "connections.change.busy")}
         />
       </form>
     </Dialog>

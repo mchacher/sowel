@@ -33,7 +33,8 @@ function probeMqtt(
   values: Record<string, string>,
   timeoutMs: number,
 ): Promise<ProbeResult> {
-  if (!/^(mqtts?|wss?|tcp|ssl):$/.test(new URL(address).protocol)) {
+  const { protocol, hostname } = new URL(address);
+  if (!hostname || !/^(mqtts?|wss?|tcp|ssl):$/.test(protocol)) {
     return Promise.resolve("malformed");
   }
   return new Promise((resolve) => {
@@ -70,7 +71,7 @@ async function probeHttp(address: string, timeoutMs: number): Promise<ProbeResul
 
 function probeTcp(address: string, timeoutMs: number): Promise<ProbeResult> {
   const { hostname, port } = new URL(address.includes("://") ? address : `tcp://${address}`);
-  if (!port) return Promise.resolve("malformed");
+  if (!port || !hostname) return Promise.resolve("malformed");
   return new Promise((resolve) => {
     const socket = connectTcp({ host: hostname, port: Number(port), timeout: timeoutMs });
     const answer = (result: ProbeResult) => {

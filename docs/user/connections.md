@@ -62,7 +62,7 @@ A few integrations have no such button: their devices are found without you doin
 Choose an integration to open its page.
 
 - **Settings**, with **Edit**. The settings of a service that only this integration uses are there too, such as the Zigbee dongle and channel. Leave a password empty to keep the one in place.
-- **Services used**, with **Change** to go through another one. An integration that accepts several, such as two Zigbee networks, can **use another one too**, or stop using one of them.
+- **Services used**, with **Change** to go through another one. An integration that accepts several, such as two Zigbee networks, can **use another one too**, or stop using one of them. Its devices then stay in Sowel, offline, and work again when you use it again.
 - **Pause** keeps the integration and its settings, and Sowel stops reading its devices. **Resume** starts it again.
 - **Update**, when a version is available. Settings, devices and history are kept. When several are behind, a banner above the list updates them all at once.
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { IntegrationInfo, PluginInfo, PluginSource, SetupJob } from "../../types";
 import { getSetup } from "../../api/connections";
@@ -17,6 +17,8 @@ export interface ConnectionsHouse extends House {
   packages: PluginInfo[];
   sources: PluginSource[];
   setup: SetupJob | null;
+  /** The setup found when the page opened, with what was asked. */
+  opened: SetupJob | null;
 }
 
 /** An integration tells why it cannot connect a moment after it started (spec 216). */
@@ -65,10 +67,12 @@ export function useHouse(): { house: ConnectionsHouse | null; error: string | nu
     return () => clearTimeout(timer);
   }, [load, waiting, statuses]);
 
+  const [opened, setOpened] = useState<SetupJob | null>(null);
   const readSetup = useCallback(
-    () =>
+    (first = false) =>
       getSetup()
         .then((job) => {
+          if (first) setOpened(job);
           const now = useServices.getState().setup;
           // The server forgets a job that ended well: keep what was told of it.
           if (job || now?.status === "running") {
@@ -79,13 +83,17 @@ export function useHouse(): { house: ConnectionsHouse | null; error: string | nu
     [],
   );
   useEffect(() => {
-    void readSetup();
+    void readSetup(true);
   }, [readSetup]);
   useEffect(() => {
-    if (setupStatus !== "running") return;
+    // It links and unlinks services without a word on each: read them once over.
+    if (setupStatus !== "running") {
+      if (setupStatus) void refresh();
+      return;
+    }
     const timer = setInterval(() => void readSetup(), SETUP_POLL_MS);
     return () => clearInterval(timer);
-  }, [setupStatus, readSetup]);
+  }, [setupStatus, readSetup, refresh]);
 
   const entries = useMemo(() => {
     if (!data) return [];
@@ -110,9 +118,10 @@ export function useHouse(): { house: ConnectionsHouse | null; error: string | nu
             canInstall: availability?.available === true,
             blocked: availability?.reason ?? null,
             setup,
+            opened,
           }
         : null,
-    [data, loaded, entries, instances, catalog, availability, setup],
+    [data, loaded, entries, instances, catalog, availability, setup, opened],
   );
   return { house, error };
 }

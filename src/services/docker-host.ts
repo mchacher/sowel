@@ -401,6 +401,9 @@ export class DockerHost {
       // Docker refuses to start one that was paused, by hand or by another tool.
       if (!(await this.inspect(container))?.State.Paused) throw err;
       await found.unpause();
+      // Its last health check failed while it was frozen, and the next one may
+      // be far: started again, it is checked at once.
+      await found.restart({ t: 20 });
     }
   }
 

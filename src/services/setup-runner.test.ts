@@ -217,6 +217,24 @@ describe("SetupRunner (spec 243)", () => {
       expect(wiring.sources(lamps.id)[0].instances).toEqual([instance("lamphub").id]);
     });
 
+    it("does not come back on the source of a former install", async () => {
+      settings.set("integration.lamps.hub", "http://old:80");
+      settings.set("integration.lamps.every", "9");
+      installPackage.mockImplementationOnce(async (o) => {
+        expect(value(lamps.id, "hub")).toBe("");
+        manifests.push(o.manifest);
+      });
+      const healthy = docker.onStart;
+      docker.onStart = () => {
+        throw new Error("no luck");
+      };
+      expect((await setup(lamps.id, request)).status).toBe("failed");
+      docker.onStart = healthy;
+      expect(value(lamps.id, "hub")).toBe("");
+      // The rest comes back as it was.
+      expect(value(lamps.id, "every")).toBe("9");
+    });
+
     it("installs nothing else when it cannot be downloaded, and can be tried again", async () => {
       installPackage.mockRejectedValueOnce(new Error("GitHub does not answer"));
       const failed = await setup(lamps.id, request);
@@ -244,6 +262,28 @@ describe("SetupRunner (spec 243)", () => {
       expect((await setup(lamps.id, { ...request, confirmed: true })).status).toBe("done");
       expect(installPackage).toHaveBeenCalledWith(offered[0], true);
     });
+  });
+
+  it("gives a form opened again what was asked, never a secret nor in an event", async () => {
+    vi.spyOn(wiring, "adopt").mockRejectedValueOnce(new Error("no luck"));
+    await setup("tasmota", {
+      settings: { mqtt_client_id: "sowel", mqtt_password: "pw" },
+      sources: { "mqtt-broker": nas({ url: "mqtt://me:s3cret@nas:1883" }) },
+    });
+    expect(runner.view()).toMatchObject({
+      status: "failed",
+      request: {
+        settings: { mqtt_client_id: "sowel" },
+        sources: {
+          "mqtt-broker": {
+            kind: "external",
+            values: { url: "mqtt://nas:1883", username: "me" },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(runner.view())).not.toMatch(/s3cret|"pw"/);
+    expect(jobs().every((job) => !("request" in job))).toBe(true);
   });
 
   it("goes on after a failure without installing anything twice (AC4)", async () => {

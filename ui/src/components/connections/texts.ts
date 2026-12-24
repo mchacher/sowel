@@ -95,6 +95,9 @@ export function communityOwner(err: unknown): string | null {
   return asked && typeof err.body.owner === "string" ? err.body.owner : null;
 }
 
+export const isSetupRunning = (err: unknown): boolean =>
+  err instanceof ApiError && err.body.code === "setup_running";
+
 /** Why a request was refused. A setup under way names whose it is. */
 export function refusalText(err: unknown, entries: Entry[], t: TFunction): string {
   if (err instanceof ApiError && err.body.code === "setup_running") {
@@ -107,8 +110,16 @@ export function refusalText(err: unknown, entries: Entry[], t: TFunction): strin
 }
 
 /** Why a setup stopped: in our words when the reason is known, else Docker's. */
-export function setupErrorText(error: SetupJob["error"], t: TFunction): string {
+export function setupErrorText(
+  error: SetupJob["error"],
+  t: TFunction,
+  /** The service that was being installed or started. */
+  service?: string,
+): string {
   if (!error) return t("connections.setup.noReason");
+  if (error.code === "not_healthy" && service) {
+    return t("connections.setup.notHealthy", { name: service });
+  }
   if (error.code === "port_taken") {
     return `${reasonOf(error.code, error.port, t)} ${t("connections.setup.useIt", { choice: t("connections.need.mine") })}`;
   }

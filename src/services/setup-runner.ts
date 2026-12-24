@@ -40,6 +40,7 @@ export interface SetupRunnerDeps {
     | "externalValues"
     | "mergeExternal"
     | "requiredFields"
+    | "shownValues"
   >;
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
@@ -108,6 +109,8 @@ export class SetupRunner {
   private logger: Logger;
   private job: SetupJob | null = null;
   /** Between the request and the first step: checking asks Docker. */
+  /** What the job was asked, see `view`. */
+  private asked: SetupRequest | null = null;
   private checking: { integrationId: string | null } | null = null;
   /**
    * Per integration, then per service: what its failed job installed, for the
@@ -117,6 +120,12 @@ export class SetupRunner {
 
   constructor(private deps: SetupRunnerDeps) {
     this.logger = deps.logger.child({ module: "setup-runner" });
+  }
+
+  /** The same, with what was asked: for an administrator only. */
+  view(): SetupJob | null {
+    const job = this.current();
+    return job && this.asked ? { ...job, request: structuredClone(this.asked) } : job;
   }
 
   /** The job in progress, or the last one that failed. */
@@ -137,7 +146,30 @@ export class SetupRunner {
   // ── Starting ──────────────────────────────────────────────
 
   start(integrationId: string, request: SetupRequest): Promise<SetupJob> {
-    return this.exclusive(integrationId, () => this.planSetup(integrationId, request));
+    return this.exclusive(
+      integrationId,
+      () => this.planSetup(integrationId, request),
+      () => this.withoutSecrets(integrationId, request),
+    );
+  }
+
+  private withoutSecrets(integrationId: string, request: SetupRequest): SetupRequest {
+    const manifest = this.manifestOf(integrationId) ?? this.deps.offered(integrationId)?.manifest;
+    const shown = (key: string) =>
+      manifest?.settings?.some((s) => s.key === key && s.type !== "password") === true;
+    const pick = (all: Record<string, string>, keep: (key: string) => boolean) =>
+      Object.fromEntries(Object.entries(all).filter(([key]) => keep(key)));
+    return {
+      settings: pick(request.settings ?? {}, shown),
+      sources: Object.fromEntries(
+        Object.entries(request.sources ?? {}).map(([capability, choice]) => [
+          capability,
+          choice.kind === "external" && "values" in choice
+            ? { ...choice, values: this.deps.wiring.shownValues(capability, choice.values) }
+            : choice,
+        ]),
+      ),
+    };
   }
 
   /** New values for a service elsewhere, given to all who use it. */
@@ -172,6 +204,7 @@ export class SetupRunner {
   private async exclusive(
     integrationId: string | null,
     plan: () => Promise<Task[]>,
+    asked: () => SetupRequest | null = () => null,
   ): Promise<SetupJob> {
     if (this.checking || this.job?.status === "running") {
       throw new ServiceError(409, "setup_running", "Another setup is in progress", undefined, {
@@ -181,6 +214,7 @@ export class SetupRunner {
     this.checking = { integrationId };
     try {
       const tasks = await plan();
+      this.asked = asked();
       this.job = {
         integrationId,
         status: "running",
@@ -289,6 +323,12 @@ export class SetupRunner {
       tasks.push({
         step: { kind: "package", integrationId, status: "pending" },
         run: async () => {
+          // Those of a former install would start it on a source left since.
+          const former = needs
+            .flatMap((n) => Object.values(n.settings))
+            .map((key) => `integration.${integrationId}.${key}`)
+            .filter((key) => this.deps.settingsManager.get(key));
+          this.deps.settingsManager.setMany(Object.fromEntries(former.map((key) => [key, ""])));
           try {
             await this.deps.installPackage(offered, request.confirmed === true);
           } catch (err) {

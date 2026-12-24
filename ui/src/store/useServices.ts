@@ -71,7 +71,7 @@ interface ServicesStore {
   setup: SetupJob | null;
   refresh: () => Promise<void>;
   /** The catalog and whether Docker can be used: what the pages need besides. */
-  loadCatalog: () => Promise<void>;
+  loadCatalog: (fresh?: boolean) => Promise<void>;
   /** An answer of the API, before the events that follow it. */
   upsert: (instance: ServiceInstanceView) => void;
   handleProgress: (progress: ServiceProgress) => void;
@@ -119,11 +119,11 @@ export const useServices = create<ServicesStore>((set, get) => ({
     return reading;
   },
 
-  loadCatalog: async () => {
+  loadCatalog: async (fresh) => {
     try {
       const [availability, catalog] = await Promise.all([
         getServiceAvailability(),
-        getServiceCatalog(),
+        getServiceCatalog(fresh),
       ]);
       set({ availability, catalog, catalogError: null });
     } catch (err) {

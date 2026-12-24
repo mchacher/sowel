@@ -2,16 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ServiceInstanceView } from "../../types";
 import { btnSecondary } from "../shared-access/ui";
-
-const KEY = "sowel-services-undone-read";
-
-const readAt = (id: string): string | null => {
-  try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, string>)[id] ?? null;
-  } catch {
-    return null;
-  }
-};
+import { markUndoneRead, undoneReadAt } from "./undone";
 
 /**
  * The last change of a service did not work: Sowel put the former settings back,
@@ -19,17 +10,12 @@ const readAt = (id: string): string | null => {
  */
 export function UndoneNotice({ service }: { service: ServiceInstanceView }) {
   const { t } = useTranslation();
-  const [read, setRead] = useState(() => readAt(service.id));
+  const [read, setRead] = useState(() => undoneReadAt(service.id));
   const { undone } = service;
   if (!undone || service.busy || undone.at === read) return null;
   const close = () => {
     setRead(undone.at);
-    try {
-      const all = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, string>;
-      localStorage.setItem(KEY, JSON.stringify({ ...all, [service.id]: undone.at }));
-    } catch {
-      // Closed for this page only.
-    }
+    markUndoneRead(service.id, undone.at);
   };
   return (
     <section className="card p-4 space-y-3">
