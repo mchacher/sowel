@@ -317,10 +317,11 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                         |
-| -------- | ------------------------------------------------- | --------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                  |
+| Method   | Path                                              | Description                                                                                                                                                                           |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`.                                                                                                                                   |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Say what a temperature or a humidity measures (spec 245). Body: `{ category }`, a category of the same kind, or `null` for the default. Returns 204; 400 for another kind of reading. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                                                                                                                                                    |
 
 ### Order Bindings
 

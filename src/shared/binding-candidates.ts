@@ -653,10 +653,15 @@ export function inferBindingCategory(
  * `solar_state` (distinct from the main on/off `light_state`) so the two
  * channels resolve independently and the solar state charts as its own series.
  * Returns null when no override applies (the device_data.category is used).
+ *
+ * Spec 245 — `deviceCategory`, what the device declares: on an equipment that is
+ * not a room's thermometer, a plain `temperature` gets the category of what it
+ * measures, or the zone would average a water tank with the room.
  */
 export function inferDataBindingCategory(
   equipmentType: EquipmentType,
   alias: string,
+  deviceCategory?: string | null,
 ): DataCategory | null {
   if (alias === SOLAR_STATE_ALIAS && SOLAR_CHANNEL_TYPES.has(equipmentType)) {
     return "solar_state";
@@ -670,5 +675,16 @@ export function inferDataBindingCategory(
   if (alias === THERMOSTAT_STATE_ALIAS && equipmentType === "thermostat") {
     return "appliance_state";
   }
+  if (deviceCategory === "temperature") {
+    if (alias === "setpoint") return "setpoint";
+    return NOT_ROOM_TEMPERATURE[equipmentType] ?? null;
+  }
   return null;
 }
+
+/** Spec 245 — what a plain `temperature` measures on these types: never the room. */
+const NOT_ROOM_TEMPERATURE: Partial<Record<EquipmentType, DataCategory>> = {
+  water_heater: "temperature_water",
+  ev_charger: "temperature_device",
+  pool_heat_pump: "pool_water_temperature",
+};

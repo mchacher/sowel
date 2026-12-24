@@ -964,6 +964,8 @@ interface DiscoveredDevice {
 
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
+**Temperature and humidity** (spec 245). `temperature` and `humidity` mean the air inside a room, and nothing else: the zone averages every reading of these two categories, whatever its key. Declare anything else under its own category: `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (a chip, an inverter), `humidity_outdoor`, `humidity_soil`. Use `temperature_other` or `humidity_other` when none fits. When your protocol does not say where the probe is, declare `temperature`: the owner can correct it on the equipment's page.
+
 **Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
 
 **Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
@@ -977,8 +979,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5

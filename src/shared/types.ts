@@ -40,7 +40,15 @@ export type DataCategory =
   | "setpoint"
   | "temperature_outdoor"
   | "temperature_device"
+  // Spec 245 — `temperature` and `humidity` are the air inside a room, nothing
+  // else: the zone averages them on their category alone. A tank, the soil, or
+  // anything else (a freezer, a closed box) has its own.
+  | "temperature_water"
+  | "temperature_soil"
+  | "temperature_other"
   | "humidity_outdoor"
+  | "humidity_soil"
+  | "humidity_other"
   | "media_volume"
   | "media_mute"
   | "media_input"
@@ -634,6 +642,11 @@ export interface DataBindingWithValue extends DataBinding {
   key: string;
   type: DataType;
   category: DataCategory;
+  /**
+   * Spec 245 — set when the owner said what this reading measures: `category`
+   * is then their choice, and this is what it would be without it.
+   */
+  defaultCategory?: DataCategory;
   value: unknown;
   unit?: string;
   enumValues?: string[];

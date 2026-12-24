@@ -25,8 +25,15 @@ import { formatWithUnit } from "../../lib/format";
 export const SENSOR_DATA_CATEGORIES: DataCategory[] = [
   "temperature",
   "temperature_outdoor",
+  // Spec 245 — readings that are not a room's air, shown all the same.
+  "temperature_water",
+  "temperature_soil",
+  "temperature_other",
+  "temperature_device",
   "humidity",
   "humidity_outdoor",
+  "humidity_soil",
+  "humidity_other",
   "pressure",
   "luminosity",
   "motion",
@@ -50,7 +57,12 @@ const CATEGORY_PRIORITY: DataCategory[] = [
   "contact_window",
   "action",
   "temperature",
+  "temperature_water",
+  "temperature_other",
+  "temperature_soil",
   "humidity",
+  "humidity_soil",
+  "humidity_other",
   "luminosity",
   "pressure",
   "wind",
@@ -65,8 +77,15 @@ const CATEGORY_PRIORITY: DataCategory[] = [
 const CATEGORY_KEYS: Partial<Record<DataCategory, string>> = {
   motion: "category.motion",
   temperature: "category.temperature",
+  temperature_outdoor: "category.temperature_outdoor",
+  temperature_water: "category.temperature_water",
+  temperature_soil: "category.temperature_soil",
+  temperature_other: "category.temperature_other",
   temperature_device: "category.temperature_device",
   humidity: "category.humidity",
+  humidity_outdoor: "category.humidity_outdoor",
+  humidity_soil: "category.humidity_soil",
+  humidity_other: "category.humidity_other",
   pressure: "category.pressure",
   luminosity: "category.luminosity",
   contact_door: "category.contact_door",
@@ -88,9 +107,16 @@ const ICON_STROKE = 1.5;
 function iconForCategory(category: DataCategory, value?: unknown): React.ReactNode {
   switch (category) {
     case "temperature":
+    case "temperature_outdoor":
+    case "temperature_water":
+    case "temperature_soil":
+    case "temperature_other":
     case "temperature_device":
       return <Thermometer size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "humidity":
+    case "humidity_outdoor":
+    case "humidity_soil":
+    case "humidity_other":
       return <Droplets size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "pressure":
       return <Gauge size={ICON_SIZE} strokeWidth={ICON_STROKE} />;

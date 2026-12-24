@@ -21,7 +21,12 @@ import { Sparkline } from "../history/Sparkline";
 /** Categories that produce continuous numeric data suitable for sparklines. */
 const SPARKLINE_CATEGORIES = new Set([
   "temperature",
+  "temperature_water",
+  "temperature_soil",
+  "temperature_other",
   "humidity",
+  "humidity_soil",
+  "humidity_other",
   "luminosity",
   "pressure",
   "power",

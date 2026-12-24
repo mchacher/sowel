@@ -18,19 +18,19 @@ Sowel takes the opposite path. It defines a **single, normalized data model**, a
 
 The data model is a closed list of about fifty **semantic categories** that match what a home actually measures:
 
-| Theme    | Categories                                                                          |
-| -------- | ----------------------------------------------------------------------------------- |
-| Climate  | `temperature`, `humidity`, `pressure`, `co2`, `voc`, `noise`                        |
-| Light    | `light_state`, `light_brightness`, `light_color_temp`, `light_color`, `luminosity`  |
-| Movement | `motion`, `contact_door`, `contact_window`                                          |
-| Energy   | `power`, `energy`, `voltage`, `current`                                             |
-| Safety   | `water_leak`, `smoke`, `lock_state`                                                 |
-| Outdoors | `temperature_outdoor`, `wind`, `rain`, `uv`, `solar_radiation`, `weather_condition` |
-| Pool     | `pool_water_temperature`, `pool_temperature_setpoint`                               |
+| Theme    | Categories                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Climate  | `temperature`, `humidity`, `pressure`, `co2`, `voc`, `noise`                                            |
+| Light    | `light_state`, `light_brightness`, `light_color_temp`, `light_color`, `luminosity`                      |
+| Movement | `motion`, `contact_door`, `contact_window`                                                              |
+| Energy   | `power`, `energy`, `voltage`, `current`                                                                 |
+| Safety   | `water_leak`, `smoke`, `lock_state`                                                                     |
+| Outdoors | `temperature_outdoor`, `humidity_outdoor`, `wind`, `rain`, `uv`, `solar_radiation`, `weather_condition` |
+| Pool     | `pool_water_temperature`, `pool_temperature_setpoint`                                                   |
 
 The full list lives in the [technical reference](../technical/data-model/devices.md).
 
-A `temperature` is always a number in °C. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0--255 or 0--100.
+A `temperature` is always a number in °C, and always the air inside a room. Water, soil, a device's own chip or a freezer have their own categories (`temperature_water`, `temperature_soil`, `temperature_device`, `temperature_other`), so they never blur a room's average. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0--255 or 0--100.
 
 The consequence is simple: **the rest of Sowel doesn't care where the data comes from**. A zone that aggregates "average temperature" works whether the underlying sensors are Zigbee, LoRa, or a cloud API. A recipe that triggers on motion doesn't need to know which integration provided the signal.
 

@@ -293,7 +293,7 @@ describe("WeatherTempExtremesTracker", () => {
     expect(entry?.unit).toBe("°C");
   });
 
-  it("spec 211 FR1.1 — on a sensor only the alias `temperature` is tracked, not `temperature_2`", () => {
+  it("spec 211 FR1.1 — every room temperature of a sensor is tracked, whatever its alias (spec 245)", () => {
     const eqId = createEquipment("sensor", [
       { key: "temperature", category: "temperature", alias: "temperature" },
       { key: "temperature_b", category: "temperature", alias: "temperature_2" },
@@ -305,6 +305,8 @@ describe("WeatherTempExtremesTracker", () => {
     expect(entriesOf(eqId)).toEqual({
       temperature_min_today: 20,
       temperature_max_today: 20,
+      temperature_2_min_today: 30,
+      temperature_2_max_today: 30,
     });
   });
 
@@ -368,7 +370,7 @@ describe("WeatherTempExtremesTracker", () => {
 
   it("spec 211 FR1.1 — any equipment type follows the rule (light with a temperature binding)", () => {
     const eqId = createEquipment("light_onoff", [
-      { key: "device_temperature", category: "temperature", alias: "device_temperature" },
+      { key: "device_temperature", category: "temperature_device", alias: "device_temperature" },
       { key: "temperature", category: "temperature", alias: "temperature" },
     ]);
     startTracker();
@@ -473,16 +475,18 @@ describe("WeatherTempExtremesTracker", () => {
     expect(entriesOf(eqId)).toEqual({ temperature_min_today: 19, temperature_max_today: 19 });
   });
 
-  it("spec 211 — a weather station retyped to sensor stops showing temperature_2's envelope", () => {
+  it("spec 211 — a reading said not to be the room's stops showing its envelope (spec 245)", () => {
     const { eqId } = createWeatherEquipment();
     startTracker();
     emitSample(eqId, "temperature", 10);
     emitSample(eqId, "temperature_2", 21);
     expect(Object.keys(entriesOf(eqId))).toContain("temperature_2_min_today");
 
-    equipmentManager.update(eqId, { type: "sensor" as never });
+    const indoor = equipmentManager
+      .getDataBindingsWithValues(eqId)
+      .find((b) => b.alias === "temperature_2")!;
+    equipmentManager.setDataBindingCategory(eqId, indoor.id, "temperature_other");
 
-    // `temperature` is temperature_outdoor here, so it stays tracked.
     expect(entriesOf(eqId)).toEqual({ temperature_min_today: 10, temperature_max_today: 10 });
   });
 });

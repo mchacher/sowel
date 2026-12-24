@@ -49,6 +49,7 @@ import type {
   EquipmentType,
   PowerSource,
 } from "../shared/types.js";
+import { correctMeasureCategory } from "../shared/measure-categories.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import { EQUIPMENT_FAMILIES } from "../shared/constants.js";
 import type { AnnexResponse } from "./annex-client.js";
@@ -249,7 +250,7 @@ function parseDevice(raw: unknown): BoxDevice | null {
     data.push({
       key,
       type,
-      category: str(d.category) ?? "generic",
+      category: correctMeasureCategory(key, (str(d.category) ?? "generic") as DataCategory),
       unit: optStr(d.unit),
       value: d.value,
     });

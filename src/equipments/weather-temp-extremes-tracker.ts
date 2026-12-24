@@ -57,19 +57,11 @@ const TRACKED_TTL_MS = 60_000;
 const localDay = localDateStr;
 
 /**
- * Spec 211 FR1.1 — which bindings get today's extremes.
- * - `weather`: every binding of a spec 134 category, as before.
- * - any other type: what the core already treats as a room temperature
- *   (category `temperature` with alias `temperature`, the zone aggregator's
- *   rule — a setpoint never matches), plus any `temperature_outdoor` binding.
+ * Spec 211 FR1.1 — which bindings get today's extremes: a room's temperature or an outdoor one, by category alone (spec 245), like
+ * the zone aggregator. A setpoint, a chip's or a tank's temperature has another.
  */
-export function isTracked(
-  equipmentType: string,
-  binding: { alias: string; category: DataCategory },
-): boolean {
-  if (equipmentType === "weather") return TRACKED_CATEGORIES.has(binding.category);
-  if (binding.category === "temperature_outdoor") return true;
-  return binding.category === "temperature" && binding.alias === "temperature";
+export function isTracked(binding: { category: DataCategory }): boolean {
+  return TRACKED_CATEGORIES.has(binding.category);
 }
 
 export class WeatherTempExtremesTracker {
@@ -278,7 +270,7 @@ export class WeatherTempExtremesTracker {
     const eq = this.equipmentManager.getById(equipmentId);
     if (eq) {
       for (const b of this.equipmentManager.getDataBindingsWithValues(equipmentId)) {
-        if (isTracked(eq.type, b)) tracked.set(b.alias, b.category);
+        if (isTracked(b)) tracked.set(b.alias, b.category);
       }
     }
     this.trackedCache.set(equipmentId, { at: now, aliases: tracked });

@@ -57,6 +57,7 @@ import { TimedCommandPanel } from "../components/equipments/TimedCommandPanel";
 import { TimedCommandControl } from "../components/equipments/TimedCommandControl";
 import { hasTimedCommandCandidate } from "../../../src/shared/timed-command";
 import { InvertDirectionPanel } from "../components/equipments/InvertDirectionPanel";
+import { MeasurePanel } from "../components/equipments/MeasurePanel";
 import { MotionSensitivityPanel } from "../components/equipments/MotionSensitivityPanel";
 import { FamilyPanel } from "../components/equipments/FamilyPanel";
 import { MediaPlayerPanel } from "../components/equipments/MediaPlayerPanel";
@@ -635,6 +636,9 @@ export function EquipmentDetailPage() {
           {!!findOrderByCategory(equipment.orderBindings, ["set_motion_sensitivity"]) && (
             <MotionSensitivityPanel equipment={equipment} />
           )}
+
+          {/* A thermometer — what it measures: the room's air or something else (spec 245) */}
+          <MeasurePanel equipment={equipment} onUpdated={() => void fetchEquipments()} />
 
           {/* A plug or relay — the family it belongs to (spec 208) */}
           {equipment.type === "switch" && (
