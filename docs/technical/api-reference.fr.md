@@ -271,10 +271,11 @@ PUT /api/v1/equipments/eq-gate
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                              |
-| -------- | ------------------------------------------------- | -------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                   |
+| Method   | Path                                              | Description                                                                                                                                                                                              |
+| -------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`.                                                                                                                                                 |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Dit ce que mesure une température ou une humidité (spec 245). Body : `{ category }`, une catégorie du même genre, ou `null` pour la valeur par défaut. Retourne 204 ; 400 pour un autre genre de mesure. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                                                                                                                                                                   |
 
 ### Order Bindings
 

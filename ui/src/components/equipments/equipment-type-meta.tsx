@@ -49,7 +49,12 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
   water_heater: ["light_state"],
   sensor: [
     "temperature",
+    "temperature_water",
+    "temperature_soil",
+    "temperature_other",
     "humidity",
+    "humidity_soil",
+    "humidity_other",
     "pressure",
     "luminosity",
     "co2",

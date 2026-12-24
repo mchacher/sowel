@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Fastify from "fastify";
 import { createLogger } from "../../core/logger.js";
 import { registerEquipmentRoutes } from "./equipments.js";
@@ -441,6 +441,7 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
       getAllWithDetails: () => [],
       addDataBinding: () => ({ id: "db-1" }),
       addOrderBinding: () => ({ id: "ob-1" }),
+      setDataBindingCategory: setCategory,
     } as unknown as Parameters<typeof registerEquipmentRoutes>[1]["equipmentManager"];
     registerEquipmentRoutes(app, {
       equipmentManager: manager,
@@ -450,6 +451,7 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
   });
   afterEach(async () => await app.close());
 
+  const setCategory = vi.fn();
   const dataUrl = "/api/v1/equipments/eq-1/data-bindings";
   const orderUrl = "/api/v1/equipments/eq-1/order-bindings";
   const post = (url: string, body: unknown) => app.inject({ method: "POST", url, payload: body });
@@ -470,6 +472,18 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
   it("data-bindings: 201 for a valid body", async () => {
     const res = await post(dataUrl, { deviceDataId: "d-1", alias: "temp" });
     expect(res.statusCode).toBe(201);
+  });
+
+  it("data-bindings PATCH: 204 for a category or null, 400 without one (spec 245)", async () => {
+    const patch = (payload: unknown) =>
+      app.inject({ method: "PATCH", url: `${dataUrl}/db-1`, payload: payload as object });
+    expect((await patch({ category: "temperature_other" })).statusCode).toBe(204);
+    expect((await patch({ category: null })).statusCode).toBe(204);
+    expect(setCategory.mock.calls).toEqual([
+      ["eq-1", "db-1", "temperature_other"],
+      ["eq-1", "db-1", null],
+    ]);
+    expect((await patch({})).statusCode).toBe(400);
   });
 
   it("order-bindings: 400 when deviceOrderId or alias is missing/blank", async () => {
