@@ -96,8 +96,8 @@ type DataType = "boolean" | "number" | "enum" | "text" | "json";
 
 type DataCategory =
   | "motion"
-  | "temperature"
-  | "humidity"
+  | "temperature" // the air inside a room, nothing else (spec 245)
+  | "humidity" // same
   | "pressure"
   | "luminosity"
   | "contact_door"
@@ -129,7 +129,13 @@ type DataCategory =
   | "solar_radiation"
   | "setpoint"
   | "temperature_outdoor"
+  | "temperature_device" // the device itself: a chip, an inverter
+  | "temperature_water"
+  | "temperature_soil"
+  | "temperature_other" // a freezer, a closed box
   | "humidity_outdoor"
+  | "humidity_soil"
+  | "humidity_other"
   | "media_volume"
   | "media_mute"
   | "media_input"

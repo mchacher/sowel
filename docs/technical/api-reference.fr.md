@@ -102,15 +102,15 @@ physique lié à un mode, qui ne portent aucun rôle.
 
 Profil et tokens de l'utilisateur authentifié.
 
-| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/me`             | Récupère le profil de l'utilisateur courant.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `PUT`    | `/api/v1/me`             | Met à jour le nom d'affichage. Body : `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                            |
-| `PUT`    | `/api/v1/me/preferences` | Met à jour les préférences (langue, thème, etc.). Body : `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                         |
-| `PUT`    | `/api/v1/me/password`    | Change le mot de passe. Body : `{ currentPassword, newPassword }`. Ferme aussitôt toutes les sessions du compte (refresh tokens supprimés, tokens d'accès émis avant le changement refusés) et, appelé avec une session (JWT), retourne un nouveau `{ accessToken, refreshToken, expiresIn, user }` que le client doit adopter. Appelé avec un token d'API, il ne retourne que `{ success: true }`, et le token d'API reste valide. |
-| `GET`    | `/api/v1/me/tokens`      | Liste les tokens d'API personnels.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST`   | `/api/v1/me/tokens`      | Crée un token d'API. Body : `{ name, expiresAt? }`. Retourne la chaîne de token (affichée une fois).                                                                                                                                                                                                                                                                                                                                |
-| `DELETE` | `/api/v1/me/tokens/:id`  | Révoque un token d'API. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/me`             | Récupère le profil de l'utilisateur courant.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `PUT`    | `/api/v1/me`             | Met à jour le nom d'affichage. Body : `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `PUT`    | `/api/v1/me/preferences` | Met à jour les préférences (langue, thème, etc.). Body : `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `PUT`    | `/api/v1/me/password`    | Change le mot de passe. Body : `{ currentPassword, newPassword }`. Ferme aussitôt toutes les sessions du compte (refresh tokens supprimés, tokens d'accès émis avant le changement refusés) et, appelé avec une session (JWT), retourne un nouveau `{ accessToken, refreshToken, expiresIn, user }` que le client doit adopter. Appelé avec un token d'API, il ne retourne que `{ success: true }`, et le token d'API reste valide.                                                                |
+| `GET`    | `/api/v1/me/tokens`      | Liste les tokens d'API personnels.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST`   | `/api/v1/me/tokens`      | Crée un token d'API. Body : `{ name, expiresAt?, scope? }`. `scope: "assistant"` (spec 241) limite le token à `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent` et au topic WebSocket `equipments` ; le reste répond 403 `{ code: "token_scope" }`. La chaîne du token commence par `swa_`. Le rôle du propriétaire s'applique toujours. La liste renvoie le `scope` de chaque token (`null` = rôle complet). Retourne la chaîne de token (affichée une fois). |
+| `DELETE` | `/api/v1/me/tokens/:id`  | Révoque un token d'API. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ---
 
@@ -271,10 +271,11 @@ PUT /api/v1/equipments/eq-gate
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                              |
-| -------- | ------------------------------------------------- | -------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                   |
+| Method   | Path                                              | Description                                                                                                                                                                                              |
+| -------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`.                                                                                                                                                 |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Dit ce que mesure une température ou une humidité (spec 245). Body : `{ category }`, une catégorie du même genre, ou `null` pour la valeur par défaut. Retourne 204 ; 400 pour un autre genre de mesure. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                                                                                                                                                                   |
 
 ### Order Bindings
 
@@ -1025,7 +1026,7 @@ plus les statuts d'intégration, le nombre de devices et la version du moteur :
 
 La version du moteur et la liste des plugins installés sont du matériau de reconnaissance, elles ne
 sont donc pas servies anonymement (issue #926). Un token absent, malformé ou expiré retombe sur la
-forme anonyme au lieu d'échouer : un moniteur n'est jamais cassé par un identifiant périmé.
+forme anonyme (un token restreint aussi) au lieu d'échouer : un moniteur n'est jamais cassé par un identifiant périmé.
 
 ---
 
@@ -1033,7 +1034,7 @@ forme anonyme au lieu d'échouer : un moniteur n'est jamais cassé par un identi
 
 **Endpoint** : `ws://<host>:3000/ws?token=<jwt_or_api_token>`
 
-L'authentification est passée via le paramètre de query `token`. Les tokens JWT et les tokens d'API (préfixe `swl_`) sont tous deux acceptés.
+L'authentification est passée via le paramètre de query `token`. Les tokens JWT et les tokens d'API (préfixe `swl_`, ou `swa_` pour un token restreint) sont tous deux acceptés. Un token supprimé par `DELETE /me/tokens/:id` ferme les sockets ouverts avec lui (code 1008).
 
 ### Connexion
 
@@ -1072,6 +1073,10 @@ Les événements sont batchés toutes les 200 ms et envoyés sous forme de table
   { "type": "zone.data.changed", "zoneId": "...", "key": "temperature", "value": 21.8 }
 ]
 ```
+
+### Clients à token assistant (spec 241)
+
+Un client connecté avec un token `assistant` ne reçoit que les événements `equipment.*`, quel que soit le rôle de son propriétaire : aucun événement `system` ne lui parvient (ni configuration de publisher, ni accès partagé, ni service, ni mise à jour), et aucun autre topic. Le message de bienvenue n'est pas un événement et reste envoyé.
 
 ### Filtrage par rôle (audit de sécurité S01)
 

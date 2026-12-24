@@ -70,6 +70,12 @@ This is one of Sowel's most powerful features. Every zone automatically computes
 | **Smoke**                    | OR across all smoke sensors             | Alert if any sensor detects smoke    |
 | **Power**                    | Sum of the zone's consumption submeters | 48 W (a flat's feed + its hob)       |
 
+### What counts as the room's temperature
+
+The temperature and the humidity of a zone are those of the air in its rooms. Outdoor probes, a water heater's tank, the soil and a device's own chip are left out.
+
+Sowel cannot guess that a thermometer sits in a freezer or a closed box. Say so on the sensor's page: **Configuration > What the sensor measures**, then pick **Something else**. The reading stays on its page and in its history, and leaves the zone's average. See [Sensors](equipments.md#sensors).
+
 ### Recursive aggregation
 
 Aggregation is **recursive**: a parent zone automatically merges data from all its child zones.

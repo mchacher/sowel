@@ -20,7 +20,7 @@ export function subtreeIds(tree: ZoneWithChildren[], zoneId: string): Set<string
 /**
  * Spec 231/232/235 — the groups the equipments of a zone and of its sub-zones
  * have a historized series of, under the server's rules (power only on a
- * submeter, a temperature only under the alias `temperature`).
+ * submeter, nothing from a weather station).
  */
 export function zoneHistoryGroups(
   equipments: EquipmentWithDetails[],
@@ -30,12 +30,11 @@ export function zoneHistoryGroups(
   const out = new Set<GroupKey>();
   const zoneIds = subtreeIds(tree, zoneId);
   for (const eq of equipments) {
-    if (!zoneIds.has(eq.zoneId) || !eq.enabled) continue;
+    if (!zoneIds.has(eq.zoneId) || !eq.enabled || eq.type === "weather") continue;
     const submeter = isSubmeterEquipment(eq);
     for (const b of eq.dataBindings) {
       if (!resolveHistorize(b.historize ?? null, b.alias, b.category)) continue;
       if (b.category === "power" && !submeter) continue;
-      if (b.category === "temperature" && b.alias !== "temperature") continue;
       const g = groupOf({ category: b.category, equipmentType: eq.type });
       if (g) out.add(g);
     }

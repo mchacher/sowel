@@ -91,12 +91,13 @@ interface ZoneAggregatedData {
   // Spec 116 / #1134 — offline equipments are left out of the values above and
   // listed here instead, once per equipment, keyed by the category they would
   // have fed. Same rule as the values: an offline pool pump with a light_state
-  // binding is not an unavailable light, a pool cover not a shutter, and only
-  // the alias "temperature" marks the temperature (not a water temperature).
+  // binding is not an unavailable light, a pool cover not a shutter.
   unavailableEquipmentsByCategory: Partial<Record<DataCategory, number>>;
   unavailableEquipmentNamesByCategory: Partial<Record<DataCategory, string[]>>; // sorted names
 }
 ```
+
+> **Temperature and humidity** (spec 245): the mean of every reading of category `temperature`, or `humidity`, whatever its alias. These two categories mean the air of a room. Weather stations are left out.
 
 > **Note**: aggregation rules are encoded in `src/zones/zone-aggregator.ts`. New attributes are added there as new EquipmentTypes and DataCategories appear (energy totals, CO2/VOC, etc. -- see roadmap entries in specs).
 

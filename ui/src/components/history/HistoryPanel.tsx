@@ -4,7 +4,7 @@ import { Loader2, BarChart3, ChevronDown, ChevronRight } from "lucide-react";
 import { getHistoryData, getHistoryStatus } from "../../api";
 import type { HistoryPoint, HistoryBindingState } from "../../types";
 import { TimeRangeSelector } from "./TimeRangeSelector";
-import { rangeToFrom, isCumulativeBarChart } from "./history-utils";
+import { CATEGORY_UNITS, rangeToFrom, isCumulativeBarChart } from "./history-utils";
 import type { TimeRange } from "./history-utils";
 import { TimeSeriesChart } from "./TimeSeriesChart";
 import { HistoryBarChart } from "./HistoryBarChart";
@@ -115,24 +115,6 @@ export function HistoryPanel({ equipmentId, bindings, defaultExpandedAlias }: Hi
       fetchChart(expandedAlias, range);
     }
   }, [expandedAlias, range, fetchChart]);
-
-  // Find the unit for a category
-  const CATEGORY_UNITS: Record<string, string> = {
-    temperature: "\u00b0C",
-    humidity: "%",
-    pressure: "hPa",
-    luminosity: "lx",
-    power: "W",
-    energy: "kWh",
-    voltage: "V",
-    current: "A",
-    battery: "%",
-    noise: "dB",
-    co2: "ppm",
-    rain: "mm",
-    wind: "km/h",
-    shutter_position: "%",
-  };
 
   // Build chart list from historized bindings only
   // (computed data like rain_1h/rain_24h are snapshot values without their own
