@@ -214,7 +214,7 @@ Sowel restarts, migrations run automatically, plugins are auto-downloaded if mis
 
 ## Managed services (spec 238)
 
-An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Services** ([user guide](../user/services.md)). Sowel creates their containers through the Docker socket, beside its own compose project.
+An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Connections** ([user guide](../user/services.md)). Sowel creates their containers through the Docker socket, beside its own compose project.
 
 - **Prerequisites**: a Linux Docker engine, `amd64` or `arm64`, and `/var/run/docker.sock` mounted in the Sowel container, as the official compose file does. Without the socket, the page only offers the files of a manual install.
 - **Containers** are named `<compose project>-<service>` (`sowel-mosquitto`, `sowel-zigbee2mqtt`, then `sowel-zigbee2mqtt-2`). They carry `org.sowel.*` labels and no compose label: `docker compose up --remove-orphans` leaves them alone. Do not edit them by hand, Sowel makes them again at the next change.
@@ -231,6 +231,8 @@ An administrator installs Mosquitto and Zigbee2MQTT from **Administration > Serv
 ## Backup & Restore
 
 Backups capture SQLite, InfluxDB data, and all dynamic `data/*` files into a single ZIP.
+
+Everything that cannot be rebuilt is saved, MFA enrolments (TOTP secrets and backup codes) included. Left out on purpose: trusted MFA devices (a restored one could revive a revoked browser), pending timed actions (restored days later they could fire an order), logs and runtime counters. Restoring an archive made before a table existed leaves that table's live rows alone.
 
 Sessions are not saved: after a restore, everyone signs in again. This keeps a restore from bringing back a session ended since the backup by a password change, a disable or a role change (issue #1309).
 

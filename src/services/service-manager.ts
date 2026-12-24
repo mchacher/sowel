@@ -59,6 +59,8 @@ import { fillTemplate } from "./templates.js";
 const SERVICES_NETWORK = "sowel-services";
 const DOCKER_OWN_NETWORKS = ["bridge", "host", "none"];
 const RECONCILE_INTERVAL_MS = 60_000;
+/** A restart of the machine, or a dongle put back at once, is no alarm. */
+const DOWN_ALARM_MS = 2 * 60_000;
 const HEALTH_POLL_MS = 1_000;
 /** Ends of the container after which waiting for its health is pointless. */
 const MAX_RESTARTS_AT_START = 3;
@@ -69,6 +71,20 @@ const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 const ALARM_SOURCE = "services";
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+
+/** A service's name, whether it is taken or not. */
+export function checkNameForm(given: string): string {
+  const name = given.trim();
+  if (!name || name.length > 60 || CONTROL_CHARACTER.test(name)) {
+    throw new ServiceError(400, "invalid_name", "The name is not valid");
+  }
+  return name;
+}
+
+/** Whether a value typed for a service that runs elsewhere can be given to one. */
+export function isAcceptedValue(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 1024 && !CONTROL_CHARACTER.test(value);
+}
 
 export interface InstallRequest {
   serviceId: string;
@@ -86,6 +102,14 @@ export interface InstallRequest {
   plugins?: string[];
 }
 
+/** What an uninstalled instance left, and the name it had. */
+export interface KeptData {
+  containerName: string;
+  name: string;
+  /** When it was installed: two networks of one name are told apart by it. */
+  createdAt?: string;
+}
+
 /** Where an instance takes what it requires from. */
 export interface ServiceSources {
   links: Record<string, string>;
@@ -100,6 +124,8 @@ export interface PluginWiring {
   follow(instanceId: string, before: ServiceSources): Promise<void>;
   /** Link a plugin to an instance, for every capability both know. */
   linkAll(pluginId: string, instanceId: string): Promise<void>;
+  /** The installed plugins that take something from an instance. */
+  pluginsOf(instanceId: string): string[];
 }
 
 /** What a new version asks that the instance does not have yet. */
@@ -111,10 +137,18 @@ export interface ReconfigureRequest {
   requires?: Record<string, ServiceRequirementSource>;
 }
 
-/** An operation that goes on after its answer; `done` never rejects. */
+interface OperationFailure {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}
+
+/** An operation that goes on after its answer; neither promise rejects. */
 export interface StartedOperation {
   instance: ServiceInstanceView;
   done: Promise<void>;
+  /** Why it failed, or null. */
+  failure: Promise<OperationFailure | null>;
 }
 
 /** What changes when an instance's container is replaced. */
@@ -154,7 +188,14 @@ export class ServiceManager implements ServiceDataExporter {
   private restarts = new RestartCounter();
   /** Instances whose state belongs to a running operation, not to Docker. */
   private busy = new Set<string>();
-  private alarmed = new Set<string>();
+  /** The last change of each that was given up, for the page that shows it. */
+  /** Being uninstalled: nothing may start to rely on them. */
+  private leaving = new Set<string>();
+  private undone = new Map<string, NonNullable<ServiceInstanceView["undone"]>>();
+  /** The alarm raised for each service, by instance. */
+  private alarmed = new Map<string, string>();
+  /** Since when each service meant to run does not. */
+  private downSince = new Map<string, number>();
   private wiring: PluginWiring | null = null;
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -234,7 +275,7 @@ export class ServiceManager implements ServiceDataExporter {
     if (!instanceId || this.busy.has(instanceId)) return;
     if (action === "die") this.restarts.record(instanceId);
     // The health check itself runs as an `exec_*` event every 30 s.
-    if (!/^(start|die|stop|destroy|health_status)/.test(action)) return;
+    if (!/^(start|die|stop|destroy|pause|unpause|health_status)/.test(action)) return;
     void this.refresh(instanceId);
   }
 
@@ -309,25 +350,46 @@ export class ServiceManager implements ServiceDataExporter {
     this.eventBus.emit({ type: "service.status.changed", instanceId: id, state, reason });
   }
 
+  /**
+   * One alarm at a time per service meant to run: at once when it keeps
+   * restarting, and when it is still down a while later. Nothing else would
+   * tell that a house lost its Zigbee network: the broker still answers.
+   */
   private updateAlarm(instance: ServiceInstance, looping: boolean, state: ServiceState): void {
-    const alarmId = `service-restart-loop:${instance.id}`;
-    if (looping && !this.alarmed.has(instance.id)) {
-      this.alarmed.add(instance.id);
-      this.eventBus.emit({
-        type: "system.alarm.raised",
-        alarmId,
-        level: "error",
-        source: ALARM_SOURCE,
-        message: `${instance.name} keeps restarting`,
-      });
-    } else if (!looping && state === "running" && this.alarmed.delete(instance.id)) {
-      this.eventBus.emit({
-        type: "system.alarm.resolved",
-        alarmId,
-        source: ALARM_SOURCE,
-        message: `${instance.name} is running again`,
-      });
+    const { id, name, desired } = instance;
+    const wanted = desired === "running" && state !== "running";
+    if (!wanted) this.downSince.delete(id);
+    else if (!this.downSince.has(id)) this.downSince.set(id, Date.now());
+    if (this.alarmed.has(id)) {
+      if (!looping && !wanted) {
+        this.endAlarm(id, state === "running" ? `${name} is running again` : `${name} was stopped`);
+      }
+      return;
     }
+    const down = Date.now() - (this.downSince.get(id) ?? Infinity) >= DOWN_ALARM_MS;
+    if (!looping && !down) return;
+    const alarmId = `${looping ? "service-restart-loop" : "service-down"}:${id}`;
+    this.alarmed.set(id, alarmId);
+    this.eventBus.emit({
+      type: "system.alarm.raised",
+      alarmId,
+      level: "error",
+      source: ALARM_SOURCE,
+      message: looping ? `${name} keeps restarting` : `${name} is not working`,
+    });
+  }
+
+  private endAlarm(id: string, message: string): void {
+    const alarmId = this.alarmed.get(id);
+    this.downSince.delete(id);
+    if (!alarmId) return;
+    this.alarmed.delete(id);
+    this.eventBus.emit({
+      type: "system.alarm.resolved",
+      alarmId,
+      source: ALARM_SOURCE,
+      message,
+    });
   }
 
   // ── Reading ───────────────────────────────────────────────
@@ -407,6 +469,7 @@ export class ServiceManager implements ServiceDataExporter {
       hasUi: manifest.ui !== undefined,
       preciousData: manifest.preciousData === true,
       busy: this.busy.has(instance.id),
+      undone: (instance.state === "running" && this.undone.get(instance.id)) || null,
       state: instance.state,
       stateReason: instance.stateReason,
       createdAt: instance.createdAt,
@@ -458,11 +521,36 @@ export class ServiceManager implements ServiceDataExporter {
 
   // ── Installing ────────────────────────────────────────────
 
-  async install(request: InstallRequest): Promise<StartedOperation> {
+  /**
+   * Whether this service can be installed, before anything is (spec 243): what
+   * would make `install` refuse, but its sources. Gives the data an uninstalled
+   * one left, for the admin to choose.
+   */
+  async preflight(
+    request: Pick<InstallRequest, "serviceId" | "inputs"> & { instanceId?: string },
+  ): Promise<{ entry: ServiceCatalogEntry; kept: KeptData[] }> {
+    // One already there, that the request goes on with: nothing to install.
+    if (request.instanceId) {
+      this.checkInputs(request.instanceId, request.inputs ?? {});
+      return { entry: this.require(request.instanceId).entry, kept: [] };
+    }
+    const entry = await this.installable(request.serviceId);
+    this.checkUnique(entry, resolveInputs(entry.manifest, request.inputs ?? {}), null);
+    const taken = new Set(this.store.list().map((i) => i.containerName));
+    return { entry, kept: entry.manifest.preciousData ? await this.keptData(entry, taken) : [] };
+  }
+
+  /** Whether an instance would take these inputs: throws when not. */
+  checkInputs(id: string, inputs: Record<string, unknown>): void {
+    const { entry, inputs: now } = this.require(id);
+    this.checkUnique(entry, resolveInputs(entry.manifest, { ...now, ...inputs }), id);
+  }
+
+  private async installable(serviceId: string): Promise<ServiceCatalogEntry> {
     const { available, architecture, hostNetwork, reason } = await this.availability();
     if (!available) throw this.unavailable(reason);
 
-    const entry = this.catalog.get(request.serviceId);
+    const entry = this.catalog.get(serviceId);
     if (!entry)
       throw new ServiceError(404, "unknown_service", "This service is not in the catalog");
     if (!this.catalog.isCompatible(entry)) {
@@ -477,7 +565,11 @@ export class ServiceManager implements ServiceDataExporter {
     if (!entry.manifest.multiple && this.store.list().some((i) => i.serviceId === entry.id)) {
       throw new ServiceError(409, "already_installed", `${entry.name} is already installed`);
     }
+    return entry;
+  }
 
+  async install(request: InstallRequest): Promise<StartedOperation> {
+    const entry = await this.installable(request.serviceId);
     const name = this.checkName(request.name);
     const inputs = resolveInputs(entry.manifest, request.inputs ?? {});
     this.checkUnique(entry, inputs, null);
@@ -567,10 +659,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   private checkName(given: string, except?: string): string {
-    const name = given.trim();
-    if (!name || name.length > 60 || CONTROL_CHARACTER.test(name)) {
-      throw new ServiceError(400, "invalid_name", "The name is not valid");
-    }
+    const name = checkNameForm(given);
     const taken = this.store
       .list()
       .some((i) => i.id !== except && i.name.toLowerCase() === name.toLowerCase());
@@ -601,6 +690,13 @@ export class ServiceManager implements ServiceDataExporter {
     }
   }
 
+  /** Refuse to rely on a service that is on its way out. */
+  requireStaying(id: string): void {
+    if (this.leaving.has(id)) {
+      throw new ServiceError(409, "busy", `${this.require(id).name} is being uninstalled`);
+    }
+  }
+
   private resolveRequires(
     entry: ServiceCatalogEntry,
     sources: Record<string, ServiceRequirementSource>,
@@ -619,6 +715,7 @@ export class ServiceManager implements ServiceDataExporter {
         throw new ServiceError(400, "requirement_unmet", `${need.capability}: is required`);
       }
       if (source.kind === "instance") {
+        this.requireStaying(source.instanceId);
         const provider = this.store.get(source.instanceId);
         const provides = provider?.entry.manifest.provides.some(
           (p) => p.capability === need.capability,
@@ -636,12 +733,7 @@ export class ServiceManager implements ServiceDataExporter {
       const values: Record<string, string> = {};
       for (const field of need.fields) {
         const value = source.values[field.key] ?? "";
-        const wrong =
-          typeof value !== "string" ||
-          value.length > 1024 ||
-          CONTROL_CHARACTER.test(value) ||
-          (field.required === true && value.trim() === "");
-        if (wrong) {
+        if (!isAcceptedValue(value) || (field.required === true && value.trim() === "")) {
           throw new ServiceError(
             400,
             "invalid_requirement",
@@ -699,15 +791,12 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   /** What uninstalled instances of a service left, by the container it was for. */
-  private async keptData(
-    entry: ServiceCatalogEntry,
-    taken: Set<string>,
-  ): Promise<Array<{ containerName: string; name: string }>> {
+  private async keptData(entry: ServiceCatalogEntry, taken: Set<string>): Promise<KeptData[]> {
     const volumes = await this.docker.listVolumes({
       [LABEL_SOWEL_ID]: this.deps.sowelId,
       [LABEL_SERVICE]: entry.id,
     });
-    const kept = new Map<string, string>();
+    const kept = new Map<string, KeptData>();
     for (const volume of volumes) {
       const suffix = entry.manifest.volumes
         .map((v) => volumeName("", v.name))
@@ -715,10 +804,19 @@ export class ServiceManager implements ServiceDataExporter {
       if (!suffix) continue;
       const containerName = volume.name.slice(0, -suffix.length);
       if (!taken.has(containerName)) {
-        kept.set(containerName, volume.labels[LABEL_NAME] ?? containerName);
+        kept.set(containerName, {
+          containerName,
+          name: volume.labels[LABEL_NAME] ?? containerName,
+          ...(volume.createdAt ? { createdAt: volume.createdAt } : {}),
+        });
       }
     }
-    return [...kept].map(([containerName, name]) => ({ containerName, name }));
+    // Docker lists them in any order: the form must not change under one's eyes.
+    return [...kept.values()].sort(
+      (a, b) =>
+        (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
+        a.containerName.localeCompare(b.containerName),
+    );
   }
 
   /** The Docker network of the services, with Sowel on it when it can be. */
@@ -787,6 +885,8 @@ export class ServiceManager implements ServiceDataExporter {
           409,
           "port_taken",
           `Port ${publish.hostPort} is already used on this machine`,
+          undefined,
+          { port: publish.hostPort },
         );
       }
     }
@@ -828,16 +928,21 @@ export class ServiceManager implements ServiceDataExporter {
     }
     const ref = imageRef(entry, entry.digest);
     if (await this.docker.hasImage(ref)) return;
-    await this.docker.pull(ref, (percent) => {
-      this.eventBus.emit({
-        type: "service.operation.progress",
-        instanceId,
-        operation,
-        step: "pull",
-        status: "running",
-        percent,
+    try {
+      await this.docker.pull(ref, (percent) => {
+        this.eventBus.emit({
+          type: "service.operation.progress",
+          instanceId,
+          operation,
+          step: "pull",
+          status: "running",
+          percent,
+        });
       });
-    });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      throw new ServiceError(503, "download_failed", why, { cause: err });
+    }
   }
 
   private async prepareVolumes(instance: ServiceInstance, created: string[]): Promise<void> {
@@ -992,9 +1097,15 @@ export class ServiceManager implements ServiceDataExporter {
         });
       }
       if (/port is already allocated|address already in use/i.test(message)) {
-        throw new ServiceError(409, "port_taken", "A port it needs is already used", {
-          cause: err,
-        });
+        // "Bind for 0.0.0.0:1883 failed", "listen tcp4 0.0.0.0:1883", "[::]:1883".
+        const port = /[\d\]]:(\d+)/.exec(message)?.[1];
+        throw new ServiceError(
+          409,
+          "port_taken",
+          "A port it needs is already used",
+          { cause: err },
+          port ? { port: Number(port) } : undefined,
+        );
       }
       throw err;
     }
@@ -1060,6 +1171,7 @@ export class ServiceManager implements ServiceDataExporter {
     this.requireSettled(instance);
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
+    this.undone.delete(id);
     try {
       await this.requireOwnContainer(instance);
       await work(instance);
@@ -1095,10 +1207,11 @@ export class ServiceManager implements ServiceDataExporter {
       !JSON.stringify(entry.manifest).includes("instance.name");
     if (onlyName) {
       this.store.update(id, { name });
-      return { instance: this.get(id), done: Promise.resolve() };
+      return { instance: this.get(id), done: Promise.resolve(), failure: Promise.resolve(null) };
     }
 
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
+      undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
         const given = this.givenToServices(id);
@@ -1175,6 +1288,7 @@ export class ServiceManager implements ServiceDataExporter {
     const resolved = this.resolveRequires(entry, sources, id);
 
     return this.operate(id, "update", `${instance.name} update`, {
+      undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
         const given = this.givenToServices(id);
@@ -1703,7 +1817,10 @@ export class ServiceManager implements ServiceDataExporter {
   ): Promise<StartedOperation> {
     const instance = this.require(id);
     this.requireDocker();
-    const consumers = this.consumersOf(id).map((c) => this.require(c).name);
+    const consumers = [
+      ...this.consumersOf(id).map((c) => this.require(c).name),
+      ...(this.wiring?.pluginsOf(id) ?? []),
+    ];
     if (consumers.length > 0) {
       throw new ServiceError(409, "in_use", `Used by ${consumers.join(", ")}`);
     }
@@ -1711,7 +1828,8 @@ export class ServiceManager implements ServiceDataExporter {
     if (options.deleteData && manifest.preciousData && options.confirmName !== instance.name) {
       throw new ServiceError(400, "confirm_name", "Type the service's name to delete its data");
     }
-    return this.operate(id, "uninstall", `${instance.name} uninstall`, {
+    const operation = this.operate(id, "uninstall", `${instance.name} uninstall`, {
+      before: () => this.leaving.add(id),
       work: async (step) => {
         await step("remove", async () => {
           await this.removeOwnContainer(instance);
@@ -1729,11 +1847,13 @@ export class ServiceManager implements ServiceDataExporter {
           await this.forgetRestore(id);
         });
         this.restarts.clear(id);
-        this.alarmed.delete(id);
+        this.endAlarm(id, `${instance.name} was uninstalled`);
         this.eventBus.emit({ type: "service.removed", instanceId: id });
         return null;
       },
     });
+    void operation.done.then(() => this.leaving.delete(id));
+    return operation;
   }
 
   // ── Shared plumbing ───────────────────────────────────────
@@ -1747,7 +1867,12 @@ export class ServiceManager implements ServiceDataExporter {
     id: string,
     operation: ServiceOperation,
     holder: string,
-    run: { before?: () => void; work: (step: Step) => Promise<ServiceState | null> },
+    run: {
+      before?: () => void;
+      work: (step: Step) => Promise<ServiceState | null>;
+      /** A change asked for, put back when it fails: its page says so. */
+      undoes?: boolean;
+    },
   ): StartedOperation {
     const release = this.docker.lock.acquire(holder);
     this.busy.add(id);
@@ -1782,7 +1907,8 @@ export class ServiceManager implements ServiceDataExporter {
       }
     };
 
-    const done = (async () => {
+    this.undone.delete(id);
+    const failure = (async () => {
       try {
         const state = await run.work(step);
         if (state) this.setState(id, state, null);
@@ -1790,18 +1916,28 @@ export class ServiceManager implements ServiceDataExporter {
           { instanceId: id, service: view.name, operation },
           "Service operation done",
         );
+        return null;
       } catch (err) {
         this.logger.error({ err, instanceId: id, operation }, "Service operation failed");
         const reason = err instanceof ServiceError ? err.code : "failed";
         const attention = reason === "device_missing" || reason === "foreign_container";
         this.setState(id, attention ? "needs_attention" : "error", reason);
+        const message = err instanceof Error ? err.message : String(err);
+        if (run.undoes) {
+          this.undone.set(id, { code: reason, message, at: new Date().toISOString() });
+        }
+        return {
+          code: reason,
+          message,
+          ...(err instanceof ServiceError && err.details ? { details: err.details } : {}),
+        };
       } finally {
         this.busy.delete(id);
         release();
         await this.refresh(id);
       }
     })();
-    return { instance: view, done };
+    return { instance: view, done: failure.then(() => undefined), failure };
   }
 
   private owns(

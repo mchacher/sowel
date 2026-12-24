@@ -208,7 +208,7 @@ Sowel redémarre, les migrations s'exécutent automatiquement, les plugins sont 
 
 ## Services gérés (spec 238)
 
-Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Services** ([guide utilisateur](../user/services.md)). Sowel crée leurs conteneurs par le socket Docker, à côté de son propre projet compose.
+Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Connexions** ([guide utilisateur](../user/services.md)). Sowel crée leurs conteneurs par le socket Docker, à côté de son propre projet compose.
 
 - **Prérequis** : un moteur Docker Linux, `amd64` ou `arm64`, et `/var/run/docker.sock` monté dans le conteneur Sowel, comme le fait le compose officiel. Sans le socket, la page ne propose que les fichiers d'une installation manuelle.
 - **Les conteneurs** s'appellent `<projet compose>-<service>` (`sowel-mosquitto`, `sowel-zigbee2mqtt`, puis `sowel-zigbee2mqtt-2`). Ils portent des labels `org.sowel.*` et aucun label compose : `docker compose up --remove-orphans` les laisse tranquilles. Ne les modifiez pas à la main, Sowel les recrée au changement suivant.
@@ -225,6 +225,8 @@ Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Se
 ## Backup et restauration
 
 Les backups capturent SQLite, les données InfluxDB et tous les fichiers `data/*` dynamiques dans un seul ZIP.
+
+Tout ce qui ne peut pas être reconstruit est sauvegardé, y compris les inscriptions MFA (secrets TOTP et codes de secours). Laissés de côté volontairement : les appareils MFA de confiance (un appareil restauré pourrait faire revivre un navigateur révoqué), les actions minutées en attente (restaurées des jours plus tard, elles pourraient déclencher un ordre), les journaux et les compteurs d'exécution. Restaurer une archive antérieure à une table laisse les lignes en place de cette table.
 
 Les sessions ne sont pas sauvegardées : après une restauration, tout le monde se reconnecte. Une restauration ne peut ainsi pas rouvrir une session fermée depuis le backup par un changement de mot de passe, une désactivation ou un changement de rôle (issue #1309).
 

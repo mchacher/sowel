@@ -96,7 +96,7 @@ describe("alarmSourceLabel", () => {
   });
 
   it("names a plugin by its label, and keeps any other source as it is", () => {
-    expect(alarmSourceLabel(t, "zigbee2mqtt")).toBe("Zigbee2MQTT");
+    expect(alarmSourceLabel(t, "zigbee2mqtt")).toBe("Zigbee");
     expect(alarmSourceLabel(t, "Salon, Cuisine")).toBe("Salon, Cuisine");
   });
 });

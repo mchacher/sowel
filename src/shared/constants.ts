@@ -29,12 +29,12 @@ export const PROPERTY_TO_CATEGORY: Record<string, DataCategory> = {
 
   // Temperature
   temperature: "temperature",
-  device_temperature: "temperature",
-  soil_temperature: "temperature",
+  device_temperature: "temperature_device",
+  soil_temperature: "temperature_soil",
 
   // Humidity
   humidity: "humidity",
-  soil_moisture: "humidity",
+  soil_moisture: "humidity_soil",
 
   // Pressure
   pressure: "pressure",
@@ -145,8 +145,13 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   temperature: "number",
   temperature_outdoor: "number",
   temperature_device: "number",
+  temperature_water: "number",
+  temperature_soil: "number",
+  temperature_other: "number",
   humidity: "number",
   humidity_outdoor: "number",
+  humidity_soil: "number",
+  humidity_other: "number",
   pressure: "number",
   luminosity: "number",
   battery: "number",
@@ -168,6 +173,12 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   ev_mileage: "number",
   ev_charge_limit: "number",
   ev_charge_power: "number",
+  // Spec 246 — `cycle_phase` and `appliance_door` are closed sets, left out
+  // for the same reason as `ups_status`.
+  cycle_progress: "number",
+  cycle_remaining_time: "number",
+  cycle_energy: "number",
+  cycle_water: "number",
   power: "number",
   energy: "number",
   voltage: "number",
@@ -297,8 +308,13 @@ export const STREAMING_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCateg
   "current",
   "temperature",
   "temperature_outdoor",
+  "temperature_water",
+  "temperature_soil",
+  "temperature_other",
   "humidity",
   "humidity_outdoor",
+  "humidity_soil",
+  "humidity_other",
   "pressure",
   "luminosity",
   "co2",
@@ -377,8 +393,13 @@ export const STREAMING_TIMEOUT_MS: Partial<Record<DataCategory, number>> = {
   current: 5 * 60 * 1000,
   temperature: 65 * 60 * 1000, // > Zigbee's 1 h max_report_interval
   temperature_outdoor: 65 * 60 * 1000,
+  temperature_water: 65 * 60 * 1000,
+  temperature_soil: 65 * 60 * 1000,
+  temperature_other: 65 * 60 * 1000,
   humidity: 65 * 60 * 1000,
   humidity_outdoor: 65 * 60 * 1000,
+  humidity_soil: 65 * 60 * 1000,
+  humidity_other: 65 * 60 * 1000,
   pressure: 65 * 60 * 1000,
   luminosity: 65 * 60 * 1000,
   co2: 65 * 60 * 1000,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
-import type { DataBindingWithValue } from "../../types";
+import type { DataBindingWithValue, OrderBindingWithDetails } from "../../types";
 
 // #1187 — hls.js left the first load: it is imported when a live view starts
 // (a static import is rejected by the lint rule, see lib/bundle-lint.test.ts).
@@ -46,8 +46,14 @@ vi.mock("../../api", () => ({
   getCameraStreamUrl: (id: string) => `/api/v1/equipments/${id}/camera/stream.m3u8`,
 }));
 
+const snapshot = vi.hoisted(() => ({ error: false }));
 vi.mock("../../hooks/useCameraSnapshot", () => ({
-  useCameraSnapshot: () => ({ url: null, error: false, refresh: () => {} }),
+  useCameraSnapshot: () => ({
+    url: null,
+    takenAt: null,
+    error: snapshot.error,
+    refresh: () => {},
+  }),
 }));
 
 import { CameraPanel } from "./CameraPanel";
@@ -118,5 +124,70 @@ describe("CameraPanel live view (hls.js on demand)", () => {
     });
     expect(hls.instances).toHaveLength(0);
     expect(screen.queryByText("Live view unavailable")).toBeNull();
+  });
+});
+
+// Spec 248 — a camera whose monitoring is off serves no picture: the page says
+// so instead of showing a fault.
+describe("CameraPanel without a picture", () => {
+  const binding = (category: string, value: unknown) =>
+    ({ alias: category, category, value }) as unknown as DataBindingWithValue;
+  const show = (monitoring: boolean) =>
+    render(
+      <CameraPanel
+        dataBindings={[
+          binding("camera_snapshot_url", "http://cam"),
+          binding("camera_monitoring", monitoring),
+          binding("camera_detection", "human"),
+        ]}
+        orderBindings={[]}
+        equipmentId="eq-1"
+        onExecuteOrder={async () => {}}
+      />,
+    );
+
+  beforeEach(() => {
+    snapshot.error = true;
+  });
+
+  it("explains it by the monitoring being off, with nothing to retry", () => {
+    show(false);
+    expect(screen.getByText("Monitoring is off.")).toBeTruthy();
+    expect(screen.queryByText("Snapshot unavailable")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+  });
+
+  it("keeps the fault and its retry when monitoring is on", () => {
+    show(true);
+    expect(screen.getByText("Snapshot unavailable")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it.each([
+    [undefined, true],
+    ["annex-1", false],
+  ])("says why an order failed, unless the page does (annex %s)", async (annexId, said) => {
+    render(
+      <CameraPanel
+        dataBindings={[binding("camera_monitoring", true)]}
+        orderBindings={
+          [
+            { alias: "monitoring", category: "set_camera_monitoring" },
+          ] as unknown as OrderBindingWithDetails[]
+        }
+        equipmentId="eq-1"
+        annexId={annexId}
+        onExecuteOrder={async () => {
+          throw new Error("boom");
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Monitoring on" }));
+    expect(screen.queryByRole("status") !== null).toBe(said);
+  });
+
+  it("names the last detection in the user's language", () => {
+    show(true);
+    expect(screen.getByText("person")).toBeTruthy();
   });
 });

@@ -54,7 +54,8 @@ import {
   useChannelOptionLabel,
 } from "../components/publishers/notification-channels";
 import { ChannelConfigFields } from "../components/publishers/ChannelConfigFields";
-import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { PageAddButton, PageHeader } from "../components/layout/PageHeader";
+import { btnPrimary, btnSecondary } from "../components/ui/buttons";
 
 const DEFAULT_THROTTLE_MS = 300_000; // 5 min
 
@@ -103,9 +104,15 @@ export function NotificationPublishersPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <div className="lg:mb-6">
-        <h1 className={TOP_LEVEL_H1}>{t("notifPublishers.title")}</h1>
-      </div>
+      <PageHeader
+        title={t("notifPublishers.title")}
+        actions={
+          <PageAddButton
+            label={t("notifPublishers.newPublisher")}
+            onClick={() => setShowCreate(true)}
+          />
+        }
+      />
 
       {/* Web Push on this device lives in Settings > Account (#1199) */}
       <p className="text-small text-text-secondary mb-4">
@@ -114,17 +121,6 @@ export function NotificationPublishersPage() {
           {t("notifPublishers.pushMovedLink")}
         </Link>
       </p>
-
-      {/* Actions */}
-      <div className="flex items-center gap-3 mb-4">
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover transition-colors"
-        >
-          <Plus size={14} />
-          {t("notifPublishers.newPublisher")}
-        </button>
-      </div>
 
       {/* Create form */}
       {showCreate && (
@@ -257,11 +253,7 @@ function PublisherForm({
         />
         {error && <div className="text-micro text-error">{error}</div>}
         <div className="flex items-center gap-2">
-          <button
-            type="submit"
-            disabled={saving || !canSubmit}
-            className="px-4 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
-          >
+          <button type="submit" disabled={saving || !canSubmit} className={btnPrimary}>
             {saving ? (
               <Loader2 size={14} className="animate-spin" />
             ) : publisher ? (
@@ -270,11 +262,7 @@ function PublisherForm({
               t("common.create")
             )}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-1.5 text-small text-text-secondary hover:text-text transition-colors"
-          >
+          <button type="button" onClick={onCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         </div>
@@ -743,15 +731,11 @@ function MappingRow({
           <button
             type="submit"
             disabled={saving || !message.trim() || !sourceId || !sourceKey}
-            className="px-3 py-1 bg-primary-fill text-white text-caption rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+            className={btnPrimary}
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : t("common.save")}
           </button>
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="px-3 py-1 text-caption text-text-secondary hover:text-text transition-colors"
-          >
+          <button type="button" onClick={handleCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         </div>
@@ -920,15 +904,11 @@ function AddMappingForm({
         <button
           type="submit"
           disabled={saving || !message.trim() || !sourceId || !sourceKey}
-          className="px-3 py-1 bg-primary-fill text-white text-caption rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+          className={btnPrimary}
         >
           {t("notifPublishers.addMapping")}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1 text-caption text-text-secondary hover:text-text transition-colors"
-        >
+        <button type="button" onClick={onCancel} className={btnSecondary}>
           {t("common.cancel")}
         </button>
       </div>

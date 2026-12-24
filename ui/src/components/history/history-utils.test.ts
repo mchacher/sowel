@@ -222,12 +222,16 @@ describe("booleanTickLabels", () => {
 describe("measurementUnits", () => {
   it("lists the distinct quantities in insertion order", () => {
     expect(measurementUnits(["temperature", "humidity"])).toEqual(["°C", "%"]);
+    // Spec 245 — every temperature shares one axis, whatever it measures.
+    expect(
+      measurementUnits(["temperature", "temperature_water", "temperature_other", "humidity_soil"]),
+    ).toEqual(["°C", "%"]);
     expect(measurementUnits(["humidity", "temperature"])).toEqual(["%", "°C"]);
   });
 
   it("groups same-unit categories together", () => {
     // Two temperatures compare directly — one scale, not two.
-    expect(measurementUnits(["temperature", "temperature_outdoor"])).toEqual(["°C", ""]);
+    expect(measurementUnits(["temperature", "temperature_outdoor"])).toEqual(["°C"]);
     // Humidity and battery are both percentages.
     expect(measurementUnits(["humidity", "battery"])).toEqual(["%"]);
   });

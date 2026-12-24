@@ -4,13 +4,12 @@ import {
   Box,
   Radio,
   Calendar,
+  ChefHat,
   ReceiptText,
   Sun,
   Plug,
   Router,
-  Package,
   Send,
-  Server,
   Bell,
   Users,
   CircleArrowUp,
@@ -48,6 +47,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { to: "/equipments", labelKey: "nav.equipments", icon: Box, group: "property", adminOnly: false },
   { to: "/devices", labelKey: "nav.devices", icon: Radio, group: "property", adminOnly: true },
   { to: "/calendar", labelKey: "nav.calendar", icon: Calendar, group: "property", adminOnly: true },
+  // Spec 242 — the automations of the house.
+  { to: "/recipes", labelKey: "nav.recipes", icon: ChefHat, group: "property", adminOnly: true },
   {
     to: "/contract",
     labelKey: "nav.contract",
@@ -56,19 +57,11 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     adminOnly: true,
   },
   { to: "/solar", labelKey: "nav.solar", icon: Sun, group: "energy", adminOnly: true },
+  // Spec 243 — the integrations, and the services they run on.
   {
-    to: "/integrations",
-    labelKey: "nav.integrations",
+    to: "/connections",
+    labelKey: "nav.connections",
     icon: Plug,
-    group: "connections",
-    adminOnly: true,
-  },
-  { to: "/plugins", labelKey: "nav.plugins", icon: Package, group: "connections", adminOnly: true },
-  // Spec 238 — the services Sowel runs beside itself.
-  {
-    to: "/services",
-    labelKey: "nav.services",
-    icon: Server,
     group: "connections",
     adminOnly: true,
   },

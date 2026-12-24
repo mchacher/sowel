@@ -652,9 +652,6 @@ export class ZoneAggregator {
         continue;
       }
       if (binding.category === "shutter_position" && equipmentType !== "shutter") continue;
-      // Online, only the alias "temperature" feeds the zone temperature (not a
-      // setpoint, an outside or a water temperature): same here.
-      if (binding.category === "temperature" && binding.alias !== "temperature") continue;
       categories.add(binding.category);
     }
     return categories;
@@ -781,9 +778,9 @@ export class ZoneAggregator {
 
       switch (category) {
         case "temperature":
-          // Only aggregate actual temperature readings (alias "temperature"),
-          // not setpoints or outside temperatures from thermostats
-          if (typeof value === "number" && binding.alias === "temperature") {
+          // The category is the room's air and nothing else (spec 245): the
+          // alias, which the owner may rename, plays no part.
+          if (typeof value === "number") {
             acc.temperatureSum += value;
             acc.temperatureCount += 1;
           }

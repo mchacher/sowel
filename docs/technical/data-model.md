@@ -218,13 +218,13 @@ All events are typed via `EngineEvent`, a TypeScript discriminated union. Handle
 
 ### Device
 
-| Event                   | Payload                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `device.discovered`     | `device: Device`                                                                  |
-| `device.removed`        | `deviceId, deviceName`                                                            |
-| `device.status_changed` | `deviceId, deviceName, status`                                                    |
-| `device.data.updated`   | `deviceId, deviceName, dataId, key, value, previous, timestamp, sourceTimestamp?` |
-| `device.heartbeat`      | `deviceId, timestamp`                                                             |
+| Event                   | Payload                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `device.discovered`     | `device: Device`                                                                            |
+| `device.removed`        | `deviceId, deviceName`                                                                      |
+| `device.status_changed` | `deviceId, deviceName, status`                                                              |
+| `device.data.updated`   | `deviceId, deviceName, dataId, key, value, previous, timestamp, sourceTimestamp?, private?` |
+| `device.heartbeat`      | `deviceId, timestamp`                                                                       |
 
 ### Zone
 
@@ -242,13 +242,13 @@ All events are typed via `EngineEvent`, a TypeScript discriminated union. Handle
 | `equipment.created`        | `equipment: Equipment`                                                |
 | `equipment.updated`        | `equipment: Equipment`                                                |
 | `equipment.removed`        | `equipmentId, equipmentName, zoneId`                                  |
-| `equipment.data.changed`   | `equipmentId, alias, value, previous, sourceTimestamp?`               |
+| `equipment.data.changed`   | `equipmentId, alias, value, previous, sourceTimestamp?, private?`     |
 | `equipment.order.started`  | `equipmentId, orderAlias, source?`                                    |
 | `equipment.order.executed` | `equipmentId, orderAlias, value, source?, partOf?, composite?`        |
 | `equipment.order.failed`   | `equipmentId, orderAlias, value, error`                               |
 | `equipment.order.outcome`  | `equipmentId, orderAlias, value, status, expected?, detail?, source?` |
 
-`equipment.order.outcome` (spec 188) is the outcome of a gate impulse or a shutter Open / Close, read by the spec 141 `OrderConfirmationTracker` from the state the device reports (`pending`, `moving`, `confirmed`, `fault`, `unconfirmed`), and broadcast on the `equipments` topic. Such orders are never re-dispatched. Their alarms (source `order-confirmation`) carry `messageKey` / `messageParams` (`alarms.orderOutcome.*`): the banner and the Activity feed word them in the viewer's language, Web Push in each recipient's `preferences.language`, and `message` is the same text in English (Telegram, logs). The other orders' alarms (« Order not confirmed: … ») and every recovery carry a key too (`alarms.orderOutcome.notConfirmed*`, `recovered`, `superseded`, #1151) while their `message` keeps its legacy English line, and the UI names the source « Order follow-up » rather than its id. A key on any other source is ignored, and stripped from plugin-emitted alarms.
+`equipment.order.outcome` (spec 188) is the outcome of a gate impulse or a shutter Open / Close, read by the spec 141 `OrderConfirmationTracker` from the state the device reports (`pending`, `moving`, `confirmed`, `fault`, `unconfirmed`), and broadcast on the `equipments` topic. Such orders are never re-dispatched. Their alarms (source `order-confirmation`) carry `messageKey` / `messageParams` (`alarms.orderOutcome.*`): the banner and the Activity feed word them in the viewer's language, Web Push in each recipient's `preferences.language`, and `message` is the same text in English (Telegram, logs). The other orders' alarms (« Order not confirmed: … ») and every recovery carry a key too (`alarms.orderOutcome.notConfirmed*`, `recovered`, `superseded`, #1151) while their `message` keeps its legacy English line, except an EV charger's start that the car declines (`vehicleNotAsking`, #1522), worded like the tracked ones, and the UI names the source « Order follow-up » rather than its id. A key on any other source is ignored, and stripped from plugin-emitted alarms.
 
 ### Recipe
 
@@ -364,6 +364,7 @@ row with an annex is changed only by the mirror; every other change is 409 `Mana
 | Event                        | Payload                                                   |
 | ---------------------------- | --------------------------------------------------------- |
 | `service.status.changed`     | `instanceId, state, reason`                               |
+| `service.setup.changed`      | `job` (spec 243)                                          |
 | `service.removed`            | `instanceId`                                              |
 | `service.operation.progress` | `instanceId, operation, step, status, percent?, message?` |
 

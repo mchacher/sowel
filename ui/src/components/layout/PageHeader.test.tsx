@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { Plus } from "lucide-react";
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, userEvent } from "../../test-utils";
-import { PageHeader, PageHeaderButton } from "./PageHeader";
+import { PageHeader, PageAddButton } from "./PageHeader";
 
 // Spec 196, FR-1 — on a phone the header actions wrap under the title and the
 // add button shrinks to its icon; the label must survive as its accessible name.
@@ -40,9 +40,9 @@ describe("PageHeader", () => {
   });
 });
 
-describe("PageHeaderButton", () => {
+describe("PageAddButton", () => {
   it("keeps its label as accessible name when only the icon shows", () => {
-    render(<PageHeaderButton icon={Plus} label="Ajouter une zone" onClick={() => {}} />);
+    render(<PageAddButton label="Ajouter une zone" onClick={() => {}} />);
     const button = screen.getByRole("button", { name: "Ajouter une zone" });
     expect(button.getAttribute("aria-label")).toBe("Ajouter une zone");
     // The visible label is hidden below 640 px, shown from `sm` up.
@@ -51,8 +51,19 @@ describe("PageHeaderButton", () => {
 
   it("calls onClick", async () => {
     const onClick = vi.fn();
-    render(<PageHeaderButton icon={Plus} label="Ajouter" onClick={onClick} />);
+    render(<PageAddButton label="Ajouter" onClick={onClick} />);
     await userEvent.click(screen.getByRole("button", { name: "Ajouter" }));
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("is a link when it opens a page", () => {
+    render(
+      <MemoryRouter>
+        <PageAddButton label="Ajouter" to="/connections/add" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Ajouter" }).getAttribute("href")).toBe(
+      "/connections/add",
+    );
   });
 });

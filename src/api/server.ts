@@ -74,6 +74,7 @@ import { registerSystemRoutes } from "./routes/system.js";
 import { registerAuditRoutes } from "./routes/audit.js";
 import { registerSharedAccessRoutes } from "./routes/shared-access.js";
 import { registerAnnexRoutes } from "./routes/annexes.js";
+import { registerSetupRoutes } from "./routes/setup.js";
 import { registerServiceRoutes } from "./routes/services.js";
 import type { AuditLogger } from "../core/audit-logger.js";
 import type { PvForecaster } from "../energy/pv/pv-forecaster.js";
@@ -100,6 +101,9 @@ interface ServerDeps {
   serviceManager?: import("../services/service-manager.js").ServiceManager;
   serviceCatalog?: import("../services/service-catalog.js").ServiceCatalog;
   serviceWiring?: import("../services/service-wiring.js").ServiceWiring;
+  /** Spec 243 — an integration set up with its services. */
+  setupRunner?: import("../services/setup-runner.js").SetupRunner;
+  capabilities?: Record<string, import("../shared/types.js").CapabilityInfo>;
   recipeManager: RecipeManager;
   modeManager: ModeManager;
   calendarManager: CalendarManager;
@@ -148,6 +152,7 @@ interface ServerDeps {
   };
   sunlightManager: SunlightManager;
   eventBus: EventBus;
+  activeAlarms?: import("../core/active-alarms.js").ActiveAlarmTracker;
   integrationRegistry: IntegrationRegistry;
   logBuffer: LogRingBuffer;
   activityBuffer: ActivityBuffer;
@@ -182,6 +187,8 @@ export async function createServer(deps: ServerDeps) {
     serviceManager,
     serviceCatalog,
     serviceWiring,
+    setupRunner,
+    capabilities,
     recipeManager,
     modeManager,
     calendarManager,
@@ -215,6 +222,7 @@ export async function createServer(deps: ServerDeps) {
     tzInfo,
     sunlightManager,
     eventBus,
+    activeAlarms,
     integrationRegistry,
     logBuffer,
     activityBuffer,
@@ -371,7 +379,13 @@ export async function createServer(deps: ServerDeps) {
   app.get("/api/v1/openapi.json", async () => app.swagger());
 
   // Register routes
-  registerHealthRoutes(app, { deviceManager, integrationRegistry, authService, logger });
+  registerHealthRoutes(app, {
+    deviceManager,
+    integrationRegistry,
+    authService,
+    activeAlarms,
+    logger,
+  });
   // Set further down, with the services: a logout also ends their interfaces.
   let endServiceUis: (userId: string) => void = () => {};
   registerAuthRoutes(app, {
@@ -407,6 +421,7 @@ export async function createServer(deps: ServerDeps) {
     eventBus,
     auditLogger,
     userManager,
+    settingInfo: (id, key) => packageManager.settingInfo(id, key),
     logger,
   });
   registerIntegrationRoutes(app, {
@@ -415,6 +430,8 @@ export async function createServer(deps: ServerDeps) {
     deviceManager,
     pluginLoader,
     annexCount: annexManager ? () => annexManager.getAll().length : undefined,
+    resolveConnection: (manifest) => packageManager.resolveConnection(manifest),
+    serviceWiring,
     logger,
   });
   registerButtonActionRoutes(app, { buttonActionManager, logger });
@@ -436,6 +453,14 @@ export async function createServer(deps: ServerDeps) {
       serviceManager,
       serviceCatalog,
       serviceWiring,
+      auditLogger,
+      userManager,
+    });
+  if (serviceWiring && setupRunner)
+    registerSetupRoutes(app, {
+      setupRunner,
+      serviceWiring,
+      capabilities: capabilities ?? {},
       auditLogger,
       userManager,
     });
@@ -476,7 +501,10 @@ export async function createServer(deps: ServerDeps) {
     pluginLoader,
     recipeLoader,
     integrationRegistry,
-    onUninstalled: (pluginId) => serviceWiring?.forgetPlugin(pluginId),
+    onUninstalled: (pluginId) => {
+      serviceWiring?.forgetPlugin(pluginId);
+      equipmentManager.forgetIntegration(pluginId);
+    },
     auditLogger,
     userManager,
     logger,

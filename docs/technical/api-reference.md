@@ -46,13 +46,13 @@ Sowel exposes a REST API under `/api/v1/` and a WebSocket endpoint at `/ws`. All
 
 Public endpoints -- no auth required for `status` and `setup`.
 
-| Method | Path                   | Description                                                                                                                                                                                                                                                           |
-| ------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/auth/status`  | Check if first-run setup is required. Returns `{ setupRequired: boolean }`.                                                                                                                                                                                           |
-| `POST` | `/api/v1/auth/setup`   | Create the first admin user (first-run only). Body: `{ username, password, displayName, language? }`. Returns JWT tokens.                                                                                                                                             |
-| `POST` | `/api/v1/auth/login`   | Authenticate. Body: `{ username, password, trustedDeviceToken? }`. Returns `{ accessToken, refreshToken }`, or `{ mfaRequired: true, mfaToken }` if the account has TOTP MFA enabled and `trustedDeviceToken` is absent/invalid (spec 151). Rate limited: 10 req/min. |
-| `POST` | `/api/v1/auth/refresh` | Refresh access token. Body: `{ refreshToken }`. Returns new token pair.                                                                                                                                                                                               |
-| `POST` | `/api/v1/auth/logout`  | Invalidate refresh token. Body: `{ refreshToken }`. Returns 204.                                                                                                                                                                                                      |
+| Method | Path                   | Description                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/auth/status`  | Check if first-run setup is required. Returns `{ setupRequired: boolean }`.                                                                                                                                                                                                                                                                                                                      |
+| `POST` | `/api/v1/auth/setup`   | Create the first admin user (first-run only). Body: `{ username, password, displayName, language? }`. Returns JWT tokens.                                                                                                                                                                                                                                                                        |
+| `POST` | `/api/v1/auth/login`   | Authenticate. Body: `{ username, password, trustedDeviceToken? }`. Returns `{ accessToken, refreshToken }`, or `{ mfaRequired: true, mfaToken }` if the account has TOTP MFA enabled and `trustedDeviceToken` is absent/invalid (spec 151). Rate limited: 10 req/min per IP, and `429` + `Retry-After` after 10 wrong codes for the same account in 15 minutes (TOTP and backup codes together). |
+| `POST` | `/api/v1/auth/refresh` | Refresh access token. Body: `{ refreshToken }`. Returns new token pair.                                                                                                                                                                                                                                                                                                                          |
+| `POST` | `/api/v1/auth/logout`  | Invalidate refresh token. Body: `{ refreshToken }`. Returns 204.                                                                                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -134,15 +134,15 @@ button bound to a mode, neither of which carries a role.
 
 Authenticated user's own profile and tokens.
 
-| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/me`             | Get current user profile.                                                                                                                                                                                                                                                                                                                                                                                         |
-| `PUT`    | `/api/v1/me`             | Update display name. Body: `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                     |
-| `PUT`    | `/api/v1/me/preferences` | Update preferences (language, theme, etc.). Body: `{ preferences }`.                                                                                                                                                                                                                                                                                                                                              |
-| `PUT`    | `/api/v1/me/password`    | Change password. Body: `{ currentPassword, newPassword }`. Ends every session of the account at once (refresh tokens deleted, access tokens issued before the change refused) and, when called with a session (JWT), returns a fresh `{ accessToken, refreshToken, expiresIn, user }` that the client must adopt. Called with an API token, it returns `{ success: true }` only, and the API token keeps working. |
-| `GET`    | `/api/v1/me/tokens`      | List own API tokens.                                                                                                                                                                                                                                                                                                                                                                                              |
-| `POST`   | `/api/v1/me/tokens`      | Create API token. Body: `{ name, expiresAt? }`. Returns token string (shown only once).                                                                                                                                                                                                                                                                                                                           |
-| `DELETE` | `/api/v1/me/tokens/:id`  | Revoke an API token. Returns 204.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/me`             | Get current user profile.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PUT`    | `/api/v1/me`             | Update display name. Body: `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `PUT`    | `/api/v1/me/preferences` | Update preferences (language, theme, etc.). Body: `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `PUT`    | `/api/v1/me/password`    | Change password. Body: `{ currentPassword, newPassword }`. Ends every session of the account at once (refresh tokens deleted, access tokens issued before the change refused) and, when called with a session (JWT), returns a fresh `{ accessToken, refreshToken, expiresIn, user }` that the client must adopt. Called with an API token, it returns `{ success: true }` only, and the API token keeps working.                                                     |
+| `GET`    | `/api/v1/me/tokens`      | List own API tokens.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `POST`   | `/api/v1/me/tokens`      | Create API token. Body: `{ name, expiresAt?, scope? }`. Returns token string (shown only once). `scope: "assistant"` (spec 241) limits the token to `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent` and the `equipments` WebSocket topic; anything else answers 403 `{ code: "token_scope" }`. The token string starts with `swa_`. The owner's role still applies. The list returns each token's `scope` (`null` = full role). |
+| `DELETE` | `/api/v1/me/tokens/:id`  | Revoke an API token. Returns 204.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -317,10 +317,11 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                         |
-| -------- | ------------------------------------------------- | --------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                  |
+| Method   | Path                                              | Description                                                                                                                                                                           |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Add a DataBinding. Body: `{ deviceDataId, alias }`.                                                                                                                                   |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Say what a temperature or a humidity measures (spec 245). Body: `{ category }`, a category of the same kind, or `null` for the default. Returns 204; 400 for another kind of reading. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Remove a DataBinding. Returns 204.                                                                                                                                                    |
 
 ### Order Bindings
 
@@ -339,11 +340,17 @@ browser never learns the camera's real address or the plugin's upstream
 credentials — no plugin code runs on this path at all, it is a plain HTTP
 proxy over whatever URL is currently bound.
 
-| Method | Path                                                   | Description                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/equipments/:id/camera/snapshot`               | Current still frame. Binary passthrough of the upstream `Content-Type`.                                                                                                                        |
-| `GET`  | `/api/v1/equipments/:id/camera/stream`                 | Live stream. HLS manifests are rewritten to route segments through the sub-resource proxy below; other content types are passed through as-is (e.g. MJPEG).                                    |
-| `GET`  | `/api/v1/equipments/:id/camera/stream/segment?u=<url>` | Sub-resource proxy for HLS segments/child playlists referenced by a rewritten manifest. `u` must resolve to the same origin as the camera's current `camera_stream_url` value — 403 otherwise. |
+The address itself never leaves the server, whatever the role: some vendors
+serve the picture to anyone who has it. Wherever the API or the WebSocket
+carries one of these two values, a client reads `"[private]"` instead. A value
+that is not set stays `null`, so a client can still tell whether the camera has
+a picture to offer.
+
+| Method | Path                                                   | Description                                                                                                                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/equipments/:id/camera/snapshot`               | Current still frame. Binary passthrough of the upstream `Content-Type`.                                                                                                                                                                                                                                                   |
+| `GET`  | `/api/v1/equipments/:id/camera/stream`                 | Live stream. HLS manifests are rewritten to route segments through the sub-resource proxy below; other content types are passed through as-is (e.g. MJPEG).                                                                                                                                                               |
+| `GET`  | `/api/v1/equipments/:id/camera/stream/segment?u=<ref>` | Sub-resource proxy for HLS segments/child playlists referenced by a rewritten manifest. `u` is the opaque reference written in the manifest: 400 for anything else, or for a reference made before Sowel restarted. It must resolve to the same origin as the camera's current `camera_stream_url` value — 403 otherwise. |
 
 **Binding-gated, enforced server-side, not just hidden in the UI:**
 
@@ -558,13 +565,18 @@ Live updates on the `energy` WebSocket topic: `energy.ev_session.updated` (`{ se
 
 Admin-only routes for managing device integration plugins.
 
-| Method | Path                               | Description                                                                                                                                   |
-| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. |
-| `POST` | `/api/v1/integrations/:id/start`   | Start an integration.                                                                                                                         |
-| `POST` | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                          |
-| `POST` | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                        |
-| `POST` | `/api/v1/integrations/:id/refresh` | Force a data refresh (polling integrations only).                                                                                             |
+| Method   | Path                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. **Spec 243**: `connection` (how it is presented: name, group, `kind`, texts and limits of its settings), `lastSeen` (the last time one of its devices answered), `latestVersion` when a newer one is published, `sources` (where it takes each requirement from), `missing` (required ones it has not, unless its devices answer) and `serviceIssues` (every managed service at fault, the first to fix first). |
+| `POST`   | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `POST`   | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST`   | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST`   | `/api/v1/integrations/:id/refresh` | Force a data refresh (integrations with `supportsRefresh`). 500 with the reason when it fails.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `GET`    | `/api/v1/integrations/:id/pairing` | Whether new devices are let in: `{ open, secondsLeft, joining, networks? }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `POST`   | `/api/v1/integrations/:id/pairing` | Lets new devices in. Body `{ seconds?, network? }`: 254 s by default and at most, the first network by default. Answers with the state.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `DELETE` | `/api/v1/integrations/:id/pairing` | Stops letting new devices in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+The pairing routes are for admins, and for an integration with `supportsPairing`. Refusals carry a `code`: `pairing_unsupported` (400), `not_connected` (409), `pairing_failed` (502, with the reason).
 
 ---
 
@@ -572,25 +584,25 @@ Admin-only routes for managing device integration plugins.
 
 Admin-only routes for third-party plugin management.
 
-| Method | Path                             | Description                                                                        |
-| ------ | -------------------------------- | ---------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                            |
-| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`).  |
-| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                 |
-| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                           |
-| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).              |
-| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.            |
-| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                |
-| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only). |
-| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                |
-| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                             |
-| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                           |
+| Method | Path                             | Description                                                                                                                                                     |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                                                                                                         |
+| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`). **Spec 243**: an integration carries `settings`, `requires` and `connection`. |
+| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                                                                                              |
+| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                                                                                                        |
+| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).                                                                                           |
+| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.                                                                                         |
+| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                                                                                             |
+| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only).                                                                              |
+| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                                                                                             |
+| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                                                                                                          |
+| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                                                                                                        |
 
 The plugin bodies are schema-validated (issue #597). `repo` must carry the `owner/repo` shape when **adding a personal source** and when **installing**: it is interpolated into a `api.github.com/repos/<repo>` URL and joined onto the plugin directory, so its shape is a security boundary. Removal only needs a non-empty key, since it is a lookup against what is already stored. On the two `sources` routes `repo` is trimmed before it is checked, so a paste with a trailing newline still works, and a non-string `repo` there now answers 400 where it used to crash the handler with a 500 (install already answered 400).
 
 `confirmed` and `expectedSha256`, on install and update, accept their own type or `null`, `null` meaning absent as it always did. A value of the wrong type is now refused: `"confirmed": "true"` used to install as though confirmed, because the flag was only read for truthiness, which silently defeated the confirmation step. A body that is not an object is refused on update, where it used to be destructured into nothing and update anyway.
 
-Every write here is admin-only, enforced before validation so a non-admin sending a malformed body still learns it is not allowed. `GET /api/v1/plugins/:id/oauth/callback` is the exception and carries no session at all: the OAuth provider redirects to it.
+Every write here is admin-only, enforced before validation so a non-admin sending a malformed body still learns it is not allowed. `GET /api/v1/plugins/:id/oauth/callback` is the exception and carries no session at all: the OAuth provider redirects to it. It is bound to the admin's click instead: `GET /plugins/:id/oauth/url` sets a random single-use `state` (10 minutes, replacing any `state` the plugin put in its URL) and the callback refuses anything else with `?oauth_error=state`, before the plugin is called.
 
 !!! note "Confirmation handshakes (409)"
 `install` and `update` answer `409` when an explicit confirmation is required:
@@ -604,10 +616,10 @@ Every write here is admin-only, enforced before validation so a non-admin sendin
 
 Admin-only key-value settings store (used for integration config, home settings, etc.).
 
-| Method | Path               | Description                                                        |
-| ------ | ------------------ | ------------------------------------------------------------------ |
-| `GET`  | `/api/v1/settings` | Get all settings.                                                  |
-| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                            |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Get all settings.                                                                                                                                                                                                                                                                      |
+| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. **Spec 243**: `400` with `code: "invalid_setting"` and `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) when a new value is outside the limits its integration declares; nothing is saved. |
 
 ---
 
@@ -860,7 +872,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | Method   | Path                                            | Description                                                                                                       |
 | -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/services/availability`                 | Whether Sowel can install services here, and why not: `{ available, reason, architecture, hostNetwork }`.         |
-| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`.                                                                        |
+| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`. `?refresh=true` reads the published one first.                         |
 | `GET`    | `/api/v1/services/host/serial-devices`          | USB serial devices of the host, with the adapter type when known.                                                 |
 | `GET`    | `/api/v1/services/instances`                    | The installed services.                                                                                           |
 | `GET`    | `/api/v1/services/instances/:id`                | One of them.                                                                                                      |
@@ -878,11 +890,32 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | `GET`    | `/api/v1/plugins/:id/requirements`              | What a plugin needs, and the services linked to it.                                                               |
 | `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Link services to a need. Body: `{ instanceIds }`; an empty list detaches.                                         |
 
-A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` lists each set of data with its `name`, `containerName` and `createdAt`.
 
-An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version.
+An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version. `undone` (`{ code, message, at }`) tells that its last change did not work and that it runs as before, until the next operation or a restart of Sowel.
 
-Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`).
+Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`). **Spec 243**: `service.setup.changed` (`job`, or `null` once a failed one is dismissed).
+
+#### An integration and its services in one go (spec 243)
+
+| Method   | Endpoint                         | Description                                                                                                                                                                                    |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/integrations/:id/setup` | Download an integration, install the services it needs, link them, save its settings, start it. Body below. 202 with the job; everything is checked first, and a refusal starts nothing.       |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`. The job carries its `request`, without any secret.                                                                        |
+| `DELETE` | `/api/v1/integrations/setup`     | Dismiss a failed job. 409 while one runs.                                                                                                                                                      |
+| `GET`    | `/api/v1/services/capabilities`  | Per capability: its label, the fields of an external one, how to try it, what a device signs in with.                                                                                          |
+| `GET`    | `/api/v1/services/external`      | The services that run elsewhere, read from the settings in use: `key`, `capability`, `values` (no secret), `integrations`, `instances`.                                                        |
+| `PUT`    | `/api/v1/services/external/:key` | New values, for all its users. Body: `{ values }`; a secret left empty is kept. 202 with a job.                                                                                                |
+| `POST`   | `/api/v1/services/probe`         | Try an address once. Body: `{ capability, values }` or `{ key, values? }`. Answers `{ result }`: `ok`, `unreachable`, `refused`, `malformed` (not an address, nothing was tried) or `unknown`. |
+
+Body of a setup: `{ settings?, sources?, alsoFor?, confirmed? }`. An integration of the registry that is not installed yet is downloaded first, so the caller can leave at once (one from a personal source is installed beforehand, by fingerprint). `confirmed` accepts a community plugin. `sources` gives each capability one of:
+
+- `{ kind: "instance", instanceIds, inputs? }`: installed services, whose inputs may change on the way;
+- `{ kind: "new", serviceId, name?, inputs?, keptData? }`: install one. What it requires must be in `sources` too;
+- `{ kind: "external", key }` or `{ kind: "external", values }`: on another machine;
+- `{ kind: "none" }`: do without, for an optional requirement.
+
+`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, with `owner`: ask, then send again with `confirmed`), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. A job that ends with `integration_not_loaded` has set everything up, but Sowel could not load the integration: its logs say why. After a failure, the same request goes on: what was installed is taken as it is. A chosen service that is stopped is started, one that is broken is made again. The job is in memory: after a restart of Sowel, the integration shows what is `missing`, and the services already installed are chosen as `instance`. A failed job carries `error: { code, message, port? }`, `port` being the one already taken.
 
 ---
 
@@ -1047,14 +1080,24 @@ integration statuses, the device counts and the engine version:
   "status": "ok",
   "uptime": { "ms": 10212688, "human": "2h 50m" },
   "integrations": { "zigbee2mqtt": { "status": "connected" } },
+  "alarms": [
+    {
+      "alarmId": "order-fail:eq1",
+      "level": "error",
+      "source": "order-confirmation",
+      "message": "..."
+    }
+  ],
   "devices": { "total": 110, "online": 100, "offline": 4, "unknown": 6 },
   "version": "1.69.0"
 }
 ```
 
+`alarms` lists the alarms raised and not yet resolved (`system.alarm.raised` minus `system.alarm.resolved`, in memory, at most 200). The UI rebuilds its banner from it after a reconnect, so an alarm resolved while the socket was down does not stay. Every role gets it, as every role receives the alarm events.
+
 The engine version and the installed plugin list are reconnaissance material, so they are not
 served anonymously (issue #926). A token that is absent, malformed or expired degrades to the
-anonymous shape rather than failing, so a monitor is never broken by a stale credential.
+anonymous shape (so does a scoped token) rather than failing, so a monitor is never broken by a stale credential.
 
 ---
 
@@ -1062,7 +1105,7 @@ anonymous shape rather than failing, so a monitor is never broken by a stale cre
 
 **Endpoint**: `ws://<host>:3000/ws?token=<jwt_or_api_token>`
 
-Authentication is passed via the `token` query parameter. Both JWT access tokens and API tokens (`swl_` prefix) are accepted.
+Authentication is passed via the `token` query parameter. Both JWT access tokens and API tokens (`swl_` prefix, or `swa_` for a scoped token) are accepted. A token deleted with `DELETE /me/tokens/:id` closes the sockets opened with it (code 1008).
 
 ### Connection
 
@@ -1110,6 +1153,10 @@ Events are batched every 200ms and sent as a JSON array. High-frequency data eve
 ```
 
 The `equipment.status.changed` event (spec 116) is emitted by the EquipmentStatusTracker on every transition between `online` / `degraded` / `offline`. Deduplicated per equipment ID per batch.
+
+### Assistant-scoped clients (spec 241)
+
+A client connected with an `assistant` token receives only `equipment.*` events, whatever its owner's role: no `system` event reaches it (no publisher configuration, shared access, service or update event), and no other topic. It never gets admin-level redaction exemptions either. The welcome message is not an event and is still sent.
 
 ### Role filtering (security audit S01)
 

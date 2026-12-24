@@ -22,6 +22,20 @@ const BACKUP_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const totp = new OTP({ strategy: "totp" });
 
+/** Failed second-factor attempts allowed per user inside MFA_FAIL_WINDOW_MS. */
+export const MFA_MAX_FAILURES = 10;
+export const MFA_FAIL_WINDOW_MS = 15 * 60_000;
+// Bounds the map if many distinct users fail (it is keyed by signed-token user ids only).
+const MFA_FAIL_MAX_ENTRIES = 1000;
+
+/** Too many wrong codes for this user: refused until the window passes (HTTP 429). */
+export class MfaLockedError extends Error {
+  constructor(readonly retryAfterSec: number) {
+    super("Too many invalid codes, try again later");
+    this.name = "MfaLockedError";
+  }
+}
+
 export interface MfaSetup {
   secret: string;
   otpauthUrl: string;
@@ -38,6 +52,10 @@ export class MfaService {
   private userManager: UserManager;
   private logger: Logger;
   private stmts: ReturnType<typeof this.prepareStatements>;
+  // In memory on purpose: a restart resets it, which only costs the attacker
+  // nothing new (the per-IP limiter still applies). Locks the second factor
+  // only, never password login, so an anonymous caller cannot lock the owner out.
+  private failures = new Map<string, { count: number; windowStart: number }>();
 
   constructor(db: Database.Database, userManager: UserManager, logger: Logger) {
     this.db = db;
@@ -161,22 +179,50 @@ export class MfaService {
   // Verification
   // ============================================================
 
+  /** Throws MfaLockedError while the user is over the failure budget. */
+  private assertNotLocked(userId: string): void {
+    const f = this.failures.get(userId);
+    if (!f) return;
+    const left = f.windowStart + MFA_FAIL_WINDOW_MS - Date.now();
+    if (left <= 0) this.failures.delete(userId);
+    else if (f.count >= MFA_MAX_FAILURES) throw new MfaLockedError(Math.ceil(left / 1000));
+  }
+
+  private recordResult(userId: string, ok: boolean): boolean {
+    if (ok) {
+      this.failures.delete(userId);
+      return true;
+    }
+    const now = Date.now();
+    if (this.failures.size >= MFA_FAIL_MAX_ENTRIES) {
+      for (const [id, f] of this.failures) {
+        if (f.windowStart + MFA_FAIL_WINDOW_MS <= now) this.failures.delete(id);
+      }
+    }
+    const f = this.failures.get(userId);
+    if (f && f.windowStart + MFA_FAIL_WINDOW_MS > now) f.count++;
+    else this.failures.set(userId, { count: 1, windowStart: now });
+    return false;
+  }
+
   /** Verifies a live TOTP code against the account's *confirmed* secret. */
   async verifyTotp(userId: string, code: string): Promise<boolean> {
     const row = this.stmts.getTotp.get(userId) as TotpRow | undefined;
     if (!row || !row.confirmed_at) return false;
-    return this.verifyTotpCode(row.secret, code);
+    this.assertNotLocked(userId);
+    return this.recordResult(userId, await this.verifyTotpCode(row.secret, code));
   }
 
   /** Verifies and, on success, consumes a single-use backup code. */
   verifyBackupCode(userId: string, code: string): boolean {
+    this.assertNotLocked(userId);
     const hash = hashCode(normalizeBackupCode(code));
     const row = this.stmts.getUnusedBackupCodeByHash.get(userId, hash) as BackupCodeRow | undefined;
-    if (!row) return false;
+    if (!row) return this.recordResult(userId, false);
 
     this.stmts.markBackupCodeUsed.run(row.id);
     this.logger.info({ userId }, "Backup code consumed");
-    return true;
+    return this.recordResult(userId, true);
   }
 
   private async verifyTotpCode(secret: string, code: string): Promise<boolean> {

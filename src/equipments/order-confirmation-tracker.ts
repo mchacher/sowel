@@ -13,6 +13,7 @@ import type {
 } from "../shared/types.js";
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
+import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
 
 // ============================================================
 // Spec 141 — order delivery confirmation
@@ -362,6 +363,15 @@ export class OrderConfirmationTracker {
           this.logger.error({ err }, "Failed order tracking failed");
         }
       }),
+      // Nothing is left to confirm on an equipment that is gone: end its alarms.
+      this.eventBus.onType("equipment.removed", (event) => {
+        for (const [key, entry] of this.pending) {
+          if (entry.equipmentId !== event.equipmentId) continue;
+          if (entry.timer) clearTimeout(entry.timer);
+          if (entry.alarmRaised) this.resolveAlarm(entry, "equipment removed");
+          this.pending.delete(key);
+        }
+      }),
       this.eventBus.onType("system.integration.connected", (event) => {
         try {
           this.handleIntegrationConnected(event.integrationId);
@@ -406,6 +416,8 @@ export class OrderConfirmationTracker {
     source?: OrderSource,
     startedAt?: number,
   ): void {
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
     const key = `${equipmentId}:${alias}`;
 
@@ -917,12 +929,32 @@ export class OrderConfirmationTracker {
     }
   }
 
+  /**
+   * #1522 — an EV charger's `state` says that the car draws, not that the
+   * charger is on. A start that times out with a car plugged in and not
+   * drawing was not lost: the car declines the current.
+   */
+  private vehicleNotAsking(entry: PendingOrder): boolean {
+    if (entry.alias !== EV_CHARGER_ALIASES.state || !valuesMatch(entry.value, true)) return false;
+    if (this.equipmentManager.getById(entry.equipmentId)?.type !== "ev_charger") return false;
+    const vehicle = this.equipmentManager
+      .getDataBindingsWithValues(entry.equipmentId)
+      .find((b) => b.alias === EV_CHARGER_ALIASES.vehicle)?.value;
+    return vehicle === "connected";
+  }
+
   /** O6 — the i18n key and parameters the UI words a tracked order's alarm from. */
   private outcomeAlarmWording(
     entry: PendingOrder,
     name: string,
     reason: "timeout" | "device_offline" | "integration_disconnected" | "device_fault",
   ): { messageKey: string; messageParams: Record<string, string> } | null {
+    if (reason === "timeout" && this.vehicleNotAsking(entry)) {
+      return {
+        messageKey: "alarms.orderOutcome.vehicleNotAsking",
+        messageParams: { equipment: name },
+      };
+    }
     // A held order never reached its integration: spec 141's English message,
     // « (integration unreachable) », says so; an outcome wording would read
     // as a command lost on the way (O9).
@@ -1159,7 +1191,16 @@ export class OrderConfirmationTracker {
     const signature = wording
       ? `${wording.messageKey}(${JSON.stringify(wording.messageParams)})`
       : undefined;
-    if (entry.alarmRaised && (signature === undefined || signature === entry.alarmWording)) return;
+    // #1522 — a worded alarm inherited by an untracked order that failed for
+    // another reason must not keep the earlier cause: it goes back to generic.
+    const outdated =
+      signature === undefined && entry.kind === "mirror" && entry.alarmWording !== undefined;
+    if (
+      entry.alarmRaised &&
+      !outdated &&
+      (signature === undefined || signature === entry.alarmWording)
+    )
+      return;
 
     const detail =
       reason === "device_offline"
@@ -1176,14 +1217,15 @@ export class OrderConfirmationTracker {
       `Order not confirmed: ${name} ${entry.alias} → ${String(entry.value)} (${detail})`;
     entry.alarmRaised = true;
     if (signature !== undefined) entry.alarmWording = signature;
+    else delete entry.alarmWording;
     this.eventBus.emit({
       type: "system.alarm.raised",
       alarmId: this.alarmId(entry),
       level: "warning",
       source: ALARM_SOURCE,
       message,
-      // #1151 — the orders with no outcome wording (a mirror order, a held
-      // one) carry a key too, so the UI and the push word them in the
+      // #1151 — the orders with no outcome wording (a mirror order other than
+      // #1522's, a held one) carry a key too, so the UI and the push word them in the
       // viewer's language. The key stays out of the re-raise signature above:
       // such an alarm is still carried over as it is (spec 141).
       ...(wording ?? this.notConfirmedWording(entry, name, reason)),
@@ -1323,6 +1365,8 @@ export class OrderConfirmationTracker {
     // The existing entry already carries retried=true, so the single-replay
     // guarantee holds.
     if (source?.kind === "external" && source.channel === RETRY_CHANNEL) return;
+    // Removed while its order was on the way: nothing to confirm any more.
+    if (!this.equipmentManager.getById(equipmentId)) return;
     if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
@@ -1422,6 +1466,9 @@ export class OrderConfirmationTracker {
       timeoutMs: this.confirmationTimeoutFor(deviceIds),
       unconfirmed: false,
       alarmRaised: confirmable ? (previous?.alarmRaised ?? false) : false,
+      ...(confirmable && previous?.alarmWording !== undefined
+        ? { alarmWording: previous.alarmWording }
+        : {}),
       retried: false,
       offlineAtDispatch: false,
       redispatchTtlMs: DISCONNECTED_REDISPATCH_TTL_MS,

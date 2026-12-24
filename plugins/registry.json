@@ -7,11 +7,158 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.12.1",
+    "version": "2.13.0",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
-    "sowelVersion": ">=1.59.0",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "36779a82d95e0643367dcdbfb675660ac875f29116474093c5cacf66ccb8dc1a"
+    "sha256": "7ee78d107361f998c03ccb4964d7659be7050b6445bad75a62744589c5b248ed",
+    "connection": {
+      "name": {
+        "en": "Zigbee",
+        "fr": "Zigbee"
+      },
+      "examples": {
+        "en": "Bulbs, plugs, sensors, buttons, valves",
+        "fr": "Ampoules, prises, capteurs, boutons, vannes"
+      },
+      "group": "devices",
+      "featured": true,
+      "own": {
+        "en": "USB dongle or network coordinator",
+        "fr": "Clé USB ou coordinateur réseau"
+      },
+      "keywords": [
+        "ikea",
+        "xiaomi",
+        "aqara",
+        "sonoff",
+        "philips",
+        "hue",
+        "legrand",
+        "schneider",
+        "tuya",
+        "lidl"
+      ],
+      "kind": "pairing",
+      "guide": {
+        "how": {
+          "en": "Bring the device close to the Zigbee coordinator, then hold its button for about five seconds, until its light blinks.",
+          "fr": "Approchez l'appareil du coordinateur Zigbee, puis maintenez son bouton environ cinq secondes, jusqu'à ce que son voyant clignote."
+        },
+        "trouble": [
+          {
+            "en": "Already used elsewhere (Hue bridge, Tuya, another box): remove it there first, or reset it.",
+            "fr": "Déjà utilisé ailleurs (pont Hue, Tuya, autre box) : retirez-le d'abord de là-bas, ou réinitialisez-le."
+          },
+          {
+            "en": "Bulb without a button: switch it on and off six times in a row.",
+            "fr": "Ampoule sans bouton : allumez-la et éteignez-la six fois de suite."
+          },
+          {
+            "en": "On battery: take the battery out for ten seconds, then try again.",
+            "fr": "Sur pile : retirez la pile dix secondes, puis recommencez."
+          }
+        ]
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "base_topic": {
+          "label": {
+            "en": "Base topics",
+            "fr": "Topics de base"
+          },
+          "help": {
+            "en": "One per coordinator, separated by commas.",
+            "fr": "Un par coordinateur, séparés par des virgules."
+          },
+          "pattern": "[^+#]+",
+          "advanced": true
+        },
+        "battery_refresh_hours": {
+          "label": {
+            "en": "Read batteries every",
+            "fr": "Relevé des piles toutes les"
+          },
+          "unit": {
+            "en": "hours",
+            "fr": "heures"
+          },
+          "min": 0,
+          "max": 168,
+          "help": {
+            "en": "0 turns it off.",
+            "fr": "0 pour ne pas le faire."
+          }
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-z2m"
+      },
+      {
+        "key": "base_topic",
+        "label": "Zigbee2MQTT Base Topic(s)",
+        "type": "text",
+        "required": false,
+        "defaultValue": "zigbee2mqtt",
+        "placeholder": "zigbee2mqtt, zigbee2mqtt_maison2"
+      },
+      {
+        "key": "battery_refresh_hours",
+        "label": "Battery refresh interval (hours, min 1, 0 = off)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "24"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      },
+      {
+        "capability": "zigbee2mqtt",
+        "settings": {
+          "base_topic": "base_topic"
+        },
+        "combine": "comma-list"
+      }
+    ]
   },
   {
     "id": "lora2mqtt",
@@ -21,11 +168,95 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.4.0",
+    "version": "2.4.2",
     "tags": ["lora", "mqtt", "iot", "sensors"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "2979ccd20dfd6994ec6f2ab7f0f03398eb4538fa3ca327c9c9978bb82b84c3ed"
+    "sha256": "d23347607fcbec7dad42c6897082dbaf621a1a1eaddcecbfce9a51e4db3e3507",
+    "connection": {
+      "name": {
+        "en": "LoRa",
+        "fr": "LoRa"
+      },
+      "examples": {
+        "en": "Long-range sensors and remotes",
+        "fr": "Capteurs et télécommandes longue portée"
+      },
+      "group": "devices",
+      "own": {
+        "en": "lora2mqtt gateway",
+        "fr": "Passerelle lora2mqtt"
+      },
+      "keywords": ["lora2mqtt"],
+      "kind": "push",
+      "menu": {
+        "en": "the settings of the lora2mqtt gateway",
+        "fr": "la configuration de la passerelle lora2mqtt"
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "base_topic": {
+          "label": {
+            "en": "Base topic",
+            "fr": "Topic de base"
+          },
+          "pattern": "[^\\s+#]+",
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-lora"
+      },
+      {
+        "key": "base_topic",
+        "label": "LoRa2MQTT Base Topic",
+        "type": "text",
+        "required": false,
+        "defaultValue": "lora2mqtt"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "tasmota",
@@ -39,7 +270,94 @@
     "tags": ["tasmota", "sonoff", "mqtt", "switch", "shutter"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "59efceb66b53b164f754cd17696ce0ef0021af6098e28027affb1f61914667f5"
+    "sha256": "59efceb66b53b164f754cd17696ce0ef0021af6098e28027affb1f61914667f5",
+    "connection": {
+      "name": {
+        "en": "Tasmota",
+        "fr": "Tasmota"
+      },
+      "examples": {
+        "en": "Wi-Fi relays and plugs running Tasmota",
+        "fr": "Relais et prises Wi-Fi sous Tasmota"
+      },
+      "group": "devices",
+      "featured": true,
+      "keywords": ["sonoff", "nous", "athom", "wifi"],
+      "kind": "push",
+      "menu": {
+        "en": "Configuration, then Configure MQTT",
+        "fr": "Configuration, puis Configurer MQTT"
+      },
+      "guide": {
+        "how": {
+          "en": "Give each device its own Topic, and set Full Topic to tasmota/%prefix%/%topic%/. Save: it restarts and shows up here.",
+          "fr": "Donnez à chaque appareil son propre Topic, et mettez tasmota/%prefix%/%topic%/ dans Full Topic. Enregistrez : il redémarre et apparaît ici."
+        }
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "base_topic": {
+          "label": {
+            "en": "Base topic",
+            "fr": "Topic de base"
+          },
+          "pattern": "[^\\s+#]+",
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-tasmota"
+      },
+      {
+        "key": "base_topic",
+        "label": "Tasmota Base Topic",
+        "type": "text",
+        "required": false,
+        "defaultValue": "tasmota"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "panasonic_cc",
@@ -49,11 +367,81 @@
     "icon": "AirVent",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-panasonic-cc",
-    "version": "2.3.2",
+    "version": "2.3.3",
     "tags": ["panasonic", "ac", "heating", "cooling", "comfort-cloud"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "447646d981ad664819763e665412e8509fd393ec2297772f0322c94df86a1571"
+    "sha256": "446d4e8d220a38d5de607317be83b04e14c201f1beefd60edeb65ae2777e1cd7",
+    "connection": {
+      "name": {
+        "en": "Panasonic air conditioning",
+        "fr": "Climatisation Panasonic"
+      },
+      "examples": {
+        "en": "Air conditioners and air-to-air heat pumps",
+        "fr": "Climatiseurs et pompes à chaleur air-air"
+      },
+      "group": "climate",
+      "featured": true,
+      "account": "Panasonic Comfort Cloud",
+      "keywords": ["pac", "clim", "comfort cloud", "hvac"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Comfort Cloud app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Comfort Cloud. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "email": {
+          "label": {
+            "en": "Account email",
+            "fr": "Adresse e-mail du compte"
+          }
+        },
+        "password": {
+          "label": {
+            "en": "Password",
+            "fr": "Mot de passe"
+          }
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "email",
+        "label": "Panasonic ID (email)",
+        "type": "text",
+        "required": true,
+        "placeholder": "user@example.com"
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      }
+    ]
   },
   {
     "id": "mcz_maestro",
@@ -67,7 +455,118 @@
     "tags": ["mcz", "pellet", "stove", "heating"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "a91329646dddc5200268cb226a8b4edc508ea5c9998151e42b1a637667961986"
+    "sha256": "a91329646dddc5200268cb226a8b4edc508ea5c9998151e42b1a637667961986",
+    "connection": {
+      "name": {
+        "en": "MCZ stove",
+        "fr": "Poêle MCZ"
+      },
+      "examples": {
+        "en": "Maestro pellet stoves, through the MCZ cloud",
+        "fr": "Poêles à granulés Maestro, par le cloud MCZ"
+      },
+      "group": "climate",
+      "own": {
+        "en": "The Maestro app",
+        "fr": "L'application Maestro"
+      },
+      "keywords": ["pellet", "granulés", "maestro", "chauffage"],
+      "kind": "none",
+      "settings": {
+        "serial_number": {
+          "label": {
+            "en": "Serial number",
+            "fr": "Numéro de série"
+          },
+          "help": {
+            "en": "Shown in the Maestro app.",
+            "fr": "Affiché dans l'application Maestro."
+          }
+        },
+        "mac_address": {
+          "label": {
+            "en": "MAC address",
+            "fr": "Adresse MAC"
+          },
+          "help": {
+            "en": "Shown in the Maestro app.",
+            "fr": "Affichée dans l'application Maestro."
+          }
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        },
+        "startup_profile": {
+          "label": {
+            "en": "Profile at each start",
+            "fr": "Profil à chaque allumage"
+          },
+          "help": {
+            "en": "comfort, dynamic or overnight. Empty: unchanged.",
+            "fr": "comfort, dynamic ou overnight. Vide : inchangé."
+          },
+          "advanced": true
+        },
+        "startup_eco_mode": {
+          "label": {
+            "en": "Eco mode at each start",
+            "fr": "Mode éco à chaque allumage"
+          },
+          "help": {
+            "en": "on or off. Empty: unchanged.",
+            "fr": "on ou off. Vide : inchangé."
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "serial_number",
+        "label": "Serial number",
+        "type": "text",
+        "required": true,
+        "placeholder": "e.g. 1234567890"
+      },
+      {
+        "key": "mac_address",
+        "label": "MAC address",
+        "type": "text",
+        "required": true,
+        "placeholder": "e.g. AA:BB:CC:DD:EE:FF"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      },
+      {
+        "key": "startup_profile",
+        "label": "Profile at each start",
+        "type": "text",
+        "required": false,
+        "placeholder": "comfort, dynamic or overnight (empty: unchanged)"
+      },
+      {
+        "key": "startup_eco_mode",
+        "label": "Eco mode at each start",
+        "type": "text",
+        "required": false,
+        "placeholder": "on or off (empty: unchanged)"
+      }
+    ]
   },
   {
     "id": "legrand_energy",
@@ -77,11 +576,115 @@
     "icon": "Zap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-energy",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "tags": ["legrand", "energy", "consumption", "solar", "production"],
     "sowelVersion": ">=1.2.9",
     "owner": "mchacher",
-    "sha256": "7751b012796e3fb8c65b1a9d002f29163afada561615baaa990721d93ea30656"
+    "sha256": "d530114800d5ad7e7072d3b8ad44bc14af58bd20397ae1c8a8e7ca6d51b372ae",
+    "connection": {
+      "name": {
+        "en": "Legrand meters",
+        "fr": "Compteurs Legrand"
+      },
+      "examples": {
+        "en": "Consumption by circuit and solar production",
+        "fr": "Consommation par circuit et production solaire"
+      },
+      "group": "energy",
+      "account": "Legrand",
+      "portal": "dev.netatmo.com",
+      "keywords": ["netatmo", "nlpc", "ecocompteur"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Home + Control app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Home + Control. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "refresh_token": {
+          "label": {
+            "en": "Refresh token",
+            "fr": "Jeton d'actualisation"
+          },
+          "help": {
+            "en": "On dev.netatmo.com, open your application and use its token generator.",
+            "fr": "Sur dev.netatmo.com, ouvrez votre application et utilisez son générateur de jeton."
+          }
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        },
+        "production_device_name": {
+          "label": {
+            "en": "Meter that measures the solar production",
+            "fr": "Compteur qui mesure la production solaire"
+          },
+          "help": {
+            "en": "Its name in the Legrand app. Empty: no production.",
+            "fr": "Son nom dans l'application Legrand. Vide : pas de production."
+          }
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true,
+        "placeholder": "From dev.netatmo.com"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client Secret",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "refresh_token",
+        "label": "Refresh Token",
+        "type": "password",
+        "required": true,
+        "placeholder": "From Netatmo Token Generator"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      },
+      {
+        "key": "production_device_name",
+        "label": "Production device name",
+        "type": "text",
+        "required": false,
+        "placeholder": "e.g. Solaire — leave empty to disable production tracking"
+      }
+    ]
   },
   {
     "id": "legrand_control",
@@ -91,11 +694,98 @@
     "icon": "PlugZap",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-control",
-    "version": "2.2.0",
+    "version": "2.2.1",
     "tags": ["legrand", "netatmo", "light", "shutter", "plug"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
-    "sha256": "7dfd93114b00a4f7d8116143d79945c5fcc540855d2d7bee8acd89cb9bccaefe"
+    "sha256": "cf8c810a8bb425ff2d6e12160a2434941ecb2e0a0728f2cc54c1bd923c9e960b",
+    "connection": {
+      "name": {
+        "en": "Legrand and Bubendorff",
+        "fr": "Legrand et Bubendorff"
+      },
+      "examples": {
+        "en": "Home + Control lights, plugs, shutters and contactors",
+        "fr": "Éclairages, prises, volets et contacteurs Home + Control"
+      },
+      "group": "devices",
+      "account": "Legrand",
+      "portal": "dev.netatmo.com",
+      "keywords": ["netatmo", "idiamant", "céliane", "home control"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Home + Control app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Home + Control. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "refresh_token": {
+          "label": {
+            "en": "Refresh token",
+            "fr": "Jeton d'actualisation"
+          },
+          "help": {
+            "en": "On dev.netatmo.com, open your application and use its token generator.",
+            "fr": "Sur dev.netatmo.com, ouvrez votre application et utilisez son générateur de jeton."
+          }
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true,
+        "placeholder": "From dev.netatmo.com"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client Secret",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "refresh_token",
+        "label": "Refresh Token",
+        "type": "password",
+        "required": true,
+        "placeholder": "From Netatmo Token Generator"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      }
+    ]
   },
   {
     "id": "netatmo_weather",
@@ -105,11 +795,99 @@
     "icon": "CloudSun",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-netatmo-weather",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "tags": ["weather", "netatmo", "temperature", "humidity", "rain", "wind"],
     "sowelVersion": ">=1.74.0",
     "owner": "mchacher",
-    "sha256": "ef26bd3d6c7a0a48e60c4bf7725afcb37a083af65af2015ba5e1fe58387eb6e6"
+    "sha256": "5ef6544a5e27c25bc862e5cfaf9a1d192bb36f80f6ad23a3bd2725f4b2e34292",
+    "connection": {
+      "name": {
+        "en": "Netatmo weather station",
+        "fr": "Station météo Netatmo"
+      },
+      "examples": {
+        "en": "Temperature, CO2, rain and wind",
+        "fr": "Température, CO2, pluie et vent"
+      },
+      "group": "weather",
+      "featured": true,
+      "account": "Netatmo",
+      "portal": "dev.netatmo.com",
+      "keywords": ["pluviomètre", "anémomètre", "rain gauge"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Netatmo app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Netatmo. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "refresh_token": {
+          "label": {
+            "en": "Refresh token",
+            "fr": "Jeton d'actualisation"
+          },
+          "help": {
+            "en": "On dev.netatmo.com, open your application and use its token generator, with the read_station scope.",
+            "fr": "Sur dev.netatmo.com, ouvrez votre application et utilisez son générateur de jeton, avec le droit read_station."
+          }
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true,
+        "placeholder": "From dev.netatmo.com"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client Secret",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "refresh_token",
+        "label": "Refresh Token",
+        "type": "password",
+        "required": true,
+        "placeholder": "With read_station scope"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      }
+    ]
   },
   {
     "id": "weather-forecast",
@@ -123,7 +901,101 @@
     "tags": ["weather", "forecast", "open-meteo"],
     "sowelVersion": ">=1.2.11",
     "owner": "mchacher",
-    "sha256": "ac340f921d1c79a3b1f02af46a2c19e17937dc07d7ac9834e3ef1ac3287ccb76"
+    "sha256": "ac340f921d1c79a3b1f02af46a2c19e17937dc07d7ac9834e3ef1ac3287ccb76",
+    "connection": {
+      "name": {
+        "en": "Weather forecast",
+        "fr": "Prévisions météo"
+      },
+      "examples": {
+        "en": "Open-Meteo forecast for your address",
+        "fr": "Prévisions Open-Meteo pour votre adresse"
+      },
+      "group": "weather",
+      "featured": true,
+      "keywords": ["open-meteo", "météo"],
+      "kind": "none",
+      "settings": {
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "minutes",
+            "fr": "minutes"
+          },
+          "min": 15,
+          "max": 1440
+        },
+        "models": {
+          "label": {
+            "en": "Weather models",
+            "fr": "Modèles météo"
+          },
+          "help": {
+            "en": "Empty: chosen for you.",
+            "fr": "Vide : choisis pour vous."
+          },
+          "advanced": true
+        },
+        "confidence_high_max": {
+          "label": {
+            "en": "High confidence below",
+            "fr": "Confiance haute en dessous de"
+          },
+          "unit": {
+            "en": "°C",
+            "fr": "°C"
+          },
+          "advanced": true
+        },
+        "confidence_medium_max": {
+          "label": {
+            "en": "Medium confidence below",
+            "fr": "Confiance moyenne en dessous de"
+          },
+          "unit": {
+            "en": "°C",
+            "fr": "°C"
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (minutes)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "30",
+        "placeholder": "Min 15, default 30"
+      },
+      {
+        "key": "models",
+        "label": "Weather models",
+        "type": "text",
+        "required": false,
+        "placeholder": "Empty = automatic. Use best_match for the pre-2.0 behaviour"
+      },
+      {
+        "key": "confidence_high_max",
+        "label": "High confidence below (°C of spread)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "2",
+        "placeholder": "Default 2"
+      },
+      {
+        "key": "confidence_medium_max",
+        "label": "Medium confidence below (°C of spread)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "5",
+        "placeholder": "Default 5"
+      }
+    ]
   },
   {
     "id": "smartthings",
@@ -133,11 +1005,100 @@
     "icon": "Smartphone",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-smartthings",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "tags": ["samsung", "smartthings", "tv", "washer", "appliance"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "1a527e8788d674d2044f65e138bce384f33c363b355387e3399182f13843be58"
+    "sha256": "222430c516dddb881a3dcc2dd90d8abe953fd76df9d209aa1dd8776d2e5e30b5",
+    "connection": {
+      "name": {
+        "en": "Samsung SmartThings",
+        "fr": "Samsung SmartThings"
+      },
+      "examples": {
+        "en": "Samsung TVs and appliances",
+        "fr": "Téléviseurs et électroménager Samsung"
+      },
+      "group": "devices",
+      "account": "Samsung",
+      "portal": "developer.smartthings.com",
+      "keywords": ["tv", "lave-linge", "washing machine"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the SmartThings app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application SmartThings. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "redirect_uri": {
+          "label": {
+            "en": "Return address",
+            "fr": "Adresse de retour"
+          },
+          "help": {
+            "en": "The same one as in the SmartThings application.",
+            "fr": "La même que dans l'application SmartThings."
+          },
+          "pattern": "https?://\\S+"
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 60,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "OAuth Client ID",
+        "type": "text",
+        "required": true,
+        "placeholder": "From SmartThings developer portal"
+      },
+      {
+        "key": "client_secret",
+        "label": "OAuth Client Secret",
+        "type": "password",
+        "required": true,
+        "placeholder": "From SmartThings developer portal"
+      },
+      {
+        "key": "redirect_uri",
+        "label": "Redirect URI",
+        "type": "text",
+        "required": true,
+        "placeholder": "https://your-sowel-url/api/v1/plugins/smartthings/oauth/callback"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300",
+        "placeholder": "Min 60, default 300"
+      }
+    ]
   },
   {
     "id": "somfy-rts",
@@ -151,7 +1112,95 @@
     "tags": ["somfy", "rts", "mqtt", "shutter", "awning", "gate"],
     "sowelVersion": ">=1.12.0",
     "owner": "mchacher",
-    "sha256": "614e6b7eb91be4973656b3739db4e0dc82de1bfb5e364cb9c6c019500ec75153"
+    "sha256": "614e6b7eb91be4973656b3739db4e0dc82de1bfb5e364cb9c6c019500ec75153",
+    "connection": {
+      "name": {
+        "en": "Somfy RTS",
+        "fr": "Somfy RTS"
+      },
+      "examples": {
+        "en": "Radio shutters and awnings",
+        "fr": "Volets et stores radio"
+      },
+      "group": "devices",
+      "own": {
+        "en": "somfyrts2mqtt bridge",
+        "fr": "Pont somfyrts2mqtt"
+      },
+      "keywords": ["volet", "store", "shutter", "433"],
+      "kind": "push",
+      "menu": {
+        "en": "the settings of the somfyrts2mqtt bridge",
+        "fr": "la configuration du pont somfyrts2mqtt"
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "bridge_roots": {
+          "label": {
+            "en": "Bridge topics",
+            "fr": "Topics des ponts"
+          },
+          "help": {
+            "en": "One per bridge, separated by commas.",
+            "fr": "Un par pont, séparés par des virgules."
+          },
+          "pattern": "[^+#]+",
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-somfy-rts"
+      },
+      {
+        "key": "bridge_roots",
+        "label": "Bridge root topics (comma separated)",
+        "type": "text",
+        "required": false,
+        "defaultValue": "somfyrts2mqtt"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "switch-light",
@@ -183,7 +1232,7 @@
     "icon": "Eye",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-watch",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "tags": ["automation", "monitoring", "alarm", "state"],
     "i18n": {
       "fr": {
@@ -193,7 +1242,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "6f38ee30c1424f3cfa82b3ca209cf8d4cd7b533feb11729a4245a70fb2fbf3c6"
+    "sha256": "612e1e95f56437a796525ff9beeffb5c3abe18f9353aa7df091c45c6f931a9ce"
   },
   {
     "id": "appliance-cycle",
@@ -204,7 +1253,7 @@
     "icon": "WashingMachine",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-appliance-cycle",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "tags": ["automation", "appliance", "energy", "alarm"],
     "i18n": {
       "fr": {
@@ -214,7 +1263,7 @@
     },
     "sowelVersion": ">=1.88.0",
     "owner": "mchacher",
-    "sha256": "8e98d7aaa63a7ca255c46271ae2ca63df77da60c854c5ff228552f756155f3eb"
+    "sha256": "41a14a648c60984639c019e842cf78bae2bf26c653e39c33282ea9514fd9cfdb"
   },
   {
     "id": "presence-heater",
@@ -225,7 +1274,7 @@
     "icon": "Heater",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-heater",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "tags": ["automation", "heating", "presence", "heater"],
     "i18n": {
       "fr": {
@@ -235,7 +1284,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "bbc14aa00f706f5ec395d3b5fbe28ae300525781021b7bea2ba0c0b6f5126229"
+    "sha256": "a914b0c6c3a5d354a6085c36f4611373c2dbd5abbe3f1cdd007f69f82b111bfc"
   },
   {
     "id": "presence-thermostat",
@@ -246,7 +1295,7 @@
     "icon": "Thermometer",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-thermostat",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "tags": ["automation", "heating", "thermostat", "presence"],
     "i18n": {
       "fr": {
@@ -256,7 +1305,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "0f648d6aad7c285bd2ffd6a54f7f4864436b73101e6eb2fcc01ec2bf49acc6c0"
+    "sha256": "426652be928f8db324c9f498b2040f63600c749b44eb91697290972cb474e1af"
   },
   {
     "id": "motion-light",
@@ -267,7 +1316,7 @@
     "icon": "Lightbulb",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "tags": ["automation", "motion", "light"],
     "i18n": {
       "fr": {
@@ -277,7 +1326,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "d245941408843214e69f28f132383f56b0aaea42795616368408ee5dc07896d7"
+    "sha256": "6c3a68b92ab3659f605f60dcc873806ea346d4a342edd21e71328279d80c697c"
   },
   {
     "id": "state-trigger-light",
@@ -309,7 +1358,7 @@
     "icon": "SunDim",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light-dimmable",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "tags": ["automation", "motion", "light", "dimmable", "brightness"],
     "i18n": {
       "fr": {
@@ -319,7 +1368,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "59f578bee5ad87c26d819eb36c8856a93b7d02a7d797bf58619f9959d57fd822"
+    "sha256": "c216afd2fcbe56e4054a427c4aeb819dcb144411ffd77fd2601ccdc70f43e866"
   },
   {
     "id": "auto-watering",
@@ -330,7 +1379,7 @@
     "icon": "Droplets",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-watering",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "tags": ["watering", "irrigation", "garden", "rain", "automation"],
     "i18n": {
       "fr": {
@@ -340,7 +1389,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "f2886a226a700f5c5697e1a606789dda58f59833ae745dd0cebf2dd279c52415"
+    "sha256": "c8081bc98df0ba2ef5cfa65b7a86bea49921fee9b8d23ff730dcfa0ca95de5d2"
   },
   {
     "id": "pool-pump-schedule",
@@ -351,7 +1400,7 @@
     "icon": "Waves",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-pool-pump-schedule",
-    "version": "1.9.1",
+    "version": "1.9.2",
     "tags": ["pool", "pump", "heating", "schedule", "automation", "temperature", "solar", "energy"],
     "i18n": {
       "fr": {
@@ -361,7 +1410,7 @@
     },
     "sowelVersion": ">=1.52.0",
     "owner": "mchacher",
-    "sha256": "db647c7c78ee17e633cf5a064fcba52e7a85848cfc6859e239202434f8bac18c"
+    "sha256": "10f9959089f386043938a2766b16ecb936ce5066f20eeba01ef5a27bb3fd2f40"
   },
   {
     "id": "freecooling",
@@ -402,7 +1451,156 @@
     },
     "sowelVersion": ">=1.5.1",
     "owner": "mchacher",
-    "sha256": "7e5e3a7b1283c288af3435382f341df312f0073db6ca550cde0f7e8fe00228f4"
+    "sha256": "7e5e3a7b1283c288af3435382f341df312f0073db6ca550cde0f7e8fe00228f4",
+    "connection": {
+      "name": {
+        "en": "Shelly",
+        "fr": "Shelly"
+      },
+      "examples": {
+        "en": "Shelly Pro 3EM meters",
+        "fr": "Compteurs Shelly Pro 3EM"
+      },
+      "group": "energy",
+      "keywords": ["3em", "triphasé", "meter"],
+      "kind": "push",
+      "menu": {
+        "en": "Settings, then MQTT",
+        "fr": "Settings, puis MQTT"
+      },
+      "guide": {
+        "how": {
+          "en": "Set the MQTT prefix to shelly/ followed by a name of its own, and turn on the status updates over MQTT. The meter must be in single-phase profile (three separate channels).",
+          "fr": "Mettez comme préfixe MQTT shelly/ suivi d'un nom qui lui est propre, et activez l'envoi des états par MQTT. Le compteur doit être en profil monophasé (trois canaux séparés)."
+        }
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "topic_filter": {
+          "label": {
+            "en": "Topic filter",
+            "fr": "Filtre des topics"
+          },
+          "advanced": true
+        },
+        "backfill_enabled": {
+          "label": {
+            "en": "Fetch what was missed while Sowel was off",
+            "fr": "Rattraper ce qui a manqué pendant l'arrêt de Sowel"
+          }
+        },
+        "backfill_hours": {
+          "label": {
+            "en": "How far back",
+            "fr": "Jusqu'à"
+          },
+          "unit": {
+            "en": "hours",
+            "fr": "heures"
+          },
+          "min": 1,
+          "max": 168,
+          "advanced": true
+        },
+        "shelly_auth_user": {
+          "label": {
+            "en": "User of the Shelly",
+            "fr": "Utilisateur du Shelly"
+          },
+          "help": {
+            "en": "Only if the Shelly asks for a password.",
+            "fr": "Seulement si le Shelly demande un mot de passe."
+          },
+          "advanced": true
+        },
+        "shelly_auth_password": {
+          "label": {
+            "en": "Password of the Shelly",
+            "fr": "Mot de passe du Shelly"
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-shelly"
+      },
+      {
+        "key": "topic_filter",
+        "label": "Topic filter",
+        "type": "text",
+        "required": false,
+        "defaultValue": "shelly/#",
+        "placeholder": "Wildcard the plugin subscribes to"
+      },
+      {
+        "key": "backfill_enabled",
+        "label": "Replay missing minutes from device flash on boot",
+        "type": "boolean",
+        "required": false,
+        "defaultValue": "true"
+      },
+      {
+        "key": "backfill_hours",
+        "label": "Backfill window (hours, max 168)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "24"
+      },
+      {
+        "key": "shelly_auth_user",
+        "label": "Shelly device username (only if device auth enabled)",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "shelly_auth_password",
+        "label": "Shelly device password",
+        "type": "password",
+        "required": false
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "polytropic_master",
@@ -422,7 +1620,92 @@
     },
     "sowelVersion": ">=1.4.0",
     "owner": "mchacher",
-    "sha256": "3ce4c7a3fe3607ecf44fd6db5b7c5b4f7da3fd665f4a0c88815f3ee46164e1ac"
+    "sha256": "3ce4c7a3fe3607ecf44fd6db5b7c5b4f7da3fd665f4a0c88815f3ee46164e1ac",
+    "connection": {
+      "name": {
+        "en": "Polytropic heat pump",
+        "fr": "Pompe à chaleur Polytropic"
+      },
+      "examples": {
+        "en": "Master Inverter pool heat pump",
+        "fr": "Pompe à chaleur de piscine Master Inverter"
+      },
+      "group": "climate",
+      "own": {
+        "en": "Modbus gateway",
+        "fr": "Passerelle Modbus"
+      },
+      "keywords": ["piscine", "pool", "modbus", "waveshare"],
+      "kind": "local",
+      "settings": {
+        "host": {
+          "label": {
+            "en": "Address of the gateway",
+            "fr": "Adresse de la passerelle"
+          }
+        },
+        "port": {
+          "label": {
+            "en": "Port",
+            "fr": "Port"
+          },
+          "min": 1,
+          "max": 65535,
+          "advanced": true
+        },
+        "slave_id": {
+          "label": {
+            "en": "Modbus number",
+            "fr": "Numéro Modbus"
+          },
+          "min": 1,
+          "max": 247,
+          "advanced": true
+        },
+        "poll_interval_sec": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 5,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "host",
+        "label": "Modbus gateway host",
+        "type": "text",
+        "required": true,
+        "placeholder": "192.168.0.242"
+      },
+      {
+        "key": "port",
+        "label": "Modbus gateway TCP port",
+        "type": "number",
+        "required": true,
+        "defaultValue": "4196"
+      },
+      {
+        "key": "slave_id",
+        "label": "Modbus slave ID",
+        "type": "number",
+        "required": true,
+        "defaultValue": "17"
+      },
+      {
+        "key": "poll_interval_sec",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": true,
+        "defaultValue": "60"
+      }
+    ]
   },
   {
     "id": "displays",
@@ -442,7 +1725,87 @@
     },
     "sowelVersion": ">=1.19.0",
     "owner": "mchacher",
-    "sha256": "5bd9c1318d8aa64630df74d5c29c4c0a1b828e7f8ea61575d0947a37f18a64c0"
+    "sha256": "5bd9c1318d8aa64630df74d5c29c4c0a1b828e7f8ea61575d0947a37f18a64c0",
+    "connection": {
+      "name": {
+        "en": "Sowel displays",
+        "fr": "Afficheurs Sowel"
+      },
+      "examples": {
+        "en": "Energy and e-paper displays",
+        "fr": "Écrans énergie et papier électronique"
+      },
+      "group": "devices",
+      "keywords": ["e-paper", "écran"],
+      "kind": "push",
+      "menu": {
+        "en": "the settings page of the display",
+        "fr": "la page de configuration de l'afficheur"
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "topic_prefix": {
+          "label": {
+            "en": "Topic prefix",
+            "fr": "Préfixe des topics"
+          },
+          "pattern": "[^\\s+#]+",
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-displays"
+      },
+      {
+        "key": "topic_prefix",
+        "label": "Topic prefix",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-display"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "presence-display",
@@ -483,7 +1846,97 @@
     },
     "sowelVersion": ">=1.21.0",
     "owner": "mchacher",
-    "sha256": "8ae8ce988c116979f535d99a0d541570b474de9c867468dfe24061d17462910b"
+    "sha256": "8ae8ce988c116979f535d99a0d541570b474de9c867468dfe24061d17462910b",
+    "connection": {
+      "name": {
+        "en": "APsystems micro-inverters",
+        "fr": "Micro-onduleurs APsystems"
+      },
+      "examples": {
+        "en": "DS3, YC600 and QS1",
+        "fr": "DS3, YC600 et QS1"
+      },
+      "group": "energy",
+      "own": {
+        "en": "ESP32-ECU gateway",
+        "fr": "Passerelle ESP32-ECU"
+      },
+      "keywords": ["solaire", "solar", "photovoltaïque"],
+      "kind": "push",
+      "menu": {
+        "en": "the web page of the ESP32-ECU",
+        "fr": "la page web de l'ESP32-ECU"
+      },
+      "guide": {
+        "how": {
+          "en": "Name your inverters there first: the name is what Sowel recognises them by.",
+          "fr": "Nommez-y d'abord vos onduleurs : c'est à leur nom que Sowel les reconnaît."
+        }
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "base_topic": {
+          "label": {
+            "en": "Topic of the ESP32-ECU",
+            "fr": "Topic de l'ESP32-ECU"
+          },
+          "pattern": "[^\\s+#]+",
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-apsystems"
+      },
+      {
+        "key": "base_topic",
+        "label": "ESP32-ECU Topic Root",
+        "type": "text",
+        "required": false,
+        "defaultValue": "esp32ecu"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "mqtt-broker",
+        "settings": {
+          "url": "mqtt_url",
+          "username": "mqtt_username",
+          "password": "mqtt_password"
+        }
+      }
+    ]
   },
   {
     "id": "schedule-on-off",
@@ -573,15 +2026,121 @@
     "id": "netatmo_camera",
     "type": "integration",
     "name": "Netatmo Camera",
-    "description": "Netatmo Security cameras (Presence) — snapshot, live view, monitoring, spot light, detections",
+    "description": "Netatmo Security cameras: Presence, Outdoor Camera Original, Indoor Camera Advance. Snapshot, monitoring, spot light, detections, live view on the Presence",
     "icon": "Camera",
     "author": "alpitux",
-    "repo": "alpitux/sowel-plugin-netatmo-camera",
-    "version": "1.0.0",
+    "repo": "mchacher/sowel-plugin-netatmo-camera",
+    "version": "1.1.1",
     "tags": ["netatmo", "camera", "security", "snapshot", "live-view", "motion-detection"],
-    "sowelVersion": ">=1.31.0",
-    "owner": "alpitux",
-    "sha256": "b26b62f2bc0c6ce2e4bf65c8b87148f9e0e98659b0547bc400030076a3a5c4d5"
+    "sowelVersion": ">=1.102.0",
+    "owner": "mchacher",
+    "sha256": "4d2dff0ec7ddb980c5cd77c9cb921404a5688358b7b295df7a8e81c57669382e",
+    "connection": {
+      "name": {
+        "en": "Netatmo cameras",
+        "fr": "Caméras Netatmo"
+      },
+      "examples": {
+        "en": "Presence, Outdoor Camera Original, Indoor Camera Advance",
+        "fr": "Presence, Caméra extérieure Original, Caméra intérieure Advance"
+      },
+      "group": "security",
+      "account": "Netatmo",
+      "portal": "dev.netatmo.com",
+      "keywords": ["vidéo", "presence", "surveillance", "noc", "noc2", "npc"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Netatmo Security app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Netatmo Security. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "redirect_uri": {
+          "label": {
+            "en": "Return address",
+            "fr": "Adresse de retour"
+          },
+          "help": {
+            "en": "The same one as in your application on dev.netatmo.com.",
+            "fr": "La même que dans votre application sur dev.netatmo.com."
+          },
+          "pattern": "https?://\\S+"
+        },
+        "refresh_token": {
+          "label": {
+            "en": "Refresh token",
+            "fr": "Jeton d'actualisation"
+          },
+          "help": {
+            "en": "Leave empty: Sowel fills it in when you sign in to Netatmo.",
+            "fr": "Laissez vide : Sowel le remplit quand vous vous connectez à Netatmo."
+          },
+          "advanced": true
+        },
+        "polling_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 30,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true,
+        "placeholder": "From dev.netatmo.com"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client Secret",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "redirect_uri",
+        "label": "Redirect URI",
+        "type": "text",
+        "required": true,
+        "placeholder": "http://your-sowel-address/api/v1/plugins/netatmo_camera/oauth/callback"
+      },
+      {
+        "key": "refresh_token",
+        "label": "Refresh Token (filled in when you connect)",
+        "type": "password",
+        "required": false,
+        "placeholder": "Leave empty"
+      },
+      {
+        "key": "polling_interval",
+        "label": "Polling interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "60",
+        "placeholder": "Min 30, default 60"
+      }
+    ]
   },
   {
     "id": "vmc-humidity",
@@ -664,7 +2223,104 @@
     },
     "sowelVersion": ">=1.43.0",
     "owner": "adn-dev-adrien",
-    "sha256": "02b9e67a9aeb3f905d7039051bfe84e953a0b72d6e446ba386931977eb76d244"
+    "sha256": "02b9e67a9aeb3f905d7039051bfe84e953a0b72d6e446ba386931977eb76d244",
+    "connection": {
+      "name": {
+        "en": "UPS",
+        "fr": "Onduleur"
+      },
+      "examples": {
+        "en": "Uninterruptible power supplies followed by a NUT server",
+        "fr": "Onduleurs suivis par un serveur NUT"
+      },
+      "group": "energy",
+      "own": {
+        "en": "NUT server",
+        "fr": "Serveur NUT"
+      },
+      "keywords": ["nut", "apc", "eaton"],
+      "kind": "local",
+      "settings": {
+        "nut_host": {
+          "label": {
+            "en": "Address of the NUT server",
+            "fr": "Adresse du serveur NUT"
+          }
+        },
+        "nut_port": {
+          "label": {
+            "en": "Port",
+            "fr": "Port"
+          },
+          "min": 1,
+          "max": 65535,
+          "advanced": true
+        },
+        "nut_username": {
+          "label": {
+            "en": "User",
+            "fr": "Utilisateur"
+          },
+          "help": {
+            "en": "Only if the server asks for one.",
+            "fr": "Seulement si le serveur en demande un."
+          }
+        },
+        "nut_password": {
+          "label": {
+            "en": "Password",
+            "fr": "Mot de passe"
+          }
+        },
+        "poll_interval": {
+          "label": {
+            "en": "Refresh every",
+            "fr": "Relevé toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 5,
+          "max": 86400
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "nut_host",
+        "label": "NUT server host",
+        "type": "text",
+        "required": true,
+        "placeholder": "192.168.1.10"
+      },
+      {
+        "key": "nut_port",
+        "label": "NUT server port",
+        "type": "number",
+        "required": false,
+        "defaultValue": "3493"
+      },
+      {
+        "key": "nut_username",
+        "label": "Username (optional)",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "nut_password",
+        "label": "Password (optional)",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "poll_interval",
+        "label": "Poll interval (seconds)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "300"
+      }
+    ]
   },
   {
     "id": "simulator",
@@ -678,7 +2334,38 @@
     "tags": ["demo", "simulator", "showroom", "testing", "screenshots"],
     "sowelVersion": ">=1.68.0",
     "owner": "mchacher",
-    "sha256": "51f4b1fccb5c87c5bb1648fd8322cdddd551c3e72d56d7a55111b689fe1c3c5b"
+    "sha256": "51f4b1fccb5c87c5bb1648fd8322cdddd551c3e72d56d7a55111b689fe1c3c5b",
+    "connection": {
+      "name": {
+        "en": "Simulated house",
+        "fr": "Maison simulée"
+      },
+      "examples": {
+        "en": "A made-up house, to try Sowel without devices",
+        "fr": "Une maison fictive, pour essayer Sowel sans appareils"
+      },
+      "keywords": ["demo", "démo"],
+      "kind": "none",
+      "settings": {
+        "seed": {
+          "label": {
+            "en": "Simulation seed",
+            "fr": "Graine de simulation"
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "seed",
+        "label": "Graine de simulation",
+        "type": "number",
+        "required": false,
+        "defaultValue": "1789",
+        "placeholder": "1789"
+      }
+    ]
   },
   {
     "id": "tuya",
@@ -698,7 +2385,106 @@
     },
     "sowelVersion": ">=1.71.0",
     "owner": "mchacher",
-    "sha256": "f4e6343032204673f9db76b00c6f7e36e5d2f50ff04a48d122c8bdc84c9aa6b6"
+    "sha256": "f4e6343032204673f9db76b00c6f7e36e5d2f50ff04a48d122c8bdc84c9aa6b6",
+    "connection": {
+      "name": {
+        "en": "Dé charging station",
+        "fr": "Borne de recharge dé"
+      },
+      "examples": {
+        "en": "3.7 kW portable charger, over the local network",
+        "fr": "Chargeur portable 3,7 kW, par le réseau local"
+      },
+      "group": "car",
+      "keywords": ["tuya", "wallbox", "ev"],
+      "kind": "local",
+      "settings": {
+        "host": {
+          "label": {
+            "en": "Address of the charger",
+            "fr": "Adresse de la borne"
+          }
+        },
+        "device_id": {
+          "label": {
+            "en": "Tuya device ID",
+            "fr": "Identifiant Tuya"
+          },
+          "help": {
+            "en": "On iot.tuya.com, in the device list of your project.",
+            "fr": "Sur iot.tuya.com, dans la liste des appareils de votre projet."
+          }
+        },
+        "local_key": {
+          "label": {
+            "en": "Local key",
+            "fr": "Clé locale"
+          },
+          "help": {
+            "en": "It changes when the charger is paired again.",
+            "fr": "Elle change si la borne est appairée à nouveau."
+          }
+        },
+        "protocol_version": {
+          "label": {
+            "en": "Protocol version",
+            "fr": "Version du protocole"
+          },
+          "pattern": "3\\.[345]",
+          "advanced": true
+        },
+        "poll_interval": {
+          "label": {
+            "en": "Full refresh every",
+            "fr": "Relevé complet toutes les"
+          },
+          "unit": {
+            "en": "seconds",
+            "fr": "secondes"
+          },
+          "min": 10,
+          "max": 300,
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "host",
+        "label": "Adresse IP de l'appareil",
+        "type": "text",
+        "required": true,
+        "placeholder": "192.168.1.50"
+      },
+      {
+        "key": "device_id",
+        "label": "Device ID Tuya",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "local_key",
+        "label": "Local key",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "protocol_version",
+        "label": "Version du protocole (3.3, 3.4, 3.5)",
+        "type": "text",
+        "required": false,
+        "defaultValue": "3.5",
+        "placeholder": "3.5"
+      },
+      {
+        "key": "poll_interval",
+        "label": "Relecture complète (secondes)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "30",
+        "placeholder": "30"
+      }
+    ]
   },
   {
     "id": "renault",
@@ -718,7 +2504,219 @@
     },
     "sowelVersion": ">=1.73.0",
     "owner": "mchacher",
-    "sha256": "b5cc0b0fee7dd9bbdd3375c619e8cd275a597d12fd773041c73a4c395acdb041"
+    "sha256": "b5cc0b0fee7dd9bbdd3375c619e8cd275a597d12fd773041c73a4c395acdb041",
+    "connection": {
+      "name": {
+        "en": "Renault",
+        "fr": "Renault"
+      },
+      "examples": {
+        "en": "Battery, range and charging",
+        "fr": "Batterie, autonomie et charge"
+      },
+      "group": "car",
+      "account": "MyRenault",
+      "keywords": ["megane", "rafale", "zoe", "r5", "ev"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the My Renault app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application My Renault. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "email": {
+          "label": {
+            "en": "Account email",
+            "fr": "Adresse e-mail du compte"
+          }
+        },
+        "password": {
+          "label": {
+            "en": "Password",
+            "fr": "Mot de passe"
+          }
+        },
+        "account_label": {
+          "label": {
+            "en": "Name of the account",
+            "fr": "Nom du compte"
+          },
+          "advanced": true
+        },
+        "email_2": {
+          "label": {
+            "en": "Account email 2",
+            "fr": "Adresse e-mail du compte 2"
+          },
+          "advanced": true
+        },
+        "password_2": {
+          "label": {
+            "en": "Password 2",
+            "fr": "Mot de passe 2"
+          },
+          "advanced": true
+        },
+        "account_label_2": {
+          "label": {
+            "en": "Name of the account 2",
+            "fr": "Nom du compte 2"
+          },
+          "advanced": true
+        },
+        "email_3": {
+          "label": {
+            "en": "Account email 3",
+            "fr": "Adresse e-mail du compte 3"
+          },
+          "advanced": true
+        },
+        "password_3": {
+          "label": {
+            "en": "Password 3",
+            "fr": "Mot de passe 3"
+          },
+          "advanced": true
+        },
+        "account_label_3": {
+          "label": {
+            "en": "Name of the account 3",
+            "fr": "Nom du compte 3"
+          },
+          "advanced": true
+        },
+        "locale": {
+          "label": {
+            "en": "Language of the account",
+            "fr": "Langue du compte"
+          },
+          "pattern": "[A-Za-z]{2}[_-][A-Za-z]{2}",
+          "advanced": true
+        },
+        "home_radius_m": {
+          "label": {
+            "en": "At home within",
+            "fr": "À la maison dans un rayon de"
+          },
+          "unit": {
+            "en": "metres",
+            "fr": "mètres"
+          },
+          "min": 1,
+          "advanced": true
+        },
+        "gigya_api_key": {
+          "label": {
+            "en": "Gigya key",
+            "fr": "Clé Gigya"
+          },
+          "help": {
+            "en": "Only if Renault changes it.",
+            "fr": "Seulement si Renault la change."
+          },
+          "advanced": true
+        },
+        "kamereon_api_key": {
+          "label": {
+            "en": "Kamereon key",
+            "fr": "Clé Kamereon"
+          },
+          "help": {
+            "en": "Only if Renault changes it.",
+            "fr": "Seulement si Renault la change."
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "email",
+        "label": "E-mail MyRenault",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "password",
+        "label": "Mot de passe MyRenault",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "account_label",
+        "label": "Nom du compte",
+        "type": "text",
+        "required": false,
+        "placeholder": "Compte 1"
+      },
+      {
+        "key": "email_2",
+        "label": "E-mail MyRenault 2",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "password_2",
+        "label": "Mot de passe MyRenault 2",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "account_label_2",
+        "label": "Nom du compte 2",
+        "type": "text",
+        "required": false,
+        "placeholder": "Compte 2"
+      },
+      {
+        "key": "email_3",
+        "label": "E-mail MyRenault 3",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "password_3",
+        "label": "Mot de passe MyRenault 3",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "account_label_3",
+        "label": "Nom du compte 3",
+        "type": "text",
+        "required": false,
+        "placeholder": "Compte 3"
+      },
+      {
+        "key": "locale",
+        "label": "Langue du compte",
+        "type": "text",
+        "required": false,
+        "defaultValue": "fr_FR",
+        "placeholder": "fr_FR"
+      },
+      {
+        "key": "home_radius_m",
+        "label": "Rayon « à la maison » (mètres)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "200",
+        "placeholder": "200"
+      },
+      {
+        "key": "gigya_api_key",
+        "label": "Clé Gigya (si Renault la change)",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "kamereon_api_key",
+        "label": "Clé Kamereon (si Renault la change)",
+        "type": "text",
+        "required": false
+      }
+    ]
   },
   {
     "id": "smart-socket-heating",
@@ -774,7 +2772,152 @@
     "tags": ["supla", "mqtt", "thermostat", "sensors"],
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
-    "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56"
+    "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56",
+    "connection": {
+      "name": {
+        "en": "SUPLA",
+        "fr": "SUPLA"
+      },
+      "examples": {
+        "en": "SUPLA and Zamel modules",
+        "fr": "Modules SUPLA et Zamel"
+      },
+      "group": "devices",
+      "keywords": ["zamel", "comelit"],
+      "kind": "push",
+      "menu": {
+        "en": "the MQTT settings of your SUPLA server",
+        "fr": "les réglages MQTT de votre serveur SUPLA"
+      },
+      "settings": {
+        "mqtt_client_id": {
+          "label": {
+            "en": "MQTT client name",
+            "fr": "Nom du client MQTT"
+          },
+          "advanced": true
+        },
+        "topic_filter": {
+          "label": {
+            "en": "Topic filter",
+            "fr": "Filtre des topics"
+          },
+          "advanced": true
+        },
+        "ignored_channels": {
+          "label": {
+            "en": "Channels to ignore",
+            "fr": "Canaux à ignorer"
+          },
+          "help": {
+            "en": "Numbers separated by commas.",
+            "fr": "Numéros séparés par des virgules."
+          },
+          "pattern": "[0-9, ]+",
+          "advanced": true
+        },
+        "writable_channels": {
+          "label": {
+            "en": "Thermostats Sowel may set",
+            "fr": "Thermostats que Sowel peut régler"
+          },
+          "help": {
+            "en": "Channel numbers separated by commas. Empty: read only.",
+            "fr": "Numéros de canaux séparés par des virgules. Vide : lecture seule."
+          },
+          "pattern": "[0-9, ]+",
+          "advanced": true
+        },
+        "setpoint_min": {
+          "label": {
+            "en": "Lowest setpoint",
+            "fr": "Consigne minimale"
+          },
+          "unit": {
+            "en": "°C",
+            "fr": "°C"
+          },
+          "advanced": true
+        },
+        "setpoint_max": {
+          "label": {
+            "en": "Highest setpoint",
+            "fr": "Consigne maximale"
+          },
+          "unit": {
+            "en": "°C",
+            "fr": "°C"
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "mqtt_url",
+        "label": "MQTT Broker URL",
+        "type": "text",
+        "required": true,
+        "placeholder": "mqtt://host.docker.internal:1883",
+        "defaultValue": "mqtt://host.docker.internal:1883"
+      },
+      {
+        "key": "mqtt_username",
+        "label": "MQTT Username",
+        "type": "text",
+        "required": false
+      },
+      {
+        "key": "mqtt_password",
+        "label": "MQTT Password",
+        "type": "password",
+        "required": false
+      },
+      {
+        "key": "mqtt_client_id",
+        "label": "MQTT Client ID",
+        "type": "text",
+        "required": false,
+        "defaultValue": "sowel-supla",
+        "placeholder": "A random suffix is added at each start"
+      },
+      {
+        "key": "topic_filter",
+        "label": "Topic filter",
+        "type": "text",
+        "required": false,
+        "defaultValue": "supla/#",
+        "placeholder": "Wildcard the plugin subscribes to"
+      },
+      {
+        "key": "ignored_channels",
+        "label": "Ignored channel ids",
+        "type": "text",
+        "required": false,
+        "placeholder": "Comma-separated SUPLA channel ids, e.g. 3083"
+      },
+      {
+        "key": "writable_channels",
+        "label": "Writable thermostat channel ids",
+        "type": "text",
+        "required": false,
+        "placeholder": "Empty = read-only. Comma-separated, e.g. 3081"
+      },
+      {
+        "key": "setpoint_min",
+        "label": "Setpoint min (°C)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "5"
+      },
+      {
+        "key": "setpoint_max",
+        "label": "Setpoint max (°C)",
+        "type": "number",
+        "required": false,
+        "defaultValue": "30"
+      }
+    ]
   },
   {
     "id": "esphome",
@@ -788,6 +2931,168 @@
     "tags": ["esphome", "esp32", "sensors", "native-api"],
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
-    "sha256": "0bc2db1ab02dd6fc399477a5f5a1a57b3299516ba40977b99497972e46becee3"
+    "sha256": "0bc2db1ab02dd6fc399477a5f5a1a57b3299516ba40977b99497972e46becee3",
+    "connection": {
+      "name": {
+        "en": "ESPHome",
+        "fr": "ESPHome"
+      },
+      "examples": {
+        "en": "Home-made devices based on an ESP32",
+        "fr": "Montages maison à base d'ESP32"
+      },
+      "group": "devices",
+      "keywords": ["esp32", "esp8266", "diy"],
+      "kind": "local",
+      "settings": {
+        "node1_host": {
+          "label": {
+            "en": "Address of device 1",
+            "fr": "Adresse de l'appareil 1"
+          }
+        },
+        "node1_port": {
+          "label": {
+            "en": "Port of device 1",
+            "fr": "Port de l'appareil 1"
+          },
+          "min": 1,
+          "max": 65535,
+          "advanced": true
+        },
+        "node1_key": {
+          "label": {
+            "en": "Encryption key of device 1",
+            "fr": "Clé de chiffrement de l'appareil 1"
+          },
+          "help": {
+            "en": "Empty if it has none.",
+            "fr": "Vide s'il n'en a pas."
+          }
+        },
+        "node2_host": {
+          "label": {
+            "en": "Address of device 2",
+            "fr": "Adresse de l'appareil 2"
+          },
+          "advanced": true
+        },
+        "node2_port": {
+          "label": {
+            "en": "Port of device 2",
+            "fr": "Port de l'appareil 2"
+          },
+          "min": 1,
+          "max": 65535,
+          "advanced": true
+        },
+        "node2_key": {
+          "label": {
+            "en": "Encryption key of device 2",
+            "fr": "Clé de chiffrement de l'appareil 2"
+          },
+          "help": {
+            "en": "Empty if it has none.",
+            "fr": "Vide s'il n'en a pas."
+          },
+          "advanced": true
+        },
+        "node3_host": {
+          "label": {
+            "en": "Address of device 3",
+            "fr": "Adresse de l'appareil 3"
+          },
+          "advanced": true
+        },
+        "node3_port": {
+          "label": {
+            "en": "Port of device 3",
+            "fr": "Port de l'appareil 3"
+          },
+          "min": 1,
+          "max": 65535,
+          "advanced": true
+        },
+        "node3_key": {
+          "label": {
+            "en": "Encryption key of device 3",
+            "fr": "Clé de chiffrement de l'appareil 3"
+          },
+          "help": {
+            "en": "Empty if it has none.",
+            "fr": "Vide s'il n'en a pas."
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "node1_host",
+        "label": "ESPHome 1: host or IP",
+        "type": "text",
+        "required": true,
+        "placeholder": "e.g. 192.0.2.10 or esphome-node.local"
+      },
+      {
+        "key": "node1_port",
+        "label": "ESPHome 1: API port",
+        "type": "number",
+        "required": false,
+        "defaultValue": "6053",
+        "placeholder": "6053"
+      },
+      {
+        "key": "node1_key",
+        "label": "ESPHome 1: API encryption key",
+        "type": "password",
+        "required": false,
+        "placeholder": "api: encryption: key: from the node's YAML (empty if none)"
+      },
+      {
+        "key": "node2_host",
+        "label": "ESPHome 2: host or IP",
+        "type": "text",
+        "required": false,
+        "placeholder": "Leave empty if unused"
+      },
+      {
+        "key": "node2_port",
+        "label": "ESPHome 2: API port",
+        "type": "number",
+        "required": false,
+        "defaultValue": "6053",
+        "placeholder": "6053"
+      },
+      {
+        "key": "node2_key",
+        "label": "ESPHome 2: API encryption key",
+        "type": "password",
+        "required": false,
+        "placeholder": "api: encryption: key: from the node's YAML (empty if none)"
+      },
+      {
+        "key": "node3_host",
+        "label": "ESPHome 3: host or IP",
+        "type": "text",
+        "required": false,
+        "placeholder": "Leave empty if unused"
+      },
+      {
+        "key": "node3_port",
+        "label": "ESPHome 3: API port",
+        "type": "number",
+        "required": false,
+        "defaultValue": "6053",
+        "placeholder": "6053"
+      },
+      {
+        "key": "node3_key",
+        "label": "ESPHome 3: API encryption key",
+        "type": "password",
+        "required": false,
+        "placeholder": "api: encryption: key: from the node's YAML (empty if none)"
+      }
+    ]
   }
 ]

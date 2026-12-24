@@ -74,6 +74,7 @@ export const TYPE_SECTION: Record<EquipmentType, SectionId> = {
   camera: "sensors",
   media_player: "media",
   appliance: "appliances",
+  washing_machine: "appliances",
   switch: "plugs",
   // A button is a control, not a measure.
   button: "controls",

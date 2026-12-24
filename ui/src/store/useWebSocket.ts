@@ -317,6 +317,8 @@ function recoverLiveOnlyStores(): void {
  * return needs too, since a socket frozen while the app was backgrounded may
  * still read OPEN (a half-open "zombie") and has missed every event since.
  */
+type HealthAlarm = Parameters<typeof alarmFromEvent>[0];
+
 function resyncAllStores(): void {
   // Refetch all stores to recover data missed while disconnected
   useDevices.getState().fetchDevices();
@@ -347,7 +349,13 @@ function resyncAllStores(): void {
     // Authenticated (issue #926): the `integrations` map is served only to
     // a caller carrying a token, so a bare `fetch` would silently restore
     // an empty banner.
-    getHealth().catch(() => ({}) as { integrations?: Record<string, { status: string }> }),
+    getHealth().catch(
+      () =>
+        ({}) as {
+          integrations?: Record<string, { status: string }>;
+          alarms?: HealthAlarm[];
+        },
+    ),
     fetchBatteryAlerts(),
     // Spec 162 — standing PV health alerts. Raised exactly once and then
     // persisted server-side, so a session opened after the raise (or after
@@ -375,6 +383,26 @@ function resyncAllStores(): void {
 
       for (const alert of pvHealthAlerts) {
         alarms.set(`${PV_HEALTH_ALARM_PREFIX}${alert.equipmentId}`, pvHealthAlarm(alert));
+      }
+
+      // Every other alarm the server raised once (order failed, order not
+      // confirmed, service restart loop, a plugin's own) is rebuilt from the
+      // server's list of alarms still active, so one resolved while the socket
+      // was down disappears too. Battery, PV-health and poll-fail alarms have
+      // their own sources above. A snapshot without the list (anonymous payload)
+      // does not know: keep the alarms we had rather than wipe them.
+      const ownSource = (id: string) =>
+        id.startsWith(BATTERY_ALARM_PREFIX) ||
+        id.startsWith(PV_HEALTH_ALARM_PREFIX) ||
+        id.startsWith(POLL_FAIL_ALARM_PREFIX);
+      if (health.alarms) {
+        for (const alarm of health.alarms) {
+          if (!ownSource(alarm.alarmId)) alarms.set(alarm.alarmId, alarmFromEvent(alarm));
+        }
+      } else {
+        for (const [id, alarm] of useWebSocket.getState().alarms) {
+          if (!ownSource(id)) alarms.set(id, alarm);
+        }
       }
 
       // A health snapshot without `integrations` is not "no integration is
@@ -681,6 +709,9 @@ function handleEvent(event: EngineEvent): void {
       break;
     case "service.operation.progress":
       useServices.getState().handleProgress(event);
+      break;
+    case "service.setup.changed":
+      useServices.setState({ setup: event.job });
       break;
     case "annex.automations.changed":
       void useAnnexes.getState().fetchAutomations(event.annexId);

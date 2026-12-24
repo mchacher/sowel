@@ -304,6 +304,99 @@ describe("RecipeManager", () => {
   });
 
   // ============================================================
+  // Stop reason handed to the recipe
+  // ============================================================
+
+  describe("stop reason", () => {
+    let reasons: (string | undefined)[];
+    beforeEach(() => {
+      reasons = [];
+      manager.registerExternal({
+        id: "reasoned",
+        name: "reasoned",
+        description: "",
+        slots: [],
+        validate: () => {},
+        createInstance: () => ({ stop: (reason) => void reasons.push(reason) }),
+      });
+    });
+
+    it("restart on a param update", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.updateInstance(i.id, { x: 1 });
+      expect(reasons).toEqual(["restart"]);
+    });
+
+    it("disable when the update changes an equipment, zone or equipment-list slot", () => {
+      manager.registerExternal({
+        id: "slotted",
+        name: "slotted",
+        description: "",
+        slots: [
+          { id: "light", name: "l", description: "", type: "equipment", required: true },
+          {
+            id: "lights",
+            name: "ls",
+            description: "",
+            type: "equipment",
+            list: true,
+            required: true,
+          },
+          { id: "zone", name: "z", description: "", type: "zone", required: true },
+          { id: "delay", name: "d", description: "", type: "number", required: true },
+          { id: "sensor", name: "s", description: "", type: "equipment", required: false },
+        ],
+        validate: () => {},
+        createInstance: () => ({ stop: (reason) => void reasons.push(reason) }),
+      });
+      const base = { light: "a", lights: ["a", "b"], zone: "z1", delay: 1 };
+      const i = manager.createInstance("slotted", base);
+      manager.updateInstance(i.id, { ...base, delay: 2, lights: ["b", "a"], sensor: "" }); // same equipments
+      manager.updateInstance(i.id, { ...base, light: "c" });
+      manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"] });
+      manager.updateInstance(i.id, { ...base, light: "c", lights: ["a"], zone: "z2" });
+      expect(reasons).toEqual(["restart", "disable", "disable", "disable"]);
+    });
+
+    it("disable on a package removal, and the instance stays enabled", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.stopInstancesOfRecipe("reasoned");
+      expect(reasons).toEqual(["disable"]);
+      expect(manager.getInstances().find((x) => x.id === i.id)?.enabled).toBe(true);
+      // Nothing starts it again while its package is away.
+      expect(manager.getRecipeById("reasoned")).toBeNull();
+      manager.disableInstance(i.id);
+      manager.enableInstance(i.id);
+      manager.stopAll();
+      expect(reasons).toEqual(["disable"]);
+    });
+
+    it("restart on a package update", () => {
+      manager.createInstance("reasoned", {});
+      manager.restartInstancesOfRecipe("reasoned");
+      expect(reasons).toEqual(["restart"]);
+    });
+
+    it("disable when the instance is switched off", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.disableInstance(i.id);
+      expect(reasons).toEqual(["disable"]);
+    });
+
+    it("delete when the instance is removed", () => {
+      const i = manager.createInstance("reasoned", {});
+      manager.deleteInstance(i.id);
+      expect(reasons).toEqual(["delete"]);
+    });
+
+    it("shutdown when the engine stops", () => {
+      manager.createInstance("reasoned", {});
+      manager.stopAll();
+      expect(reasons).toEqual(["shutdown"]);
+    });
+  });
+
+  // ============================================================
   // Spec 198 — the manifest icon
   // ============================================================
 

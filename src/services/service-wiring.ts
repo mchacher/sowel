@@ -1,10 +1,17 @@
 import type Database from "better-sqlite3";
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
-import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type {
+  IntegrationPlugin,
+  IntegrationRegistry,
+} from "../integrations/integration-registry.js";
+import type {
+  CapabilityInfo,
+  ExternalService,
+  IntegrationSource,
   PluginManifest,
   PluginRequirement,
   PluginRequirementView,
@@ -18,17 +25,41 @@ import { ServiceStore, type ServiceLink } from "./service-store.js";
 
 export interface ServiceWiringDeps {
   db: Database.Database;
-  serviceManager: Pick<ServiceManager, "provided">;
+  serviceManager: Pick<ServiceManager, "provided" | "requireStaying">;
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   /** Manifests of the installed plugins, disabled ones included. */
   manifests: () => PluginManifest[];
+  /** Spec 243 — says which fields of a capability are secret. */
+  capabilities?: Record<string, CapabilityInfo>;
   eventBus: EventBus;
   logger: Logger;
 }
 
+/** With the values of each user, passwords included. */
+type External = ExternalService & { secretValues: Map<string, Record<string, string>> };
+
+/** An address may carry a user and a password: `mqtt://user:password@host`. */
+const LOGIN = /^([a-z][\w+.-]*:\/\/)([^/]*@)/i;
+const SCHEME = /^([a-z][\w+.-]*:\/\/)/i;
+const withoutLogin = (value: string): string => value.replace(LOGIN, "$1");
+
 /** A plugin that takes longer to restart goes on by itself. */
 const RESTART_TIMEOUT_MS = 30_000;
+
+/**
+ * Stop an integration and start it with its new settings, unless it was paused,
+ * updated or removed while it stopped: the one that was asked to go would run
+ * with nothing left to stop it.
+ */
+export async function restartIntegration(
+  registry: Pick<IntegrationRegistry, "getById">,
+  plugin: IntegrationPlugin,
+): Promise<void> {
+  await plugin.stop();
+  if (registry.getById(plugin.id) !== plugin) return;
+  if (plugin.isConfigured()) await plugin.start();
+}
 
 const splitList = (text: string): string[] =>
   text
@@ -144,8 +175,16 @@ export class ServiceWiring implements PluginWiring {
   /**
    * Link a requirement to these instances and no other. An empty list detaches:
    * the settings keep their last values, to edit by hand.
+   *
+   * What was typed in a list stays beside what the instances give, unless they
+   * come `insteadOf` it: the network one leaves would stay the first of the list.
    */
-  async link(pluginId: string, capability: string, instanceIds: string[]): Promise<void> {
+  async link(
+    pluginId: string,
+    capability: string,
+    instanceIds: string[],
+    { insteadOf = false }: { insteadOf?: boolean } = {},
+  ): Promise<void> {
     const need = requirementsOf(this.manifest(pluginId)).find((n) => n.capability === capability);
     if (!need && instanceIds.length === 0 && this.linksOf(pluginId, capability).length > 0) {
       // Left by a former version of the plugin.
@@ -159,6 +198,7 @@ export class ServiceWiring implements PluginWiring {
       throw new ServiceError(400, "single_requirement", `${capability}: takes one service`);
     }
     for (const id of instanceIds) {
+      this.deps.serviceManager.requireStaying(id);
       const instance = this.store.get(id);
       if (!instance?.entry.manifest.provides.some((p) => p.capability === capability)) {
         throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
@@ -177,7 +217,7 @@ export class ServiceWiring implements PluginWiring {
           capability,
         });
       }
-      return this.fill(pluginId, left);
+      return this.fill(pluginId, left, insteadOf ? capability : undefined);
     })();
     this.logger.info({ pluginId, capability, instanceIds }, "Plugin requirement linked");
     await this.applied(pluginId, keys);
@@ -241,8 +281,210 @@ export class ServiceWiring implements PluginWiring {
     }
   }
 
+  /** Every source of an instance, as `reconfigure` takes them (spec 243). */
+  sourcesOf(instanceId: string): Record<string, ServiceRequirementSource> {
+    const needs = this.store.get(instanceId)?.entry.manifest.requires ?? [];
+    return Object.fromEntries(
+      needs.flatMap(({ capability }) => {
+        const source = this.sourceOf(instanceId, capability);
+        return source ? [[capability, source] as const] : [];
+      }),
+    );
+  }
+
+  /** Where an installed plugin takes each of its requirements from (spec 243). */
+  sources(pluginId: string): IntegrationSource[] {
+    const manifest = this.manifest(pluginId);
+    return this.requirements(pluginId).map((view) => {
+      const need = requirementsOf(manifest).find((n) => n.capability === view.capability)!;
+      return {
+        capability: view.capability,
+        optional: view.optional,
+        multiple: view.multiple,
+        settings: view.settings,
+        instances: view.instances,
+        external:
+          view.met && view.instances.length === 0
+            ? this.externalKey(view.capability, this.typedValues(pluginId, need))
+            : null,
+      };
+    });
+  }
+
+  /** Values typed for a service elsewhere, as they can be shown again. */
+  shownValues(capability: string, values: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(values)
+        .filter(([field]) => !this.isSecret(capability, field))
+        .map(([field, value]) => [field, withoutLogin(value.trim())]),
+    );
+  }
+
+  /** The values a plugin has in its own settings for a requirement. */
+  private typedValues(pluginId: string, need: PluginRequirement): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(need.settings).map(([field, key]) => [field, this.setting(pluginId, key)]),
+    );
+  }
+
+  /** A field is secret as soon as anything that knows the capability says so. */
+  private isSecret(capability: string, field: string): boolean {
+    if (this.deps.capabilities?.[capability]?.fields.some((f) => f.key === field && f.secret)) {
+      return true;
+    }
+    const inServices = this.store
+      .list()
+      .flatMap((i) => i.entry.manifest.requires)
+      .some(
+        (r) => r.capability === capability && r.fields.some((f) => f.key === field && f.secret),
+      );
+    if (inServices) return true;
+    return this.deps.manifests().some((manifest) =>
+      requirementsOf(manifest).some((need) => {
+        const setting = need.capability === capability ? need.settings[field] : undefined;
+        return manifest.settings?.some((s) => s.key === setting && s.type === "password");
+      }),
+    );
+  }
+
+  /** The fields without which a service elsewhere cannot be reached. */
+  requiredFields(capability: string): string[] {
+    const known = this.deps.capabilities?.[capability];
+    if (known) return known.fields.filter((f) => f.required).map((f) => f.key);
+    return [
+      ...new Set(
+        this.deps.manifests().flatMap((manifest) =>
+          requirementsOf(manifest)
+            .filter((need) => need.capability === capability)
+            .flatMap((need) =>
+              Object.entries(need.settings)
+                .filter(([, key]) => manifest.settings?.some((s) => s.key === key && s.required))
+                .map(([field]) => field),
+            ),
+        ),
+      ),
+    ];
+  }
+
+  private publicValues(capability: string, values: Record<string, string>) {
+    return Object.fromEntries(
+      Object.entries(values)
+        .map(([field, value]) => [field, withoutLogin(value.trim())] as const)
+        .filter(([field, value]) => value !== "" && !this.isSecret(capability, field))
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  }
+
+  private externalKey(capability: string, values: Record<string, string>): string {
+    const text = JSON.stringify([capability, this.publicValues(capability, values)]);
+    return createHash("sha256").update(text).digest("hex").slice(0, 16);
+  }
+
+  /**
+   * The services that run elsewhere (spec 243, FR7), read from what plugins and
+   * instances use: same capability and same values, secrets aside, make one.
+   */
+  private readExternals(): External[] {
+    const found = new Map<string, External>();
+    const add = (
+      capability: string,
+      values: Record<string, string>,
+      user: { integration?: string; instance?: string },
+    ) => {
+      const key = this.externalKey(capability, values);
+      const entry: External = found.get(key) ?? {
+        key,
+        capability,
+        values: this.publicValues(capability, values),
+        integrations: [],
+        instances: [],
+        secretValues: new Map(),
+      };
+      if (user.integration) entry.integrations.push(user.integration);
+      if (user.instance) entry.instances.push(user.instance);
+      entry.secretValues.set((user.integration ?? user.instance)!, values);
+      found.set(key, entry);
+    };
+    for (const manifest of this.deps.manifests()) {
+      const views = this.requirements(manifest.id);
+      for (const need of requirementsOf(manifest)) {
+        const view = views.find((v) => v.capability === need.capability);
+        if (!view?.met || view.instances.length > 0) continue;
+        add(need.capability, this.typedValues(manifest.id, need), { integration: manifest.id });
+      }
+    }
+    for (const instance of this.store.list()) {
+      for (const [capability, values] of Object.entries(instance.external)) {
+        add(capability, values, { instance: instance.id });
+      }
+    }
+    return [...found.values()];
+  }
+
+  /** Without any secret. */
+  externals(): ExternalService[] {
+    return this.readExternals().map(({ secretValues: _, ...entry }) => entry);
+  }
+
+  /**
+   * The values in use behind a key, secrets included: for the server only. Two
+   * users of one address may have their own password: `user` says whose.
+   */
+  externalValues(key: string, user?: string): ExternalService & { all: Record<string, string> } {
+    const entry = this.readExternals().find((e) => e.key === key);
+    if (!entry)
+      throw new ServiceError(404, "unknown_external", "This service is not used any more");
+    const { secretValues, ...rest } = entry;
+    const [first] = secretValues.values();
+    return { ...rest, all: (user && secretValues.get(user)) || first };
+  }
+
+  /** What was typed over what is in use: a secret left as it was shown is kept. */
+  mergeExternal(key: string, typed: Record<string, string>, user?: string): Record<string, string> {
+    const { capability, all } = this.externalValues(key, user);
+    // A map: the names of the fields come from the request.
+    const merged = new Map(Object.entries(all));
+    const required = this.requiredFields(capability);
+    /** Typed, and not what was there. */
+    const changed = (field: string): string => {
+      const value = typed[field]?.trim() ?? "";
+      return value === (all[field] ?? "").trim() ? "" : value;
+    };
+    const secret = Object.keys(typed).find((f) => this.isSecret(capability, f) && changed(f));
+    const newUser = Object.keys(typed).some(
+      (f) => !required.includes(f) && !this.isSecret(capability, f) && changed(f),
+    );
+    /** The login an address hides wins over the fields: it has to follow them. */
+    const loginAfter = (login: string | undefined): string => {
+      if (!login || newUser) return "";
+      const [name] = login.slice(0, -1).split(":");
+      return secret ? `${name}:${encodeURIComponent(changed(secret))}@` : login;
+    };
+    for (const field of Object.keys({ ...all, ...typed })) {
+      const before = (all[field] ?? "").trim();
+      const value = (typed[field] ?? withoutLogin(before)).trim();
+      if (this.isSecret(capability, field)) {
+        if (typed[field]?.trim()) merged.set(field, value);
+        continue;
+      }
+      // Shown without the login it carries, which goes along unless one is typed.
+      const login = loginAfter(LOGIN.exec(before)?.[2]);
+      merged.set(field, LOGIN.test(value) ? value : value.replace(SCHEME, (s) => s + login));
+    }
+    // A password belongs to a user: once the user is taken out, it goes too.
+    const users = Object.keys(typed).filter(
+      (field) => !required.includes(field) && !this.isSecret(capability, field),
+    );
+    if (users.length > 0 && users.every((field) => !merged.get(field))) {
+      for (const field of merged.keys()) {
+        if (this.isSecret(capability, field) && !typed[field]?.trim()) merged.set(field, "");
+      }
+    }
+    return Object.fromEntries(merged);
+  }
+
   /** The installed plugins linked to an instance. */
-  private pluginsOf(instanceId: string): string[] {
+  pluginsOf(instanceId: string): string[] {
     const linked = this.store
       .links()
       .filter((link) => link.instanceId === instanceId && link.consumerKind === "plugin")
@@ -273,8 +515,8 @@ export class ServiceWiring implements PluginWiring {
     );
   }
 
-  /** Give a plugin the source an instance uses: a link, or the values typed for it. */
-  private async adopt(
+  /** Give a plugin a source: a link, or values typed for a service elsewhere. */
+  async adopt(
     pluginId: string,
     capability: string,
     source: ServiceRequirementSource,
@@ -294,17 +536,37 @@ export class ServiceWiring implements PluginWiring {
     await this.applied(pluginId, keys);
   }
 
-  /** Forget a plugin that was uninstalled. The services stay. */
+  /**
+   * Forget a plugin that was uninstalled. The services stay. Its settings do
+   * too, for it to come back as it was, except what its services had written:
+   * without the link, the address of a service of Sowel would pass for one
+   * typed by hand, on another machine.
+   */
   forgetPlugin(pluginId: string): void {
-    for (const link of this.linksOf(pluginId)) this.store.removeLink(link);
+    this.deps.db.transaction(() => {
+      const entries: Record<string, string> = {};
+      for (const link of this.linksOf(pluginId)) {
+        for (const [key, written] of Object.entries(link.written)) {
+          if (written === "") continue;
+          const current = entries[key] ?? this.setting(pluginId, key);
+          // The manifest is gone: a value found whole is the setting, or a list of one.
+          if (current === written) entries[key] = "";
+          else if (splitList(current).some((p) => p === written || p.startsWith(`${written}:`)))
+            entries[key] = mergeList(current, [{ before: written, now: null }]);
+        }
+        this.store.removeLink(link);
+      }
+      this.write(pluginId, entries);
+    })();
   }
 
   /**
    * Write the settings of a plugin from its links, and give the keys changed.
-   * `left`: links just taken away, whose values go out of the lists. Called in
-   * a transaction: what a link wrote and the setting it wrote go together.
+   * `left`: links just taken away, whose values go out of the lists. `cleared`:
+   * the capability whose lists keep nothing of what was typed. Called in a
+   * transaction: what a link wrote and the setting it wrote go together.
    */
-  private fill(pluginId: string, left: ServiceLink[] = []): string[] {
+  private fill(pluginId: string, left: ServiceLink[] = [], cleared?: string): string[] {
     const entries: Record<string, string> = {};
     for (const need of requirementsOf(this.manifest(pluginId))) {
       const given = this.linksOf(pluginId, need.capability).map((link) => {
@@ -317,10 +579,15 @@ export class ServiceWiring implements PluginWiring {
       });
       if (given.length === 0) continue;
       const gone = left.filter((link) => link.capability === need.capability);
+      /** Of a list, what the services give already: it may carry an alias. */
+      const onlyOf = (key: string) =>
+        splitList(this.setting(pluginId, key))
+          .filter((p) => given.some(({ written: w }) => p === w[key] || p.startsWith(`${w[key]}:`)))
+          .join(", ");
       for (const key of Object.values(need.settings)) {
         entries[key] =
           need.combine === "comma-list"
-            ? mergeList(this.setting(pluginId, key), [
+            ? mergeList(need.capability === cleared ? onlyOf(key) : this.setting(pluginId, key), [
                 ...given.map((g) => ({ before: g.link.written[key] ?? "", now: g.written[key] })),
                 ...gone.map((link) => ({ before: link.written[key] ?? "", now: null })),
               ])
@@ -348,8 +615,7 @@ export class ServiceWiring implements PluginWiring {
     if (!plugin) return; // disabled: it reads its settings when enabled
     const restart = (async () => {
       try {
-        await plugin.stop();
-        if (plugin.isConfigured()) await plugin.start();
+        await restartIntegration(this.deps.integrationRegistry, plugin);
         this.logger.info({ integrationId: pluginId }, "Integration restarted with new settings");
       } catch (err) {
         this.logger.error({ err, integrationId: pluginId }, "Integration restart failed");
@@ -369,40 +635,39 @@ export class ServiceWiring implements PluginWiring {
 
   // ── Diagnosis ─────────────────────────────────────────────
 
-  /**
-   * The managed service that keeps a plugin from connecting, or null. Goes to
-   * the end of the chain first: Zigbee2MQTT stops when its broker does, and it
-   * is the broker one has to start.
-   */
+  /** The first of `diagnoseAll`: what one has to fix before anything else. */
   diagnose(pluginId: string): ServiceIssue | null {
+    return this.diagnoseAll(pluginId)[0] ?? null;
+  }
+
+  /**
+   * Every managed service that keeps a plugin from connecting. The end of the
+   * chain comes first: Zigbee2MQTT stops when its broker does, and it is the
+   * broker one has to start. A dongle unplugged meanwhile is still told.
+   */
+  diagnoseAll(pluginId: string): ServiceIssue[] {
     const seen = new Set<string>();
-    const look = (instanceId: string): ServiceInstance | null => {
-      if (seen.has(instanceId)) return null;
+    const found: ServiceInstance[] = [];
+    const look = (instanceId: string): void => {
+      if (seen.has(instanceId)) return;
       seen.add(instanceId);
-      for (const providerId of Object.values(this.store.requiresOf(instanceId))) {
-        const deeper = look(providerId);
-        if (deeper) return deeper;
-      }
+      for (const providerId of Object.values(this.store.requiresOf(instanceId))) look(providerId);
       const instance = this.store.get(instanceId);
-      return instance && instance.state !== "running" ? instance : null;
+      if (instance && instance.state !== "running") found.push(instance);
     };
     const manifest = this.deps.manifests().find((m) => m.id === pluginId);
-    if (!manifest) return null;
+    if (!manifest) return [];
     // A link may outlive the requirement, when an update of the plugin drops it.
     const needs = new Set(requirementsOf(manifest).map((need) => need.capability));
-    for (const link of this.linksOf(pluginId).filter((l) => needs.has(l.capability))) {
-      const found = look(link.instanceId);
-      if (found) {
-        return {
-          instanceId: found.id,
-          name: found.name,
-          state: found.state,
-          reason: found.stateReason,
-          action: actionFor(found),
-        };
-      }
-    }
-    return null;
+    for (const link of this.linksOf(pluginId))
+      if (needs.has(link.capability)) look(link.instanceId);
+    return found.map((instance) => ({
+      instanceId: instance.id,
+      name: instance.name,
+      state: instance.state,
+      reason: instance.stateReason,
+      action: actionFor(instance),
+    }));
   }
 }
 

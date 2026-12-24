@@ -74,6 +74,7 @@ import {
   ContactSensorIcon,
   PoolPumpIcon,
   PoolCoverIcon,
+  WashingMachineWidgetIcon,
   WaterValveWidgetIcon,
   AirCompressorIcon,
   Printer3DIcon,
@@ -271,6 +272,12 @@ export const CUSTOM_ICON_REGISTRY: Record<string, CustomIconEntry> = {
     component: PoolCoverIcon as ComponentType<Record<string, unknown>>,
     previewProps: { position: 50 },
     types: ["pool_cover", "pool"],
+  },
+  washing_machine: {
+    label: "Lave-linge",
+    component: WashingMachineWidgetIcon as ComponentType<Record<string, unknown>>,
+    previewProps: { on: true },
+    types: ["washing_machine", "appliance", "switch"],
   },
 };
 

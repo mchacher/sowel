@@ -320,3 +320,59 @@ describe("EnergyAggregator empty ranges (#620)", () => {
     for (const [start, stop] of rangesOf(queries)) expect(start).not.toBe(stop);
   });
 });
+
+describe("EnergyAggregator several series for one equipment", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** InfluxDB answering each query with the given per-series rows. */
+  function influxRows(rows: (flux: string) => number[]): InfluxClient {
+    const queryApi = {
+      async *iterateRows(flux: string) {
+        for (const v of rows(flux)) {
+          yield { values: [], tableMeta: { toObject: () => ({ _value: v }) } } as never;
+        }
+      },
+    };
+    return {
+      getClient: vi.fn(() => ({ getQueryApi: () => queryApi })),
+      getConfig: vi.fn(() => ({ org: "org", bucket: "sowel" })),
+    } as unknown as InfluxClient;
+  }
+
+  async function cumuls(rows: (flux: string) => number[]): Promise<Record<string, unknown>> {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 20, 14, 0, 0));
+    const agg = new EnergyAggregator(
+      managerWith([{ id: "eq-1", type: "energy_meter", dataBindings: energy }]),
+      influxRows(rows),
+      new EventBus(logger),
+      logger,
+    );
+    await agg.start();
+    agg.stop();
+    return Object.fromEntries(
+      agg.getComputedDataForEquipment("eq-1").map((e) => [e.alias, e.value]),
+    );
+  }
+
+  it("adds the series of an equipment that changed zone, in every total", async () => {
+    const yearStart = `start: ${new Date(2026, 0, 1).toISOString()}`;
+    const result = await cumuls((f) => {
+      if (f.includes("-energy-daily")) return f.includes(yearStart) ? [3000, 9000] : [700];
+      return f.includes("-energy-hourly") ? [20] : [4, 6];
+    });
+    expect(result).toEqual({
+      energy_hour: 10,
+      energy_day: 30,
+      energy_month: 730,
+      energy_year: 12030,
+    });
+  });
+
+  it("offsets a negative correction, and never shows a negative total", async () => {
+    const offset = await cumuls((f) => (f.includes("-energy-") ? [] : [100, -30]));
+    expect(offset.energy_hour).toBe(70);
+    const negative = await cumuls((f) => (f.includes("-energy-") ? [] : [-30]));
+    expect(negative.energy_hour).toBe(0);
+  });
+});

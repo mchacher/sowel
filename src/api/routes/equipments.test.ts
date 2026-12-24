@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Fastify from "fastify";
 import { createLogger } from "../../core/logger.js";
 import { registerEquipmentRoutes } from "./equipments.js";
+import { PRIVATE_VALUE } from "../../shared/private-values.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
 
 // The ?type / ?role filter is the only logic worth exercising at the route
@@ -441,6 +442,7 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
       getAllWithDetails: () => [],
       addDataBinding: () => ({ id: "db-1" }),
       addOrderBinding: () => ({ id: "ob-1" }),
+      setDataBindingCategory: setCategory,
     } as unknown as Parameters<typeof registerEquipmentRoutes>[1]["equipmentManager"];
     registerEquipmentRoutes(app, {
       equipmentManager: manager,
@@ -450,6 +452,7 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
   });
   afterEach(async () => await app.close());
 
+  const setCategory = vi.fn();
   const dataUrl = "/api/v1/equipments/eq-1/data-bindings";
   const orderUrl = "/api/v1/equipments/eq-1/order-bindings";
   const post = (url: string, body: unknown) => app.inject({ method: "POST", url, payload: body });
@@ -470,6 +473,18 @@ describe("POST /api/v1/equipments/:id/(data|order)-bindings — validation", () 
   it("data-bindings: 201 for a valid body", async () => {
     const res = await post(dataUrl, { deviceDataId: "d-1", alias: "temp" });
     expect(res.statusCode).toBe(201);
+  });
+
+  it("data-bindings PATCH: 204 for a category or null, 400 without one (spec 245)", async () => {
+    const patch = (payload: unknown) =>
+      app.inject({ method: "PATCH", url: `${dataUrl}/db-1`, payload: payload as object });
+    expect((await patch({ category: "temperature_other" })).statusCode).toBe(204);
+    expect((await patch({ category: null })).statusCode).toBe(204);
+    expect(setCategory.mock.calls).toEqual([
+      ["eq-1", "db-1", "temperature_other"],
+      ["eq-1", "db-1", null],
+    ]);
+    expect((await patch({})).statusCode).toBe(400);
   });
 
   it("order-bindings: 400 when deviceOrderId or alias is missing/blank", async () => {
@@ -1307,5 +1322,62 @@ describe("timed command (spec 174 phase 2)", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ disarmed: true });
+  });
+});
+
+describe("private values (#1528)", () => {
+  const ADDRESS = "https://relay.example.invalid/abc/live/snapshot.jpg";
+  const camera = {
+    id: "cam",
+    type: "camera",
+    status: "online",
+    orderBindings: [],
+    dataBindings: [
+      { alias: "picture", category: "camera_snapshot_url", value: ADDRESS },
+      // The owner gave the reading another category (spec 245): still an address.
+      {
+        alias: "stream",
+        category: "generic",
+        defaultCategory: "camera_stream_url",
+        value: ADDRESS,
+      },
+      { alias: "monitoring", category: "camera_monitoring", value: true },
+    ],
+  };
+
+  it("keeps the camera address on the server, whichever route answers", async () => {
+    const app = Fastify({ logger: false, ajv: validationAjvOptions });
+    registerEquipmentRoutes(app, {
+      equipmentManager: {
+        getAllWithDetails: () => [camera],
+        getByIdWithDetails: () => camera,
+        createWithAutoBindings: () => camera,
+      },
+      logger: createLogger("silent").logger,
+    } as unknown as Parameters<typeof registerEquipmentRoutes>[1]);
+    await app.ready();
+    const answers = await Promise.all([
+      app.inject({ url: "/api/v1/equipments" }),
+      app.inject({ url: "/api/v1/equipments?type=camera" }),
+      app.inject({ url: "/api/v1/equipments/cam" }),
+      app.inject({
+        method: "POST",
+        url: "/api/v1/equipments",
+        payload: { name: "Cam", type: "camera", zoneId: "z", deviceIds: ["d"] },
+      }),
+    ]);
+    await app.close();
+    for (const res of answers) {
+      expect(res.statusCode).toBeLessThan(300);
+      expect(res.body).not.toContain("relay.example.invalid");
+      const body = res.json();
+      const equipment = Array.isArray(body) ? body[0] : body;
+      expect(equipment.dataBindings.map((b: { value: unknown }) => b.value)).toEqual([
+        PRIVATE_VALUE,
+        PRIVATE_VALUE,
+        true,
+      ]);
+    }
+    expect(camera.dataBindings[0].value).toBe(ADDRESS);
   });
 });

@@ -540,6 +540,17 @@ export function formatDay(day: string | null | undefined, opts: { locale?: Local
   );
 }
 
+/** A day and its time, « 1 mars 2026 à 10:05 »: what tells two installs of one day apart. */
+export function formatDateTime(iso: string, opts: { locale?: Locale } = {}): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return new Intl.DateTimeFormat(resolve(opts.locale), {
+    dateStyle: "long",
+    timeStyle: "short",
+    hourCycle: "h23",
+  }).format(date);
+}
+
 /**
  * How long ago, in Sowel's language: « à l'instant », « il y a 15 s »,
  * « il y a 12 min », « il y a 3 h 05 », then the date and time for anything
@@ -579,8 +590,16 @@ export function formatDataValue(value: unknown, unit?: string): string {
   if (value === null || value === undefined) return EMPTY;
   if (typeof value === "boolean") return value ? i18n.t("controls.on") : i18n.t("controls.off");
   if (typeof value === "number") return formatWithUnit(value, unit);
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return formatRawValue(value);
   return JSON.stringify(value);
+}
+
+/** A value as the device reports it, unformatted: the lists of bindings and data. */
+export function formatRawValue(value: unknown): string {
+  if (value === null || value === undefined) return EMPTY;
+  // The server keeps it, a camera address for one (PRIVATE_VALUE, #1528).
+  if (value === "[private]") return i18n.t("devices.privateValue");
+  return String(value);
 }
 
 /**

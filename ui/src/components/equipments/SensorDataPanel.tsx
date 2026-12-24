@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Gauge } from "lucide-react";
+import { ChevronDown, ChevronRight, Gauge } from "lucide-react";
 import type { DataBindingWithValue, DataCategory } from "../../types";
 import {
   getSensorBindings,
@@ -11,13 +12,24 @@ import {
   booleanSensorTone,
   formatBooleanSensor,
   formatSensorValue,
+  isBooleanActive,
 } from "./sensorUtils";
+import { ElapsedCounter } from "./SensorValues";
+import { humanizeAlias } from "../../lib/humanize-alias";
 import { Sparkline } from "../history/Sparkline";
 
 /** Categories that produce continuous numeric data suitable for sparklines. */
 const SPARKLINE_CATEGORIES = new Set([
   "temperature",
+  "temperature_water",
+  "temperature_soil",
+  "temperature_other",
+  "temperature_outdoor",
+  "temperature_device",
   "humidity",
+  "humidity_soil",
+  "humidity_other",
+  "humidity_outdoor",
   "luminosity",
   "pressure",
   "power",
@@ -35,20 +47,35 @@ interface SensorDataPanelProps {
 
 export function SensorDataPanel({ bindings, equipmentId }: SensorDataPanelProps) {
   const { t } = useTranslation();
+  return (
+    <div className="card p-4 mb-6">
+      <h3 className="text-body font-semibold text-text flex items-center gap-2 mb-4">
+        <Gauge size={16} strokeWidth={1.5} className="text-text-tertiary" />
+        {t("sensors.title")}
+      </h3>
+      <SensorDataRows bindings={bindings} equipmentId={equipmentId} />
+    </div>
+  );
+}
+
+/** Every reading bound on a sensor, shared by its page and its dashboard panel (#1486). */
+export function SensorDataRows({ bindings, equipmentId }: SensorDataPanelProps) {
+  const { t } = useTranslation();
   const sensorBindings = getSensorBindings(bindings);
   const batteryBindings = getAllBatteryBindings(bindings);
+  // The motion sensitivity is a setting: it has its admin row in Configuration (spec 234).
+  const otherBindings = bindings.filter(
+    (b) =>
+      !sensorBindings.includes(b) &&
+      !batteryBindings.includes(b) &&
+      b.category !== "motion_sensitivity",
+  );
 
-  if (sensorBindings.length === 0 && batteryBindings.length === 0) {
-    return (
-      <div className="card p-4 mb-6">
-        <h3 className="text-body font-semibold text-text flex items-center gap-2 mb-2">
-          <Gauge size={16} strokeWidth={1.5} className="text-text-tertiary" />
-          {t("sensors.title")}
-        </h3>
-        <p className="text-small text-text-tertiary">{t("sensors.noData")}</p>
-      </div>
-    );
+  if (sensorBindings.length + batteryBindings.length + otherBindings.length === 0) {
+    return <p className="text-small text-text-tertiary">{t("sensors.noData")}</p>;
   }
+
+  const batteryNames = sourceNames(batteryBindings);
 
   // Group bindings by category
   const byCategory = new Map<DataCategory, DataBindingWithValue[]>();
@@ -59,32 +86,73 @@ export function SensorDataPanel({ bindings, equipmentId }: SensorDataPanelProps)
   }
 
   return (
-    <div className="card p-4 mb-6">
-      <h3 className="text-body font-semibold text-text flex items-center gap-2 mb-4">
-        <Gauge size={16} strokeWidth={1.5} className="text-text-tertiary" />
-        {t("sensors.title")}
-      </h3>
-      <div className="space-y-3">
-        {[...byCategory.entries()].map(([category, categoryBindings]) => (
-          <SensorCategoryRow
-            key={category}
-            category={category}
-            bindings={categoryBindings}
-            equipmentId={equipmentId}
-          />
-        ))}
-        {batteryBindings.map((b) => {
-          const level = typeof b.value === "number" ? b.value : null;
-          return (
-            <BatteryRow
-              key={b.id}
-              level={level}
-              deviceName={batteryBindings.length > 1 ? b.deviceName : undefined}
-            />
-          );
-        })}
-      </div>
+    <div className="space-y-3">
+      {[...byCategory.entries()].map(([category, categoryBindings]) => (
+        <SensorCategoryRow
+          key={category}
+          category={category}
+          bindings={categoryBindings}
+          equipmentId={equipmentId}
+        />
+      ))}
+      {batteryBindings.map((b) => {
+        const level = typeof b.value === "number" ? b.value : null;
+        return <BatteryRow key={b.id} level={level} sourceName={batteryNames.get(b.id)} />;
+      })}
+      {otherBindings.length > 0 && <OtherData bindings={otherBindings} />}
     </div>
+  );
+}
+
+/** What the device reports beyond its readings (voltage, signal...), folded. */
+function OtherData({ bindings }: { bindings: DataBindingWithValue[] }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="min-h-[44px] text-caption text-text-tertiary hover:text-text-secondary flex items-center gap-1 cursor-pointer"
+      >
+        <Chevron size={12} strokeWidth={1.5} />
+        {t("sensors.otherData", { n: bindings.length })}
+      </button>
+      {open && (
+        <dl className="divide-y divide-border-light">
+          {bindings.map((b) => (
+            <div key={b.id} className="flex items-baseline justify-between gap-3 py-2 text-small">
+              <dt className="text-text-secondary">
+                {t(`sensors.other.${b.alias}`, { defaultValue: humanizeAlias(b.alias) })}
+              </dt>
+              <dd className="font-medium text-text tabular-nums break-words min-w-0">
+                {formatSensorValue(b.value, b.unit, t)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What tells several sources of one kind apart, by binding id; empty for a lone
+ * one (#1493). The device's name, or the alias when they all share that name;
+ * both when only some do. Names may repeat across devices, aliases may not.
+ */
+function sourceNames(bindings: DataBindingWithValue[]): Map<string, string> {
+  if (bindings.length < 2) return new Map();
+  const uses = new Map<string, number>();
+  for (const b of bindings) uses.set(b.deviceName, (uses.get(b.deviceName) ?? 0) + 1);
+  return new Map(
+    bindings.map((b) => {
+      const alias = humanizeAlias(b.alias);
+      if (uses.size === 1) return [b.id, alias];
+      return [b.id, uses.get(b.deviceName) === 1 ? b.deviceName : `${b.deviceName}, ${alias}`];
+    }),
   );
 }
 
@@ -98,8 +166,14 @@ function SensorCategoryRow({
   equipmentId: string;
 }) {
   const { t } = useTranslation();
-  const isBoolean = isBooleanSensorCategory(category);
   const label = t(`category.${category}`);
+  const names = sourceNames(bindings);
+  const value = (b: DataBindingWithValue) =>
+    isBooleanSensorCategory(category) ? (
+      <BooleanSensorValue binding={b} />
+    ) : (
+      <NumericSensorValue binding={b} equipmentId={equipmentId} />
+    );
 
   return (
     <div className="flex items-center gap-3 px-3 py-3 rounded-md bg-border-light/50">
@@ -113,48 +187,42 @@ function SensorCategoryRow({
         {getSensorCategoryIcon(category, bindings[0]?.value)}
       </div>
 
-      {/* Label */}
-      <div className="flex-1 min-w-0">
-        <div className="text-small font-medium text-text-secondary">{label}</div>
-        {bindings.length > 1 && (
-          <div className="text-micro text-text-tertiary">
-            {t("sensors.sources", { count: bindings.length })}
-          </div>
-        )}
-      </div>
-
-      {/* Values */}
-      <div className="flex items-center gap-3 flex-shrink-0">
-        {isBoolean ? (
-          <BooleanSensorValue category={category} bindings={bindings} />
-        ) : (
-          <NumericSensorValues bindings={bindings} equipmentId={equipmentId} />
-        )}
-      </div>
+      {names.size === 0 ? (
+        <>
+          <div className="flex-1 min-w-0 text-small font-medium text-text-secondary">{label}</div>
+          <div className="flex-shrink-0">{value(bindings[0])}</div>
+        </>
+      ) : (
+        <div className="flex-1 min-w-0">
+          <div className="text-small font-medium text-text-secondary">{label}</div>
+          {/* A line per source. The name wraps; short of room for it, the value
+              goes below, a curve being wide on a phone. */}
+          <ul className="mt-1 space-y-1.5">
+            {bindings.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span className="flex-1 min-w-20 text-caption text-text-tertiary wrap-anywhere">
+                  {names.get(b.id)}
+                </span>
+                <div className="flex-shrink-0 ml-auto">{value(b)}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
 
-function BooleanSensorValue({
-  category,
-  bindings,
-}: {
-  category: DataCategory;
-  bindings: DataBindingWithValue[];
-}) {
+function BooleanSensorValue({ binding }: { binding: DataBindingWithValue }) {
   const { t } = useTranslation();
-  // For boolean sensors, OR logic: active if any binding is active
-  const isActive = bindings.some((b) => b.value === true || b.value === "ON");
-  // Contact: inverted (contact=false means open)
-  const isContactCategory = category === "contact_door" || category === "contact_window";
-  const isContactOpen =
-    isContactCategory && bindings.some((b) => b.value === false || b.value === "OFF");
-  const displayActive = isContactCategory ? isContactOpen : isActive;
-  const text = formatBooleanSensor(category, bindings[0]?.value, t);
-  const tone = booleanSensorTone(category, displayActive);
+  const { category, value } = binding;
+  const active = isBooleanActive(category, value);
+  const text = formatBooleanSensor(category, value, t);
+  const tone = booleanSensorTone(category, active);
 
   return (
     <div className="flex items-center gap-2">
+      {category === "motion" && active && <Elapsed binding={binding} />}
       <span
         className={`
           text-body font-semibold tabular-nums
@@ -173,34 +241,42 @@ function BooleanSensorValue({
   );
 }
 
-function NumericSensorValues({
-  bindings,
+function Elapsed({ binding }: { binding: DataBindingWithValue }) {
+  return (
+    <span className="text-caption text-text-tertiary">
+      <ElapsedCounter origin={binding.lastChanged ?? binding.lastUpdated} />
+    </span>
+  );
+}
+
+function NumericSensorValue({
+  binding: b,
   equipmentId,
 }: {
-  bindings: DataBindingWithValue[];
+  binding: DataBindingWithValue;
   equipmentId: string;
 }) {
   const { t } = useTranslation();
+  const isAction = b.category === "action" && b.value != null;
   return (
-    <div className="flex items-center gap-3">
-      {bindings.map((b) => (
-        <div key={b.id} className="flex items-center gap-2">
-          <div className="text-right">
-            <span className="text-title font-semibold text-text tabular-nums leading-none">
-              {formatSensorValue(b.value, undefined, t)}
-            </span>
-            {b.unit && <span className="text-small text-text-tertiary ml-1">{b.unit}</span>}
-          </div>
-          {SPARKLINE_CATEGORIES.has(b.category) && (
-            <Sparkline equipmentId={equipmentId} alias={b.alias} width={80} height={28} />
-          )}
-        </div>
-      ))}
+    <div className="flex items-center gap-2">
+      {isAction && <Elapsed binding={b} />}
+      <div className="text-right">
+        <span className="text-title font-semibold text-text tabular-nums leading-none">
+          {isAction
+            ? t(`buttonActions.action.${String(b.value)}`, { defaultValue: String(b.value) })
+            : formatSensorValue(b.value, undefined, t)}
+        </span>
+        {b.unit && <span className="text-small text-text-tertiary ml-1">{b.unit}</span>}
+      </div>
+      {SPARKLINE_CATEGORIES.has(b.category) && (
+        <Sparkline equipmentId={equipmentId} alias={b.alias} width={80} height={28} />
+      )}
     </div>
   );
 }
 
-function BatteryRow({ level, deviceName }: { level: number | null; deviceName?: string }) {
+function BatteryRow({ level, sourceName }: { level: number | null; sourceName?: string }) {
   const { t } = useTranslation();
   const color = getBatteryColor(level);
   return (
@@ -212,7 +288,9 @@ function BatteryRow({ level, deviceName }: { level: number | null; deviceName?: 
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-small font-medium text-text-secondary">{t("sensors.battery")}</div>
-        {deviceName && <div className="text-micro text-text-tertiary truncate">{deviceName}</div>}
+        {sourceName && (
+          <div className="text-micro text-text-tertiary wrap-anywhere">{sourceName}</div>
+        )}
       </div>
       <div className="flex items-baseline gap-1 flex-shrink-0">
         <span className={`text-title font-semibold tabular-nums leading-none ${color}`}>
@@ -225,16 +303,8 @@ function BatteryRow({ level, deviceName }: { level: number | null; deviceName?: 
 }
 
 function getRowIconColor(category: DataCategory, bindings: DataBindingWithValue[]): string {
-  if (category === "motion") {
-    const active = bindings.some((b) => b.value === true || b.value === "ON");
-    return booleanSensorTone(category, active).pill;
-  }
-  if (category === "contact_door" || category === "contact_window") {
-    const open = bindings.some((b) => b.value === false || b.value === "OFF");
-    return booleanSensorTone(category, open).pill;
-  }
-  if (category === "water_leak" || category === "smoke") {
-    const active = bindings.some((b) => b.value === true || b.value === "ON");
+  if (isBooleanSensorCategory(category)) {
+    const active = bindings.some((b) => isBooleanActive(category, b.value));
     return booleanSensorTone(category, active).pill;
   }
   return "bg-primary/10 text-primary";

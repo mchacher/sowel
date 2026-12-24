@@ -4,9 +4,10 @@ import type { ServiceInstanceView } from "../../types";
 import { uninstallService } from "../../api";
 import { useServices } from "../../store/useServices";
 import { serviceErrorText } from "../../lib/service-text";
-import { btnDanger, btnSecondary, Dialog, Refusal } from "../shared-access/ui";
+import { Dialog, Refusal } from "../shared-access/ui";
 import { TextField } from "./ServiceForm";
 import { RadioRow } from "./ServicePanel";
+import { btnDangerFill, btnSecondary } from "../ui/buttons";
 
 /** Spec 238 (FR13) — the data stays unless asked, and typed when it is precious. */
 export function UninstallDialog({
@@ -59,9 +60,7 @@ export function UninstallDialog({
   const precious = instance.preciousData ? "precious" : "plain";
   return (
     <Dialog title={title} onClose={onClose}>
-      <p className="text-small text-text-secondary mb-2">
-        {t(instance.plugins.length > 0 ? "services.uninstall.wired" : "services.uninstall.stops")}
-      </p>
+      <p className="text-small text-text-secondary mb-2">{t("services.uninstall.stops")}</p>
       <RadioRow
         name="uninstall-data"
         label={t("services.uninstall.keep")}
@@ -93,7 +92,7 @@ export function UninstallDialog({
         </button>
         <button
           type="button"
-          className={btnDanger}
+          className={btnDangerFill}
           disabled={busy || (mustType && typed !== instance.name)}
           onClick={() => void submit()}
         >

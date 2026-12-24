@@ -7,6 +7,7 @@ import type { PvForecastResponse } from "../../types";
 import { SolarProfileForm } from "../equipments/SolarProfileForm";
 import { InfoTooltip } from "../InfoTooltip";
 import { isActiveSolarProfile } from "../equipments/solarProfileValidation";
+import { btnSecondarySm } from "../ui/buttons";
 
 /**
  * Declare the photovoltaic installation (spec 163).
@@ -136,7 +137,7 @@ export function SolarInstallationSettings() {
               <button
                 type="button"
                 onClick={() => void load()}
-                className="mt-3 px-3 py-1.5 rounded-sm border border-border text-caption text-text-secondary hover:border-primary"
+                className={`${btnSecondarySm} mt-3`}
               >
                 {t("common.retry")}
               </button>
@@ -159,7 +160,7 @@ export function SolarInstallationSettings() {
                     type="button"
                     onClick={() => void backfill()}
                     disabled={busy}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-border text-small text-text-secondary hover:border-primary disabled:opacity-50"
+                    className={btnSecondarySm}
                   >
                     <History size={14} strokeWidth={1.5} />
                     {t("equipments.pv.backfill")}

@@ -4,9 +4,9 @@ import { ChefHat, X } from "lucide-react";
 import { useEquipments } from "../../store/useEquipments";
 import { useRecipes } from "../../store/useRecipes";
 import { useZones } from "../../store/useZones";
-import type { RecipeInfo, ZoneWithChildren } from "../../types";
+import type { RecipeInfo } from "../../types";
 import { recipeName, recipeDescription } from "../../lib/recipe-i18n";
-import { matchesEquipmentType } from "../../lib/recipe-slots";
+import { recipeFitsZone } from "../../lib/recipe-fit";
 
 // ============================================================
 // Recipe picker popover — opens from the "+" button in the zone header
@@ -29,57 +29,10 @@ export function RecipePickerPopover({
   const instances = useRecipes((s) => s.instances);
   const zoneTree = useZones((s) => s.tree);
 
-  const zoneAndDescendantIds = useMemo(() => {
-    const ids = new Set<string>();
-    const collect = (nodes: ZoneWithChildren[], inside: boolean): void => {
-      for (const n of nodes) {
-        const here = inside || n.id === zoneId;
-        if (here) ids.add(n.id);
-        if (n.children.length > 0) collect(n.children, here);
-      }
-    };
-    collect(zoneTree, false);
-    return ids;
-  }, [zoneTree, zoneId]);
-
-  const usedLightIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const inst of instances) {
-      if (inst.params.zone !== zoneId) continue;
-      if (typeof inst.params.light === "string") ids.add(inst.params.light);
-      if (Array.isArray(inst.params.lights)) {
-        for (const id of inst.params.lights) {
-          if (typeof id === "string") ids.add(id);
-        }
-      }
-    }
-    return ids;
-  }, [instances, zoneId]);
-
-  const availableRecipes = useMemo(() => {
-    return recipes.filter((recipe) => {
-      for (const slot of recipe.slots) {
-        if (slot.type !== "equipment" || !slot.required) continue;
-        const isCrossZone = slot.constraints?.crossZone === true;
-        const includeDescendants = slot.constraints?.includeDescendants === true;
-        const matches = equipments.some((eq) => {
-          if (!isCrossZone) {
-            const allowed = includeDescendants
-              ? zoneAndDescendantIds.has(eq.zoneId)
-              : eq.zoneId === zoneId;
-            if (!allowed) return false;
-          }
-          if (!slot.list && usedLightIds.has(eq.id)) return false;
-          if (slot.constraints?.equipmentType) {
-            return matchesEquipmentType(eq.type, slot.constraints.equipmentType);
-          }
-          return true;
-        });
-        if (!matches) return false;
-      }
-      return true;
-    });
-  }, [recipes, equipments, zoneId, zoneAndDescendantIds, usedLightIds]);
+  const availableRecipes = useMemo(
+    () => recipes.filter((r) => recipeFitsZone(r, zoneId, { equipments, instances, zoneTree })),
+    [recipes, equipments, instances, zoneTree, zoneId],
+  );
 
   const list =
     availableRecipes.length === 0 ? (

@@ -11,14 +11,15 @@ The system has **two component layers**:
 
 ## Atoms
 
-| Component        | Purpose                                                                                    | Spec                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| **Pill**         | Content-width chip with icon + value, sometimes a sparkline. Used in the strip and topbar. | [components/pill.md](components/pill.md)                 |
-| **Chip-state**   | Compact text badge for a state (`RAS`, `Détecté 24s`, `Ouvert`, `Fermé`, `Actif`).         | [components/chip-state.md](components/chip-state.md)     |
-| **Power-button** | 32×26 rounded square button for on/off equipment commands. Has `--on` variant.             | [components/power-button.md](components/power-button.md) |
-| **Toggle**       | 30×18 pill switch for recipe enable/disable.                                               | [components/toggle.md](components/toggle.md)             |
-| **Slider**       | Horizontal track + filled bar + knob for dimmer / shutter position.                        | [components/slider.md](components/slider.md)             |
-| **Shutter-grp**  | Segmented control of 3 buttons (↑ ■ ↓) for shutter open/stop/close.                        | [components/shutter-grp.md](components/shutter-grp.md)   |
+| Component        | Purpose                                                                                                 | Spec                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **Button**       | The levels of a button (main, add, ordinary, text, danger), their sizes, and the chosen value of a few. | [components/button.md](components/button.md)             |
+| **Pill**         | Content-width chip with icon + value, sometimes a sparkline. Used in the strip and topbar.              | [components/pill.md](components/pill.md)                 |
+| **Chip-state**   | Compact text badge for a state (`RAS`, `Détecté 24s`, `Ouvert`, `Fermé`, `Actif`).                      | [components/chip-state.md](components/chip-state.md)     |
+| **Power-button** | 32×26 rounded square button for on/off equipment commands. Has `--on` variant.                          | [components/power-button.md](components/power-button.md) |
+| **Toggle**       | 30×18 pill switch for recipe enable/disable.                                                            | [components/toggle.md](components/toggle.md)             |
+| **Slider**       | Horizontal track + filled bar + knob for dimmer / shutter position.                                     | [components/slider.md](components/slider.md)             |
+| **Shutter-grp**  | Segmented control of 3 buttons (↑ ■ ↓) for shutter open/stop/close.                                     | [components/shutter-grp.md](components/shutter-grp.md)   |
 
 ---
 
@@ -51,7 +52,7 @@ All three row types share a **3-column grid** with a 32×32 icon, 1fr name, and 
 | ------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | **Sidebar nav**    | Vertical nav with item pills, expand chevrons for sub-zones, separator rules around Modes/Analyse/Énergie. | [components/sidebar-nav.md](components/sidebar-nav.md)     |
 | **Topbar**         | Horizontal header with breadcrumb, time chip, sunlight chip, connection status, alarms, avatar.            | [components/topbar.md](components/topbar.md)               |
-| **Mobile tab bar** | Bottom navigation: Dashboard / Maison / Énergie / Modes / Plus.                                            | [components/mobile-tabbar.md](components/mobile-tabbar.md) |
+| **Mobile tab bar** | Bottom navigation: Dashboard / Maison / Énergie / Caméras / Modes / Plus, five at most.                    | [components/mobile-tabbar.md](components/mobile-tabbar.md) |
 
 ### Overlays
 

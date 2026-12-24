@@ -11,16 +11,79 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
-## 1.101.x: Intents
+## 1.102.x: One Connections page
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
 
-An assistant or a bridge had to know how each device is wired to act on it. It can now say what it wants, and Sowel picks the order.
+Integrations and the services they need are now on one page, from the installation to the updates. A room's temperature comes from every sensor that measures its air, whatever the sensor calls it. Washing machines get their own type and panel, and the sensors' tiles open one too. Much of it started with the reports and pull requests of @luca95b.
 
+- Feat (ui): **one Connections page for integrations and services** (spec 243, #1491, #1494, #1502, #1504). **Administration > Connections** replaces the Integrations, Plugins and Services pages. The former addresses lead to it.
+  - Each line says how it is doing. What does not work comes first, with the reason and the button that settles it. The **⋯** button restarts, pauses or stops, and Sowel says which integrations a service cuts off before it stops.
+  - **An integration installs with the services it needs**, in one form: the one already there, a new one, or yours elsewhere, whose address is tried before it is saved. You can leave the page during the installation.
+  - Each integration has its own broker. **Change** moves it to another one, and the others with it if you want.
+  - **Add a device** from the page of its integration, then give it a name and a room. For Zigbee this needs the plugin 2.13.0.
+  - Updates of integrations and services show on their line, in the menu and in the top bar.
+  - Removing an integration keeps its devices, offline, and offers to remove the services nothing uses any more.
+  - A service that stays down for more than two minutes raises an alarm, unless you stopped it.
+  - API: new routes to set up an integration, change or try the address of a service, and let devices in. `PUT /api/v1/settings` refuses a value outside the limits its integration declares (400 `invalid_setting`).
+- Feat (ui): **calmer buttons across Sowel** (spec 247, #1514). Filled blue is kept for the button that sends a form or repairs a fault. The button that adds is outlined in blue, at the right of the title, and a chosen value is light blue. No button changed what it does.
+- Feat (zones): **the kind of measure alone decides what a room averages** (spec 245, #1498, #1505). A temperature sensor was left out of its room without a word when its reading had another name than `temperature`.
+  - **What may change for you**: a sensor left out until now counts in its room's average after the update. A probe in a freezer or in a closed box may therefore shift it.
+  - To take a sensor out, open its page and choose what it measures under **What the sensor measures**, in the Configuration card. Its history stays.
+  - Water, soil and device temperatures have their own kind and are never mixed with the room's air. Sowel corrects the readings it already has at startup.
+  - The indoor module of a weather station no longer counts in a room's history page, as it already did not in its live average.
+- Feat (equipments): **a washing machine type** (spec 246, #1503, #1510). Its panel shows the state, the phase, the progress, the time left, the door, and the energy and water of the cycle. What only its maker reports, such as the detergent levels, is listed under **Other data**, even when it is off.
+  - A tap or a click on the tile of a washing machine or an appliance opens the panel. The tile shows the icon you choose.
+  - Appliances you already have keep working and are not converted: the type is chosen when you create an equipment, and the edit form does not change it. **Update the Appliance cycle recipe to 0.2.0 before using it on a washing machine**: older versions refuse the new type.
+  - API: creating an `appliance` or a `washing_machine` from a metering plug no longer binds the plug's on/off command, so a mode cannot cut the machine. Existing equipments keep theirs.
+- Feat (dashboard): **a sensor's tile opens a panel with all its data** (#1486, #1488), by @luca95b: readings, battery at any level and, folded, voltage, signal and the rest.
+- Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
+- Fix (ui): **an offline sensor says so** (#1492, #1496, #1499) on its tile, in its panel and on the Equipments page, instead of showing its last readings as if they were live. A sensor with no data bound is not marked as disconnected (#1501).
+- Feat (api): **an API token limited to an assistant** (spec 241, #1477), by @computingify. Created with `scope: "assistant"`, it reads equipments and zones and sends intents, and nothing else. There is no screen for it yet.
+- Fix (plugins): **a plugin still updates after its repository moved to an official owner** (#1511, #1512). The update used to fail, and so did the download of a missing plugin at startup. A move to another community owner is refused.
+- Perf (docker): **the image is 40 % smaller** (#1490), about 150 MB to download instead of 250. This update still downloads it whole; the next ones fetch only what changed.
+- Plugins and recipes to update, **after Sowel**:
+  - **Zigbee2MQTT 2.13.0, right after Sowel**: it lets devices in from Sowel, and says what each temperature and humidity measures. Until it is updated, do not choose **Stop using** on a Zigbee network: the older version deletes its devices.
+  - LoRa2MQTT 2.4.2 says what each temperature and humidity measures.
+  - Samsung SmartThings 2.2.0 reports the washer's phase in Sowel's words and says when a cycle is finished. An alarm set on `ready` still works, one reading later than before.
+  - Appliance cycle 0.2.0 accepts the washing machine type. State Watch 3.2.0 names every state of a machine.
+- Docs: the new [Connections](user/connections.md) page, with [Services](user/services.md) and [Plugins](user/plugins.md) shortened; sensors and washing machines in [Equipments](user/equipments.md), the tiles in [Dashboard](user/dashboard.md), and the kinds of measure and machines that run a cycle in [Plugin development](technical/plugin-development.md).
+
+---
+
+## 1.101.x: Every recipe on one page
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+You could see your recipes one room at a time only. They now have their own page, which shows where each one runs. This version also makes backups, alarms and second-factor sign-in safer, thanks to an audit by @computingify.
+
+- Feat (recipes): **the new page Administration > Recipes** (spec 242, #1478) lists the installed recipes with the rooms where they run, and tells which ones are paused or not used.
+  - A recipe's page switches it on or off room by room, updates it and uninstalls it. **Disable everywhere** switches it off in all its rooms and keeps their settings.
+  - **Activate in a room** offers only the rooms that have the equipments the recipe needs. The "+" of a room still works as before.
+  - **What moves**: recipes leave the Plugins page, which now shows integrations only. A recipe can no longer be disabled as a package: **Disable everywhere** replaces it.
+- Feat (recipes): **a recipe knows why it stops** (#1470), so it can leave its equipments in a safe state when you switch it off, and leave them alone when Sowel restarts. Uninstalling a recipe now stops it at once, and it starts again with its settings if you reinstall it. **Update Sowel first, then your recipes**, to get:
+  - eco setpoint when you switch off Presence Thermostat 1.3.1 or Presence Heater 1.0.3;
+  - valves closed when you switch off Auto Watering 1.2.2;
+  - a pool pump that is no longer cut when Sowel restarts, with Pool Pump Schedule 1.9.2.
+- Fix (modes): **a mode has the last word** (#1471). It switches its recipes off before sending its own orders. A recipe that takes time to stop can still send its last order after the mode's.
 - Feat (api): **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). Say `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` or `set_mode`; Sowel sends the right orders and answers `sent`, `noop`, `refused` or `failed`, with the reason. The existing order routes are unchanged. See the [API reference](technical/api-reference.md#intents-spec-239).
   - `GET /api/v1/equipments` lists the intents each equipment accepts, with the range or the modes each one takes.
   - The words mean the same thing on every device: position 100 is open, a brightness is a percentage, and an awning opens when it extends.
   - A gate moved by one impulse gets it only when its state says it moves the requested way. After an impulse from any source (tile, recipe, API), another one through an intent waits 60 s. Opening is refused when the gate asks for a confirmation.
+- Feat (zones): **the room history is easier to read, mostly on a phone** (spec 232, #1462). One row per measure, with its value at the cursor, its lowest and its highest above the curve. The time stays on screen while you scroll.
+- Fix (energy): **the totals of an equipment that changed zone are complete** (#1472). Its page kept only the part measured in one of its zones, so the year could miss months. The totals correct themselves, there is nothing to do.
+- Fix (alarms): **an alarm ends with its cause, and comes back after a page reload** (#1469). It goes away when the plugin, service or equipment it is about is removed. An alarm still active is no longer hidden by a reload, so you may see one you had lost sight of.
+- Fix (backup): **the backup includes the tables it left out** (#1466): second-factor secrets, phones registered for notifications, plugin sources, car charging and weather records. Restoring an older archive keeps what it does not contain. **Two things to know**: the archive holds the second-factor secrets in clear, like the other secrets it already had, so keep it in a safe place; and an older version of Sowel refuses an archive made by this one.
+- Security (#1465): ten wrong second-factor codes in 15 minutes block that user's second factor for a while. Linking an account such as SmartThings accepts only an answer to the request Sowel made, once and within 10 minutes. The history routes of the API check the names and dates they receive.
+- Fix (plugins): **a plugin update that fails goes back to the version before** (#1467). Two installs at the same time no longer collide. A plugin whose own id differs from its package's is refused, and the log says why. None of the plugins in the official list is affected.
+- Plugins and recipes to update, besides the recipes above:
+  - Zigbee2MQTT 2.12.1: devices come back online when the broker restarts (#1452). LoRa2MQTT 2.4.1: its status is right when Sowel starts before the broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 and Netatmo Weather 2.3.1 mark unreachable modules offline. Panasonic Comfort Cloud 2.3.3 no longer shows the password in the logs.
+  - Motion Light 1.1.3 and Motion Light (Dimmable) 1.0.3: the lights stay off once the maximum duration has switched them off.
+- Dependencies: es-toolkit 1.54.0 in the UI (#1461). Tests of the Solite client no longer depend on the machine's speed (#1480).
+- Docs: the Recipes page in [Recipes](user/recipes.md), [Plugins](user/plugins.md), the room history in [Zones](user/zones.md), what a backup contains in [Deployment](technical/deployment.md), and the stop reasons in [Recipe development](technical/recipe-development.md).
+
+---
 
 ## 1.100.x: Services installed by Sowel
 

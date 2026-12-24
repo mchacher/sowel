@@ -31,6 +31,7 @@ import {
 } from "../lib/binding-utils";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import type { EquipmentType, ZoneWithChildren } from "../types";
+import { btnSecondary } from "../components/ui/buttons";
 
 export function HomePage() {
   useWsSubscription(["zones", "equipments", "modes", "recipes", "activity"]);
@@ -337,10 +338,7 @@ function ZoneNotFound() {
       </div>
       <h3 className="text-lead font-medium text-text mb-1">{t("home.zoneNotFound")}</h3>
       <p className="text-small text-text-secondary max-w-[320px] mb-4">{t("home.zoneDeleted")}</p>
-      <button
-        onClick={() => navigate("/home")}
-        className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
-      >
+      <button onClick={() => navigate("/home")} className={btnSecondary}>
         {t("home.backToHome")}
       </button>
     </div>

@@ -4,6 +4,7 @@ import type {
   ServiceCatalogItem,
   ServiceInstanceView,
   ServiceProgress,
+  SetupJob,
 } from "../types";
 import {
   ApiError,
@@ -11,6 +12,7 @@ import {
   getServiceCatalog,
   getServiceInstances,
   installService,
+  updateService,
   type ServiceInstallRequest,
 } from "../api";
 import { apiErrorText } from "../lib/api-error";
@@ -41,6 +43,7 @@ export interface InstallRun {
 export interface KeptData {
   containerName: string;
   name: string;
+  createdAt?: string;
 }
 
 /** What a `kept_data` refusal lists; nothing for any other error. */
@@ -58,19 +61,25 @@ interface ServicesStore {
   instances: ServiceInstanceView[];
   loaded: boolean;
   error: string | null;
+  /** Why the catalog or the state of Docker could not be read. */
+  catalogError: string | null;
   availability: ServiceAvailability | null;
   catalog: ServiceCatalogItem[];
   /** The steps of the last operation of each instance, in order. */
   progress: Record<string, ServiceProgress[]>;
   install: InstallRun | null;
+  /** Spec 243 — the setup the server carries, or the last one, as it told it. */
+  setup: SetupJob | null;
   refresh: () => Promise<void>;
   /** The catalog and whether Docker can be used: what the pages need besides. */
-  loadCatalog: () => Promise<void>;
+  loadCatalog: (fresh?: boolean) => Promise<void>;
   /** An answer of the API, before the events that follow it. */
   upsert: (instance: ServiceInstanceView) => void;
   handleProgress: (progress: ServiceProgress) => void;
   /** Resolves true when the operation of an instance ended well. */
   waitForEnd: (instanceId: string) => Promise<boolean>;
+  /** Updates a service and waits: false when it did not take the new version. Rejects when refused. */
+  updateToEnd: (instanceId: string) => Promise<boolean>;
   /** Rejects when the first install is refused: nothing has started then. */
   runInstall: (steps: InstallStep[]) => Promise<void>;
   clearInstall: () => void;
@@ -87,10 +96,12 @@ export const useServices = create<ServicesStore>((set, get) => ({
   instances: [],
   loaded: false,
   error: null,
+  catalogError: null,
   availability: null,
   catalog: [],
   progress: {},
   install: null,
+  setup: null,
 
   refresh: () => {
     if (reading) {
@@ -103,7 +114,7 @@ export const useServices = create<ServicesStore>((set, get) => ({
         try {
           set({ instances: await getServiceInstances(), loaded: true, error: null });
         } catch (err) {
-          set({ error: apiErrorText(err), loaded: true });
+          set({ error: apiErrorText(err) });
         }
       } while (again);
       reading = null;
@@ -111,15 +122,15 @@ export const useServices = create<ServicesStore>((set, get) => ({
     return reading;
   },
 
-  loadCatalog: async () => {
+  loadCatalog: async (fresh) => {
     try {
       const [availability, catalog] = await Promise.all([
         getServiceAvailability(),
-        getServiceCatalog(),
+        getServiceCatalog(fresh),
       ]);
-      set({ availability, catalog });
+      set({ availability, catalog, catalogError: null });
     } catch (err) {
-      set({ error: apiErrorText(err) });
+      set({ catalogError: apiErrorText(err) });
     }
   },
 
@@ -165,6 +176,13 @@ export const useServices = create<ServicesStore>((set, get) => ({
         });
       });
     }
+  },
+
+  updateToEnd: async (instanceId) => {
+    get().upsert(await updateService(instanceId));
+    const ended = await get().waitForEnd(instanceId);
+    // Gone back to the version before: it runs, and still has its update.
+    return ended && !get().instances.find((i) => i.id === instanceId)?.updateVersion;
   },
 
   runInstall: async (steps) => {

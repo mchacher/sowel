@@ -34,6 +34,7 @@ import {
   MultiSensorIcon,
 } from "./WidgetIcons";
 import { shutterLevel } from "./widget-icons";
+import { summarizeZoneSensors } from "./zone-sensors";
 import { EquipmentDetailSheet, ZoneDetailSheet } from "./WidgetDetailSheet";
 import { getMobileClickAction } from "./mobile-click-action";
 import { useDashboard } from "../../store/useDashboard";
@@ -537,6 +538,7 @@ function WidgetRenderer({
         zone={zone}
         zoneLabel={zoneLabels.get(widget.zoneId)}
         equipments={equipments}
+        onOpenDetail={editMode ? undefined : onOpenDetail}
       />
     );
   }
@@ -657,7 +659,13 @@ export function MobileZoneCard({
       };
     }
     if (family === "sensors") {
-      return { icon: <MultiSensorIcon />, stateText: null };
+      const { avgTemp, avgHumidity, motion } = summarizeZoneSensors(filtered);
+      const parts = [
+        avgTemp !== null && formatTemperature(avgTemp, { style: "compact" }),
+        avgHumidity !== null && formatPercent(avgHumidity),
+        motion !== null && t(motion ? "aggregation.motion" : "aggregation.calm"),
+      ].filter(Boolean);
+      return { icon: <MultiSensorIcon />, stateText: parts.join(" – ") || null };
     }
     return { icon: null, stateText: null };
   })();

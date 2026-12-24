@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sidebar } from "./Sidebar";
@@ -19,6 +19,7 @@ import { useEquipments } from "../../store/useEquipments";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
 import { useAuth } from "../../store/useAuth";
 import {
+  Camera,
   Home,
   Layers,
   LayoutDashboard,
@@ -54,6 +55,7 @@ import { AlarmsSheet } from "./AlarmsSheet";
 import { useVisibleIssues } from "./useAggregatedIssues";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { useServiceUpdates } from "./useServiceUpdates";
 import { groupAdminNavItems, visibleAdminNavItems } from "./admin-nav-items";
@@ -68,7 +70,13 @@ import { useUiState } from "../../store/useUiState";
 import { useModes } from "../../store/useModes";
 import { getSettings } from "../../api";
 import { useSharedAccess } from "../../store/useSharedAccess";
-import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
+import {
+  equipmentIdFromPath,
+  isUsageEquipmentPage,
+  readEquipmentOrigin,
+} from "../../lib/equipment-origin";
+import { phoneTabs, type PhoneTab } from "../../lib/phone-tabs";
+import { isUsedCamera } from "../../lib/cameras";
 import { importWithReload } from "../../lib/lazy-page";
 
 // #1187: fetched when it is first opened, with the services texts it shows.
@@ -105,7 +113,7 @@ export function AppLayout() {
   const rootAgg = useZoneAggregation((s) => s.data[ROOT_ZONE_ID]);
   // null while the settings load: the top bar shows a placeholder, not « Maison ».
   const [homeName, setHomeName] = useState<string | null>(null);
-  const pluginUpdateCount = usePluginUpdates(user?.role === "admin");
+  const { total: pluginUpdateCount } = usePluginUpdates(user?.role === "admin");
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(user?.role === "admin");
   const serviceUpdates = useServiceUpdates(user?.role === "admin");
@@ -561,13 +569,13 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
     if (pathname.startsWith("/energy/production")) return [energy, t("nav.energy.production")];
     return [energy];
   }
+  if (pathname.startsWith("/cameras")) return [t("nav.cameras")];
   if (pathname.startsWith("/modes")) return [t("nav.modes")];
   if (pathname.startsWith("/analyse")) return [t("nav.analyse")];
   if (pathname.startsWith("/shared-access")) return [t("nav.sharedAccess")];
   if (pathname.startsWith("/calendar")) return [t("nav.calendar")];
-  if (pathname.startsWith("/integrations")) return [t("nav.integrations")];
-  if (pathname.startsWith("/plugins")) return [t("nav.plugins")];
-  if (pathname.startsWith("/services")) return [t("nav.services")];
+  if (pathname.startsWith("/connections")) return [t("nav.connections")];
+  if (pathname.startsWith("/recipes")) return [t("nav.recipes")];
   if (pathname.startsWith("/solite")) return [t("nav.annexes")];
   if (pathname.startsWith("/mqtt-publishers")) return [t("nav.mqttPublishers")];
   if (pathname.startsWith("/notification-publishers")) return [t("nav.notificationPublishers")];
@@ -585,6 +593,21 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   return null;
 }
 
+const PHONE_TABS: Record<PhoneTab, { to: string; labelKey: string; icon: LucideIcon }> = {
+  dashboard: { to: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
+  home: { to: "/home", labelKey: "nav.maison", icon: Home },
+  energy: { to: "/energy", labelKey: "nav.energy", icon: Zap },
+  cameras: { to: "/cameras", labelKey: "nav.cameras", icon: Camera },
+  modes: { to: "/modes", labelKey: "nav.modes", icon: Layers },
+};
+
+/** The tabs this house has: Energy and Cameras come with what they show. */
+function usePhoneTabs(): PhoneTab[] {
+  const energy = useEnergy((s) => s.available === true);
+  const cameras = useEquipments((s) => s.equipments.some(isUsedCamera));
+  return phoneTabs({ energy, cameras });
+}
+
 function MobileNav({
   drawerOpen,
   setDrawerOpen,
@@ -593,7 +616,12 @@ function MobileNav({
   setDrawerOpen: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const energyAvailable = useEnergy((s) => s.available);
+  const tabs = usePhoneTabs();
+  const location = useLocation();
+  // A camera opened from the Cameras tab keeps it selected.
+  const cameraPage =
+    equipmentIdFromPath(location.pathname) !== null &&
+    readEquipmentOrigin(location.state)?.to === "/cameras";
 
   return (
     <>
@@ -607,10 +635,18 @@ function MobileNav({
         aria-label={t("nav.main")}
         className="lg:hidden absolute inset-x-4 bottom-(--tabbar-offset) z-30 flex h-(--tabbar-height) p-1.25 rounded-full border border-border-light bg-(--tabbar-glass) backdrop-blur-xl backdrop-saturate-150 shadow-lg"
       >
-        <MobileNavLink to="/dashboard" label={t("nav.dashboard")} icon={LayoutDashboard} />
-        <MobileNavLink to="/home" label={t("nav.maison")} icon={Home} />
-        {energyAvailable && <MobileNavLink to="/energy" label={t("nav.energy")} icon={Zap} />}
-        <MobileNavLink to="/modes" label={t("nav.modes")} icon={Layers} />
+        {tabs.map((tab) => {
+          const { to, labelKey, icon } = PHONE_TABS[tab];
+          return (
+            <MobileNavLink
+              key={tab}
+              to={to}
+              label={t(labelKey)}
+              icon={icon}
+              selected={tab === "cameras" && cameraPage}
+            />
+          );
+        })}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -629,11 +665,12 @@ function MobileNav({
 
 function MobileDrawer({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const tabs = usePhoneTabs();
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
   const isAdmin = user?.role === "admin";
   const logout = useAuth((s) => s.logout);
-  const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   const serviceUpdates = useServiceUpdates(isAdmin ?? false);
@@ -669,6 +706,15 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-3 pb-4 space-y-1">
+          {/* Modes, when the bar has no room for it (spec 248) */}
+          {!tabs.includes("modes") && (
+            <DrawerLink
+              icon={<Layers size={18} strokeWidth={1.5} />}
+              label={t("nav.modes")}
+              onClick={() => go("/modes")}
+            />
+          )}
+
           {/* My account (spec 220) */}
           <DrawerLink
             icon={<CircleUser size={18} strokeWidth={1.5} />}
@@ -714,7 +760,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                 <span className="text-caption font-semibold text-text-secondary">
                   {t("nav.administration")}
                 </span>
-                {(sowelUpdateAvailable || pluginUpdateCount > 0) && (
+                {(sowelUpdateAvailable || pluginUpdates.total > 0) && (
                   <span className="w-2 h-2 bg-error rounded-full" />
                 )}
               </div>
@@ -727,20 +773,20 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                   </div>
                   {group.items.map((item) => {
                     const Icon = item.icon;
-                    const showBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                    const badge = packageUpdates(item.to, pluginUpdates);
                     const showDot =
                       (item.to === "/version" && sowelUpdateAvailable) ||
                       (item.to === "/solite" && soliteUpdates > 0) ||
-                      (item.to === "/services" && serviceUpdates > 0);
+                      (item.to === "/connections" && serviceUpdates > 0);
                     return (
                       <DrawerLink
                         key={item.to}
                         icon={<Icon size={18} strokeWidth={1.5} />}
                         label={t(item.labelKey)}
                         badge={
-                          showBadge ? (
+                          badge > 0 ? (
                             <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                              {pluginUpdateCount}
+                              {badge}
                             </span>
                           ) : showDot ? (
                             <span className="block w-2 h-2 bg-error rounded-full" />
@@ -831,23 +877,33 @@ const TAB_CLASS = `flex-1 ${TAB_BASE}`;
 // equal share left it 6; measured on the glyph, 40 % keeps it inside from 320 to 430 px (#1294).
 const TAB_SELECTED_CLASS = `flex-[1.4] ${TAB_BASE}`;
 
-function MobileNavLink({ to, label, icon }: { to: string; label: string; icon: LucideIcon }) {
+function MobileNavLink({
+  to,
+  label,
+  icon,
+  selected = false,
+}: {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** The page shown belongs to this tab though its route does not say so. */
+  selected?: boolean;
+}) {
+  const matches = useMatch({ path: to, end: false }) !== null;
+  const isActive = matches || selected;
   return (
-    <NavLink
+    <Link
       to={to}
-      className={({ isActive }) =>
+      aria-current={isActive ? "page" : undefined}
+      className={
         isActive
           ? `${TAB_SELECTED_CLASS} bg-text/8 text-primary font-semibold`
           : `${TAB_CLASS} text-text-secondary font-medium`
       }
     >
-      {({ isActive }) => (
-        <>
-          <MobileNavIcon icon={icon} active={isActive} />
-          <span className="text-micro leading-3">{label}</span>
-        </>
-      )}
-    </NavLink>
+      <MobileNavIcon icon={icon} active={isActive} />
+      <span className="text-micro leading-3">{label}</span>
+    </Link>
   );
 }
 

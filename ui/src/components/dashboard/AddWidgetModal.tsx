@@ -5,6 +5,7 @@ import type { EquipmentWithDetails, ZoneWithChildren, WidgetFamily } from "../..
 import { flattenZonesWithPath } from "../../lib/zone-path";
 import { useRecipes } from "../../store/useRecipes";
 import { recipeName } from "../../lib/recipe-i18n";
+import { btnPrimary } from "../ui/buttons";
 
 interface AddWidgetModalProps {
   equipments: EquipmentWithDetails[];
@@ -244,7 +245,7 @@ export function AddWidgetModal({
                     onClose();
                   }
                 }}
-                className="w-full px-4 py-2.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer"
+                className={`${btnPrimary} w-full`}
               >
                 {t("dashboard.addZoneWidget")}
               </button>

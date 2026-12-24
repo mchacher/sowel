@@ -15,6 +15,7 @@ import { buildTariffVersionRows, parseDecimalInput } from "../../lib/tariffVersi
 import type { TariffVersionRow } from "../../lib/tariffVersions";
 import type { TariffContractType, TariffVersion, TariffVersionInput } from "../../types";
 import { ColumnLabel } from "../ui/ColumnLabel";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 // Spec 202 (FR6) — the price history: one row per version, newest first, three
 // at a time, and one inline form to add a price change or correct a version.
@@ -600,11 +601,7 @@ function PriceForm({
         </p>
       )}
       <div className="grid grid-cols-2 gap-2 mt-4 sm:flex">
-        <button
-          type="submit"
-          disabled={saving}
-          className="min-h-11 sm:min-h-0 px-4 py-1.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover disabled:opacity-50 transition-colors"
-        >
+        <button type="submit" disabled={saving} className={btnPrimary}>
           {saving ? (
             <span className="flex items-center justify-center gap-1.5">
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
@@ -615,11 +612,7 @@ function PriceForm({
           )}
         </button>
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-11 sm:min-h-0 px-4 py-1.5 border border-border rounded-sm bg-surface text-text text-small font-medium hover:bg-border-light transition-colors"
-          >
+          <button type="button" onClick={onCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         )}

@@ -142,6 +142,8 @@ A shutter, an awning and a door can be switched into one another from the equipm
 
 The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
 
+**What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
+
 **Motion sensitivity.** When a motion sensor exposes a sensitivity setting, its equipment page shows a **Motion sensitivity** row in the Configuration card (admins only), with Low, Medium and High. A battery sensor sleeps between two detections, so it takes the new value at its next wake-up, that is, the next motion it detects; until then the row says **Waiting for the sensor**. Lower it when a sensor triggers with nobody around.
 
 Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mode](modes.md) toggle through **Administration > Buttons**.
@@ -166,6 +168,8 @@ Sowel defines what a car carries, whatever the maker: battery level, range, plug
 An **EV charger** (borne de recharge) is a charging station for an electric vehicle, portable or wall-mounted. Its card shows whether a car is plugged in (_Unplugged_, _Plugged in_, _Charging_), the live power while it charges and the energy delivered this session; its detail page adds a start/stop toggle and a charging-current stepper bounded by the charger's own range. On mobile, a tap opens the detail sheet: starting a charge is never a single accidental tap. A charger offers no timed command: its charge is driven by a recipe and the energy arbiter.
 
 Sowel defines what a charger carries, whatever the integration: start/stop (`state`), the vehicle state (`vehicle`), live power (`power`), energy history (`energy`), the charging current (`charge_current`), the session energy (`session_energy`), and the measured current and voltage. An integration that reports these provides a charger Sowel recognises on its own; the device picker offers it first. Anything else the charger reports (a status code, a temperature, the last session) stays visible as an extra.
+
+A charger that is switched on does not make a car charge: the car decides. When a start order gets no charge within about 30 seconds while a car is plugged in, the alert says that the vehicle is not asking for current: its battery is full, it is asleep, or a charge is scheduled in the car or its maker's app. The alert clears as soon as the car starts charging.
 
 The first supported charger is the dé portable charger, through the [Tuya (local)](https://github.com/mchacher/sowel-plugin-tuya) integration from its version 0.2.0 (earlier versions publish the charger without these categories). Charging from solar surplus or off-peak is a recipe's job, through the energy arbiter; the equipment only exposes and commands.
 
@@ -198,14 +202,19 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 ### Appliances
 
-| Type          | Controls / Display       | Expected data                                                                                                 |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| **Appliance** | Read-only status display | power state, operating state (ready/running/paused), current phase, progress (%), remaining time, energy used |
+| Type                | Controls / Display       | Expected data                                                                                                                     |
+| ------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Washing machine** | Read-only status display | run state, phase (wash, rinse, spin...), progress (%), remaining time, energy and water used by the cycle, door, power and energy |
+| **Appliance**       | Read-only status display | the same, for any other machine that runs a cycle (dryer, dishwasher)                                                             |
 
-**Run state from a metering plug.** An appliance that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
+The tile and the equipment page show the state, then the phase, the progress and the remaining time while a cycle runs. A tap or a click on the tile opens the panel. What only one maker reports, such as the program, the spin speed or the detergent levels, is listed there under **Other data** and stays visible when the machine is off.
+
+**From Appliance to Washing machine.** The edit form does not offer this change. An existing appliance keeps working as it is, with the same panel; choose **Washing machine** when you create a new equipment. If the `appliance-cycle` recipe is to follow it, update that recipe to 0.2.0 first, because its older versions refuse this type.
+
+**Run state from a metering plug.** A machine that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
 
 !!! tip "End-of-cycle notification"
-Use a `state-watch` recipe on the operating state: `ready` for a SmartThings washer, `finished` for a state a recipe derives from power.
+Use a `state-watch` recipe on the run state, with the value `finished`. A SmartThings washer reports it from version 2.2.0 of its plugin; an alarm already set on `ready` keeps working.
 
 ### Water
 
@@ -241,6 +250,14 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
 
+#### The Cameras page
+
+As soon as the house has an enabled camera, a **Cameras** entry appears: a tab in the bottom bar on a phone, a line in the menu on a computer. The page shows every camera, one under the other on a phone, with its latest picture (renewed every 30 seconds), how old that picture is, its room and, when the camera allows it, the button that turns monitoring on or off. Press a picture to open the camera's page, where the live view and the other controls are. Each camera also stays in its room, like any other equipment.
+
+On a phone, the bar holds five tabs at most. In a house that has both cameras and energy data, **Modes** moves to the top of the **More** menu.
+
+A camera whose monitoring is off may serve no picture. Sowel then writes « No picture, monitoring is off »: nothing is broken, turn monitoring back on to see the picture again.
+
 ### Other
 
 | Type              | Controls                    | Expected data                         |
@@ -271,6 +288,8 @@ order: the orderly shutdown belongs to `upsmon` on each protected host.
 ---
 
 ## Managing equipments
+
+In the list, an equipment whose devices are all unreachable is marked « Disconnected ». A sensor then no longer shows its last readings, only its battery if it is low. A small warning sign means that some of its devices are unreachable, or that some readings are out of date.
 
 ### Detail page
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import Fastify from "fastify";
-import { createLogger } from "../../core/logger.js";
+import { createLogger, type Logger } from "../../core/logger.js";
 import { registerCameraRoutes } from "./camera.js";
+import { sealMediaUrl } from "../camera-media-reference.js";
 import type { EquipmentWithDetails } from "../../shared/types.js";
 
 type PartialEquipment = Partial<EquipmentWithDetails> & { id: string };
@@ -242,7 +243,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
     expect(body).toContain("#EXTM3U");
     expect(body).toContain(
       "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/segment1.ts"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/segment1.ts"),
     );
     expect(body.split("\n")).not.toContain("segment1.ts");
   });
@@ -299,12 +300,12 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
     const body = res.body;
     expect(body).toContain(
       '#EXT-X-MAP:URI="/api/v1/equipments/cam1/camera/stream/segment?u=' +
-        encodeURIComponent("https://camera.example.invalid/live/init.mp4?id=abc123") +
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/init.mp4?id=abc123") +
         '"',
     );
     expect(body).toContain(
       "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/segment.m4s?id=abc123&n=0"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/segment.m4s?id=abc123&n=0"),
     );
   });
 
@@ -354,7 +355,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
     expect(res.headers["content-type"]).toBe("application/vnd.apple.mpegurl");
     expect(res.body).toContain(
       "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/live0001.ts"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/live0001.ts"),
     );
   });
 });
@@ -399,7 +400,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
       method: "GET",
       url:
         "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://attacker.example.invalid/steal"),
+        sealMediaUrl("cam1", "https://attacker.example.invalid/steal"),
     });
     expect(res.statusCode).toBe(403);
   });
@@ -427,7 +428,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
       method: "GET",
       url:
         "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/segment1.ts"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/segment1.ts"),
     });
     expect(res.statusCode).toBe(200);
   });
@@ -459,12 +460,12 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
       method: "GET",
       url:
         "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/variant.m3u8"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/variant.m3u8"),
     });
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain(
       "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/segment.ts?n=0"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/segment.ts?n=0"),
     );
     expect(res.body.split("\n")).not.toContain("segment.ts?n=0");
   });
@@ -496,9 +497,113 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
       method: "GET",
       url:
         "/api/v1/equipments/cam1/camera/stream/segment?u=" +
-        encodeURIComponent("https://camera.example.invalid/live/segment1.ts"),
+        sealMediaUrl("cam1", "https://camera.example.invalid/live/segment1.ts"),
     });
     expect(res.statusCode).toBe(200);
     expect(Buffer.from(res.rawPayload).equals(Buffer.from(binarySegment))).toBe(true);
+  });
+});
+
+// Issue #1528: a manifest must not tell the browser where the camera is.
+describe("camera addresses in a rewritten manifest", () => {
+  let app: ReturnType<typeof Fastify>;
+
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllGlobals();
+  });
+
+  const HOST = "camera.example.invalid";
+  const manifest = [
+    "#EXTM3U",
+    `#EXT-X-KEY:METHOD=AES-128,URI="https://${HOST}/live/key.bin"`,
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",URI="audio.m3u8"',
+    '#EXT-X-MAP:URI="init.mp4"',
+    "#EXTINF:2.0,",
+    "live0001.ts?token=abc",
+  ].join("\n");
+
+  async function start(
+    fetchMock: (url: URL) => Response,
+    logger: Logger = createLogger("silent").logger,
+  ) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => fetchMock(url)),
+    );
+    app = Fastify({ logger: false });
+    const base = cameraFixture();
+    registerCameraRoutes(app, {
+      equipmentManager: makeManager({
+        cam1: {
+          ...base,
+          dataBindings: [
+            {
+              ...base.dataBindings![0],
+              category: "camera_stream_url",
+              value: `https://${HOST}/live/index.m3u8`,
+            },
+          ],
+        },
+      }),
+      logger,
+    });
+    await app.ready();
+  }
+
+  it("names neither the host nor the path of the camera, in the lines and in the tags", async () => {
+    await start(() => new Response(manifest));
+    const { body } = await app.inject({ url: "/api/v1/equipments/cam1/camera/stream" });
+    const decoded = decodeURIComponent(body);
+    for (const secret of [HOST, "token=abc", "live0001", "key.bin", "audio.m3u8", "init.mp4"]) {
+      expect(decoded).not.toContain(secret);
+    }
+    expect(body.match(/camera\/stream\/segment\?u=/g)).toHaveLength(4);
+  });
+
+  it("serves the segment a manifest names, and names it the same way each time", async () => {
+    const asked: string[] = [];
+    await start((url) => {
+      asked.push(String(url));
+      return new Response(manifest);
+    });
+    const read = async () =>
+      (await app.inject({ url: "/api/v1/equipments/cam1/camera/stream" })).body.split("\n").at(-1)!;
+    const segment = await read();
+    expect(await read()).toBe(segment);
+    expect((await app.inject({ url: segment })).statusCode).toBe(200);
+    expect(asked.at(-1)).toBe(`https://${HOST}/live/live0001.ts?token=abc`);
+  });
+
+  it("does not write the address in the logs when the camera cannot be read", async () => {
+    const warn = vi.fn();
+    const refused = new TypeError(`cannot fetch https://user:pass@${HOST}/live/index.m3u8`, {
+      cause: Object.assign(new Error(`connect ECONNREFUSED ${HOST}`), { code: "ECONNREFUSED" }),
+    });
+    await start(
+      () => {
+        throw refused;
+      },
+      { child: () => ({ warn }) } as unknown as Logger,
+    );
+    const res = await app.inject({ url: "/api/v1/equipments/cam1/camera/stream" });
+    expect(res.statusCode).toBe(502);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      { equipmentId: "cam1", reason: "ECONNREFUSED" },
+      expect.any(String),
+    );
+  });
+
+  it("refuses a plain address, a changed reference, and one made for another camera", async () => {
+    await start(() => new Response("x"));
+    const url = `https://${HOST}/live/a.ts`;
+    const good = sealMediaUrl("cam1", url);
+    const changed = (good[0] === "A" ? "B" : "A") + good.slice(1);
+    for (const u of [url, changed, sealMediaUrl("cam2", url), "x"]) {
+      const res = await app.inject({
+        url: `/api/v1/equipments/cam1/camera/stream/segment?u=${encodeURIComponent(u)}`,
+      });
+      expect(res.statusCode).toBe(400);
+    }
   });
 });

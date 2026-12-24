@@ -1,3 +1,4 @@
+import "../../../i18n/equipment";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -7,6 +8,7 @@ import { dateLocale } from "../../../lib/locale";
 import type { EvAttributionChoice, EvChargeSession } from "../../../types";
 import { formatEur } from "../../energy/format";
 import { dayLabel, endLabel, energyLabel, timeLabel } from "./evSessionsDisplay";
+import { btnPrimary, btnSecondary } from "../../ui/buttons";
 
 type Choice = { kind: "vehicle"; id: string } | { kind: "other" } | { kind: "todo" };
 
@@ -187,18 +189,14 @@ export function EvReassignSheet({
         {error && <p className="text-caption text-error">{error}</p>}
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 min-h-[44px] rounded-sm border border-border text-body font-medium text-text hover:bg-border-light cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={`${btnSecondary} flex-1`}>
             {t("common.cancel")}
           </button>
           <button
             type="button"
             onClick={() => void save()}
             disabled={!choice || saving}
-            className="flex-1 min-h-[44px] rounded-sm bg-primary-fill text-white text-body font-medium hover:bg-primary-fill-hover disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+            className={`${btnPrimary} flex-1`}
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
             {t("equipments.evSessions.sheet.save")}

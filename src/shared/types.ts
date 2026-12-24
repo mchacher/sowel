@@ -40,7 +40,15 @@ export type DataCategory =
   | "setpoint"
   | "temperature_outdoor"
   | "temperature_device"
+  // Spec 245 — `temperature` and `humidity` are the air inside a room, nothing
+  // else: the zone averages them on their category alone. A tank, the soil, or
+  // anything else (a freezer, a closed box) has its own.
+  | "temperature_water"
+  | "temperature_soil"
+  | "temperature_other"
   | "humidity_outdoor"
+  | "humidity_soil"
+  | "humidity_other"
   | "media_volume"
   | "media_mute"
   | "media_input"
@@ -106,6 +114,15 @@ export type DataCategory =
   | "pilot_wire_mode"
   // Spec 234 — a motion sensor's detection sensitivity (enum, e.g. low/medium/high).
   | "motion_sensitivity"
+  // Spec 246 — a machine that runs a cycle. Closed lists and meanings in
+  // cycle-machine-contract.ts. `cycle_energy` (kWh) and `cycle_water` (L)
+  // restart at each cycle: never the additive `energy`.
+  | "cycle_phase"
+  | "cycle_progress"
+  | "cycle_remaining_time"
+  | "cycle_energy"
+  | "cycle_water"
+  | "appliance_door"
   | "generic";
 
 export type OrderCategory =
@@ -375,6 +392,8 @@ export type EquipmentType =
   | "solar_panel"
   | "media_player"
   | "appliance"
+  // Spec 246 — contract in src/shared/cycle-machine-contract.ts.
+  | "washing_machine"
   | "water_valve"
   | "pool_pump"
   | "pool_cover"
@@ -634,6 +653,11 @@ export interface DataBindingWithValue extends DataBinding {
   key: string;
   type: DataType;
   category: DataCategory;
+  /**
+   * Spec 245 — set when the owner said what this reading measures: `category`
+   * is then their choice, and this is what it would be without it.
+   */
+  defaultCategory?: DataCategory;
   value: unknown;
   unit?: string;
   enumValues?: string[];
@@ -956,9 +980,21 @@ export interface RecipeLogEntry {
   level: "info" | "warn" | "error";
 }
 
+/**
+ * Why a recipe instance is being stopped.
+ * - `restart`: an instance with the same id starts again right away (parameter
+ *   update, package update, restart). Keep the load as it is.
+ * - `disable`: the user or a mode switched the instance off, or a parameter
+ *   update moved it to other equipments or another zone (the new instance no
+ *   longer knows the old ones). Hand the load back.
+ * - `delete`: the instance is being removed for good. Hand the load back.
+ * - `shutdown`: the engine is stopping (it will restart the instance at boot).
+ */
+export type RecipeStopReason = "restart" | "disable" | "delete" | "shutdown";
+
 /** Handle returned by RecipeDefinition.createInstance() */
 export interface RecipeInstanceHandle {
-  stop(): void;
+  stop(reason?: RecipeStopReason): void;
   onAction?(action: string, payload?: Record<string, unknown>): void;
 }
 
@@ -1668,6 +1704,8 @@ export interface UserPreferences {
 export interface ApiToken {
   id: string;
   name: string;
+  /** Spec 241 — `null` = the owner's full role. */
+  scope: "assistant" | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -2008,6 +2046,8 @@ export type EngineEvent =
       timestamp: string;
       /** Optional source timestamp (epoch seconds) for aligned time-series writes. */
       sourceTimestamp?: number;
+      /** The value stays on the server: masked before it reaches a client (#1528). */
+      private?: true;
     }
   | {
       type: "device.heartbeat";
@@ -2031,6 +2071,8 @@ export type EngineEvent =
       previous: unknown;
       /** Optional source timestamp (epoch seconds) for aligned time-series writes. */
       sourceTimestamp?: number;
+      /** The value stays on the server: masked before it reaches a client (#1528). */
+      private?: true;
     }
   // Spec 239 — an order is about to be sent (after validation, before any send): lets a
   // safety lock arm before the dispatch, whatever its outcome.
@@ -2246,6 +2288,8 @@ export type EngineEvent =
       reason: string | null;
     }
   | { type: "service.removed"; instanceId: string }
+  /** Spec 243 — a setup moved on, ended, or was dismissed (null). */
+  | { type: "service.setup.changed"; job: SetupJob | null }
   | {
       type: "service.operation.progress";
       instanceId: string;
@@ -2361,6 +2405,20 @@ export interface IntegrationInfo {
   offlineDeviceCount: number;
   /** True if the integration supports OAuth 2.0 authorization flow */
   supportsOAuth?: boolean;
+  /** Spec 243: Sowel can open its network to a new device. */
+  supportsPairing?: boolean;
+  /** Spec 243: it can read its list of devices again. */
+  supportsRefresh?: boolean;
+}
+
+/** Spec 243: whether an integration lets a new device in, and for how long. */
+export interface PairingState {
+  open: boolean;
+  secondsLeft: number;
+  /** Devices heard but not known yet. */
+  joining: number;
+  /** The networks one can choose from, when there are several. */
+  networks?: string[];
 }
 
 // ============================================================
@@ -2398,6 +2456,52 @@ export interface PluginManifest {
   settings?: IntegrationSettingDef[];
   /** Spec 238 — what the plugin needs beside itself, that Sowel can install. */
   requires?: PluginRequirement[];
+  /** Spec 243 — how the Connections page presents it. The registry entry wins. */
+  connection?: ConnectionInfo;
+}
+
+/** How devices come in through an integration (spec 243). */
+export type ConnectionKind = "pairing" | "push" | "account" | "local" | "none";
+
+/**
+ * What an admin reads about an integration (spec 243). Everything is optional:
+ * without it, the package's own name and description are shown.
+ */
+export interface ConnectionInfo {
+  /** What it brings: "Zigbee", where the package is "Zigbee2MQTT". */
+  name?: LocalizedText;
+  examples?: LocalizedText;
+  /** One of CONNECTION_GROUPS; anything else is listed under "Others". */
+  group?: string;
+  /** Offered in a house that has nothing yet. */
+  featured?: boolean;
+  /** What one must own: "Zigbee USB dongle". */
+  own?: LocalizedText;
+  /** The account it signs in to: "Netatmo". */
+  account?: string;
+  /** Where its credentials are created, host only: "dev.netatmo.com". */
+  portal?: string;
+  /** Brands and words someone would search for. */
+  keywords?: string[];
+  kind?: ConnectionKind;
+  /** `push`: where the broker address is typed, on the device. */
+  menu?: LocalizedText;
+  guide?: { how: LocalizedText; trouble?: LocalizedText[] };
+  /** Setting key → what the plugin's own definition does not say. */
+  settings?: Record<string, SettingInfo>;
+}
+
+/** Texts and limits of one plugin setting (spec 243). */
+export interface SettingInfo {
+  label?: LocalizedText;
+  help?: LocalizedText;
+  unit?: LocalizedText;
+  min?: number;
+  max?: number;
+  /** Regular expression the whole value must match. */
+  pattern?: string;
+  /** Technical: folded in the form. */
+  advanced?: boolean;
 }
 
 /** A capability a plugin needs, and which of its settings it fills (spec 238). */
@@ -3455,6 +3559,113 @@ export interface ServiceCatalogEntry {
   manifest: ServiceManifest;
 }
 
+/** A value to type for a service that runs elsewhere (spec 243). */
+export interface CapabilityField {
+  key: string;
+  label: LocalizedText;
+  required?: boolean;
+  secret?: boolean;
+  placeholder?: string;
+}
+
+/**
+ * What the pages say of a capability (spec 243), from `services/capabilities.json`.
+ * Apart from the service catalog: an installed Sowel refuses a catalog entry that
+ * carries a field it does not know.
+ */
+export interface CapabilityInfo {
+  label: LocalizedText;
+  fields: CapabilityField[];
+  /** How to try an address, and the field that holds it. */
+  probe?: { kind: "mqtt" | "tcp"; url: string };
+  /** Service id → what a device of the house signs in with. */
+  deviceAccess?: Record<string, { username: string; secret: string }>;
+}
+
+/** Where an integration takes a capability from, as an admin chooses it (spec 243). */
+export type SourceChoice =
+  /** `inputs`: changed on the way, to open a port to the devices for example. */
+  | { kind: "instance"; instanceIds: string[]; inputs?: Record<string, ServiceInputValue> }
+  | {
+      kind: "new";
+      serviceId: string;
+      name?: string;
+      inputs?: Record<string, ServiceInputValue>;
+      keptData?: string;
+    }
+  /** `key`: one already used by others, whose password the browser never had. */
+  | { kind: "external"; key: string }
+  | { kind: "external"; values: Record<string, string> }
+  /** Optional requirements only. */
+  | { kind: "none" };
+
+export interface SetupRequest {
+  /** Setting key of the integration → value. */
+  settings?: Record<string, string>;
+  /** Capability → its source, those only a new service asks for included. */
+  sources?: Record<string, SourceChoice>;
+  /** Capability → other integrations that take the same source. */
+  alsoFor?: Record<string, string[]>;
+  /** The admin knows that this integration, still to install, is a third party's (spec 089). */
+  confirmed?: boolean;
+}
+
+export interface SetupStep {
+  /**
+   * `package`: download the integration itself. `service`: install one. `run`: start or repair one that was there. `open`:
+   * change its inputs. `move`: give it another source.
+   */
+  kind: "package" | "service" | "run" | "open" | "move" | "settings" | "link" | "start";
+  serviceId?: string;
+  instanceId?: string;
+  integrationId?: string;
+  capability?: string;
+  status: "pending" | "running" | "done" | "failed";
+}
+
+/** One setup at a time, carried by the server (spec 243, FR10). */
+export interface SetupJob {
+  /** Null when it changes a service elsewhere, for all who use it. */
+  integrationId: string | null;
+  status: "running" | "done" | "failed";
+  steps: SetupStep[];
+  /** `port`: the one already taken, when that is the reason. */
+  error: { code: string; message: string; port?: number } | null;
+  startedAt: string;
+  /**
+   * What was asked, without a secret, for a form opened again to go on from.
+   * Only in the answer of the route: events never carry it.
+   */
+  request?: SetupRequest;
+}
+
+/** A service that runs on another machine, read from the values in use. */
+export interface ExternalService {
+  /** Made from the capability and its values, never from a secret. */
+  key: string;
+  capability: string;
+  /** Without the secrets. */
+  values: Record<string, string>;
+  integrations: string[];
+  /** Managed instances that take it. */
+  instances: string[];
+}
+
+/** Where an installed integration takes a capability from. */
+export interface IntegrationSource {
+  capability: string;
+  optional: boolean;
+  multiple: boolean;
+  /** Setting keys it fills. */
+  settings: string[];
+  instances: string[];
+  /** Key of the external service, or null. */
+  external: string | null;
+}
+
+/** `malformed`: not an address of this kind, nothing was tried. */
+export type ProbeResult = "ok" | "unreachable" | "refused" | "malformed" | "unknown";
+
 /** What an instance is doing, as Docker and Sowel see it (spec 238, FR8). */
 export type ServiceState =
   | "installing"
@@ -3574,6 +3785,11 @@ export interface ServiceInstanceView {
   preciousData: boolean;
   /** An operation is running on it. */
   busy: boolean;
+  /**
+   * Its last change did not work, and it runs as it did before. Until the next
+   * operation, or a restart of Sowel.
+   */
+  undone: { code: string; message: string; at: string } | null;
   state: ServiceState;
   stateReason: string | null;
   createdAt: string;

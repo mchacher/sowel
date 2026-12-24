@@ -22,6 +22,8 @@ export const ORDER_OUTCOME_ALARM_MESSAGES: Record<MessageLanguage, Record<string
     "alarms.orderOutcome.faultDetail": "{{equipment}}: fault ({{detail}})",
     "alarms.orderOutcome.recovered": "{{equipment}}: the expected state arrived after all",
     "alarms.orderOutcome.superseded": "{{equipment}}: alarm cleared by a later order",
+    "alarms.orderOutcome.vehicleNotAsking":
+      "{{equipment}}: start order sent, but the vehicle is not asking for current (battery full, vehicle asleep, or a charge scheduled in the vehicle)",
     "alarms.orderOutcome.notConfirmedTimeout":
       "{{equipment}}: order {{alias}} → {{value}} not confirmed (no state change within {{seconds}} s)",
     "alarms.orderOutcome.notConfirmedOffline":
@@ -45,6 +47,8 @@ export const ORDER_OUTCOME_ALARM_MESSAGES: Record<MessageLanguage, Record<string
     "alarms.orderOutcome.faultDetail": "{{equipment}}\u202f: défaut ({{detail}})",
     "alarms.orderOutcome.recovered": "{{equipment}}\u202f: l'état attendu est finalement arrivé",
     "alarms.orderOutcome.superseded": "{{equipment}}\u202f: alarme levée par une commande suivante",
+    "alarms.orderOutcome.vehicleNotAsking":
+      "{{equipment}}\u202f: ordre de marche envoyé, mais la voiture ne demande pas de courant (batterie pleine, voiture endormie ou charge programmée dans la voiture)",
     "alarms.orderOutcome.notConfirmedTimeout":
       "{{equipment}}\u202f: commande {{alias}} → {{value}} non confirmée (aucun changement d'état en {{seconds}}\u202fs)",
     "alarms.orderOutcome.notConfirmedOffline":

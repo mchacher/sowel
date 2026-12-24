@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowUpCircle, Download, Loader2, ShieldAlert, UserRound } from "lucide-react";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 /**
  * Spec 136 — the trust surface of a personal-source package: the fingerprint
@@ -93,18 +94,10 @@ export function PersonalConfirmModal({
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            onClick={onCancel}
-            disabled={busy}
-            className="px-4 py-2 text-small font-medium text-text-secondary hover:bg-border-light rounded-sm transition-colors disabled:opacity-50"
-          >
+          <button onClick={onCancel} disabled={busy} className={btnSecondary}>
             {t("common.cancel")}
           </button>
-          <button
-            onClick={onConfirm}
-            disabled={busy}
-            className="px-4 py-2 text-small font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
-          >
+          <button onClick={onConfirm} disabled={busy} className={btnPrimary}>
             {busy ? (
               <Loader2 size={14} className="animate-spin" />
             ) : isInstall ? (

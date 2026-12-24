@@ -22,6 +22,7 @@
  * callers can pass their own DeviceData/DeviceOrder shapes.
  */
 
+import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
 import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
@@ -423,6 +424,7 @@ export function computeBindingCandidates(
     case "energy_production_meter":
     case "button":
     case "appliance":
+    case "washing_machine":
     case "media_player":
     case "display":
     case "ups": {
@@ -653,10 +655,15 @@ export function inferBindingCategory(
  * `solar_state` (distinct from the main on/off `light_state`) so the two
  * channels resolve independently and the solar state charts as its own series.
  * Returns null when no override applies (the device_data.category is used).
+ *
+ * Spec 245 — `deviceCategory`, what the device declares: on an equipment that is
+ * not a room's thermometer, a plain `temperature` gets the category of what it
+ * measures, or the zone would average a water tank with the room.
  */
 export function inferDataBindingCategory(
   equipmentType: EquipmentType,
   alias: string,
+  deviceCategory?: string | null,
 ): DataCategory | null {
   if (alias === SOLAR_STATE_ALIAS && SOLAR_CHANNEL_TYPES.has(equipmentType)) {
     return "solar_state";
@@ -670,5 +677,31 @@ export function inferDataBindingCategory(
   if (alias === THERMOSTAT_STATE_ALIAS && equipmentType === "thermostat") {
     return "appliance_state";
   }
+  // Spec 246 — same clash on a machine: its on/off reading is not a wattage.
+  if (
+    alias === CYCLE_MACHINE_ON_ALIAS &&
+    deviceCategory === "power" &&
+    isCycleMachine(equipmentType)
+  ) {
+    return "generic";
+  }
+  if (deviceCategory === "temperature") {
+    if (alias === "setpoint") return "setpoint";
+    return NOT_ROOM_TEMPERATURE[equipmentType] ?? null;
+  }
   return null;
 }
+
+/** The overrides a plain `temperature` may be given above, and only those. */
+export const MEASURE_OVERRIDES: ReadonlySet<string> = new Set<DataCategory>([
+  "setpoint",
+  "temperature_water",
+  "temperature_device",
+]);
+
+/** Spec 245 — what a plain `temperature` measures on these types: never the room. */
+const NOT_ROOM_TEMPERATURE: Partial<Record<EquipmentType, DataCategory>> = {
+  water_heater: "temperature_water",
+  ev_charger: "temperature_device",
+  pool_heat_pump: "temperature_water",
+};

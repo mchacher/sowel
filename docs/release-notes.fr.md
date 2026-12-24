@@ -11,16 +11,79 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
-## 1.101.x : Les intentions
+## 1.102.x : Une seule page Connexions
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
 
-Un assistant ou un pont devait savoir comment chaque appareil est câblé pour agir dessus. Il peut maintenant dire ce qu'il veut, et Sowel choisit l'ordre.
+Les intégrations et les services dont elles ont besoin sont maintenant sur une seule page, de l'installation aux mises à jour. La température d'une pièce vient de tous les capteurs qui mesurent son air, quel que soit le nom qu'ils lui donnent. Les lave-linge ont leur type et leur panneau, et les tuiles des capteurs en ouvrent un aussi. Une bonne partie est née des signalements et des contributions de @luca95b.
 
+- Feat (interface) : **une seule page Connexions pour les intégrations et les services** (spec 243, #1491, #1494, #1502, #1504). **Administration > Connexions** remplace les pages Intégrations, Plugins et Services. Les anciennes adresses y mènent.
+  - Chaque ligne dit comment elle va. Ce qui ne marche pas passe en premier, avec la raison et le bouton qui répare. Le bouton **⋯** redémarre, met en pause ou arrête, et Sowel dit quelles intégrations seront coupées avant d'arrêter un service.
+  - **Une intégration s'installe avec les services dont elle a besoin**, dans un seul formulaire : celui déjà en place, un nouveau, ou le vôtre ailleurs, dont l'adresse est testée avant d'être enregistrée. Vous pouvez quitter la page pendant l'installation.
+  - Chaque intégration a son broker. **Changer** la fait passer par un autre, et les autres avec elle si vous le voulez.
+  - **Ajouter un appareil** se fait depuis la fiche de son intégration, avec son nom et sa pièce. Pour Zigbee, il faut le plugin 2.13.0.
+  - Les mises à jour des intégrations et des services s'affichent sur leur ligne, dans le menu et dans la barre du haut.
+  - Retirer une intégration garde ses appareils, hors ligne, et propose de retirer les services qui ne servent plus.
+  - Un service arrêté depuis plus de deux minutes déclenche une alarme, sauf si vous l'avez arrêté.
+  - API : de nouvelles routes pour installer une intégration, changer ou tester l'adresse d'un service, et laisser entrer des appareils. `PUT /api/v1/settings` refuse une valeur hors des limites déclarées par l'intégration (400 `invalid_setting`).
+- Feat (interface) : **des boutons plus calmes dans tout Sowel** (spec 247, #1514). Le bleu plein est gardé pour le bouton qui valide un formulaire ou répare une panne. Le bouton d'ajout a un contour bleu, à droite du titre, et une valeur choisie est en bleu clair. Aucun bouton ne fait autre chose qu'avant.
+- Feat (zones) : **la nature de la mesure décide seule de ce qui entre dans la moyenne d'une pièce** (spec 245, #1498, #1505). Un capteur de température était écarté de sa pièce, sans rien dire, quand sa mesure ne s'appelait pas `temperature`.
+  - **Ce qui peut changer chez vous** : un capteur écarté jusqu'ici entre dans la moyenne de sa pièce après la mise à jour. Une sonde de congélateur ou dans une boîte fermée peut donc la décaler.
+  - Pour sortir un capteur, ouvrez sa page et choisissez ce qu'il mesure sous **Ce que mesure le capteur**, dans la carte Configuration. Son historique est conservé.
+  - Les températures de l'eau, du sol et des appareils ont leur propre nature et ne se mélangent jamais à l'air de la pièce. Sowel corrige au démarrage les mesures qu'il connaît déjà.
+  - Le module intérieur d'une station météo ne compte plus dans la page Historique d'une pièce, comme c'était déjà le cas dans sa moyenne en direct.
+- Feat (équipements) : **un type lave-linge** (spec 246, #1503, #1510). Son panneau montre l'état, la phase, la progression, le temps restant, la porte, et l'énergie et l'eau du cycle. Ce que seule sa marque fournit, comme les niveaux de lessive, est listé sous **Autres données**, même machine éteinte.
+  - Toucher ou cliquer la tuile d'un lave-linge ou d'un appareil électroménager ouvre le panneau. La tuile affiche l'icône que vous choisissez.
+  - Les appareils que vous avez déjà continuent de fonctionner et ne sont pas convertis : le type se choisit à la création de l'équipement, et le formulaire de modification ne le change pas. **Mettez la recette Cycle d'appareil à jour en 0.2.0 avant de l'utiliser sur un lave-linge** : ses anciennes versions refusent le nouveau type.
+  - API : créer un `appliance` ou un `washing_machine` depuis une prise mesurée ne lie plus la commande marche/arrêt de la prise, un mode ne peut donc pas couper la machine. Les équipements existants gardent la leur.
+- Feat (accueil) : **la tuile d'un capteur ouvre un panneau avec toutes ses données** (#1486, #1488), par @luca95b : mesures, batterie quel que soit son niveau et, repliés, la tension, le signal et le reste.
+- Feat (accueil) : **la tuile Capteurs d'une zone affiche ses valeurs** (#1487, #1489), par @luca95b : température et humidité moyennes, et mouvement. Son panneau a une ligne par capteur. Quand un capteur a plusieurs sources, chacune porte son nom (#1493, #1495).
+- Fix (interface) : **un capteur hors ligne le dit** (#1492, #1496, #1499) sur sa tuile, dans son panneau et sur la page Équipements, au lieu de montrer ses dernières mesures comme si elles étaient en direct. Un capteur sans donnée liée n'est pas marqué déconnecté (#1501).
+- Feat (api) : **un jeton d'API réservé à un assistant** (spec 241, #1477), par @computingify. Créé avec `scope: "assistant"`, il lit les équipements et les zones et envoie des intentions, rien d'autre. Il n'a pas encore d'écran.
+- Fix (plugins) : **un plugin se met toujours à jour quand son dépôt passe chez un propriétaire officiel** (#1511, #1512). La mise à jour échouait, comme le téléchargement d'un plugin manquant au démarrage. Un passage à un autre propriétaire de la communauté est refusé.
+- Perf (docker) : **l'image est 40 % plus petite** (#1490), environ 150 Mo à télécharger au lieu de 250. Cette mise à jour la télécharge encore en entier ; les suivantes ne prendront que ce qui a changé.
+- Plugins et recettes à mettre à jour, **après Sowel** :
+  - **Zigbee2MQTT 2.13.0, juste après Sowel** : il laisse entrer les appareils depuis Sowel, et dit ce que mesure chaque température et chaque humidité. Tant qu'il n'est pas à jour, ne choisissez pas **Ne plus utiliser** sur un réseau Zigbee : l'ancienne version supprime ses appareils.
+  - LoRa2MQTT 2.4.2 dit ce que mesure chaque température et chaque humidité.
+  - Samsung SmartThings 2.2.0 donne la phase du lave-linge avec les mots de Sowel et dit quand un cycle est terminé. Une alarme réglée sur `ready` fonctionne toujours, un relevé plus tard qu'avant.
+  - Cycle d'appareil 0.2.0 accepte le type lave-linge. Surveillance d'état 3.2.0 nomme tous les états d'une machine.
+- Docs : la nouvelle page [Connexions](user/connections.md), avec [Services](user/services.md) et [Plugins](user/plugins.md) allégées ; les capteurs et les lave-linge dans [Équipements](user/equipments.md), les tuiles dans [Accueil](user/dashboard.md), la nature des mesures et les machines à cycle dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
+## 1.101.x : Toutes les recettes sur une page
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+Vos recettes ne se voyaient que pièce par pièce. Elles ont maintenant leur page, qui montre où chacune tourne. Cette version rend aussi plus sûrs les sauvegardes, les alarmes et la double authentification, grâce à un audit de @computingify.
+
+- Feat (recettes) : **la nouvelle page Administration > Recettes** (spec 242, #1478) liste les recettes installées avec les pièces où elles tournent, et dit lesquelles sont en pause ou pas utilisées.
+  - La fiche d'une recette permet de l'activer ou de la couper pièce par pièce, de la mettre à jour et de la désinstaller. **Désactiver partout** la coupe dans toutes ses pièces et garde leurs réglages.
+  - **Activer dans une pièce** ne propose que les pièces qui ont les équipements demandés par la recette. Le « + » d'une pièce fonctionne toujours comme avant.
+  - **Ce qui change de place** : les recettes quittent la page Plugins, qui ne montre plus que les intégrations. On ne désactive plus le paquet d'une recette : **Désactiver partout** le remplace.
+- Feat (recettes) : **une recette sait pourquoi elle s'arrête** (#1470). Elle peut donc laisser ses équipements dans un état sûr quand vous la coupez, et ne pas y toucher quand Sowel redémarre. Désinstaller une recette l'arrête maintenant tout de suite, et elle repart avec ses réglages si vous la réinstallez. **Mettez à jour Sowel d'abord, vos recettes ensuite**, pour avoir :
+  - la consigne éco quand vous coupez Thermostat présence 1.3.1 ou Chauffage présence 1.0.3 ;
+  - les vannes fermées quand vous coupez Arrosage Auto 1.2.2 ;
+  - une pompe de piscine qui n'est plus coupée au redémarrage de Sowel, avec Programmation pompe piscine 1.9.2.
+- Fix (modes) : **un mode a le dernier mot** (#1471). Il coupe ses recettes avant d'envoyer ses propres ordres. Une recette qui met du temps à s'arrêter peut encore envoyer son dernier ordre après ceux du mode.
 - Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` ou `set_mode` ; Sowel envoie les bons ordres et répond `sent`, `noop`, `refused` ou `failed`, avec la raison. Les routes d'ordres existantes ne changent pas. Voir la [référence API](technical/api-reference.md#intentions-spec-239).
   - `GET /api/v1/equipments` liste les intentions que chaque équipement accepte, avec la plage ou les modes que chacune prend.
   - Les mots ont le même sens sur tous les appareils : la position 100 est ouverte, une luminosité est un pourcentage, et un store s'ouvre en se déployant.
   - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention attend 60 s. L'ouverture est refusée quand le portail demande une confirmation.
+- Feat (zones) : **l'historique d'une pièce se lit mieux, surtout sur téléphone** (spec 232, #1462). Une ligne par mesure, avec sa valeur au curseur, son minimum et son maximum au-dessus de la courbe. L'heure reste à l'écran quand on fait défiler.
+- Fix (énergie) : **les totaux d'un équipement qui a changé de zone sont complets** (#1472). Sa page ne gardait que la partie mesurée dans l'une de ses zones, l'année pouvait donc perdre des mois. Les totaux se corrigent seuls, il n'y a rien à faire.
+- Fix (alarmes) : **une alarme se termine avec sa cause, et revient après un rechargement de la page** (#1469). Elle disparaît quand le plugin, le service ou l'équipement concerné est retiré. Un rechargement ne cache plus une alarme encore active : vous pouvez donc en voir une que vous aviez perdue de vue.
+- Fix (sauvegarde) : **la sauvegarde comprend les tables qu'elle oubliait** (#1466) : secrets de double authentification, téléphones inscrits aux notifications, sources de plugins, relevés de recharge de voiture et de météo. Restaurer une archive plus ancienne garde ce qu'elle ne contient pas. **Deux choses à savoir** : l'archive contient en clair les secrets de double authentification, comme les autres secrets qu'elle avait déjà, gardez-la donc en lieu sûr ; et une version plus ancienne de Sowel refuse une archive faite par celle-ci.
+- Sécurité (#1465) : dix codes de double authentification faux en 15 minutes bloquent un moment la double authentification de cet utilisateur. Relier un compte comme SmartThings n'accepte que la réponse à la demande faite par Sowel, une seule fois et dans les 10 minutes. Les routes d'historique de l'API vérifient les noms et les dates qu'elles reçoivent.
+- Fix (plugins) : **une mise à jour de plugin qui échoue revient à la version d'avant** (#1467). Deux installations en même temps ne se gênent plus. Un plugin dont l'identifiant diffère de celui de son paquet est refusé, et le journal dit pourquoi. Aucun plugin de la liste officielle n'est concerné.
+- Plugins et recettes à mettre à jour, en plus des recettes ci-dessus :
+  - Zigbee2MQTT 2.12.1 : les appareils reviennent en ligne quand le broker redémarre (#1452). LoRa2MQTT 2.4.1 : son état est juste quand Sowel démarre avant le broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 et Netatmo Weather 2.3.1 marquent hors ligne les modules injoignables. Panasonic Comfort Cloud 2.3.3 ne montre plus le mot de passe dans les journaux.
+  - Lumière sur mouvement 1.1.3 et Lumière dimmable sur mouvement 1.0.3 : les lumières restent éteintes une fois coupées par la durée maximale.
+- Dépendances : es-toolkit 1.54.0 dans l'interface (#1461). Les tests du client Solite ne dépendent plus de la vitesse de la machine (#1480).
+- Docs : la page Recettes dans [Recettes](user/recipes.md), [Plugins](user/plugins.md), l'historique d'une pièce dans [Zones](user/zones.md), le contenu d'une sauvegarde dans [Déploiement](technical/deployment.md), et les raisons d'arrêt dans [Développement de recettes](technical/recipe-development.md).
+
+---
 
 ## 1.100.x : Des services installés par Sowel
 

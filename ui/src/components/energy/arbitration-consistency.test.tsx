@@ -70,12 +70,13 @@ function seed(state: ArbiterLoadState): void {
   mockTimeline.mockResolvedValue(timeline);
 }
 
-/** The word the ribbon puts on its current cell: the state at the end of its
- *  accessible label, « Chauffe-eau, 8:00, waiting » (spec 197, FR-E5.7). */
+/** The word the ribbon puts on its current cell: what follows the name and the
+ *  time in its accessible label, « Chauffe-eau, 8:00, waiting » (spec 197,
+ *  FR-E5.7). The state may hold a comma of its own (« granted, idle »). */
 function ribbonCellLabel(): string {
   const cells = [...document.querySelectorAll("button[data-q]")];
   expect(cells, "the ribbon rendered no cell").not.toHaveLength(0);
-  return cells.at(-1)?.getAttribute("aria-label")?.split(", ").pop()?.trim() ?? "";
+  return cells.at(-1)?.getAttribute("aria-label")?.split(", ").slice(2).join(", ").trim() ?? "";
 }
 
 describe("spec 165 — the two halves of the surface agree", () => {
@@ -105,8 +106,8 @@ describe("spec 165 — the two halves of the surface agree", () => {
 
       const pill = screen.getAllByRole("row")[1].querySelector("span.rounded-full");
       expect(pill, "the roster rendered no pill").toBeTruthy();
-      // #807 - granted-idle carries a second, shorter label for phones (the
-      // full one is 150 px and breaks the row there). The word the desktop
+      // #807, #1518 - three states carry a second, shorter label for phones,
+      // where the full one is too long for the row. The word the desktop
       // shows is the last labelled span; every other state has none and falls
       // back to the pill's own text.
       const labels = [...(pill?.querySelectorAll("span") ?? [])].filter(

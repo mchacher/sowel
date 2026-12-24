@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Minus, X, Loader2 } from "lucide-react";
 import { useRecipes } from "../../store/useRecipes";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
-import type { RecipeInfo, EquipmentWithDetails, ZoneWithChildren } from "../../types";
+import type { RecipeInfo, RecipeInstance, EquipmentWithDetails } from "../../types";
 import {
   recipeName,
   recipeDescription,
@@ -15,11 +15,13 @@ import {
   recipeSlotOptionLabel,
 } from "../../lib/recipe-i18n";
 import { isSlotHidden, matchesEquipmentType } from "../../lib/recipe-slots";
+import { usedLightIdsIn, zoneWithDescendantIds } from "../../lib/recipe-fit";
 import {
   groupSlots,
   isGroupRequired,
   getGroupKeys,
   durationToMinutes,
+  type SlotChunk,
 } from "./recipe-slot-helpers";
 import {
   EquipmentOptions,
@@ -34,6 +36,7 @@ import {
 import { useZoneOptions } from "./useZoneOptions";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 // ============================================================
 // Add recipe wizard (step 1: choose recipe, step 2: configure)
@@ -44,11 +47,19 @@ export function AddRecipeForm({
   recipes,
   initialRecipeId,
   onClose,
+  panel,
 }: {
   zoneId: string;
   recipes: RecipeInfo[];
   initialRecipeId: string;
   onClose: () => void;
+  /** Inside the activation panel (spec 242), which has its own title and
+   *  buttons: optional fields outside a group are folded there. */
+  panel?: {
+    formId: string;
+    onSubmitting: (submitting: boolean) => void;
+    onCreated: (instance: RecipeInstance) => void;
+  };
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("fr") ? "fr" : "en";
@@ -69,33 +80,13 @@ export function AddRecipeForm({
   const { allZones, zoneChains } = useZoneOptions(zoneTree);
 
   // Set of {zoneId} ∪ {descendantIds(zoneId)} used by slots with constraints.includeDescendants.
-  const zoneAndDescendantIds = useMemo(() => {
-    const ids = new Set<string>();
-    const collect = (nodes: ZoneWithChildren[], inside: boolean): void => {
-      for (const n of nodes) {
-        const here = inside || n.id === zoneId;
-        if (here) ids.add(n.id);
-        if (n.children.length > 0) collect(n.children, here);
-      }
-    };
-    collect(zoneTree, false);
-    return ids;
-  }, [zoneTree, zoneId]);
+  const zoneAndDescendantIds = useMemo(
+    () => zoneWithDescendantIds(zoneTree, zoneId),
+    [zoneTree, zoneId],
+  );
 
   // Light IDs already managed by a recipe instance in this zone
-  const usedLightIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const inst of instances) {
-      if (inst.params.zone !== zoneId) continue;
-      if (typeof inst.params.light === "string") ids.add(inst.params.light);
-      if (Array.isArray(inst.params.lights)) {
-        for (const id of inst.params.lights) {
-          if (typeof id === "string") ids.add(id);
-        }
-      }
-    }
-    return ids;
-  }, [instances, zoneId]);
+  const usedLightIds = useMemo(() => usedLightIdsIn(instances, zoneId), [instances, zoneId]);
 
   /** Equipment types that are global (not zone-scoped) — always shown regardless of zone. */
   const GLOBAL_EQUIPMENT_TYPES = new Set(["weather", "weather_forecast"]);
@@ -140,9 +131,15 @@ export function AddRecipeForm({
     return true;
   };
 
-  // Initialize default params when recipe is selected
+  // Initialize default params when recipe is selected. Once per recipe and zone:
+  // the store replaces its recipes on every refresh, which must not empty a form
+  // being filled.
+  const initialized = useRef("");
   useEffect(() => {
     if (!selectedRecipe) return;
+    const key = `${selectedRecipeId}|${zoneId}`;
+    if (initialized.current === key) return;
+    initialized.current = key;
     const defaults: Record<string, string> = {};
     for (const slot of selectedRecipe.slots) {
       if (slot.id === "zone") {
@@ -163,17 +160,22 @@ export function AddRecipeForm({
     setVisibleGroups(requiredGroups);
   }, [selectedRecipeId, selectedRecipe, zoneId]);
 
+  const markSubmitting = (value: boolean) => {
+    setSubmitting(value);
+    panel?.onSubmitting(value);
+  };
+
   const handleSubmit = async () => {
-    if (!selectedRecipe) return;
+    if (!selectedRecipe || submitting) return;
     setError("");
-    setSubmitting(true);
+    markSubmitting(true);
 
     const finalParams: Record<string, unknown> = {};
     for (const slot of selectedRecipe.slots) {
       const value = params[slot.id];
       if (slot.required && !value) {
         setError(t("recipes.slotRequired", { name: recipeSlotName(selectedRecipe, slot, lang) }));
-        setSubmitting(false);
+        markSubmitting(false);
         return;
       }
       if (slot.type === "boolean") {
@@ -186,13 +188,393 @@ export function AddRecipeForm({
     }
 
     try {
-      await createInstance(selectedRecipeId, finalParams);
-      onClose();
+      const instance = await createInstance(selectedRecipeId, finalParams);
+      if (panel) panel.onCreated(instance);
+      else onClose();
     } catch (err) {
       setError(apiErrorText(err, t));
-      setSubmitting(false);
+      markSubmitting(false);
     }
   };
+
+  const fields = () => {
+    if (!selectedRecipe) return null;
+    const filteredSlots = selectedRecipe.slots.filter(
+      (slot) => slot.id !== "zone" && shouldShowSlot(slot.id),
+    );
+    const chunks = groupSlots(filteredSlots);
+    const allGroupKeys = getGroupKeys(selectedRecipe.slots);
+    const hiddenGroups = allGroupKeys.filter((gk) => !visibleGroups.has(gk));
+    const renderChunk = (chunk: SlotChunk) => {
+      // Grouped slots — render as compact inline row
+      if (chunk.group) {
+        if (!visibleGroups.has(chunk.group)) return null;
+        const groupKey = chunk.group;
+        return (
+          <div key={groupKey} className="mb-2.5 pl-2 border-l-2 border-border">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-small font-medium text-text-secondary">
+                {recipeGroupLabel(selectedRecipe, groupKey, lang)}
+              </span>
+              {!isGroupRequired(groupKey, selectedRecipe.slots) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = { ...params };
+                    for (const s of chunk.slots) next[s.id] = "";
+                    setParams(next);
+                    setVisibleGroups((prev) => {
+                      const n = new Set(prev);
+                      n.delete(groupKey);
+                      return n;
+                    });
+                  }}
+                  className="p-0.5 rounded-sm text-text-tertiary hover:text-error hover:bg-error/5 transition-colors duration-150"
+                  title={t("common.delete")}
+                >
+                  <Minus size={14} strokeWidth={1.5} />
+                </button>
+              )}
+            </div>
+            {/* Full-width equipment list slots — cross-zone picker */}
+            {chunk.slots
+              .filter((s) => s.type === "equipment" && s.list)
+              .map((slot) => (
+                <EquipmentListPicker
+                  key={slot.id}
+                  slot={slot}
+                  value={params[slot.id] ?? ""}
+                  onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                  equipments={equipments}
+                  zones={allZones}
+                  recipe={selectedRecipe}
+                  lang={lang}
+                />
+              ))}
+            {/* Compact grid for non-list slots */}
+            {(() => {
+              const compactSlots = chunk.slots.filter(
+                (s) =>
+                  !((s.type === "equipment" || s.type === "select") && s.list) &&
+                  !isSlotHidden(s, params, selectedRecipe.slots),
+              );
+              if (compactSlots.length === 0) return null;
+              const n = compactSlots.length;
+              const cols = n <= 3 ? n : n % 3 === 0 ? 3 : 2;
+              // Equal-width columns so a dropdown + its value field
+              // (or two time pickers) sit side by side at the same
+              // size and labels never wrap into a narrow column.
+              return (
+                <div
+                  className={`grid gap-1.5 ${cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+                >
+                  {compactSlots.map((slot) => (
+                    <div key={slot.id}>
+                      <label className={FIELD_LABEL}>
+                        {recipeSlotName(selectedRecipe, slot, lang)}
+                        {slot.required && <span className="text-error ml-0.5">*</span>}
+                      </label>
+                      {slot.type === "equipment" ? (
+                        <select
+                          value={params[slot.id] ?? ""}
+                          onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                          className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                        >
+                          <option value="">{t("common.select")}</option>
+                          <EquipmentOptions
+                            equipments={getEquipmentOptions(slot.id)}
+                            zoneChains={zoneChains}
+                          />
+                        </select>
+                      ) : slot.type === "data-key" ? (
+                        (() => {
+                          const eqSlot = selectedRecipe?.slots.find(
+                            (s) => s.type === "equipment" && !s.list,
+                          );
+                          const eqId = eqSlot ? params[eqSlot.id] : undefined;
+                          const eq = eqId ? equipments.find((e) => e.id === eqId) : undefined;
+                          const bindings = eq?.dataBindings ?? [];
+                          return (
+                            <select
+                              value={params[slot.id] ?? ""}
+                              onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                              className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                            >
+                              <option value="">{t("common.select")}</option>
+                              {bindings.map((b) => (
+                                <option key={b.alias} value={b.alias}>
+                                  {b.alias}
+                                </option>
+                              ))}
+                            </select>
+                          );
+                        })()
+                      ) : slot.type === "select" ? (
+                        <select
+                          value={String(params[slot.id] ?? slot.defaultValue ?? "")}
+                          onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                          className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                        >
+                          {(slot.options ?? []).map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {recipeSlotOptionLabel(selectedRecipe, slot, o.value, lang)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : slot.type === "time" ? (
+                        <TimeInput
+                          value={params[slot.id] ?? ""}
+                          onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                        />
+                      ) : (
+                        <input
+                          type={slot.type === "number" ? "number" : "text"}
+                          min={slot.constraints?.min}
+                          max={slot.constraints?.max}
+                          value={params[slot.id] ?? ""}
+                          onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                          placeholder={slot.constraints?.max ? `1-${slot.constraints.max}` : ""}
+                          className="w-full px-2 py-1 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {/* Full-width multi-select slots (e.g. weekdays) — rendered as chips */}
+            {chunk.slots
+              .filter(
+                (s) =>
+                  s.type === "select" && s.list && !isSlotHidden(s, params, selectedRecipe.slots),
+              )
+              .map((slot) => (
+                <div key={slot.id} className="mt-1.5">
+                  <label className={FIELD_LABEL}>
+                    {recipeSlotName(selectedRecipe, slot, lang)}
+                    {slot.required && <span className="text-error ml-0.5">*</span>}
+                  </label>
+                  <MultiSelectChips
+                    slot={slot}
+                    value={params[slot.id] ?? ""}
+                    onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                    recipe={selectedRecipe}
+                    lang={lang}
+                  />
+                  <p className="text-caption text-text-tertiary mt-0.5">
+                    {recipeSlotDescription(selectedRecipe, slot, lang)}
+                  </p>
+                </div>
+              ))}
+          </div>
+        );
+      }
+      // Ungrouped — render each slot individually
+      return chunk.slots.map((slot) =>
+        isSlotHidden(slot, params, selectedRecipe.slots) ? null : (
+          <div key={slot.id} className="mb-3">
+            {slot.type === "boolean" ? (
+              <label className="flex items-center gap-2 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text cursor-pointer hover:bg-border-light/30 transition-colors duration-150">
+                <input
+                  type="checkbox"
+                  checked={params[slot.id] === "true"}
+                  onChange={(e) =>
+                    setParams({
+                      ...params,
+                      [slot.id]: e.target.checked ? "true" : "false",
+                    })
+                  }
+                />
+                {recipeSlotName(selectedRecipe, slot, lang)}
+              </label>
+            ) : (
+              <>
+                <label className={FIELD_LABEL}>
+                  {recipeSlotName(selectedRecipe, slot, lang)}
+                  {slot.required && <span className="text-error ml-0.5">*</span>}
+                </label>
+                {slot.type === "zone" && slot.list ? (
+                  <ZoneCheckboxList
+                    zones={allZones}
+                    value={params[slot.id] ?? ""}
+                    onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                  />
+                ) : slot.type === "equipment" && slot.list ? (
+                  <EquipmentCheckboxList
+                    equipments={getEquipmentOptions(slot.id)}
+                    zoneChains={zoneChains}
+                    value={params[slot.id] ?? ""}
+                    onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                  />
+                ) : slot.type === "equipment" ? (
+                  slot.constraints?.crossZone === true ||
+                  slot.constraints?.includeDescendants === true ? (
+                    <SingleEquipmentZonePicker
+                      value={params[slot.id] ?? ""}
+                      onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                      equipments={getEquipmentOptions(slot.id)}
+                      zones={allZones}
+                    />
+                  ) : (
+                    <select
+                      value={params[slot.id] ?? ""}
+                      onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                      className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                    >
+                      <option value="">{t("common.select")}</option>
+                      <EquipmentOptions
+                        equipments={getEquipmentOptions(slot.id)}
+                        zoneChains={zoneChains}
+                      />
+                    </select>
+                  )
+                ) : slot.type === "data-key" ? (
+                  (() => {
+                    const eqSlot = selectedRecipe?.slots.find(
+                      (s) => s.type === "equipment" && !s.list,
+                    );
+                    const eqId = eqSlot ? params[eqSlot.id] : undefined;
+                    const eq = eqId ? equipments.find((e) => e.id === eqId) : undefined;
+                    const bindings = eq?.dataBindings ?? [];
+                    return (
+                      <select
+                        value={params[slot.id] ?? ""}
+                        onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                        className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                      >
+                        <option value="">{t("common.select")}</option>
+                        {bindings.map((b) => (
+                          <option key={b.alias} value={b.alias}>
+                            {b.alias}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()
+                ) : slot.type === "duration" ? (
+                  <DurationInput
+                    value={params[slot.id] ?? ""}
+                    onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                    placeholder={
+                      slot.defaultValue
+                        ? String(durationToMinutes(String(slot.defaultValue)))
+                        : undefined
+                    }
+                  />
+                ) : slot.type === "select" ? (
+                  slot.list ? (
+                    <MultiSelectChips
+                      slot={slot}
+                      value={params[slot.id] ?? ""}
+                      onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                      recipe={selectedRecipe}
+                      lang={lang}
+                    />
+                  ) : (
+                    <select
+                      value={String(params[slot.id] ?? slot.defaultValue ?? "")}
+                      onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                      className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+                    >
+                      {(slot.options ?? []).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {recipeSlotOptionLabel(selectedRecipe, slot, o.value, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  )
+                ) : slot.type === "time" ? (
+                  <TimeInput
+                    value={params[slot.id] ?? ""}
+                    onChange={(v) => setParams({ ...params, [slot.id]: v })}
+                    placeholder={slot.defaultValue ? String(slot.defaultValue) : undefined}
+                  />
+                ) : (
+                  <input
+                    type={slot.type === "number" ? "number" : "text"}
+                    min={slot.constraints?.min}
+                    max={slot.constraints?.max}
+                    value={params[slot.id] ?? ""}
+                    onChange={(e) => setParams({ ...params, [slot.id]: e.target.value })}
+                    placeholder={
+                      slot.defaultValue
+                        ? String(slot.defaultValue)
+                        : recipeSlotDescription(selectedRecipe, slot, lang)
+                    }
+                    className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
+                  />
+                )}
+                <p className="text-caption text-text-tertiary mt-0.5">
+                  {recipeSlotDescription(selectedRecipe, slot, lang)}
+                </p>
+              </>
+            )}
+          </div>
+        ),
+      );
+    };
+    // In the panel, what the recipe can do without waits under « Advanced
+    // settings », unless there would be nothing else to show.
+    const isAdvanced = (c: SlotChunk) => !c.group && c.slots.every((s) => !s.required);
+    const folded = panel && chunks.some((c) => !isAdvanced(c)) ? chunks.filter(isAdvanced) : [];
+    const foldedSlots = folded
+      .flatMap((c) => c.slots)
+      .filter((s) => !isSlotHidden(s, params, selectedRecipe.slots));
+    return (
+      <>
+        {chunks.filter((c) => !folded.includes(c)).map(renderChunk)}
+        {/* Add group buttons */}
+        {hiddenGroups.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-2.5">
+            {hiddenGroups.map((gk) => (
+              <button
+                key={gk}
+                type="button"
+                onClick={() => {
+                  setVisibleGroups((prev) => new Set([...prev, gk]));
+                }}
+                className="flex items-center gap-1.5 text-caption text-primary hover:text-primary-hover transition-colors duration-150"
+              >
+                <Plus size={14} strokeWidth={1.5} />
+                {recipeGroupLabel(selectedRecipe, gk, lang)}
+              </button>
+            ))}
+          </div>
+        )}
+        {foldedSlots.length > 0 && (
+          <details className="mb-3">
+            <summary className="mb-2 text-small text-primary cursor-pointer">
+              {t("recipes.house.advanced")}
+              <span className="ml-2 text-caption text-text-tertiary">
+                {foldedSlots.map((s) => recipeSlotName(selectedRecipe, s, lang)).join(", ")}
+              </span>
+            </summary>
+            {folded.map(renderChunk)}
+          </details>
+        )}
+      </>
+    );
+  };
+
+  if (panel) {
+    return (
+      <form
+        id={panel.formId}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+      >
+        {fields()}
+        {error && (
+          <p role="alert" className="text-caption text-error">
+            {error}
+          </p>
+        )}
+      </form>
+    );
+  }
 
   return (
     <div className="border-t border-border-light px-4 py-3 bg-border-light/20">
@@ -215,389 +597,16 @@ export function AddRecipeForm({
             {recipeDescription(selectedRecipe, lang)}
           </p>
 
-          {(() => {
-            const filteredSlots = selectedRecipe.slots.filter(
-              (slot) => slot.id !== "zone" && shouldShowSlot(slot.id),
-            );
-            const chunks = groupSlots(filteredSlots);
-            const allGroupKeys = getGroupKeys(selectedRecipe.slots);
-            const hiddenGroups = allGroupKeys.filter((gk) => !visibleGroups.has(gk));
-            return (
-              <>
-                {chunks.map((chunk) => {
-                  // Grouped slots — render as compact inline row
-                  if (chunk.group) {
-                    if (!visibleGroups.has(chunk.group)) return null;
-                    const groupKey = chunk.group;
-                    return (
-                      <div key={groupKey} className="mb-2.5 pl-2 border-l-2 border-border">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-small font-medium text-text-secondary">
-                            {recipeGroupLabel(selectedRecipe, groupKey, lang)}
-                          </span>
-                          {!isGroupRequired(groupKey, selectedRecipe.slots) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = { ...params };
-                                for (const s of chunk.slots) next[s.id] = "";
-                                setParams(next);
-                                setVisibleGroups((prev) => {
-                                  const n = new Set(prev);
-                                  n.delete(groupKey);
-                                  return n;
-                                });
-                              }}
-                              className="p-0.5 rounded-sm text-text-tertiary hover:text-error hover:bg-error/5 transition-colors duration-150"
-                              title={t("common.delete")}
-                            >
-                              <Minus size={14} strokeWidth={1.5} />
-                            </button>
-                          )}
-                        </div>
-                        {/* Full-width equipment list slots — cross-zone picker */}
-                        {chunk.slots
-                          .filter((s) => s.type === "equipment" && s.list)
-                          .map((slot) => (
-                            <EquipmentListPicker
-                              key={slot.id}
-                              slot={slot}
-                              value={params[slot.id] ?? ""}
-                              onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                              equipments={equipments}
-                              zones={allZones}
-                              recipe={selectedRecipe}
-                              lang={lang}
-                            />
-                          ))}
-                        {/* Compact grid for non-list slots */}
-                        {(() => {
-                          const compactSlots = chunk.slots.filter(
-                            (s) =>
-                              !((s.type === "equipment" || s.type === "select") && s.list) &&
-                              !isSlotHidden(s, params, selectedRecipe.slots),
-                          );
-                          if (compactSlots.length === 0) return null;
-                          const n = compactSlots.length;
-                          const cols = n <= 3 ? n : n % 3 === 0 ? 3 : 2;
-                          // Equal-width columns so a dropdown + its value field
-                          // (or two time pickers) sit side by side at the same
-                          // size and labels never wrap into a narrow column.
-                          return (
-                            <div
-                              className={`grid gap-1.5 ${cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-2" : "grid-cols-3"}`}
-                            >
-                              {compactSlots.map((slot) => (
-                                <div key={slot.id}>
-                                  <label className={FIELD_LABEL}>
-                                    {recipeSlotName(selectedRecipe, slot, lang)}
-                                    {slot.required && <span className="text-error ml-0.5">*</span>}
-                                  </label>
-                                  {slot.type === "equipment" ? (
-                                    <select
-                                      value={params[slot.id] ?? ""}
-                                      onChange={(e) =>
-                                        setParams({ ...params, [slot.id]: e.target.value })
-                                      }
-                                      className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                    >
-                                      <option value="">{t("common.select")}</option>
-                                      <EquipmentOptions
-                                        equipments={getEquipmentOptions(slot.id)}
-                                        zoneChains={zoneChains}
-                                      />
-                                    </select>
-                                  ) : slot.type === "data-key" ? (
-                                    (() => {
-                                      const eqSlot = selectedRecipe?.slots.find(
-                                        (s) => s.type === "equipment" && !s.list,
-                                      );
-                                      const eqId = eqSlot ? params[eqSlot.id] : undefined;
-                                      const eq = eqId
-                                        ? equipments.find((e) => e.id === eqId)
-                                        : undefined;
-                                      const bindings = eq?.dataBindings ?? [];
-                                      return (
-                                        <select
-                                          value={params[slot.id] ?? ""}
-                                          onChange={(e) =>
-                                            setParams({ ...params, [slot.id]: e.target.value })
-                                          }
-                                          className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                        >
-                                          <option value="">{t("common.select")}</option>
-                                          {bindings.map((b) => (
-                                            <option key={b.alias} value={b.alias}>
-                                              {b.alias}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      );
-                                    })()
-                                  ) : slot.type === "select" ? (
-                                    <select
-                                      value={String(params[slot.id] ?? slot.defaultValue ?? "")}
-                                      onChange={(e) =>
-                                        setParams({ ...params, [slot.id]: e.target.value })
-                                      }
-                                      className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                    >
-                                      {(slot.options ?? []).map((o) => (
-                                        <option key={o.value} value={o.value}>
-                                          {recipeSlotOptionLabel(
-                                            selectedRecipe,
-                                            slot,
-                                            o.value,
-                                            lang,
-                                          )}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  ) : slot.type === "time" ? (
-                                    <TimeInput
-                                      value={params[slot.id] ?? ""}
-                                      onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                    />
-                                  ) : (
-                                    <input
-                                      type={slot.type === "number" ? "number" : "text"}
-                                      min={slot.constraints?.min}
-                                      max={slot.constraints?.max}
-                                      value={params[slot.id] ?? ""}
-                                      onChange={(e) =>
-                                        setParams({ ...params, [slot.id]: e.target.value })
-                                      }
-                                      placeholder={
-                                        slot.constraints?.max ? `1-${slot.constraints.max}` : ""
-                                      }
-                                      className="w-full px-2 py-1 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
-                                    />
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        })()}
-                        {/* Full-width multi-select slots (e.g. weekdays) — rendered as chips */}
-                        {chunk.slots
-                          .filter(
-                            (s) =>
-                              s.type === "select" &&
-                              s.list &&
-                              !isSlotHidden(s, params, selectedRecipe.slots),
-                          )
-                          .map((slot) => (
-                            <div key={slot.id} className="mt-1.5">
-                              <label className={FIELD_LABEL}>
-                                {recipeSlotName(selectedRecipe, slot, lang)}
-                                {slot.required && <span className="text-error ml-0.5">*</span>}
-                              </label>
-                              <MultiSelectChips
-                                slot={slot}
-                                value={params[slot.id] ?? ""}
-                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                recipe={selectedRecipe}
-                                lang={lang}
-                              />
-                              <p className="text-caption text-text-tertiary mt-0.5">
-                                {recipeSlotDescription(selectedRecipe, slot, lang)}
-                              </p>
-                            </div>
-                          ))}
-                      </div>
-                    );
-                  }
-                  // Ungrouped — render each slot individually
-                  return chunk.slots.map((slot) =>
-                    isSlotHidden(slot, params, selectedRecipe.slots) ? null : (
-                      <div key={slot.id} className="mb-3">
-                        {slot.type === "boolean" ? (
-                          <label className="flex items-center gap-2 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text cursor-pointer hover:bg-border-light/30 transition-colors duration-150">
-                            <input
-                              type="checkbox"
-                              checked={params[slot.id] === "true"}
-                              onChange={(e) =>
-                                setParams({
-                                  ...params,
-                                  [slot.id]: e.target.checked ? "true" : "false",
-                                })
-                              }
-                            />
-                            {recipeSlotName(selectedRecipe, slot, lang)}
-                          </label>
-                        ) : (
-                          <>
-                            <label className={FIELD_LABEL}>
-                              {recipeSlotName(selectedRecipe, slot, lang)}
-                              {slot.required && <span className="text-error ml-0.5">*</span>}
-                            </label>
-                            {slot.type === "zone" && slot.list ? (
-                              <ZoneCheckboxList
-                                zones={allZones}
-                                value={params[slot.id] ?? ""}
-                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                              />
-                            ) : slot.type === "equipment" && slot.list ? (
-                              <EquipmentCheckboxList
-                                equipments={getEquipmentOptions(slot.id)}
-                                zoneChains={zoneChains}
-                                value={params[slot.id] ?? ""}
-                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                              />
-                            ) : slot.type === "equipment" ? (
-                              slot.constraints?.crossZone === true ||
-                              slot.constraints?.includeDescendants === true ? (
-                                <SingleEquipmentZonePicker
-                                  value={params[slot.id] ?? ""}
-                                  onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                  equipments={getEquipmentOptions(slot.id)}
-                                  zones={allZones}
-                                />
-                              ) : (
-                                <select
-                                  value={params[slot.id] ?? ""}
-                                  onChange={(e) =>
-                                    setParams({ ...params, [slot.id]: e.target.value })
-                                  }
-                                  className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  <option value="">{t("common.select")}</option>
-                                  <EquipmentOptions
-                                    equipments={getEquipmentOptions(slot.id)}
-                                    zoneChains={zoneChains}
-                                  />
-                                </select>
-                              )
-                            ) : slot.type === "data-key" ? (
-                              (() => {
-                                const eqSlot = selectedRecipe?.slots.find(
-                                  (s) => s.type === "equipment" && !s.list,
-                                );
-                                const eqId = eqSlot ? params[eqSlot.id] : undefined;
-                                const eq = eqId ? equipments.find((e) => e.id === eqId) : undefined;
-                                const bindings = eq?.dataBindings ?? [];
-                                return (
-                                  <select
-                                    value={params[slot.id] ?? ""}
-                                    onChange={(e) =>
-                                      setParams({ ...params, [slot.id]: e.target.value })
-                                    }
-                                    className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                  >
-                                    <option value="">{t("common.select")}</option>
-                                    {bindings.map((b) => (
-                                      <option key={b.alias} value={b.alias}>
-                                        {b.alias}
-                                      </option>
-                                    ))}
-                                  </select>
-                                );
-                              })()
-                            ) : slot.type === "duration" ? (
-                              <DurationInput
-                                value={params[slot.id] ?? ""}
-                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                placeholder={
-                                  slot.defaultValue
-                                    ? String(durationToMinutes(String(slot.defaultValue)))
-                                    : undefined
-                                }
-                              />
-                            ) : slot.type === "select" ? (
-                              slot.list ? (
-                                <MultiSelectChips
-                                  slot={slot}
-                                  value={params[slot.id] ?? ""}
-                                  onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                  recipe={selectedRecipe}
-                                  lang={lang}
-                                />
-                              ) : (
-                                <select
-                                  value={String(params[slot.id] ?? slot.defaultValue ?? "")}
-                                  onChange={(e) =>
-                                    setParams({ ...params, [slot.id]: e.target.value })
-                                  }
-                                  className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  {(slot.options ?? []).map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                      {recipeSlotOptionLabel(selectedRecipe, slot, o.value, lang)}
-                                    </option>
-                                  ))}
-                                </select>
-                              )
-                            ) : slot.type === "time" ? (
-                              <TimeInput
-                                value={params[slot.id] ?? ""}
-                                onChange={(v) => setParams({ ...params, [slot.id]: v })}
-                                placeholder={
-                                  slot.defaultValue ? String(slot.defaultValue) : undefined
-                                }
-                              />
-                            ) : (
-                              <input
-                                type={slot.type === "number" ? "number" : "text"}
-                                min={slot.constraints?.min}
-                                max={slot.constraints?.max}
-                                value={params[slot.id] ?? ""}
-                                onChange={(e) =>
-                                  setParams({ ...params, [slot.id]: e.target.value })
-                                }
-                                placeholder={
-                                  slot.defaultValue
-                                    ? String(slot.defaultValue)
-                                    : recipeSlotDescription(selectedRecipe, slot, lang)
-                                }
-                                className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
-                              />
-                            )}
-                            <p className="text-caption text-text-tertiary mt-0.5">
-                              {recipeSlotDescription(selectedRecipe, slot, lang)}
-                            </p>
-                          </>
-                        )}
-                      </div>
-                    ),
-                  );
-                })}
-                {/* Add group buttons */}
-                {hiddenGroups.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2.5">
-                    {hiddenGroups.map((gk) => (
-                      <button
-                        key={gk}
-                        type="button"
-                        onClick={() => {
-                          setVisibleGroups((prev) => new Set([...prev, gk]));
-                        }}
-                        className="flex items-center gap-1.5 text-caption text-primary hover:text-primary-hover transition-colors duration-150"
-                      >
-                        <Plus size={14} strokeWidth={1.5} />
-                        {recipeGroupLabel(selectedRecipe, gk, lang)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            );
-          })()}
+          {fields()}
 
           {error && <p className="text-caption text-error mb-3">{error}</p>}
 
           <div className="flex gap-2">
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex-1 px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
+            <button onClick={handleSubmit} disabled={submitting} className={`${btnPrimary} flex-1`}>
               {submitting && <Loader2 size={14} className="animate-spin" />}
               {t("common.create")}
             </button>
-            <button
-              onClick={onClose}
-              className="px-4 py-2 bg-border-light text-text-secondary text-small font-medium rounded-sm hover:bg-border transition-colors duration-150"
-            >
+            <button onClick={onClose} className={btnSecondary}>
               {t("common.cancel")}
             </button>
           </div>

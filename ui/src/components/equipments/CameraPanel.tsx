@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
-import {
-  Camera,
-  RefreshCw,
-  Video,
-  VideoOff,
-  ShieldCheck,
-  ShieldOff,
-  Siren,
-  Lightbulb,
-  WifiOff,
-} from "lucide-react";
+import { Camera, RefreshCw, Video, VideoOff, Siren, Lightbulb, WifiOff } from "lucide-react";
 import type {
   DataBindingWithValue,
   OrderBindingWithDetails,
@@ -19,13 +9,20 @@ import type {
   OrderCategory,
 } from "../../types";
 import { getCameraStreamUrl, getAccessToken } from "../../api";
+import { apiErrorText } from "../../lib/api-error";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { RelativeTime } from "../RelativeTime";
+import { btnSecondarySm } from "../ui/buttons";
+import { CameraMonitoringButton } from "../cameras/CameraMonitoringButton";
+import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { detectionLabel } from "../../lib/cameras";
 
 interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   equipmentId: string;
+  /** The page already words the refusals of an annex's camera (spec 230). */
+  annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
 }
 
@@ -49,9 +46,11 @@ export function CameraPanel({
   dataBindings,
   orderBindings,
   equipmentId,
+  annexId,
   onExecuteOrder,
 }: CameraPanelProps) {
   const { t } = useTranslation();
+  const [failure, setFailure] = useState<string | null>(null);
 
   const dataByCategory = new Map<DataCategory, DataBindingWithValue>();
   for (const b of dataBindings) {
@@ -99,31 +98,31 @@ export function CameraPanel({
       </h3>
 
       {(hasSnapshot || hasStream) && (
-        <CameraView equipmentId={equipmentId} hasSnapshot={hasSnapshot} hasStream={hasStream} />
+        <CameraView
+          equipmentId={equipmentId}
+          hasSnapshot={hasSnapshot}
+          hasStream={hasStream}
+          monitoring={
+            typeof monitoringBinding?.value === "boolean" ? monitoringBinding.value : undefined
+          }
+        />
       )}
 
       {(monitoringOrder || (lightModeOrder && lightModeBinding) || sirenOrder) && (
         <div className="flex flex-wrap items-center gap-2">
           {monitoringOrder && (
-            <button
-              onClick={() =>
-                void onExecuteOrder(monitoringOrder.alias, !(monitoringBinding?.value === true))
-              }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium border transition-colors duration-150 ${
-                monitoringBinding?.value === true
-                  ? "bg-success/10 text-success border-success/30"
-                  : "bg-border-light text-text-secondary border-border"
-              }`}
-            >
-              {monitoringBinding?.value === true ? (
-                <ShieldCheck size={14} strokeWidth={1.5} />
-              ) : (
-                <ShieldOff size={14} strokeWidth={1.5} />
-              )}
-              {monitoringBinding?.value === true
-                ? t("cameras.monitoring.on")
-                : t("cameras.monitoring.off")}
-            </button>
+            <CameraMonitoringButton
+              on={monitoringBinding?.value}
+              onToggle={async (on) => {
+                setFailure(null);
+                try {
+                  await onExecuteOrder(monitoringOrder.alias, on);
+                } catch (err) {
+                  if (!annexId) setFailure(apiErrorText(err, t));
+                  throw err;
+                }
+              }}
+            />
           )}
 
           {lightModeOrder && lightModeBinding && (
@@ -153,11 +152,17 @@ export function CameraPanel({
         </div>
       )}
 
+      {failure && (
+        <p role="status" className="text-caption text-warning-ink">
+          {failure}
+        </p>
+      )}
+
       {detectionBinding && detectionBinding.value != null && (
         <p className="text-small text-text-secondary">
           {t("cameras.lastDetection")}
           {": "}
-          <span className="font-medium text-text">{String(detectionBinding.value)}</span>
+          <span className="font-medium text-text">{detectionLabel(detectionBinding.value, t)}</span>
           {detectionBinding.lastUpdated && (
             <>
               {", "}
@@ -174,6 +179,8 @@ interface CameraViewProps {
   equipmentId: string;
   hasSnapshot: boolean;
   hasStream: boolean;
+  /** Undefined when the camera does not report it. */
+  monitoring?: boolean;
 }
 
 /**
@@ -183,7 +190,7 @@ interface CameraViewProps {
  * to stay polite on bandwidth — matches spec 133's "no server-side
  * transcoding, revisit if a vendor needs it" stance.
  */
-function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
+function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraViewProps) {
   const { t } = useTranslation();
   const [live, setLive] = useState(false);
   const [liveError, setLiveError] = useState(false);
@@ -194,7 +201,9 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
     url: snapshotUrl,
     error: snapshotError,
     refresh: refreshSnapshot,
-  } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS);
+  } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS, monitoring);
+  // Spec 248 — monitoring off explains the missing picture: not a fault.
+  const off = !live && monitoring === false && snapshotError;
 
   useEffect(() => {
     if (!live || !videoRef.current) return;
@@ -322,6 +331,8 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
               className="w-full h-full object-contain"
             />
           )
+        ) : off ? (
+          <CameraOffNotice />
         ) : snapshotUrl ? (
           <img src={snapshotUrl} alt="" className="w-full h-full object-contain" />
         ) : snapshotError ? (
@@ -341,11 +352,8 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        {hasSnapshot && !live && (
-          <button
-            onClick={refreshSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium text-text-secondary border border-border hover:bg-border-light transition-colors duration-150"
-          >
+        {hasSnapshot && !live && !off && (
+          <button onClick={refreshSnapshot} className={btnSecondarySm}>
             <RefreshCw size={14} strokeWidth={1.5} />
             {t("cameras.snapshot.refresh")}
           </button>

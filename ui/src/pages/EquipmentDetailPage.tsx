@@ -57,10 +57,12 @@ import { TimedCommandPanel } from "../components/equipments/TimedCommandPanel";
 import { TimedCommandControl } from "../components/equipments/TimedCommandControl";
 import { hasTimedCommandCandidate } from "../../../src/shared/timed-command";
 import { InvertDirectionPanel } from "../components/equipments/InvertDirectionPanel";
+import { MeasurePanel } from "../components/equipments/MeasurePanel";
 import { MotionSensitivityPanel } from "../components/equipments/MotionSensitivityPanel";
 import { FamilyPanel } from "../components/equipments/FamilyPanel";
 import { MediaPlayerPanel } from "../components/equipments/MediaPlayerPanel";
 import { AppliancePanel } from "../components/equipments/AppliancePanel";
+import { isCycleMachine } from "../lib/cycle-machine-contract";
 import {
   ArrowLeft,
   Loader2,
@@ -88,10 +90,11 @@ import { useWsSubscription } from "../hooks/useWsSubscription";
 import { HistoryPanel } from "../components/history/HistoryPanel";
 import { useEquipmentDetail } from "../hooks/useEquipmentDetail";
 import { apiErrorMessage, apiErrorText } from "../lib/api-error";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatRawValue } from "../lib/format";
 import { readEquipmentOrigin, type EquipmentOrigin } from "../lib/equipment-origin";
 import { flattenZonesWithPath } from "../lib/zone-path";
 import { mainHistoryAlias } from "../components/history/main-series";
+import { btnPrimary, btnSecondary, btnSecondarySm, btnText } from "../components/ui/buttons";
 
 export function EquipmentDetailPage() {
   useWsSubscription(["equipments", "devices", "energy"]);
@@ -248,11 +251,7 @@ export function EquipmentDetailPage() {
             {notFound || !failure ? t("equipments.notFound.message") : failure.message}
           </p>
           {!notFound && failure && (
-            <button
-              type="button"
-              onClick={retry}
-              className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150 cursor-pointer"
-            >
+            <button type="button" onClick={retry} className={`${btnSecondary} mt-4`}>
               <RefreshCw size={14} strokeWidth={1.5} />
               {t("common.retry")}
             </button>
@@ -366,7 +365,8 @@ export function EquipmentDetailPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowEditForm(true)}
-              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150 cursor-pointer"
+              className={`${btnSecondary} max-sm:w-10 max-sm:px-0`}
+              aria-label={t("common.edit")}
               title={t("common.edit")}
             >
               <Pencil size={14} strokeWidth={1.5} />
@@ -485,7 +485,7 @@ export function EquipmentDetailPage() {
       )}
 
       {/* Appliance status */}
-      {equipment.type === "appliance" && <AppliancePanel equipment={equipment} />}
+      {isCycleMachine(equipment.type) && <AppliancePanel equipment={equipment} />}
 
       {/* Sensor / Weather / Display data */}
       {equipment.type === "weather_forecast" ? (
@@ -508,6 +508,7 @@ export function EquipmentDetailPage() {
           dataBindings={equipment.dataBindings}
           orderBindings={equipment.orderBindings}
           equipmentId={equipment.id}
+          annexId={equipment.annexId}
           onExecuteOrder={annexOrders.exec}
         />
       ) : equipment.type === "ups" ? (
@@ -636,6 +637,16 @@ export function EquipmentDetailPage() {
             <MotionSensitivityPanel equipment={equipment} />
           )}
 
+          {/* A thermometer — what it measures: the room's air or something else (spec 245) */}
+          <MeasurePanel
+            equipment={equipment}
+            onUpdated={() => {
+              void fetchEquipments();
+              // The chart names its series after what they measure.
+              void loadHistoryBindings();
+            }}
+          />
+
           {/* A plug or relay — the family it belongs to (spec 208) */}
           {equipment.type === "switch" && (
             <FamilyPanel equipment={equipment} onUpdated={() => void fetchEquipments()} />
@@ -708,7 +719,7 @@ export function EquipmentDetailPage() {
                     </span>
                     <button
                       onClick={() => setShowMissingBindings(true)}
-                      className="px-2 py-1 text-micro font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors duration-150 flex-shrink-0"
+                      className={`${btnSecondarySm} flex-shrink-0`}
                     >
                       {t("binding.missingReview")}
                     </button>
@@ -722,10 +733,7 @@ export function EquipmentDetailPage() {
                       <Link2 size={13} strokeWidth={1.5} />
                       {t("equipments.dataBindings")}
                     </h4>
-                    <button
-                      onClick={() => setShowAddDataBinding(true)}
-                      className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-                    >
+                    <button onClick={() => setShowAddDataBinding(true)} className={btnText}>
                       <Plus size={11} strokeWidth={1.5} />
                       {t("common.add")}
                     </button>
@@ -747,9 +755,7 @@ export function EquipmentDetailPage() {
                             {binding.deviceName}, {binding.key}
                           </span>
                           <span className="ml-auto tabular-nums text-text">
-                            {binding.value !== null && binding.value !== undefined
-                              ? String(binding.value)
-                              : "–"}
+                            {formatRawValue(binding.value)}
                             {binding.unit && (
                               <span className="text-text-tertiary ml-0.5">{binding.unit}</span>
                             )}
@@ -809,10 +815,7 @@ export function EquipmentDetailPage() {
                       <Zap size={13} strokeWidth={1.5} />
                       {t("equipments.orderBindings")}
                     </h4>
-                    <button
-                      onClick={() => setShowAddOrderBinding(true)}
-                      className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-                    >
+                    <button onClick={() => setShowAddOrderBinding(true)} className={btnText}>
                       <Plus size={11} strokeWidth={1.5} />
                       {t("common.add")}
                     </button>
@@ -1118,10 +1121,7 @@ function DevicesSection({
         <span className="text-micro text-text-tertiary">{devices.length}</span>
         {open && (
           <div className="ml-auto" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={onChangeDevice}
-              className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-            >
+            <button onClick={onChangeDevice} className={btnText}>
               {devices.length > 0 ? (
                 <>
                   <RefreshCw size={11} strokeWidth={1.5} /> {t("equipments.changeDevice")}
@@ -1246,18 +1246,14 @@ function ChangeDeviceModal({
 
         {/* Actions */}
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-border-light flex-shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-          >
+          <button type="button" onClick={onClose} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
             type="button"
             onClick={handleConfirm}
             disabled={selectedDeviceIds.length === 0 || saving}
-            className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={btnPrimary}
           >
             {saving ? t("common.saving") : t("common.save")}
           </button>

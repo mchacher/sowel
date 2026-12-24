@@ -18,7 +18,7 @@ Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
             -> Recipe subscribes to EventBus events and reacts
 ```
 
-Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Plugins page, install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
+Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
 
 ## Creating a Recipe
 
@@ -69,6 +69,17 @@ export function createRecipe(): RecipeDefinition {
 ```
 
 `RecipeManager` calls `createInstance()` per running instance; the returned handle's `stop()` is invoked on disable, param update (stop -> validate -> createInstance), recipe update, and shutdown.
+
+`stop(reason?)` receives why the instance stops. The argument is optional: a recipe that ignores it keeps working as before, and older recipes are unaffected.
+
+| `reason`   | When                                                                                                                                            | What a recipe should do                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `restart`  | param update that keeps the same equipments and zone, recipe package update, restart: the same instance starts again right away                 | Clear timers and subscriptions, but leave the load as it is (no off/close, no flicker) |
+| `disable`  | the user or a mode switched the instance off, or a param update changed an equipment or zone slot (the new instance does not know the old ones) | Hand the load back: switch off what the recipe turned on, close what it opened         |
+| `delete`   | the instance is deleted                                                                                                                         | Same as `disable`: nothing will drive the load any more                                |
+| `shutdown` | the engine is stopping; enabled instances start again at boot                                                                                   | Clear timers and subscriptions; leave the load alone, it is picked up again at boot    |
+
+When `reason` is undefined (an older caller), behave as you did before.
 
 ### 3. Write tests
 
@@ -400,7 +411,7 @@ Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: o
 
 Every thermometer carries today's minimum and maximum as computed data, `<alias>_min_today` and `<alias>_max_today` (°C), read like any other value of the equipment. They reset at local midnight and are absent until the first sample of the day.
 
-- **Which bindings.** On a `weather` station, every temperature binding (spec 134). On any other equipment, the reading aliased `temperature` (category `temperature`, the one the zone averages — a setpoint never counts) and any `temperature_outdoor` binding.
+- **Which bindings.** Every reading of category `temperature` (the air of a room, spec 245) or `temperature_outdoor`, on any equipment and under any alias. A setpoint, a tank or a chip has another category and gets none.
 - **`lastUpdated`** is the instant of the last sample taken into the envelope, even one that did not move it: a minimum reached at 06:30 still reads fresh at 18:00 while the probe reports.
 - **Events.** Both entries are emitted as `equipment.data.changed` when the envelope moves (a sample inside it only refreshes `lastUpdated`). A recipe reacting to every change of a sensor should filter on the alias it watches.
 
@@ -566,9 +577,9 @@ Key events recipes typically subscribe to:
 1. **Load**: `RecipeLoader.loadAll()` imports each installed, enabled recipe package and registers `createRecipe()`'s definition with `RecipeManager.registerExternal()`. Like plugins, the loader copies `dist/` to a fresh `.hot/<timestamp>/` on every load (keeping the last two) and imports `index.js` from there, so a multi-file `dist/` is reloaded whole (issue #1073). Files outside `dist/` are not copied, so an asset a recipe reads at runtime must ship inside `dist/` and be reached relative to `import.meta.url`
 2. **Instantiation**: user creates via API -> `validate()` -> persisted to SQLite -> `createInstance()`
 3. **Restore**: on engine restart, enabled instances are loaded from DB and `createInstance()` is called
-4. **Param update**: `stop()` -> update params in DB -> `validate()` -> `createInstance()` with new params
+4. **Param update**: `stop("restart")` (`stop("disable")` if an equipment or zone slot changed) -> update params in DB -> `validate()` -> `createInstance()` with new params
 5. **Recipe update**: new package version installed -> definition re-registered from a fresh copy of `dist/`, every file included -> running instances are restarted so they execute the new version (issue #349). No restart of Sowel is needed, and a recipe need not be bundled into a single file for it
-6. **Delete**: `stop()` -> removed from DB (cascades to state + logs)
+6. **Delete**: `stop("delete")` -> removed from DB (cascades to state + logs)
 
 ## Existing Recipes
 

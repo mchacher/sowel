@@ -48,6 +48,7 @@ const createTokenBodySchema = {
   properties: {
     name: { type: "string", minLength: 1 },
     expiresAt: { type: "string" },
+    scope: { type: "string", enum: ["assistant"] },
   },
 } as const;
 
@@ -154,20 +155,25 @@ export function registerMeRoutes(app: FastifyInstance, deps: MeDeps): void {
 
   // POST /api/v1/me/tokens — Create API token
   app.post<{
-    Body: { name: string; expiresAt?: string };
+    Body: { name: string; expiresAt?: string; scope?: "assistant" };
   }>("/api/v1/me/tokens", { schema: { body: createTokenBodySchema } }, async (request, reply) => {
     if (!request.auth) return reply.code(401).send({ error: "Not authenticated" });
 
-    const { name, expiresAt } = request.body;
+    const { name, expiresAt, scope } = request.body;
 
-    const result = authService.createApiToken(request.auth.userId, name, expiresAt ?? null);
+    const result = authService.createApiToken(
+      request.auth.userId,
+      name,
+      expiresAt ?? null,
+      scope ?? null,
+    );
     auditLogger.log({
       ...buildActor(request, userManager),
       action: "auth.api_token.create",
       targetType: "api_token",
       targetId: result.id ?? null,
       ip: request.ip,
-      meta: { name, expiresAt: expiresAt ?? null },
+      meta: { name, expiresAt: expiresAt ?? null, scope: scope ?? null },
     });
     return reply.code(201).send(result);
   });

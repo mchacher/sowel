@@ -4,10 +4,6 @@ import { CircleCheck, CircleX, Info, Loader2, TriangleAlert, type LucideIcon } f
 import type { ServiceProgress, ServiceState } from "../../types";
 import { serviceTone, type ServiceTone } from "../../lib/service-text";
 
-/** The link-like button of the services screens. */
-export const btnLink =
-  "py-2 text-small font-medium text-primary hover:underline underline-offset-2 disabled:opacity-50 cursor-pointer disabled:cursor-default";
-
 const DOT: Record<ServiceTone, string> = {
   ok: "bg-success",
   off: "bg-text-tertiary",
@@ -23,10 +19,24 @@ const INK: Record<ServiceTone, string> = {
   error: "text-error",
 };
 
-export function ToneLabel({ tone, children }: { tone: ServiceTone; children: ReactNode }) {
+export function ToneLabel({
+  tone,
+  quiet,
+  children,
+}: {
+  tone: ServiceTone;
+  /** In a list: only what is not as it should be takes a colour. */
+  quiet?: boolean;
+  children: ReactNode;
+}) {
+  const ink = quiet && tone === "ok" ? "text-text-tertiary" : INK[tone];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-caption shrink-0 ${INK[tone]}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${DOT[tone]}`} />
+    <span className={`inline-flex items-center gap-1.5 text-caption ${ink}`}>
+      {quiet && tone === "wait" ? (
+        <Loader2 size={12} strokeWidth={2} className="animate-spin shrink-0" />
+      ) : (
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT[tone]}`} />
+      )}
       {children}
     </span>
   );

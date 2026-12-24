@@ -110,9 +110,7 @@ export function createRecipe(): RecipeDefinition {
     id: "<id>",
     name: "Human Name",
     description: "...",
-    slots: [
-      /* ... */
-    ],
+    slots: [/* ... */],
     validate(params, ctx) {
       /* throw with a clear message if params are bad */
     },
@@ -168,10 +166,10 @@ gh release create v<version> sowel-recipe-<id>-<version>.tar.gz --title "v<versi
 
 On the target Sowel instance (admin):
 
-1. **Plugins → Store → Personal sources** → add `<owner>/sowel-recipe-<id>`.
+1. **Recipes → Store → Personal sources** → add `<owner>/sowel-recipe-<id>`.
 2. The recipe appears in the store with the blue **Personal** badge → Install → the TOFU modal shows the release version and SHA256 fingerprint → confirm. The hash is pinned.
 3. Create an instance from the recipe, exercise it for real, read the instance log.
-4. Iterate: fix → bump version → new release → **Update** button on the Plugins page → the modal re-asks with the new fingerprint → confirm.
+4. Iterate: fix → bump version → new release → **Update** button on the recipe's page → the modal re-asks with the new fingerprint → confirm.
 
 API equivalent (useful for scripted loops): `POST /api/v1/plugins/sources {repo}`, then `POST /api/v1/plugins/install {repo}` → 409 carries `{version, sha256}` → retry with `{confirmed: true, expectedSha256}`.
 

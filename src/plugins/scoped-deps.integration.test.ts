@@ -109,7 +109,7 @@ describe("scoped-deps integration with canary plugin", () => {
     expect(settingsManager.get("integration.netatmo.refresh_token")).toBe("SECRET-NETATMO-TOKEN");
   });
 
-  it("swallows refresh() errors from the canary without throwing", async () => {
+  it("tells and logs refresh() errors from the canary", async () => {
     const deviceManager = makeMockDeviceManager();
     const deps: PluginDeps = {
       logger,
@@ -122,8 +122,8 @@ describe("scoped-deps integration with canary plugin", () => {
     const wrapped = wrapPluginMethods(canary, CANARY_ID, logger);
 
     // refresh() in the canary throws "canary refresh boom" — wrapper
-    // must swallow and log it without propagating
-    await expect(wrapped.refresh?.()).resolves.toBeUndefined();
+    // logs it, and lets the admin's request answer with it
+    await expect(wrapped.refresh?.()).rejects.toThrow("canary refresh boom");
     expectError(logger, { pluginId: CANARY_ID, method: "refresh" });
   });
 });

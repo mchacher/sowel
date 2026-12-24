@@ -3,19 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Check, ChevronLeft, Copy } from "lucide-react";
 import type { ManualInstall } from "../../types";
 import { copyToClipboard } from "../../lib/clipboard";
-import { btnSecondary } from "../shared-access/ui";
-import { btnLink } from "./ServiceBits";
+import { btnSecondary, btnText } from "../ui/buttons";
 
 /** Spec 238 (FR14) — what to save, to run and to type for an install by hand. */
 export function ManualResult({ result, onBack }: { result: ManualInstall; onBack: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-5">
-      <button
-        type="button"
-        className={`${btnLink} inline-flex items-center gap-1`}
-        onClick={onBack}
-      >
+      <button type="button" className={btnText} onClick={onBack}>
         <ChevronLeft size={14} strokeWidth={1.5} />
         {t("services.install.back")}
       </button>
@@ -53,7 +48,7 @@ function CodeBlock({ title, text }: { title: string; text: string }) {
         <h3 className="text-small font-semibold text-text break-all">{title}</h3>
         <button
           type="button"
-          className={`${btnSecondary} inline-flex items-center gap-1.5 shrink-0`}
+          className={`${btnSecondary} shrink-0`}
           onClick={() => void copyToClipboard(text).then(setCopied)}
         >
           {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
