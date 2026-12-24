@@ -2,12 +2,12 @@
 
 ## Tasks
 
-- [ ] Contract module, type, categories
-- [ ] Binding, API and UI
-- [ ] Panel, tile, icon, compact card
-- [ ] Labels EN/FR
-- [ ] Tests, docs EN/FR
-- [ ] SmartThings plugin, `appliance-cycle` and `state-watch` recipes (#1507)
+- [x] Contract module, type, categories
+- [x] Binding, API and UI
+- [x] Panel, tile, icon, compact card
+- [x] Labels EN/FR
+- [x] Tests, docs EN/FR
+- [x] SmartThings plugin, `appliance-cycle` and `state-watch` recipes (#1507): pull requests opened in their repositories
 
 ## Test Plan
 
@@ -21,6 +21,8 @@
 | ----------------- | --------------------------------------------------------------- | --------------------------------------------------- |
 | equipment-manager | create a `washing_machine` from a device with maker keys        | contract aliases, generic points under their key    |
 | equipment-manager | a generic key equal to a contract alias (`state`)               | the contract point keeps the alias                  |
+| equipment-manager | create a machine from a plug with a relay and its order         | power and energy only, no order, `state` free       |
+| equipment-manager | a boolean `power` and a plug's watts                            | `on` and `power`                                    |
 | zone-aggregator   | `appliance_door` open                                           | no open door in the zone                            |
 | bindingUtils      | plan for a Miele-like device, for a SmartThings one, for a plug | aliases; as today; power and energy, no order       |
 | lib/appliance     | each reading by category, by former name, both present          | category first; two states: the alias `state` wins  |

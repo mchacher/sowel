@@ -412,7 +412,7 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 | `door`           | `appliance_door`       | `open`, `closed`; not counted by the zone                                                                             |
 | `power`/`energy` | `power` / `energy`     | as everywhere                                                                                                         |
 
-No order is bound. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
+No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; an on/off reading a device files under `power` is bound as `on`, category `generic`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
 
 ### 3 Per-binding category override
 

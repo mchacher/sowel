@@ -64,7 +64,7 @@ import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import {
   applianceIsOn,
-  applianceState,
+  applianceShownState,
   applianceStateLabelKey,
   cycleProgress,
   cycleRemaining,
@@ -1772,12 +1772,12 @@ function ApplianceEquipmentWidget({
 
   // Spec 213 — on/off from the run state, reported or derived from watts.
   const isOn = applianceIsOn(equipment.dataBindings);
-  const state = applianceState(equipment.dataBindings) ?? "off";
+  const state = applianceShownState(equipment.dataBindings);
   const stateLabelKey = applianceStateLabelKey(state);
   const remaining = cycleRemaining(equipment.dataBindings);
   const progress = cycleProgress(equipment.dataBindings) ?? 0;
 
-  const isRunning = isOn && state === "running";
+  const isRunning = state === "running";
 
   return (
     <WidgetCard

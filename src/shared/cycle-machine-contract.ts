@@ -72,6 +72,33 @@ export const CYCLE_MACHINE_CATEGORIES = [
   "appliance_door",
 ] as const satisfies readonly DataCategory[];
 
+/**
+ * What gets bound on such a machine, from the UI and from the API alike. Not a
+ * plug's relay reading: under the alias `state` it would keep a recipe from
+ * publishing the machine's own. And no order at all, whatever the device
+ * offers: nobody should cut a machine from its tile or from a mode.
+ */
+export const CYCLE_MACHINE_DATA_CATEGORIES: readonly DataCategory[] = [
+  ...CYCLE_MACHINE_CATEGORIES,
+  "generic",
+  "energy",
+  "power",
+];
+
+/**
+ * Alias of the on/off reading some devices file as `power` (a SmartThings
+ * washer). `power` is watts, from the machine or from a plug: the boolean must
+ * not take that alias, or metering reads `true` for a wattage (the spec 176
+ * clash on thermostats).
+ */
+export const CYCLE_MACHINE_ON_ALIAS = "on";
+
+/** The contract alias of a point, `undefined` for one the contract does not name. */
+export function cycleMachineAlias(category: string, valueType?: string): string | undefined {
+  if (category === "power" && valueType === "boolean") return CYCLE_MACHINE_ON_ALIAS;
+  return CYCLE_MACHINE_CATEGORY_ALIASES[category];
+}
+
 /** The equipment types that follow this contract. */
 export function isCycleMachine(equipmentType: string): boolean {
   return equipmentType === "washing_machine" || equipmentType === "appliance";

@@ -5,7 +5,7 @@ No migration, no API change, no new event. The categories travel with the device
 ## Data flow
 
 1. A plugin declares its points with the categories of the contract.
-2. Automatic binding turns the category into the contract alias: `CONTRACT_CATEGORY_ALIASES` in `equipment-manager.ts` for the API, `CONTRACT_FIRST_TYPES` in `bindingUtils.ts` for the UI. Both import the one map.
+2. Automatic binding turns the category into the contract alias: `CONTRACT_CATEGORY_ALIASES` in `equipment-manager.ts` for the API, `CONTRACT_FIRST_TYPES` in `bindingUtils.ts` for the UI. Both import the one map, and the one list of categories that get bound (`CYCLE_MACHINE_DATA_CATEGORIES`).
 3. The surfaces read through `ui/src/lib/appliance.ts`, by category first and by the former names second.
 
 ## Files

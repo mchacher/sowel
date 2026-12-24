@@ -3,13 +3,12 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { WashingMachine } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
-import { formatEnergy, formatPercent, formatWithUnit } from "../../lib/format";
+import { formatEnergy, formatPercent, formatPower, formatWithUnit } from "../../lib/format";
 import { extraLabel } from "../../lib/extra-labels";
 import {
   applianceDoor,
   applianceExtras,
-  applianceIsOn,
-  applianceState,
+  applianceShownState,
   applianceStateLabelKey,
   cycleEnergyKwh,
   cyclePhase,
@@ -56,10 +55,7 @@ export function ApplianceDetails({ equipment }: AppliancePanelProps) {
   const { t } = useTranslation();
   const bindings = equipment.dataBindings;
 
-  // Spec 213 — on/off from the run state when there is one (reported, or
-  // derived from a metering plug's watts), else from the power reading.
-  const reported = applianceState(bindings);
-  const state = applianceIsOn(bindings) ? (reported ?? "off") : "off";
+  const state = applianceShownState(bindings);
   const stateLabelKey = applianceStateLabelKey(state);
   const isOff = state === "off";
   const inCycle = state === "running" || state === "paused";
@@ -81,6 +77,8 @@ export function ApplianceDetails({ equipment }: AppliancePanelProps) {
   if (cycleEnergy !== null)
     add("cycleEnergy", t("category.cycle_energy"), formatEnergy(cycleEnergy));
   if (water !== null) add("cycleWater", t("category.cycle_water"), formatWithUnit(water, "L"));
+  const watts = bindings.find((b) => b.alias === "power")?.value;
+  if (!isOff && typeof watts === "number") add("power", t("category.power"), formatPower(watts));
   if (showEnergy) add("energy", t("category.energy"), formatEnergy(energyWh / 1000));
 
   const extras = applianceExtras(bindings);

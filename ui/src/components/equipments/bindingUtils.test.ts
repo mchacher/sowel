@@ -1050,6 +1050,16 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
       ],
       [{ id: "o", key: "state", type: "boolean", category: "light_toggle" }],
     );
-    expect(plan(plug)).toEqual(["data:power=power", "data:energy=energy"]);
+    for (const type of ["washing_machine", "appliance"]) {
+      expect(plan(plug, type)).toEqual(["data:power=power", "data:energy=energy"]);
+    }
+  });
+
+  it("does not let an on/off reading take the alias of the watts", () => {
+    const washer = device([
+      ["power", "power", "boolean"],
+      ["state", "appliance_state", "enum"],
+    ]);
+    expect(plan(washer)).toEqual(["data:power=on", "data:state=state"]);
   });
 });

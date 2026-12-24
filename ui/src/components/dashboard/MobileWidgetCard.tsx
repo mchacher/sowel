@@ -36,7 +36,7 @@ import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { formatRelative } from "../../lib/format-relative";
 import {
   applianceIsOn,
-  applianceState,
+  applianceShownState,
   applianceStateLabelKey,
   cycleRemaining,
 } from "../../lib/appliance";
@@ -512,10 +512,10 @@ function useMobileState(
   if (isAppliance) {
     // Spec 213 — on/off from the run state, reported or derived from watts.
     const applianceOn = applianceIsOn(equipment.dataBindings);
-    const state = applianceState(equipment.dataBindings) ?? "off";
+    const state = applianceShownState(equipment.dataBindings);
     const stateLabelKey = applianceStateLabelKey(state);
     const remaining = cycleRemaining(equipment.dataBindings);
-    const isRunning = applianceOn && state === "running";
+    const isRunning = state === "running";
 
     const lines: string[] = [];
     if (!applianceOn || state === "off") {

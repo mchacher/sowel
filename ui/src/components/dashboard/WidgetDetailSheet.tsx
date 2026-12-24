@@ -76,6 +76,7 @@ import {
   zoneChainMap,
 } from "../../lib/zone-path";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
+import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
 import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -165,7 +166,9 @@ export function EquipmentDetailSheet({
               ? gateIsOpen
               : isShutterFamily
                 ? shutterIsOpen
-                : isOn,
+                : isAppliance
+                  ? applianceShownState(equipment.dataBindings) === "running"
+                  : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),

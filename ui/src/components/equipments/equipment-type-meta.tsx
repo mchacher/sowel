@@ -110,6 +110,7 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
   ups: ["ups_status", "battery_runtime", "ups_load"],
   // Spec 246 — a machine that reports its cycle, or the plug that meters it.
   washing_machine: ["appliance_state", "cycle_phase", "power"],
+  appliance: ["appliance_state", "cycle_phase", "power"],
 };
 
 export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {

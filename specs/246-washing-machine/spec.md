@@ -41,7 +41,10 @@ The program, the spin speed and the detergent levels are `generic`.
 
 - Both types bind these points under their contract alias, whatever the plugin calls its keys, from the UI and from `POST /equipments`.
 - For a `washing_machine`, the device list offers the devices that report a run state or a cycle, and those that measure power: a machine behind a metering plug gets its state from a recipe (spec 214).
-- No order is ever bound: nobody should cut a machine from its tile.
+- No order is ever bound: nobody should cut a machine from its tile or from a mode.
+- Nor is a plug's relay reading: its alias would be `state`, and the recipe could not publish the machine's own.
+- `power` is watts. A device that files its on/off under `power` (SmartThings) gets it bound as `on`, category `generic`, so that a plug's watts keep the alias `power`.
+- A name already taken is numbered (`state_2`), never dropped.
 
 ### FR4: Older data
 
@@ -49,7 +52,7 @@ The surfaces read by category first, then by the names used until now (`job_phas
 
 ### FR5: Panel
 
-The equipment page and the panel a tile opens show the same content: state, phase, progress and remaining time during a cycle, door, energy and water of the cycle, then every `generic` reading under "Other data". The other data and what the last cycle used stay visible when the machine is off: that is when one refills it. `energy` is hidden when the cycle's own total is known.
+The equipment page and the panel a tile opens show the same content: state, phase, progress and remaining time during a cycle, door, power, energy and water of the cycle, then every `generic` reading under "Other data". The other data and what the last cycle used stay visible when the machine is off: that is when one refills it. `energy` is hidden when the cycle's own total is known.
 
 ### FR6: Tile
 
@@ -69,15 +72,17 @@ The equipment page and the panel a tile opens show the same content: state, phas
 - **Machine and recipe both publish a state**: the reading aliased `state` wins.
 - **Changing the type of a machine followed by the `appliance-cycle` recipe**: the recipe must be updated first, or it refuses the equipment. The user guide says so.
 - **`remaining_time` of 0 during a cycle**: not shown.
+- **A plug without a recipe**: the machine reads "On" from 1 W, and "Off" below.
 
 ## Acceptance Criteria
 
-- [ ] A device publishing the categories of FR2 under any key binds under the contract aliases, from the UI and the API.
-- [ ] A zone does not count an open machine door.
-- [ ] A SmartThings washer bound today keeps its state, phase, progress and remaining time.
-- [ ] A detergent level published as `generic` shows on the panel, the machine being off.
-- [ ] The tile opens the panel on a phone and on a computer, and shows the chosen icon.
-- [ ] States and phases read in both languages.
+- [x] A device publishing the categories of FR2 under any key binds under the contract aliases, from the UI and the API.
+- [x] A machine created from a metering plug has no order, and its `state` stays free for a recipe.
+- [x] A zone does not count an open machine door.
+- [x] A SmartThings washer bound today keeps its state, phase, progress and remaining time.
+- [x] A detergent level published as `generic` shows on the panel, the machine being off.
+- [x] The tile opens the panel on a phone and on a computer, and shows the chosen icon.
+- [x] States and phases read in both languages.
 
 ## Docs Delta
 

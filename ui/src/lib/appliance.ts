@@ -1,4 +1,5 @@
 import type { DataBindingWithValue, DataCategory } from "../types";
+import { CYCLE_MACHINE_ON_ALIAS } from "./cycle-machine-contract";
 import { formatDuration } from "./format";
 
 /**
@@ -45,11 +46,22 @@ export function applianceState(bindings: readonly DataBindingWithValue[]): strin
  * `ready` on a washer switched off).
  */
 export function applianceIsOn(bindings: readonly DataBindingWithValue[]): boolean {
+  const on = bindings.find((b) => b.alias === CYCLE_MACHINE_ON_ALIAS)?.value;
+  if (typeof on === "boolean") return on;
+  // A boolean `power`: a machine bound before spec 246.
   const power = bindings.find((b) => b.alias === "power")?.value;
   if (typeof power === "boolean") return power;
   if (typeof power === "number") return power >= 1;
   const state = applianceState(bindings);
   return state !== null && state !== "off";
+}
+
+/**
+ * The state to show: `off` when the machine is off, whatever it last reported,
+ * and `on` when it draws power and nothing says more (a plug without a recipe).
+ */
+export function applianceShownState(bindings: readonly DataBindingWithValue[]): string {
+  return applianceIsOn(bindings) ? (applianceState(bindings) ?? "on") : "off";
 }
 
 /** The i18n key of a run state Sowel knows, or `null` to show the raw value. */
@@ -64,6 +76,8 @@ export function applianceStateLabelKey(state: string): string | null {
     case "interrupted":
     case "failure":
       return `appliance.state.${state}`;
+    case "on":
+      return "controls.on";
     case "off":
       return "controls.off";
     default:
@@ -102,8 +116,9 @@ export function applianceDoor(bindings: readonly DataBindingWithValue[]): string
   return textOf(point(bindings, "appliance_door"));
 }
 
-/** Names already read above on a machine whose plugin files them as `generic`. */
+/** Names already read above, filed as `generic` by the plugin or by the binding. */
 const FORMER_ALIASES: ReadonlySet<string> = new Set([
+  CYCLE_MACHINE_ON_ALIAS,
   "state",
   "job_phase",
   "progress",

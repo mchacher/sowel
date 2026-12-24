@@ -45,8 +45,7 @@ import { EquipmentRow, RowControls, RowName, RowReadings, RowSpacer } from "./eq
 import { pickLivePowerBinding, formatWatts } from "../../lib/energy-meter-display";
 import { resolvePowerReading } from "../../lib/power-reading";
 import {
-  applianceIsOn,
-  applianceState,
+  applianceShownState,
   applianceStateLabelKey,
   cycleProgress,
   cycleRemaining,
@@ -822,13 +821,12 @@ function CompactAppliance({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
 
   // Spec 213 — on/off from the run state, reported or derived from watts.
-  const isOn = applianceIsOn(equipment.dataBindings);
-  const state = applianceState(equipment.dataBindings);
-  const stateLabelKey = state ? applianceStateLabelKey(state) : null;
+  const state = applianceShownState(equipment.dataBindings);
+  const stateLabelKey = applianceStateLabelKey(state);
   const remaining = cycleRemaining(equipment.dataBindings);
   const progress = cycleProgress(equipment.dataBindings);
 
-  if (!isOn || state === "off") {
+  if (state === "off") {
     return (
       <RowReadings>
         <span className="text-micro text-text-tertiary">{t("controls.off")}</span>
@@ -844,7 +842,7 @@ function CompactAppliance({ equipment }: { equipment: EquipmentWithDetails }) {
         isRunning ? "bg-active-bg text-active-ink" : "bg-border-light text-text-tertiary"
       }`}
     >
-      {stateLabelKey ? t(stateLabelKey) : (state ?? "–")}
+      {stateLabelKey ? t(stateLabelKey) : state}
     </span>,
     isRunning && remaining && (
       <span

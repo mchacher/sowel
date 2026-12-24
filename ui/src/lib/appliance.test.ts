@@ -4,6 +4,7 @@ import { en, fr } from "../i18n/all-texts";
 import {
   applianceExtras,
   applianceIsOn,
+  applianceShownState,
   applianceState,
   applianceStateLabelKey,
   cyclePhase,
@@ -31,6 +32,18 @@ describe("applianceIsOn (spec 214)", () => {
   it("follows a boolean power first (a SmartThings washer switched off keeps `ready`)", () => {
     expect(applianceIsOn(bindings({ power: false, state: "ready" }))).toBe(false);
     expect(applianceIsOn(bindings({ power: true, state: "ready" }))).toBe(true);
+  });
+
+  it("follows the on/off reading before the watts of a plug (spec 246)", () => {
+    expect(applianceIsOn(bindings({ on: false, power: 6, state: "ready" }))).toBe(false);
+    expect(applianceIsOn(bindings({ on: true, power: 0 }))).toBe(true);
+  });
+
+  it("shows a machine that draws power without a state as on, not off", () => {
+    expect(applianceShownState(bindings({ power: 2000 }))).toBe("on");
+    expect(applianceStateLabelKey("on")).toBe("controls.on");
+    expect(applianceShownState(bindings({ power: 0 }))).toBe("off");
+    expect(applianceShownState(bindings({ power: 0, state: "running" }))).toBe("off");
   });
 
   it("falls back to the state without a power", () => {

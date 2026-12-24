@@ -25,8 +25,10 @@ import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
 import {
-  CYCLE_MACHINE_CATEGORIES,
   CYCLE_MACHINE_CATEGORY_ALIASES,
+  CYCLE_MACHINE_DATA_CATEGORIES,
+  cycleMachineAlias,
+  isCycleMachine,
 } from "../../lib/cycle-machine-contract";
 import { resolveHistorize } from "../../lib/history-defaults";
 
@@ -238,10 +240,9 @@ const RELEVANT_DATA: Record<string, string[]> = {
   energy_production_meter: ["energy", "power"],
   solar_panel: ["power", "energy", "voltage", "current", "temperature_device"],
   media_player: ["generic"],
-  appliance: [...CYCLE_MACHINE_CATEGORIES, "generic", "energy"],
-  // Spec 246 — `power` too: a machine behind a metering plug gets its state
-  // from a recipe that reads it.
-  washing_machine: [...CYCLE_MACHINE_CATEGORIES, "generic", "energy", "power"],
+  // Spec 246 — the cycle machine contract, shared with the API path.
+  appliance: [...CYCLE_MACHINE_DATA_CATEGORIES],
+  washing_machine: [...CYCLE_MACHINE_DATA_CATEGORIES],
   water_valve: ["light_state", "battery", "generic"],
   // Accept both the spec-correct Sowel categories and the legacy Tasmota
   // categories (generic for relays, position for shutter) so users on older
@@ -497,9 +498,6 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   // Spec 217 — the heater contract.
   heater: HEATER_CATEGORY_ALIASES,
-  // Spec 246 — the cycle machine contract.
-  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
-  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /** Types whose contract points bind first (specs 182, 183, 217, 246). */
@@ -537,6 +535,10 @@ export function resolveAlias(
   // the toggle.
   if (equipmentType === "thermostat" && category === "power" && valueType === "boolean") {
     return THERMOSTAT_STATE_ALIAS;
+  }
+  // Spec 246 — the same clash on a machine that runs a cycle.
+  if (category && isCycleMachine(equipmentType)) {
+    return cycleMachineAlias(category, valueType) ?? key;
   }
   if (category) {
     const perType = TYPE_CATEGORY_ALIASES[equipmentType as EquipmentType]?.[category];
