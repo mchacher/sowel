@@ -57,19 +57,11 @@ const TRACKED_TTL_MS = 60_000;
 const localDay = localDateStr;
 
 /**
- * Spec 211 FR1.1 — which bindings get today's extremes.
- * - `weather`: every binding of a spec 134 category, as before.
- * - any other type: what the core already treats as a room temperature
- *   (category `temperature` with alias `temperature`, the zone aggregator's
- *   rule — a setpoint never matches), plus any `temperature_outdoor` binding.
+ * Spec 211 FR1.1 — which bindings get today's extremes: a room's temperature or an outdoor one, by category alone (spec 245), like
+ * the zone aggregator. A setpoint, a chip's or a tank's temperature has another.
  */
-export function isTracked(
-  equipmentType: string,
-  binding: { alias: string; category: DataCategory },
-): boolean {
-  if (equipmentType === "weather") return TRACKED_CATEGORIES.has(binding.category);
-  if (binding.category === "temperature_outdoor") return true;
-  return binding.category === "temperature" && binding.alias === "temperature";
+export function isTracked(binding: { category: DataCategory }): boolean {
+  return TRACKED_CATEGORIES.has(binding.category);
 }
 
 export class WeatherTempExtremesTracker {
@@ -172,21 +164,22 @@ export class WeatherTempExtremesTracker {
       if (env.day !== today) continue;
       // A binding that stopped qualifying (retyped equipment, renamed alias)
       // keeps its row until midnight, but is no longer shown.
-      if (!tracked.has(alias)) continue;
+      const category = tracked.get(alias);
+      if (!category) continue;
       const lastUpdated = env.lastSampleAt ?? env.updatedAt;
       entries.push(
         {
           alias: `${alias}_min_today`,
           value: env.min,
           unit: "°C",
-          category: env.category,
+          category,
           lastUpdated,
         },
         {
           alias: `${alias}_max_today`,
           value: env.max,
           unit: "°C",
-          category: env.category,
+          category,
           lastUpdated,
         },
       );
@@ -229,6 +222,7 @@ export class WeatherTempExtremesTracker {
     } else if (value < current.min || value > current.max) {
       env = {
         ...current,
+        category,
         min: Math.min(current.min, value),
         max: Math.max(current.max, value),
         updatedAt,
@@ -278,7 +272,7 @@ export class WeatherTempExtremesTracker {
     const eq = this.equipmentManager.getById(equipmentId);
     if (eq) {
       for (const b of this.equipmentManager.getDataBindingsWithValues(equipmentId)) {
-        if (isTracked(eq.type, b)) tracked.set(b.alias, b.category);
+        if (isTracked(b)) tracked.set(b.alias, b.category);
       }
     }
     this.trackedCache.set(equipmentId, { at: now, aliases: tracked });

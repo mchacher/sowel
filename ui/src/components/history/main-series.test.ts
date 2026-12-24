@@ -11,6 +11,14 @@ const b = (alias: string, category: string, effectiveOn = true) =>
 // Spec 196, slice 9 (pr9-graphique) — the series open on arrival.
 
 describe("mainHistoryAlias", () => {
+  it("opens a sensor on its temperature, whatever it measures (spec 245)", () => {
+    for (const what of ["outdoor", "water", "soil", "device", "other"]) {
+      expect(
+        mainHistoryAlias("sensor", [b("humidity", "humidity"), b("probe", `temperature_${what}`)]),
+      ).toBe("probe");
+    }
+  });
+
   it("picks the main series of each type the slice names", () => {
     const pac = [
       b("setpoint", "temperature"),

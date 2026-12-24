@@ -8,7 +8,7 @@ import { DeviceManager } from "../devices/device-manager.js";
 import { ZoneManager } from "../zones/zone-manager.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
-import type { EngineEvent } from "../shared/types.js";
+import type { DataCategory, EngineEvent, EquipmentType } from "../shared/types.js";
 
 function createTestDb(): Database.Database {
   const db = new Database(":memory:");
@@ -1035,6 +1035,135 @@ describe("EquipmentManager", () => {
       expect(() => {
         manager.addDataBinding(eq.id, "non-existent", "state");
       }).toThrow(EquipmentError);
+    });
+  });
+
+  describe("repairMeasureCategories (spec 245)", () => {
+    /** One bound reading stored as an older Sowel would; the category it is read under. */
+    function stored(type: EquipmentType, key: string, category: string, alias: string) {
+      const zone = zoneManager.create({ name: `Z ${key} ${type}` });
+      const { dataIds } = seedDevice(db, {
+        name: `D ${key} ${type}`,
+        dataKeys: [{ key, type: "number", category }],
+      });
+      const eq = manager.create({ name: "E", type, zoneId: zone.id });
+      const id = manager.addDataBinding(eq.id, dataIds[0], alias).id;
+      db.prepare("UPDATE data_bindings SET category_override = NULL WHERE id = ?").run(id);
+      return {
+        dataId: dataIds[0],
+        read: () => manager.getDataBindingsWithValues(eq.id)[0].category,
+      };
+    }
+
+    it("corrects the update and the restore of an older backup, and leaves the rest", () => {
+      const rows = [
+        stored("sensor", "device_temperature", "temperature", "device_temperature"),
+        stored("sensor", "soil_temperature", "temperature", "soil_temperature"),
+        stored("sensor", "soil_moisture", "humidity", "soil_moisture"),
+        stored("water_heater", "temperature", "temperature", "water_temperature"),
+        stored("ev_charger", "temperature", "temperature", "charger_temperature"),
+        stored("pool_heat_pump", "temperature", "temperature", "temperature"),
+        stored("thermostat", "target", "temperature", "setpoint"),
+        stored("sensor", "room_temp", "temperature", "room_temp"),
+        stored("weather", "temperature", "temperature_outdoor", "temperature"),
+        stored("sensor", "humidity", "humidity", "humidity"),
+      ];
+      const expected = [
+        "temperature_device",
+        "temperature_soil",
+        "humidity_soil",
+        "temperature_water",
+        "temperature_device",
+        "temperature_water",
+        "setpoint",
+        "temperature",
+        "temperature_outdoor",
+        "humidity",
+      ];
+      manager.repairMeasureCategories();
+      expect(rows.map((r) => r.read())).toEqual(expected);
+      manager.repairMeasureCategories();
+      expect(rows.map((r) => r.read())).toEqual(expected);
+    });
+
+    it("lets go of an override once the device declares the reading better", () => {
+      const probe = stored("pool_heat_pump", "air", "temperature", "air");
+      manager.repairMeasureCategories();
+      expect(probe.read()).toBe("temperature_water");
+      db.prepare("UPDATE device_data SET category = 'temperature_outdoor' WHERE id = ?").run(
+        probe.dataId,
+      );
+      manager.repairMeasureCategories();
+      expect(probe.read()).toBe("temperature_outdoor");
+    });
+
+    it("does not touch an override that is not a temperature's", () => {
+      const relay = stored("water_heater", "state_l2", "light_state", "solar_state");
+      db.prepare("UPDATE data_bindings SET category_override = 'solar_state'").run();
+      manager.repairMeasureCategories();
+      expect(relay.read()).toBe("solar_state");
+    });
+  });
+
+  describe("setDataBindingCategory (spec 245)", () => {
+    function seed(category = "temperature", type: EquipmentType = "sensor") {
+      const zone = zoneManager.create({ name: "Cellier" });
+      const { dataIds } = seedDevice(db, {
+        dataKeys: [
+          { key: "reading", type: "number", category },
+          { key: "power", type: "number", category: "power" },
+        ],
+      });
+      const eq = manager.create({ name: "Probe", type, zoneId: zone.id });
+      const reading = manager.addDataBinding(eq.id, dataIds[0], "reading");
+      const power = manager.addDataBinding(eq.id, dataIds[1], "power");
+      const read = () => manager.getDataBindingsWithValues(eq.id).find((b) => b.id === reading.id)!;
+      return { eqId: eq.id, reading, power, read };
+    }
+
+    it("gives the reading the owner's category and keeps the default to go back to", () => {
+      const { eqId, reading, read } = seed();
+      expect(read().defaultCategory).toBeUndefined();
+      events.length = 0;
+
+      manager.setDataBindingCategory(eqId, reading.id, "temperature_other");
+      expect(read()).toMatchObject({
+        category: "temperature_other",
+        defaultCategory: "temperature",
+      });
+      expect(events.map((e) => e.type)).toContain("equipment.updated");
+
+      manager.setDataBindingCategory(eqId, reading.id, null);
+      expect(read().category).toBe("temperature");
+      expect(read().defaultCategory).toBeUndefined();
+    });
+
+    it("takes the default chosen again as no choice", () => {
+      const { eqId, reading, read } = seed();
+      manager.setDataBindingCategory(eqId, reading.id, "temperature_other");
+      manager.setDataBindingCategory(eqId, reading.id, "temperature");
+      expect(read().defaultCategory).toBeUndefined();
+    });
+
+    it("keeps the owner's choice when the equipment changes type", () => {
+      const { eqId, reading, read } = seed();
+      manager.setDataBindingCategory(eqId, reading.id, "temperature_other");
+      manager.update(eqId, { type: "water_heater" });
+      expect(read()).toMatchObject({
+        category: "temperature_other",
+        defaultCategory: "temperature_water",
+      });
+    });
+
+    it("refuses another kind of reading, and a binding that is not the equipment's", () => {
+      const { eqId, reading, power, read } = seed();
+      const set = (id: string, c: DataCategory) => () =>
+        manager.setDataBindingCategory(eqId, id, c);
+      expect(set(reading.id, "humidity")).toThrow(/cannot be/);
+      expect(set(reading.id, "nonsense" as DataCategory)).toThrow(/cannot be/);
+      expect(set(power.id, "temperature")).toThrow(/cannot be/);
+      expect(set("unknown", "temperature_other")).toThrow(/not found/);
+      expect(read().category).toBe("temperature");
     });
   });
 

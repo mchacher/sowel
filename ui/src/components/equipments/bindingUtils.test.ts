@@ -525,9 +525,7 @@ describe("computeMissingBindings alias allocation", () => {
   it("does not let an already-bound point consume the alias a new one needs", () => {
     // The bound temperature was renamed, so "temperature" is free. If the plan
     // allocated an alias for it before filtering it out, the new sensor would
-    // be offered "temperature_2" — and zone-aggregator only folds bindings
-    // aliased exactly "temperature" into the room average, so the new sensor
-    // would silently never reach it.
+    // be offered "temperature_2" for no reason the owner can see.
     const devices = [
       {
         id: "dev-a",

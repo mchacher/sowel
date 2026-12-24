@@ -70,6 +70,12 @@ C'est l'une des fonctionnalités les plus puissantes de Sowel. Chaque zone calcu
 | **Fumée**                       | OU sur tous les capteurs de fumée                | Alerte si un capteur détecte de la fumée   |
 | **Puissance**                   | Somme des sous-compteurs de consommation         | 48 W (arrivée d'un gîte + sa plaque)       |
 
+### Ce qui compte comme température de la pièce
+
+La température et l'humidité d'une zone sont celles de l'air de ses pièces. Les sondes extérieures, l'eau d'un chauffe-eau, le sol et la puce d'un appareil n'y entrent pas.
+
+Sowel ne peut pas deviner qu'un thermomètre est dans un congélateur ou une boîte fermée. Dites-le sur la page du capteur : **Configuration > Ce que mesure le capteur**, puis **Autre chose**. La mesure reste sur sa page et dans son historique, et sort de la moyenne de la zone. Voir [Capteurs](equipments.md#capteurs).
+
 ### Agrégation récursive
 
 L'agrégation est **récursive** : une zone parent fusionne automatiquement les données de toutes ses zones enfants.

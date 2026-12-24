@@ -411,7 +411,7 @@ Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: o
 
 Every thermometer carries today's minimum and maximum as computed data, `<alias>_min_today` and `<alias>_max_today` (°C), read like any other value of the equipment. They reset at local midnight and are absent until the first sample of the day.
 
-- **Which bindings.** On a `weather` station, every temperature binding (spec 134). On any other equipment, the reading aliased `temperature` (category `temperature`, the one the zone averages — a setpoint never counts) and any `temperature_outdoor` binding.
+- **Which bindings.** Every reading of category `temperature` (the air of a room, spec 245) or `temperature_outdoor`, on any equipment and under any alias. A setpoint, a tank or a chip has another category and gets none.
 - **`lastUpdated`** is the instant of the last sample taken into the envelope, even one that did not move it: a minimum reached at 06:30 still reads fresh at 18:00 while the probe reports.
 - **Events.** Both entries are emitted as `equipment.data.changed` when the envelope moves (a sample inside it only refreshes `lastUpdated`). A recipe reacting to every change of a sensor should filter on the alias it watches.
 

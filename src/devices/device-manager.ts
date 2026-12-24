@@ -25,6 +25,7 @@ import type {
   EngineEvent,
 } from "../shared/types.js";
 import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
+import { correctMeasureCategory } from "../shared/measure-categories.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
@@ -315,7 +316,13 @@ export class DeviceManager {
 
       // Sync Data definitions: upsert by (device_id, key) to preserve stable IDs
       const discoveredDataKeys = new Set(discovered.data.map((d) => d.key));
-      for (const d of discovered.data) {
+      for (const declared of discovered.data) {
+        // Spec 245 — a plugin that predates it declares a chip's temperature as
+        // a room's.
+        const d = {
+          ...declared,
+          category: correctMeasureCategory(declared.key, declared.category),
+        };
         // Spec 150 — flag declarations contradicting the category's canonical
         // type (warn only; the row is created as declared).
         const expectedType = CATEGORY_EXPECTED_TYPE[d.category];
@@ -620,9 +627,9 @@ export class DeviceManager {
         const unit =
           category === "battery"
             ? "%"
-            : category === "temperature"
+            : category.startsWith("temperature")
               ? "°C"
-              : category === "humidity"
+              : category.startsWith("humidity")
                 ? "%"
                 : category === "pressure"
                   ? "hPa"

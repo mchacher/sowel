@@ -1075,6 +1075,85 @@ describe("ZoneAggregator", () => {
   // Reactive updates via equipment.data.changed
   // ============================================================
 
+  describe("what a temperature measures (spec 245)", () => {
+    /** A sensor of `zoneId` with one reading per `[alias, category, value]`. */
+    function seedSensor(
+      zoneId: string,
+      type: EquipmentType,
+      readings: [alias: string, category: string, value: number][],
+    ): string {
+      const dev = seedDevice(db, {
+        name: `Probe ${readings.map((r) => r.join("-")).join()}`,
+        dataKeys: readings.map(([alias, category, value]) => ({
+          key: alias,
+          type: "number",
+          category,
+          value: String(value),
+        })),
+      });
+      const eq = equipmentManager.create({ name: "Probe", type, zoneId });
+      readings.forEach(([alias], i) =>
+        equipmentManager.addDataBinding(eq.id, dev.dataIds[i], alias),
+      );
+      return eq.id;
+    }
+
+    it("averages a room temperature whatever its alias", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      seedSensor(zone.id, "sensor", [["room_temp", "temperature", 21]]);
+      seedSensor(zone.id, "sensor", [["temperature", "temperature", 19]]);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(20);
+    });
+
+    it("leaves out every other temperature and humidity, even under the alias `temperature`", () => {
+      const zone = zoneManager.create({ name: "Salon" });
+      for (const c of ["outdoor", "water", "soil", "device", "other"]) {
+        seedSensor(zone.id, "sensor", [["temperature", `temperature_${c}`, 80]]);
+      }
+      for (const c of ["outdoor", "soil", "other"]) {
+        seedSensor(zone.id, "sensor", [["humidity", `humidity_${c}`, 99]]);
+      }
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBeNull();
+      expect(aggregator.getByZoneId(zone.id)?.humidity).toBeNull();
+    });
+
+    it("leaves out a water heater's, a charger's and a pool heat pump's plain temperature", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      seedSensor(zone.id, "water_heater", [["water_temperature", "temperature", 55]]);
+      seedSensor(zone.id, "ev_charger", [["charger_temperature", "temperature", 40]]);
+      seedSensor(zone.id, "pool_heat_pump", [["temperature", "temperature", 28]]);
+      seedSensor(zone.id, "thermostat", [["setpoint", "temperature", 24]]);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBeNull();
+    });
+
+    it("follows at once what the owner says a reading measures", () => {
+      const zone = zoneManager.create({ name: "Cellier" });
+      seedSensor(zone.id, "sensor", [
+        ["temperature", "temperature", 20],
+        ["humidity", "humidity", 50],
+      ]);
+      const freezer = seedSensor(zone.id, "sensor", [
+        ["temperature", "temperature", -18],
+        ["humidity", "humidity", 10],
+      ]);
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(1);
+
+      const idOf = (alias: string) =>
+        equipmentManager.getDataBindingsWithValues(freezer).find((b) => b.alias === alias)!.id;
+      equipmentManager.setDataBindingCategory(freezer, idOf("temperature"), "temperature_other");
+      equipmentManager.setDataBindingCategory(freezer, idOf("humidity"), "humidity_other");
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(20);
+      expect(aggregator.getByZoneId(zone.id)?.humidity).toBe(50);
+
+      equipmentManager.setDataBindingCategory(freezer, idOf("temperature"), null);
+      expect(aggregator.getByZoneId(zone.id)?.temperature).toBe(1);
+    });
+  });
+
   describe("reactive updates", () => {
     it("updates aggregation when equipment data changes", () => {
       const zone = zoneManager.create({ name: "Salon" });

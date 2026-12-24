@@ -31,7 +31,9 @@ import {
   computeBindingCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
+  MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
+import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -185,7 +187,7 @@ export interface MirrorEquipmentInput {
   invertDirection: boolean;
   plugInHybrid: boolean;
   /** The bindings, on the mirrored devices' data and orders. */
-  dataBindings: { deviceDataId: string; alias: string }[];
+  dataBindings: { deviceDataId: string; alias: string; userCategory?: string }[];
   orderBindings: { deviceOrderId: string; alias: string }[];
 }
 
@@ -401,7 +403,8 @@ export class EquipmentManager {
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
                 dd.device_id, d.name as device_name, d.integration_id, dd.key, dd.type,
-                COALESCE(db.category_override, dd.category) as category,
+                COALESCE(db.user_category, db.category_override, dd.category) as category,
+                COALESCE(db.category_override, dd.category) as default_category, db.user_category,
                 dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
@@ -409,6 +412,8 @@ export class EquipmentManager {
          WHERE db.equipment_id = ?`,
       ),
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
+      setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
+      deviceDataCategory: this.db.prepare("SELECT category FROM device_data WHERE id = ?").pluck(),
 
       // OrderBinding
       insertOrderBinding: this.db.prepare(
@@ -900,15 +905,13 @@ export class EquipmentManager {
    * Spec 152 — re-infer `category_override` for all DATA bindings on a type
    * change (symmetric with retagOrderBindingOverrides). Keeps a `solar_state`
    * override consistent with the new type so aggregation / Analyse (which key on
-   * category, not alias) never mis-tag a channel after a type switch.
+   * category, not alias) never mis-tag a channel after a type switch. The
+   * owner's own choice (`user_category`, spec 245) is left alone.
    */
   private retagDataBindingOverrides(equipmentId: string, equipmentType: EquipmentType): void {
-    const rows = this.stmts.getDataBindingsByEquipment.all(equipmentId) as Array<{
-      id: string;
-      alias: string;
-    }>;
+    const rows = this.stmts.getDataBindingsByEquipment.all(equipmentId) as DataBindingRow[];
     for (const row of rows) {
-      const override = inferDataBindingCategory(equipmentType, row.alias);
+      const override = this.inferDataCategory(equipmentType, row.alias, row.device_data_id);
       this.stmts.updateDataBindingCategoryOverride.run(override, row.id);
     }
   }
@@ -968,7 +971,7 @@ export class EquipmentManager {
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
     // solar_state so it never collides with the main on/off light_state.
-    const categoryOverride = inferDataBindingCategory(equipment.type, alias);
+    const categoryOverride = this.inferDataCategory(equipment.type, alias, deviceDataId);
 
     const id = randomUUID();
     try {
@@ -1121,6 +1124,89 @@ export class EquipmentManager {
       if (device) result.set(binding.id, device);
     }
     return result;
+  }
+
+  /** The category Sowel gives a binding over its device's, null for none. */
+  private inferDataCategory(
+    type: EquipmentType,
+    alias: string,
+    deviceDataId: string,
+  ): DataCategory | null {
+    const declared = this.stmts.deviceDataCategory.get(deviceDataId) as string | undefined;
+    return inferDataBindingCategory(type, alias, declared);
+  }
+
+  /**
+   * Spec 245 — gives the stored readings that are not a room's air their own
+   * category. At each startup, so it covers the update, the restore of an older
+   * backup, and a plugin that declares a reading better than it used to.
+   */
+  repairMeasureCategories(): void {
+    const setDeclared = this.db.prepare("UPDATE device_data SET category = ? WHERE id = ?");
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const readings = this.db
+        .prepare(
+          "SELECT id, key, category FROM device_data WHERE category IN ('temperature', 'humidity')",
+        )
+        .all() as { id: string; key: string; category: DataCategory }[];
+      for (const r of readings) {
+        const category = correctMeasureCategory(r.key, r.category);
+        if (category === r.category) continue;
+        setDeclared.run(category, r.id);
+        count++;
+      }
+      const bindings = this.db
+        .prepare(
+          `SELECT db.id, db.alias, db.category_override AS override, e.type, dd.category
+           FROM data_bindings db
+           JOIN equipments e ON e.id = db.equipment_id
+           JOIN device_data dd ON dd.id = db.device_data_id`,
+        )
+        .all() as {
+        id: string;
+        alias: string;
+        override: string | null;
+        type: EquipmentType;
+        category: string;
+      }[];
+      for (const b of bindings) {
+        const inferred = inferDataBindingCategory(b.type, b.alias, b.category);
+        if (inferred === b.override) continue;
+        // Only the temperatures: the other overrides are not this method's.
+        if (!MEASURE_OVERRIDES.has(b.override ?? inferred ?? "")) continue;
+        this.stmts.updateDataBindingCategoryOverride.run(inferred, b.id);
+        count++;
+      }
+      return count;
+    })();
+    if (repaired > 0)
+      this.logger.info({ repaired }, "Temperature and humidity categories repaired");
+  }
+
+  /**
+   * Spec 245 — what the owner says a temperature or a humidity measures: a probe
+   * in a freezer is not the room's air, and only they know. `null` goes back to
+   * what the device declares.
+   */
+  setDataBindingCategory(
+    equipmentId: string,
+    bindingId: string,
+    category: DataCategory | null,
+  ): void {
+    const binding = this.getDataBindingsWithValues(equipmentId).find((b) => b.id === bindingId);
+    if (!binding || !this.stmts.getDataBindingById.get(bindingId)) {
+      throw new EquipmentError("DataBinding not found", 404);
+    }
+    this.refuseMirroredId(equipmentId);
+    const byDefault = binding.defaultCategory ?? binding.category;
+    if (category !== null && !measureChoices(byDefault)?.includes(category)) {
+      throw new EquipmentError(`A "${byDefault}" reading cannot be a "${category}"`, 400);
+    }
+    // The default chosen again is no choice: it follows the device from then on.
+    this.stmts.setUserCategory.run(category === byDefault ? null : category, bindingId);
+    this.logger.info({ equipmentId, bindingId, category }, "DataBinding category updated");
+    this.emitEquipmentUpdated(equipmentId);
   }
 
   /** Set the historize flag on a data binding. NULL = category default, 1 = force ON, 0 = force OFF. */
@@ -1318,6 +1404,26 @@ export class EquipmentManager {
     return { id, events: changed ? [{ type: "equipment.updated", equipment }] : [] };
   }
 
+  /** Spec 245 — what the box's owner says each reading measures; true when one changed. */
+  private mirrorUserCategories(id: string, input: MirrorEquipmentInput): boolean {
+    let changed = false;
+    const bindings = this.stmts.getDataBindingsByEquipment.all(id) as DataBindingRow[];
+    for (const b of bindings) {
+      const said = input.dataBindings.find((x) => x.alias === b.alias)?.userCategory;
+      const byDefault = (b.category_override ??
+        this.stmts.deviceDataCategory.get(b.device_data_id)) as DataCategory;
+      // A newer box may name a category this Sowel does not know.
+      const category =
+        said !== undefined && measureChoices(byDefault)?.includes(said as DataCategory)
+          ? said
+          : null;
+      if (category === b.user_category) continue;
+      this.stmts.setUserCategory.run(category, b.id);
+      changed = true;
+    }
+    return changed;
+  }
+
   /** The bindings of a mirrored equipment made equal to the box's; true when one changed. */
   private mirrorBindings(id: string, type: EquipmentType, input: MirrorEquipmentInput): boolean {
     let changed = false;
@@ -1340,10 +1446,11 @@ export class EquipmentManager {
         equipmentId: id,
         deviceDataId,
         alias,
-        categoryOverride: inferDataBindingCategory(type, alias),
+        categoryOverride: this.inferDataCategory(type, alias, deviceDataId),
       });
       changed = true;
     }
+    if (this.mirrorUserCategories(id, input)) changed = true;
 
     const orders = this.stmts.getOrderBindingsByEquipment.all(id) as OrderBindingRow[];
     const wantedOrders = new Map<string, string>();
@@ -2591,6 +2698,8 @@ interface DataBindingRow {
   equipment_id: string;
   device_data_id: string;
   alias: string;
+  category_override: string | null;
+  user_category: string | null;
 }
 
 interface OrderBindingRow {
@@ -2613,6 +2722,9 @@ interface DataBindingJoinRow {
   key: string;
   type: string;
   category: string;
+  /** Spec 245 — the category without the owner's choice. */
+  default_category: string;
+  user_category: string | null;
   value: string | null;
   unit: string | null;
   enum_values: string | null;
@@ -2790,6 +2902,9 @@ function rowToDataBindingWithValue(row: DataBindingJoinRow): DataBindingWithValu
     key: row.key,
     type: row.type as DataType,
     category: row.category as DataCategory,
+    ...(row.user_category !== null
+      ? { defaultCategory: row.default_category as DataCategory }
+      : {}),
     value,
     unit: row.unit ?? undefined,
     enumValues,

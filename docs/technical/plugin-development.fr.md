@@ -937,6 +937,8 @@ interface DiscoveredDevice {
 
 **Modules fil pilote** (spec 217). Un module qui porte l'ordre d'un fil pilote le publie comme une donnée `enum` de catégorie `pilot_wire_mode` et un ordre `enum` de catégorie `set_pilot_wire_mode`, quelle que soit la clé. Traduisez les valeurs de votre protocole vers `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, dans les payloads, les ordres et `enumValues`, et ne déclarez que les modes acceptés par le module. Un simple relais sur un fil pilote reste un relais : la convention ON = éco appartient à Sowel.
 
+**Température et humidité** (spec 245). `temperature` et `humidity` désignent l'air d'une pièce, et rien d'autre : la zone fait la moyenne de toutes les mesures de ces deux catégories, quelle que soit leur clé. Déclarez le reste sous sa propre catégorie : `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (une puce, un onduleur), `humidity_outdoor`, `humidity_soil`. Prenez `temperature_other` ou `humidity_other` quand aucune ne convient. Si votre protocole ne dit pas où se trouve la sonde, déclarez `temperature` : le propriétaire peut corriger sur la page de l'équipement.
+
 **Sensibilité des détecteurs** (spec 234). Le réglage de sensibilité d'un détecteur de mouvement est une donnée `enum` de catégorie `motion_sensitivity` et un ordre `enum` de catégorie `set_motion_sensitivity`. Un appareil sur pile n'écoute que juste après avoir envoyé un message : si votre protocole n'a pas sa propre file d'attente, gardez ce réglage (jamais un ordre d'actionneur) et renvoyez-le au prochain message de l'appareil, jusqu'à ce que son état porte la valeur (le plugin zigbee2mqtt le fait depuis la 2.11.0).
 
 ### Exemple (depuis weather-forecast)
@@ -948,8 +950,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5

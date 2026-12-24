@@ -32,6 +32,17 @@ describe("zoneHistoryGroups (spec 235)", () => {
     expect(zoneHistoryGroups(eqs, tree, "garage").has("presence")).toBe(false);
   });
 
+  it("opens temperature on the category, whatever the alias (spec 245)", () => {
+    const probe = (category: string) => [eq("salon", "sensor", [{ alias: "room_temp", category }])];
+    expect(zoneHistoryGroups(probe("temperature"), tree, "salon").has("temp")).toBe(true);
+    expect(zoneHistoryGroups(probe("temperature_other"), tree, "salon").has("temp")).toBe(false);
+  });
+
+  it("opens nothing for a weather station, which the zone never counts (spec 245)", () => {
+    const eqs = [eq("maison", "weather", [{ alias: "temperature_2", category: "temperature" }])];
+    expect(zoneHistoryGroups(eqs, tree, "maison").size).toBe(0);
+  });
+
   it("does not open power for the grid total alone", () => {
     const eqs = [eq("maison", "main_energy_meter", [{ alias: "power", category: "power" }])];
     expect(zoneHistoryGroups(eqs, tree, "maison").has("power")).toBe(false);

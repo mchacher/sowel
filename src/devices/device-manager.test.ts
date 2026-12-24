@@ -74,6 +74,73 @@ describe("DeviceManager", () => {
     rawExpose: [],
   };
 
+  describe("readings that are not a room's air (spec 245)", () => {
+    const categories = () =>
+      Object.fromEntries(
+        (
+          db.prepare("SELECT key, category, unit FROM device_data").all() as {
+            key: string;
+            category: string;
+            unit: string | null;
+          }[]
+        ).map((r) => [r.key, `${r.category} ${r.unit}`]),
+      );
+
+    it("corrects what a plugin from before spec 245 declares, at first and on rediscovery", () => {
+      const probe = {
+        ...sampleDevice,
+        data: [
+          {
+            key: "temperature",
+            type: "number" as const,
+            category: "temperature" as const,
+            unit: "°C",
+          },
+          {
+            key: "device_temperature",
+            type: "number" as const,
+            category: "temperature" as const,
+            unit: "°C",
+          },
+          {
+            key: "soil_temperature",
+            type: "number" as const,
+            category: "temperature" as const,
+            unit: "°C",
+          },
+          {
+            key: "soil_moisture",
+            type: "number" as const,
+            category: "humidity" as const,
+            unit: "%",
+          },
+        ],
+      };
+      const expected = {
+        temperature: "temperature °C",
+        device_temperature: "temperature_device °C",
+        soil_temperature: "temperature_soil °C",
+        soil_moisture: "humidity_soil %",
+      };
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", probe);
+      expect(categories()).toEqual(expected);
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", probe);
+      expect(categories()).toEqual(expected);
+    });
+
+    it("creates an undeclared chip temperature from a payload with its own category", () => {
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", sampleDevice);
+      manager.updateDeviceData("zigbee2mqtt", sampleDevice.friendlyName, {
+        device_temperature: 31,
+        soil_moisture: 40,
+      });
+      expect(categories()).toMatchObject({
+        device_temperature: "temperature_device °C",
+        soil_moisture: "humidity_soil %",
+      });
+    });
+  });
+
   describe("upsertFromDiscovery", () => {
     it("creates a new device", () => {
       manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", sampleDevice);

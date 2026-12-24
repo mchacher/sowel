@@ -23,7 +23,7 @@ interface Props {
 function poolHeatPumpReadingsOf(equipment: EquipmentWithDetails) {
   const tempBinding = findDataByCategory(
     equipment.dataBindings,
-    ["pool_water_temperature", "temperature"],
+    ["pool_water_temperature", "temperature_water"],
     ["temperature"],
   );
   const computedWater = equipment.computedData?.find(
