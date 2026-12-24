@@ -304,7 +304,10 @@ export class PackageManager {
   /** What is declared of one setting of an installed integration (spec 243). */
   settingInfo(integrationId: string, key: string): SettingInfo | undefined {
     const installed = this.getById(integrationId);
-    return installed && this.resolveConnection(installed.manifest)?.settings?.[key];
+    const connection = installed
+      ? this.resolveConnection(installed.manifest)
+      : this.getStore().find((e) => e.id === integrationId)?.connection;
+    return connection?.settings?.[key];
   }
 
   private connectionOf(entry: RegistryEntry): { connection?: ConnectionInfo } {

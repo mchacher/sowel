@@ -163,10 +163,21 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
 
   app.get(`${BASE}/availability`, options, async () => serviceManager.availability());
 
-  app.get(`${BASE}/catalog`, options, async () =>
-    serviceCatalog
-      .list()
-      .map((entry) => ({ ...entry, compatible: serviceCatalog.isCompatible(entry) })),
+  // `refresh`: read the published catalogue now. Unreachable, the one known is given.
+  app.get<{ Querystring: { refresh?: boolean } }>(
+    `${BASE}/catalog`,
+    {
+      ...options,
+      schema: {
+        querystring: { type: "object", properties: { refresh: { type: "boolean" } } },
+      },
+    },
+    async (request) => {
+      if (request.query.refresh) await serviceCatalog.refresh();
+      return serviceCatalog
+        .list()
+        .map((entry) => ({ ...entry, compatible: serviceCatalog.isCompatible(entry) }));
+    },
   );
 
   app.get(`${BASE}/host/serial-devices`, options, async () => serviceManager.serialDevices());

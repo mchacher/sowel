@@ -21,6 +21,7 @@ export function TextField({
   help,
   problem,
   secret,
+  placeholder,
 }: {
   id: string;
   label: string;
@@ -29,6 +30,7 @@ export function TextField({
   help?: string;
   problem?: string;
   secret?: boolean;
+  placeholder?: string;
 }) {
   return (
     <div>
@@ -38,7 +40,8 @@ export function TextField({
       <input
         id={id}
         type={secret ? "password" : "text"}
-        autoComplete="off"
+        autoComplete={secret ? "new-password" : "off"}
+        placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={problem ? true : undefined}
@@ -92,6 +95,8 @@ export function InputField({
   showProblem,
   devices,
   self,
+  noDevice,
+  scope,
 }: {
   input: ServiceInputDef;
   value: ServiceInputValue | undefined;
@@ -101,9 +106,13 @@ export function InputField({
   devices: SerialDevice[] | null;
   /** Name of the service being edited: its own device is not taken. */
   self?: string;
+  /** What to say when no device is found, where the list is read again by itself. */
+  noDevice?: string;
+  /** Tells two services apart in one form. */
+  scope?: string;
 }) {
   const { t } = useTranslation();
-  const id = `service-input-${input.key}`;
+  const id = `service-input-${scope ? `${scope}-` : ""}${input.key}`;
   const text = typeof value === "string" ? value : "";
   const known = devices?.some((d) => d.path === text) ?? false;
   const [typing, setTyping] = useState(false);
@@ -124,7 +133,7 @@ export function InputField({
         label={label}
         value={text}
         onChange={onChange}
-        help={nothing ? t("services.form.noDevice") : help}
+        help={nothing ? (noDevice ?? t("services.form.noDevice")) : help}
         problem={problem}
       />
     );
@@ -179,6 +188,10 @@ export function InputField({
   );
 }
 
+/** Named by the service of the catalogue that provides it. */
+const sourceName = (capability: string, catalog: ServiceCatalogItem[]): string =>
+  providersOf(capability, catalog)[0]?.name ?? capability;
+
 const encode = (s: SourceChoice): string =>
   s.kind === "instance" ? `i:${s.instanceId}` : s.kind === "new" ? `n:${s.serviceId}` : s.kind;
 
@@ -189,7 +202,7 @@ function decode(value: string, before: SourceChoice): SourceChoice {
   return before.kind === "external" ? before : { kind: "external", values: {} };
 }
 
-/** Where the service takes what it needs from (its MQTT broker). */
+/** Where the service takes what it needs from. */
 export function SourceField({
   need,
   source,
@@ -223,7 +236,7 @@ export function SourceField({
   return (
     <div>
       <label htmlFor={id} className={labelCls}>
-        {t(`services.capability.${need.capability}`)}
+        {t("services.form.source", { name: sourceName(need.capability, catalog) })}
       </label>
       {!externalOnly && (
         <select

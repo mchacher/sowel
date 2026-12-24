@@ -208,7 +208,7 @@ Sowel redémarre, les migrations s'exécutent automatiquement, les plugins sont 
 
 ## Services gérés (spec 238)
 
-Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Services** ([guide utilisateur](../user/services.md)). Sowel crée leurs conteneurs par le socket Docker, à côté de son propre projet compose.
+Un administrateur installe Mosquitto et Zigbee2MQTT depuis **Administration > Connexions** ([guide utilisateur](../user/services.md)). Sowel crée leurs conteneurs par le socket Docker, à côté de son propre projet compose.
 
 - **Prérequis** : un moteur Docker Linux, `amd64` ou `arm64`, et `/var/run/docker.sock` monté dans le conteneur Sowel, comme le fait le compose officiel. Sans le socket, la page ne propose que les fichiers d'une installation manuelle.
 - **Les conteneurs** s'appellent `<projet compose>-<service>` (`sowel-mosquitto`, `sowel-zigbee2mqtt`, puis `sowel-zigbee2mqtt-2`). Ils portent des labels `org.sowel.*` et aucun label compose : `docker compose up --remove-orphans` les laisse tranquilles. Ne les modifiez pas à la main, Sowel les recrée au changement suivant.

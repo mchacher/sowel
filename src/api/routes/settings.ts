@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { isIPv4 } from "node:net";
 import type { Logger } from "../../core/logger.js";
 import type { EventBus } from "../../core/event-bus.js";
 import type { SettingsManager } from "../../core/settings-manager.js";
@@ -25,6 +26,14 @@ interface SettingsDeps {
   /** Spec 243 — limits of an integration's setting, by plugin id and key. */
   settingInfo?: (integrationId: string, key: string) => SettingInfo | undefined;
   logger: Logger;
+}
+
+/** Spec 243 — given to the devices of the house: a public name would lead them outside. */
+const SETTING_LAN_ADDRESS = "system.lan_address";
+
+/** An IPv4 address of a home network: 10/8, 172.16/12 or 192.168/16. */
+function isPrivateIPv4(host: string): boolean {
+  return isIPv4(host) && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(host);
 }
 
 const INTEGRATION_SETTING = /^integration\.([^.]+)\.(.+)$/;
@@ -65,6 +74,15 @@ export function registerSettingsRoutes(app: FastifyInstance, deps: SettingsDeps)
       const internal = Object.keys(entries).filter((key) => INTERNAL_SETTINGS.has(key));
       if (internal.length > 0) {
         return reply.code(400).send({ error: "internal_setting", keys: internal });
+      }
+
+      const lanAddress = entries[SETTING_LAN_ADDRESS];
+      if (lanAddress && !isPrivateIPv4(lanAddress)) {
+        return reply.code(400).send({
+          error: "This is not an address of a home network",
+          code: "invalid_setting",
+          settings: [{ key: SETTING_LAN_ADDRESS, reason: "pattern" }],
+        });
       }
 
       // Only what changes is checked: a value stored before the limit existed

@@ -51,6 +51,7 @@ const setupSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
+    confirmed: { type: "boolean" },
     // A setting may hold a key or a certificate, longer than an input.
     settings: {
       type: "object",
@@ -114,7 +115,7 @@ export function registerSetupRoutes(app: FastifyInstance, deps: SetupRoutesDeps)
       meta,
     });
 
-  app.get("/api/v1/integrations/setup", options, async () => ({ job: setupRunner.current() }));
+  app.get("/api/v1/integrations/setup", options, async () => ({ job: setupRunner.view() }));
 
   app.delete("/api/v1/integrations/setup", options, async (_, reply) => {
     setupRunner.dismiss();
@@ -127,6 +128,9 @@ export function registerSetupRoutes(app: FastifyInstance, deps: SetupRoutesDeps)
     async (request, reply) => {
       const { settings, sources, alsoFor } = request.body;
       const job = await setupRunner.start(request.params.id, request.body);
+      if (job.steps.some((s) => s.kind === "package")) {
+        audit(request, "plugin.install", request.params.id, { type: "integration" });
+      }
       // Which settings and which kind of source, never a value: it may be a password.
       audit(request, "integration.setup", request.params.id, {
         settings: Object.keys(settings ?? {}),

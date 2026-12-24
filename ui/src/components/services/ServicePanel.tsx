@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -30,7 +30,9 @@ import {
   type InputValues,
   type SourceChoice,
 } from "../../lib/service-form";
+import { formatDateTime } from "../../lib/format";
 import { serviceErrorText } from "../../lib/service-text";
+import { useShown } from "../../lib/show-problem";
 import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
 import { InputField, SourceField, TextField, ToggleField } from "./ServiceForm";
 import { btnLink, OperationSteps } from "./ServiceBits";
@@ -409,34 +411,50 @@ export function ServicePanel({
   );
 }
 
-function KeptDataChoice({
+export function KeptDataChoice({
+  name = "kept-data",
   kept,
   choice,
   onChange,
   missing,
 }: {
+  /** Apart from the others when a form asks for several services. */
+  name?: string;
   kept: KeptData[];
   choice: string | null;
   onChange: (choice: string) => void;
   missing: boolean;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLFieldSetElement>(null);
+  useShown(box);
   const options = [
     ...kept.map((k) => ({
       value: k.containerName,
       label: t("services.kept.reuse", { name: k.name }),
-      text: t("services.kept.reuseHint"),
+      text: [
+        k.createdAt && t("services.kept.since", { date: formatDateTime(k.createdAt) }),
+        t("services.kept.reuseHint"),
+      ]
+        .filter(Boolean)
+        .join(" "),
     })),
     { value: NEW_DATA, label: t("services.kept.fresh"), text: t("services.kept.freshHint") },
   ];
   return (
-    <fieldset className="bg-background rounded-md p-3">
+    <fieldset
+      ref={box}
+      role="radiogroup"
+      tabIndex={-1}
+      aria-invalid={missing || undefined}
+      className="bg-background rounded-md p-3 outline-none"
+    >
       <legend className="sr-only">{t("services.kept.title")}</legend>
       <p className="text-small font-semibold text-text">{t("services.kept.title")}</p>
       {options.map((o) => (
         <RadioRow
           key={o.value}
-          name="kept-data"
+          name={name}
           label={o.label}
           text={o.text}
           checked={choice === o.value}
@@ -518,7 +536,7 @@ function InstallProgress({
                 className={btnSecondary}
                 onClick={() => {
                   onClose();
-                  navigate(`/services/${run.instanceId}`);
+                  navigate(`/connections/services/${run.instanceId}`);
                 }}
               >
                 {t("services.open")}

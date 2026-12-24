@@ -23,10 +23,24 @@ const INK: Record<ServiceTone, string> = {
   error: "text-error",
 };
 
-export function ToneLabel({ tone, children }: { tone: ServiceTone; children: ReactNode }) {
+export function ToneLabel({
+  tone,
+  quiet,
+  children,
+}: {
+  tone: ServiceTone;
+  /** In a list: only what is not as it should be takes a colour. */
+  quiet?: boolean;
+  children: ReactNode;
+}) {
+  const ink = quiet && tone === "ok" ? "text-text-tertiary" : INK[tone];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-caption shrink-0 ${INK[tone]}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${DOT[tone]}`} />
+    <span className={`inline-flex items-center gap-1.5 text-caption ${ink}`}>
+      {quiet && tone === "wait" ? (
+        <Loader2 size={12} strokeWidth={2} className="animate-spin shrink-0" />
+      ) : (
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT[tone]}`} />
+      )}
       {children}
     </span>
   );

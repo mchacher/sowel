@@ -297,9 +297,11 @@ export class PluginLoader {
 
       // Spec 136: source-aware — personal packages check their source repo.
       const update = this.packageManager.getAvailableUpdateFor(pkg);
+      // Spec 243: the same name on every page that shows it.
+      const connection = this.packageManager.resolveConnection(pkg.manifest);
 
       return {
-        manifest: pkg.manifest,
+        manifest: connection ? { ...pkg.manifest, connection } : pkg.manifest,
         enabled: pkg.enabled,
         installedAt: pkg.installedAt,
         status,

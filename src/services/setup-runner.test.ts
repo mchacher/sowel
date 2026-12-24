@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type Database from "better-sqlite3";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceWiring } from "./service-wiring.js";
-import { SetupRunner } from "./setup-runner.js";
+import { SetupRunner, type OfferedPackage } from "./setup-runner.js";
 
 const logger = createLogger("silent").logger;
 const read = (path: string) =>
@@ -76,12 +76,16 @@ describe("SetupRunner (spec 243)", () => {
   let wiring: ServiceWiring;
   let runner: SetupRunner;
   let manifests: PluginManifest[];
+  let offered: OfferedPackage[];
+  let load: Mock<(id: string) => Promise<void>>;
+  let installPackage: Mock<(o: OfferedPackage, confirmed: boolean) => Promise<void>>;
   let dir: string;
   let integration: {
     isConfigured: () => boolean;
     start: () => Promise<void>;
     stop: () => Promise<void>;
-  };
+  } | null;
+  let paused: boolean;
 
   beforeEach(() => {
     db = createMigratedTestDb();
@@ -112,12 +116,17 @@ describe("SetupRunner (spec 243)", () => {
       restoreDir: join(dir, "restore"),
       healthPollMs: 1,
     });
+    offered = [];
+    installPackage = vi.fn(async (o) => {
+      manifests.push(o.manifest);
+    });
     integration = {
       isConfigured: () => true,
       start: vi.fn(async () => {}),
       stop: vi.fn(async () => {}),
     };
-    const integrationRegistry = { getById: () => integration as never };
+    const integrationRegistry = { getById: () => (integration ?? undefined) as never };
+    paused = false;
     wiring = new ServiceWiring({
       db,
       serviceManager: manager,
@@ -129,12 +138,19 @@ describe("SetupRunner (spec 243)", () => {
       logger,
     });
     manager.attachWiring(wiring);
+    load = vi.fn(async () => {
+      throw new Error("no such file");
+    });
     runner = new SetupRunner({
       serviceManager: manager,
       wiring,
       settingsManager: settings,
       integrationRegistry,
       manifests: () => manifests,
+      enabled: () => !paused,
+      load,
+      offered: (id) => offered.find((o) => o.manifest.id === id),
+      installPackage,
       settingInfo: (_, key) => (key === "every" ? { min: 5 } : undefined),
       eventBus: bus,
       logger,
@@ -178,11 +194,96 @@ describe("SetupRunner (spec 243)", () => {
     expect(value("zigbee2mqtt", "base_topic")).toBe("zigbee2mqtt");
     expect(value("zigbee2mqtt", "battery_refresh_hours")).toBe("12");
     expect(wiring.sources("zigbee2mqtt").every((s) => s.instances.length === 1)).toBe(true);
-    expect(integration.start).toHaveBeenCalled();
+    expect(integration!.start).toHaveBeenCalled();
     expect(runner.current()).toBeNull();
     expect(JSON.stringify(jobs())).not.toContain(
       manager.revealSecrets(instance("mosquitto").id).sowel,
     );
+  });
+
+  describe("an integration not installed yet", () => {
+    beforeEach(() => {
+      offered = [{ manifest: lamps, compatible: true }];
+      manifests = manifests.filter((m) => m !== lamps);
+    });
+    const request: SetupRequest = {
+      sources: { "lamp-hub": { kind: "new", serviceId: "lamphub", inputs: { zone: "hall" } } },
+    };
+
+    it("is downloaded first, then set up like the others", async () => {
+      const job = await setup(lamps.id, request);
+      expect(job.error).toBeNull();
+      expect(kinds(job)).toEqual(["package done", "service done", "link done", "start done"]);
+      expect(wiring.sources(lamps.id)[0].instances).toEqual([instance("lamphub").id]);
+    });
+
+    it("does not come back on the source of a former install", async () => {
+      settings.set("integration.lamps.hub", "http://old:80");
+      settings.set("integration.lamps.every", "9");
+      installPackage.mockImplementationOnce(async (o) => {
+        expect(value(lamps.id, "hub")).toBe("");
+        manifests.push(o.manifest);
+      });
+      const healthy = docker.onStart;
+      docker.onStart = () => {
+        throw new Error("no luck");
+      };
+      expect((await setup(lamps.id, request)).status).toBe("failed");
+      docker.onStart = healthy;
+      expect(value(lamps.id, "hub")).toBe("");
+      // The rest comes back as it was.
+      expect(value(lamps.id, "every")).toBe("9");
+    });
+
+    it("installs nothing else when it cannot be downloaded, and can be tried again", async () => {
+      installPackage.mockRejectedValueOnce(new Error("GitHub does not answer"));
+      const failed = await setup(lamps.id, request);
+      expect(kinds(failed)[0]).toBe("package failed");
+      expect(failed.error).toEqual({
+        code: "download_failed",
+        message: "GitHub does not answer",
+      });
+      expect(manager.list()).toEqual([]);
+      expect((await setup(lamps.id, request)).status).toBe("done");
+    });
+
+    it("is refused before anything starts: unknown, too recent, or a third party's not accepted", async () => {
+      await expect(runner.start("nobody", {})).rejects.toMatchObject({ code: "unknown_plugin" });
+      offered = [{ manifest: lamps, compatible: false }];
+      await expect(runner.start(lamps.id, request)).rejects.toMatchObject({
+        code: "sowel_too_old",
+      });
+      offered = [{ manifest: lamps, compatible: true, communityOwner: "someone" }];
+      await expect(runner.start(lamps.id, request)).rejects.toMatchObject({
+        code: "community_confirmation",
+        details: { owner: "someone" },
+      });
+      expect(installPackage).not.toHaveBeenCalled();
+      expect((await setup(lamps.id, { ...request, confirmed: true })).status).toBe("done");
+      expect(installPackage).toHaveBeenCalledWith(offered[0], true);
+    });
+  });
+
+  it("gives a form opened again what was asked, never a secret nor in an event", async () => {
+    vi.spyOn(wiring, "adopt").mockRejectedValueOnce(new Error("no luck"));
+    await setup("tasmota", {
+      settings: { mqtt_client_id: "sowel", mqtt_password: "pw" },
+      sources: { "mqtt-broker": nas({ url: "mqtt://me:s3cret@nas:1883" }) },
+    });
+    expect(runner.view()).toMatchObject({
+      status: "failed",
+      request: {
+        settings: { mqtt_client_id: "sowel" },
+        sources: {
+          "mqtt-broker": {
+            kind: "external",
+            values: { url: "mqtt://nas:1883", username: "me" },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(runner.view())).not.toMatch(/s3cret|"pw"/);
+    expect(jobs().every((job) => !("request" in job))).toBe(true);
   });
 
   it("goes on after a failure without installing anything twice (AC4)", async () => {
@@ -689,9 +790,24 @@ describe("SetupRunner (spec 243)", () => {
   });
 
   it("does not fail the setup of an integration that does not start", async () => {
-    integration.start = async () => {
+    integration!.start = async () => {
       throw new Error("wrong password");
     };
+    expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
+  });
+
+  it("says that an integration did not load, unless it is paused", async () => {
+    integration = null;
+    const job = await setup("lamps", { settings: { hub: "http://x" } });
+    expect(job).toMatchObject({ status: "failed", error: { code: "integration_not_loaded" } });
+    // Its download had failed when Sowel started: a second try brings it back.
+    const back = { isConfigured: () => true, start: vi.fn(), stop: vi.fn() };
+    load.mockImplementationOnce(async () => {
+      integration = back;
+    });
+    expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
+    integration = null;
+    paused = true;
     expect((await setup("lamps", { settings: { hub: "http://x" } })).status).toBe("done");
   });
 });

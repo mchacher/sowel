@@ -40,13 +40,29 @@ export interface SetupRunnerDeps {
     | "externalValues"
     | "mergeExternal"
     | "requiredFields"
+    | "shownValues"
   >;
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   manifests: () => PluginManifest[];
+  /** False for an integration that was paused. */
+  enabled: (integrationId: string) => boolean;
+  /** Load an installed integration that is not running, and start it. */
+  load: (integrationId: string) => Promise<void>;
+  /** An integration of the catalogue that is not installed. A personal one is not offered. */
+  offered: (integrationId: string) => OfferedPackage | undefined;
+  installPackage: (offered: OfferedPackage, confirmed: boolean) => Promise<void>;
   settingInfo?: (integrationId: string, key: string) => SettingInfo | undefined;
   eventBus: EventBus;
   logger: Logger;
+}
+
+/** What the catalogue knows of a package before it is there. */
+export interface OfferedPackage {
+  manifest: PluginManifest;
+  compatible: boolean;
+  /** Set when it is a third party's: the admin has to accept it. */
+  communityOwner?: string;
 }
 
 type NewChoice = Extract<SourceChoice, { kind: "new" }>;
@@ -81,8 +97,9 @@ const NAME_LENGTH = 60;
 const bad = (code: string, message: string) => new ServiceError(400, code, message);
 
 /**
- * Carries out what an admin asked in one form (spec 243, FR10): install the
- * services, in order, give them to the integration, save its settings, start it.
+ * Carries out what an admin asked in one form (spec 243, FR10): download the
+ * integration when it is not there, install the services, in order, give them
+ * to the integration, save its settings, start it.
  *
  * On the server, so that closing the page changes nothing, and one at a time.
  * Everything is checked before anything starts. A failure keeps what is done:
@@ -92,6 +109,8 @@ export class SetupRunner {
   private logger: Logger;
   private job: SetupJob | null = null;
   /** Between the request and the first step: checking asks Docker. */
+  /** What the job was asked, see `view`. */
+  private asked: SetupRequest | null = null;
   private checking: { integrationId: string | null } | null = null;
   /**
    * Per integration, then per service: what its failed job installed, for the
@@ -101,6 +120,12 @@ export class SetupRunner {
 
   constructor(private deps: SetupRunnerDeps) {
     this.logger = deps.logger.child({ module: "setup-runner" });
+  }
+
+  /** The same, with what was asked: for an administrator only. */
+  view(): SetupJob | null {
+    const job = this.current();
+    return job && this.asked ? { ...job, request: structuredClone(this.asked) } : job;
   }
 
   /** The job in progress, or the last one that failed. */
@@ -121,7 +146,30 @@ export class SetupRunner {
   // ── Starting ──────────────────────────────────────────────
 
   start(integrationId: string, request: SetupRequest): Promise<SetupJob> {
-    return this.exclusive(integrationId, () => this.planSetup(integrationId, request));
+    return this.exclusive(
+      integrationId,
+      () => this.planSetup(integrationId, request),
+      () => this.withoutSecrets(integrationId, request),
+    );
+  }
+
+  private withoutSecrets(integrationId: string, request: SetupRequest): SetupRequest {
+    const manifest = this.manifestOf(integrationId) ?? this.deps.offered(integrationId)?.manifest;
+    const shown = (key: string) =>
+      manifest?.settings?.some((s) => s.key === key && s.type !== "password") === true;
+    const pick = (all: Record<string, string>, keep: (key: string) => boolean) =>
+      Object.fromEntries(Object.entries(all).filter(([key]) => keep(key)));
+    return {
+      settings: pick(request.settings ?? {}, shown),
+      sources: Object.fromEntries(
+        Object.entries(request.sources ?? {}).map(([capability, choice]) => [
+          capability,
+          choice.kind === "external" && "values" in choice
+            ? { ...choice, values: this.deps.wiring.shownValues(capability, choice.values) }
+            : choice,
+        ]),
+      ),
+    };
   }
 
   /** New values for a service elsewhere, given to all who use it. */
@@ -156,6 +204,7 @@ export class SetupRunner {
   private async exclusive(
     integrationId: string | null,
     plan: () => Promise<Task[]>,
+    asked: () => SetupRequest | null = () => null,
   ): Promise<SetupJob> {
     if (this.checking || this.job?.status === "running") {
       throw new ServiceError(409, "setup_running", "Another setup is in progress", undefined, {
@@ -165,6 +214,7 @@ export class SetupRunner {
     this.checking = { integrationId };
     try {
       const tasks = await plan();
+      this.asked = asked();
       this.job = {
         integrationId,
         status: "running",
@@ -190,7 +240,7 @@ export class SetupRunner {
       step.status = "running";
       tell();
       try {
-        if (job.integrationId && !this.manifestOf(job.integrationId)) {
+        if (step.kind !== "package" && job.integrationId && !this.manifestOf(job.integrationId)) {
           throw new ServiceError(409, "integration_removed", "The integration was removed");
         }
         await run(step);
@@ -233,10 +283,9 @@ export class SetupRunner {
   // ── Planning: everything is refused here, or not at all ───
 
   private async planSetup(integrationId: string, request: SetupRequest): Promise<Task[]> {
-    const manifest = this.manifestOf(integrationId);
-    if (!manifest) {
-      throw new ServiceError(404, "unknown_plugin", "This integration is not installed");
-    }
+    const installed = this.manifestOf(integrationId);
+    const offered = installed ? undefined : this.checkOffered(integrationId, request);
+    const manifest = installed ?? offered!.manifest;
     const settings = this.checkSettings(manifest, request.settings ?? {});
     const sources = request.sources ?? {};
     const needs = requirementsOf(manifest);
@@ -269,6 +318,27 @@ export class SetupRunner {
       }
     };
 
+    const tasks: Task[] = [];
+    if (offered) {
+      tasks.push({
+        step: { kind: "package", integrationId, status: "pending" },
+        run: async () => {
+          // Those of a former install would start it on a source left since.
+          const former = needs
+            .flatMap((n) => Object.values(n.settings))
+            .map((key) => `integration.${integrationId}.${key}`)
+            .filter((key) => this.deps.settingsManager.get(key));
+          this.deps.settingsManager.setMany(Object.fromEntries(former.map((key) => [key, ""])));
+          try {
+            await this.deps.installPackage(offered, request.confirmed === true);
+          } catch (err) {
+            if (err instanceof ServiceError) throw err;
+            const why = err instanceof Error ? err.message : String(err);
+            throw new ServiceError(503, "download_failed", why, { cause: err });
+          }
+        },
+      });
+    }
     /** What to install or to get running, with the capabilities each relies on. */
     const units = new Map<string, { relies: string[]; tasks: Task[] }>();
     const unitsBehind = (capability: string): string[] => {
@@ -365,7 +435,6 @@ export class SetupRunner {
       }
     }
     // What the others rely on first, whether it is new or only stopped.
-    const tasks: Task[] = [];
     const placed = new Set<string>();
     const place = (key: string): void => {
       const unit = units.get(key);
@@ -435,6 +504,26 @@ export class SetupRunner {
       run: () => this.restart(integrationId),
     });
     return tasks;
+  }
+
+  private checkOffered(integrationId: string, request: SetupRequest): OfferedPackage {
+    const offered = this.deps.offered(integrationId);
+    if (!offered) {
+      throw new ServiceError(404, "unknown_plugin", "This integration is not in the catalogue");
+    }
+    if (!offered.compatible) {
+      throw new ServiceError(409, "sowel_too_old", "This integration needs a newer Sowel");
+    }
+    if (offered.communityOwner && request.confirmed !== true) {
+      throw new ServiceError(
+        409,
+        "community_confirmation",
+        "This integration is a third party's: its installation has to be confirmed",
+        undefined,
+        { owner: offered.communityOwner },
+      );
+    }
+    return offered;
   }
 
   private checkSettings(
@@ -701,7 +790,8 @@ export class SetupRunner {
       const id = c.kind === "new" ? reused.get(c.serviceId) : undefined;
       return id ? [id] : [];
     });
-    const linked = this.deps.wiring.sources(integrationId).flatMap((s) => {
+    const now = this.manifestOf(integrationId) ? this.deps.wiring.sources(integrationId) : [];
+    const linked = now.flatMap((s) => {
       const choice = sources[s.capability];
       const stay = !choice || (choice.kind === "new" && s.multiple);
       return stay ? s.instances : [];
@@ -768,7 +858,20 @@ export class SetupRunner {
 
   private async restart(integrationId: string): Promise<void> {
     const plugin = this.deps.integrationRegistry.getById(integrationId);
-    if (!plugin) return; // paused: it reads its settings when it is resumed
+    if (!plugin) {
+      // Paused, it reads its settings when it is resumed.
+      if (!this.deps.enabled(integrationId)) return;
+      // Its download may have failed when Sowel started: once more, and it starts by itself.
+      await this.deps.load(integrationId).catch((err: unknown) => {
+        this.logger.error({ err, integrationId }, "Integration could not be loaded");
+      });
+      if (this.deps.integrationRegistry.getById(integrationId)) return;
+      throw new ServiceError(
+        409,
+        "integration_not_loaded",
+        "The integration is installed but could not be loaded",
+      );
+    }
     const work = restartIntegration(this.deps.integrationRegistry, plugin);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {

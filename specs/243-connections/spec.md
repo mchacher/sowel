@@ -36,23 +36,26 @@ This spec merges the three pages into one, "Connections", and keeps two notions:
 - One "Connections" entry in the Administration menu, in the group and place of Integrations. It replaces Integrations, Plugins and Services. Admin only.
 - Routes: `/connections`, `/connections/add`, `/connections/add/:id`, `/connections/:id`, `/connections/services/:instanceId`, `/connections/services/external/:key`.
 - Former addresses keep their target: `/services/:id` opens that service, `/integrations?open=<id>` that integration, `/integrations`, `/plugins` and `/services` the list.
-- The menu badge counts the integrations to update. The top bar names the page, on a phone too.
+- The menu badge counts the integrations and the services to update, in light blue: an update is no fault. The top bar names the page, on a phone too.
 - An integration carries the name of what it brings: "Zigbee" for the `zigbee2mqtt` package, which relies on the service "Zigbee2MQTT". The same name is used on every page that shows it, the Devices tabs and the updates panel included. Ids do not change.
 
 ### FR2: The list
 
 - Integrations first, services below. The Services section is hidden when there is none.
-- An integration row: icon, name, number of devices. A second line only when there is something to say (FR8). The whole row opens its page.
+- An integration row: icon, name, then its state in words behind a dot ("Connected", or the fault of FR8) and its number of devices. A colour only when something is wrong: orange asks for something, red does not work, grey waits or is paused. A third line only when there is something to add: the reason the integration gives, a new version, a failed update. The whole row opens its page.
+- The button that settles the fault is on the row: "Reconnect", "Retry", "Resume", "Start", "Finish". One that waits for a shared service has none, the cause is said once above.
+- "⋯" at the end of a row opens its other actions, in words: refresh (when the integration polls), restart, pause; for a service its interface (when it has one), its log, restart, stop or start. On a phone, a sheet. There is none while the row is being installed or updated.
+- Stopping a service that integrations use asks first, and names those it cuts off. The same on its page.
 - Order: those to fix, then silent, waiting for a service, fine, paused; then by number of devices.
-- A service row: name, state when it is not running, and who uses it: "For Zigbee", "For 7 integrations", "For Zigbee2MQTT" when only another service does, "Not used". A service on another machine is listed with "On another machine".
-- The bulk update banner of the Plugins page is kept above the list, with the names of FR1. A single update shows on its row.
+- A service row: name, state, and who uses it: "For Zigbee", "For 7 integrations", "For Zigbee2MQTT" when only another service does, "Not used". A service on another machine is listed with "On another machine".
+- An update shows on its row, "Version 2.13.0 available" with "Update", then under way, then, if it failed, which version is still in place. From two, integrations and services together, a banner above the list updates them all. It is no alarm: a card, without red.
 - The attached Solite box keeps its row, which opens the Solite page.
 - Empty house: "Where to start?", with the integrations the catalogue marks as featured, and a link to the whole catalogue.
 
 ### FR3: An integration's page
 
 - Name, state, number of devices (a link to the Devices page filtered on it), and "Add a device" when the integration has a way to add one (FR9).
-- The fault, if any, with its action (FR8). A newer version, with "Update".
+- The fault, if any, with its action (FR8). A newer version, with "Update" and a link to what it brings; if it failed, why.
 - **Settings**: every setting of the integration, credentials included, plus the inputs of the services it is the only one able to use (the Zigbee dongle and channel). One form for both. Settings filled by a service are not shown. A stored password reads "Hidden" and is kept when its field is left empty. Technical settings are folded.
 - When the integration uses several instances of one service (two Zigbee dongles), their inputs are grouped under each instance's name, and "Add another one" installs one more.
 - **Services used**: each one with its state and a link, and "Change" (FR6).
@@ -113,15 +116,15 @@ One fault per integration, the first that applies. It gives the text of the row 
 | Its own service is down                | The reason ("USB dongle unplugged") | The one of spec 238 (choose, start, recreate) |
 | A shared service is down               | "Waiting for Mosquitto"             | See Mosquitto                                 |
 | Never configured                       | "To finish"                         | Resume                                        |
-| Account expired                        | "The Netatmo account must sign in"  | Sign in again                                 |
-| Credentials refused                    | "Panasonic refuses the connection"  | Correct, in the settings already typed        |
-| No connection                          | "No connection"                     | Try again, and the integration's own message  |
+| Signed out of the maker's site         | "Must sign in again"                | Sign in                                       |
+| No connection                          | "No connection"                     | Try again; the integration's own message      |
 | Every device offline for over two days | "Offline for 30 days"               | Try again                                     |
 
 - Missing means `requires` not met in the sense of spec 238 (`PluginRequirementView.met`), never "Connected" beside it.
 - A service is an integration's own when no other integration of the catalogue can use it. Its fault is then the integration's.
 - The fault of a shared service is said once, on top of the list, with the button that fixes it and the integrations it stops, the paused ones left out. If several services of a chain are down, each says its own fault: a USB dongle unplugged while the broker is stopped is not hidden by it.
-- "No connection" shows `statusDetail` when the integration gives one, and links to the logs filtered on it.
+- "No connection" shows `statusDetail` when the integration gives one, and links to the logs filtered on it. Refused credentials read this way: no plugin tells them apart from another failure.
+- The maker's site sends back to the integration's page, which says whether the account is linked.
 
 ### FR9: Adding a device
 
@@ -138,14 +141,14 @@ The server name to copy is this machine's address **on the local network**, neve
 
 ### FR10: Installation carried by the server
 
-- The server does the whole sequence: services in order, links, settings, start. Leaving, reloading or closing the page changes nothing. The page finds the progress again.
+- The server does the whole sequence: the integration itself, its services in order, links, settings, start. An integration from a personal source is the exception: its fingerprint is confirmed and it is installed first, from the page. Leaving, reloading or closing the page changes nothing. The page finds the progress again.
 - One at a time. Another integration's page says that one is running, for which one, and does not start a second.
 - A failure stops the sequence, keeps what is done and says why. "Try again" goes on from there: what was installed is taken as it is.
 - If Sowel itself restarts midway, the integration shows as missing a service (FR8), and "Finish the installation" goes on.
 
 ### FR11: Removing
 
-- The confirmation counts the devices that leave and the equipments that stay without data, and says whether a new install links them again.
+- The confirmation counts the devices that stop giving news. They stay in Sowel, as today, and a new install finds them again with their equipments.
 - It offers to remove the services nothing will use any more, those that depend on others first. Data is kept, and the text says a new install will ask to take it back.
 - A service still used cannot be removed. Its page names who uses it, integrations and services.
 
@@ -175,6 +178,7 @@ Names, groups, ways to add a device, needs, probes, labels of capabilities and a
 - [ ] AC12: a made-up integration and a made-up service, present only as data in the tests, install, fail, change source and uninstall like the real ones.
 - [ ] AC13: no refused call is silent.
 - [ ] AC14: no horizontal scroll at 360 px; dark theme, French and English, keyboard: a dialog takes the focus, keeps it and gives it back.
+- [ ] AC15: from the list, without opening a page: the state of everything, restart, pause, stop, update and the action of each fault.
 
 ## Edge cases
 

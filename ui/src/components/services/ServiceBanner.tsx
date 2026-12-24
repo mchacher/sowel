@@ -111,7 +111,7 @@ export function ServiceBanner({
         title={why}
         actions={
           <>
-            {button(btnPrimary, "services.action.seeLogs", onShowLogs)}
+            {button(btnSecondary, "services.action.seeLogs", onShowLogs)}
             {button(btnSecondary, "services.action.restart", () => void act("restart"))}
           </>
         }
@@ -131,7 +131,7 @@ export function ServiceBanner({
     notice = (
       <Notice
         kind="warn"
-        title={t(`services.banner.differs.${differs.capability}`, { name })}
+        title={t("services.banner.differs", { name })}
         actions={
           differs.source ? (
             <button
@@ -158,7 +158,7 @@ export function ServiceBanner({
         title={t("services.banner.update", { name, version: updateVersions(instance).to })}
         actions={
           <>
-            {button(btnPrimary, "services.action.update", onUpdate)}
+            {button(btnSecondary, "services.action.update", onUpdate)}
             <a
               href={instance.changelog}
               target="_blank"

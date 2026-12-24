@@ -25,9 +25,10 @@ export function categoryOf(manifest: PluginManifest): RecipeCategoryId {
     : "other";
 }
 
-/** Localized manifest name with fallback (same rule as the page helpers). */
+/** Localized name with fallback: what it brings (spec 243), else the package's own. */
 export function localizedName(manifest: PluginManifest, lang: string): string {
-  return manifest.i18n?.[lang]?.name ?? manifest.name;
+  const { name } = manifest.connection ?? {};
+  return (lang === "fr" ? name?.fr : name?.en) ?? manifest.i18n?.[lang]?.name ?? manifest.name;
 }
 
 /** Localized manifest description with fallback. */

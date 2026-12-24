@@ -5,7 +5,7 @@ This page walks you through installing Sowel, logging in for the first time, and
 ## Prerequisites
 
 - **Docker** (recommended) or **Node.js 24+** for manual installation
-- At least one integration installed from the in-app catalogue (**Administration > Plugins**). Sowel ships with plugins for Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, and more. New plugins install in seconds and the list grows over time.
+- At least one integration installed from the in-app catalogue (**Administration > Connections**). Sowel ships with plugins for Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, and more. New plugins install in seconds and the list grows over time.
 
 !!! tip "Fresh host?"
 If Docker is not yet installed on your machine, or if you plan to use MQTT plugins (Zigbee2MQTT, Tasmota, Shelly...) without an existing broker, read [Preparing the Host](host-setup.md) first. That page covers Docker and Mosquitto setup on Raspberry Pi, Debian and Ubuntu.
@@ -115,13 +115,13 @@ You can fine-tune sunrise/sunset offsets later from **Administration > Property*
 
 ### Step 2: Install and configure integrations
 
-Open **Administration > Plugins** in the sidebar to browse the catalogue, then **Administration > Integrations** to configure the ones you installed.
+Open **Administration > Connections** in the sidebar and choose **Add**. Pick what you already have at home, fill in what is asked, then **Add** again. If the integration needs a program such as an MQTT broker, Sowel offers to install it in the same form.
 
-![Integrations page](../screenshots/getting-started-integrations-en.png)
+![Connections page](../screenshots/connections-en.png)
 
-Each integration has its own settings panel. Settings vary: some need an MQTT broker URL (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), some need a cloud account (Panasonic, MCZ), some need OAuth credentials (Netatmo, Legrand, SmartThings). Each one ships with a help text describing what it expects. Once the required fields are filled, **Save and start** at the bottom of the panel saves the settings and starts the integration in one click.
+Settings vary: some go through an MQTT broker (Zigbee2MQTT, LoRa2MQTT, Tasmota, Shelly), some need a cloud account (Panasonic, MCZ), some need OAuth credentials (Netatmo, Legrand, SmartThings). See [Connections](connections.md) for each case.
 
-Each integration shows a **connection status indicator** (green = connected). You can start, stop, or reload an integration without restarting the engine.
+An integration that works shows only its name and its number of devices. Otherwise its row says what is wrong.
 
 !!! tip
 Integration settings are stored in the database, not in environment files. You configure everything from the UI.
@@ -139,7 +139,7 @@ Once an integration connects, devices appear automatically. The table shows:
 - Connection status (green dot = online)
 - Equipment binding (if already assigned)
 
-Use the integration tabs at the top to filter by source. If devices do not appear, check that your integration is connected (green indicator) and that devices are paired with your coordinator or registered in your cloud account.
+Use the integration tabs at the top to filter by source. If devices do not appear, check that **Administration > Connections** reports nothing for your integration and that devices are paired with your coordinator or registered in your cloud account.
 
 !!! tip "Devices from a second Zigbee coordinator are missing"
 Each Zigbee2MQTT instance has its own base topic, and the plugin only listens to the topics you list in its **Zigbee2MQTT Base Topic(s)** setting. If a whole network is missing, its base topic is probably absent from that list — see [Several Zigbee coordinators](host-setup.md#several-zigbee-coordinators). If the list is right, the devices are there but sorted under their base topic prefix, at the bottom of the table.

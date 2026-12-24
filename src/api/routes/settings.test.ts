@@ -235,4 +235,22 @@ describe("internal settings (spec 181)", () => {
     });
     expect(res.statusCode).toBe(200);
   });
+
+  it("keeps only an address of the house as this machine's (spec 243)", async () => {
+    app = await buildApp({ authed: true });
+    const put = (address: string) =>
+      app!.inject({
+        method: "PUT",
+        url: "/api/v1/settings",
+        payload: { "system.lan_address": address },
+      });
+    for (const bad of ["sowel.example.org", "8.8.8.8", "172.32.0.1", "192.168.1.300", "10.1"]) {
+      const res = await put(bad);
+      expect(res.statusCode, bad).toBe(400);
+      expect(res.json().code).toBe("invalid_setting");
+    }
+    for (const good of ["10.0.0.4", "172.16.0.1", "172.31.9.9", "192.168.1.20", ""]) {
+      expect((await put(good)).statusCode, good).toBe(200);
+    }
+  });
 });

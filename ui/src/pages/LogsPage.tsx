@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { Play, Pause, Trash2, ChevronDown, ChevronRight } from "lucide-react";
 import { fetchLogs, setLogLevel } from "../api";
 import { useAuth } from "../store/useAuth";
@@ -41,12 +42,14 @@ export function LogsPage() {
   const isAuthenticated = useAuth((s) => s.isAuthenticated);
 
   // State
+  // From the page of an integration: its own lines.
+  const [query] = useSearchParams();
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [modules, setModules] = useState<string[]>([]);
   const [currentLevel, setCurrentLevel] = useState<string>("info");
   const [live, setLive] = useState(true);
   const [filterLevel, setFilterLevel] = useState<string>("");
-  const [filterModule, setFilterModule] = useState<string>("");
+  const [filterModule, setFilterModule] = useState<string>(() => query.get("module") ?? "");
   const [filterSearch, setFilterSearch] = useState<string>("");
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
 
@@ -180,7 +183,7 @@ export function LogsPage() {
           className="px-3 py-1.5 text-small bg-background border border-border rounded-sm text-text focus:outline-none focus:border-primary"
         >
           <option value="">{t("logs.allModules")}</option>
-          {modules.map((m) => (
+          {[...new Set([...modules, filterModule])].filter(Boolean).map((m) => (
             <option key={m} value={m}>
               {m}
             </option>

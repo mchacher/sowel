@@ -1,9 +1,10 @@
 /* eslint-disable react-refresh/only-export-components -- small shared kit: class names and helpers beside the components */
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { SharedAccessStatus } from "../../types";
+import { useDialogFocus } from "../../lib/use-dialog-focus";
 import { FIELD_LABEL } from "../ui/text-roles";
 
 // ============================================================
@@ -22,6 +23,12 @@ export const btnSecondary =
   "px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
 export const btnDanger =
   "px-3 py-2 text-small font-medium text-error border border-error/40 rounded-sm hover:bg-error/10 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
+/** Only in the dialog that asks to confirm. */
+export const btnDangerFill =
+  "px-4 py-2 text-small font-medium bg-error text-on-status rounded-sm hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer disabled:cursor-default";
+/** The one button of a page that adds something to it. */
+export const btnAdd =
+  "inline-flex items-center justify-center gap-2 text-small font-semibold text-primary bg-surface border border-primary rounded-sm hover:bg-primary-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
 export const iconBtn =
   "p-1.5 rounded-sm text-text-tertiary hover:text-text hover:bg-border-light transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-default";
 
@@ -72,6 +79,8 @@ export function Dialog({
   wide?: boolean;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -85,10 +94,12 @@ export function Dialog({
       onClick={onClose}
     >
       <div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`m-auto bg-surface rounded-lg p-4 sm:p-6 w-full shadow-lg ${
+        tabIndex={-1}
+        className={`m-auto focus:outline-none bg-surface rounded-lg p-4 sm:p-6 w-full shadow-lg ${
           wide ? "max-w-[640px]" : "max-w-md"
         }`}
         onClick={(e) => e.stopPropagation()}

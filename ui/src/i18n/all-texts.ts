@@ -2,6 +2,8 @@
 // importing it in the app would put all the texts back in the first load.
 import enMain from "./locales/en.json";
 import frMain from "./locales/fr.json";
+import enConnections from "./locales/connections.en.json";
+import frConnections from "./locales/connections.fr.json";
 import enEquipment from "./locales/equipment.en.json";
 import frEquipment from "./locales/equipment.fr.json";
 import enRecipes from "./locales/recipes.en.json";
@@ -9,5 +11,5 @@ import frRecipes from "./locales/recipes.fr.json";
 import enServices from "./locales/services.en.json";
 import frServices from "./locales/services.fr.json";
 
-export const en = { ...enMain, ...enEquipment, ...enRecipes, ...enServices };
-export const fr = { ...frMain, ...frEquipment, ...frRecipes, ...frServices };
+export const en = { ...enMain, ...enConnections, ...enEquipment, ...enRecipes, ...enServices };
+export const fr = { ...frMain, ...frConnections, ...frEquipment, ...frRecipes, ...frServices };

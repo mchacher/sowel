@@ -14,8 +14,8 @@ describe("package updates (spec 242)", () => {
       pkg("recipe"),
     ]);
     expect(counts).toEqual({ integrations: 2, recipes: 1, total: 3 });
-    expect(packageUpdates("/plugins", counts)).toBe(2);
+    expect(packageUpdates("/connections", counts)).toBe(2);
     expect(packageUpdates("/recipes", counts)).toBe(1);
-    expect(packageUpdates("/services", counts)).toBe(0);
+    expect(packageUpdates("/devices", counts)).toBe(0);
   });
 });

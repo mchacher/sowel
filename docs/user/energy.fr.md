@@ -36,7 +36,7 @@ InfluxDB est obligatoire et démarre avec Sowel via Docker Compose. Au premier l
 
 ### Étape 1 : connecter une intégration énergie
 
-Installez un plugin qui fournit des devices de compteur d'énergie (parcourez le catalogue depuis **Administration > Plugins**) et configurez-le depuis **Administration > Intégrations**. Tout plugin qui expose un device avec des données `energy` ou `power` convient.
+Ajoutez une intégration qui fournit des devices de compteur d'énergie depuis **Administration > Connexions**. Toute intégration qui expose un device avec des données `energy` ou `power` convient.
 
 ### Étape 2 : créer le compteur d'énergie principal
 
@@ -334,7 +334,7 @@ L'agrégateur garde aussi en mémoire les cumuls (heure, jour, mois, année) que
 
 ### Aucune donnée n'apparaît sur la page Énergie
 
-1. Vérifiez que l'intégration qui fournit votre device de compteur est connectée (indicateur vert dans **Administration > Intégrations**)
+1. Vérifiez que l'intégration qui fournit votre device de compteur est connectée (**Administration > Connexions** ne signale rien pour elle)
 2. Vérifiez que l'équipement existe (Compteur principal et/ou Compteur de production) et qu'il est lié à un device qui émet réellement la donnée `energy`
 3. Attendez au moins un cycle de remontée ; la fréquence exacte dépend du plugin, mais c'est typiquement quelques minutes au maximum
 4. Consultez **Administration > Logs** pour les messages des modules `history-writer` ou `energy-aggregator`
