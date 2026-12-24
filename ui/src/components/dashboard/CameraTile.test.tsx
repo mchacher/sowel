@@ -90,7 +90,7 @@ describe("camera tile (spec 252)", () => {
   it("on a phone, the picture fills the tile, blurred when monitoring is off", () => {
     const on = render(<MobileWidgetCard widget={widget} equipment={camera(true)} />);
     expect(pictures(on.container)).toEqual(["blob:view"]);
-    expect(on.container.textContent).toMatch(/active|on$/i);
+    expect(on.container.textContent).toMatch(/, (Monitoring on|Surveillance active)$/);
     on.unmount();
     const off = render(<MobileWidgetCard widget={widget} equipment={camera(false)} />);
     expect(pictures(off.container)).toEqual(["data:last"]);
