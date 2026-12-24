@@ -1,5 +1,6 @@
 import { Component } from "react";
 import type { ReactNode, ErrorInfo } from "react";
+import { btnPrimary } from "./ui/buttons";
 
 interface Props {
   children: ReactNode;
@@ -62,10 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
               >
                 Dismiss
               </button>
-              <button
-                onClick={this.handleReload}
-                className="px-4 py-2 text-small font-medium rounded-sm bg-primary-fill text-white hover:bg-primary-fill-hover transition-colors"
-              >
+              <button onClick={this.handleReload} className={btnPrimary}>
                 Reload page
               </button>
             </div>

@@ -6,6 +6,7 @@ import type { LocalBackup } from "../api";
 import { localDateStr } from "../lib/local-date";
 import { currentLocale, formatBytes } from "../lib/format";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { btnDangerFill, btnDangerSm, btnSecondary } from "../components/ui/buttons";
 
 export function BackupPage() {
   const { t } = useTranslation();
@@ -122,18 +123,14 @@ export function BackupPage() {
           )}
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="flex items-center gap-1.5 px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
-            >
+            <button onClick={handleExport} disabled={exporting} className={btnSecondary}>
               {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
               {t("backup.export")}
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
-              className="flex items-center gap-1.5 px-4 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
+              className={btnSecondary}
             >
               {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
               {t("backup.import")}
@@ -185,7 +182,7 @@ export function BackupPage() {
                   <button
                     onClick={() => setConfirmRestore(backup)}
                     disabled={restoringLocal !== null}
-                    className="flex items-center gap-1 px-3 py-1.5 text-caption font-medium text-error border border-error/40 rounded-sm hover:bg-error/10 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                    className={btnDangerSm}
                   >
                     {restoringLocal === backup.filename ? (
                       <Loader2 size={12} className="animate-spin" />
@@ -221,14 +218,14 @@ export function BackupPage() {
               <button
                 onClick={() => setConfirmRestore(null)}
                 disabled={restoringLocal !== null}
-                className="px-4 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                className={btnSecondary}
               >
                 {t("common.cancel")}
               </button>
               <button
                 onClick={() => handleRestoreLocal(confirmRestore)}
                 disabled={restoringLocal !== null}
-                className="flex items-center gap-1.5 px-4 py-2 text-small font-medium bg-error text-on-status rounded-sm hover:bg-error/80 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                className={btnDangerFill}
               >
                 {restoringLocal !== null && <Loader2 size={14} className="animate-spin" />}
                 {t("backup.restore")}

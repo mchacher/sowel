@@ -6,6 +6,7 @@ import { useAuth } from "../../store/useAuth";
 import { SowelLogo } from "../layout/SowelLogo";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary } from "../ui/buttons";
 
 /**
  * First-login Home setup wizard. Blocks the app when:
@@ -181,11 +182,7 @@ export function HomeSetupWizard() {
             <div className="text-caption text-error bg-error/10 px-3 py-2 rounded-sm">{error}</div>
           )}
 
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="w-full px-4 py-2.5 text-body font-semibold text-white bg-primary-fill hover:bg-primary-fill-hover disabled:opacity-40 disabled:cursor-not-allowed rounded-sm transition-colors inline-flex items-center justify-center gap-2"
-          >
+          <button type="submit" disabled={!canSubmit} className={`${btnPrimary} w-full`}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : null}
             {t("setup.home.submit", "Continuer")}
           </button>

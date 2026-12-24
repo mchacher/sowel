@@ -1128,6 +1128,7 @@ export type EngineEvent =
       reason: string | null;
     }
   | { type: "service.removed"; instanceId: string }
+  | { type: "service.setup.changed"; job: SetupJob | null }
   | ({ type: "service.operation.progress" } & ServiceProgress)
   | { type: "device.discovered"; device: Device }
   | { type: "device.removed"; deviceId: string; deviceName: string }
@@ -1888,7 +1889,129 @@ export interface PluginManifest {
   i18n?: Record<string, { name: string; description: string }>;
   /** Free-form registry tags — feed the search index (spec 137). */
   tags?: string[];
+  /** Spec 238 — what the integration needs beside itself. */
+  requires?: PluginRequirement[];
+  /** Spec 243 — how the Connections page presents it. */
+  connection?: ConnectionInfo;
 }
+
+/** How devices come in through an integration (spec 243). */
+export type ConnectionKind = "pairing" | "push" | "account" | "local" | "none";
+
+/** What an admin reads about an integration (spec 243). Everything is optional. */
+export interface ConnectionInfo {
+  name?: LocalizedText;
+  examples?: LocalizedText;
+  group?: string;
+  featured?: boolean;
+  own?: LocalizedText;
+  account?: string;
+  portal?: string;
+  keywords?: string[];
+  kind?: ConnectionKind;
+  menu?: LocalizedText;
+  guide?: { how: LocalizedText; trouble?: LocalizedText[] };
+  settings?: Record<string, SettingInfo>;
+}
+
+export interface SettingInfo {
+  label?: LocalizedText;
+  help?: LocalizedText;
+  unit?: LocalizedText;
+  min?: number;
+  max?: number;
+  pattern?: string;
+  advanced?: boolean;
+}
+
+export interface PluginRequirement {
+  capability: string;
+  /** Field of the capability → key of the integration's own setting. */
+  settings: Record<string, string>;
+  combine?: "single" | "comma-list";
+  optional?: boolean;
+}
+
+/** Spec 243 — what a capability is when it runs elsewhere. */
+export interface CapabilityInfo {
+  label: LocalizedText;
+  fields: CapabilityField[];
+  probe?: { kind: "mqtt" | "tcp"; url: string };
+  /** Service id → what a device of the house signs in with. */
+  deviceAccess?: Record<string, { username: string; secret: string }>;
+}
+
+export interface CapabilityField {
+  key: string;
+  label: LocalizedText;
+  required?: boolean;
+  secret?: boolean;
+  placeholder?: string;
+}
+
+/** Where an integration takes a capability from, as sent to the server. */
+export type SetupSource =
+  | { kind: "instance"; instanceIds: string[]; inputs?: Record<string, ServiceInputValue> }
+  | {
+      kind: "new";
+      serviceId: string;
+      name?: string;
+      inputs?: Record<string, ServiceInputValue>;
+      keptData?: string;
+    }
+  | { kind: "external"; key: string }
+  | { kind: "external"; values: Record<string, string> }
+  | { kind: "none" };
+
+export interface SetupRequest {
+  settings?: Record<string, string>;
+  sources?: Record<string, SetupSource>;
+  alsoFor?: Record<string, string[]>;
+  confirmed?: boolean;
+}
+
+export interface SetupStep {
+  kind: "package" | "service" | "run" | "open" | "move" | "settings" | "link" | "start";
+  serviceId?: string;
+  instanceId?: string;
+  integrationId?: string;
+  capability?: string;
+  status: "pending" | "running" | "done" | "failed";
+}
+
+/** One setup at a time, carried by the server. */
+export interface SetupJob {
+  integrationId: string | null;
+  status: "running" | "done" | "failed";
+  steps: SetupStep[];
+  /** `port`: the one already taken, when that is the reason. */
+  error: { code: string; message: string; port?: number } | null;
+  startedAt: string;
+  /** What was asked, without a secret. Only when it is read, never in an event. */
+  request?: SetupRequest;
+}
+
+export interface ExternalService {
+  key: string;
+  capability: string;
+  /** Without the secrets. */
+  values: Record<string, string>;
+  integrations: string[];
+  instances: string[];
+}
+
+export interface IntegrationSource {
+  capability: string;
+  optional: boolean;
+  multiple: boolean;
+  /** Setting keys it fills. */
+  settings: string[];
+  instances: string[];
+  external: string | null;
+}
+
+/** `malformed`: not an address of this kind, nothing was tried. */
+export type ProbeResult = "ok" | "unreachable" | "refused" | "malformed" | "unknown";
 
 export interface PluginInfo {
   manifest: PluginManifest;
@@ -1930,15 +2053,38 @@ export interface IntegrationInfo {
   statusDetail?: string;
   /** Spec 238: the managed service at fault, when there is one. */
   serviceIssue?: ServiceIssue;
+  /** Spec 243: every service at fault, the one that causes the others first. */
+  serviceIssues?: ServiceIssue[];
+  /** Spec 243: where each requirement comes from, and the capabilities missing. */
+  sources?: IntegrationSource[];
+  missing?: string[];
+  connection?: ConnectionInfo;
   deviceCount: number;
   offlineDeviceCount: number;
+  /** Spec 243: the last time one of its devices was heard. */
+  lastSeen?: string;
   pluginVersion?: string;
+  latestVersion?: string;
   /** Persistent enable flag from the plugins table. When false the plugin is
    * not loaded at boot, regardless of `configured` or its runtime `status`. */
   enabled?: boolean;
   supportsOAuth?: boolean;
+  /** Spec 243: Sowel can open its network to a new device. */
+  supportsPairing?: boolean;
+  /** Spec 243: it can read its list of devices again. */
+  supportsRefresh?: boolean;
   /** Spec 230 — a core integration (Solite, the annexes' devices): no settings, no actions. */
   core?: boolean;
+}
+
+/** Spec 243: whether an integration lets a new device in, and for how long. */
+export interface PairingState {
+  open: boolean;
+  secondsLeft: number;
+  /** Devices heard but not known yet. */
+  joining: number;
+  /** The networks one can choose from, when there are several. */
+  networks?: string[];
 }
 
 // ============================================================
@@ -2457,6 +2603,10 @@ export interface ServiceCatalogItem {
     network: "sowel" | "host";
     provides: { capability: string }[];
     preciousData?: boolean;
+    /** Set when it has pages of its own. */
+    ui?: object;
+    /** `publish`: opened to the home network when this input is on. */
+    ports?: { port: number; protocol: string; publish?: { input: string; hostPort: number } }[];
   };
   /** This Sowel is recent enough for it. */
   compatible: boolean;
@@ -2520,6 +2670,8 @@ export interface ServiceInstanceView {
   preciousData: boolean;
   /** An operation is running on it. */
   busy: boolean;
+  /** Its last change did not work, and it runs as it did before. */
+  undone?: { code: string; message: string; at: string } | null;
   state: ServiceState;
   stateReason: string | null;
   createdAt: string;

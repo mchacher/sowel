@@ -1,34 +1,8 @@
 # Plugins
 
-Tout ce que Sowel connecte arrive sous forme de **plugin**. Une installation Sowel neuve n'a aucun plugin : vous choisissez dans le store les intégrations dont vous avez besoin, et seules celles-là tournent sur votre instance.
+Un **plugin** est le paquet dans lequel arrive une intégration ou une recette. Un Sowel neuf n'en a aucun : vous ajoutez les intégrations dont vous avez besoin depuis **Administration > Connexions**, et les recettes depuis **Administration > Recettes**. Voir [Connexions](connections.md) et [Recettes](recipes.md).
 
-Les recettes d'automatisation s'installent de la même façon, depuis leur propre page : **Administration > Recettes**. Voir [Recettes](recipes.md).
-
-Les plugins se gèrent depuis **Administration > Plugins** (admin uniquement).
-
----
-
-## Les deux onglets
-
-**Installés** liste les intégrations de votre instance, avec leur état de connexion et le nombre d'appareils qu'elles alimentent. Sélectionner une ligne ouvre son détail, d'où vous pouvez la désactiver, la réactiver, la mettre à jour ou la désinstaller.
-
-**Store** liste ce que vous pouvez installer. Les entrées viennent du catalogue officiel Sowel, plus vos propres sources personnelles (voir plus bas). Le bouton **Rafraîchir** relit le catalogue immédiatement, utile juste après l'annonce d'un nouveau plugin ou d'une nouvelle version.
-
-Quand une version plus récente d'un plugin installé est disponible, un badge de mise à jour apparaît sur sa ligne (et dans le panneau de mises à jour de la barre du haut). La mise à jour conserve tous vos réglages, appareils, liaisons d'équipements et historiques : seul le code du plugin change.
-
-Quand plusieurs plugins sont en retard, un bandeau au-dessus de la liste les met tous à jour d'un coup. Les paquets installés depuis une source personnelle y sont annoncés à part : chacun demande sa propre confirmation d'empreinte, vous les mettez donc à jour depuis leur ligne.
-
----
-
-## Trouver un plugin
-
-Le **champ de recherche** au-dessus de la liste filtre les deux onglets au fil de la saisie. Il cherche dans les noms, descriptions et mots-clés des plugins, dans la langue affichée, et ignore les accents -- taper `eclairage` trouve `Éclairage`. Cliquez sur la croix dans le champ pour l'effacer.
-
----
-
-## Ce dont un plugin a besoin à côté
-
-Certains plugins ne marchent qu'avec un autre programme : celui de Zigbee2MQTT a besoin d'un broker et de Zigbee2MQTT lui-même. Leur panneau, sous **Administration > Intégrations**, montre alors une partie **Services utilisés**. Choisissez un service que Sowel fait tourner, laissez Sowel en installer un, ou dites que vous avez déjà le vôtre et remplissez les champs. Les champs remplis par un service sont verrouillés jusqu'à ce que vous choisissiez **Détacher**. Voir [Services](services.md).
+Cette page explique d'où vient ce code.
 
 ---
 
@@ -56,11 +30,11 @@ Une source personnelle est un **dépôt GitHub public** qui a au moins une relea
 
 ### Ajouter une source
 
-1. Ouvrez **Administration > Plugins > Store** et descendez jusqu'à **Sources personnelles**.
+1. Dans **Administration > Connexions**, choisissez **Ajouter** et descendez jusqu'à **Sources personnelles**, tout en bas.
 2. Saisissez le dépôt au format `owner/repo` (par exemple `jdoe/sowel-recipe-ma-recette`) et cliquez sur **Ajouter**.
 3. La source apparaît dans la liste avec la version de sa dernière release. Si le dépôt n'a pas encore de release, elle est conservée avec la mention « pas encore de release » et devient installable dès que vous en publiez une.
 
-Le plugin apparaît alors dans le store avec le badge bleu **Perso**. Une recette, dont le nom de dépôt commence par `sowel-recipe-`, apparaît plutôt dans le catalogue de la page **Recettes**. Cette page a la même partie **Sources personnelles**.
+L'intégration apparaît alors dans la liste avec le badge bleu **Perso**. Une recette, dont le nom de dépôt commence par `sowel-recipe-`, apparaît plutôt dans le catalogue de la page **Recettes**. Cette page a la même partie **Sources personnelles**.
 
 ### Installer : la confirmation par empreinte
 
@@ -68,7 +42,7 @@ Quand vous cliquez sur **Installer** pour un plugin personnel, Sowel télécharg
 
 - Confirmer installe exactement le contenu correspondant à cette empreinte et l'**épingle**. Si le fichier change un jour derrière la même version, Sowel le refuse.
 - Chaque **mise à jour** ultérieure réaffiche la même boîte avec la nouvelle version et la nouvelle empreinte, parce que le contenu a changé depuis votre dernière validation. Rien ne se met à jour dans votre dos.
-- La boîte s'affiche **là où vous lancez la mise à jour** : la ligne du plugin, son panneau de détail, ou le panneau de mises à jour de la barre du haut. Le badge **Perso** y figure aussi, pour que l'étape supplémentaire ne soit pas une surprise.
+- La boîte s'affiche **là où vous lancez la mise à jour** : la page de l'intégration, ou le panneau de mises à jour de la barre du haut. Le badge **Perso** y figure aussi, pour que l'étape supplémentaire ne soit pas une surprise.
 
 !!! warning "Vous faites confiance au propriétaire du dépôt"
 Personne ne relit le code d'un plugin personnel. Il s'exécute avec les mêmes privilèges que Sowel lui-même. N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance -- l'empreinte garantit que _ce que_ vous installez ne change jamais silencieusement, pas que le code est sûr.

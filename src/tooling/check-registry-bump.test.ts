@@ -47,6 +47,8 @@ interface Entry {
   version: string;
   owner: string;
   sha256: string;
+  settings?: unknown[];
+  requires?: unknown[];
 }
 
 function entry(over: Partial<Entry> = {}): Entry {
@@ -88,6 +90,8 @@ describe("scripts/check-registry-bump.sh (spec 089, issue #892)", () => {
     type?: string;
     manifestId?: string;
     manifestVersion?: string;
+    settings?: unknown[];
+    requires?: unknown[];
   }): string {
     const prefix = opts.type === "recipe" ? "sowel-recipe" : "sowel-plugin";
     const name = `${prefix}-${opts.id}-${opts.version}.tar.gz`;
@@ -98,6 +102,8 @@ describe("scripts/check-registry-bump.sh (spec 089, issue #892)", () => {
         id: opts.manifestId ?? opts.id,
         version: opts.manifestVersion ?? opts.version,
         type: opts.type ?? "integration",
+        settings: opts.settings,
+        requires: opts.requires,
       }),
     );
     execFileSync("tar", ["czf", join(assets, name), "-C", staging, "manifest.json"]);
@@ -242,6 +248,31 @@ describe("scripts/check-registry-bump.sh (spec 089, issue #892)", () => {
     expect(res.out).toContain("✓ watering 2.0.0");
   });
 
+  it("accepts declarations that are the manifest's own (spec 243)", () => {
+    const settings = [{ key: "host", label: "Host", type: "text", required: true }];
+    const requires = [{ capability: "mqtt-broker", settings: { url: "host" } }];
+    const sha256 = publishAsset({ id: "acme", version: "1.1.0", settings, requires });
+    commitRegistry([entry({ version: "1.1.0", sha256, settings, requires })], "bump");
+
+    expect(run().status).toBe(0);
+  });
+
+  it("rejects declarations typed by hand, even without a new version (spec 243)", () => {
+    const settings = [{ key: "host", label: "Host", type: "text", required: true }];
+    const sha256 = publishAsset({ id: "acme", version: "1.1.0", settings });
+    commitRegistry([entry({ version: "1.1.0", sha256, settings })], "bump");
+    commitRegistry(
+      [entry({ version: "1.1.0", sha256, settings: [], requires: [{ capability: "x" }] })],
+      "hand edit",
+    );
+
+    const res = run();
+
+    expect(res.status).toBe(1);
+    expect(res.out).toContain("settings are not those of the manifest");
+    expect(res.out).toContain("requires are not those of the manifest");
+  });
+
   it("skips when the pull request does not touch the registry", () => {
     writeFileSync(join(dir, "README.md"), "hello\n");
     git("add", "-A");
@@ -259,7 +290,7 @@ describe("scripts/check-registry-bump.sh (spec 089, issue #892)", () => {
     const res = run();
 
     expect(res.status).toBe(0);
-    expect(res.out).toContain("no version or sha256 changed");
+    expect(res.out).toContain("no version, sha256 or declaration changed");
   });
 
   it("rejects an entry that breaks the spec 089 contract, touched or not", () => {

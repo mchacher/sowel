@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -30,12 +30,15 @@ import {
   type InputValues,
   type SourceChoice,
 } from "../../lib/service-form";
+import { formatDateTime } from "../../lib/format";
 import { serviceErrorText } from "../../lib/service-text";
-import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
+import { useShown } from "../../lib/show-problem";
+import { Refusal } from "../shared-access/ui";
 import { InputField, SourceField, TextField, ToggleField } from "./ServiceForm";
-import { btnLink, OperationSteps } from "./ServiceBits";
+import { OperationSteps } from "./ServiceBits";
 import { ManualResult } from "./ManualResult";
 import { SidePanel } from "./SidePanel";
+import { btnPrimary, btnSecondary, btnText } from "../ui/buttons";
 
 export type ServicePanelTarget =
   | { mode: "install" | "manual"; service: ServiceCatalogItem; plugins?: string[] }
@@ -309,7 +312,7 @@ export function ServicePanel({
       footer={
         <>
           {target.mode === "install" && (
-            <button type="button" className={btnLink} onClick={() => setManual(!manual)}>
+            <button type="button" className={btnText} onClick={() => setManual(!manual)}>
               {t(manual ? "services.panel.withSowel" : "services.byHand")}
             </button>
           )}
@@ -318,7 +321,7 @@ export function ServicePanel({
           </button>
           <button
             type="button"
-            className={`${btnPrimary} inline-flex items-center gap-2`}
+            className={btnPrimary}
             onClick={() => void submit()}
             disabled={busy || listing}
           >
@@ -382,7 +385,7 @@ export function ServicePanel({
               <button
                 type="button"
                 aria-expanded={advanced}
-                className={`${btnLink} inline-flex items-center gap-1.5`}
+                className={btnText}
                 onClick={() => setAdvanced(!advanced)}
               >
                 {advanced ? (
@@ -409,34 +412,50 @@ export function ServicePanel({
   );
 }
 
-function KeptDataChoice({
+export function KeptDataChoice({
+  name = "kept-data",
   kept,
   choice,
   onChange,
   missing,
 }: {
+  /** Apart from the others when a form asks for several services. */
+  name?: string;
   kept: KeptData[];
   choice: string | null;
   onChange: (choice: string) => void;
   missing: boolean;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLFieldSetElement>(null);
+  useShown(box);
   const options = [
     ...kept.map((k) => ({
       value: k.containerName,
       label: t("services.kept.reuse", { name: k.name }),
-      text: t("services.kept.reuseHint"),
+      text: [
+        k.createdAt && t("services.kept.since", { date: formatDateTime(k.createdAt) }),
+        t("services.kept.reuseHint"),
+      ]
+        .filter(Boolean)
+        .join(" "),
     })),
     { value: NEW_DATA, label: t("services.kept.fresh"), text: t("services.kept.freshHint") },
   ];
   return (
-    <fieldset className="bg-background rounded-md p-3">
+    <fieldset
+      ref={box}
+      role="radiogroup"
+      tabIndex={-1}
+      aria-invalid={missing || undefined}
+      className="bg-background rounded-md p-3 outline-none"
+    >
       <legend className="sr-only">{t("services.kept.title")}</legend>
       <p className="text-small font-semibold text-text">{t("services.kept.title")}</p>
       {options.map((o) => (
         <RadioRow
           key={o.value}
-          name="kept-data"
+          name={name}
           label={o.label}
           text={o.text}
           checked={choice === o.value}
@@ -518,13 +537,13 @@ function InstallProgress({
                 className={btnSecondary}
                 onClick={() => {
                   onClose();
-                  navigate(`/services/${run.instanceId}`);
+                  navigate(`/connections/services/${run.instanceId}`);
                 }}
               >
                 {t("services.open")}
               </button>
             )}
-            <button type="button" className={`${btnPrimary} ml-auto`} onClick={onClose}>
+            <button type="button" className={`${btnSecondary} ml-auto`} onClick={onClose}>
               {t("common.close")}
             </button>
           </>

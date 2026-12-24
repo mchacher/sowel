@@ -101,7 +101,7 @@ Le fichier `manifest.json` décrit le plugin à Sowel. Il vit à la racine du r�
 | `name`         | string                  | Oui    | Nom d'affichage lisible présenté dans l'UI.                                                                                                                                                                                                                          |
 | `version`      | string                  | Oui    | Version SemVer (par ex. `0.2.0`). **Doit être mise à jour à chaque release.** Voir [Versioning](#versioning).                                                                                                                                                        |
 | `description`  | string                  | Oui    | Courte description (une phrase) affichée dans le store de plugins et la page intégrations.                                                                                                                                                                           |
-| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur les pages Plugins et Intégrations. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`.                                          |
+| `icon`         | string                  | Oui    | Nom d'icône Lucide (par ex. `CloudSun`, `Camera`), affiché sur la page Connexions. Liste fermée : les icônes du registre officiel, listées dans `ui/src/lib/plugin-icons.ts` ; tout autre nom affiche `Cpu`.                                                         |
 | `author`       | string                  | Non    | Nom de l'auteur ou organisation.                                                                                                                                                                                                                                     |
 | `sowelVersion` | string                  | Non    | Plage SemVer des versions Sowel compatibles (par ex. `>=0.10.0`).                                                                                                                                                                                                    |
 | `settings`     | IntegrationSettingDef[] | Non    | Tableau de définitions de réglages pour le formulaire de configuration UI. Voir [Réglages](#reglages).                                                                                                                                                               |
@@ -132,6 +132,43 @@ Un plugin qui travaille avec un programme que Sowel sait installer le déclare. 
 | `optional`   | `true` quand le plugin peut s'en passer.                                                                                                                  |
 
 Un Sowel antérieur à cette fonction ignore ce champ : inutile de relever `sowelVersion` pour lui.
+
+### Comment elle est présentée (`connection`, spec 243)
+
+Ce qu'un administrateur lit d'une intégration. Tous les champs sont facultatifs ; sans ce bloc, le nom et la description du manifest sont affichés. Pour un plugin du registre, écrivez-le dans son entrée de `plugins/registry.json` : il passe avant le manifest, et corriger un texte ne demande pas de release. Un plugin installé depuis une source personnelle le porte dans son manifest.
+
+```json
+"connection": {
+  "name": { "en": "Acme heating", "fr": "Chauffage Acme" },
+  "examples": { "en": "Radiators and thermostats", "fr": "Radiateurs et thermostats" },
+  "group": "climate",
+  "own": { "en": "Acme gateway", "fr": "Passerelle Acme" },
+  "kind": "local",
+  "keywords": ["radiator", "radiateur"],
+  "settings": {
+    "polling_interval": {
+      "label": { "en": "Refresh every", "fr": "Relevé toutes les" },
+      "unit": { "en": "seconds", "fr": "secondes" },
+      "min": 60
+    }
+  }
+}
+```
+
+| Champ               | Description                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `examples`  | Ce qu'elle amène, et quelques exemples.                                                                                                                                                                         |
+| `group`             | `devices`, `climate`, `energy`, `weather`, `car` ou `security`. Le reste est rangé dans « Autres ».                                                                                                             |
+| `own`               | Ce qu'il faut avoir avant de commencer.                                                                                                                                                                         |
+| `account`, `portal` | Le compte auquel elle se connecte, et le site où créer ses identifiants (l'hôte seul).                                                                                                                          |
+| `keywords`          | Les marques et les mots qu'on chercherait.                                                                                                                                                                      |
+| `kind`              | Comment un appareil arrive : `pairing` (appairage), `push` (il envoie de lui-même au broker), `account` (il est dans le compte du fabricant), `local` ou `none`.                                                |
+| `menu`              | Pour `push` : où saisir l'adresse du broker, sur l'appareil.                                                                                                                                                    |
+| `guide`             | `how` (une phrase) et `trouble` (quoi essayer quand rien n'arrive).                                                                                                                                             |
+| `featured`          | Proposée dans une maison qui n'a encore rien. C'est le mainteneur qui décide.                                                                                                                                   |
+| `settings`          | Par clé de réglage : `label`, `help`, `unit`, `min`, `max`, `pattern` (toute la valeur doit correspondre, 200 caractères au plus) et `advanced` (replié). Sowel refuse une nouvelle valeur hors de ces limites. |
+
+Les textes demandent `en` et `fr`. Un champ mal formé est ignoré.
 
 **Champs qui n'existent PAS dans le manifest :** `entry`, `integrationId`, `license`, `repository`. Ne les incluez pas.
 
@@ -408,9 +445,9 @@ Les méthodes de lecture (`getAll`, `getById`, `getDeviceData`, `getDeviceDataVa
 
 ### 4. Les erreurs des méthodes lifecycle sont confinées
 
-Un throw dans `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
+Un throw dans `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
 
-Un throw dans `start()`, `stop()`, `executeOrder()` ou `handleOAuthCallback()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, route OAuth) doit pouvoir réagir.
+Un throw dans `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` ou `pairing.open()` / `close()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, l'admin qui attend une réponse) doit pouvoir réagir. Le message est la raison que reçoit l'appelant de l'API : écrivez-le pour une personne.
 
 Le core remplace tout paramètre `state` de l'URL renvoyée par `getOAuthUrl()` par le sien, à usage unique, et le vérifie au retour : ne comptez pas sur le vôtre.
 
@@ -451,6 +488,14 @@ interface IntegrationPlugin {
   refresh?(): Promise<void>;
   getPollingInfo?(): { lastPollAt: string; intervalMs: number } | null;
   getStatusDetail?(): string | null;
+  readonly pairing?: PairingControl;
+}
+
+/** Pour une intégration dont les appareils doivent être autorisés, comme un réseau radio. */
+interface PairingControl {
+  open(seconds: number, network?: string): Promise<void>; // rend la main une fois le réseau vraiment ouvert
+  close(): Promise<void>;
+  state(): { open: boolean; secondsLeft: number; joining: number; networks?: string[] };
 }
 
 type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "error";
@@ -469,6 +514,9 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 | `refresh()`           | Non     | Force un rafraîchissement immédiat (par ex. re-poll de l'API cloud). Appelé depuis le bouton refresh de l'UI.      |
 | `getPollingInfo()`    | Non     | Retourne le timestamp du dernier poll et l'intervalle. Affiché dans l'UI intégrations pour les plugins en polling. |
 | `getStatusDetail()`   | Non     | Une phrase courte qui dit pourquoi le plugin n'est pas connecté et quoi vérifier. Affichée sous le statut.         |
+
+!!! tip "`pairing` : ajouter un appareil depuis Sowel"
+Avec lui, **Ajouter un appareil** sur la page de l'intégration lance lui-même la recherche. Sans lui, la page renvoie à l'interface du service qui appaire. `open()` est appelé avec 254 secondes au plus et échoue avec la raison quand rien n'a été ouvert. `close()` est appelé à la fermeture du panneau, même si `open()` n'a pas encore répondu. `state()` est lu toutes les deux secondes et doit répondre de mémoire : `joining` compte les appareils vus mais pas encore décrits, et `networks` liste les réseaux entre lesquels choisir quand il y en a plusieurs, celui par défaut en premier. Un appareil qui a rejoint le réseau s'annonce par `upsertFromDiscovery()`, comme les autres. L'entrée du plugin dans le registre porte `connection.kind: "pairing"`.
 
 ---
 
@@ -1184,17 +1232,19 @@ Pour que votre plugin apparaisse dans le store de plugins Sowel, soumettez une P
 
 #### Schéma d'entrée du registre
 
-| Champ         | Type     | Requis | Description                                                                                                                             |
-| ------------- | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | string   | Oui    | Doit correspondre à l'`id` du `manifest.json` du plugin                                                                                 |
-| `type`        | string   | Oui    | `integration` ou `recipe`, route vers PluginLoader ou RecipeLoader au moment de l'install                                               |
-| `name`        | string   | Oui    | Nom affiché dans le store                                                                                                               |
-| `description` | string   | Oui    | Courte description                                                                                                                      |
-| `icon`        | string   | Oui    | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue |
-| `author`      | string   | Oui    | Nom de l'auteur                                                                                                                         |
-| `repo`        | string   | Oui    | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                        |
-| `version`     | string   | Non    | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                               |
-| `tags`        | string[] | Oui    | Tags cherchables (par ex. `["camera", "security"]`)                                                                                     |
+| Champ                  | Type     | Requis       | Description                                                                                                                                |
+| ---------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                   | string   | Oui          | Doit correspondre à l'`id` du `manifest.json` du plugin                                                                                    |
+| `type`                 | string   | Oui          | `integration` ou `recipe`, route vers PluginLoader ou RecipeLoader au moment de l'install                                                  |
+| `name`                 | string   | Oui          | Nom affiché dans le store                                                                                                                  |
+| `description`          | string   | Oui          | Courte description                                                                                                                         |
+| `icon`                 | string   | Oui          | Nom d'icône Lucide. Un nouveau nom s'ajoute à `ui/src/lib/plugin-icons.ts` dans la même PR de bump, sinon `plugin-icons.test.ts` échoue    |
+| `author`               | string   | Oui          | Nom de l'auteur                                                                                                                            |
+| `repo`                 | string   | Oui          | Chemin GitHub `owner/repo` (utilisé pour récupérer les releases)                                                                           |
+| `version`              | string   | Non          | Dernière version disponible (affichée dans l'onglet "Available" du store)                                                                  |
+| `tags`                 | string[] | Oui          | Tags cherchables (par ex. `["camera", "security"]`)                                                                                        |
+| `connection`           | object   | Non          | Comment elle est présentée, voir [plus haut](#comment-elle-est-presentee-connection-spec-243)                                              |
+| `settings`, `requires` | array    | Intégrations | Copiés du manifest publié par le script de backfill (spec 243), pour connaître le formulaire avant l'installation. Jamais saisis à la main |
 
 #### Récupération du registre distant
 
@@ -1212,7 +1262,7 @@ Après le transfert, changez `repo` dans le `manifest.json` du plugin, publiez u
 
 ### Sources personnelles (spec 136)
 
-Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Catalogue, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
+Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Connexions, **Ajouter**, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.
 
 | Niveau        | Listé dans                | Ancre d'intégrité                     | Friction à l'installation                     |
 | ------------- | ------------------------- | ------------------------------------- | --------------------------------------------- |
@@ -1238,9 +1288,9 @@ Quand votre plugin est prêt à être partagé, le niveau communautaire est la v
 
 Il y a **deux endroits** où la version compte, et ils ont des objectifs différents :
 
-1. **`manifest.json` (dans le repo du plugin)** : le champ `version` ici est lu lors de l'installation du plugin. Il est stocké dans la base de Sowel et affiché dans l'**onglet "Installed"** de l'UI Plugins.
+1. **`manifest.json` (dans le repo du plugin)** : le champ `version` ici est lu lors de l'installation du plugin. Il est stocké dans la base de Sowel et affiché sur la page de l'intégration, dans **Connexions**.
 
-2. **`plugins/registry.json` (dans le repo Sowel)** : le champ `version` ici est affiché dans l'**onglet "Store"** de l'UI Plugins, montrant aux utilisateurs quelle version est disponible à l'installation.
+2. **`plugins/registry.json` (dans le repo Sowel)** : le champ `version` ici est celle que reçoit une nouvelle installation, et celle que Sowel propose comme mise à jour sur la page **Connexions**.
 
 **Règles :**
 
@@ -1275,7 +1325,7 @@ Il y a **deux endroits** où la version compte, et ils ont des objectifs différ
 **Le plugin se charge mais ne démarre pas :**
 
 - Vérifiez que `isConfigured()` renvoie true, Sowel saute `start()` quand c'est false
-- Vérifiez que tous les réglages requis sont configurés dans l'UI (Administration > Intégrations)
+- Vérifiez que tous les réglages requis sont configurés dans l'UI (Administration > Connexions)
 
 **Les devices n'apparaissent pas :**
 

@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { BottomSheet } from "./BottomSheet";
 import { SlideToConfirm } from "./SlideToConfirm";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 /**
  * Spec 146 — minimal confirmation sheet for a sensitive action on the mobile
@@ -186,11 +187,7 @@ export function ConfirmActionDialog({
           </p>
         )}
         <div className="flex justify-end gap-2 mt-5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
@@ -206,7 +203,7 @@ export function ConfirmActionDialog({
               onClose();
               onConfirm();
             }}
-            className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors cursor-pointer"
+            className={btnPrimary}
           >
             {confirmLabel}
           </button>

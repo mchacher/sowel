@@ -197,6 +197,7 @@ Every integration plugin runs with scoped Proxies on its `PluginDeps` (`src/plug
 - **Amber** `#F2C035`: on or running now only. State roles (orange attention, red fault, green OK, open/closed neutral) in `design-system/tokens.md` §1.2, contrast checked by `ui/src/lib/color-roles.test.ts`
 - **Spacing**: 4px base; radii 6px controls / 10px cards / 16px sheets (`rounded-sm/md/lg`); cards are the `card` class, no border
 - **Font sizes**: eight steps, `text-micro` 11, `caption` 12, `small` 13, `body` 14, `lead` 16, `title` 20, `display` 28, `value` 40 px; an arbitrary size (`text-[13px]`) is rejected by lint
+- **Buttons**: only from `ui/src/components/ui/buttons.ts` ([button.md](design-system/components/button.md)). Filled blue sends a form or repairs a fault, one per screen, often none; the page's add button is `PageAddButton`, outlined in blue; everything else is outlined in grey or blue text; a chosen value is `chosen`, light blue (`ui/src/lib/buttons.test.ts`)
 - **Controls**: fields, selects, secondary buttons, steppers and segmented controls keep `border border-border`; `shadow-lg` is for modals, sheets and popovers only (`ui/src/lib/shapes.test.ts`)
 
 ## Installation-specific context (private companion repo)

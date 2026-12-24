@@ -24,6 +24,7 @@ import {
   momentLabel,
   sameLocalDay,
 } from "./evSessionsDisplay";
+import { btnPrimary } from "../../ui/buttons";
 
 /** The shared readers' view of the charger and the car, for `liveState`. */
 function liveInputs(
@@ -134,7 +135,7 @@ export function EvCurrentSessionCard({
             type="button"
             disabled={saving}
             onClick={() => void confirm()}
-            className="min-h-[44px] rounded-sm bg-primary-fill hover:bg-primary-fill-hover text-white text-body font-medium cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+            className={btnPrimary}
           >
             {saving ? (
               <Loader2 size={14} className="animate-spin" />

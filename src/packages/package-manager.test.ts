@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { execFile as execFileCb } from "node:child_process";
 import { promisify } from "node:util";
+import type { PluginManifest } from "../shared/types.js";
 import { PackageManager } from "./package-manager.js";
 import { PersonalSourceManager } from "./personal-sources.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
@@ -1238,6 +1239,33 @@ describe("PackageManager — spec 137 recipe categories", () => {
       isOfficial: true,
       tier: "official",
     });
+  });
+
+  // ── connection (spec 243) ─────────────────────────────────────
+
+  it("getStore serves the declarations of an integration, and drops a malformed block", () => {
+    const settings = [{ key: "host", label: "Host", type: "text" as const, required: true }];
+    const requires = [{ capability: "mqtt-broker", settings: { url: "host" } }];
+    const connection = { name: { en: "Acme", fr: "Acmé" }, kind: "push" as const };
+    setRegistry([
+      recipeEntry({ id: "acme", type: "integration", settings, requires, connection }),
+      recipeEntry({ id: "odd", type: "integration", connection: { name: "Odd" } as never }),
+    ]);
+    const store = manager.getStore();
+    expect(store.find((e) => e.id === "acme")).toMatchObject({ settings, requires, connection });
+    expect(store.find((e) => e.id === "odd")!.connection).toBeUndefined();
+  });
+
+  it("resolveConnection takes the registry first, then the manifest", () => {
+    const own = { name: { en: "Own", fr: "Propre" } };
+    const listed = { name: { en: "Listed", fr: "Listé" } };
+    setRegistry([recipeEntry({ id: "acme", type: "integration", connection: listed })]);
+    const manifest = { id: "acme", connection: own } as unknown as PluginManifest;
+    expect(manager.resolveConnection(manifest)).toEqual(listed);
+    expect(manager.resolveConnection({ ...manifest, id: "mine" })).toEqual(own);
+    expect(manager.resolveConnection({ ...manifest, id: "bare", connection: undefined })).toBe(
+      undefined,
+    );
   });
 
   // ── resolvePackageCategory ────────────────────────────────────

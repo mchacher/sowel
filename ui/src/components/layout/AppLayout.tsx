@@ -566,10 +566,8 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   if (pathname.startsWith("/analyse")) return [t("nav.analyse")];
   if (pathname.startsWith("/shared-access")) return [t("nav.sharedAccess")];
   if (pathname.startsWith("/calendar")) return [t("nav.calendar")];
-  if (pathname.startsWith("/integrations")) return [t("nav.integrations")];
-  if (pathname.startsWith("/plugins")) return [t("nav.plugins")];
+  if (pathname.startsWith("/connections")) return [t("nav.connections")];
   if (pathname.startsWith("/recipes")) return [t("nav.recipes")];
-  if (pathname.startsWith("/services")) return [t("nav.services")];
   if (pathname.startsWith("/solite")) return [t("nav.annexes")];
   if (pathname.startsWith("/mqtt-publishers")) return [t("nav.mqttPublishers")];
   if (pathname.startsWith("/notification-publishers")) return [t("nav.notificationPublishers")];
@@ -733,7 +731,7 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
                     const showDot =
                       (item.to === "/version" && sowelUpdateAvailable) ||
                       (item.to === "/solite" && soliteUpdates > 0) ||
-                      (item.to === "/services" && serviceUpdates > 0);
+                      (item.to === "/connections" && serviceUpdates > 0);
                     return (
                       <DrawerLink
                         key={item.to}

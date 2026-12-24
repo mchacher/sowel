@@ -5,6 +5,7 @@ import type { ZoneWithChildren } from "../../types";
 import { flattenZonesWithPath, type ZoneOption } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 interface ZoneFormProps {
   /** If provided, we're editing this zone. Otherwise creating a new one. */
@@ -132,18 +133,10 @@ export function ZoneForm({
 
           {/* Actions */}
           <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-            >
+            <button type="button" onClick={onClose} className={btnSecondary}>
               {t("common.cancel")}
             </button>
-            <button
-              type="submit"
-              disabled={!name.trim() || saving}
-              className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button type="submit" disabled={!name.trim() || saving} className={btnPrimary}>
               {saving ? t("common.saving") : initial ? t("common.save") : t("common.create")}
             </button>
           </div>

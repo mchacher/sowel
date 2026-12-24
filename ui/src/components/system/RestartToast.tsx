@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw, X, Loader2 } from "lucide-react";
 import { useWebSocket } from "../../store/useWebSocket";
 import { triggerSystemRestart } from "../../api";
+import { btnPrimarySm, btnSecondarySm } from "../ui/buttons";
 
 /**
  * Floating toast shown when the user changes home location in Settings.
@@ -52,11 +53,7 @@ export function RestartToast({ onClose }: { onClose: () => void }) {
           </p>
           {error && <p className="text-caption text-error mt-2">{error}</p>}
           <div className="flex gap-2 mt-3">
-            <button
-              onClick={handleRestart}
-              disabled={restarting}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-caption font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default"
-            >
+            <button onClick={handleRestart} disabled={restarting} className={btnPrimarySm}>
               {restarting ? (
                 <Loader2 size={12} className="animate-spin" />
               ) : (
@@ -64,11 +61,7 @@ export function RestartToast({ onClose }: { onClose: () => void }) {
               )}
               {t("update.restartNow")}
             </button>
-            <button
-              onClick={onClose}
-              disabled={restarting}
-              className="px-3 py-1.5 text-caption font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer"
-            >
+            <button onClick={onClose} disabled={restarting} className={btnSecondarySm}>
               {t("update.later")}
             </button>
           </div>

@@ -22,6 +22,8 @@ const LOG_TAIL_MAX_CHARS = 400;
  * release (#884). Report without the tail rather than not at all.
  */
 const LOG_READ_TIMEOUT_MS = 10_000;
+/** Without a word from Docker for this long, a download is over. */
+const PULL_STALL_MS = 5 * 60_000;
 const EVENTS_RETRY_MIN_MS = 1_000;
 const EVENTS_RETRY_MAX_MS = 30_000;
 
@@ -238,9 +240,22 @@ export class DockerHost {
     const layers = new Map<string, { current: number; total: number }>();
     let last = -1;
 
+    // A download that stops moving holds the Docker lock, and every other
+    // operation with it: it ends as a failure, which one can try again.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     await new Promise<void>((resolvePromise, rejectPromise) => {
+      let source: (NodeJS.ReadableStream & { destroy?: () => void }) | undefined;
+      const moving = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          rejectPromise(new Error("the download has stopped moving"));
+          source?.destroy?.();
+        }, PULL_STALL_MS);
+      };
+      moving();
       docker.pull(ref, (err: Error | null, stream: NodeJS.ReadableStream) => {
         if (err) return rejectPromise(err);
+        source = stream;
         docker.modem.followProgress(
           stream,
           (progressErr: Error | null) => {
@@ -252,6 +267,7 @@ export class DockerHost {
             status?: string;
             progressDetail?: { current?: number; total?: number };
           }) => {
+            moving();
             if (!onProgress || !event.id || event.status !== "Downloading") return;
             const { current, total } = event.progressDetail ?? {};
             if (!total) return;
@@ -272,7 +288,7 @@ export class DockerHost {
           },
         );
       });
-    });
+    }).finally(() => clearTimeout(timer));
   }
 
   async hasImage(ref: string): Promise<boolean> {
@@ -308,10 +324,18 @@ export class DockerHost {
 
   async listVolumes(
     labels: Record<string, string>,
-  ): Promise<Array<{ name: string; labels: Record<string, string> }>> {
+  ): Promise<Array<{ name: string; labels: Record<string, string>; createdAt?: string }>> {
     const filters = { label: Object.entries(labels).map(([key, value]) => `${key}=${value}`) };
     const { Volumes } = await (await this.client()).listVolumes({ filters });
-    return (Volumes ?? []).map((v) => ({ name: v.Name, labels: v.Labels ?? {} }));
+    return (Volumes ?? []).map((v) => {
+      // Docker gives it, its types do not tell.
+      const { CreatedAt } = v as { CreatedAt?: string };
+      return {
+        name: v.Name,
+        labels: v.Labels ?? {},
+        ...(CreatedAt ? { createdAt: CreatedAt } : {}),
+      };
+    });
   }
 
   async createVolume(name: string, labels: Record<string, string>): Promise<void> {
@@ -369,10 +393,17 @@ export class DockerHost {
   }
 
   async start(container: string): Promise<void> {
+    const found = (await this.client()).getContainer(container);
     try {
-      await (await this.client()).getContainer(container).start();
+      await found.start();
     } catch (err) {
-      if (!isNotModified(err)) throw err;
+      if (isNotModified(err)) return;
+      // Docker refuses to start one that was paused, by hand or by another tool.
+      if (!(await this.inspect(container))?.State.Paused) throw err;
+      await found.unpause();
+      // Its last health check failed while it was frozen, and the next one may
+      // be far: started again, it is checked at once.
+      await found.restart({ t: 20 });
     }
   }
 

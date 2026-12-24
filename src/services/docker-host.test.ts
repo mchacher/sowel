@@ -122,6 +122,34 @@ describe("DockerHost: what is already done is not an error", () => {
   });
 });
 
+describe("DockerHost.pull", () => {
+  it("ends a download that has stopped moving, not one that goes on (spec 243)", async () => {
+    vi.useFakeTimers();
+    try {
+      const destroy = vi.fn();
+      let tell: (event: object) => void = () => {};
+      const docker = host({
+        pull: (_: string, done: (err: null, stream: object) => void) => done(null, { destroy }),
+        modem: {
+          followProgress: (_s: object, _end: unknown, event: typeof tell) => (tell = event),
+        },
+      });
+      let error: Error | null = null;
+      void docker.pull("x").catch((err: Error) => (error = err));
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(4 * 60_000);
+        tell({ status: "Extracting" });
+      }
+      expect(error).toBeNull();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(error).toMatchObject({ message: expect.stringMatching(/stopped moving/) });
+      expect(destroy).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("DockerHost files", () => {
   it("reads back what it wrote, with its owner", async () => {
     let tar: Buffer = Buffer.alloc(0);
@@ -185,5 +213,28 @@ describe("DockerHost.watchEvents", () => {
     stop();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(getEvents).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("DockerHost.start", () => {
+  const container = (Paused: boolean) => ({
+    start: vi.fn().mockRejectedValue(status(409)),
+    unpause: vi.fn(async () => {}),
+    restart: vi.fn(async () => {}),
+    inspect: async () => ({ State: { Paused } }),
+  });
+
+  it("wakes a paused container, which Docker refuses to start", async () => {
+    const paused = container(true);
+    await host({ getContainer: () => paused }).start("sowel-mosquitto");
+    expect(paused.unpause).toHaveBeenCalled();
+    // Its health was last read while it was frozen.
+    expect(paused.restart).toHaveBeenCalled();
+  });
+
+  it("tells any other refusal", async () => {
+    const other = container(false);
+    await expect(host({ getContainer: () => other }).start("x")).rejects.toThrow("409");
+    expect(other.unpause).not.toHaveBeenCalled();
   });
 });

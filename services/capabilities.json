@@ -1,0 +1,61 @@
+{
+  "mqtt-broker": {
+    "label": {
+      "en": "MQTT broker",
+      "fr": "Broker MQTT"
+    },
+    "fields": [
+      {
+        "key": "url",
+        "label": {
+          "en": "Address",
+          "fr": "Adresse"
+        },
+        "required": true,
+        "placeholder": "mqtt://192.168.1.10:1883"
+      },
+      {
+        "key": "username",
+        "label": {
+          "en": "User",
+          "fr": "Utilisateur"
+        }
+      },
+      {
+        "key": "password",
+        "label": {
+          "en": "Password",
+          "fr": "Mot de passe"
+        },
+        "secret": true
+      }
+    ],
+    "probe": {
+      "kind": "mqtt",
+      "url": "url"
+    },
+    "deviceAccess": {
+      "mosquitto": {
+        "username": "devices",
+        "secret": "devices"
+      }
+    }
+  },
+  "zigbee2mqtt": {
+    "label": {
+      "en": "Zigbee2MQTT",
+      "fr": "Zigbee2MQTT"
+    },
+    "fields": [
+      {
+        "key": "base_topic",
+        "label": {
+          "en": "Base topic",
+          "fr": "Topic de base"
+        },
+        "required": true,
+        "placeholder": "zigbee2mqtt"
+      }
+    ]
+  }
+}

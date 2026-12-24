@@ -18,12 +18,14 @@ import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type {
+  ConnectionInfo,
   PluginManifest,
   InstalledPackage,
   PackageType,
   PackageTier,
   PackageSource,
   PluginSource,
+  SettingInfo,
 } from "../shared/types.js";
 import { isNewerVersion, satisfiesMinVersion } from "../shared/version.js";
 import {
@@ -37,6 +39,7 @@ import {
   isOfficial,
   isRecipeCategory,
 } from "./registry-types.js";
+import { parseConnection } from "./connection-info.js";
 import { PersonalSourceManager } from "./personal-sources.js";
 
 const execFile = promisify(execFileCb);
@@ -261,6 +264,9 @@ export class PackageManager {
           ...(isRecipeCategory(e.category) ? { category: e.category } : {}),
           ...(e.i18n ? { i18n: e.i18n } : {}),
           ...(e.tags?.length ? { tags: e.tags } : {}),
+          ...(e.settings ? { settings: e.settings } : {}),
+          ...(e.requires ? { requires: e.requires } : {}),
+          ...this.connectionOf(e),
           ...(!compatible ? { compatReason: `Requires Sowel >= ${e.sowelVersion}` } : {}),
         };
       });
@@ -284,6 +290,29 @@ export class PackageManager {
     if (isRecipeCategory(manifest.category)) return manifest.category;
     const registryCategory = this.getRegistryEntries().find((e) => e.id === manifest.id)?.category;
     return isRecipeCategory(registryCategory) ? registryCategory : "other";
+  }
+
+  /**
+   * How an installed integration is presented (spec 243): the registry entry
+   * wins, so a text is corrected without a release, then its own manifest.
+   */
+  resolveConnection(manifest: PluginManifest): ConnectionInfo | undefined {
+    const entry = this.getRegistryEntries().find((e) => e.id === manifest.id);
+    return parseConnection(entry?.connection) ?? parseConnection(manifest.connection);
+  }
+
+  /** What is declared of one setting of an installed integration (spec 243). */
+  settingInfo(integrationId: string, key: string): SettingInfo | undefined {
+    const installed = this.getById(integrationId);
+    const connection = installed
+      ? this.resolveConnection(installed.manifest)
+      : this.getStore().find((e) => e.id === integrationId)?.connection;
+    return connection?.settings?.[key];
+  }
+
+  private connectionOf(entry: RegistryEntry): { connection?: ConnectionInfo } {
+    const connection = parseConnection(entry.connection);
+    return connection ? { connection } : {};
   }
 
   /**

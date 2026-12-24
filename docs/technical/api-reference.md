@@ -559,13 +559,18 @@ Live updates on the `energy` WebSocket topic: `energy.ev_session.updated` (`{ se
 
 Admin-only routes for managing device integration plugins.
 
-| Method | Path                               | Description                                                                                                                                   |
-| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. |
-| `POST` | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                             |
-| `POST` | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                          |
-| `POST` | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                        |
-| `POST` | `/api/v1/integrations/:id/refresh` | Force a data refresh (polling integrations only).                                                                                             |
+| Method   | Path                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/integrations`             | List all integrations with status, settings, and device counts. `statusDetail`, when present, is the plugin's reason for not being connected. **Spec 243**: `connection` (how it is presented: name, group, `kind`, texts and limits of its settings), `lastSeen` (the last time one of its devices answered), `latestVersion` when a newer one is published, `sources` (where it takes each requirement from), `missing` (required ones it has not, unless its devices answer) and `serviceIssues` (every managed service at fault, the first to fix first). |
+| `POST`   | `/api/v1/integrations/:id/start`   | Start an integration (it is stopped first, so a running one is restarted rather than duplicated).                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `POST`   | `/api/v1/integrations/:id/stop`    | Stop an integration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST`   | `/api/v1/integrations/:id/restart` | Restart an integration (stop + start).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST`   | `/api/v1/integrations/:id/refresh` | Force a data refresh (integrations with `supportsRefresh`). 500 with the reason when it fails.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `GET`    | `/api/v1/integrations/:id/pairing` | Whether new devices are let in: `{ open, secondsLeft, joining, networks? }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `POST`   | `/api/v1/integrations/:id/pairing` | Lets new devices in. Body `{ seconds?, network? }`: 254 s by default and at most, the first network by default. Answers with the state.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `DELETE` | `/api/v1/integrations/:id/pairing` | Stops letting new devices in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+The pairing routes are for admins, and for an integration with `supportsPairing`. Refusals carry a `code`: `pairing_unsupported` (400), `not_connected` (409), `pairing_failed` (502, with the reason).
 
 ---
 
@@ -573,19 +578,19 @@ Admin-only routes for managing device integration plugins.
 
 Admin-only routes for third-party plugin management.
 
-| Method | Path                             | Description                                                                        |
-| ------ | -------------------------------- | ---------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                            |
-| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`).  |
-| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                 |
-| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                           |
-| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).              |
-| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.            |
-| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                |
-| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only). |
-| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                |
-| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                             |
-| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                           |
+| Method | Path                             | Description                                                                                                                                                     |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/plugins`                | List installed plugins.                                                                                                                                         |
+| `GET`  | `/api/v1/plugins/store`          | List available plugins (registry entries + personal sources, each with a `tier`). **Spec 243**: an integration carries `settings`, `requires` and `connection`. |
+| `POST` | `/api/v1/plugins/store/refresh`  | Force-refresh the registry and the personal source release caches.                                                                                              |
+| `GET`  | `/api/v1/plugins/sources`        | List personal plugin sources (spec 136).                                                                                                                        |
+| `POST` | `/api/v1/plugins/sources`        | Add a personal source. Body: `{ repo }` (public GitHub `owner/repo`).                                                                                           |
+| `POST` | `/api/v1/plugins/sources/remove` | Remove a personal source. Body: `{ repo }`. Installed plugins are kept.                                                                                         |
+| `POST` | `/api/v1/plugins/install`        | Install from GitHub. Body: `{ repo, confirmed?, expectedSha256? }`.                                                                                             |
+| `POST` | `/api/v1/plugins/:id/update`     | Update a plugin. Body: `{ confirmed?, expectedSha256? }` (personal packages only).                                                                              |
+| `POST` | `/api/v1/plugins/:id/uninstall`  | Uninstall a plugin.                                                                                                                                             |
+| `POST` | `/api/v1/plugins/:id/enable`     | Enable a plugin (loads and starts it).                                                                                                                          |
+| `POST` | `/api/v1/plugins/:id/disable`    | Disable a plugin (stops and unloads it).                                                                                                                        |
 
 The plugin bodies are schema-validated (issue #597). `repo` must carry the `owner/repo` shape when **adding a personal source** and when **installing**: it is interpolated into a `api.github.com/repos/<repo>` URL and joined onto the plugin directory, so its shape is a security boundary. Removal only needs a non-empty key, since it is a lookup against what is already stored. On the two `sources` routes `repo` is trimmed before it is checked, so a paste with a trailing newline still works, and a non-string `repo` there now answers 400 where it used to crash the handler with a 500 (install already answered 400).
 
@@ -605,10 +610,10 @@ Every write here is admin-only, enforced before validation so a non-admin sendin
 
 Admin-only key-value settings store (used for integration config, home settings, etc.).
 
-| Method | Path               | Description                                                        |
-| ------ | ------------------ | ------------------------------------------------------------------ |
-| `GET`  | `/api/v1/settings` | Get all settings.                                                  |
-| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                            |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Get all settings.                                                                                                                                                                                                                                                                      |
+| `PUT`  | `/api/v1/settings` | Update settings. Body: key-value object `{ "key": "value", ... }`. **Spec 243**: `400` with `code: "invalid_setting"` and `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) when a new value is outside the limits its integration declares; nothing is saved. |
 
 ---
 
@@ -861,7 +866,7 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | Method   | Path                                            | Description                                                                                                       |
 | -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/services/availability`                 | Whether Sowel can install services here, and why not: `{ available, reason, architecture, hostNetwork }`.         |
-| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`.                                                                        |
+| `GET`    | `/api/v1/services/catalog`                      | The catalog, each entry with `compatible`. `?refresh=true` reads the published one first.                         |
 | `GET`    | `/api/v1/services/host/serial-devices`          | USB serial devices of the host, with the adapter type when known.                                                 |
 | `GET`    | `/api/v1/services/instances`                    | The installed services.                                                                                           |
 | `GET`    | `/api/v1/services/instances/:id`                | One of them.                                                                                                      |
@@ -879,11 +884,32 @@ Programs Sowel installs and runs beside itself. **Administrators only, reads inc
 | `GET`    | `/api/v1/plugins/:id/requirements`              | What a plugin needs, and the services linked to it.                                                               |
 | `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Link services to a need. Body: `{ instanceIds }`; an empty list detaches.                                         |
 
-A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+A 202 means the operation started: follow it with the events. One operation runs at a time, another request is 409 `busy`. Errors are `{ error, code }`, where `code` is stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` lists each set of data with its `name`, `containerName` and `createdAt`.
 
-An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version.
+An instance has a `state`: `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` or `missing`, with a `stateReason`. `updateVersion` is set when the catalog has a newer version. `undone` (`{ code, message, at }`) tells that its last change did not work and that it runs as before, until the next operation or a restart of Sowel.
 
-Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`).
+Events, on the `system` topic, delivered to administrators only: `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) and `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`). **Spec 243**: `service.setup.changed` (`job`, or `null` once a failed one is dismissed).
+
+#### An integration and its services in one go (spec 243)
+
+| Method   | Endpoint                         | Description                                                                                                                                                                                    |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/integrations/:id/setup` | Download an integration, install the services it needs, link them, save its settings, start it. Body below. 202 with the job; everything is checked first, and a refusal starts nothing.       |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }`: the one in progress or the last that failed, else `null`. The job carries its `request`, without any secret.                                                                        |
+| `DELETE` | `/api/v1/integrations/setup`     | Dismiss a failed job. 409 while one runs.                                                                                                                                                      |
+| `GET`    | `/api/v1/services/capabilities`  | Per capability: its label, the fields of an external one, how to try it, what a device signs in with.                                                                                          |
+| `GET`    | `/api/v1/services/external`      | The services that run elsewhere, read from the settings in use: `key`, `capability`, `values` (no secret), `integrations`, `instances`.                                                        |
+| `PUT`    | `/api/v1/services/external/:key` | New values, for all its users. Body: `{ values }`; a secret left empty is kept. 202 with a job.                                                                                                |
+| `POST`   | `/api/v1/services/probe`         | Try an address once. Body: `{ capability, values }` or `{ key, values? }`. Answers `{ result }`: `ok`, `unreachable`, `refused`, `malformed` (not an address, nothing was tried) or `unknown`. |
+
+Body of a setup: `{ settings?, sources?, alsoFor?, confirmed? }`. An integration of the registry that is not installed yet is downloaded first, so the caller can leave at once (one from a personal source is installed beforehand, by fingerprint). `confirmed` accepts a community plugin. `sources` gives each capability one of:
+
+- `{ kind: "instance", instanceIds, inputs? }`: installed services, whose inputs may change on the way;
+- `{ kind: "new", serviceId, name?, inputs?, keptData? }`: install one. What it requires must be in `sources` too;
+- `{ kind: "external", key }` or `{ kind: "external", values }`: on another machine;
+- `{ kind: "none" }`: do without, for an optional requirement.
+
+`alsoFor` (`{ capability: [integrationId] }`) gives the same source to other integrations. A managed service that runs for one of them and takes the capability moves with it. Refusals carry a `code`: `setup_running` (409, one at a time), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, with `owner`: ask, then send again with `confirmed`), `kept_data` (409, with `kept` per service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. A job that ends with `integration_not_loaded` has set everything up, but Sowel could not load the integration: its logs say why. After a failure, the same request goes on: what was installed is taken as it is. A chosen service that is stopped is started, one that is broken is made again. The job is in memory: after a restart of Sowel, the integration shows what is `missing`, and the services already installed are chosen as `instance`. A failed job carries `error: { code, message, port? }`, `port` being the one already taken.
 
 ---
 

@@ -1,6 +1,6 @@
 /** Human-readable labels for integration IDs. */
 export const INTEGRATION_LABELS: Record<string, string> = {
-  zigbee2mqtt: "Zigbee2MQTT",
+  zigbee2mqtt: "Zigbee",
   panasonic_cc: "Panasonic CC",
   mcz_maestro: "MCZ Maestro",
   netatmo_hc: "Legrand H+C",

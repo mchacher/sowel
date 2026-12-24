@@ -5,6 +5,7 @@ import { useTimezone } from "../../store/useTimezone";
 import { RestartToast } from "../system/RestartToast";
 import { getSettings, updateSettings } from "../../api";
 import { FIELD_LABEL } from "../ui/text-roles";
+import { btnPrimary } from "../ui/buttons";
 
 // ============================================================
 // Home Settings (location + sunlight offsets)
@@ -176,11 +177,7 @@ export function HomeSettingsSection() {
           </div>
         )}
         {dirty && (
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
-          >
+          <button onClick={handleSave} disabled={saving} className={btnPrimary}>
             {saving ? t("common.saving") : t("common.save")}
           </button>
         )}

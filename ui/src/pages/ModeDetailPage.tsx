@@ -37,6 +37,7 @@ import { flattenZonesWithPath } from "../lib/zone-path";
 import { brightnessPercent, brightnessScale } from "../lib/brightness";
 import { formatPercent } from "../lib/format";
 import { equipmentLinkState } from "../lib/equipment-origin";
+import { btnDanger, btnSecondary } from "../components/ui/buttons";
 
 export function ModeDetailPage() {
   useWsSubscription(["modes"]);
@@ -192,17 +193,21 @@ export function ModeDetailPage() {
             <>
               <button
                 onClick={() => setShowEditForm(true)}
-                className="p-2 text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
+                className={`${btnSecondary} max-sm:w-10 max-sm:px-0`}
+                aria-label={t("common.edit")}
                 title={t("common.edit")}
               >
                 <Pencil size={14} strokeWidth={1.5} />
+                <span className="hidden sm:inline">{t("common.edit")}</span>
               </button>
               <button
                 onClick={handleDelete}
-                className="p-2 text-error border border-error/30 rounded-sm hover:bg-error/10 transition-colors duration-150"
+                className={`${btnDanger} max-sm:w-10 max-sm:px-0`}
+                aria-label={t("common.delete")}
                 title={t("common.delete")}
               >
                 <Trash2 size={14} strokeWidth={1.5} />
+                <span className="hidden sm:inline">{t("common.delete")}</span>
               </button>
             </>
           )}

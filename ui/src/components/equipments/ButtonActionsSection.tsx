@@ -18,6 +18,7 @@ import { heaterModeKey } from "./heaterMode";
 import { flattenZonesWithPath } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { ConfigRow } from "./ConfigRow";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 const DEFAULT_BUTTON_ACTIONS = ["single", "double", "hold"];
 
@@ -828,17 +829,10 @@ function AddEffectForm({
 
       {/* Actions */}
       <div className="flex gap-2">
-        <button
-          onClick={handleSubmit}
-          disabled={!canSubmit() || saving}
-          className="px-3 py-1.5 bg-primary-fill text-white text-caption font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50"
-        >
+        <button onClick={handleSubmit} disabled={!canSubmit() || saving} className={btnPrimary}>
           {saving ? t("common.saving") : initial ? t("common.save") : t("common.add")}
         </button>
-        <button
-          onClick={onCancel}
-          className="px-3 py-1.5 bg-border-light text-text-secondary text-caption font-medium rounded-sm hover:bg-border transition-colors duration-150"
-        >
+        <button onClick={onCancel} className={btnSecondary}>
           {t("common.cancel")}
         </button>
       </div>

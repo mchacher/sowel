@@ -8,7 +8,6 @@ import {
   getPlugins,
   triggerSystemUpdate,
   updatePlugin,
-  updateService,
   PersonalPluginConfirmationRequiredError,
 } from "../../api";
 import {
@@ -20,6 +19,7 @@ import { useWebSocket } from "../../store/useWebSocket";
 import { refreshPluginUpdateCount } from "./usePluginUpdates";
 import { useAnnexes } from "../../store/useAnnexes";
 import { soliteUpdateCount, soliteUpdatePage } from "../../lib/annex-updates";
+import { releaseNotesUrl } from "../../lib/package-updates";
 import { useServices } from "../../store/useServices";
 import { serviceErrorText, updateVersions } from "../../lib/service-text";
 import type {
@@ -29,6 +29,7 @@ import type {
   PackageType,
   ServiceInstanceView,
 } from "../../types";
+import { btnSecondarySm } from "../ui/buttons";
 
 interface UpdatesSheetProps {
   open: boolean;
@@ -42,19 +43,8 @@ function getManifestType(manifest: PluginManifest): PackageType {
 }
 
 function getLocalizedName(manifest: PluginManifest, lang: string): string {
-  return manifest.i18n?.[lang]?.name ?? manifest.name;
-}
-
-function changelogUrl(
-  kind: "core" | PackageType,
-  repo: string | undefined,
-  to: string,
-): string | null {
-  if (kind === "core") {
-    return `https://docs.sowel.org/release-notes/#v${to.replaceAll(".", "-")}`;
-  }
-  if (!repo) return null;
-  return `https://github.com/${repo}/releases/tag/v${to}`;
+  const name = manifest.connection?.name;
+  return (lang === "fr" ? name?.fr : name?.en) ?? manifest.i18n?.[lang]?.name ?? manifest.name;
 }
 
 export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
@@ -173,12 +163,8 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
     setUpdatingVersions(updateVersions(service));
     setUpdatingId(id);
     try {
-      const { upsert, waitForEnd } = useServices.getState();
-      upsert(await updateService(id));
-      const ok = await waitForEnd(id);
-      const after = useServices.getState().instances.find((i) => i.id === id);
-      // Gone back to the version before: it runs, and still has its update.
-      if (openRef.current && (!ok || after?.updateVersion)) setError(t("services.update.failed"));
+      const ok = await useServices.getState().updateToEnd(id);
+      if (openRef.current && !ok) setError(t("services.update.failed"));
     } catch (err) {
       if (!openRef.current) return;
       const asks = err instanceof ApiError && err.body.code === "invalid_input";
@@ -209,7 +195,7 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
               kind="core"
               from={coreUpdate.current}
               to={coreUpdate.latest}
-              changelogHref={changelogUrl("core", undefined, coreUpdate.latest)}
+              changelogHref={`https://docs.sowel.org/release-notes/#v${coreUpdate.latest.replaceAll(".", "-")}`}
               loading={updatingId === CORE_ROW_ID}
               disabled={busyId !== null && busyId !== CORE_ROW_ID}
               onUpdate={handleCoreUpdate}
@@ -224,7 +210,7 @@ export function UpdatesSheet({ open, onClose }: UpdatesSheetProps) {
                 kind={getManifestType(p.manifest)}
                 from={p.manifest.version}
                 to={to}
-                changelogHref={changelogUrl(getManifestType(p.manifest), p.manifest.repo, to)}
+                changelogHref={releaseNotesUrl(p.manifest.repo, to)}
                 personal={p.source === "personal"}
                 loading={updatingId === p.manifest.id}
                 disabled={busyId !== null && busyId !== p.manifest.id}
@@ -408,7 +394,7 @@ function UpdateRow({
           href={externalHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="px-3 py-1.5 rounded-sm border border-border text-text text-caption font-medium hover:bg-border-light transition-colors flex items-center gap-1.5 flex-shrink-0"
+          className={`${btnSecondarySm} flex-shrink-0`}
         >
           {t("updates.action.onSolite")}
           <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -418,7 +404,7 @@ function UpdateRow({
           type="button"
           onClick={onUpdate}
           disabled={loading || disabled}
-          className="px-3 py-1.5 rounded-sm bg-primary-fill text-white text-caption font-medium hover:bg-primary-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+          className={`${btnSecondarySm} flex-shrink-0`}
         >
           {loading && <Loader2 size={12} strokeWidth={1.5} className="animate-spin" />}
           {t("updates.action.update")}

@@ -6,6 +6,7 @@ import * as api from "../api";
 import { ApiError, PersonalPluginConfirmationRequiredError } from "../api";
 import { useEquipments } from "../store/useEquipments";
 import { useRecipes } from "../store/useRecipes";
+import { useUpdates } from "../store/useUpdates";
 import { useZones } from "../store/useZones";
 import type {
   EquipmentWithDetails,
@@ -103,6 +104,7 @@ const open = (path = "/recipes/motion") =>
 describe("RecipePage (spec 242)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useUpdates.setState({ items: {} });
     void i18n.changeLanguage("en");
     useRecipes.setState({ recipes: [], instances: [] });
     useZones.setState({ tree: [zone("House", [zone("Hall"), zone("Bath"), zone("Attic")])] });

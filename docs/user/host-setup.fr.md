@@ -65,7 +65,7 @@ docker run --rm hello-world    # test
 
 ## Installer un broker MQTT (optionnel)
 
-**Le plus simple est de laisser Sowel s'en charger.** Une fois Sowel lancé, **Administration > Services** installe Mosquitto et Zigbee2MQTT en quelques clics, les relie et les tient à jour : voir [Services](services.md). Passez cette section et allez à [Bien démarrer](getting-started.md#installation).
+**Le plus simple est de laisser Sowel s'en charger.** Une fois Sowel lancé, ajouter le Zigbee dans **Administration > Connexions** installe Mosquitto et Zigbee2MQTT, les relie et les tient à jour : voir [Connexions](connections.md#quand-elle-a-besoin-dun-service). Passez cette section et allez à [Bien démarrer](getting-started.md#installation).
 
 Les étapes ci-dessous s'adressent à ceux qui préfèrent faire tourner leur propre broker.
 
@@ -142,7 +142,7 @@ Une installation faite avec un compose plus ancien peut ne pas avoir ces deux li
 
 L'IP LAN de l'hôte (`mqtt://192.168.1.10:1883`) fonctionne aussi, tant qu'elle ne change pas : donnez à l'hôte une adresse fixe ou une réservation DHCP. Un broker sur une autre machine se joint toujours par son IP ou son nom.
 
-Quand un plugin n'arrive pas à se connecter, son panneau dans **Administration > Intégrations** en donne la raison sous le statut.
+Quand une intégration n'arrive pas à se connecter, sa page dans **Administration > Connexions** en donne la raison.
 
 ## Plusieurs coordinateurs Zigbee
 
@@ -226,7 +226,7 @@ Ajouter un troisième coordinateur plus tard, ce sont les mêmes trois étapes :
 
 ### Un plugin MQTT reste déconnecté
 
-Son panneau dans **Administration > Intégrations** donne la raison sous le statut (le message est en anglais) :
+Sa page dans **Administration > Connexions** donne la raison (le message est en anglais) :
 
 - **Cannot resolve host.docker.internal** : les lignes `extra_hosts` manquent dans votre compose. Voir [Pointer Sowel vers le broker](#pointer-sowel-vers-le-broker).
 - **Connection refused** : rien n'écoute à cette adresse et sur ce port. Vérifiez que Mosquitto tourne (`systemctl status mosquitto`) et écoute au-delà de localhost (`listener 1883 0.0.0.0`, voir [Ouvrir au LAN](#ouvrir-au-lan)). Avec `localhost` ou `127.0.0.1` dans l'URL, passez à `host.docker.internal`.

@@ -430,7 +430,7 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
     const state = await start();
     const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
     expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe("/settings/integrations?oauth_success=1&plugin=tesla");
+    expect(res.headers.location).toBe("/connections/tesla?oauth_success=1");
     expect(codes).toEqual(["abc"]);
   });
 
@@ -443,7 +443,7 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
     const state = await start();
     const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
     expect(res.headers.location).toBe(
-      "/settings/integrations?oauth_error=" + encodeURIComponent("Cliquez d'abord sur Connecter"),
+      "/connections/tesla?oauth_error=" + encodeURIComponent("Cliquez d'abord sur Connecter"),
     );
   });
 
@@ -451,7 +451,7 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
     const codes: string[] = [];
     app = await buildApp({ integrations: tesla(async (c) => void codes.push(c)) });
     const state = await start();
-    const bad = "/settings/integrations?oauth_error=state";
+    const bad = "/connections/tesla?oauth_error=state";
     for (const q of [
       "code=abc",
       "code=abc&state=nope",
@@ -479,7 +479,7 @@ describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
       const state = await start();
       vi.setSystemTime(Date.now() + 10 * 60_000 + 1000);
       const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
-      expect(res.headers.location).toBe("/settings/integrations?oauth_error=state");
+      expect(res.headers.location).toBe("/connections/tesla?oauth_error=state");
     } finally {
       vi.useRealTimers();
     }

@@ -540,6 +540,17 @@ export function formatDay(day: string | null | undefined, opts: { locale?: Local
   );
 }
 
+/** A day and its time, « 1 mars 2026 à 10:05 »: what tells two installs of one day apart. */
+export function formatDateTime(iso: string, opts: { locale?: Locale } = {}): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return new Intl.DateTimeFormat(resolve(opts.locale), {
+    dateStyle: "long",
+    timeStyle: "short",
+    hourCycle: "h23",
+  }).format(date);
+}
+
 /**
  * How long ago, in Sowel's language: « à l'instant », « il y a 15 s »,
  * « il y a 12 min », « il y a 3 h 05 », then the date and time for anything

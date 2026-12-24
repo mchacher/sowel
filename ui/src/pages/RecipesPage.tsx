@@ -29,7 +29,7 @@ import { RecipeIconTile } from "../components/recipes/RecipeIconTile";
 import { RecipeStateLabel } from "../components/recipes/RecipeStateLabel";
 import { useRecipePackages } from "../components/recipes/useRecipePackages";
 import { useZoneOptions } from "../components/recipes/useZoneOptions";
-import { btnSecondary, Refusal } from "../components/shared-access/ui";
+import { Refusal } from "../components/shared-access/ui";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import {
   categoryOf,
@@ -43,6 +43,7 @@ import { recipeUsage, shortRooms, type RecipeUsage } from "../lib/recipe-house";
 import { useRecipes } from "../store/useRecipes";
 import { useZones } from "../store/useZones";
 import type { PackageTier, PluginInfo, PluginManifest } from "../types";
+import { btnSecondary } from "../components/ui/buttons";
 
 type Tab = "installed" | "catalogue";
 
@@ -134,7 +135,7 @@ export function RecipesPage() {
               type="button"
               onClick={() => void refreshCatalogue()}
               disabled={refreshing}
-              className={`${btnSecondary} inline-flex items-center justify-center gap-1.5`}
+              className={btnSecondary}
             >
               <RefreshCw
                 size={14}
@@ -406,12 +407,7 @@ function CatalogueCard({
           {manifest.compatReason ?? t("plugins.incompatible")}
         </p>
       ) : (
-        <button
-          type="button"
-          onClick={install}
-          disabled={installing}
-          className={`${btnSecondary} inline-flex items-center justify-center gap-1.5`}
-        >
+        <button type="button" onClick={install} disabled={installing} className={btnSecondary}>
           {installing ? (
             <Loader2 size={14} className="animate-spin" />
           ) : (

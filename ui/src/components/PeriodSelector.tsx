@@ -103,7 +103,7 @@ export function PeriodSelector({
           className={`ml-1 px-2 py-1 rounded-sm text-micro font-medium transition-colors ${
             isToday
               ? "text-text-tertiary bg-border-light cursor-default"
-              : "text-primary bg-primary-light hover:bg-primary-fill hover:text-white cursor-pointer"
+              : "text-primary bg-primary-light hover:bg-primary/15 cursor-pointer"
           }`}
         >
           {t("period.today")}

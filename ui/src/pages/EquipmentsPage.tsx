@@ -5,13 +5,14 @@ import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
 import { EquipmentCard } from "../components/equipments/EquipmentCard";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
-import { Box, Loader2, Plus, Search, X } from "lucide-react";
+import { Box, Loader2, Search, X } from "lucide-react";
 import type { EquipmentType, EquipmentWithDetails } from "../types";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
 import { buildBoundOrderKeysByDevice, buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { flattenZonesWithPath, groupEquipmentsByZone, ZONE_PATH_SEPARATOR } from "../lib/zone-path";
 import { useWsSubscription } from "../hooks/useWsSubscription";
-import { PageHeader, PageHeaderButton } from "../components/layout/PageHeader";
+import { PageHeader, PageAddButton } from "../components/layout/PageHeader";
+import { btnSecondary } from "../components/ui/buttons";
 
 export function EquipmentsPage() {
   useWsSubscription(["equipments"]);
@@ -74,20 +75,19 @@ export function EquipmentsPage() {
               </div>
             )}
 
-            {isAdmin && (
-              <PageHeaderButton
-                icon={Plus}
-                label={t("equipments.addEquipment")}
-                onClick={() => setShowForm(true)}
-              />
-            )}
-
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-sm bg-primary-light text-primary">
               <Box size={16} strokeWidth={1.5} />
               <span className="text-small font-medium">
                 {filter ? `${filtered.length}/${equipments.length}` : equipments.length}
               </span>
             </div>
+
+            {isAdmin && (
+              <PageAddButton
+                label={t("equipments.addEquipment")}
+                onClick={() => setShowForm(true)}
+              />
+            )}
           </>
         }
       />
@@ -198,10 +198,7 @@ function EmptyState({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolea
         {t("equipments.empty.message")}
       </p>
       {canCreate && (
-        <button
-          onClick={onAdd}
-          className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 ease-out"
-        >
+        <button onClick={onAdd} className={btnSecondary}>
           {t("equipments.createEquipment")}
         </button>
       )}
@@ -220,10 +217,7 @@ function ErrorState({ error }: { error: string }) {
       </div>
       <h3 className="text-lead font-medium text-text mb-1">{t("equipments.error.title")}</h3>
       <p className="text-small text-text-secondary max-w-[320px] mb-4">{error}</p>
-      <button
-        onClick={() => fetchEquipments()}
-        className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 ease-out"
-      >
+      <button onClick={() => fetchEquipments()} className={btnSecondary}>
         {t("common.retry")}
       </button>
     </div>

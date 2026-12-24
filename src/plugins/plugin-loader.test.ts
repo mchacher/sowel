@@ -171,6 +171,33 @@ describe("PluginLoader.unloadPlugin", () => {
     expect(p.stopCalls).toBe(1);
   });
 
+  it("is out of the registry before it is stopped (spec 243)", async () => {
+    const p = makeStubPlugin({ status: "connected" });
+    const order: string[] = [];
+    p.stop = async () => {
+      order.push(`stop, out of ${registry.unregisterCalls.join()}`);
+    };
+    inject(p);
+    await unload(p.id);
+    expect(order).toEqual([`stop, out of ${p.id}`]);
+  });
+
+  it("does not wait for ever for a plugin that never ends its start (spec 243)", async () => {
+    vi.useFakeTimers();
+    try {
+      const p = makeStubPlugin({ status: "disconnected" });
+      p.start = () => new Promise(() => {});
+      const { startHotLoaded } = loader as unknown as {
+        startHotLoaded: (id: string, plugin: IntegrationPlugin) => Promise<void>;
+      };
+      const started = startHotLoaded.call(loader, p.id, p);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(started).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("removes the plugin from the registry even if stop() throws", async () => {
     const p = makeStubPlugin({ status: "connected" });
     p.stop = async () => {
@@ -238,10 +265,10 @@ describe("PluginLoader.loadPlugin (shadow mode runtime gate)", () => {
 describe("PluginLoader — plugin missing on disk", () => {
   it("asks for the download by package id, not by repository (#1511)", async () => {
     const downloadMissing = vi.fn().mockRejectedValue(new Error("offline"));
+    const gone = { enabled: true, manifest: { id: "gone", repo: "owner/gone" } };
     const packageManager = Object.assign(makePackageManager(), {
-      getInstalledByType: vi.fn(() => [
-        { enabled: true, manifest: { id: "gone", repo: "owner/gone" } },
-      ]),
+      getInstalledByType: vi.fn(() => [gone]),
+      getById: () => gone,
       getPackageDir: () => "/tmp/sowel-loader-test-missing",
       downloadMissing,
     });
@@ -306,6 +333,35 @@ describe("PluginLoader — plugin id and failed update", () => {
 
     expect(registry.unregisterCalls).toContain("zigbee2mqtt");
     expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start a second copy when it is enabled during its update", async () => {
+    let downloaded = () => {};
+    const updateFiles = vi.fn(
+      () => new Promise((done) => (downloaded = () => done({ version: "2.0.0" }))),
+    );
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles,
+    });
+    const update = loader.update("zigbee2mqtt");
+    await vi.waitFor(() => expect(updateFiles).toHaveBeenCalled());
+    const enable = loader.enable("zigbee2mqtt");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(registry.register).not.toHaveBeenCalled();
+    downloaded();
+    await Promise.all([update, enable]);
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not load at boot a plugin removed while another was downloading", async () => {
+    const { loader, registry } = makeLoader({
+      getInstalledByType: () => [{ enabled: true, manifest: { id: "zigbee2mqtt" } }],
+      getById: () => undefined,
+    });
+    await loader.loadAll();
+    expect(registry.register).not.toHaveBeenCalled();
   });
 
   it("does not reload a disabled plugin when updateFiles throws", async () => {

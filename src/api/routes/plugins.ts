@@ -616,6 +616,8 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     // page. A mismatch leaves the pending state alone: a stray request must
     // not cancel the admin's flow in progress.
     const pending = oauthStates.get(request.params.id);
+    // Spec 243: back on the page of the integration itself.
+    const page = `/connections/${encodeURIComponent(request.params.id)}`;
     const a = Buffer.from(typeof state === "string" ? state : "");
     const b = Buffer.from(pending?.state ?? "");
     if (
@@ -625,35 +627,32 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
       !timingSafeEqual(a, b)
     ) {
       logger.warn({ pluginId: request.params.id }, "OAuth callback with missing or bad state");
-      return reply.redirect("/settings/integrations?oauth_error=state");
+      return reply.redirect(`${page}?oauth_error=state`);
     }
     oauthStates.delete(request.params.id);
 
     if (error) {
       logger.warn({ pluginId: request.params.id, error }, "OAuth callback received error");
-      return reply.redirect("/settings/integrations?oauth_error=" + encodeURIComponent(error));
+      return reply.redirect(`${page}?oauth_error=${encodeURIComponent(error)}`);
     }
 
     if (!code) {
-      return reply.redirect("/settings/integrations?oauth_error=missing_code");
+      return reply.redirect(`${page}?oauth_error=missing_code`);
     }
 
     const plugin = integrationRegistry.getById(request.params.id);
     if (!plugin || !plugin.handleOAuthCallback) {
-      return reply.redirect("/settings/integrations?oauth_error=plugin_not_found");
+      return reply.redirect(`${page}?oauth_error=plugin_not_found`);
     }
 
     try {
       await plugin.handleOAuthCallback(code);
       logger.info({ pluginId: request.params.id }, "OAuth callback handled successfully");
-      // Spec 212: the page names the plugin in its success message.
-      return reply.redirect(
-        "/settings/integrations?oauth_success=1&plugin=" + encodeURIComponent(request.params.id),
-      );
+      return reply.redirect(`${page}?oauth_success=1`);
     } catch (err) {
       logger.error({ err, pluginId: request.params.id }, "OAuth callback failed");
       const msg = err instanceof Error ? err.message : "OAuth failed";
-      return reply.redirect("/settings/integrations?oauth_error=" + encodeURIComponent(msg));
+      return reply.redirect(`${page}?oauth_error=${encodeURIComponent(msg)}`);
     }
   });
 }

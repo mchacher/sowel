@@ -59,6 +59,8 @@ import { DockerHost } from "./services/docker-host.js";
 import { ServiceCatalog } from "./services/service-catalog.js";
 import { ServiceManager } from "./services/service-manager.js";
 import { ServiceWiring } from "./services/service-wiring.js";
+import { SetupRunner } from "./services/setup-runner.js";
+import { loadCapabilities } from "./services/capabilities.js";
 import { BackupManager, SERVICE_RESTORE_SUBDIR } from "./backup/backup-manager.js";
 import { UserManager } from "./auth/user-manager.js";
 import { AuthService } from "./auth/auth-service.js";
@@ -703,16 +705,44 @@ async function main() {
     snapshotDir: resolve(config.dataDir, "service-snapshots"),
     restoreDir: resolve(config.dataDir, SERVICE_RESTORE_SUBDIR),
   });
+  const capabilities = loadCapabilities(logger);
   const serviceWiring = new ServiceWiring({
     db,
     serviceManager,
     settingsManager,
     integrationRegistry,
     manifests: () => packageManager.getInstalledByType("integration").map((p) => p.manifest),
+    capabilities,
     eventBus,
     logger,
   });
   serviceManager.attachWiring(serviceWiring);
+  // Spec 243 — an integration and its services, set up in one go.
+  const setupRunner = new SetupRunner({
+    serviceManager,
+    wiring: serviceWiring,
+    settingsManager,
+    integrationRegistry,
+    manifests: () => packageManager.getInstalledByType("integration").map((p) => p.manifest),
+    enabled: (id) => packageManager.getById(id)?.enabled !== false,
+    load: (id) => pluginLoader.enable(id),
+    offered: (id) => {
+      const entry = packageManager.getStore().find((e) => e.id === id);
+      // A personal package is only known once downloaded, and trusted by its fingerprint.
+      if (!entry?.repo || entry.type === "recipe" || entry.tier === "personal") return undefined;
+      return {
+        manifest: entry,
+        compatible: entry.compatible,
+        ...(entry.isOfficial ? {} : { communityOwner: entry.repo.split("/")[0] }),
+      };
+    },
+    installPackage: async ({ manifest }, confirmed) => {
+      await pluginLoader.install(manifest.repo!, { confirmed });
+    },
+    settingInfo: (id, key) => packageManager.settingInfo(id, key),
+    eventBus,
+    logger,
+  });
   backupManager.attachServices(serviceManager);
   integrationRegistry.setServiceDiagnosis((id) => serviceWiring.diagnose(id));
 
@@ -756,6 +786,8 @@ async function main() {
     serviceManager,
     serviceCatalog,
     serviceWiring,
+    setupRunner,
+    capabilities,
     pvForecaster,
     db,
     deviceManager,

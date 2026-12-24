@@ -8,7 +8,8 @@ import { addLogEntries, entryDate, inLogView, type LogView } from "../../lib/ser
 import { formatDay, formatNumber, formatTime } from "../../lib/format";
 import { localDateStr } from "../../lib/local-date";
 import { SegmentedControl } from "../ui/SegmentedControl";
-import { btnSecondary, Refusal } from "../shared-access/ui";
+import { Refusal } from "../shared-access/ui";
+import { btnSecondary } from "../ui/buttons";
 
 const FOLLOW_MS = 2_000;
 /** Past that since the last read (a computer that slept), lines may be missing. */

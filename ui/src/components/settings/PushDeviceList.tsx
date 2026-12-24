@@ -5,15 +5,13 @@ import { getPushSubscriptions, renamePushSubscription, deletePushSubscription } 
 import type { PushSubscription } from "../../types";
 import { pushDeviceLabelFromUserAgent } from "../../lib/push-device-label";
 import { formatRelativeTime } from "../../lib/format";
+import { btnDangerSm, iconBtn } from "../ui/buttons";
 
 // Spec 199 — the user's push devices: name, this-device mark, last delivery,
 // rename, remove. « Accepted by the push service » is all a 2xx proves: the
 // phone may still not have displayed it.
 
 const LABEL_MAX = 60;
-
-const iconBtn =
-  "p-1.5 rounded-sm text-text-tertiary hover:text-text hover:bg-border-light transition-colors disabled:opacity-40";
 
 export function PushDeviceList({
   currentEndpoint,
@@ -149,7 +147,7 @@ export function PushDeviceList({
                     type="button"
                     disabled={busy !== null}
                     onClick={() => remove(d)}
-                    className="px-2 py-1 text-small font-medium text-error border border-error/40 rounded-sm hover:bg-error/10 disabled:opacity-50 shrink-0"
+                    className={`${btnDangerSm} shrink-0`}
                   >
                     {t("settings.notifications.confirmRemove")}
                   </button>

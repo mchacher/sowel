@@ -26,16 +26,14 @@ import { defaultGateValue, gatesBody, pluginName } from "./helpers";
 import {
   Dialog,
   Refusal,
-  btnPrimary,
-  btnSecondary,
   errorCode,
-  iconBtn,
   inputBadCls,
   inputCls,
   labelCls,
   useRefusalText,
   useValueLabel,
 } from "./ui";
+import { btnPrimary, btnSecondary, iconBtn } from "../ui/buttons";
 
 export interface GateDraft {
   equipmentId: string;
@@ -175,7 +173,7 @@ export function AccessEditor({
         </p>
         <Invitation link={created.invitationUrl} code={created.code} />
         <div className="flex justify-end mt-5">
-          <button type="button" className={btnPrimary} onClick={onClose}>
+          <button type="button" className={btnSecondary} onClick={onClose}>
             {t("common.close")}
           </button>
         </div>
@@ -356,7 +354,7 @@ export function AccessEditor({
           ) : (
             <button
               type="button"
-              className={`${btnSecondary} inline-flex items-center gap-1`}
+              className={btnSecondary}
               disabled={free.length === 0}
               onClick={() => setAdding(true)}
             >

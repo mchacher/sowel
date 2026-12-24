@@ -1,11 +1,36 @@
 import type { FastifyInstance } from "fastify";
 import type { Logger } from "../../core/logger.js";
-import type { IntegrationRegistry } from "../../integrations/integration-registry.js";
+import {
+  PAIRING_MAX_S,
+  pairingStateOf,
+  type IntegrationRegistry,
+  type PairingControl,
+} from "../../integrations/integration-registry.js";
 import type { SettingsManager } from "../../core/settings-manager.js";
 import type { DeviceManager } from "../../devices/device-manager.js";
 import type { PluginLoader } from "../../plugins/plugin-loader.js";
-import type { IntegrationSettingDef, IntegrationStatus } from "../../shared/types.js";
+import type {
+  ServiceState,
+  ConnectionInfo,
+  IntegrationSettingDef,
+  IntegrationStatus,
+  PluginManifest,
+} from "../../shared/types.js";
+import type { ServiceWiring } from "../../services/service-wiring.js";
 import { SOLITE_INTEGRATION_ID } from "../../shared/annex-ownership.js";
+
+interface PairingBody {
+  seconds?: number;
+  network?: string;
+}
+const PAIRING_BODY = {
+  type: ["object", "null"],
+  additionalProperties: false,
+  properties: {
+    seconds: { type: "integer", minimum: 1, maximum: PAIRING_MAX_S },
+    network: { type: "string", minLength: 1, maxLength: 200 },
+  },
+} as const;
 
 interface IntegrationsDeps {
   integrationRegistry: IntegrationRegistry;
@@ -14,8 +39,15 @@ interface IntegrationsDeps {
   pluginLoader?: PluginLoader;
   /** Spec 230 — how many annexes are attached; the core `solite` line shows only then. */
   annexCount?: () => number;
+  /** Spec 243 — how the Connections page presents an installed integration. */
+  resolveConnection?: (manifest: PluginManifest) => ConnectionInfo | undefined;
+  /** Spec 243 — where an integration takes what it requires, and what is wrong there. */
+  serviceWiring?: Pick<ServiceWiring, "sources" | "diagnoseAll">;
   logger: Logger;
 }
+
+/** States a service leaves by itself. */
+const PASSING_STATES: ReadonlySet<ServiceState> = new Set(["installing", "starting", "updating"]);
 
 export function registerIntegrationRoutes(app: FastifyInstance, deps: IntegrationsDeps): void {
   const {
@@ -24,6 +56,8 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
     deviceManager,
     pluginLoader,
     annexCount,
+    resolveConnection,
+    serviceWiring,
     logger: parentLogger,
   } = deps;
   const logger = parentLogger.child({ module: "integration-routes" });
@@ -68,6 +102,27 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
       const configured =
         loaded?.configured ?? settings.filter((s) => s.required).every((s) => settingValues[s.key]);
       const status: IntegrationStatus = loaded?.status ?? "disconnected";
+      const connection = resolveConnection?.(pkg.manifest);
+      const own = allDevices.filter((d) => d.integrationId === id);
+      const offline = own.filter((d) => d.status === "offline").length;
+      const sources = serviceWiring?.sources(id) ?? [];
+      // A plugin may live on its default address, never saved: connected, with
+      // devices that answer, it proves its service is there.
+      const missing =
+        status === "connected" && own.some((d) => d.status === "online")
+          ? []
+          : sources
+              .filter((s) => !s.optional && s.instances.length === 0 && s.external === null)
+              .map((s) => s.capability);
+      const lastSeen = own.reduce<string | null>(
+        (last, d) => (d.lastSeen && (!last || d.lastSeen > last) ? d.lastSeen : last),
+        null,
+      );
+      // Connected only tells that the first of the chain answers: Zigbee2MQTT may
+      // be stopped behind a broker that works. Not one that is merely starting.
+      const serviceIssues = (serviceWiring?.diagnoseAll(id) ?? []).filter(
+        (issue) => status !== "connected" || !PASSING_STATES.has(issue.state),
+      );
 
       return {
         id,
@@ -81,12 +136,18 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
         ...(loaded?.polling ? { polling: loaded.polling } : {}),
         ...(loaded?.statusDetail ? { statusDetail: loaded.statusDetail } : {}),
         ...(loaded?.serviceIssue ? { serviceIssue: loaded.serviceIssue } : {}),
-        deviceCount: allDevices.filter((d) => d.integrationId === id).length,
-        offlineDeviceCount: allDevices.filter(
-          (d) => d.integrationId === id && d.status === "offline",
-        ).length,
+        ...(serviceIssues.length > 0 ? { serviceIssues } : {}),
+        ...(sources.length > 0 ? { sources } : {}),
+        ...(missing.length > 0 ? { missing } : {}),
+        deviceCount: own.length,
+        offlineDeviceCount: offline,
+        ...(lastSeen ? { lastSeen } : {}),
         ...(loaded?.supportsOAuth !== undefined ? { supportsOAuth: loaded.supportsOAuth } : {}),
+        ...(loaded?.supportsPairing ? { supportsPairing: true } : {}),
+        ...(loaded?.supportsRefresh ? { supportsRefresh: true } : {}),
         pluginVersion: pkg.manifest.version,
+        ...(pkg.latestVersion ? { latestVersion: pkg.latestVersion } : {}),
+        ...(connection ? { connection } : {}),
         enabled: pkg.enabled,
       };
     });
@@ -183,6 +244,53 @@ export function registerIntegrationRoutes(app: FastifyInstance, deps: Integratio
       }
     },
   );
+
+  // GET, POST, DELETE /api/v1/integrations/:id/pairing — is a new device let in,
+  // let one in, stop (spec 243)
+  const pairing = (
+    method: "GET" | "POST" | "DELETE",
+    run: (control: PairingControl, body: PairingBody) => Promise<void>,
+  ) =>
+    app.route<{ Params: { id: string }; Body: PairingBody }>({
+      method,
+      url: "/api/v1/integrations/:id/pairing",
+      ...(method === "POST" ? { schema: { body: PAIRING_BODY } } : {}),
+      handler: async (request, reply) => {
+        if (!request.auth || request.auth.role !== "admin") {
+          return reply.code(403).send({ error: "Admin access required" });
+        }
+        const integration = integrationRegistry.getById(request.params.id);
+        if (!integration) return reply.code(404).send({ error: "Integration not found" });
+        const control = integration.pairing;
+        if (!control) {
+          return reply.code(400).send({
+            error: "Integration cannot let a device in from Sowel",
+            code: "pairing_unsupported",
+          });
+        }
+        if (method === "POST" && integration.getStatus() !== "connected") {
+          return reply
+            .code(409)
+            .send({ error: "Integration not connected", code: "not_connected" });
+        }
+        try {
+          await run(control, request.body ?? {});
+          return pairingStateOf(control);
+        } catch (err) {
+          logger.error({ err, integrationId: integration.id, method }, "Pairing request failed");
+          return reply.code(502).send({
+            error: err instanceof Error ? err.message : "Pairing failed",
+            code: "pairing_failed",
+          });
+        }
+      },
+    });
+  pairing("GET", async () => {});
+  pairing("POST", async (control, { seconds, network }) => {
+    await control.open(seconds ?? PAIRING_MAX_S, network);
+    logger.info({ seconds: seconds ?? PAIRING_MAX_S, network }, "Pairing opened via API");
+  });
+  pairing("DELETE", (control) => control.close());
 
   // POST /api/v1/integrations/:id/restart — Restart an integration (stop + start)
   app.post<{ Params: { id: string } }>(

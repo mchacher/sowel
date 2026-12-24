@@ -1,34 +1,8 @@
 # Plugins
 
-Everything Sowel connects to comes as a **plugin**. A fresh Sowel install has zero plugins: you pick the integrations you need from the store, and only those run on your instance.
+A **plugin** is the package an integration or a recipe comes in. A fresh Sowel has none: you add the integrations you need from **Administration > Connections**, and the recipes from **Administration > Recipes**. See [Connections](connections.md) and [Recipes](recipes.md#the-recipes-page).
 
-Automation recipes are installed the same way, from their own page: **Administration > Recipes**. See [Recipes](recipes.md#the-recipes-page).
-
-Plugins are managed from **Administration > Plugins** (admin only).
-
----
-
-## The two tabs
-
-**Installed** lists the integrations of your instance, with their connection status and how many devices they feed. Selecting one opens its details, where you can disable, re-enable, update or uninstall it.
-
-**Store** lists what you can install. Entries come from the official Sowel catalogue, plus your own personal sources (see below). The **Refresh** button re-reads the catalogue immediately, useful right after a new plugin or version is announced.
-
-When a newer version of an installed plugin is available, an update badge appears on its row (and in the topbar updates sheet). Updating keeps all your settings, devices, equipment bindings and history: only the plugin code changes.
-
-When several plugins are behind, a banner above the list updates them all at once. Packages installed from a personal source are named apart in that banner: each one needs its own fingerprint confirmation, so you update those from their own row.
-
----
-
-## Finding a plugin
-
-The **search field** above the list filters both tabs as you type. It matches plugin names, descriptions and keywords in the language you are using, and ignores accents -- typing `eclairage` finds `Éclairage`. Click the cross in the field to clear it.
-
----
-
-## What a plugin needs beside it
-
-Some plugins only work with another program: Zigbee2MQTT needs a broker and Zigbee2MQTT itself. Their panel, under **Administration > Integrations**, then has a **Services used** section. Choose a service Sowel runs, let Sowel install one, or say that you already have yours and fill in the fields. Fields filled by a service are locked until you choose **Detach**. See [Services](services.md).
+This page is about where that code comes from.
 
 ---
 
@@ -56,11 +30,11 @@ A personal source is a **public GitHub repository** that has at least one releas
 
 ### Adding a source
 
-1. Open **Administration > Plugins > Store** and scroll to **Personal sources**.
+1. In **Administration > Connections**, choose **Add** and scroll to **Personal sources**, at the bottom.
 2. Enter the repository as `owner/repo` (for example `jdoe/sowel-recipe-my-recipe`) and click **Add**.
 3. The source appears in the list with its latest release version. If the repository has no release yet, it is kept with a "no release yet" hint and becomes installable as soon as you publish one.
 
-The plugin then shows up in the store with the blue **Personal** badge. A recipe, whose repository name starts with `sowel-recipe-`, shows up in the store of the **Recipes** page instead. That page has the same **Personal sources** section.
+The integration then shows up in the list with the blue **Personal** badge. A recipe, whose repository name starts with `sowel-recipe-`, shows up in the **Recipes** page instead. That page has the same **Personal sources** section.
 
 ### Installing: the fingerprint confirmation
 
@@ -68,7 +42,7 @@ When you click **Install** on a personal plugin, Sowel downloads the release, co
 
 - Confirming installs exactly the content matching that fingerprint and **pins** it. If the file ever changes behind the same version, Sowel refuses it.
 - Every later **update** shows the same dialog again with the new version and new fingerprint, because the content changed since you last approved it. Nothing updates behind your back.
-- The dialog appears **wherever you start the update**: the plugin's row, its detail panel, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too, so the extra step is no surprise.
+- The dialog appears **wherever you start the update**: the integration's page, or the updates panel in the top bar. A personal package is marked with its **Personal** badge there too, so the extra step is no surprise.
 
 !!! warning "You are trusting the repository owner"
 Nobody reviews the code of a personal plugin. It runs with the same privileges as Sowel itself. Only add repositories you own or fully trust -- the fingerprint guarantees _what_ you install never changes silently, not that the code is safe.

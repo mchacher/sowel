@@ -12,13 +12,12 @@ import {
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { buffer } from "node:stream/consumers";
-import { extract, pack } from "tar-stream";
+import { DONGLE, FakeDocker } from "../test-helpers/fake-docker.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import type { EngineEvent, ServiceCatalogEntry } from "../shared/types.js";
-import type { ContainerFile, DockerHost, DockerSelf } from "./docker-host.js";
+import type { DockerHost } from "./docker-host.js";
 import { OperationLock } from "./operation-lock.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
@@ -28,189 +27,6 @@ const logger = createLogger("silent").logger;
 const shipped = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../../services/registry.json"), "utf-8"),
 ) as ServiceCatalogEntry[];
-const DONGLE = "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0";
-
-interface FakeContainer {
-  id: string;
-  options: any;
-  files: Map<string, string>;
-  status: string;
-  error: string;
-  health: string;
-  restarts: number;
-}
-
-/** Docker, as far as the manager sees it. */
-class FakeDocker {
-  lock = new OperationLock();
-  containers = new Map<string, FakeContainer>();
-  volumes = new Map<string, Record<string, string>>();
-  networks: string[] = [];
-  pulled: string[] = [];
-  calls: string[] = [];
-  plugged = [DONGLE];
-  self_: DockerSelf | null = {
-    id: "sowel-c",
-    compose: { projectName: "sowel", serviceName: "sowel", workingDir: "/opt/sowel" },
-    networkMode: "sowel_default",
-    networks: ["sowel_default"],
-    gateway: null,
-    publishedPorts: [{ container: 3000, protocol: "tcp", host: 3000 }],
-  };
-  failPull = false;
-  /** Called at each start: decides how the container turns out. */
-  onStart: (c: FakeContainer) => void = (c) => {
-    c.status = "running";
-    c.health = "healthy";
-  };
-  emit: (action: string, instanceId: string) => void = () => {};
-  private n = 0;
-
-  isAvailable = () => true;
-  engineInfo = async () => ({ osType: "linux", arch: "amd64", desktop: false });
-  self = async () => this.self_;
-  client = async () => ({ getContainer: () => ({}) });
-  hasImage = async (ref: string) => this.pulled.includes(ref);
-  pull = async (ref: string, progress?: (p: number) => void) => {
-    if (this.failPull) throw new Error("no Internet");
-    progress?.(50);
-    this.pulled.push(ref);
-  };
-  ensureNetwork = async (name: string) => void this.networks.push(name);
-  connectNetwork = async (name: string, id: string) =>
-    void this.calls.push(`connect ${id} ${name}`);
-  inspectVolume = async (name: string) =>
-    this.volumes.has(name) ? { labels: this.volumes.get(name)! } : null;
-  listVolumes = async (labels: Record<string, string>) =>
-    [...this.volumes]
-      .map(([name, own]) => ({ name, labels: own }))
-      .filter((v) => Object.entries(labels).every(([k, x]) => v.labels[k] === x));
-  createVolume = async (name: string, labels: Record<string, string>) =>
-    void this.volumes.set(name, labels);
-  removeVolume = async (name: string) => {
-    this.volumes.delete(name);
-    this.content.delete(name.replace(/-data$/, ""));
-  };
-  createContainer = async (options: any) => {
-    if (this.containers.has(options.name)) throw new Error("name in use");
-    const id = `c${++this.n}`;
-    this.containers.set(options.name, {
-      id,
-      options,
-      files: new Map(),
-      status: "created",
-      error: "",
-      health: "",
-      restarts: 0,
-    });
-    return id;
-  };
-  private find(ref: string) {
-    for (const [name, c] of this.containers) if (name === ref || c.id === ref) return { name, c };
-    return null;
-  }
-  inspect = async (ref: string) => {
-    const found = this.find(ref);
-    if (!found) return null;
-    const { c } = found;
-    return {
-      Id: c.id,
-      RestartCount: c.restarts,
-      Config: { Labels: c.options.Labels, Image: c.options.Image },
-      HostConfig: c.options.HostConfig,
-      NetworkSettings: { Ports: this.portsOf(c) },
-      State: {
-        Status: c.status,
-        Running: c.status === "running",
-        Error: c.error,
-        ExitCode: 0,
-        ...(c.health ? { Health: { Status: c.health } } : {}),
-      },
-    };
-  };
-  /** Something else listens on the ports: Docker refuses the start, and never
-   *  opens them again for that container. */
-  portsTaken = false;
-  private closed = new Set<string>();
-  private portsOf = (c: FakeContainer) =>
-    Object.fromEntries(
-      Object.entries(c.options.HostConfig?.PortBindings ?? {}).map(([port, want]) => [
-        port,
-        this.closed.has(c.id) ? [] : want,
-      ]),
-    );
-  start = async (ref: string) => {
-    const { c, name } = this.find(ref)!;
-    this.calls.push(`start ${name}`);
-    if (this.portsTaken) {
-      this.closed.add(c.id);
-      c.error = "failed to bind host port: address already in use";
-      throw new Error(c.error);
-    }
-    const missing = (c.options.HostConfig.Devices ?? []).some(
-      (d: any) => !this.plugged.includes(d.PathOnHost),
-    );
-    if (missing) {
-      c.error = "error gathering device information while adding custom device";
-      throw new Error(c.error);
-    }
-    c.error = "";
-    this.onStart(c);
-  };
-  stop = async (ref: string) => {
-    this.calls.push(`stop ${this.find(ref)!.name}`);
-    this.find(ref)!.c.status = "exited";
-  };
-  remove = async (ref: string) => {
-    const found = this.find(ref);
-    if (found) {
-      this.calls.push(`remove ${found.name}`);
-      this.containers.delete(found.name);
-    }
-  };
-  putFiles = async (ref: string, files: ContainerFile[]) => {
-    for (const f of files) this.find(ref)!.c.files.set(f.path, String(f.content));
-  };
-  /** What is in each data volume: file name → content. */
-  content = new Map<string, Record<string, string>>();
-  removedImages: string[] = [];
-  /** A backup reads a running service; an update must have stopped it. */
-  readRunning = false;
-  removeImage = async (ref: string) => void this.removedImages.push(ref);
-  getArchive = async (ref: string) => {
-    const { name, c } = this.find(ref)!;
-    if (c.status === "running" && !this.readRunning)
-      throw new Error("data read while it is written");
-    const tar = pack();
-    for (const [file, text] of Object.entries(this.content.get(name) ?? {})) {
-      tar.entry({ name: `data/${file}` }, text);
-    }
-    tar.finalize();
-    return tar;
-  };
-  putArchive: (ref: string, path: string, source: NodeJS.ReadableStream) => Promise<void> = async (
-    ref: string,
-    _path: string,
-    source: NodeJS.ReadableStream,
-  ) => {
-    const files = { ...this.content.get(this.find(ref)!.name) };
-    const tar = extract();
-    source.pipe(tar);
-    for await (const entry of tar) {
-      files[entry.header.name.replace("data/", "")] = (await buffer(entry)).toString();
-    }
-    this.content.set(this.find(ref)!.name, files);
-  };
-  readFile = async () => null;
-  logs = async () => "the log";
-  logTail = async () => "last words";
-  runOnce = async () => this.plugged.map((p) => `${p.split("/").pop()}|`).join("\n");
-  watchEvents = (_: unknown, onEvent: (e: any) => void) => {
-    this.emit = (action, id) =>
-      onEvent({ action, containerId: "", attributes: { "org.sowel.instance": id } });
-    return () => {};
-  };
-}
 
 describe("ServiceManager", () => {
   let db: Database.Database;
@@ -358,7 +174,10 @@ describe("ServiceManager", () => {
     const first = docker.containers.get("sowel-mosquitto")!.id;
 
     docker.portsTaken = true;
-    await expect(manager.startInstance(id)).rejects.toMatchObject({ code: "port_taken" });
+    await expect(manager.startInstance(id)).rejects.toMatchObject({
+      code: "port_taken",
+      details: { port: 1883 },
+    });
     docker.portsTaken = false;
 
     // Cut while the container is made again, it would lack its files.
@@ -386,7 +205,8 @@ describe("ServiceManager", () => {
 
     it("at the pull", async () => {
       docker.failPull = true;
-      await installBroker();
+      const op = await manager.install({ serviceId: "mosquitto", name: "Mosquitto" });
+      expect(await op.failure).toEqual({ code: "download_failed", message: "no Internet" });
       expect(steps().at(-1)).toBe("pull failed");
       nothingLeft();
     });
@@ -595,6 +415,49 @@ describe("ServiceManager", () => {
       expect(manager.get(op.instance.id)).toMatchObject({ state: "running" });
       expect(manager.get(op.instance.id).inputs.adapter).toBe("zstack");
       expect(envOf("sowel-zigbee2mqtt")).toContain("ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER=zstack");
+      // Told to a page opened afterwards, until something else is done to it.
+      expect(manager.get(op.instance.id).undone).toMatchObject({ code: "not_healthy" });
+      docker.onStart = works;
+      await (
+        await manager.reconfigure(op.instance.id, { inputs: { adapter: "ember" } })
+      ).done;
+      expect(manager.get(op.instance.id).undone).toBeNull();
+    });
+
+    it("says nothing was undone when a container could not be made again, or after a restart", async () => {
+      const id = await installBroker();
+      const works = docker.onStart;
+      docker.onStart = () => {
+        throw new Error("no luck");
+      };
+      expect(await (await manager.recreate(id)).failure).not.toBeNull();
+      docker.onStart = works;
+      await manager.startInstance(id);
+      expect(manager.get(id)).toMatchObject({ state: "running", undone: null });
+
+      docker.onStart = (c) => {
+        docker.onStart = works;
+        works(c);
+        throw new Error("no luck");
+      };
+      await (
+        await manager.reconfigure(id, { inputs: { lan: true } })
+      ).done;
+      expect(manager.get(id).undone).not.toBeNull();
+      await manager.restartInstance(id);
+      expect(manager.get(id).undone).toBeNull();
+    });
+
+    it("refuses to rely on a service that is being uninstalled", async () => {
+      const id = await installBroker();
+      let removed = () => {};
+      vi.spyOn(docker, "remove").mockReturnValueOnce(new Promise((done) => (removed = done)));
+      const leaving = await manager.uninstall(id);
+      await expect(manager.install(z2m(id))).rejects.toMatchObject({ status: 409, code: "busy" });
+      expect(() => manager.requireStaying(id)).toThrow(/being uninstalled/);
+      removed();
+      await leaving.done;
+      expect(() => manager.requireStaying(id)).not.toThrow();
     });
 
     it("leaves a stopped instance stopped", async () => {
@@ -1200,6 +1063,25 @@ describe("ServiceManager", () => {
       expect(docker.volumes.size).toBe(3);
     });
 
+    it("tells two of one name apart by their date, always in that order", async () => {
+      const broker = await uninstalled();
+      const again = await manager.install(z2m(broker, { keptData: "new" }));
+      await again.done;
+      await (
+        await manager.uninstall(again.instance.id)
+      ).done;
+      docker.volumeDates.set("sowel-zigbee2mqtt-data", "2026-12-24T10:00:00Z");
+      docker.volumeDates.set("sowel-zigbee2mqtt-2-data", "2026-03-01T10:00:00Z");
+      await expect(manager.install(z2m(broker))).rejects.toMatchObject({
+        details: {
+          kept: [
+            { containerName: "sowel-zigbee2mqtt-2", createdAt: "2026-03-01T10:00:00Z" },
+            { containerName: "sowel-zigbee2mqtt", createdAt: "2026-12-24T10:00:00Z" },
+          ],
+        },
+      });
+    });
+
     it("comes back when it is chosen", async () => {
       const broker = await uninstalled();
       const op = await manager.install(z2m(broker, { keptData: "sowel-zigbee2mqtt" }));
@@ -1241,7 +1123,7 @@ describe("ServiceManager", () => {
     });
     const push = vi.fn(async () => {});
     const follow = vi.fn(async () => {});
-    manager.attachWiring({ linkAll, push, follow });
+    manager.attachWiring({ linkAll, push, follow, pluginsOf: () => [] });
     const op = await manager.install({
       serviceId: "mosquitto",
       name: "Mosquitto",
@@ -1362,6 +1244,43 @@ describe("ServiceManager", () => {
       await vi.advanceTimersByTimeAsync(11 * 60_000);
       await manager.reconcile();
       expect(alarms()).toEqual(["system.alarm.raised", "system.alarm.resolved"]);
+    });
+
+    it("raises one alarm for a service that stays down, unless the admin stopped it", async () => {
+      const id = await installBroker();
+      await manager.start();
+      vi.useFakeTimers();
+      const alarms = () =>
+        events.flatMap((e) => ("alarmId" in e ? [`${e.type} ${e.alarmId}`] : []));
+      const raised = `system.alarm.raised service-down:${id}`;
+      const resolved = `system.alarm.resolved service-down:${id}`;
+      const { containerName } = manager.get(id);
+      const wait = async (minutes: number) => {
+        await vi.advanceTimersByTimeAsync(minutes * 60_000);
+        await manager.reconcile();
+      };
+
+      // Back within the two minutes: a restart, not a fault.
+      await docker.stop(containerName);
+      docker.emit("die", id);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await docker.start(containerName);
+      await wait(3);
+      expect(alarms()).toEqual([]);
+
+      await docker.stop(containerName);
+      docker.emit("die", id);
+      await wait(5);
+      expect(alarms()).toEqual([raised]);
+      await docker.start(containerName);
+      await wait(1);
+      expect(alarms()).toEqual([raised, resolved]);
+
+      const stopping = manager.stopInstance(id);
+      await vi.advanceTimersByTimeAsync(1000);
+      await stopping;
+      await wait(5);
+      expect(alarms()).toEqual([raised, resolved]);
     });
 
     it("ends the restart-loop alarm when the service is uninstalled", async () => {

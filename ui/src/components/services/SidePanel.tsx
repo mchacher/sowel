@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
+import { useDialogFocus } from "../../lib/use-dialog-focus";
 import { PluginIcon } from "../plugins/PluginIcon";
 
 /** The right-hand panel of the services: the integrations' one, with a footer. */
@@ -23,11 +24,7 @@ export function SidePanel({
   const { t } = useTranslation();
   const panel = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    return () => previous?.focus?.();
-  }, []);
+  useDialogFocus(panel);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

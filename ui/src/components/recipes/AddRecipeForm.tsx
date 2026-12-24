@@ -36,6 +36,7 @@ import {
 import { useZoneOptions } from "./useZoneOptions";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 // ============================================================
 // Add recipe wizard (step 1: choose recipe, step 2: configure)
@@ -601,18 +602,11 @@ export function AddRecipeForm({
           {error && <p className="text-caption text-error mb-3">{error}</p>}
 
           <div className="flex gap-2">
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex-1 px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
+            <button onClick={handleSubmit} disabled={submitting} className={`${btnPrimary} flex-1`}>
               {submitting && <Loader2 size={14} className="animate-spin" />}
               {t("common.create")}
             </button>
-            <button
-              onClick={onClose}
-              className="px-4 py-2 bg-border-light text-text-secondary text-small font-medium rounded-sm hover:bg-border transition-colors duration-150"
-            >
+            <button onClick={onClose} className={btnSecondary}>
               {t("common.cancel")}
             </button>
           </div>

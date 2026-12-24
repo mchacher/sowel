@@ -42,6 +42,7 @@ import { RecipeIconTile } from "./RecipeIconTile";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { FIELD_LABEL_UNTONED } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 /** The slot values as the form edits them: strings, a list joined by commas. */
 function initialParams(recipe: RecipeInfo, instance: RecipeInstance): Record<string, string> {
@@ -715,7 +716,7 @@ export function RecipeSettings({
       type="button"
       onClick={handleSave}
       disabled={saving || !hasChanges}
-      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-primary-fill text-white text-caption font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-40 disabled:hover:bg-primary-fill"
+      className={btnPrimary}
     >
       {saving ? (
         <Loader2 size={12} className="animate-spin" />
@@ -726,11 +727,7 @@ export function RecipeSettings({
     </button>
   );
   const cancelButton = (
-    <button
-      type="button"
-      onClick={onClose}
-      className="inline-flex items-center justify-center px-3 py-1.5 bg-border-light text-text-secondary text-caption font-medium rounded-sm hover:bg-border transition-colors duration-150"
-    >
+    <button type="button" onClick={onClose} className={btnSecondary}>
       {t("common.cancel")}
     </button>
   );
