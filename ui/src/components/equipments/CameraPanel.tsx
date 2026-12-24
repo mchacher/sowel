@@ -15,6 +15,7 @@ import { RelativeTime } from "../RelativeTime";
 import { btnSecondarySm } from "../ui/buttons";
 import { Switch } from "../ui/Switch";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
+import { CameraLastPicture } from "../cameras/CameraLastPicture";
 import { CameraOffNotice } from "../cameras/CameraOffNotice";
 import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
 import { detectionLabel } from "../../lib/cameras";
@@ -211,11 +212,14 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
   const hlsRef = useRef<Hls | null>(null);
   const {
     url: snapshotUrl,
+    last: lastPicture,
     error: snapshotError,
     refresh: refreshSnapshot,
   } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS, monitoring);
-  // Spec 248 — monitoring off explains the missing picture: not a fault.
-  const off = !live && monitoring === false && snapshotError;
+  // Spec 248 — monitoring off explains the missing picture: not a fault. It
+  // ends the live view too, which must not stay on its last frame.
+  const off = monitoring === false;
+  if (off && live) setLive(false);
 
   useEffect(() => {
     if (!live || !videoRef.current) return;
@@ -344,7 +348,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
             />
           )
         ) : off ? (
-          <CameraOffNotice />
+          <CameraOffNotice last={lastPicture} />
         ) : snapshotUrl ? (
           <img src={snapshotUrl} alt="" className="w-full h-full object-contain" />
         ) : snapshotError ? (
@@ -358,6 +362,8 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
               {t("cameras.snapshot.retry")}
             </button>
           </div>
+        ) : lastPicture ? (
+          <CameraLastPicture src={lastPicture} />
         ) : (
           <Camera size={28} strokeWidth={1.5} className="text-white/40" />
         )}
@@ -370,7 +376,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
             {t("cameras.snapshot.refresh")}
           </button>
         )}
-        {hasStream && (
+        {hasStream && !off && (
           <button
             onClick={() => {
               if (!live) setLiveError(false);

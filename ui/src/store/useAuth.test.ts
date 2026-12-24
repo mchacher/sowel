@@ -287,11 +287,14 @@ describe("refreshSession", () => {
   it("clears tokens and de-authenticates when refresh fails", async () => {
     localStorage.setItem(ACCESS_KEY, "acc-old");
     localStorage.setItem(REFRESH_KEY, "ref-old");
+    localStorage.setItem("sowel_camera_last_cam", "data:tiny");
     api.authRefresh.mockRejectedValue(new Error("expired"));
 
     const ok = await useAuth.getState().refreshSession();
 
     expect(ok).toBe(false);
+    // Spec 248 — the blurred camera views go with the session.
+    expect(localStorage.getItem("sowel_camera_last_cam")).toBeNull();
     const s = useAuth.getState();
     expect(s.isAuthenticated).toBe(false);
     expect(s.user).toBeNull();

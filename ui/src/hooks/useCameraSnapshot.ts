@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchCameraSnapshot } from "../api";
+import { keepLastPicture, readLastPicture } from "../lib/camera-last-picture";
 
 /** A camera switched back on needs a moment before it serves a picture. */
 const WAKE_RETRY_MS = 3_000;
@@ -11,17 +12,23 @@ const WAKE_RETRIES = 4;
  * route requires (spec 133), so every camera thumbnail goes through this
  * blob-fetch + createObjectURL dance instead.
  *
- * `takenAt` is when Sowel fetched the picture shown. A change of `monitoring`
- * asks for a new picture and forgets the last failure: a camera whose monitoring
- * is off may serve none, which says nothing of the same camera switched on
- * (spec 248).
+ * `takenAt` is when Sowel fetched the picture shown. While `monitoring` is
+ * false nothing is fetched and no picture is given, even by a camera that would
+ * still serve one; switched back on, it starts anew (spec 248). `last` is the
+ * tiny copy to blur whenever there is no picture to show.
  */
 export function useCameraSnapshot(
   equipmentId: string,
   enabled: boolean,
   refreshMs: number,
   monitoring?: boolean,
-): { url: string | null; takenAt: string | null; error: boolean; refresh: () => void } {
+): {
+  url: string | null;
+  takenAt: string | null;
+  last: string | null;
+  error: boolean;
+  refresh: () => void;
+} {
   const [picture, setPicture] = useState<{ id: string; url: string; takenAt: string } | null>(null);
   // What the last failure was about; a success clears it.
   const [failed, setFailed] = useState<string | null>(null);
@@ -31,7 +38,18 @@ export function useCameraSnapshot(
   // Outlives a refresh: the picture stays valid until another one replaces it.
   const shown = useRef<string | null>(null);
 
+  // The view from before the cut must not come back, sharp, with the monitoring.
+  if (monitoring === false && picture) setPicture(null);
+  // Nor a failure from before it: the camera gets its time to wake up.
+  if (monitoring === false && failed !== null) setFailed(null);
+
   useEffect(() => {
+    if (monitoring === false) {
+      lastMonitoring.current = false;
+      if (shown.current) URL.revokeObjectURL(shown.current);
+      shown.current = null;
+      return;
+    }
     if (!enabled) return;
     let cancelled = false;
     let retries = monitoring === true && lastMonitoring.current === false ? WAKE_RETRIES : 0;
@@ -48,6 +66,7 @@ export function useCameraSnapshot(
         setFailed(null);
         retries = 0;
         if (previous) URL.revokeObjectURL(previous);
+        void keepLastPicture(equipmentId, blob);
       } catch {
         if (cancelled) return;
         if (retries > 0) {
@@ -82,7 +101,8 @@ export function useCameraSnapshot(
   return {
     url: own?.url ?? null,
     takenAt: own?.takenAt ?? null,
-    error: failed === subject,
+    last: own ? null : readLastPicture(equipmentId),
+    error: monitoring !== false && failed === subject,
     refresh: () => setTick((t) => t + 1),
   };
 }

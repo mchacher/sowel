@@ -256,7 +256,7 @@ As soon as the house has an enabled camera, a **Cameras** entry appears: a tab i
 
 On a phone, the bar holds five tabs at most. In a house that has both cameras and energy data, **Modes** moves to the top of the **More** menu.
 
-A camera whose monitoring is off may serve no picture. Sowel then writes « No picture, monitoring is off »: nothing is broken, turn monitoring back on to see the picture again.
+While the monitoring of a camera is off, Sowel shows its last view, blurred, with « Monitoring off »: nothing is broken, turn monitoring back on to see the picture again. Only a tiny copy of that view, 32 pixels wide, is kept, on your phone or computer, and signing out erases it. A device that has not shown this camera yet has a grey background and « No picture » instead.
 
 ### Other
 

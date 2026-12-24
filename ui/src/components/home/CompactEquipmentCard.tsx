@@ -9,6 +9,7 @@ import {
 import { Camera } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
+import { CameraLastPicture } from "../cameras/CameraLastPicture";
 import { CameraOffNotice } from "../cameras/CameraOffNotice";
 import { isMonitoringOff } from "../../lib/cameras";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
@@ -675,14 +676,21 @@ const COMPACT_SNAPSHOT_REFRESH_MS = 60_000;
  * equipment detail page's own view since many rows may be visible at once. */
 function CompactCameraThumbnail({ equipment }: { equipment: EquipmentWithDetails }) {
   const off = isMonitoringOff(equipment);
-  const { url, error } = useCameraSnapshot(equipment.id, true, COMPACT_SNAPSHOT_REFRESH_MS, !off);
+  const { url, last, error } = useCameraSnapshot(
+    equipment.id,
+    true,
+    COMPACT_SNAPSHOT_REFRESH_MS,
+    !off,
+  );
 
   return (
     <div className="w-11 h-8 rounded-sm bg-black/80 overflow-hidden flex items-center justify-center flex-shrink-0">
-      {off && error ? (
-        <CameraOffNotice compact />
+      {off ? (
+        <CameraOffNotice compact last={last} />
       ) : url ? (
         <img src={url} alt="" className="w-full h-full object-cover" />
+      ) : last && !error ? (
+        <CameraLastPicture src={last} compact />
       ) : (
         <Camera size={14} strokeWidth={1.5} className="text-white/40" />
       )}

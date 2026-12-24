@@ -17,7 +17,10 @@ describe("useCameraSnapshot", () => {
     URL.createObjectURL = () => `blob:${++made}`;
     URL.revokeObjectURL = (url) => void revoked.push(url);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   const mount = () =>
     renderHook(({ on }) => useCameraSnapshot("cam", true, 60_000, on), {
@@ -31,20 +34,21 @@ describe("useCameraSnapshot", () => {
     expect(Date.now() - Date.parse(result.current.takenAt!)).toBeLessThan(5_000);
   });
 
-  it("asks again when monitoring changes, and keeps a usable picture meanwhile", async () => {
+  it("shows and fetches nothing while monitoring is off, then starts anew", async () => {
     const { result, rerender, unmount } = mount();
     await waitFor(() => expect(result.current.url).toBe("blob:1"));
 
-    api.fetchCameraSnapshot.mockRejectedValueOnce(new Error("502"));
+    localStorage.setItem("sowel_camera_last_cam", "data:tiny");
     rerender({ on: false });
-    await waitFor(() => expect(result.current.error).toBe(true));
-    // Still shown, so not revoked.
-    expect(result.current.url).toBe("blob:1");
-    expect(revoked).toEqual([]);
+    expect(result.current).toMatchObject({ url: null, last: "data:tiny", error: false });
+    expect(api.fetchCameraSnapshot).toHaveBeenCalledTimes(1);
+    expect(revoked).toEqual(["blob:1"]);
 
     rerender({ on: true });
+    // The sharp view from before the cut does not come back.
+    expect(result.current).toMatchObject({ url: null, last: "data:tiny" });
     await waitFor(() => expect(result.current.url).toBe("blob:2"));
-    expect(result.current.error).toBe(false);
+    expect(result.current).toMatchObject({ last: null, error: false });
     expect(revoked).toEqual(["blob:1"]);
 
     act(() => unmount());
@@ -60,7 +64,6 @@ describe("useCameraSnapshot", () => {
         { initialProps: { on: false } },
       );
       await act(async () => {});
-      expect(result.current.error).toBe(true);
 
       rerender({ on: true });
       expect(result.current.error).toBe(false);
@@ -70,6 +73,22 @@ describe("useCameraSnapshot", () => {
       api.fetchCameraSnapshot.mockResolvedValue(new Blob(["x"]));
       await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
       expect(result.current.url).toBe("blob:1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forgets a failure from before the cut", async () => {
+    vi.useFakeTimers();
+    try {
+      api.fetchCameraSnapshot.mockRejectedValue(new Error("502"));
+      const { result, rerender } = mount();
+      await act(async () => {});
+      expect(result.current.error).toBe(true);
+      rerender({ on: false });
+      rerender({ on: true });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
+      expect(result.current.error).toBe(false);
     } finally {
       vi.useRealTimers();
     }

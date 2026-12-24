@@ -12,6 +12,7 @@ import { apiErrorText } from "../../lib/api-error";
 import { RelativeTime } from "../RelativeTime";
 import { Switch } from "../ui/Switch";
 import { CameraMonitoringState } from "./CameraMonitoringState";
+import { CameraLastPicture } from "./CameraLastPicture";
 import { CameraOffNotice } from "./CameraOffNotice";
 import { useCameraMonitoring } from "./useCameraMonitoring";
 
@@ -36,7 +37,7 @@ export function CameraCard({
   const monitoringOrder = camera.orderBindings.find((o) => o.category === "set_camera_monitoring");
   const hasSnapshot = camera.dataBindings.some((b) => b.category === "camera_snapshot_url");
   const off = isMonitoringOff(camera);
-  const { url, takenAt, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off);
+  const { url, takenAt, last, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off);
 
   const setMonitoring = async (on: boolean) => {
     if (!monitoringOrder) return;
@@ -62,8 +63,8 @@ export function CameraCard({
         aria-label={camera.name}
         className="relative flex aspect-video items-center justify-center bg-black"
       >
-        {off && error ? (
-          <CameraOffNotice />
+        {off ? (
+          <CameraOffNotice last={last} />
         ) : url ? (
           <>
             <img src={url} alt="" className="w-full h-full object-cover" />
@@ -76,6 +77,8 @@ export function CameraCard({
             <WifiOff size={28} strokeWidth={1.5} className="text-error" />
             {t("cameras.snapshot.error")}
           </span>
+        ) : last ? (
+          <CameraLastPicture src={last} />
         ) : (
           <Camera size={28} strokeWidth={1.5} className="text-white/40" />
         )}

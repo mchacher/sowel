@@ -35,6 +35,7 @@ import { formatRuntime, upsSeverityOf, upsStatusKey, upsStatusOf } from "../equi
 import type { DashboardWidget } from "../../types";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
+import { CameraLastPicture } from "../cameras/CameraLastPicture";
 import { CameraOffNotice } from "../cameras/CameraOffNotice";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
@@ -2074,15 +2075,17 @@ function CameraEquipmentWidget({
   // that would print the raw camera_snapshot_url/camera_stream_url string,
   // leaking an address the media-proxy route exists specifically to hide.
   const off = monitoringBinding?.value === false;
-  const { url, error } = useCameraSnapshot(equipment.id, hasSnapshot, 60_000, !off);
+  const { url, last, error } = useCameraSnapshot(equipment.id, hasSnapshot, 60_000, !off);
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
       <div className="flex-1 min-h-0 rounded-sm bg-black overflow-hidden flex items-center justify-center">
-        {off && error ? (
-          <CameraOffNotice compact />
+        {off ? (
+          <CameraOffNotice compact last={last} />
         ) : url ? (
           <img src={url} alt="" className="w-full h-full object-cover" />
+        ) : last && !error ? (
+          <CameraLastPicture src={last} compact />
         ) : (
           <Camera size={32} strokeWidth={1.5} className="text-white/40" />
         )}

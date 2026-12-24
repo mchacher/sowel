@@ -4,8 +4,15 @@ import { render, screen } from "../../test-utils";
 import i18n from "../../i18n";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 
+const snapshot = vi.hoisted(() => ({ last: null as string | null }));
 vi.mock("../../hooks/useCameraSnapshot", () => ({
-  useCameraSnapshot: () => ({ url: null, takenAt: null, error: true, refresh: () => {} }),
+  useCameraSnapshot: () => ({
+    url: null,
+    takenAt: null,
+    last: snapshot.last,
+    error: true,
+    refresh: () => {},
+  }),
 }));
 
 import { EquipmentWidget } from "../dashboard/EquipmentWidget";
@@ -37,7 +44,10 @@ const views = {
 };
 
 describe.each(Object.entries(views))("camera without a picture, %s (spec 248)", (_, view) => {
-  beforeEach(() => i18n.changeLanguage("en"));
+  beforeEach(async () => {
+    snapshot.last = null;
+    await i18n.changeLanguage("en");
+  });
   const notice = () => screen.queryByRole("img", { name: "No picture, Monitoring off" });
 
   it("shows the monitoring-off sign only when monitoring is off", () => {
@@ -46,5 +56,12 @@ describe.each(Object.entries(views))("camera without a picture, %s (spec 248)", 
     unmount();
     render(<MemoryRouter>{view(camera(true))}</MemoryRouter>);
     expect(notice()).toBeNull();
+  });
+
+  it("shows the last view under the sign", () => {
+    snapshot.last = "data:tiny";
+    const { container } = render(<MemoryRouter>{view(camera(false))}</MemoryRouter>);
+    expect(container.querySelector('img[src="data:tiny"]')).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Monitoring off" })).toBeTruthy();
   });
 });
