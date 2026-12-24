@@ -14,7 +14,7 @@ import type { SharedAccessTimeWindow } from "../../types";
 import { useSaFormat } from "./useSaFormat";
 import { DateTimePicker } from "./DateTimePicker";
 import { inputBadCls, inputCls, Refusal, Segmented } from "./ui";
-import { btnSecondary, iconBtn, chosen } from "../ui/buttons";
+import { btnSecondary, choiceOn, iconBtn } from "../ui/buttons";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -111,7 +111,7 @@ function WindowDays({
                   onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d])}
                   className={`min-h-[40px] rounded-sm border text-small font-semibold transition-colors cursor-pointer ${
                     on
-                      ? `${chosen} border-choice-ink/40`
+                      ? choiceOn
                       : "bg-surface border-border text-text-secondary hover:bg-border-light"
                   }`}
                 >

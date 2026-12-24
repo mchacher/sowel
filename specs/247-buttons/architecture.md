@@ -24,6 +24,6 @@ Each constant sets its shape (`inline-flex`, height, padding, radius), so a call
 `ui/src/lib/buttons.test.ts` reads the sources:
 
 - `bg-primary-fill` appears only in the kit and in a list of what is not a button (switch, avatar, progress bars, checkbox, chart tag, the power of a thermostat);
-- a red fill under the pointer appears only in the kit;
-- no `PageHeader` holds an add button of its own;
+- text on a red fill appears only in the kit, the alarm banner and the calendar;
+- `btnAdd` appears only in the listed places, a page header takes `PageAddButton`;
 - each constant has its height on a phone and on a screen.

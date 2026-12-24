@@ -15,7 +15,7 @@ import { durationToMinutes } from "./recipe-slot-helpers";
 import { cycleOptionLabel, resolveCycle } from "./recipe-cycle";
 import { formatDuration } from "../../lib/format";
 import { FIELD_LABEL } from "../ui/text-roles";
-import { chosen } from "../ui/buttons";
+import { choiceOff, choiceOn } from "../ui/buttons";
 
 /**
  * `<option>` list of an equipment dropdown (spec 139). Integrations name every
@@ -73,10 +73,8 @@ export function MultiSelectChips({
               const next = on ? selected.filter((v) => v !== o.value) : [...selected, o.value];
               onChange(next.join(","));
             }}
-            className={`px-3 py-1.5 text-caption font-medium rounded-sm border transition-colors duration-150 ${
-              on
-                ? `${chosen} border-choice-ink/40`
-                : "bg-surface border-border text-text-secondary hover:border-primary"
+            className={`px-3 py-1.5 text-caption font-medium rounded-sm transition-colors duration-150 ${
+              on ? choiceOn : choiceOff
             }`}
           >
             {recipeSlotOptionLabel(recipe, slot, o.value, lang)}

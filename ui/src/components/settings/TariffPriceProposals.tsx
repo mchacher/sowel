@@ -10,7 +10,7 @@ import { apiErrorText } from "../../lib/api-error";
 import { formatCurrency, formatDay, formatNumber, formatWithUnit } from "../../lib/format";
 import type { PriceFileStatus, TariffSupplier } from "../../types";
 import { ColumnLabel } from "../ui/ColumnLabel";
-import { btnPrimary, btnSecondary } from "../ui/buttons";
+import { btnSecondary } from "../ui/buttons";
 
 // Spec 203 (FR5) — the prices the file holds for the contract and that wait
 // for a confirmation: listed newest first above the price list, added all at
@@ -181,7 +181,7 @@ export function TariffPriceProposals({
           onClick={() =>
             void run("apply", async () => (await applyPriceFilePrices(startDates)).status)
           }
-          className={btnPrimary}
+          className={btnSecondary}
         >
           {busy === "apply" && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
           {t("tariff.proposals.add", { count: pending.length })}

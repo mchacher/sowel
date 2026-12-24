@@ -277,7 +277,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className={`${btnAdd} flex-1`}
+            className={`${btnAdd} min-h-11! flex-1`}
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             {t("dashboard.addWidget")}
@@ -285,7 +285,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setEditMode(false)}
-            className={`${btnPrimary} flex-1`}
+            className={`${btnPrimary} min-h-11! flex-1`}
           >
             <Check size={16} strokeWidth={1.5} aria-hidden="true" />
             {t("dashboard.done")}

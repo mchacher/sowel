@@ -6,7 +6,8 @@
  * - `btnAdd`: adds to what the page lists. One per page, in its header.
  * - `btnSecondary`: everything else.
  * - `btnText`: a small change beside what it changes.
- * - `btnDanger`: opens a removal; `btnDangerFill` confirms it, in its dialog.
+ * - `btnDanger`: opens what removes, cuts off or overwrites; `btnDangerFill`
+ *   confirms it, in its dialog.
  *
  * 36 px in a page or a form, 32 px in a row (`Sm`), 40 px on a phone. To hide
  * one at a width use `max-sm:hidden` or `sm:hidden`: they set `display` here.
@@ -35,3 +36,7 @@ export const iconBtn =
 
 /** The chosen value among a few (language, period, speed): a choice, not a button. */
 export const chosen = "bg-choice text-choice-ink";
+
+/** The same for options apart from each other: a border tells them on any ground. */
+export const choiceOn = `${chosen} border border-choice-ink/40`;
+export const choiceOff = "bg-surface text-text-secondary border border-border hover:border-primary";

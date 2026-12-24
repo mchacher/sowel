@@ -4,7 +4,7 @@ import { Loader2, ArrowUpCircle, ExternalLink, RefreshCw } from "lucide-react";
 import { useWebSocket } from "../../store/useWebSocket";
 import { getSystemVersion, checkSystemVersion, triggerSystemUpdate } from "../../api";
 import type { SystemVersionInfo } from "../../api";
-import { btnDangerFill, btnSecondary } from "../ui/buttons";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 // ============================================================
 // Version Badge (the version, a check, the update)
@@ -207,7 +207,7 @@ function VersionBadge() {
               >
                 {t("common.cancel")}
               </button>
-              <button onClick={handleConfirmUpdate} disabled={updating} className={btnDangerFill}>
+              <button onClick={handleConfirmUpdate} disabled={updating} className={btnPrimary}>
                 {updating ? (
                   <Loader2 size={14} className="animate-spin" />
                 ) : (

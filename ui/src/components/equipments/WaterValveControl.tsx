@@ -4,7 +4,7 @@ import { Power, Loader2, Droplets, Battery, AlertTriangle, Play } from "lucide-r
 import type { EquipmentWithDetails } from "../../types";
 import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
 import { formatPercent } from "../../lib/format";
-import { btnPrimarySm } from "../ui/buttons";
+import { btnSecondarySm } from "../ui/buttons";
 
 interface WaterValveControlProps {
   equipment: EquipmentWithDetails;
@@ -253,7 +253,7 @@ export function WaterValveControl({
           <button
             onClick={handleWaterNow}
             disabled={watering || !equipment.enabled}
-            className={btnPrimarySm}
+            className={btnSecondarySm}
           >
             {watering ? (
               <Loader2 size={13} className="animate-spin" />

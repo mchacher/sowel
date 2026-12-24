@@ -379,9 +379,7 @@ function HeaderButton({
   return (
     <button
       type="button"
-      className={`${
-        primary ? `${btnPrimary} w-full sm:w-auto` : `${btnSecondary} flex-1 sm:flex-none`
-      } inline-flex items-center justify-center gap-1.5`}
+      className={primary ? `${btnPrimary} w-full sm:w-auto` : `${btnSecondary} flex-1 sm:flex-none`}
       disabled={loading}
       onClick={onClick}
     >

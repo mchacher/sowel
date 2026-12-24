@@ -10,6 +10,7 @@ import {
   Tv,
   WashingMachine,
   Zap,
+  Plus,
 } from "lucide-react";
 import { ShutterClosedIcon } from "../icons/ShutterIcons";
 import { useTranslation } from "react-i18next";
@@ -102,6 +103,7 @@ function EmptyZone({ zoneName, onAdd }: { zoneName: string; onAdd?: () => void }
       </p>
       {onAdd && (
         <button onClick={onAdd} className={`${btnAdd} mt-4`}>
+          <Plus size={16} strokeWidth={2} />
           {t("equipments.createEquipment")}
         </button>
       )}

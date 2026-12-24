@@ -43,16 +43,29 @@ describe("buttons", () => {
     ]);
   });
 
-  it("fills with red under the pointer only in the kit", () => {
-    expect(filesWith(/\bhover:bg-error(\/80|\/90)?(?=[\s"'`])/)).toEqual([
+  it("fills with red only in the kit, and in what is not a button", () => {
+    // Text on a red ground. A red dot or a light tint is a state, not a button.
+    const textOnRed =
+      /["'`][^"'`]*\bbg-error(?![\w-])(?!\/(5|10|15|20)\b)[^"'`]*\btext-(on-status|white)\b/;
+    const redHover = /\bhover:bg-error(?![\w-])(?!\/(5|10|15|20)\b)/;
+    expect([...new Set([...filesWith(textOnRed), ...filesWith(redHover)])].sort()).toEqual([
+      "components/layout/TakeoverBanner.tsx", // alarm banner
       "components/ui/buttons.ts",
+      "pages/CalendarPage.tsx", // a mode the slot turns off
     ]);
   });
 
-  it("draws every page's add button with PageAddButton", () => {
-    expect(
-      filesWith(/<PageHeader\b[^>]*actions=\{\s*<(button|Link)[^>]*btn(Primary|Add)\b/s),
-    ).toEqual([]);
+  it("keeps the blue outline for the button that adds", () => {
+    // A page header takes PageAddButton; these few place it elsewhere.
+    expect(filesWith(/\bbtnAdd\b/)).toEqual([
+      "components/home/ZoneEquipmentsView.tsx", // empty room
+      "components/layout/PageHeader.tsx", // PageAddButton
+      "components/ui/buttons.ts",
+      "pages/AnnexesPage.tsx", // no Solite yet
+      "pages/ConnectionPage.tsx", // add a device, full width on a phone
+      "pages/DashboardPage.tsx", // no page header
+      "pages/RecipePage.tsx", // activate in a room
+    ]);
   });
 
   it("is 40 px on a phone, 36 in a page and 32 in a row", () => {

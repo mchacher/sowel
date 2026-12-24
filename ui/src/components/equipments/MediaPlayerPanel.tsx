@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Power, Monitor, Loader2 } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "./bindingUtils";
-import { chosen } from "../ui/buttons";
+import { choiceOff, choiceOn } from "../ui/buttons";
 
 interface MediaPlayerPanelProps {
   equipment: EquipmentWithDetails;
@@ -91,12 +91,12 @@ export function MediaPlayerPanel({ equipment, onExecuteOrder }: MediaPlayerPanel
               {["TV", "HDMI1", "HDMI2", "HDMI3", "HDMI4"].map((src) => (
                 <button
                   key={src}
+                  type="button"
+                  aria-pressed={currentSource === src}
                   onClick={() => exec("input_source", src)}
                   disabled={executing !== null}
                   className={`px-2.5 py-1 text-micro font-medium rounded-sm transition-colors cursor-pointer ${
-                    currentSource === src
-                      ? chosen
-                      : "bg-border-light text-text-secondary hover:bg-primary/10 hover:text-primary"
+                    currentSource === src ? choiceOn : choiceOff
                   } disabled:opacity-40`}
                 >
                   {src}

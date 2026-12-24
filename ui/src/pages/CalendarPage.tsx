@@ -8,7 +8,7 @@ import type { CalendarSlot, CalendarModeAction } from "../types";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import { FIELD_LABEL } from "../components/ui/text-roles";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
-import { btnPrimary, btnSecondary, chosen } from "../components/ui/buttons";
+import { btnPrimary, btnSecondary, choiceOff, choiceOn } from "../components/ui/buttons";
 
 export function CalendarPage() {
   useWsSubscription(["calendar", "modes"]);
@@ -108,11 +108,11 @@ export function CalendarPage() {
             {profiles.map((profile) => (
               <button
                 key={profile.id}
+                type="button"
+                aria-pressed={selectedProfileId === profile.id}
                 onClick={() => handleProfileChange(profile.id)}
                 className={`px-4 py-2 text-small font-medium rounded-sm transition-colors duration-150 ${
-                  selectedProfileId === profile.id
-                    ? chosen
-                    : "bg-border-light text-text-secondary hover:bg-border"
+                  selectedProfileId === profile.id ? choiceOn : choiceOff
                 }`}
               >
                 {calendarProfileLabel(profile, t)}
@@ -360,11 +360,11 @@ function SlotForm({
           {dayLabels.map((day) => (
             <button
               key={day.index}
+              type="button"
+              aria-pressed={days.includes(day.index)}
               onClick={() => toggleDay(day.index)}
               className={`px-2.5 py-1 text-micro font-medium rounded-sm transition-colors duration-150 ${
-                days.includes(day.index)
-                  ? chosen
-                  : "bg-border-light text-text-tertiary hover:bg-border"
+                days.includes(day.index) ? choiceOn : choiceOff
               }`}
             >
               {day.label}

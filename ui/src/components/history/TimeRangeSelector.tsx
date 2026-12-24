@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TimeRange } from "./history-utils";
-import { chosen } from "../ui/buttons";
+import { choiceOff, choiceOn } from "../ui/buttons";
 
 interface TimeRangeSelectorProps {
   value: TimeRange;
@@ -24,9 +24,10 @@ export function TimeRangeSelector({ value, onChange }: TimeRangeSelectorProps) {
         <button
           key={range}
           type="button"
+          aria-pressed={value === range}
           onClick={() => onChange(range)}
           className={`px-2 py-0.5 rounded-sm text-micro font-medium transition-colors cursor-pointer ${
-            value === range ? chosen : "bg-border-light text-text-secondary hover:bg-border"
+            value === range ? choiceOn : choiceOff
           }`}
         >
           {t(RANGE_I18N[range])}

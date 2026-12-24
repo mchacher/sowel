@@ -253,7 +253,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
             {plugin.latestVersion && (
               <button
                 type="button"
-                className={`${btnPrimary} mt-2 mb-1 w-full`}
+                className={`${btnSecondary} mt-2 mb-1 w-full`}
                 disabled={updater.updating || busy}
                 onClick={() => void updater.update()}
               >

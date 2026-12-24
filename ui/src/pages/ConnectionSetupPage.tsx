@@ -60,7 +60,7 @@ export function ConnectionSetupPage() {
           kind="info"
           title={t("connections.setup.unknown")}
           actions={
-            <Link to={CATALOGUE} className={btnPrimary}>
+            <Link to={CATALOGUE} className={btnSecondary}>
               {t("connections.catalogue.title")}
             </Link>
           }
