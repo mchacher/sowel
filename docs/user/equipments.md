@@ -209,7 +209,7 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 The tile and the equipment page show the state, then the phase, the progress and the remaining time while a cycle runs. A tap or a click on the tile opens the panel. What only one maker reports, such as the program, the spin speed or the detergent levels, is listed there under **Other data** and stays visible when the machine is off.
 
-**From Appliance to Washing machine.** Nothing is converted for you: an existing appliance keeps working. If you change its type and the `appliance-cycle` recipe follows it, update that recipe first, because its older versions refuse the new type.
+**From Appliance to Washing machine.** The edit form does not offer this change. An existing appliance keeps working as it is, with the same panel; choose **Washing machine** when you create a new equipment. If the `appliance-cycle` recipe is to follow it, update that recipe to 0.2.0 first, because its older versions refuse this type.
 
 **Run state from a metering plug.** A machine that reports no state of its own (a washing machine behind a metering plug) can get one from a recipe that reads its power and publishes the state on the equipment, for instance `off` / `ready` / `running` / `finished`. The card, the panel and the history then show it like a state from the machine. With a plug, the card shows the machine on from 1 W, even without a state.
 

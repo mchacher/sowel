@@ -312,7 +312,7 @@ Les mêmes données, pour toute autre machine qui exécute un cycle (sèche-ling
 
 La tuile et la page de l'équipement affichent l'état, puis la phase, la progression et le temps restant pendant un cycle. Toucher ou cliquer la tuile ouvre le panneau. Ce qu'une seule marque fournit, comme le programme, la vitesse d'essorage ou les niveaux de lessive, y est listé sous **Autres données** et reste visible quand la machine est éteinte.
 
-**Passer d'Appareil électroménager à Lave-linge.** Rien n'est converti à votre place : un appareil existant continue de fonctionner. Si vous changez son type et que la recette `appliance-cycle` le suit, mettez d'abord cette recette à jour, car ses anciennes versions refusent le nouveau type.
+**Passer d'Appareil électroménager à Lave-linge.** Le formulaire de modification ne propose pas ce changement. Un appareil existant continue de fonctionner tel quel, avec le même panneau ; choisissez **Lave-linge** quand vous créez un nouvel équipement. Si la recette `appliance-cycle` doit le suivre, mettez d'abord cette recette à jour en 0.2.0, car ses anciennes versions refusent ce type.
 
 **État de marche depuis une prise mesurée.** Une machine qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
 
