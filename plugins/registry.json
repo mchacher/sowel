@@ -795,11 +795,11 @@
     "icon": "CloudSun",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-netatmo-weather",
-    "version": "2.3.1",
+    "version": "2.4.0",
     "tags": ["weather", "netatmo", "temperature", "humidity", "rain", "wind"],
     "sowelVersion": ">=1.74.0",
     "owner": "mchacher",
-    "sha256": "5ef6544a5e27c25bc862e5cfaf9a1d192bb36f80f6ad23a3bd2725f4b2e34292",
+    "sha256": "da7954c443056bc832093b7023d68cd1f839cb7a81aa356fc1c974f4a97b3533",
     "connection": {
       "name": {
         "en": "Netatmo weather station",
@@ -884,8 +884,8 @@
         "label": "Polling interval (seconds)",
         "type": "number",
         "required": false,
-        "defaultValue": "300",
-        "placeholder": "Min 60, default 300"
+        "defaultValue": "600",
+        "placeholder": "Min 300, default 600"
       }
     ]
   },
@@ -2030,11 +2030,11 @@
     "icon": "Camera",
     "author": "alpitux",
     "repo": "mchacher/sowel-plugin-netatmo-camera",
-    "version": "1.1.3",
+    "version": "1.2.0",
     "tags": ["netatmo", "camera", "security", "snapshot", "live-view", "motion-detection"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "88984fffedf50afaa417f2bd987f856c482e1d1b204af1ea17e07b5fd64201b7",
+    "sha256": "294a75d3f02396a7dd38ff6c16ba59dd75d27829df06d66b818c36d8ccf2fbf5",
     "connection": {
       "name": {
         "en": "Netatmo cameras",
@@ -2137,8 +2137,8 @@
         "label": "Polling interval (seconds)",
         "type": "number",
         "required": false,
-        "defaultValue": "60",
-        "placeholder": "Min 30, default 60"
+        "defaultValue": "90",
+        "placeholder": "Min 90, default 90"
       }
     ]
   },
