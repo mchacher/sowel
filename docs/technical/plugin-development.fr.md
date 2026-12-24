@@ -950,6 +950,8 @@ interface DiscoveredDevice {
 
 **Température et humidité** (spec 245). `temperature` et `humidity` désignent l'air d'une pièce, et rien d'autre : la zone fait la moyenne de toutes les mesures de ces deux catégories, quelle que soit leur clé. Déclarez le reste sous sa propre catégorie : `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (une puce, un onduleur), `humidity_outdoor`, `humidity_soil`. Prenez `temperature_other` ou `humidity_other` quand aucune ne convient. Si votre protocole ne dit pas où se trouve la sonde, déclarez `temperature` : le propriétaire peut corriger sur la page de l'équipement.
 
+**Machines à cycle** (spec 246). Un lave-linge, un sèche-linge ou un lave-vaisselle publie `appliance_state`, `cycle_phase`, `cycle_progress` (%), `cycle_remaining_time` (min), `cycle_energy` (kWh) et `cycle_water` (L), tous deux comptés depuis le début du cycle, et `appliance_door` (`open` / `closed`), quelles que soient les clés. Traduisez les mots de votre protocole vers les listes fermées et déclarez-les dans `enumValues` : `off`, `ready`, `running`, `paused`, `finished`, `interrupted`, `failure` pour l'état ; `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` pour la phase. N'utilisez jamais `energy` pour le total du cycle, ni `contact_door` pour la porte : Sowel additionne la première et compte la seconde comme une porte ouverte de la zone. Ce que seule votre marque possède (programmes, vitesse d'essorage, niveaux de lessive) reste `generic`, et le panneau l'affiche.
+
 **Sensibilité des détecteurs** (spec 234). Le réglage de sensibilité d'un détecteur de mouvement est une donnée `enum` de catégorie `motion_sensitivity` et un ordre `enum` de catégorie `set_motion_sensitivity`. Un appareil sur pile n'écoute que juste après avoir envoyé un message : si votre protocole n'a pas sa propre file d'attente, gardez ce réglage (jamais un ordre d'actionneur) et renvoyez-le au prochain message de l'appareil, jusqu'à ce que son état porte la valeur (le plugin zigbee2mqtt le fait depuis la 2.11.0).
 
 ### Exemple (depuis weather-forecast)
@@ -1251,6 +1253,12 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 - **Publier une nouvelle version d'un plugin** ne nécessite que la mise à jour de `plugins/registry.json` sur `main`, pas besoin de release Sowel
 - Les **forks privés** peuvent pointer Sowel vers leur propre registre en changeant `REGISTRY_URL` dans `package-manager.ts`
 - Les **plugins sont re-téléchargés automatiquement** au démarrage du conteneur si leur répertoire est manquant (par ex. après une restauration de backup, spec 058)
+
+#### Transférer un plugin à un autre propriétaire
+
+Un plugin devient officiel quand son dépôt est transféré à un propriétaire officiel. Gardez le même `id` : Sowel retrouve un paquet installé dans le registre par son `id`, donc les installations existantes continuent de recevoir les mises à jour depuis le nouveau dépôt. Jusqu'à la v1.101.0, Sowel le cherchait par le dépôt enregistré à l'installation et refusait la mise à jour avec `Package not found in registry`. Vers un propriétaire non officiel différent, la mise à jour est refusée : il faut désinstaller puis réinstaller le plugin, ce qui redemande la confirmation.
+
+Après le transfert, changez `repo` dans le `manifest.json` du plugin, publiez une nouvelle version, puis mettez à jour `repo`, `owner`, `version` et `sha256` dans l'entrée du registre.
 
 ### Sources personnelles (spec 136)
 

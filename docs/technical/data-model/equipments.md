@@ -32,6 +32,7 @@ type EquipmentType =
   | "energy_production_meter"
   | "media_player"
   | "appliance"
+  | "washing_machine"
   | "water_valve"
   | "pool_pump"
   | "pool_cover"
@@ -75,7 +76,7 @@ The UI groups equipments by **family**, the family of what the equipment acts on
 | `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                           |
 | `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle` |
 | `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                      |
-| none       | `media_player`, `appliance`, `switch` (unless it carries a family), `button`, `display`                                |
+| none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`             |
 
 ### 2 Equipment vs Device
 
@@ -395,6 +396,23 @@ A device with a pilot-wire point binds its mode and its metering (`power`, `ener
 ### 2h Motion sensitivity (spec 234)
 
 A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity` order, both under the device's key (`sensitivity` from Zigbee2MQTT). The values are the plugin's enum (`low`, `medium`, `high` for Tuya PIRs); the UI labels those three and shows any other as is. Neither is historized by default nor aggregated by zones. The equipment page's Configuration card shows the row when the order is bound, and waits for the data point to report a pick: a battery sensor takes it at its next wake-up. For the same reason the order confirmation tracker (spec 141) never follows a `set_motion_sensitivity` order (`WAKE_DELIVERED_ORDER_CATEGORIES`): it would raise one alarm per sleeping sensor after 30 s.
+
+### 2i Cycle machine contract (spec 246)
+
+`src/shared/cycle-machine-contract.ts` says what a machine that runs a cycle reports. It covers `washing_machine` and `appliance`. Points are bound by category, from the UI and from `POST /equipments`, under the alias below:
+
+| Alias            | Category               | Values                                                                                                                |
+| ---------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `state`          | `appliance_state`      | `off`, `ready`, `running`, `paused`, `finished`, `interrupted`, `failure`                                             |
+| `phase`          | `cycle_phase`          | `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` |
+| `progress`       | `cycle_progress`       | %                                                                                                                     |
+| `remaining_time` | `cycle_remaining_time` | min                                                                                                                   |
+| `cycle_energy`   | `cycle_energy`         | kWh since the start of the cycle                                                                                      |
+| `cycle_water`    | `cycle_water`          | L since the start of the cycle                                                                                        |
+| `door`           | `appliance_door`       | `open`, `closed`; not counted by the zone                                                                             |
+| `power`/`energy` | `power` / `energy`     | as everywhere                                                                                                         |
+
+No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; an on/off reading a device files under `power` is bound as `on`, category `generic`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
 
 ### 3 Per-binding category override
 

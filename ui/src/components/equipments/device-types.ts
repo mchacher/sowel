@@ -20,7 +20,6 @@ const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
   // raw Panasonic key `targetTemperature` this used to require.
   weather_forecast: ["j1_condition"],
   media_player: ["volume", "input_source"],
-  appliance: ["state", "remaining_time"],
   water_valve: ["flow", "irrigation_capacity", "irrigation_duration", "irrigation_interval"],
   // Pool equipments are key-driven because vendor data categories are noisy
   // (Tasmota emits category="generic" for relays and "position" for shutters).
@@ -84,6 +83,7 @@ const GUESSES: [
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
   [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
   [["ups"], (_, has) => has("ups_status")],
+  [["washing_machine", "appliance"], (_, has) => has("appliance_state", "cycle_phase")],
   [["weather_forecast"], (d) => isCompatibleDevice("weather_forecast", d)],
   [["display"], (_, has) => has("display_brightness")],
   [["water_valve"], (d) => looksLikeWaterValve(d)],

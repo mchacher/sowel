@@ -62,6 +62,7 @@ import { MotionSensitivityPanel } from "../components/equipments/MotionSensitivi
 import { FamilyPanel } from "../components/equipments/FamilyPanel";
 import { MediaPlayerPanel } from "../components/equipments/MediaPlayerPanel";
 import { AppliancePanel } from "../components/equipments/AppliancePanel";
+import { isCycleMachine } from "../lib/cycle-machine-contract";
 import {
   ArrowLeft,
   Loader2,
@@ -484,7 +485,7 @@ export function EquipmentDetailPage() {
       )}
 
       {/* Appliance status */}
-      {equipment.type === "appliance" && <AppliancePanel equipment={equipment} />}
+      {isCycleMachine(equipment.type) && <AppliancePanel equipment={equipment} />}
 
       {/* Sensor / Weather / Display data */}
       {equipment.type === "weather_forecast" ? (

@@ -140,6 +140,18 @@ describe("scripts/check-registry-bump.sh (spec 089, issue #892)", () => {
     rmSync(assets, { recursive: true, force: true });
   });
 
+  it.each([
+    ["repo", { repo: "mchacher/sowel-plugin-typo" }],
+    ["owner", { owner: "someone" }],
+  ])("checks the asset when only %s changes (#1511)", (_field, over) => {
+    commitRegistry([entry({ sha256: "a".repeat(64), ...over })], "move");
+
+    const { status, out } = run();
+
+    expect(status).not.toBe(0);
+    expect(out).toContain("acme");
+  });
+
   it("never touches the repository GIT_DIR points at, as inside a git hook (#993)", () => {
     const decoy = mkdtempSync(join(tmpdir(), "registry-decoy-"));
     execFileSync("git", ["init", "-q"], { cwd: decoy, env: isolatedEnv() });
