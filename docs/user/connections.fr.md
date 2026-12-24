@@ -88,7 +88,9 @@ L'intégration passe en haut de la liste avec la raison, et sa page a le bouton 
 | ------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **Attend …**              | Le service par lequel elle passe s'est arrêté. Le message en haut de la liste permet de le relancer.  |
 | **Il manque …**           | Un service nécessaire n'est pas là. Ouvrez l'intégration, puis **Terminer l'installation**.           |
+| **Zigbee2MQTT …**         | Son propre service s'est arrêté, ou sa clé n'est plus branchée. Sa page permet de le relancer.        |
 | **À terminer**            | Il manque encore des réglages.                                                                        |
+| **Compte à relier**       | Ouvrez l'intégration, puis **Se connecter**.                                                          |
 | **Compte à reconnecter**  | Ouvrez l'intégration, puis **Se connecter**.                                                          |
 | **Pas de connexion**      | La page donne la raison transmise par l'intégration. Vérifiez les réglages, puis **Réessayer**.       |
 | **Sans nouvelles depuis** | Aucun de ses appareils n'a répondu depuis plus de deux jours. Vérifiez qu'ils sont allumés et reliés. |

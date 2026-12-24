@@ -25,7 +25,7 @@ import { ServiceStore, type ServiceLink } from "./service-store.js";
 
 export interface ServiceWiringDeps {
   db: Database.Database;
-  serviceManager: Pick<ServiceManager, "provided">;
+  serviceManager: Pick<ServiceManager, "provided" | "requireStaying">;
   settingsManager: SettingsManager;
   integrationRegistry: Pick<IntegrationRegistry, "getById">;
   /** Manifests of the installed plugins, disabled ones included. */
@@ -41,6 +41,7 @@ type External = ExternalService & { secretValues: Map<string, Record<string, str
 
 /** An address may carry a user and a password: `mqtt://user:password@host`. */
 const LOGIN = /^([a-z][\w+.-]*:\/\/)([^/]*@)/i;
+const SCHEME = /^([a-z][\w+.-]*:\/\/)/i;
 const withoutLogin = (value: string): string => value.replace(LOGIN, "$1");
 
 /** A plugin that takes longer to restart goes on by itself. */
@@ -197,6 +198,7 @@ export class ServiceWiring implements PluginWiring {
       throw new ServiceError(400, "single_requirement", `${capability}: takes one service`);
     }
     for (const id of instanceIds) {
+      this.deps.serviceManager.requireStaying(id);
       const instance = this.store.get(id);
       if (!instance?.entry.manifest.provides.some((p) => p.capability === capability)) {
         throw new ServiceError(400, "invalid_requirement", `${capability}: not provided`);
@@ -432,19 +434,34 @@ export class ServiceWiring implements PluginWiring {
   mergeExternal(key: string, typed: Record<string, string>, user?: string): Record<string, string> {
     const { capability, all } = this.externalValues(key, user);
     const merged = { ...all };
-    for (const [field, given] of Object.entries(typed)) {
-      const value = given.trim();
-      if (value === "" && this.isSecret(capability, field)) continue;
+    const required = this.requiredFields(capability);
+    /** Typed, and not what was there. */
+    const changed = (field: string): string => {
+      const value = typed[field]?.trim() ?? "";
+      return value === (all[field] ?? "").trim() ? "" : value;
+    };
+    const secret = Object.keys(typed).find((f) => this.isSecret(capability, f) && changed(f));
+    const newUser = Object.keys(typed).some(
+      (f) => !required.includes(f) && !this.isSecret(capability, f) && changed(f),
+    );
+    /** The login an address hides wins over the fields: it has to follow them. */
+    const loginAfter = (login: string | undefined): string => {
+      if (!login || newUser) return "";
+      const [name] = login.slice(0, -1).split(":");
+      return secret ? `${name}:${encodeURIComponent(changed(secret))}@` : login;
+    };
+    for (const field of Object.keys({ ...all, ...typed })) {
       const before = (all[field] ?? "").trim();
-      // Shown without the login it carries: the same address back changes nothing.
-      if (value === withoutLogin(before)) continue;
-      // Another address: the login nobody saw goes with it, unless one is typed.
-      const login = LOGIN.exec(before)?.[2];
-      merged[field] =
-        login && !LOGIN.test(value) ? value.replace(/^([a-z][\w+.-]*:\/\/)/i, `$1${login}`) : value;
+      const value = (typed[field] ?? withoutLogin(before)).trim();
+      if (this.isSecret(capability, field)) {
+        if (typed[field]?.trim()) merged[field] = value;
+        continue;
+      }
+      // Shown without the login it carries, which goes along unless one is typed.
+      const login = loginAfter(LOGIN.exec(before)?.[2]);
+      merged[field] = LOGIN.test(value) ? value : value.replace(SCHEME, (s) => s + login);
     }
     // A password belongs to a user: once the user is taken out, it goes too.
-    const required = this.requiredFields(capability);
     const users = Object.keys(typed).filter(
       (field) => !required.includes(field) && !this.isSecret(capability, field),
     );

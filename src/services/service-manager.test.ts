@@ -424,6 +424,42 @@ describe("ServiceManager", () => {
       expect(manager.get(op.instance.id).undone).toBeNull();
     });
 
+    it("says nothing was undone when a container could not be made again, or after a restart", async () => {
+      const id = await installBroker();
+      const works = docker.onStart;
+      docker.onStart = () => {
+        throw new Error("no luck");
+      };
+      expect(await (await manager.recreate(id)).failure).not.toBeNull();
+      docker.onStart = works;
+      await manager.startInstance(id);
+      expect(manager.get(id)).toMatchObject({ state: "running", undone: null });
+
+      docker.onStart = (c) => {
+        docker.onStart = works;
+        works(c);
+        throw new Error("no luck");
+      };
+      await (
+        await manager.reconfigure(id, { inputs: { lan: true } })
+      ).done;
+      expect(manager.get(id).undone).not.toBeNull();
+      await manager.restartInstance(id);
+      expect(manager.get(id).undone).toBeNull();
+    });
+
+    it("refuses to rely on a service that is being uninstalled", async () => {
+      const id = await installBroker();
+      let removed = () => {};
+      vi.spyOn(docker, "remove").mockReturnValueOnce(new Promise((done) => (removed = done)));
+      const leaving = await manager.uninstall(id);
+      await expect(manager.install(z2m(id))).rejects.toMatchObject({ status: 409, code: "busy" });
+      expect(() => manager.requireStaying(id)).toThrow(/being uninstalled/);
+      removed();
+      await leaving.done;
+      expect(() => manager.requireStaying(id)).not.toThrow();
+    });
+
     it("leaves a stopped instance stopped", async () => {
       const id = await installBroker();
       await manager.stopInstance(id);

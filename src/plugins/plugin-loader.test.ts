@@ -311,6 +311,35 @@ describe("PluginLoader — plugin id and failed update", () => {
     expect(registry.register).toHaveBeenCalledTimes(1);
   });
 
+  it("does not start a second copy when it is enabled during its update", async () => {
+    let downloaded = () => {};
+    const updateFiles = vi.fn(
+      () => new Promise((done) => (downloaded = () => done({ version: "2.0.0" }))),
+    );
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles,
+    });
+    const update = loader.update("zigbee2mqtt");
+    await vi.waitFor(() => expect(updateFiles).toHaveBeenCalled());
+    const enable = loader.enable("zigbee2mqtt");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(registry.register).not.toHaveBeenCalled();
+    downloaded();
+    await Promise.all([update, enable]);
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not load at boot a plugin removed while another was downloading", async () => {
+    const { loader, registry } = makeLoader({
+      getInstalledByType: () => [{ enabled: true, manifest: { id: "zigbee2mqtt" } }],
+      getById: () => undefined,
+    });
+    await loader.loadAll();
+    expect(registry.register).not.toHaveBeenCalled();
+  });
+
   it("does not reload a disabled plugin when updateFiles throws", async () => {
     const { loader, registry } = makeLoader({
       getById: () => ({ enabled: false, manifest: { version: "1.0.0" } }),

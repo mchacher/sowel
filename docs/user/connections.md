@@ -88,7 +88,9 @@ The integration goes to the top of the list with the reason, and its page has th
 | ---------------------- | ----------------------------------------------------------------------------------------- |
 | **Waiting for …**      | The service it goes through has stopped. The notice on top of the list starts it again.   |
 | **Missing: …**         | A service it needs is not there. Open the integration, then **Finish the installation**.  |
+| **Zigbee2MQTT …**      | Its own service has stopped, or its dongle is unplugged. Its page starts it again.        |
 | **To finish**          | Some settings are still missing.                                                          |
+| **Not signed in yet**  | Open the integration, then **Sign in**.                                                   |
 | **Must sign in again** | Open the integration, then **Sign in**.                                                   |
 | **No connection**      | The page gives the reason the integration reports. Check the settings, then **Retry**.    |
 | **No news for …**      | None of its devices has answered for over two days. Check that they are on and connected. |

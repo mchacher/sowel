@@ -6,6 +6,7 @@ import { Navigate, useParams } from "react-router-dom";
 import type { ExternalService, ProbeResult } from "../types";
 import { probeService, updateExternalService } from "../api/connections";
 import { localized } from "../lib/service-text";
+import { useMounted } from "../lib/useMounted";
 import { useServices } from "../store/useServices";
 import { Notice } from "../components/services/ServiceBits";
 import { TextField } from "../components/services/ServiceForm";
@@ -129,6 +130,7 @@ function EditDialog({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useMounted();
   const missing = (f: (typeof fields)[number]) => f.required && !f.secret && !values[f.key]?.trim();
 
   const save = async (insist = false) => {
@@ -140,6 +142,7 @@ function EditDialog({
     try {
       if (!insist && house.capabilities[capability]?.probe) {
         const result = await probeService({ capability, key, values }).catch(() => "ok" as const);
+        if (!mounted.current) return;
         if (result !== "ok") {
           setDoubt(result);
           return;

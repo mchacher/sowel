@@ -427,18 +427,13 @@ function Body({
  * Sowel then puts the former settings back, which nothing else would tell.
  */
 function Operation({ service }: { service: ServiceInstanceView }) {
-  const { t } = useTranslation();
   const steps = useServices((s) => s.progress[service.id]);
   const failed = steps?.some((s) => s.status === "failed") === true;
-  if (!steps || !(service.busy || failed)) return <UndoneNotice service={service} />;
-  const back = failed && !service.busy && service.state === "running";
+  if (!steps || !(service.busy || (failed && !service.undone))) {
+    return <UndoneNotice service={service} />;
+  }
   return (
-    <section className="card p-4 space-y-3">
-      {back && (
-        <p className="text-body font-semibold text-text">
-          {t("connections.settings.undone", { name: service.name })}
-        </p>
-      )}
+    <section className="card p-4">
       <OperationSteps steps={steps} />
     </section>
   );
@@ -842,7 +837,15 @@ function SourceRow({
         )}
         {/* With several, one would not know which is being left. */}
         {used.length < 2 && (
-          <button type="button" className={btnLink} disabled={locked} onClick={onChange}>
+          <button
+            type="button"
+            className={btnLink}
+            disabled={locked}
+            aria-label={
+              used.length > 0 || external ? t("connections.change.title", { name }) : undefined
+            }
+            onClick={onChange}
+          >
             {t(used.length > 0 || external ? "connections.change.action" : "connections.add")}
           </button>
         )}

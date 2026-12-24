@@ -70,6 +70,20 @@ const ALARM_SOURCE = "services";
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 
+/** A service's name, whether it is taken or not. */
+export function checkNameForm(given: string): string {
+  const name = given.trim();
+  if (!name || name.length > 60 || CONTROL_CHARACTER.test(name)) {
+    throw new ServiceError(400, "invalid_name", "The name is not valid");
+  }
+  return name;
+}
+
+/** Whether a value typed for a service that runs elsewhere can be given to one. */
+export function isAcceptedValue(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 1024 && !CONTROL_CHARACTER.test(value);
+}
+
 export interface InstallRequest {
   serviceId: string;
   name: string;
@@ -173,6 +187,8 @@ export class ServiceManager implements ServiceDataExporter {
   /** Instances whose state belongs to a running operation, not to Docker. */
   private busy = new Set<string>();
   /** The last change of each that was given up, for the page that shows it. */
+  /** Being uninstalled: nothing may start to rely on them. */
+  private leaving = new Set<string>();
   private undone = new Map<string, NonNullable<ServiceInstanceView["undone"]>>();
   private alarmed = new Set<string>();
   private wiring: PluginWiring | null = null;
@@ -617,10 +633,7 @@ export class ServiceManager implements ServiceDataExporter {
   }
 
   private checkName(given: string, except?: string): string {
-    const name = given.trim();
-    if (!name || name.length > 60 || CONTROL_CHARACTER.test(name)) {
-      throw new ServiceError(400, "invalid_name", "The name is not valid");
-    }
+    const name = checkNameForm(given);
     const taken = this.store
       .list()
       .some((i) => i.id !== except && i.name.toLowerCase() === name.toLowerCase());
@@ -651,6 +664,13 @@ export class ServiceManager implements ServiceDataExporter {
     }
   }
 
+  /** Refuse to rely on a service that is on its way out. */
+  requireStaying(id: string): void {
+    if (this.leaving.has(id)) {
+      throw new ServiceError(409, "busy", `${this.require(id).name} is being uninstalled`);
+    }
+  }
+
   private resolveRequires(
     entry: ServiceCatalogEntry,
     sources: Record<string, ServiceRequirementSource>,
@@ -669,6 +689,7 @@ export class ServiceManager implements ServiceDataExporter {
         throw new ServiceError(400, "requirement_unmet", `${need.capability}: is required`);
       }
       if (source.kind === "instance") {
+        this.requireStaying(source.instanceId);
         const provider = this.store.get(source.instanceId);
         const provides = provider?.entry.manifest.provides.some(
           (p) => p.capability === need.capability,
@@ -686,12 +707,7 @@ export class ServiceManager implements ServiceDataExporter {
       const values: Record<string, string> = {};
       for (const field of need.fields) {
         const value = source.values[field.key] ?? "";
-        const wrong =
-          typeof value !== "string" ||
-          value.length > 1024 ||
-          CONTROL_CHARACTER.test(value) ||
-          (field.required === true && value.trim() === "");
-        if (wrong) {
+        if (!isAcceptedValue(value) || (field.required === true && value.trim() === "")) {
           throw new ServiceError(
             400,
             "invalid_requirement",
@@ -1129,6 +1145,7 @@ export class ServiceManager implements ServiceDataExporter {
     this.requireSettled(instance);
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
+    this.undone.delete(id);
     try {
       await this.requireOwnContainer(instance);
       await work(instance);
@@ -1168,6 +1185,7 @@ export class ServiceManager implements ServiceDataExporter {
     }
 
     return this.operate(id, "reconfigure", `${instance.name} reconfigure`, {
+      undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
         const given = this.givenToServices(id);
@@ -1244,6 +1262,7 @@ export class ServiceManager implements ServiceDataExporter {
     const resolved = this.resolveRequires(entry, sources, id);
 
     return this.operate(id, "update", `${instance.name} update`, {
+      undoes: true,
       before: () => this.setState(id, "updating", null),
       work: async (step) => {
         const given = this.givenToServices(id);
@@ -1783,7 +1802,8 @@ export class ServiceManager implements ServiceDataExporter {
     if (options.deleteData && manifest.preciousData && options.confirmName !== instance.name) {
       throw new ServiceError(400, "confirm_name", "Type the service's name to delete its data");
     }
-    return this.operate(id, "uninstall", `${instance.name} uninstall`, {
+    const operation = this.operate(id, "uninstall", `${instance.name} uninstall`, {
+      before: () => this.leaving.add(id),
       work: async (step) => {
         await step("remove", async () => {
           await this.removeOwnContainer(instance);
@@ -1813,6 +1833,8 @@ export class ServiceManager implements ServiceDataExporter {
         return null;
       },
     });
+    void operation.done.then(() => this.leaving.delete(id));
+    return operation;
   }
 
   // ── Shared plumbing ───────────────────────────────────────
@@ -1826,7 +1848,12 @@ export class ServiceManager implements ServiceDataExporter {
     id: string,
     operation: ServiceOperation,
     holder: string,
-    run: { before?: () => void; work: (step: Step) => Promise<ServiceState | null> },
+    run: {
+      before?: () => void;
+      work: (step: Step) => Promise<ServiceState | null>;
+      /** A change asked for, put back when it fails: its page says so. */
+      undoes?: boolean;
+    },
   ): StartedOperation {
     const release = this.docker.lock.acquire(holder);
     this.busy.add(id);
@@ -1877,7 +1904,7 @@ export class ServiceManager implements ServiceDataExporter {
         const attention = reason === "device_missing" || reason === "foreign_container";
         this.setState(id, attention ? "needs_attention" : "error", reason);
         const message = err instanceof Error ? err.message : String(err);
-        if (operation === "reconfigure" || operation === "update") {
+        if (run.undoes) {
           this.undone.set(id, { code: reason, message, at: new Date().toISOString() });
         }
         return {

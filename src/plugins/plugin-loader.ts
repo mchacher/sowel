@@ -41,6 +41,8 @@ export class PluginLoader {
   private logger: Logger;
   private loadedPlugins: Map<string, IntegrationPlugin> = new Map();
   private booted = false;
+  /** Per plugin, the end of the last operation asked for (see `exclusive`). */
+  private queues: Map<string, Promise<void>> = new Map();
   /** Spec 124 — when true, `loadPlugin` is a no-op + warn log so that
    * neither boot, nor user-triggered install/enable/update paths can
    * dial out. Set via `SOWEL_SHADOW_MODE` in env. */
@@ -61,6 +63,29 @@ export class PluginLoader {
   }
 
   /**
+   * One operation at a time per plugin: enabling one while its update or its
+   * download runs would start a second copy of it, beside the first.
+   */
+  private async exclusive<T>(pluginId: string, work: () => Promise<T>): Promise<T> {
+    const before = this.queues.get(pluginId) ?? Promise.resolve();
+    const result = before.then(work);
+    const end = result.then(
+      () => {},
+      () => {},
+    );
+    this.queues.set(pluginId, end);
+    try {
+      return await result;
+    } finally {
+      if (this.queues.get(pluginId) === end) this.queues.delete(pluginId);
+    }
+  }
+
+  private isLoaded(pluginId: string): boolean {
+    return this.loadedPlugins.has(pluginId);
+  }
+
+  /**
    * Load all enabled integration packages on startup.
    */
   async loadAll(): Promise<void> {
@@ -75,43 +100,42 @@ export class PluginLoader {
         continue;
       }
 
-      // Auto-download if plugin directory is missing (e.g. after backup restore)
-      const entryPath = resolve(
-        this.packageManager.getPackageDir(pkg.manifest.id),
-        "dist/index.js",
-      );
-      if (!existsSync(entryPath)) {
-        const repo = pkg.manifest.repo;
-        if (repo) {
-          this.logger.warn(
-            { pluginId: pkg.manifest.id, repo },
-            "Plugin missing on disk, downloading",
-          );
-          try {
-            await this.packageManager.downloadMissing(repo);
-          } catch (err) {
-            this.logger.error({ err, pluginId: pkg.manifest.id }, "Failed to auto-download plugin");
-            continue;
-          }
-        } else {
-          this.logger.warn(
-            { pluginId: pkg.manifest.id },
-            "Plugin missing on disk and no repo in manifest, skipping",
-          );
-          continue;
-        }
-      }
-
-      try {
-        await this.loadPlugin(pkg.manifest.id);
-        loaded++;
-      } catch (err) {
-        this.logger.error({ err, pluginId: pkg.manifest.id }, "Failed to load plugin");
-      }
+      if (await this.exclusive(pkg.manifest.id, () => this.loadAtBoot(pkg.manifest.id))) loaded++;
     }
 
     this.booted = true;
     this.logger.info({ loaded, total: packages.length }, "Plugins loaded");
+  }
+
+  /** Whether the package was loaded. It may have been acted on while it waited. */
+  private async loadAtBoot(pluginId: string): Promise<boolean> {
+    const pkg = this.packageManager.getById(pluginId);
+    if (!pkg?.enabled || this.isLoaded(pluginId)) return false;
+    const { repo } = pkg.manifest;
+
+    // Auto-download if plugin directory is missing (e.g. after backup restore)
+    const entryPath = resolve(this.packageManager.getPackageDir(pluginId), "dist/index.js");
+    if (!existsSync(entryPath)) {
+      if (!repo) {
+        this.logger.warn({ pluginId }, "Plugin missing on disk and no repo in manifest, skipping");
+        return false;
+      }
+      this.logger.warn({ pluginId, repo }, "Plugin missing on disk, downloading");
+      try {
+        await this.packageManager.downloadMissing(repo);
+      } catch (err) {
+        this.logger.error({ err, pluginId }, "Failed to auto-download plugin");
+        return false;
+      }
+    }
+
+    try {
+      await this.loadPlugin(pluginId);
+      return true;
+    } catch (err) {
+      this.logger.error({ err, pluginId }, "Failed to load plugin");
+      return false;
+    }
   }
 
   /**
@@ -124,23 +148,20 @@ export class PluginLoader {
     // Peek the plugin id from the repo name (convention: sowel-plugin-<id>) to detect reinstall.
     const repoName = repo.split("/").pop() ?? "";
     const candidateId = repoName.replace(/^sowel-plugin-/, "");
-    if (candidateId && this.packageManager.getById(candidateId)) {
-      this.logger.info(
-        { pluginId: candidateId },
-        "Plugin already installed, redirecting to update",
-      );
-      return this.update(candidateId, opts);
-    }
+    return this.exclusive(candidateId, async () => {
+      if (candidateId && this.packageManager.getById(candidateId)) {
+        this.logger.info(
+          { pluginId: candidateId },
+          "Plugin already installed, redirecting to update",
+        );
+        return this.runUpdate(candidateId, opts);
+      }
 
-    const manifest = await this.packageManager.installFromGitHub(repo, opts);
-
-    try {
-      await this.loadPlugin(manifest.id);
-    } catch (err) {
-      this.logger.error({ err, pluginId: manifest.id }, "Failed to start plugin after install");
-    }
-
-    return manifest;
+      const manifest = await this.packageManager.installFromGitHub(repo, opts);
+      if (manifest.id === candidateId) await this.loadInstalled(manifest.id);
+      else await this.loadNewlyInstalled(manifest.id);
+      return manifest;
+    });
   }
 
   /**
@@ -150,6 +171,11 @@ export class PluginLoader {
    * next boot.
    */
   async loadNewlyInstalled(pluginId: string): Promise<void> {
+    return this.exclusive(pluginId, () => this.loadInstalled(pluginId));
+  }
+
+  private async loadInstalled(pluginId: string): Promise<void> {
+    if (this.isLoaded(pluginId)) return;
     try {
       await this.loadPlugin(pluginId);
     } catch (err) {
@@ -161,6 +187,10 @@ export class PluginLoader {
    * Update — stop plugin, update files via PackageManager, reload.
    */
   async update(pluginId: string, opts: InstallOptions = {}): Promise<PluginManifest> {
+    return this.exclusive(pluginId, () => this.runUpdate(pluginId, opts));
+  }
+
+  private async runUpdate(pluginId: string, opts: InstallOptions): Promise<PluginManifest> {
     const pkg = this.packageManager.getById(pluginId);
     if (!pkg) {
       throw new Error(`Plugin "${pluginId}" is not installed`);
@@ -215,8 +245,10 @@ export class PluginLoader {
    * Uninstall — stop plugin, remove files via PackageManager.
    */
   async uninstall(pluginId: string): Promise<void> {
-    await this.unloadPlugin(pluginId);
-    this.packageManager.removeFiles(pluginId);
+    await this.exclusive(pluginId, async () => {
+      await this.unloadPlugin(pluginId);
+      this.packageManager.removeFiles(pluginId);
+    });
     this.logger.info({ pluginId }, "Plugin uninstalled");
   }
 
@@ -224,14 +256,16 @@ export class PluginLoader {
    * Enable — set DB flag, load plugin.
    */
   async enable(pluginId: string): Promise<void> {
-    this.packageManager.setEnabled(pluginId, true);
-
-    try {
-      await this.loadPlugin(pluginId);
-    } catch (err) {
-      this.logger.error({ err, pluginId }, "Failed to load plugin on enable");
-      throw err;
-    }
+    await this.exclusive(pluginId, async () => {
+      this.packageManager.setEnabled(pluginId, true);
+      if (this.isLoaded(pluginId)) return;
+      try {
+        await this.loadPlugin(pluginId);
+      } catch (err) {
+        this.logger.error({ err, pluginId }, "Failed to load plugin on enable");
+        throw err;
+      }
+    });
 
     this.logger.info({ pluginId }, "Plugin enabled");
   }
@@ -240,8 +274,10 @@ export class PluginLoader {
    * Disable — set DB flag, stop plugin.
    */
   async disable(pluginId: string): Promise<void> {
-    this.packageManager.setEnabled(pluginId, false);
-    await this.unloadPlugin(pluginId);
+    await this.exclusive(pluginId, async () => {
+      this.packageManager.setEnabled(pluginId, false);
+      await this.unloadPlugin(pluginId);
+    });
     this.logger.info({ pluginId }, "Plugin disabled");
   }
 

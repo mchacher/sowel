@@ -10,6 +10,7 @@ import { getSerialDevices } from "../../api";
 import { ApiError } from "../../api/client";
 import { probeService } from "../../api/connections";
 import { initialValues, inputProblem, withDevice, type InputValues } from "../../lib/service-form";
+import { useMounted } from "../../lib/useMounted";
 import type { KeptData } from "../../store/useServices";
 import {
   externalFields,
@@ -57,7 +58,8 @@ export interface NeedsForm {
   choose: (capability: string, choice: NeedChoice) => void;
   answer: (serviceId: string, values: InputValues) => void;
   decideKept: (serviceId: string, choice: string) => void;
-  /** Whether it can be sent: shows what is missing, and tries the addresses typed. */
+  /** Whether it can be sent: shows what is missing, and tries the addresses typed.
+   *  Never once the form was closed. */
   check: (insist: boolean) => Promise<boolean>;
   /** Data kept from an earlier install: the form asks about it. False for any other refusal. */
   takeRefusal: (err: unknown) => boolean;
@@ -76,6 +78,7 @@ export function useNeedsForm(
   const [keptChoice, setKeptChoice] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const [doubt, setDoubt] = useState<NeedsForm["doubt"]>(null);
+  const mounted = useMounted();
 
   const needs = resolveNeeds(requires, chosen, house);
   const fresh = toInstall(needs, house.services);
@@ -130,11 +133,16 @@ export function useNeedsForm(
       // What is sent is what was shown: a second try must not find another
       // answer, when the house has changed meanwhile.
       setChosen(Object.fromEntries(needs.map((n) => [n.capability, n.choice])));
+      setAnswers((all) => ({
+        ...all,
+        ...Object.fromEntries(fresh.map((s) => [s.id, answersOf(s)])),
+      }));
       if (insist) return true;
       for (const { capability, values } of typed) {
         if (!house.capabilities[capability]?.probe) continue;
         // A probe that cannot be asked proves nothing against the address.
         const result = await probeService({ capability, values }).catch(() => "ok" as const);
+        if (!mounted.current) return false;
         if (result !== "ok") {
           setDoubt({ capability, result });
           return false;

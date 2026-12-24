@@ -86,6 +86,8 @@ export function SettingsDialog({
   const [refused, setRefused] = useState<Record<string, FieldProblem>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A part went through before the refusal. */
+  const [partly, setPartly] = useState(false);
   const devices = useSerialDevices(own.some((s) => s.form.inputs.some((i) => i.type === "serial")));
   const problemOf = (f: Field) =>
     stored(f) && !values[f.key]
@@ -100,6 +102,8 @@ export function SettingsDialog({
     if (wrong) return;
     setBusy(true);
     setError(null);
+    setPartly(false);
+    let saved = false;
     try {
       // Only what was changed here: the rest may have been changed elsewhere since.
       const typed = fields.filter((f) => values[f.key].trim() !== shown[f.key]);
@@ -109,6 +113,7 @@ export function SettingsDialog({
             typed.map((f) => [`integration.${entry.id}.${f.key}`, values[f.key].trim()]),
           ),
         );
+        saved = true;
       }
       for (const s of own) {
         const next = answersOf(s);
@@ -117,8 +122,11 @@ export function SettingsDialog({
         if (changed.length === 0) continue;
         const inputs = Object.fromEntries(changed.map((i) => [i.key, next[i.key]]));
         useServices.getState().upsert(await reconfigureService(s.id, { inputs }));
+        saved = true;
       }
-      if (integration.enabled !== false && fields.length > 0) await restartIntegration(entry.id);
+      const restarts = integration.enabled !== false && fields.length > 0;
+      saved = false;
+      if (restarts) await restartIntegration(entry.id);
       void reloadHouse();
       onClose();
     } catch (err) {
@@ -126,6 +134,12 @@ export function SettingsDialog({
       if (list) setRefused(list);
       else setError(refusalText(err, [entry], t));
       setBusy(false);
+      // Used at once, whether the rest is tried again or given up.
+      if (saved) {
+        setPartly(true);
+        if (integration.enabled !== false) await restartIntegration(entry.id).catch(() => {});
+      }
+      void reloadHouse();
     }
   };
 
@@ -176,7 +190,9 @@ export function SettingsDialog({
             }}
           />
         ))}
-        {error && <Refusal>{error}</Refusal>}
+        {error && (
+          <Refusal>{partly ? `${error} ${t("connections.settings.partly")}` : error}</Refusal>
+        )}
         <Buttons
           onClose={onClose}
           busy={busy}
@@ -220,6 +236,14 @@ export function ChangeSourceDialog({
   const name = capabilityName(capability, house);
   // Doing without is for this one alone.
   const others = chosen?.kind === "none" ? [] : fellows;
+  // One more of a kind it can have several of: the one it has stays.
+  const stays =
+    chosen?.kind === "new" &&
+    entry.requires.some((r) => r.capability === capability && r.combine === "comma-list")
+      ? house.instances.filter(
+          (i) => i.plugins.includes(integration.id) && i.provides.includes(capability),
+        )
+      : [];
   // The services of this integration that take the same thing move with it.
   const followers = house.instances
     .filter((i) => i.plugins.includes(integration.id) && capability in i.requires)
@@ -274,6 +298,17 @@ export function ChangeSourceDialog({
               ),
             })}
           </Check>
+        )}
+        {stays.length > 0 && (
+          <p className="text-small text-text-secondary">
+            {t("connections.change.stays", {
+              count: stays.length,
+              names: listNames(
+                stays.map((i) => i.name),
+                t,
+              ),
+            })}
+          </p>
         )}
         {followers.length > 0 && (
           <p className="text-small text-text-secondary">
