@@ -27,7 +27,13 @@ import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
 import { useServiceActions } from "../components/services/useServiceActions";
-import { btnDanger, btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import {
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  Dialog,
+  Refusal,
+} from "../components/shared-access/ui";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
 import {
@@ -148,6 +154,12 @@ function Body({
   const [adding, setAdding] = useState<{
     capability: string;
     service: ServiceCatalogItem;
+  } | null>(null);
+  /** The service about to be set aside, and those that stay. */
+  const [leaving, setLeaving] = useState<{
+    capability: string;
+    service: ServiceInstanceView;
+    left: string[];
   } | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -358,6 +370,9 @@ function Body({
                   onChange={() => setChanging(source.capability)}
                   onAdd={(service) => setAdding({ capability: source.capability, service })}
                   onUse={(ids) => void use(source.capability, ids)}
+                  onLeave={(service, left) =>
+                    setLeaving({ capability: source.capability, service, left })
+                  }
                 />
               ))}
             </ul>
@@ -402,6 +417,32 @@ function Body({
           onClose={() => setEditing(false)}
         />
       )}
+      {leaving && (
+        <Dialog
+          title={t("connections.leave.title", { name: leaving.service.name })}
+          onClose={() => setLeaving(null)}
+        >
+          <p className="text-body text-text">
+            {t("connections.leave.text", { name: leaving.service.name, integration: entry.name })}
+          </p>
+          <p className="text-small text-text-secondary mt-2">{t("connections.leave.back")}</p>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" className={btnSecondary} onClick={() => setLeaving(null)}>
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => {
+                setLeaving(null);
+                void use(leaving.capability, leaving.left);
+              }}
+            >
+              {t("connections.need.stopUsing")}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {changing && (
         <ChangeSourceDialog
           integration={integration}
@@ -416,6 +457,12 @@ function Body({
                 house.entries.find((e) => e.id === i)?.kind === "push" &&
                 house.integrations.some((known) => known.id === i && known.deviceCount > 0),
             );
+            // Told on the page of each of them, whichever page it was done from.
+            for (const other of push.filter((i) => i !== id)) {
+              const it = house.integrations.find((known) => known.id === other)!;
+              const from = signatureOf(currentChoices(it, house)[changing]);
+              keepMoved(other, { capability: changing, integrations: [other], from });
+            }
             setMoved(
               push.length > 0
                 ? { capability: changing, integrations: push, from: sourceNow(changing) }
@@ -761,6 +808,7 @@ function SourceRow({
   onChange,
   onAdd,
   onUse,
+  onLeave,
 }: {
   source: IntegrationSource;
   house: ConnectionsHouse;
@@ -770,6 +818,7 @@ function SourceRow({
   onAdd: (service: ServiceCatalogItem) => void;
   /** Take these instances from now on. */
   onUse: (instanceIds: string[]) => void;
+  onLeave: (service: ServiceInstanceView, left: string[]) => void;
 }) {
   const { t } = useTranslation();
   const { capability, instances, multiple } = source;
@@ -803,7 +852,12 @@ function SourceRow({
                 className={btnLink}
                 disabled={locked}
                 aria-label={t("connections.need.stopUsingOne", { name: i.name })}
-                onClick={() => onUse(instances.filter((other) => other !== i.id))}
+                onClick={() =>
+                  onLeave(
+                    i,
+                    instances.filter((other) => other !== i.id),
+                  )
+                }
               >
                 {t("connections.need.stopUsing")}
               </button>

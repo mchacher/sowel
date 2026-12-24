@@ -86,10 +86,14 @@ export function useHouse(): { house: ConnectionsHouse | null; error: string | nu
     void readSetup(true);
   }, [readSetup]);
   useEffect(() => {
-    if (setupStatus !== "running") return;
+    // It links and unlinks services without a word on each: read them once over.
+    if (setupStatus !== "running") {
+      if (setupStatus) void refresh();
+      return;
+    }
     const timer = setInterval(() => void readSetup(), SETUP_POLL_MS);
     return () => clearInterval(timer);
-  }, [setupStatus, readSetup]);
+  }, [setupStatus, readSetup, refresh]);
 
   const entries = useMemo(() => {
     if (!data) return [];

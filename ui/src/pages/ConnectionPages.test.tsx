@@ -960,7 +960,16 @@ describe("The page of an integration (spec 243, FR3)", () => {
     await act(() =>
       tell({ integrations: [both], setup: jobOf("zigbee2mqtt", { status: "done" }) }),
     );
+    // Devices stop answering: it says so first, and takes a no.
     await click("Stop using House");
+    let dialog = await screen.findByRole("dialog", { name: "Stop using House?" });
+    expect(dialog.textContent).toMatch(/stay in Sowel with their equipments, but stop answering/);
+    await user().click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(setups()).toHaveLength(1);
+    await click("Stop using House");
+    dialog = await screen.findByRole("dialog");
+    await user().click(within(dialog).getByRole("button", { name: "Stop using" }));
     await waitFor(() => expect(setups()).toHaveLength(2));
     expect(chosen(1)).toEqual({ kind: "instance", instanceIds: ["zigbee2mqtt-2"] });
   });
@@ -1001,6 +1010,39 @@ describe("The page of an integration (spec 243, FR3)", () => {
     server.setup = null;
     await click("Close");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Close" })).toBeNull());
+  });
+
+  it("tells on the page of each integration that its devices still send elsewhere", async () => {
+    const before = [
+      fedBy("zigbee2mqtt", { zigbee2mqtt: "zigbee2mqtt-1", [BROKER]: "ext:nas" }),
+      fedBy("tasmota", { [BROKER]: "ext:nas" }),
+    ].map((i) => ({ ...i, deviceCount: 2 }));
+    server.integrations = before;
+    server.externals = [{ ...DESK, integrations: ["zigbee2mqtt", "tasmota"] }];
+    server.instances = [
+      instanceOf(mosquitto),
+      instanceOf(zigbee2mqtt, { plugins: ["zigbee2mqtt"], requires: { [BROKER]: "ext:nas" } }),
+    ];
+    vi.mocked(connections.startSetup).mockImplementation(async (id) => jobOf(id));
+    const page = visit("/connections/zigbee2mqtt");
+    await click(/^Change: MQTT/);
+    const dialog = await screen.findByRole("dialog");
+    await user().click(within(dialog).getByRole("radio", { name: /^Use Mosquitto/ }));
+    const also = within(dialog).getByRole<HTMLInputElement>("checkbox", { name: /Tasmota/ });
+    if (!also.checked) await user().click(also);
+    await user().click(within(dialog).getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    page.unmount();
+
+    server.setup = null;
+    useServices.setState({ setup: null });
+    server.externals = [];
+    server.integrations = ["zigbee2mqtt", "tasmota"].map((id) => ({
+      ...fedBy(id, { [BROKER]: "mosquitto-1" }),
+      deviceCount: 2,
+    }));
+    visit("/connections/tasmota");
+    expect(await screen.findByText(/^The devices of Tasmota/)).toBeTruthy();
   });
 
   it("tells why another service could not be added, once its panel is closed", async () => {

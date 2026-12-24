@@ -6,6 +6,7 @@ import type { SetupJob, SetupStep } from "../../types";
 import { dismissSetup } from "../../api/connections";
 import { apiErrorText } from "../../lib/api-error";
 import { useServices } from "../../store/useServices";
+import { markUndoneRead } from "../services/undone";
 import { btnSecondary, Refusal } from "../shared-access/ui";
 import { isChange } from "./faults";
 import { capabilityName, nameOf, setupErrorDetail, setupErrorText } from "./texts";
@@ -41,10 +42,15 @@ export function SetupProgress({
   const detail = failed && setupErrorDetail(job.error);
   const what = !adding && isChange(job) ? "change" : "setup";
   const [error, setError] = useState<string | null>(null);
-  const close = () =>
-    dismissSetup()
+  const close = () => {
+    // The same failure, told once: the notice of the service would repeat it.
+    const stopped = job.steps.find((s) => s.status === "failed")?.instanceId;
+    const undone = house.instances.find((i) => i.id === stopped)?.undone;
+    if (stopped && undone) markUndoneRead(stopped, undone.at);
+    return dismissSetup()
       .then(() => useServices.setState({ setup: null }))
       .catch((err) => setError(apiErrorText(err, t)));
+  };
   return (
     <section>
       <h2 className="text-lead font-semibold text-text mb-2">
