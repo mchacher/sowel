@@ -638,7 +638,14 @@ export function EquipmentDetailPage() {
           )}
 
           {/* A thermometer — what it measures: the room's air or something else (spec 245) */}
-          <MeasurePanel equipment={equipment} onUpdated={() => void fetchEquipments()} />
+          <MeasurePanel
+            equipment={equipment}
+            onUpdated={() => {
+              void fetchEquipments();
+              // The chart names its series after what they measure.
+              void loadHistoryBindings();
+            }}
+          />
 
           {/* A plug or relay — the family it belongs to (spec 208) */}
           {equipment.type === "switch" && (

@@ -36,7 +36,7 @@ const asked = (type: string, ...b: DataBindingWithValue[]) =>
 
 describe("measureBindings", () => {
   it("asks about the temperatures and humidities a device cannot place", () => {
-    expect(asked("sensor", reading("temperature"), reading("humidity"), reading("motion"))).toEqual(
+    expect(asked("sensor", reading("humidity"), reading("temperature"), reading("motion"))).toEqual(
       ["temperature", "humidity"],
     );
   });
