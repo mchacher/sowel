@@ -7,11 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.12.1",
+    "version": "2.13.0",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
-    "sowelVersion": ">=1.59.0",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "36779a82d95e0643367dcdbfb675660ac875f29116474093c5cacf66ccb8dc1a",
+    "sha256": "7ee78d107361f998c03ccb4964d7659be7050b6445bad75a62744589c5b248ed",
     "connection": {
       "name": {
         "en": "Zigbee",
@@ -168,11 +168,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "tags": ["lora", "mqtt", "iot", "sensors"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "76c9b099a77b7c9c0e03c78d839ba4d02d107222df24a7cdc3e817cae1195d29",
+    "sha256": "d23347607fcbec7dad42c6897082dbaf621a1a1eaddcecbfce9a51e4db3e3507",
     "connection": {
       "name": {
         "en": "LoRa",
@@ -1005,11 +1005,11 @@
     "icon": "Smartphone",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-smartthings",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "tags": ["samsung", "smartthings", "tv", "washer", "appliance"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "1a527e8788d674d2044f65e138bce384f33c363b355387e3399182f13843be58",
+    "sha256": "222430c516dddb881a3dcc2dd90d8abe953fd76df9d209aa1dd8776d2e5e30b5",
     "connection": {
       "name": {
         "en": "Samsung SmartThings",
@@ -1232,7 +1232,7 @@
     "icon": "Eye",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-watch",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "tags": ["automation", "monitoring", "alarm", "state"],
     "i18n": {
       "fr": {
@@ -1242,7 +1242,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "6f38ee30c1424f3cfa82b3ca209cf8d4cd7b533feb11729a4245a70fb2fbf3c6"
+    "sha256": "612e1e95f56437a796525ff9beeffb5c3abe18f9353aa7df091c45c6f931a9ce"
   },
   {
     "id": "appliance-cycle",
@@ -1253,7 +1253,7 @@
     "icon": "WashingMachine",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-appliance-cycle",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "tags": ["automation", "appliance", "energy", "alarm"],
     "i18n": {
       "fr": {
@@ -1263,7 +1263,7 @@
     },
     "sowelVersion": ">=1.88.0",
     "owner": "mchacher",
-    "sha256": "8e98d7aaa63a7ca255c46271ae2ca63df77da60c854c5ff228552f756155f3eb"
+    "sha256": "41a14a648c60984639c019e842cf78bae2bf26c653e39c33282ea9514fd9cfdb"
   },
   {
     "id": "presence-heater",
