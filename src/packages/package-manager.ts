@@ -558,28 +558,34 @@ export class PackageManager {
    * SHA256 is still verified; user already accepted the plugin at first
    * install so no community-confirm prompt is re-issued here.
    */
-  async downloadMissing(repo: string): Promise<void> {
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
+  async downloadMissing(packageId: string): Promise<void> {
+    const row = this.stmts.getById.get(packageId) as PackageRow | undefined;
+    if (!row) {
+      throw new Error(`Package "${packageId}" is not installed`);
+    }
+    // Spec 136: a personal package only ever trusts its own repository and hash.
+    const installedRepo = this.rowToPackage(row).manifest.repo;
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
+    const repo = entry?.repo ?? installedRepo;
+    if (!repo) {
+      throw new Error(
+        `Package "${packageId}" has no repo in manifest or registry: cannot download`,
+      );
+    }
     let expectedSha256: string;
     let logId: string;
     if (entry) {
       if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
         throw new RegistryEntryInvalidError(entry.id, "sha256");
       }
+      this.assertOwnerAccepted(entry, installedRepo);
       expectedSha256 = entry.sha256;
       logId = entry.id;
     } else {
       // Spec 136: personal package restored from backup — verify against
       // the TOFU-pinned hash instead of a registry hash. Works even if
       // the source itself was not (yet) re-added.
-      const row = (this.stmts.getAll.all() as PackageRow[]).find((r) => {
-        try {
-          return (JSON.parse(r.manifest) as PluginManifest).repo === repo;
-        } catch {
-          return false;
-        }
-      });
-      if (!row || row.source !== "personal") {
+      if (row.source !== "personal") {
         throw new Error(`Package not found in registry: ${repo}`);
       }
       if (!row.pinned_sha256 || !SHA256_HEX.test(row.pinned_sha256)) {
@@ -635,7 +641,10 @@ export class PackageManager {
     }
 
     const currentManifest = JSON.parse(row.manifest) as PluginManifest;
-    const repo = currentManifest.repo ?? this.getRepoFromRegistry(packageId);
+    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
+    // since last install if the registry advances).
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
+    const repo = entry?.repo ?? currentManifest.repo ?? this.getRepoFromRegistry(packageId);
     if (!repo) {
       throw new Error(`Package "${packageId}" has no repo in manifest or registry: cannot update`);
     }
@@ -646,15 +655,13 @@ export class PackageManager {
       return this.updatePersonalFiles(row, repo, opts);
     }
 
-    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
-    // since last install if the registry advances).
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
     if (!entry) {
       throw new Error(`Package not found in registry: ${repo}`);
     }
     if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
       throw new RegistryEntryInvalidError(entry.id, "sha256");
     }
+    this.assertOwnerAccepted(entry, currentManifest.repo);
 
     const tmpDir = this.makeTmpDir();
     try {
@@ -887,9 +894,37 @@ export class PackageManager {
     return latest && isNewerVersion(latest, pkg.manifest.version) ? latest : undefined;
   }
 
+  /**
+   * Registry entry of an installed registry package. Looked up by id, which is
+   * also what the offered version is read from: the repository recorded at
+   * install time goes stale when the plugin is handed over to another owner.
+   */
+  private findEntryById(packageId: string): RegistryEntry | undefined {
+    return this.getRegistryEntries().find((e) => e.id === packageId);
+  }
+
+  /**
+   * Spec 089 C1: the user accepted the owner a package was installed from. A
+   * hand-over to an official owner needs no consent, one to any other owner
+   * does, and only the install flow asks for it.
+   */
+  private assertOwnerAccepted(entry: RegistryEntry, installedRepo: string | undefined): void {
+    if (!installedRepo || installedRepo === entry.repo) return;
+    const owner = entry.owner ?? entry.repo.split("/")[0] ?? "unknown";
+    if (!isOfficial(entry) && owner !== installedRepo.split("/")[0]) {
+      throw new Error(
+        `Package "${entry.id}" is now published by the community owner "${owner}": uninstall it and install it again to accept the new owner`,
+      );
+    }
+    this.logger.info(
+      { packageId: entry.id, from: installedRepo, to: entry.repo },
+      "Package repository moved",
+    );
+  }
+
   /** Lookup repo URL from registry */
   getRepoFromRegistry(packageId: string): string | undefined {
-    return this.getRegistryEntries().find((e) => e.id === packageId)?.repo;
+    return this.findEntryById(packageId)?.repo;
   }
 
   /**

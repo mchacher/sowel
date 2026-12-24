@@ -1,3 +1,4 @@
+import "../../../i18n/equipment";
 import { energyShares } from "./evSessionsDisplay";
 
 /** Off-peak / peak / solar bar (variant B agreed with the maintainer). */

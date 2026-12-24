@@ -30,15 +30,17 @@ A thermostat opens its panel when you tap its card on a phone, or click its tile
 
 A **sensor** opens its panel the same way, on a phone and on a computer. The panel lists everything the sensor reports: its readings with their 24-hour curve, its battery at any level and, folded under **Other data**, the rest, such as the voltage or the signal strength. When several sources report the same thing, two window contacts for instance, each has its own line with its name. A sensor that is offline shows « Disconnected » on its tile instead of its last readings, and beside the title of its panel. **Open the page ›** at its foot leads to the full history.
 
+A **washing machine** or another appliance opens its panel the same way: its state, its cycle and, under **Other data**, what only its maker reports.
+
 When a recipe drives the equipment and has a mode, its card shows that mode as a small pill under the title, on the left: « Cocoon » on the stove while presence-thermostat is in cocoon, « Eco » when it falls back. It follows the recipe live, on a computer and on a phone, and disappears when you turn the recipe off. On a computer, click the pill to move to the next mode, as on the zone page. On a phone, the tap opens the equipment's panel, where the same pill sits beside the title and changes the mode. Where a tap acts at once (a socket switches on or off), there is no panel: change the mode from the recipe's tile or the zone page. Only the equipment the recipe drives gets it, never the buttons or sensors it merely reads, and only for recipes that say which equipment their mode applies to (presence-thermostat and smart-socket-heating).
 
 On a phone, a small sign in the top-right corner of each tile tells you what a tap does before you tap:
 
 - **power symbol**: the tap acts at once -- it switches the equipment on or off, or sends a gate its single command;
-- **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather);
+- **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather, washing machine);
 - **shield**: the tap asks you to slide to confirm before anything moves: a single-command gate with **Confirmation before action** turned on, and the timed tile of such a gate. A guarded gate with several commands shows **›**: its panel opens, and its buttons ask there.
 
-A tile with no sign does nothing on a tap, and does not press in under your finger: meters, solar panels, appliances, cameras. A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
+A tile with no sign does nothing on a tap, and does not press in under your finger: meters, solar panels, cameras. A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
 
 To reach the equipment's own page (its 24-hour chart, its settings), click the **tile title** on a computer, or tap **Open the page ›** at the foot of the panel a tile opens on a phone. **Back** on that page returns to the dashboard.
 

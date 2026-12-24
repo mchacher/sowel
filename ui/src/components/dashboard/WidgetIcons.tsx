@@ -6,6 +6,7 @@
  * cross-instance bleeding when multiple SVGs share the same page.
  */
 import { useId } from "react";
+import { WashingMachine } from "lucide-react";
 
 // ============================================================
 // Light bulb icon — on/off state with filament + rays
@@ -2541,5 +2542,28 @@ export function Printer3DIcon({ state = "off" }: { state?: Printer3DState }) {
         </g>
       )}
     </svg>
+  );
+}
+
+// Washing machine (spec 246). The type's own drawing, so that a machine behind
+// a plain plug can be given it too.
+export function WashingMachineWidgetIcon({
+  on,
+  idle = false,
+  size = 120,
+}: {
+  on: boolean;
+  /** Switched on, no cycle running. */
+  idle?: boolean;
+  size?: number;
+}) {
+  return (
+    <WashingMachine
+      size={size}
+      strokeWidth={0.8}
+      className={
+        on ? "text-active animate-pulse" : idle ? "text-text-secondary" : "text-text-tertiary"
+      }
+    />
   );
 }

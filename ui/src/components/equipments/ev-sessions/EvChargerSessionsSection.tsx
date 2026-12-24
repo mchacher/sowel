@@ -1,3 +1,4 @@
+import "../../../i18n/equipment";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
