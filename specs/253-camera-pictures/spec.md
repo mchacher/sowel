@@ -1,6 +1,6 @@
 # Spec 253: Faster camera pictures
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.106.0
 - **Related**: spec 133 (media proxy), spec 248 (last view blurred), spec 252 (dashboard tiles)
 
 ## Context

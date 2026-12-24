@@ -11,6 +11,30 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.106.x : Les caméras sur l'accueil, et prévenu avec un seul interrupteur
+
+### v1.106.0 — 2026-12-24 { #v1-106-0 }
+
+Une caméra montre maintenant son image sur l'accueil, et sa surveillance se coupe ou s'active de là. Un seul interrupteur sur sa page active ses notifications, et les vignettes s'affichent bien plus vite.
+
+- Feat (core) : **un seul interrupteur pour être prévenu de ce que voit une caméra** (spec 251, #1543), sur la page de la caméra et au moment de l'ajouter. Plus rien à lier, plus rien à ajouter dans **Administration**.
+  - Choisissez parmi ce que votre caméra sait distinguer, et le délai entre deux notifications d'un même type, cinq minutes par défaut.
+  - Un appui sur la notification ouvre la caméra.
+  - L'interrupteur est coupé au départ, et seul un administrateur le voit. La notification ne contient pas d'image.
+  - **Ce qui change** : si vous aviez ajouté à la main une notification sur la détection d'une caméra, supprimez-la en activant l'interrupteur. Sinon, chaque détection vous prévient deux fois.
+- Feat (interface) : **la tuile d'une caméra montre son image sur téléphone aussi** (spec 252, #1544), à la place d'une icône grise qui ne faisait rien. Le toucher ouvre l'image, le direct et l'interrupteur de surveillance. Sur ordinateur, l'interrupteur est sur la tuile. Si la surveillance n'a pas pu être changée, la tuile le dit.
+- Feat (core) : **les vignettes des caméras s'affichent bien plus vite** (spec 253, #1545).
+  - Une image déjà vue s'affiche tout de suite quand vous revenez sur une page, puis se met à jour.
+  - Les vignettes sont légères : 7 à 14 Ko sur les trois caméras mesurées, au lieu de 102 à 178.
+  - Sowel garde la dernière image d'une caméra pendant une minute, en mémoire seulement. Elle est effacée dès que la surveillance est coupée.
+- Fix (core) : **les notifications ne se remplacent plus les unes les autres sur votre téléphone** (#1543). Seuls les rappels d'une même notification le font encore, et chacun sonne.
+- Fix (équipements) : **un micro-onduleur s'ajoute maintenant comme panneau solaire** (#1547), quand l'appareil porte un seul panneau. Jusqu'ici, seuls les onduleurs à plusieurs panneaux étaient proposés.
+- Nouveau plugin de la communauté : **Enphase Envoy** (#1540), par Arnaud Plat. Il lit une passerelle Enphase sur votre réseau : production, réseau, consommation et chaque micro-onduleur.
+- Plugin, à mettre à jour depuis **Connexions** : **Netatmo Camera 1.2.1** (#1546) dit ce que chaque modèle sait détecter : personnes, animaux et véhicules en extérieur, personnes et animaux pour la caméra d'intérieur Advance. Sans cette mise à jour, Sowel propose aussi les mouvements.
+- Docs : [Être prévenu d'une détection](user/equipments.md#etre-prevenu-dune-detection), la tuile de caméra dans [Accueil](user/dashboard.md), et les paramètres de l'image dans la [référence API](technical/api-reference.md).
+
+---
+
 ## 1.105.x : Prévenu à chaque détection de caméra
 
 ### v1.105.0 — 2026-12-24 { #v1-105-0 }
