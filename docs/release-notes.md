@@ -11,6 +11,32 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.103.x: Every camera in one tab
+
+### v1.103.0 — 2026-12-24 { #v1-103-0 }
+
+A house with cameras gets a tab that shows them all. New versions of your integrations and recipes show as soon as you open their page. Several fixes concern car charging and solar surplus.
+
+- Feat (ui): **a Cameras tab** (spec 248, #1523), as soon as the house has a camera. It is in the bottom bar on a phone and in the menu on a computer.
+  - Each camera shows its latest picture, how old it is, its room, and the button that switches its monitoring when it has one. Tap the picture to open the camera's page. Cameras also stay in their room, and there is nothing to set up.
+  - **What moves**: on a phone, in a house that has both cameras and energy data, **Modes** is now the first entry of the **More** menu.
+  - A camera whose monitoring is off says so, instead of showing an error. The last detection is in your language, and a refused order says why.
+- Feat (ui): **updates show as soon as you open Connections or Recipes** (spec 249, #1531). You could wait up to an hour to see a version that was already out.
+  - The page looks for new versions when it opens, at most once every ten minutes. A line under the title says when it last did, and **Refresh** does it again at once.
+  - The banner shows from the first update, with its button. What can be updated is in red, and the counts in the menu and the top bar follow on their own.
+  - If GitHub does not answer, the page says so and keeps the versions it already knew.
+- Fix (equipments): **Sowel says when the car declines the charge** (#1522, #1524). If the charger is on, the car is plugged in and nothing starts, the alert says that the car is not asking for current: battery full, car asleep, or a charge scheduled in the car. It used to say that the order was not confirmed.
+- Fix (energy): **a load that starts again shows it after about a minute** (#1517, #1520), instead of five, in the surplus arbitration. The solar energy it uses is counted sooner too.
+- Fix (ui): **the arbitration table fits on every screen** (#1518, #1521). Its last columns were cut. The tolerated import is now under the surplus needed, and "Granted (not consuming)" becomes "Granted, idle".
+- Fix (energy): **the peak and off-peak split is no longer rounded every minute** (#1473), by @computingify. The stored split of small loads was a little low, by 2 % on a car charger. Your bill and the charts do not change: they use the main meter. The history already stored stays as it is.
+- Fix (api): **the address of a camera stays on the server** (#1528, #1530). With some makers, that address alone is enough to see the picture. Every client, administrators included, now reads `"[private]"` in `camera_snapshot_url` and `camera_stream_url`, over REST and WebSocket.
+  - **If you use the API**: get the picture from `GET /api/v1/equipments/:id/camera/snapshot`, and the live view from `/camera/stream`. Sowel's own pages, recipes and history work as before.
+- Fix (api): `GET /api/v1/services/catalog?refresh=true` was refused with a 400, so the list of services was never read again on demand (#1531).
+- Plugins: **Netatmo Camera is now an official plugin** (#1525, #1529). It adds the Outdoor Camera Original and the Indoor Camera Advance to the Presence, and you sign in to Netatmo from Sowel. With several cameras, take 1.1.1, which shows each detection on the right camera.
+- Docs: the Cameras page in [Equipments](user/equipments.md#the-cameras-page), updates in [Connections](user/connections.md), the arbitration table in [Energy](user/energy.md), and camera pictures in the [API reference](technical/api-reference.md).
+
+---
+
 ## 1.102.x: One Connections page
 
 ### v1.102.1 — 2026-12-24 { #v1-102-1 }

@@ -11,6 +11,32 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.103.x : Toutes les caméras dans un onglet
+
+### v1.103.0 — 2026-12-24 { #v1-103-0 }
+
+Une maison qui a des caméras gagne un onglet qui les montre toutes. Les nouvelles versions de vos intégrations et de vos recettes s'affichent dès que vous ouvrez leur page. Plusieurs correctifs concernent la charge de la voiture et le surplus solaire.
+
+- Feat (interface) : **un onglet Caméras** (spec 248, #1523), dès que la maison a une caméra. Il est dans la barre du bas sur téléphone et dans le menu sur ordinateur.
+  - Chaque caméra montre sa dernière image, l'âge de cette image, sa pièce et, si elle le permet, le bouton qui active ou coupe la surveillance. Touchez l'image pour ouvrir la page de la caméra. Les caméras restent aussi dans leur pièce, et il n'y a rien à régler.
+  - **Ce qui change de place** : sur téléphone, dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** devient la première entrée du menu **Plus**.
+  - Une caméra dont la surveillance est coupée le dit, au lieu d'afficher une erreur. La dernière détection est écrite dans votre langue, et un ordre refusé dit pourquoi.
+- Feat (interface) : **les mises à jour s'affichent dès l'ouverture de Connexions ou de Recettes** (spec 249, #1531). Il fallait parfois attendre une heure pour voir une version déjà sortie.
+  - La page cherche les nouvelles versions à l'ouverture, au plus une fois toutes les dix minutes. Une ligne sous le titre dit quand la dernière recherche a eu lieu, et **Rafraîchir** la refait tout de suite.
+  - Le bandeau apparaît dès la première mise à jour, avec son bouton. Ce qui peut être mis à jour est en rouge, et les chiffres du menu et de la barre du haut suivent tout seuls.
+  - Si GitHub ne répond pas, la page le dit et garde les versions qu'elle connaissait déjà.
+- Fix (équipements) : **Sowel dit quand la voiture refuse la charge** (#1522, #1524). Si la borne est allumée, la voiture branchée et que rien ne démarre, l'alerte dit que la voiture ne demande pas de courant : batterie pleine, voiture endormie, ou charge programmée dans la voiture. Elle disait avant que l'ordre n'était pas confirmé.
+- Fix (énergie) : **une charge qui redémarre le montre au bout d'une minute environ** (#1517, #1520), au lieu de cinq, dans l'arbitrage du surplus. L'énergie solaire qu'elle utilise est aussi comptée plus tôt.
+- Fix (interface) : **le tableau d'arbitrage tient sur tous les écrans** (#1518, #1521). Ses dernières colonnes étaient coupées. L'import toléré passe sous le surplus requis, et « Accordé (ne consomme pas) » devient « Accordé, inactif ».
+- Fix (énergie) : **la répartition heures pleines et heures creuses n'est plus arrondie chaque minute** (#1473), par @computingify. La répartition enregistrée des petites charges était un peu trop basse, de 2 % sur une borne de recharge. Votre facture et les graphiques ne changent pas : ils utilisent le compteur principal. L'historique déjà enregistré reste tel quel.
+- Fix (api) : **l'adresse d'une caméra reste sur le serveur** (#1528, #1530). Chez certains fabricants, cette adresse suffit pour voir l'image. Tous les clients, administrateurs compris, lisent maintenant `"[private]"` dans `camera_snapshot_url` et `camera_stream_url`, en REST comme en WebSocket.
+  - **Si vous utilisez l'API** : prenez l'image sur `GET /api/v1/equipments/:id/camera/snapshot`, et le direct sur `/camera/stream`. Les pages de Sowel, les recettes et l'historique fonctionnent comme avant.
+- Fix (api) : `GET /api/v1/services/catalog?refresh=true` était refusé avec une erreur 400, la liste des services n'était donc jamais relue à la demande (#1531).
+- Plugins : **Netatmo Camera devient un plugin officiel** (#1525, #1529). Il ajoute la Caméra extérieure Original et la Caméra intérieure Advance à la Presence, et la connexion à Netatmo se fait depuis Sowel. Avec plusieurs caméras, prenez la 1.1.1, qui affiche chaque détection sur la bonne caméra.
+- Docs : la page Caméras dans [Équipements](user/equipments.md#la-page-cameras), les mises à jour dans [Connexions](user/connections.md), le tableau d'arbitrage dans [Énergie](user/energy.md), et les images des caméras dans la [référence API](technical/api-reference.md).
+
+---
+
 ## 1.102.x : Une seule page Connexions
 
 ### v1.102.1 — 2026-12-24 { #v1-102-1 }

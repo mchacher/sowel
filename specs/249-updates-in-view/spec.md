@@ -1,6 +1,6 @@
 # Spec 249: Updates in view
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.103.0
 - **Related**: spec 243 (Connections page, amended), spec 242 (Recipes page), spec 238 (services), issues #749 and #353
 
 ## Context
