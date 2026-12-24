@@ -353,7 +353,7 @@ Dès que la maison a une caméra activée, une entrée **Caméras** apparaît : 
 
 Sur téléphone, la barre tient cinq onglets au plus. Dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** passe en tête du menu **Plus**.
 
-Une caméra dont la surveillance est coupée peut ne fournir aucune image. Sowel écrit alors « Pas d'image, la surveillance est coupée » : rien n'est en panne, réactivez la surveillance pour retrouver l'image.
+Quand la surveillance d'une caméra est coupée, Sowel montre sa dernière vue, floutée, avec « Surveillance coupée » : rien n'est en panne, réactivez la surveillance pour retrouver l'image. Seule une copie minuscule de cette vue, de 32 pixels de large, est gardée sur votre téléphone ou votre ordinateur, et la déconnexion l'efface. Un appareil qui n'a pas encore affiché cette caméra montre un fond gris et « Pas d'image ».
 
 ### Autre
 

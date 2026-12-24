@@ -85,10 +85,10 @@ describe("CamerasPage", () => {
     expect(within(card("Garage")).getByText("Snapshot unavailable")).toBeTruthy();
   });
 
-  it("shows the picture of a camera that still serves one with monitoring off", () => {
+  it("hides the picture of a camera whose monitoring is off", () => {
     const { container } = show();
-    expect(container.querySelector('img[src="blob:b"]')).toBeTruthy();
-    expect(screen.queryByText("Monitoring is off.")).toBeNull();
+    expect(container.querySelector('img[src="blob:b"]')).toBeNull();
+    expect(within(card("Living room")).getByText("Monitoring is off.")).toBeTruthy();
   });
 
   it("switches monitoring from the card, and says when the order fails", async () => {

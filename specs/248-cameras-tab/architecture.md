@@ -20,6 +20,7 @@ UI only. No table, no route, no event, no change to the plugin contract.
 ## Decisions
 
 - **Modes gives way, not Energy.** The maintainer's choice. Modes keeps its place whenever there is room for it.
-- **The notice needs both signs**: monitoring reported off and no picture. Another brand may serve a picture with monitoring off, and hiding it would be wrong.
+- **Monitoring off hides the picture**, whether the camera serves one or not: a sharp view under « Monitoring off » contradicts itself. (Amended 2026-12-24.)
+- **The copy is shrunk before it is kept**, by halves on a canvas. A blur in CSS alone would leave the sharp picture in the browser. It lives in `ui/src/lib/camera-last-picture.ts`; nothing changes on the server.
 - **The picture's blob outlives a refresh.** The hook used to revoke it as soon as a refresh began, while the page still showed its address: a component mounted at that moment would have drawn a broken picture. It is now revoked when replaced, or when the component goes.
 - **The tab is selected from `state.from`** (`lib/equipment-origin.ts`), which already carries where an equipment page was opened from. The sidebar keeps placing that page under its room (spec 196).

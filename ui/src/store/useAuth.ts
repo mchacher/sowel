@@ -13,6 +13,7 @@ import {
   setAccessToken,
   setOnUnauthorized,
 } from "../api";
+import { forgetLastPictures } from "../lib/camera-last-picture";
 
 interface AuthState {
   user: User | null;
@@ -196,6 +197,7 @@ export const useAuth = create<AuthState>((set, get) => {
         }
       }
       clearTokens();
+      forgetLastPictures();
       set({ user: null, isAuthenticated: false });
     },
 
