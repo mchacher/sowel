@@ -11,6 +11,34 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.102.x : Ce que mesure chaque capteur
+
+### v1.102.0 — 2026-12-24 { #v1-102-0 }
+
+La température d'une pièce vient maintenant de tous les capteurs qui mesurent son air, quel que soit le nom qu'ils lui donnent. Les lave-linge ont leur type et leur panneau, et les tuiles des capteurs en ouvrent un aussi. Une bonne partie est née des signalements et des contributions de @luca95b.
+
+- Feat (zones) : **la nature de la mesure décide seule de ce qui entre dans la moyenne d'une pièce** (spec 245, #1498, #1505). Un capteur de température était écarté de sa pièce, sans rien dire, quand sa mesure ne s'appelait pas `temperature`.
+  - **Ce qui peut changer chez vous** : un capteur écarté jusqu'ici entre dans la moyenne de sa pièce après la mise à jour. Une sonde de congélateur ou dans une boîte fermée peut donc la décaler.
+  - Pour sortir un capteur, ouvrez sa page et choisissez ce qu'il mesure sous **Ce que mesure le capteur**, dans la carte Configuration. Son historique est conservé.
+  - Les températures de l'eau, du sol et des appareils ont leur propre nature et ne se mélangent jamais à l'air de la pièce. Sowel corrige au démarrage les mesures qu'il connaît déjà.
+  - Le module intérieur d'une station météo ne compte plus dans la page Historique d'une pièce, comme c'était déjà le cas dans sa moyenne en direct.
+- Feat (équipements) : **un type lave-linge** (spec 246, #1503, #1510). Son panneau montre l'état, la phase, la progression, le temps restant, la porte, et l'énergie et l'eau du cycle. Ce que seule sa marque fournit, comme les niveaux de lessive, est listé sous **Autres données**, même machine éteinte.
+  - Toucher ou cliquer la tuile d'un lave-linge ou d'un appareil électroménager ouvre le panneau. La tuile affiche l'icône que vous choisissez.
+  - Les appareils que vous avez déjà continuent de fonctionner et ne sont pas convertis. **Mettez la recette Cycle d'appareil à jour en 0.2.0 avant de changer le type d'une machine qu'elle suit** : ses anciennes versions refusent le nouveau type.
+  - API : créer un `appliance` ou un `washing_machine` depuis une prise mesurée ne lie plus la commande marche/arrêt de la prise, un mode ne peut donc pas couper la machine. Les équipements existants gardent la leur.
+- Feat (accueil) : **la tuile d'un capteur ouvre un panneau avec toutes ses données** (#1486, #1488), par @luca95b : mesures, batterie quel que soit son niveau et, repliés, la tension, le signal et le reste.
+- Feat (accueil) : **la tuile Capteurs d'une zone affiche ses valeurs** (#1487, #1489), par @luca95b : température et humidité moyennes, et mouvement. Son panneau a une ligne par capteur. Quand un capteur a plusieurs sources, chacune porte son nom (#1493, #1495).
+- Fix (interface) : **un capteur hors ligne le dit** (#1492, #1496, #1499) sur sa tuile, dans son panneau et sur la page Équipements, au lieu de montrer ses dernières mesures comme si elles étaient en direct. Un capteur sans donnée liée n'est pas marqué déconnecté (#1501).
+- Feat (api) : **un jeton d'API réservé à un assistant** (spec 241, #1477), par @computingify. Créé avec `scope: "assistant"`, il lit les équipements et les zones et envoie des intentions, rien d'autre. Il n'a pas encore d'écran.
+- Perf (docker) : **l'image est 40 % plus petite** (#1490), environ 150 Mo à télécharger au lieu de 250. Cette mise à jour la télécharge encore en entier ; les suivantes ne prendront que ce qui a changé.
+- Plugins et recettes à mettre à jour, **après Sowel** :
+  - Zigbee2MQTT 2.12.2 et LoRa2MQTT 2.4.2 disent ce que mesure chaque température et chaque humidité.
+  - Samsung SmartThings 2.2.0 donne la phase du lave-linge avec les mots de Sowel et dit quand un cycle est terminé. Une alarme réglée sur `ready` fonctionne toujours, un relevé plus tard qu'avant.
+  - Cycle d'appareil 0.2.0 accepte le type lave-linge. Surveillance d'état 3.2.0 nomme tous les états d'une machine.
+- Docs : les capteurs et les lave-linge dans [Équipements](user/equipments.md), les tuiles dans [Accueil](user/dashboard.md), la nature des mesures et les machines à cycle dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
 ## 1.101.x : Toutes les recettes sur une page
 
 ### v1.101.0 — 2026-12-23 { #v1-101-0 }

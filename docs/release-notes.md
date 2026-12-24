@@ -11,6 +11,34 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.102.x: What each sensor measures
+
+### v1.102.0 — 2026-12-24 { #v1-102-0 }
+
+A room's temperature now comes from every sensor that measures its air, whatever the sensor calls it. Washing machines get their own type and panel, and the sensors' tiles open one too. Much of it started with the reports and pull requests of @luca95b.
+
+- Feat (zones): **the kind of measure alone decides what a room averages** (spec 245, #1498, #1505). A temperature sensor was left out of its room without a word when its reading had another name than `temperature`.
+  - **What may change for you**: a sensor left out until now counts in its room's average after the update. A probe in a freezer or in a closed box may therefore shift it.
+  - To take a sensor out, open its page and choose what it measures under **What the sensor measures**, in the Configuration card. Its history stays.
+  - Water, soil and device temperatures have their own kind and are never mixed with the room's air. Sowel corrects the readings it already has at startup.
+  - The indoor module of a weather station no longer counts in a room's history page, as it already did not in its live average.
+- Feat (equipments): **a washing machine type** (spec 246, #1503, #1510). Its panel shows the state, the phase, the progress, the time left, the door, and the energy and water of the cycle. What only its maker reports, such as the detergent levels, is listed under **Other data**, even when it is off.
+  - A tap or a click on the tile of a washing machine or an appliance opens the panel. The tile shows the icon you choose.
+  - Appliances you already have keep working and are not converted. **Update the Appliance cycle recipe to 0.2.0 before changing the type of a machine it follows**: older versions refuse the new type.
+  - API: creating an `appliance` or a `washing_machine` from a metering plug no longer binds the plug's on/off command, so a mode cannot cut the machine. Existing equipments keep theirs.
+- Feat (dashboard): **a sensor's tile opens a panel with all its data** (#1486, #1488), by @luca95b: readings, battery at any level and, folded, voltage, signal and the rest.
+- Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
+- Fix (ui): **an offline sensor says so** (#1492, #1496, #1499) on its tile, in its panel and on the Equipments page, instead of showing its last readings as if they were live. A sensor with no data bound is not marked as disconnected (#1501).
+- Feat (api): **an API token limited to an assistant** (spec 241, #1477), by @computingify. Created with `scope: "assistant"`, it reads equipments and zones and sends intents, and nothing else. There is no screen for it yet.
+- Perf (docker): **the image is 40 % smaller** (#1490), about 150 MB to download instead of 250. This update still downloads it whole; the next ones fetch only what changed.
+- Plugins and recipes to update, **after Sowel**:
+  - Zigbee2MQTT 2.12.2 and LoRa2MQTT 2.4.2 say what each temperature and humidity measures.
+  - Samsung SmartThings 2.2.0 reports the washer's phase in Sowel's words and says when a cycle is finished. An alarm set on `ready` still works, one reading later than before.
+  - Appliance cycle 0.2.0 accepts the washing machine type. State Watch 3.2.0 names every state of a machine.
+- Docs: sensors and washing machines in [Equipments](user/equipments.md), the tiles in [Dashboard](user/dashboard.md), and the kinds of measure and machines that run a cycle in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.101.x: Every recipe on one page
 
 ### v1.101.0 — 2026-12-23 { #v1-101-0 }
