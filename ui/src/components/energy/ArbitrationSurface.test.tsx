@@ -133,6 +133,19 @@ describe("ArbitrationSurface roster (#561, spec 165)", () => {
     expect(screen.getByText("Granted, idle").className).toContain("hidden sm:inline");
   });
 
+  it("shortens 'Running (unmanaged)' on a phone, where the gap cell says the rest (#1518)", () => {
+    seed({
+      loads: [
+        load({ equipmentId: "pump", equipmentName: "Pompe", state: "unmanaged", watts: 600 }),
+      ],
+    });
+    render(<ArbitrationSurface />);
+
+    expect(screen.getByText("Running").className).toContain("sm:hidden");
+    expect(screen.getByText("Running (unmanaged)").className).toContain("hidden sm:inline");
+    expect(screen.getByText("outside arbitration")).toBeTruthy();
+  });
+
   it("renders a suspended load with no figures", () => {
     seed({
       loads: [
@@ -404,6 +417,17 @@ describe("ArbitrationSurface need and gap columns (#807)", () => {
     render(<ArbitrationSurface />);
 
     expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    // The table takes the width the card has, and the panel moves beside it by
+    // the CARD's width: a cap or a viewport breakpoint cuts the last column.
+    const table = screen.getByRole("table");
+    const row = table.closest(".flex")!;
+    for (let el = table.parentElement; el && el !== row; el = el.parentElement) {
+      expect(el.className).not.toMatch(/max-w-/);
+    }
+    expect(row.className).toContain("@4xl:flex-row");
+    expect(row.className).not.toContain("lg:flex-row");
+    expect(row.parentElement?.className).toContain("@container");
+
     const line = screen.getByText("tolerated import 300 W");
     expect(line.closest("td")?.textContent).toContain("400");
     // Desktop only: the narrow tables never showed this figure.

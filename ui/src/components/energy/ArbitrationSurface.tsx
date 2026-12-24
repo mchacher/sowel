@@ -27,9 +27,9 @@ import { formatRemaining, remainingMs } from "../../lib/timed-countdown";
  * Renders nothing when the arbiter is disabled — a no-PV home never sees dead
  * arbitration UI.
  *
- * #807 — the roster stopped stretching to the full card width (a row was read
- * across a thousand pixels of nothing); the freed width carries the context
- * panel, and the columns drop by tier so a phone never scrolls sideways.
+ * #807 — the columns drop by tier so a phone never scrolls sideways, and the
+ * context panel sits beside the roster. #1518 — the roster takes whatever width
+ * the card has left: the fixed cap #807 gave it cut its last column.
  */
 
 /**
@@ -105,11 +105,18 @@ function StatePill({ state }: { state: ArbiterLoadState }) {
   const { t } = useTranslation();
   const color = loadStateColor(state);
   const label = t(`arbiter.loadState.${state}`);
-  // #807 — even "Granted, idle" is tight on a phone. Below 640 px the dimmed dot carries the distinction, which is
-  // exactly what `arbiterColors` dims it for.
+  // #807, #1518 — three labels are too long for a phone's row. Below 640 px the
+  // pill says the short word and the rest of the row carries the difference:
+  // the dimmed dot for "Granted, idle", the "outside arbitration" of the gap
+  // cell for "Running (unmanaged)", the blue for "Manual control".
   // Every other state is short enough to render once, which keeps its label
   // unique in the DOM for anything reading the row.
-  const shortLabel = state === "granted-idle" ? t("arbiter.loadState.granted") : null;
+  const shortLabel =
+    state === "granted-idle"
+      ? t("arbiter.loadState.granted")
+      : state === "unmanaged" || state === "suspended"
+        ? t(`arbiter.loadStateShort.${state}`)
+        : null;
   return (
     <span
       className="inline-flex items-center gap-1.5 text-micro font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
@@ -285,25 +292,25 @@ export function ArbitrationSurface() {
                       {/* Spec 197 (FR-E2.5) — the 1 to 5 before each name is the
                         rank. #1162 — said in this tooltip, not in a caption. */}
                       <th
-                        className="text-left font-semibold pb-2 pr-3 lg:pr-2.5 border-b border-border"
+                        className="text-left font-semibold pb-2 pr-1.5 sm:pr-3 lg:pr-2.5 border-b border-border"
                         title={t("arbiter.rosterHint.equipment")}
                       >
                         {t("arbiter.roster.equipment")}
                       </th>
                       <th
-                        className="text-left font-semibold pb-2 px-3 lg:px-2.5 border-b border-border"
+                        className="text-left font-semibold pb-2 px-1.5 sm:px-3 lg:px-2.5 border-b border-border"
                         title={t("arbiter.rosterHint.state")}
                       >
                         {t("arbiter.roster.state")}
                       </th>
                       <th
-                        className="text-right font-semibold pb-2 px-3 lg:px-2.5 border-b border-border whitespace-nowrap"
+                        className="text-right font-semibold pb-2 pl-1.5 sm:px-3 lg:px-2.5 border-b border-border sm:whitespace-nowrap"
                         title={t("arbiter.rosterHint.gap")}
                       >
                         {t("arbiter.roster.gap")}
                       </th>
                       <th
-                        className="hidden lg:table-cell text-right font-semibold pb-2 px-3 lg:px-2.5 border-b border-border whitespace-nowrap"
+                        className="hidden lg:table-cell text-right font-semibold pb-2 px-1.5 sm:px-3 lg:px-2.5 border-b border-border whitespace-nowrap"
                         title={t("arbiter.rosterHint.load")}
                       >
                         {t("arbiter.roster.load")}
@@ -326,7 +333,7 @@ export function ArbitrationSurface() {
                           key={r.equipmentId}
                           className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150"
                         >
-                          <td className="text-left py-2.5 pr-3 lg:pr-2.5">
+                          <td className="text-left py-2.5 pr-1.5 sm:pr-3 lg:pr-2.5">
                             <div
                               className={`font-semibold ${atRest ? "text-text-secondary" : "text-text"}`}
                             >
@@ -339,7 +346,7 @@ export function ArbitrationSurface() {
                               {r.equipmentName}
                             </div>
                           </td>
-                          <td className="text-left py-2.5 px-3 lg:px-2.5">
+                          <td className="text-left py-2.5 px-1.5 sm:px-3 lg:px-2.5">
                             <StatePill state={r.state} />
                           </td>
                           {/* No `whitespace-nowrap`, unlike the figure columns: the
@@ -347,10 +354,10 @@ export function ArbitrationSurface() {
                               into a sideways scroll, on a phone and at 1024 px. Wrapping
                               costs no height on a desktop, where the need cell already
                               takes two lines (#1518). */}
-                          <td className="text-right py-2.5 px-3 lg:px-2.5 tabular-nums text-text-tertiary">
+                          <td className="text-right py-2.5 pl-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-tertiary">
                             <GapCell row={r} deficit={deficit} holdS={state.engageHoldS} />
                           </td>
-                          <td className="hidden lg:table-cell text-right py-2.5 px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
+                          <td className="hidden lg:table-cell text-right py-2.5 px-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
                             {fmtW(r.state === "suspended" ? null : r.watts)}
                             {/* Spec 185 — a modulating load: the budget the
                               arbiter assigned, out of its maximum. */}

@@ -106,8 +106,8 @@ describe("spec 165 — the two halves of the surface agree", () => {
 
       const pill = screen.getAllByRole("row")[1].querySelector("span.rounded-full");
       expect(pill, "the roster rendered no pill").toBeTruthy();
-      // #807 - granted-idle carries a second, shorter label for phones (the
-      // full one is 150 px and breaks the row there). The word the desktop
+      // #807, #1518 - three states carry a second, shorter label for phones,
+      // where the full one is too long for the row. The word the desktop
       // shows is the last labelled span; every other state has none and falls
       // back to the pill's own text.
       const labels = [...(pill?.querySelectorAll("span") ?? [])].filter(

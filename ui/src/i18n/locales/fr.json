@@ -1837,6 +1837,8 @@
   "arbiter.loadState.granted-idle": "Accordé, inactif",
   "arbiter.loadState.pending": "En attente",
   "arbiter.loadState.unmanaged": "Marche (hors arbitrage)",
+  "arbiter.loadStateShort.unmanaged": "En marche",
+  "arbiter.loadStateShort.suspended": "Manuel",
   "arbiter.loadState.suspended": "Pilotage manuel",
   "arbiter.loadState.idle": "Au repos",
   "arbiter.loadState.revoked": "Surplus retiré",

@@ -1837,6 +1837,8 @@
   "arbiter.loadState.granted-idle": "Granted, idle",
   "arbiter.loadState.pending": "Waiting",
   "arbiter.loadState.unmanaged": "Running (unmanaged)",
+  "arbiter.loadStateShort.unmanaged": "Running",
+  "arbiter.loadStateShort.suspended": "Manual",
   "arbiter.loadState.suspended": "Manual control",
   "arbiter.loadState.idle": "At rest",
   "arbiter.loadState.revoked": "Surplus withdrawn",
