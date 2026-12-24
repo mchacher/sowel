@@ -11,7 +11,6 @@ import {
   Flame,
   Snowflake,
   Timer,
-  Camera,
   Fan,
   BatteryCharging,
   EvCharger,
@@ -34,9 +33,12 @@ import { vmcSpeedOf } from "../equipments/vmcSpeed";
 import { formatRuntime, upsSeverityOf, upsStatusKey, upsStatusOf } from "../equipments/upsStatus";
 import type { DashboardWidget } from "../../types";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
-import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
-import { CameraLastPicture } from "../cameras/CameraLastPicture";
-import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { Link } from "react-router-dom";
+import { Switch } from "../ui/Switch";
+import { equipmentLinkState } from "../../lib/equipment-origin";
+import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
+import { CameraPicture } from "../cameras/CameraPicture";
+import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -357,7 +359,14 @@ function EquipmentWidgetBody({
       />
     );
   if (equipment.type === "camera")
-    return <CameraEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <CameraEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        onExecuteOrder={onExecuteOrder}
+      />
+    );
 
   return <GenericEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
 }
@@ -2063,45 +2072,42 @@ function CameraEquipmentWidget({
   label,
   sublabel,
   equipment,
+  onExecuteOrder,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const hasSnapshot = equipment.dataBindings.some((b) => b.category === "camera_snapshot_url");
-  const monitoringBinding = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
-  // Deliberately does NOT use GenericEquipmentWidget's primaryBinding fallback —
-  // that would print the raw camera_snapshot_url/camera_stream_url string,
-  // leaking an address the media-proxy route exists specifically to hide.
-  const off = monitoringBinding?.value === false;
-  const { url, last, error } = useCameraSnapshot(equipment.id, hasSnapshot, 60_000, !off);
+  const reported = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
+  const order = findOrderByCategory(equipment.orderBindings, ["set_camera_monitoring"], []);
+  const monitoring = useCameraMonitoring(reported?.value, async (on) => {
+    if (order) await onExecuteOrder(equipment.id, order.alias, on);
+  });
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
-      <div className="flex-1 min-h-0 rounded-sm bg-black overflow-hidden flex items-center justify-center">
-        {off ? (
-          <CameraOffNotice compact last={last} />
-        ) : url ? (
-          <img src={url} alt="" className="w-full h-full object-cover" />
-        ) : last && !error ? (
-          <CameraLastPicture src={last} compact />
-        ) : (
-          <Camera size={32} strokeWidth={1.5} className="text-white/40" />
-        )}
-      </div>
-      {typeof monitoringBinding?.value === "boolean" && (
-        <span
-          className={`text-micro font-medium px-2 py-0.5 rounded-full mt-2 self-center ${
-            monitoringBinding.value === true
-              ? "bg-success/10 text-success"
-              : "bg-border-light text-text-tertiary"
-          }`}
-        >
-          {monitoringBinding.value === true
-            ? t("cameras.monitoring.on")
-            : t("cameras.monitoring.off")}
-        </span>
+      <Link
+        to={`/equipments/${equipment.id}`}
+        state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
+        aria-label={label}
+        className="flex-1 min-h-0"
+      >
+        <CameraPicture camera={equipment} />
+      </Link>
+      {(order || typeof reported?.value === "boolean") && (
+        <div className="flex items-center justify-between gap-2 mt-2 min-h-6 text-caption">
+          <CameraMonitoringState monitoring={monitoring} />
+          {order && (
+            <Switch
+              checked={monitoring.on}
+              onChange={monitoring.toggle}
+              disabled={!equipment.enabled}
+              label={`${label}, ${t("cameras.monitoring.label")}`}
+            />
+          )}
+        </div>
       )}
     </WidgetCard>
   );

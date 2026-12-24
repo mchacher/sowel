@@ -18,5 +18,7 @@ export function needsDetailSheet(equipmentType: string): boolean {
     "ev_charger",
     // Spec 183 — a car's sheet holds its battery, wake and charge limit.
     "electric_vehicle",
+    // Its sheet holds the picture, the live view and the monitoring switch.
+    "camera",
   ].includes(equipmentType);
 }

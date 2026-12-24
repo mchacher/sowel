@@ -67,7 +67,7 @@ import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainLine, RainMobileHeadline } from "./RainGauge";
 import { TempExtremes } from "../TempExtremes";
-import { Cloud, Camera, Fan, BatteryCharging, EvCharger } from "lucide-react";
+import { Cloud, Fan, BatteryCharging, EvCharger } from "lucide-react";
 import { evChargerStateOf, evVehicleKey } from "../equipments/evChargerState";
 import {
   electricVehicleStateOf,
@@ -75,6 +75,7 @@ import {
   evGaugeTone,
   evIsPlugged,
 } from "../equipments/electricVehicleState";
+import { CameraPicture } from "../cameras/CameraPicture";
 import type { MobileTapKind } from "./mobile-click-action";
 import { TapGlyph } from "./TapGlyph";
 import { gateStateOf } from "./gate-confirm";
@@ -146,10 +147,15 @@ export function MobileWidgetCard({
         <CardModePills equipmentId={equipment.id} size="sm" />
       </div>
 
-      {/* Icon */}
-      <div className="flex-1 flex items-center justify-center min-h-0">
-        <div className="scale-50 origin-center">{icon}</div>
-      </div>
+      {equipment.type === "camera" ? (
+        <div className="flex-1 min-h-0 w-full mt-1">
+          <CameraPicture camera={equipment} />
+        </div>
+      ) : (
+        <div className="flex-1 flex items-center justify-center min-h-0">
+          <div className="scale-50 origin-center">{icon}</div>
+        </div>
+      )}
 
       {/* State summary */}
       {stateLines.length > 0 && (
@@ -728,14 +734,8 @@ function useMobileState(
   }
 
   if (equipment.type === "camera") {
-    const monitoring = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
-    return {
-      icon: <Camera size={96} strokeWidth={1.4} className="text-text-tertiary" />,
-      stateLines:
-        monitoring !== undefined
-          ? [monitoring.value === true ? t("cameras.monitoring.on") : t("cameras.monitoring.off")]
-          : [],
-    };
+    // The picture is the tile; blurred under a shield, it says « off » by itself.
+    return { icon: null, stateLines: [] };
   }
 
   // Energy meter — mirrors the desktop EnergyMeterEquipmentWidget (issue #323):

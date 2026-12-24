@@ -100,6 +100,13 @@ const ApplianceDetails = lazy(() =>
   })),
 );
 
+// Fetched when a camera opens, like its page.
+const CameraPanel = lazy(() =>
+  importWithReload(() => import("../equipments/CameraPanel")).then((m) => ({
+    default: m.CameraPanel,
+  })),
+);
+
 // ============================================================
 // Equipment detail sheets
 // ============================================================
@@ -307,6 +314,25 @@ export function EquipmentDetailSheet({
         ) : (
           <WeatherDetailContent equipment={equipment} />
         )}
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "camera") {
+    return (
+      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={modePills}>
+        <div className="p-4">
+          <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
+            <CameraPanel
+              bare
+              dataBindings={equipment.dataBindings}
+              orderBindings={equipment.orderBindings}
+              equipmentId={equipment.id}
+              annexId={equipment.annexId}
+              onExecuteOrder={execOrder}
+            />
+          </Suspense>
+        </div>
       </BottomSheet>
     );
   }
