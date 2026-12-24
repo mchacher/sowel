@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IntegrationInfo, PluginManifest, ServiceIssue, SetupJob } from "../../types";
 import { catalog, instanceOf } from "../services/fixtures";
 import { entryOf, fieldProblem, matches, ownerOf, type Field } from "./catalog";
-import { faultOf, faultRank, isLoud } from "./faults";
+import { faultOf, faultRank, faultTone } from "./faults";
 
 const manifest = (id: string, capabilities: string[]) =>
   ({
@@ -110,8 +110,8 @@ describe("faultOf (FR8)", () => {
       fault({ enabled: false }),
     ].map(faultRank);
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
-    expect(isLoud(fault({ enabled: false }))).toBe(false);
-    expect(isLoud(fault({ status: "disconnected" }))).toBe(true);
+    expect(faultTone(fault({ enabled: false })!)).toBe("off");
+    expect(faultTone(fault({ status: "disconnected" })!)).toBe("error");
   });
 });
 

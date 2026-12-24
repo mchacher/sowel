@@ -23,6 +23,12 @@ export const btnSecondary =
   "px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
 export const btnDanger =
   "px-3 py-2 text-small font-medium text-error border border-error/40 rounded-sm hover:bg-error/10 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
+/** Only in the dialog that asks to confirm. */
+export const btnDangerFill =
+  "px-4 py-2 text-small font-medium bg-error text-on-status rounded-sm hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer disabled:cursor-default";
+/** The one button of a page that adds something to it. */
+export const btnAdd =
+  "inline-flex items-center justify-center gap-2 text-small font-semibold text-primary bg-surface border border-primary rounded-sm hover:bg-primary-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
 export const iconBtn =
   "p-1.5 rounded-sm text-text-tertiary hover:text-text hover:bg-border-light transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-default";
 

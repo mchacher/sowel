@@ -13,9 +13,13 @@ export function countUpdates(plugins: readonly PluginInfo[]): PluginUpdateCounts
   return { integrations: outdated.length - recipes, recipes, total: outdated.length };
 }
 
+/** What a version of a package brings, on its repository. */
+export const releaseNotesUrl = (repo: string | undefined, version: string): string | null =>
+  repo ? `https://github.com/${repo}/releases/tag/v${version}` : null;
+
 /** The badge of one menu entry. */
-export function packageUpdates(to: string, counts: PluginUpdateCounts): number {
-  if (to === "/connections") return counts.integrations;
+export function packageUpdates(to: string, counts: PluginUpdateCounts, services = 0): number {
+  if (to === "/connections") return counts.integrations + services;
   if (to === "/recipes") return counts.recipes;
   return 0;
 }

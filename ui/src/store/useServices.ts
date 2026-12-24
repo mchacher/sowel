@@ -12,6 +12,7 @@ import {
   getServiceCatalog,
   getServiceInstances,
   installService,
+  updateService,
   type ServiceInstallRequest,
 } from "../api";
 import { apiErrorText } from "../lib/api-error";
@@ -77,6 +78,8 @@ interface ServicesStore {
   handleProgress: (progress: ServiceProgress) => void;
   /** Resolves true when the operation of an instance ended well. */
   waitForEnd: (instanceId: string) => Promise<boolean>;
+  /** Updates a service and waits: false when it did not take the new version. Rejects when refused. */
+  updateToEnd: (instanceId: string) => Promise<boolean>;
   /** Rejects when the first install is refused: nothing has started then. */
   runInstall: (steps: InstallStep[]) => Promise<void>;
   clearInstall: () => void;
@@ -173,6 +176,13 @@ export const useServices = create<ServicesStore>((set, get) => ({
         });
       });
     }
+  },
+
+  updateToEnd: async (instanceId) => {
+    get().upsert(await updateService(instanceId));
+    const ended = await get().waitForEnd(instanceId);
+    // Gone back to the version before: it runs, and still has its update.
+    return ended && !get().instances.find((i) => i.id === instanceId)?.updateVersion;
   },
 
   runInstall: async (steps) => {

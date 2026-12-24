@@ -206,5 +206,8 @@
   "services.credentials.title": "Users and passwords",
   "services.credentials.hint": "For a program you connect yourself.",
   "services.credentials.show": "Show the passwords",
-  "services.credentials.hide": "Hide"
+  "services.credentials.hide": "Hide",
+  "services.stop.title": "Stop {{name}}?",
+  "services.stop.text_one": "{{names}} will receive nothing and send no order as long as it is stopped.",
+  "services.stop.text_other": "{{names}} will receive nothing and send no order as long as it is stopped."
 }

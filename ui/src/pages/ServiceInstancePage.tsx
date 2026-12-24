@@ -16,9 +16,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ServiceInstanceView } from "../types";
-import { updateService } from "../api";
+import { serviceKey, useUpdates } from "../store/useUpdates";
 import { useServices } from "../store/useServices";
-import { newQuestions } from "../lib/service-form";
 import { localized, shownInput } from "../lib/service-text";
 import { UndoneNotice } from "../components/services/UndoneNotice";
 import { PluginIcon } from "../components/plugins/PluginIcon";
@@ -27,6 +26,8 @@ import { Notice, OperationSteps, ServiceStateLabel } from "../components/service
 import { ServiceBanner } from "../components/services/ServiceBanner";
 import { ServiceLogs } from "../components/services/ServiceLogs";
 import { ServicePanel, type ServicePanelTarget } from "../components/services/ServicePanel";
+import { StopDialog } from "../components/services/StopDialog";
+import { asksOnUpdate, runServiceUpdate } from "../components/services/update";
 import { UninstallDialog } from "../components/services/UninstallDialog";
 import { Fact, Links, SubPage } from "../components/connections/bits";
 import { ownerOf } from "../components/connections/catalog";
@@ -39,7 +40,7 @@ import {
   integrationPath,
   servicePath,
 } from "../components/connections/paths";
-import { capabilityName, listNames, nameOf } from "../components/connections/texts";
+import { capabilityName, cutOffBy, listNames, nameOf } from "../components/connections/texts";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 import { useServiceActions } from "../components/services/useServiceActions";
 
@@ -84,9 +85,13 @@ function InstanceBody({
   const availability = useServices((s) => s.availability);
   const catalog = useServices((s) => s.catalog);
   const steps = useServices((s) => s.progress[instance.id]);
-  const { running, error, act, run, openUi } = useServiceActions(instance.id);
+  const { running, error, act, openUi } = useServiceActions(instance.id);
+  const tracked = useUpdates((s) => s.items[serviceKey(instance.id)]);
+  // One that failed on the way is told below, with what came back.
+  const refused = instance.updateVersion && typeof tracked === "object" ? tracked.error : null;
   const [panel, setPanel] = useState<ServicePanelTarget | null>(null);
   const [uninstalling, setUninstalling] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const logs = useRef<HTMLElement>(null);
   const [query, setQuery] = useSearchParams();
 
@@ -104,13 +109,20 @@ function InstanceBody({
     setQuery({}, { replace: true });
   }, [asked, free, instance, setQuery]);
 
+  // From the menu of the list: « See the log ».
+  const askedLogs = query.has("logs");
+  useEffect(() => {
+    if (!askedLogs || !logs.current) return;
+    logs.current.scrollIntoView();
+    setQuery({}, { replace: true });
+  }, [askedLogs, usable, setQuery]);
+
   const update = () => {
     const service = catalog.find((s) => s.id === instance.serviceId);
-    const asks = service && newQuestions(service, instance);
-    if (service && asks && asks.inputs.length + asks.requires.length > 0) {
+    if (service && asksOnUpdate(instance, catalog)) {
       setPanel({ mode: "update", instance, service });
     } else {
-      void run("update", () => updateService(instance.id));
+      void runServiceUpdate(instance, t);
     }
   };
 
@@ -127,6 +139,7 @@ function InstanceBody({
       ids.map((id) => nameOf(id, house.entries)),
       t,
     );
+  const cutOff = cutOffBy(instance, house);
   const owner = ownerOf(instance, house.entries);
   const access = deviceAccessOf(instance, house);
   const signedInTo = instance.provides.some((c) =>
@@ -161,7 +174,6 @@ function InstanceBody({
           <div className="flex flex-wrap gap-2 w-full sm:w-auto">
             {instance.hasUi && state === "running" && (
               <HeaderButton
-                primary
                 icon={ExternalLink}
                 label={t("services.action.openUi")}
                 loading={running === "open"}
@@ -180,7 +192,7 @@ function InstanceBody({
                   icon={Square}
                   label={t("services.action.stop")}
                   loading={running === "stop"}
-                  onClick={() => void act("stop")}
+                  onClick={() => (cutOff.length > 0 ? setStopping(true) : void act("stop"))}
                 />
               </>
             )}
@@ -196,7 +208,7 @@ function InstanceBody({
           </div>
         )}
       </header>
-      {error && <Refusal>{error}</Refusal>}
+      {(error ?? refused) && <Refusal>{error ?? refused}</Refusal>}
       {availability && !usable && (
         <Notice kind="info" title={t(`services.unavailable.${availability.reason}`)} />
       )}
@@ -253,6 +265,14 @@ function InstanceBody({
         </button>
       )}
       {panel && <ServicePanel target={panel} onClose={() => setPanel(null)} />}
+      {stopping && (
+        <StopDialog
+          name={instance.name}
+          users={{ names: listNames(cutOff, t), count: cutOff.length }}
+          onClose={() => setStopping(false)}
+          onStop={() => void act("stop")}
+        />
+      )}
       {uninstalling &&
         (instance.plugins.length > 0 ? (
           <Dialog

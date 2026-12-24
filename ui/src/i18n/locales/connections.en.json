@@ -9,7 +9,6 @@
   "connections.devices_other": "{{count}} devices",
   "connections.offline_one": "{{count}} offline",
   "connections.offline_other": "{{count}} offline",
-  "connections.updateReady": "Update available",
   "connections.elsewhere": "On another machine",
   "connections.unused": "Not used",
   "connections.for": "For {{name}}",
@@ -210,5 +209,13 @@
   "connections.remove.also_other": "Also remove {{names}}, which nothing will use any more",
   "connections.remove.kept": "Data is kept: a new installation will offer to take it back.",
   "connections.remove.half": "{{name}} is removed, but a service is still there. You will find it under",
-  "connections.remove.serviceLeft": "{{name}} could not be removed. Its page says why."
+  "connections.remove.serviceLeft": "{{name}} could not be removed. Its page says why.",
+  "connections.actionsOf": "Actions of {{name}}",
+  "connections.update.ready": "Version {{version}} available",
+  "connections.update.failed": "The update failed, version {{version}} is still in place.",
+  "connections.update.text": "The integration stops for a moment, then starts again by itself.",
+  "connections.action.finish": "Finish",
+  "connections.action.signInAgain": "Reconnect",
+  "connections.action.resumeBusy": "Resuming",
+  "connections.action.startBusy": "Starting"
 }

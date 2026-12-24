@@ -13,6 +13,7 @@ import { ConnectionSetupPage } from "../../pages/ConnectionSetupPage";
 import { ConnectionsPage } from "../../pages/ConnectionsPage";
 import { ExternalServicePage } from "../../pages/ExternalServicePage";
 import { ServiceInstancePage } from "../../pages/ServiceInstancePage";
+import { useUpdates } from "../../store/useUpdates";
 import { useServices } from "../../store/useServices";
 import { render } from "../../test-utils";
 import type {
@@ -168,6 +169,7 @@ export function emptyHouse() {
     install: null,
     setup: null,
   });
+  useUpdates.setState({ items: {} });
   useHouseStore.setState({ data: null, error: null });
   const packages = () =>
     server.integrations.map((i) => ({

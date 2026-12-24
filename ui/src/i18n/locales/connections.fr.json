@@ -9,7 +9,6 @@
   "connections.devices_other": "{{count}} appareils",
   "connections.offline_one": "{{count}} hors ligne",
   "connections.offline_other": "{{count}} hors ligne",
-  "connections.updateReady": "Mise à jour disponible",
   "connections.elsewhere": "Sur une autre machine",
   "connections.unused": "Pas utilisé",
   "connections.for": "Pour {{name}}",
@@ -210,5 +209,13 @@
   "connections.remove.also_other": "Retirer aussi {{names}}, qui ne serviront plus",
   "connections.remove.kept": "Les données sont gardées : une réinstallation proposera de les reprendre.",
   "connections.remove.half": "{{name}} est retirée, mais un service est encore là. Vous le retrouverez dans",
-  "connections.remove.serviceLeft": "{{name}} n'a pas pu être retiré. Sa page dit pourquoi."
+  "connections.remove.serviceLeft": "{{name}} n'a pas pu être retiré. Sa page dit pourquoi.",
+  "connections.actionsOf": "Actions de {{name}}",
+  "connections.update.ready": "Version {{version}} disponible",
+  "connections.update.failed": "La mise à jour a échoué, la version {{version}} est toujours en place.",
+  "connections.update.text": "L'intégration s'arrête un instant, puis repart toute seule.",
+  "connections.action.finish": "Terminer",
+  "connections.action.signInAgain": "Reconnecter",
+  "connections.action.resumeBusy": "Reprise en cours",
+  "connections.action.startBusy": "Démarrage en cours"
 }

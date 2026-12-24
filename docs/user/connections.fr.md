@@ -7,7 +7,14 @@ Tout ce avec quoi Sowel communique se trouve dans **Administration > Connexions*
 
 ![La page Connexions](../screenshots/connections-fr.png)
 
-Seul ce qui demande votre attention en dit plus que son nom et son nombre d'appareils.
+Chaque ligne donne son état : **Connecté** ou **En marche** quand tout va bien, sinon ce qui ne va pas. Ce qui demande votre attention passe en premier, avec le bouton qui règle le problème : **Reconnecter**, **Réessayer**, **Reprendre**.
+
+Le bouton **⋯** au bout de la ligne ouvre les autres actions :
+
+- pour une intégration : l'actualiser, la redémarrer, la mettre en pause ;
+- pour un service : ouvrir son interface, voir son journal, le redémarrer, l'arrêter. Avant d'arrêter un service utilisé, Sowel dit quelles intégrations seront coupées.
+
+Le reste de la ligne ouvre la page de l'intégration ou du service.
 
 ---
 
@@ -39,7 +46,7 @@ Le Zigbee, par exemple, a besoin de Zigbee2MQTT, qui a lui-même besoin d'un bro
 
 ### Quand il faut se connecter chez le fabricant
 
-Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'accès. Vous revenez ensuite sur la page de l'intégration. Quand l'autorisation expire, la page le dit et **Se connecter** la renouvelle. Pour relier un autre compte, choisissez **Reconnecter le compte** en bas de la page.
+Certaines intégrations vous envoient sur le site du fabricant pour autoriser l'accès. Vous revenez ensuite sur la page de l'intégration. Quand l'autorisation expire, la page le dit et **Reconnecter** la renouvelle. Pour relier un autre compte, choisissez **Reconnecter le compte** en bas de la page.
 
 ---
 
@@ -62,7 +69,7 @@ Choisissez une intégration pour ouvrir sa page.
 - **Réglages**, avec **Modifier**. Les réglages d'un service que cette intégration est seule à utiliser y sont aussi, comme la clé et le canal Zigbee. Laissez un mot de passe vide pour garder celui en place.
 - **Services utilisés**, avec **Changer** pour passer par un autre. Une intégration qui en accepte plusieurs, comme deux réseaux Zigbee, peut **en utiliser aussi un autre**, ou ne plus utiliser l'un d'eux. Ses appareils restent alors dans Sowel, hors ligne, et fonctionnent à nouveau quand vous l'utilisez à nouveau.
 - **Mettre en pause** garde l'intégration et ses réglages, et Sowel ne lit plus ses appareils. **Reprendre** la relance.
-- **Mettre à jour**, quand une version est disponible. Les réglages, les appareils et l'historique sont gardés. Si plusieurs sont en retard, un bandeau au-dessus de la liste les met toutes à jour d'un coup.
+- **Mettre à jour**, quand une version est disponible, ici ou depuis la liste. Les réglages, les appareils et l'historique sont gardés. **Voir les nouveautés** dit ce que la version apporte. Si la mise à jour échoue, la version d'avant reste en place et la page dit pourquoi. S'il y en a plusieurs, services compris, un bandeau au-dessus de la liste fait toutes les mises à jour.
 
 ### Changer de service
 

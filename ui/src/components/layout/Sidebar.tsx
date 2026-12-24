@@ -99,7 +99,7 @@ export function Sidebar() {
     <span className="relative">
       <Shield size={ICON_SIZE} strokeWidth={1.5} />
       {(updateAvailable || pluginUpdates.total > 0 || soliteUpdates > 0 || serviceUpdates > 0) && (
-        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
+        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-primary rounded-full" />
       )}
     </span>
   );
@@ -304,12 +304,10 @@ export function Sidebar() {
                         {t(group.labelKey)}
                       </div>
                       {group.items.map((item) => {
-                        const badge = packageUpdates(item.to, pluginUpdates);
+                        const badge = packageUpdates(item.to, pluginUpdates, serviceUpdates);
                         const showDot =
-                          badge > 0 ||
                           (item.to === "/version" && updateAvailable) ||
-                          (item.to === "/solite" && soliteUpdates > 0) ||
-                          (item.to === "/connections" && serviceUpdates > 0);
+                          (item.to === "/solite" && soliteUpdates > 0);
                         const Icon = item.icon;
                         return (
                           <SidebarItem
@@ -320,13 +318,13 @@ export function Sidebar() {
                               <span className="relative">
                                 <Icon size={ICON_SIZE} strokeWidth={1.5} />
                                 {showDot && (
-                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-error rounded-full" />
+                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
                                 )}
                               </span>
                             }
                             badge={
                               badge > 0 ? (
-                                <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
+                                <span className="text-micro font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
                                   {badge}
                                 </span>
                               ) : undefined

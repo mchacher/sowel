@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from "../../test-utils";
 import i18n from "../../i18n";
 import { UpdateAllBanner } from "./UpdateAllBanner";
 import * as api from "../../api";
+import { useUpdates } from "../../store/useUpdates";
 import type { PluginInfo, PackageSource } from "../../types";
 
 vi.mock("../../api", async (orig) => ({
@@ -38,6 +39,7 @@ function plugin(
 
 describe("UpdateAllBanner (#749)", () => {
   beforeEach(() => {
+    useUpdates.setState({ items: {} });
     vi.clearAllMocks();
     void i18n.changeLanguage("en");
   });
@@ -75,7 +77,7 @@ describe("UpdateAllBanner (#749)", () => {
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByText("2 integration updates available")).toBeTruthy();
+    expect(screen.getByText("2 updates available")).toBeTruthy();
     expect(screen.getByText("zigbee2mqtt, netatmo")).toBeTruthy();
   });
 
@@ -88,10 +90,8 @@ describe("UpdateAllBanner (#749)", () => {
       />,
     );
     // The badge counts every pending update; the banner must agree with it.
-    expect(screen.getByText("2 integration updates available")).toBeTruthy();
-    expect(
-      screen.getByText("1 comes from a personal source and updates from its own page."),
-    ).toBeTruthy();
+    expect(screen.getByText("2 updates available")).toBeTruthy();
+    expect(screen.getByText("1 has a question for you: update it from its own page.")).toBeTruthy();
     // The button no longer claims to update everything, because it cannot.
     expect(screen.getByRole("button", { name: "Update the others" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Update all" })).toBeNull();
@@ -105,7 +105,7 @@ describe("UpdateAllBanner (#749)", () => {
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByText("2 integration updates available")).toBeTruthy();
+    expect(screen.getByText("2 updates available")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -174,5 +174,29 @@ describe("UpdateAllBanner (#749)", () => {
 
     expect(api.updatePlugin).toHaveBeenCalledWith("b");
     expect(onRefresh).toHaveBeenCalled();
+  });
+
+  it("counts the services, updates those that ask nothing, and names all of them", async () => {
+    vi.useFakeTimers();
+    const update = vi.fn().mockResolvedValue(true);
+    render(
+      <UpdateAllBanner
+        plugins={[plugin("a", "2.0.0")]}
+        services={[
+          { id: "s1", name: "Broker", update },
+          { id: "s2", name: "Bridge", update: null },
+        ]}
+        lang="en"
+        onRefresh={() => {}}
+      />,
+    );
+    expect(screen.getByText("3 updates available")).toBeTruthy();
+    expect(screen.getByText("a, Broker, Bridge")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Update the others" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+    expect(api.updatePlugin).toHaveBeenCalledWith("a");
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });
