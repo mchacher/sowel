@@ -2026,28 +2026,28 @@
     "id": "netatmo_camera",
     "type": "integration",
     "name": "Netatmo Camera",
-    "description": "Netatmo Security cameras (Presence) — snapshot, live view, monitoring, spot light, detections",
+    "description": "Netatmo Security cameras: Presence, Outdoor Camera Original, Indoor Camera Advance. Snapshot, monitoring, spot light, detections, live view on the Presence",
     "icon": "Camera",
     "author": "alpitux",
-    "repo": "alpitux/sowel-plugin-netatmo-camera",
-    "version": "1.0.0",
+    "repo": "mchacher/sowel-plugin-netatmo-camera",
+    "version": "1.1.0",
     "tags": ["netatmo", "camera", "security", "snapshot", "live-view", "motion-detection"],
-    "sowelVersion": ">=1.31.0",
-    "owner": "alpitux",
-    "sha256": "b26b62f2bc0c6ce2e4bf65c8b87148f9e0e98659b0547bc400030076a3a5c4d5",
+    "sowelVersion": ">=1.102.0",
+    "owner": "mchacher",
+    "sha256": "91ba6ce76fe55341047e185944eabe220cb88b0d6002e34377c817fa26c0bd89",
     "connection": {
       "name": {
         "en": "Netatmo cameras",
         "fr": "Caméras Netatmo"
       },
       "examples": {
-        "en": "Outdoor Presence cameras",
-        "fr": "Caméras extérieures Presence"
+        "en": "Presence, Outdoor Camera Original, Indoor Camera Advance",
+        "fr": "Presence, Caméra extérieure Original, Caméra intérieure Advance"
       },
       "group": "security",
       "account": "Netatmo",
       "portal": "dev.netatmo.com",
-      "keywords": ["vidéo", "presence", "surveillance"],
+      "keywords": ["vidéo", "presence", "surveillance", "noc", "noc2", "npc"],
       "kind": "account",
       "guide": {
         "how": {
@@ -2068,15 +2068,27 @@
             "fr": "Secret client"
           }
         },
+        "redirect_uri": {
+          "label": {
+            "en": "Return address",
+            "fr": "Adresse de retour"
+          },
+          "help": {
+            "en": "The same one as in your application on dev.netatmo.com.",
+            "fr": "La même que dans votre application sur dev.netatmo.com."
+          },
+          "pattern": "https?://\\S+"
+        },
         "refresh_token": {
           "label": {
             "en": "Refresh token",
             "fr": "Jeton d'actualisation"
           },
           "help": {
-            "en": "On dev.netatmo.com, open your application and use its token generator.",
-            "fr": "Sur dev.netatmo.com, ouvrez votre application et utilisez son générateur de jeton."
-          }
+            "en": "Leave empty: Sowel fills it in when you sign in to Netatmo.",
+            "fr": "Laissez vide : Sowel le remplit quand vous vous connectez à Netatmo."
+          },
+          "advanced": true
         },
         "polling_interval": {
           "label": {
@@ -2107,11 +2119,18 @@
         "required": true
       },
       {
-        "key": "refresh_token",
-        "label": "Refresh Token",
-        "type": "password",
+        "key": "redirect_uri",
+        "label": "Redirect URI",
+        "type": "text",
         "required": true,
-        "placeholder": "From Netatmo Token Generator"
+        "placeholder": "http://your-sowel-address/api/v1/plugins/netatmo_camera/oauth/callback"
+      },
+      {
+        "key": "refresh_token",
+        "label": "Refresh Token (filled in when you connect)",
+        "type": "password",
+        "required": false,
+        "placeholder": "Leave empty"
       },
       {
         "key": "polling_interval",
