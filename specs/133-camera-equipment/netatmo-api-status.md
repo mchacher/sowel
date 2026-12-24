@@ -3,23 +3,23 @@
 A dated log of what the Netatmo public API exposes for the newer camera
 models, kept here because it gates what the camera equipment type
 (spec 133) can show. The plugin itself lives in
-[`alpitux/sowel-plugin-netatmo-camera`](https://github.com/alpitux/sowel-plugin-netatmo-camera),
-whose spec 001 holds the full test history. Add an entry each time the
+[`mchacher/sowel-plugin-netatmo-camera`](https://github.com/mchacher/sowel-plugin-netatmo-camera),
+whose specs 001 and 002 hold the full test history. Add an entry each time the
 question is looked at again.
 
 ## The gap
 
-| Model                           | Code   | In `homesdata` / `homestatus` | Live view                             |
-| ------------------------------- | ------ | ----------------------------- | ------------------------------------- |
-| Presence (Smart Outdoor Camera) | `NOC`  | Yes                           | HLS, works through the spec 133 proxy |
-| Indoor Camera Advance           | `NPC`  | **No**                        | WebRTC (not HLS)                      |
-| Outdoor camera, new generation  | `NOC2` | **No**                        | Unknown                               |
+As of 2026-12-24:
 
-Last direct test on 2026-08-21 (plugin spec 001): with all 24 scopes the
-dev app can request, a fresh token and a re-authorisation, `homesdata`
-still returns 17 modules and a single camera, the `NOC`. Scopes are ruled
-out, including the rumoured `cameraextnoc2` and `cameraextnpc`, which do
-not exist in the scope list. The cause is on Netatmo's side.
+| Model                           | Code   | In `homesdata` / `homestatus`        | Snapshot                    | Live view                             |
+| ------------------------------- | ------ | ------------------------------------ | --------------------------- | ------------------------------------- |
+| Presence (Smart Outdoor Camera) | `NOC`  | Yes                                  | Yes                         | HLS, works through the spec 133 proxy |
+| Indoor Camera Advance           | `NPC`  | Yes, with the `camerapro` scopes     | Yes, while monitoring is on | WebRTC, the camera does not answer    |
+| Outdoor Camera Original         | `NOC2` | Yes, with the `cameraextnoc2` scopes | Yes                         | WebRTC, the camera does not answer    |
+
+The entries before 2026-12-24 say that the two new models are missing from
+the API, and that `cameraextnoc2` does not exist. Both statements are
+superseded by the last entry. `cameraextnpc` does not exist.
 
 ## 2026-10-25 — review
 
@@ -113,18 +113,38 @@ second in place for the ICE candidates because the Advance does not
 trickle them. The branch is about 22,500 commits behind `dev` and has not
 been proposed. `NOC2` appears in none of these sources.
 
+## 2026-12-24: direct test, both models visible
+
+**Detection, state and snapshot work**, on the maintainer's account (one
+`NPC`, firmware 1999002, and two `NOC2`, firmware 2003000).
+
+- **The scopes.** The developer portal's token generator does not list
+  `read_`, `write_` and `access_cameraextnoc2`, which is why the August test
+  concluded that they did not exist. `/oauth2/authorize` accepts them, and
+  answers `invalid_scope` to a name it does not know. A token has to be
+  obtained through Netatmo's sign-in page. Why the `NPC` was missing on
+  2026-11-22 with the `camerapro` scopes is not known: the portal token, or
+  a change at Netatmo since.
+- **Snapshot.** 1920x1080 through `vpn_url` on the three cameras. The `NPC`
+  answers HTTP 500 while its monitoring is off. The address needs no token,
+  so it is a secret in itself.
+- **Orders.** Turning the monitoring of the `NPC` on and off through
+  `setstate` works. Nothing was sent to the `NOC2`.
+- **Live view.** `api/webrtc/offer` accepts the request, then answers 504
+  `RTC offer timed out` on both models. The contributor in
+  [home-assistant/core#140629](https://github.com/home-assistant/core/issues/140629)
+  says a camera firmware is needed, expected in public in mid-January 2027
+  for the `NOC2` and mid-February for the `NPC`.
+
+The camera plugin 1.1.0 (its spec 002) adds both models without live view.
+
 ## What stays blocked on the Sowel side
 
-Even once Netatmo opens access, the Advance's live view is WebRTC, and
-the spec 133 media proxy speaks only HLS (and MJPEG). The snapshot would
-work as it does for the Presence; live view needs the proxy to gain
-WebRTC, which issue #553 already named as a larger, separate piece of
+The live view of both models is WebRTC, and the spec 133 media proxy speaks
+only HLS (and MJPEG). Live view needs the proxy to gain WebRTC, which issue #553 already named as a larger, separate piece of
 work.
 
 ## Next check
 
-Check the firmware version of the `NPC` in the Netatmo app, and re-run
-`homesdata` (token with every scope, from the maintainer's account, which
-owns the `NPC` and the `NOC2`) when it changes or once the rollout is
-announced in #140629. Also watch for a Home Assistant PR carrying the
-WebRTC work.
+Mid-January 2027 for the `NOC2` and mid-February for the `NPC`: compare the
+firmware versions with those above, and send a WebRTC offer again.
