@@ -14,6 +14,7 @@ import {
   setOnUnauthorized,
 } from "../api";
 import { forgetLastPictures } from "../lib/camera-last-picture";
+import { forgetCameraPictures } from "../lib/camera-pictures";
 
 interface AuthState {
   user: User | null;
@@ -68,6 +69,7 @@ function clearTokens(): void {
   localStorage.removeItem(STORAGE_KEY_ACCESS);
   localStorage.removeItem(STORAGE_KEY_REFRESH);
   forgetLastPictures();
+  forgetCameraPictures();
   setAccessToken(null);
   useAuth.setState({ accessToken: null });
 }

@@ -12,7 +12,7 @@ const REFRESH_MS = 60_000;
 export function CameraPicture({ camera }: { camera: EquipmentWithDetails }) {
   const hasSnapshot = camera.dataBindings.some((b) => b.category === "camera_snapshot_url");
   const off = isMonitoringOff(camera);
-  const { url, last, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off);
+  const { url, last, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off, 480);
   return (
     <span className="flex w-full h-full items-center justify-center overflow-hidden rounded-sm bg-black">
       {off ? (

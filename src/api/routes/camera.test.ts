@@ -3,7 +3,9 @@ import Fastify from "fastify";
 import { createLogger, type Logger } from "../../core/logger.js";
 import { registerCameraRoutes } from "./camera.js";
 import { sealMediaUrl } from "../camera-media-reference.js";
-import type { EquipmentWithDetails } from "../../shared/types.js";
+import type { EngineEvent, EquipmentWithDetails } from "../../shared/types.js";
+
+const quiet = { on: () => () => {} };
 
 type PartialEquipment = Partial<EquipmentWithDetails> & { id: string };
 
@@ -51,6 +53,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
   it("404s when the equipment does not exist", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({}),
       logger: createLogger("silent").logger,
     });
@@ -63,6 +66,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
   it("400s when the equipment is not a camera", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({ type: "sensor" }),
       }),
@@ -77,6 +81,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
   it("404s when camera_snapshot_url is not bound — even though the goal is a live camera, an admin who never bound the category must get the same 'no such thing here' response as any other unbound category, not a special-cased error", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({ dataBindings: [] }),
       }),
@@ -92,6 +97,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
   it("409s when bound but the camera is offline", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({ status: "offline" }),
       }),
@@ -117,6 +123,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: cameraFixture() }),
       logger: createLogger("silent").logger,
     });
@@ -139,6 +146,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: cameraFixture() }),
       logger: createLogger("silent").logger,
     });
@@ -156,6 +164,7 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: cameraFixture() }),
       logger: createLogger("silent").logger,
     });
@@ -163,6 +172,76 @@ describe("GET /api/v1/equipments/:id/camera/snapshot — binding-gated media pro
 
     const res = await app.inject({ method: "GET", url: "/api/v1/equipments/cam1/camera/snapshot" });
     expect(res.statusCode).toBe(502);
+  });
+});
+
+describe("GET /api/v1/equipments/:id/camera/snapshot — kept a minute (spec 253)", () => {
+  let app: ReturnType<typeof Fastify>;
+  let send: (event: EngineEvent) => void = () => {};
+  const upstream = vi.fn(async () => new Response(new Uint8Array([1])));
+  const get = (query = "") =>
+    app.inject({ url: `/api/v1/equipments/cam1/camera/snapshot${query}` });
+
+  async function start(monitoring = true) {
+    const camera = cameraFixture();
+    camera.dataBindings!.push({
+      category: "camera_monitoring",
+      value: monitoring,
+    } as unknown as EquipmentWithDetails["dataBindings"][number]);
+    vi.stubGlobal("fetch", upstream.mockClear());
+    app = Fastify({ logger: false });
+    registerCameraRoutes(app, {
+      equipmentManager: makeManager({ cam1: camera }),
+      eventBus: {
+        on: (handler) => {
+          send = handler;
+          return () => {};
+        },
+      },
+      logger: createLogger("silent").logger,
+    });
+    await app.ready();
+  }
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllGlobals();
+  });
+
+  it("reads the camera each time unless a kept picture is accepted, and gives its age", async () => {
+    await start();
+    await get();
+    await get();
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect((await get("?maxAge=60")).headers["x-picture-age"]).toBe("0");
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the picture as soon as the monitoring is turned off", async () => {
+    await start();
+    await get();
+    send({
+      type: "equipment.data.changed",
+      equipmentId: "cam1",
+      alias: "monitoring",
+      value: false,
+      previous: true,
+    });
+    await get("?maxAge=60");
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps nothing of a camera that still answers while off", async () => {
+    await start(false);
+    await get("?maxAge=60");
+    await get("?maxAge=60");
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses other sizes and ages", async () => {
+    await start();
+    expect((await get("?width=481")).statusCode).toBe(400);
+    expect((await get("?maxAge=61")).statusCode).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 
@@ -177,6 +256,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
   it("404s when camera_stream_url is not bound, independent of camera_snapshot_url", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       // Snapshot is bound, stream is not — this is exactly the "admin
       // opted into snapshot but not live view" case spec 133 requires.
       equipmentManager: makeManager({ cam1: cameraFixture() }),
@@ -212,6 +292,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({
           dataBindings: [
@@ -270,6 +351,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({
           dataBindings: [
@@ -325,6 +407,7 @@ describe("GET /api/v1/equipments/:id/camera/stream — binding gate mirrors snap
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: cameraFixture({
           dataBindings: [
@@ -391,6 +474,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
   it("403s when the requested segment URL is on a different origin than the camera's stream URL", async () => {
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: streamBoundFixture }),
       logger: createLogger("silent").logger,
     });
@@ -419,6 +503,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: streamBoundFixture }),
       logger: createLogger("silent").logger,
     });
@@ -451,6 +536,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: streamBoundFixture }),
       logger: createLogger("silent").logger,
     });
@@ -488,6 +574,7 @@ describe("GET /api/v1/equipments/:id/camera/stream/segment — origin allowlist"
 
     app = Fastify({ logger: false });
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({ cam1: streamBoundFixture }),
       logger: createLogger("silent").logger,
     });
@@ -534,6 +621,7 @@ describe("camera addresses in a rewritten manifest", () => {
     app = Fastify({ logger: false });
     const base = cameraFixture();
     registerCameraRoutes(app, {
+      eventBus: quiet,
       equipmentManager: makeManager({
         cam1: {
           ...base,

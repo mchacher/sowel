@@ -411,7 +411,7 @@ export async function createServer(deps: ServerDeps) {
     }),
     logger,
   });
-  registerCameraRoutes(app, { equipmentManager, logger });
+  registerCameraRoutes(app, { equipmentManager, eventBus, logger });
   registerRecipeRoutes(app, { recipeManager, logger });
   registerModeRoutes(app, { modeManager, buttonActionManager, auditLogger, userManager, logger });
   registerCalendarRoutes(app, { calendarManager, logger });

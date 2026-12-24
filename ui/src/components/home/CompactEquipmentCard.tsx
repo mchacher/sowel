@@ -681,6 +681,7 @@ function CompactCameraThumbnail({ equipment }: { equipment: EquipmentWithDetails
     true,
     COMPACT_SNAPSHOT_REFRESH_MS,
     !off,
+    480,
   );
 
   return (

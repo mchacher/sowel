@@ -1,13 +1,24 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
+import type { EventBus } from "../../core/event-bus.js";
 import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { DataCategory } from "../../shared/types.js";
 import { openMediaUrl, sealMediaUrl } from "../camera-media-reference.js";
+import {
+  CameraPictures,
+  PICTURE_KEEP_MS,
+  PICTURE_WIDTHS,
+  PictureRefused,
+  type PictureWidth,
+} from "../camera-pictures.js";
 
 interface CameraDeps {
   equipmentManager: EquipmentManager;
+  eventBus: Pick<EventBus, "on">;
   logger: Logger;
+  /** For tests. */
+  pictures?: CameraPictures;
 }
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -33,13 +44,63 @@ const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
  * hidden in the UI.
  */
 export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): void {
-  const { equipmentManager, logger } = deps;
+  const { equipmentManager, eventBus, logger } = deps;
   const log = logger.child({ module: "camera-proxy" });
+  const pictures = deps.pictures ?? new CameraPictures(log);
 
-  app.get<{ Params: { id: string } }>(
+  // Spec 253: `false` on a camera is its monitoring turned off. Dropping a
+  // picture for another reason only costs one read.
+  const unsubscribe = eventBus.on((event) => {
+    if (event.type === "equipment.data.changed" && event.value === false) {
+      pictures.forget(event.equipmentId);
+    }
+  });
+  app.addHook("onClose", async () => {
+    unsubscribe();
+    pictures.clear();
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { width?: PictureWidth; maxAge?: number } }>(
     "/api/v1/equipments/:id/camera/snapshot",
-    async (request, reply) =>
-      proxyCameraMedia(request, reply, request.params.id, "camera_snapshot_url"),
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            width: { type: "integer", enum: [...PICTURE_WIDTHS] },
+            maxAge: { type: "integer", minimum: 0, maximum: PICTURE_KEEP_MS / 1000 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const { width, maxAge = 0 } = request.query;
+      const gated = resolveCameraBinding(id, "camera_snapshot_url");
+      if ("error" in gated) return reply.code(gated.status).send({ error: gated.error });
+      const invalid = mediaUrlError(gated.value);
+      if (invalid) return reply.code(502).send({ error: invalid });
+
+      try {
+        const off = equipmentManager
+          .getByIdWithDetails(id)
+          ?.dataBindings.some((b) => b.category === "camera_monitoring" && b.value === false);
+        const picture = await pictures.get(id, gated.value, off ? 0 : maxAge * 1000, width);
+        // Some cameras still answer while off: nothing of it is kept.
+        if (off) pictures.forget(id);
+        return await reply
+          .header("cache-control", "no-store")
+          .header("content-type", picture.type)
+          // Seconds, not a time: the clock of the phone may differ.
+          .header("x-picture-age", Math.round((Date.now() - picture.at) / 1000))
+          .send(picture.body);
+      } catch (err) {
+        if (err instanceof PictureRefused) return reply.code(502).send({ error: err.message });
+        // Not `err` itself: its message can quote the address (#1528).
+        log.warn({ equipmentId: id, reason: failureReason(err) }, "Camera picture not read");
+        return reply.code(502).send({ error: "Failed to fetch camera media" });
+      }
+    },
   );
 
   app.get<{ Params: { id: string } }>(
@@ -132,6 +193,15 @@ export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): vo
   }
 }
 
+/** Why an address given by a plugin cannot be fetched, or null. */
+function mediaUrlError(url: string): string | null {
+  if (!URL.canParse(url)) return "Camera media URL is invalid";
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:"
+    ? null
+    : "Camera media URL scheme is not supported";
+}
+
 async function fetchAndPipe(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -140,15 +210,9 @@ async function fetchAndPipe(
   equipmentId: string,
   opts?: { rewriteHls?: boolean; equipmentId?: string },
 ) {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return reply.code(502).send({ error: "Camera media URL is invalid" });
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return reply.code(502).send({ error: "Camera media URL scheme is not supported" });
-  }
+  const invalid = mediaUrlError(url);
+  if (invalid) return reply.code(502).send({ error: invalid });
+  const parsed = new URL(url);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);

@@ -131,11 +131,22 @@ export async function executeEquipmentOrder(
  * build an object URL for an <img>. A plain <img src="..."> can't carry
  * the Authorization header, so the caller must fetch + createObjectURL.
  */
-export async function fetchCameraSnapshot(equipmentId: string): Promise<Blob> {
+/** The widths the server makes thumbnails in (spec 253). */
+export type SnapshotWidth = 480 | 960;
+
+/**
+ * `maxAge`: how old, in seconds, a picture Sowel already has may be. Without
+ * `width`, the picture comes as the camera sends it.
+ */
+export async function fetchCameraSnapshot(
+  equipmentId: string,
+  { width, maxAge }: { width?: SnapshotWidth; maxAge: number },
+): Promise<{ picture: Blob; takenAt: string }> {
   const headers: Record<string, string> = {};
   const token = getAccessToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const response = await fetch(`${API_BASE}/equipments/${equipmentId}/camera/snapshot`, {
+  const query = `maxAge=${maxAge}${width ? `&width=${width}` : ""}`;
+  const response = await fetch(`${API_BASE}/equipments/${equipmentId}/camera/snapshot?${query}`, {
     headers,
   });
   if (!response.ok) {
@@ -144,7 +155,11 @@ export async function fetchCameraSnapshot(equipmentId: string): Promise<Blob> {
       (body as { error?: string }).error ?? `HTTP ${response.status}: ${response.statusText}`,
     );
   }
-  return response.blob();
+  const age = Number(response.headers.get("x-picture-age") ?? 0);
+  return {
+    picture: await response.blob(),
+    takenAt: new Date(Date.now() - age * 1000).toISOString(),
+  };
 }
 
 /** Same-origin path for the live stream — consumed by hls.js, which

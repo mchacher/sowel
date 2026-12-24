@@ -29,7 +29,13 @@ export function CameraCard({
 
   const hasSnapshot = camera.dataBindings.some((b) => b.category === "camera_snapshot_url");
   const off = isMonitoringOff(camera);
-  const { url, takenAt, last, error } = useCameraSnapshot(camera.id, hasSnapshot, REFRESH_MS, !off);
+  const { url, takenAt, last, error } = useCameraSnapshot(
+    camera.id,
+    hasSnapshot,
+    REFRESH_MS,
+    !off,
+    960,
+  );
 
   return (
     <article className="card overflow-hidden">

@@ -397,6 +397,7 @@ Specs are grouped by theme and annotated with status:
 | 250 | Camera detection notifications                           | 🟡     | A notification on a camera detection goes out every time, even for the same kind; the anti-spam delay counts for each kind apart; body worded in EN or FR. No picture yet. Shipped in v1.105.0.                                                          |
 | 251 | Notifications from the camera's page                     | 🟡     | One switch on the camera, and when adding one: every phone told of what it sees, kinds and delay to choose. No binding, nothing in Administration. A press opens the camera. Amends 250. Unreleased.                                                     |
 | 252 | Camera tiles on the dashboard                            | 🟡     | The tile of a camera shows its picture on a phone too, blurred when monitoring is off; a tap opens a sheet (picture, live, switch); on a computer the switch is on the tile. UI only. Unreleased.                                                        |
+| 253 | Faster camera pictures                                   | 🟡     | A picture already seen shows at once; the server keeps the last one a minute, in memory, and makes light thumbnails (`sharp`, new dependency). Erased when monitoring is turned off. Unreleased.                                                         |
 
 ---
 

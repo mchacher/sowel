@@ -1,3 +1,5 @@
+import { isMonitoringOff } from "../lib/cameras";
+import { forgetCameraPicture } from "../lib/camera-pictures";
 import { create } from "zustand";
 import type { Equipment, EquipmentType, EquipmentStatus, EquipmentWithDetails } from "../types";
 import {
@@ -71,6 +73,8 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
     try {
       const equipments = await getEquipments();
       set({ equipments, loading: false });
+      // A cut missed while the app was away.
+      for (const e of equipments) if (isMonitoringOff(e)) forgetCameraPicture(e.id);
     } catch (err) {
       set({
         loading: false,
@@ -146,6 +150,8 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
 
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
     useOrderTiming.getState().markReceived(equipmentId, alias);
+    // `false` on a camera is its monitoring turned off, on any page (spec 253).
+    if (value === false) forgetCameraPicture(equipmentId);
     const now = new Date().toISOString();
     set((state) => ({
       equipments: state.equipments.map((eq) => {
