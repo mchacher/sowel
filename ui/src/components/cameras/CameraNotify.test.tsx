@@ -14,10 +14,10 @@ const ALL: Setting = { kinds: NETATMO, throttleMs: 300_000 };
 
 function show(setting: Setting | null | undefined, kinds = NETATMO) {
   // The page: it reads the camera again once told, and may see others change it.
-  const page = { onUpdated: vi.fn(), set: (_: Setting | null | undefined) => {} };
+  const page = { onUpdated: vi.fn(), set: vi.fn<(read: Setting | null | undefined) => void>() };
   function Page() {
     const [read, setRead] = useState(setting);
-    page.set = setRead;
+    page.set.mockImplementation(setRead);
     page.onUpdated.mockImplementation(async () => setRead(lastSaved()?.[1].cameraNotify));
     return (
       <MemoryRouter>
