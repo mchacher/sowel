@@ -29,6 +29,7 @@ import type {
   PackageType,
   ServiceInstanceView,
 } from "../../types";
+import { btnSecondarySm } from "../ui/buttons";
 
 interface UpdatesSheetProps {
   open: boolean;
@@ -393,7 +394,7 @@ function UpdateRow({
           href={externalHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="px-3 py-1.5 rounded-sm border border-border text-text text-caption font-medium hover:bg-border-light transition-colors flex items-center gap-1.5 flex-shrink-0"
+          className={`${btnSecondarySm} flex-shrink-0`}
         >
           {t("updates.action.onSolite")}
           <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -403,7 +404,7 @@ function UpdateRow({
           type="button"
           onClick={onUpdate}
           disabled={loading || disabled}
-          className="px-3 py-1.5 rounded-sm bg-primary-fill text-white text-caption font-medium hover:bg-primary-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+          className={`${btnSecondarySm} flex-shrink-0`}
         >
           {loading && <Loader2 size={12} strokeWidth={1.5} className="animate-spin" />}
           {t("updates.action.update")}

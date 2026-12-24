@@ -20,15 +20,8 @@ import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates"
 import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
-import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
-import {
-  btnAdd,
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
-  Dialog,
-  Refusal,
-} from "../components/shared-access/ui";
+import { Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
+import { Dialog, Refusal } from "../components/shared-access/ui";
 import { AddDevicePanel } from "../components/connections/AddDevicePanel";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
@@ -56,6 +49,7 @@ import { capabilityName, faultText, listNames, nameOf } from "../components/conn
 import { reloadHouse } from "../components/connections/house-store";
 import { useIntegrationActions } from "../components/connections/useIntegrationActions";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
+import { btnAdd, btnDanger, btnPrimary, btnSecondary, btnText } from "../components/ui/buttons";
 
 /** Spec 243 — one integration: how it is doing, its settings, its services. */
 export function ConnectionPage() {
@@ -251,7 +245,7 @@ function Body({
         {canAdd && deviceCount > 0 && (
           <button
             type="button"
-            className={`${btnAdd} hidden sm:inline-flex h-9 px-4 shrink-0`}
+            className={`${btnAdd} max-sm:hidden shrink-0`}
             onClick={() => setPlacing(true)}
           >
             <Plus size={16} strokeWidth={2} />
@@ -262,7 +256,7 @@ function Body({
       {canAdd && deviceCount > 0 && (
         <button
           type="button"
-          className={`${btnAdd} sm:hidden w-full h-10 mb-5`}
+          className={`${btnAdd} sm:hidden w-full mb-5`}
           onClick={() => setPlacing(true)}
         >
           <Plus size={16} strokeWidth={2} />
@@ -341,7 +335,7 @@ function Body({
                   )}
                 </button>
                 {news && (
-                  <a href={news} target="_blank" rel="noopener noreferrer" className={btnLink}>
+                  <a href={news} target="_blank" rel="noopener noreferrer" className={btnText}>
                     {t("services.action.changelog")}
                   </a>
                 )}
@@ -359,11 +353,7 @@ function Body({
             <h2 className="text-body font-semibold text-text">{t("connections.noDevice.title")}</h2>
             <p className="text-small text-text-secondary mt-1">{t("connections.noDevice.text")}</p>
             {canAdd && (
-              <button
-                type="button"
-                className={`${btnAdd} h-10 sm:h-9 px-4 mt-3`}
-                onClick={() => setPlacing(true)}
-              >
+              <button type="button" className={`${btnAdd} mt-3`} onClick={() => setPlacing(true)}>
                 <Plus size={16} strokeWidth={2} />
                 {t("connections.addDevice.action")}
               </button>
@@ -681,12 +671,12 @@ function FaultNotice({
             <>
               {retry}
               {elsewhere.map((key) => (
-                <Link key={key} to={externalPath(key)} className={btnLink}>
+                <Link key={key} to={externalPath(key)} className={btnText}>
                   {t("connections.external.see")}
                 </Link>
               ))}
               {onEdit && button("connections.settings.see", onEdit)}
-              <Link to={`/logs?module=${encodeURIComponent(`plugin:${id}`)}`} className={btnLink}>
+              <Link to={`/logs?module=${encodeURIComponent(`plugin:${id}`)}`} className={btnText}>
                 {t("connections.page.logs")}
               </Link>
             </>
@@ -799,7 +789,7 @@ function Settings({
           <button
             type="button"
             aria-expanded={open}
-            className={`${btnLink} inline-flex items-center gap-1.5`}
+            className={btnText}
             onClick={() => setOpen(!open)}
           >
             <Chevron size={14} strokeWidth={1.5} />
@@ -860,7 +850,7 @@ function SourceRow({
             {used.length > 1 && (
               <button
                 type="button"
-                className={btnLink}
+                className={btnText}
                 disabled={locked}
                 aria-label={t("connections.need.stopUsingOne", { name: i.name })}
                 onClick={() =>
@@ -899,7 +889,7 @@ function SourceRow({
           <button
             key={i.id}
             type="button"
-            className={btnLink}
+            className={btnText}
             disabled={locked}
             onClick={() => onUse([...instances, i.id])}
           >
@@ -909,7 +899,7 @@ function SourceRow({
         {another && used.length > 0 && (
           <button
             type="button"
-            className={`${btnLink} inline-flex items-center gap-1`}
+            className={btnText}
             disabled={locked}
             onClick={() => onAdd(another)}
           >
@@ -921,7 +911,7 @@ function SourceRow({
         {used.length < 2 && (
           <button
             type="button"
-            className={btnLink}
+            className={btnText}
             disabled={locked}
             aria-label={
               used.length > 0 || external ? t("connections.change.title", { name }) : undefined

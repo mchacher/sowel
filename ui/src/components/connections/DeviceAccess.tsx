@@ -5,12 +5,13 @@ import { revealServiceSecrets } from "../../api";
 import { apiErrorText } from "../../lib/api-error";
 import { localized } from "../../lib/service-text";
 import { TextField } from "../services/ServiceForm";
-import { btnLink } from "../services/ServiceBits";
-import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
+
+import { Refusal } from "../shared-access/ui";
 import { CopyLine } from "./bits";
 import { capabilityName } from "./texts";
 import { isPrivateIPv4, useLanAddress } from "./lan-address";
 import { deviceAccessOf, isThisMachine, serverOf, type House, type NeedChoice } from "./needs";
+import { btnPrimary, btnSecondary, btnText } from "../ui/buttons";
 
 type Known = Pick<House, "capabilities" | "services">;
 
@@ -93,7 +94,7 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
         {password === null && (
           <button
             type="button"
-            className={btnLink}
+            className={btnText}
             onClick={() =>
               void revealServiceSecrets(service.id)
                 .then((secrets) => setPassword(secrets[access.secret] ?? ""))
@@ -103,7 +104,7 @@ export function DeviceAccess({ service, house }: { service: ServiceInstanceView;
             {t("connections.access.show")}
           </button>
         )}
-        <button type="button" className={btnLink} onClick={() => setEditing(true)}>
+        <button type="button" className={btnText} onClick={() => setEditing(true)}>
           {t("connections.access.edit")}
         </button>
       </div>

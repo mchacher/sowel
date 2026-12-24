@@ -10,7 +10,7 @@ import { useMounted } from "../lib/useMounted";
 import { useServices } from "../store/useServices";
 import { Notice } from "../components/services/ServiceBits";
 import { TextField } from "../components/services/ServiceForm";
-import { btnPrimary, btnSecondary, Dialog, Refusal } from "../components/shared-access/ui";
+import { Dialog, Refusal } from "../components/shared-access/ui";
 import { CopyLine, Fact, Links, SubPage } from "../components/connections/bits";
 import { ProbeDoubt } from "../components/connections/ProbeDoubt";
 import { externalFields } from "../components/connections/needs";
@@ -18,6 +18,7 @@ import { CONNECTIONS, integrationPath, servicePath } from "../components/connect
 import { SetupProgress } from "../components/connections/SetupProgress";
 import { capabilityName, nameOf, refusalText } from "../components/connections/texts";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
+import { btnPrimary, btnSecondary } from "../components/ui/buttons";
 
 /** Spec 243 (FR7) — a service that runs elsewhere: Sowel knows its address, no more. */
 export function ExternalServicePage() {

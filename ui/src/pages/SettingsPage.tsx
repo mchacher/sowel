@@ -26,6 +26,8 @@ import type { AccountTab } from "../lib/settings-tab";
 import { currentLocale } from "../lib/format";
 import { FIELD_LABEL } from "../components/ui/text-roles";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { btnDangerFill, btnPrimary, btnSecondary } from "../components/ui/buttons";
+import { SegmentedControl } from "../components/ui/SegmentedControl";
 
 /**
  * My account (spec 220): what concerns the person logged in, for every role.
@@ -221,7 +223,7 @@ function ProfileSection({
               }
             }}
             disabled={saving}
-            className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
+            className={btnPrimary}
           >
             {saving ? t("common.saving") : t("common.save")}
           </button>
@@ -254,39 +256,27 @@ function PreferencesSection({
       <div className="space-y-4">
         <div>
           <label className={FIELD_LABEL}>{t("settings.language")}</label>
-          <div className="flex gap-2">
-            {(["en", "fr"] as const).map((lang) => (
-              <button
-                key={lang}
-                onClick={() => onLanguageChange(lang)}
-                className={`px-4 py-2 text-small font-medium rounded-sm border transition-colors cursor-pointer ${
-                  language === lang
-                    ? "bg-primary-fill text-white border-primary-fill"
-                    : "bg-background text-text-secondary border-border hover:border-primary hover:text-text"
-                }`}
-              >
-                {lang === "en" ? t("settings.languageEn") : t("settings.languageFr")}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label={t("settings.language")}
+            value={language}
+            onChange={(value) => onLanguageChange(value as "fr" | "en")}
+            options={[
+              { value: "en", label: t("settings.languageEn") },
+              { value: "fr", label: t("settings.languageFr") },
+            ]}
+          />
         </div>
         <div>
           <label className={FIELD_LABEL}>{t("settings.theme")}</label>
-          <div className="flex gap-2">
-            {(["light", "system", "dark"] as const).map((opt) => (
-              <button
-                key={opt}
-                onClick={() => onThemeChange(opt)}
-                className={`px-4 py-2 text-small font-medium rounded-sm border transition-colors cursor-pointer ${
-                  theme === opt
-                    ? "bg-primary-fill text-white border-primary-fill"
-                    : "bg-background text-text-secondary border-border hover:border-primary hover:text-text"
-                }`}
-              >
-                {t(`settings.theme${opt.charAt(0).toUpperCase() + opt.slice(1)}`)}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label={t("settings.theme")}
+            value={theme}
+            onChange={onThemeChange}
+            options={(["light", "system", "dark"] as const).map((value) => ({
+              value,
+              label: t(`settings.theme${value.charAt(0).toUpperCase() + value.slice(1)}`),
+            }))}
+          />
         </div>
       </div>
     </section>
@@ -410,7 +400,7 @@ function ChangePasswordSection() {
             <button
               onClick={handleSubmit}
               disabled={saving || !currentPassword || !newPassword || !confirmPassword}
-              className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
+              className={btnPrimary}
             >
               {saving ? t("common.saving") : t("common.save")}
             </button>
@@ -419,7 +409,7 @@ function ChangePasswordSection() {
                 setOpen(false);
                 reset();
               }}
-              className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text rounded-sm border border-border hover:bg-border-light transition-colors"
+              className={btnSecondary}
             >
               {t("common.cancel")}
             </button>
@@ -555,21 +545,13 @@ function MfaReauthModal({
         {error && <p className="text-small text-error mt-3">{error}</p>}
 
         <div className="flex gap-2 justify-end mt-5">
-          <button
-            onClick={onClose}
-            disabled={submitting}
-            className="px-4 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={onClose} disabled={submitting} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
             onClick={handleSubmit}
             disabled={submitting || !password || !code}
-            className={`px-4 py-2 text-small font-medium rounded-sm transition-colors disabled:opacity-50 cursor-pointer ${
-              danger
-                ? "bg-error text-on-status hover:bg-error/80"
-                : "bg-primary-fill text-white hover:bg-primary-fill-hover"
-            }`}
+            className={danger ? btnDangerFill : btnPrimary}
           >
             {submitting ? t("common.saving") : submitLabel}
           </button>
@@ -652,18 +634,10 @@ function MfaEnrollModal({ onDone, onClose }: { onDone: () => void; onClose: () =
             </div>
             {error && <p className="text-small text-error">{error}</p>}
             <div className="flex gap-2 justify-end pt-1">
-              <button
-                onClick={onClose}
-                disabled={submitting}
-                className="px-4 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer"
-              >
+              <button onClick={onClose} disabled={submitting} className={btnSecondary}>
                 {t("common.cancel")}
               </button>
-              <button
-                onClick={handleConfirm}
-                disabled={submitting || !code}
-                className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer"
-              >
+              <button onClick={handleConfirm} disabled={submitting || !code} className={btnPrimary}>
                 {submitting ? t("common.saving") : t("common.next")}
               </button>
             </div>
@@ -682,11 +656,7 @@ function MfaEnrollModal({ onDone, onClose }: { onDone: () => void; onClose: () =
               {t("settings.mfa.savedCodesAck")}
             </label>
             <div className="flex justify-end pt-1">
-              <button
-                onClick={onDone}
-                disabled={!acknowledged}
-                className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer"
-              >
+              <button onClick={onDone} disabled={!acknowledged} className={btnPrimary}>
                 {t("common.close")}
               </button>
             </div>
@@ -906,7 +876,7 @@ function TwoFactorSection() {
                   setRegeneratedCodes(null);
                   load();
                 }}
-                className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors cursor-pointer"
+                className={btnPrimary}
               >
                 {t("common.close")}
               </button>
@@ -1005,7 +975,7 @@ function ApiTokensSection() {
         <button
           onClick={handleCreate}
           disabled={creating || !tokenName.trim()}
-          className="flex items-center gap-1.5 px-3 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
+          className={btnSecondary}
         >
           <Plus size={14} />
           {t("settings.createToken")}

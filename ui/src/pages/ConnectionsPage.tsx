@@ -2,16 +2,14 @@ import "../i18n/services";
 import "../i18n/connections";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
 import type { ServiceInstanceView } from "../types";
 import { serviceTone } from "../lib/service-text";
 import { useServices } from "../store/useServices";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { PageHeader } from "../components/layout/PageHeader";
+import { PageAddButton, PageHeader } from "../components/layout/PageHeader";
 import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
 import { UpdateAllBanner } from "../components/plugins/UpdateAllBanner";
 import { asksOnUpdate, runServiceUpdate } from "../components/services/update";
-import { btnAdd } from "../components/shared-access/ui";
 import { ServiceTrouble } from "../components/connections/ServiceTrouble";
 import { Line, Lines, Waiting } from "../components/connections/bits";
 import { ownerOf } from "../components/connections/catalog";
@@ -86,14 +84,7 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
       <PageHeader
         title={t("connections.title")}
         className={mobile ? "" : "mb-6"}
-        actions={
-          !mobile && (
-            <Link to={CATALOGUE} className={`${btnAdd} h-9 px-4`}>
-              <Plus size={16} strokeWidth={2} />
-              {t("connections.add")}
-            </Link>
-          )
-        }
+        actions={!mobile && <PageAddButton label={t("connections.add")} to={CATALOGUE} />}
       />
       <div className="space-y-3 mb-6 empty:hidden">
         {error && <Waiting error={error} />}
@@ -126,15 +117,7 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
       />
       <div className="flex items-center justify-between gap-3 mb-2">
         <h2 className="text-lead font-semibold text-text">{t("connections.integrations")}</h2>
-        {mobile && (
-          <Link
-            to={CATALOGUE}
-            aria-label={t("connections.add")}
-            className={`${btnAdd} w-10 h-10 shrink-0`}
-          >
-            <Plus size={18} strokeWidth={2} />
-          </Link>
-        )}
+        {mobile && <PageAddButton label={t("connections.add")} to={CATALOGUE} />}
       </div>
       {rows.length + core.length === 0 && !arrival ? (
         <p className="text-body text-text-secondary">{t("connections.noIntegration")}</p>

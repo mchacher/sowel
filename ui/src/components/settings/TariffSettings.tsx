@@ -13,6 +13,7 @@ import type {
 import { TariffContractBlock } from "./TariffContractBlock";
 import { TariffPriceHistory } from "./TariffPriceHistory";
 import { TariffPriceProposals } from "./TariffPriceProposals";
+import { btnPrimary } from "../ui/buttons";
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 // Spec 196 (FR-E) — the energy chart tokens, so the tariff strip follows the theme.
@@ -495,11 +496,7 @@ export function TariffSettings() {
 
       {/* Save */}
       <div className="flex items-center gap-3">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="px-4 py-1.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover disabled:opacity-50 transition-colors"
-        >
+        <button onClick={handleSave} disabled={saving} className={btnPrimary}>
           {saving ? (
             <span className="flex items-center gap-1.5">
               <Loader2 size={14} className="animate-spin" />

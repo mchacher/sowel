@@ -6,8 +6,9 @@ import { serviceReasonText, serviceTone } from "../../lib/service-text";
 import { ServiceBanner } from "../services/ServiceBanner";
 import { Notice } from "../services/ServiceBits";
 import { useServiceActions } from "../services/useServiceActions";
-import { btnPrimary, Refusal } from "../shared-access/ui";
+import { Refusal } from "../shared-access/ui";
 import { listNames } from "./texts";
+import { btnPrimary } from "../ui/buttons";
 
 /** A service that does not run, and that nothing is under way to bring back. */
 const isDown = (service: ServiceInstanceView): boolean =>
@@ -55,7 +56,7 @@ export function ServiceTrouble({
         actions={
           <button
             type="button"
-            className={`${btnPrimary} inline-flex items-center gap-2`}
+            className={btnPrimary}
             disabled={running !== null}
             onClick={() => void act("start")}
           >

@@ -14,6 +14,7 @@ import { equipmentZoneQualifiers, flattenZonesWithPath, zoneChainMap } from "../
 import { ZoneHeroLead } from "../components/home/ZoneHeroLead";
 import { useZoneAggregation } from "../store/useZoneAggregation";
 import { ROOT_ZONE_ID } from "../lib/constants";
+import { btnAdd, btnPrimary, btnSecondary } from "../components/ui/buttons";
 
 export function DashboardPage() {
   // Spec 169 — "recipes" joins the subscription so a pinned tile's countdown
@@ -144,10 +145,7 @@ export function DashboardPage() {
           </div>
           <h3 className="text-lead font-medium text-text mb-1">{t("common.error")}</h3>
           <p className="text-small text-text-secondary max-w-[320px] mb-4">{loadError}</p>
-          <button
-            onClick={() => fetchWidgets()}
-            className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
-          >
+          <button onClick={() => fetchWidgets()} className={btnSecondary}>
             {t("common.retry")}
           </button>
         </div>
@@ -180,10 +178,7 @@ export function DashboardPage() {
             {isAdmin ? t("dashboard.emptyDescAdmin") : t("dashboard.emptyDesc")}
           </p>
           {isAdmin && (
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors cursor-pointer"
-            >
+            <button onClick={() => setShowAddModal(true)} className={btnAdd}>
               <Plus size={16} strokeWidth={1.5} />
               {t("dashboard.addFirstWidget")}
             </button>
@@ -219,21 +214,14 @@ export function DashboardPage() {
           {isAdmin && (
             <div className="flex items-center gap-2 flex-shrink-0">
               {editMode && (
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-small font-medium text-primary bg-primary-light border border-primary/20 rounded-sm hover:bg-primary/15 transition-colors cursor-pointer"
-                >
+                <button onClick={() => setShowAddModal(true)} className={btnAdd}>
                   <Plus size={14} strokeWidth={1.5} />
                   {t("dashboard.addWidget")}
                 </button>
               )}
               <button
                 onClick={() => setEditMode(!editMode)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-small font-medium rounded-sm transition-colors cursor-pointer ${
-                  editMode
-                    ? "text-white bg-primary-fill hover:bg-primary-fill-hover"
-                    : "text-text-secondary border border-border bg-surface hover:bg-border-light"
-                }`}
+                className={editMode ? btnPrimary : btnSecondary}
               >
                 {editMode ? (
                   <>
@@ -289,7 +277,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 px-3 text-small font-medium text-primary bg-primary-light border border-primary/20 rounded-sm hover:bg-primary/15 transition-colors"
+            className={`${btnAdd} min-h-11! flex-1`}
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             {t("dashboard.addWidget")}
@@ -297,7 +285,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setEditMode(false)}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 px-3 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors"
+            className={`${btnPrimary} min-h-11! flex-1`}
           >
             <Check size={16} strokeWidth={1.5} aria-hidden="true" />
             {t("dashboard.done")}

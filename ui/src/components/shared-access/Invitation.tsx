@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Check, Copy } from "lucide-react";
 import { copyToClipboard } from "../../lib/clipboard";
-import { iconBtn } from "./ui";
+import { iconBtn } from "../ui/buttons";
 
 /** A value with a copy button that says « Copié » for a moment. */
 export function CopyButton({

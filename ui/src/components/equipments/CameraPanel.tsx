@@ -21,6 +21,7 @@ import type {
 import { getCameraStreamUrl, getAccessToken } from "../../api";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { RelativeTime } from "../RelativeTime";
+import { btnSecondarySm } from "../ui/buttons";
 
 interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
@@ -342,10 +343,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
 
       <div className="flex items-center gap-2">
         {hasSnapshot && !live && (
-          <button
-            onClick={refreshSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium text-text-secondary border border-border hover:bg-border-light transition-colors duration-150"
-          >
+          <button onClick={refreshSnapshot} className={btnSecondarySm}>
             <RefreshCw size={14} strokeWidth={1.5} />
             {t("cameras.snapshot.refresh")}
           </button>

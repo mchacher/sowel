@@ -12,6 +12,7 @@ import { INTEGRATION_LABELS } from "../constants";
 import { PageHeader } from "../components/layout/PageHeader";
 import { getIntegrations } from "../api";
 import { connectionName } from "../components/connections/catalog";
+import { btnSecondary } from "../components/ui/buttons";
 
 const ALL_TAB = "__all__";
 
@@ -259,10 +260,7 @@ function ErrorState({ error }: { error: string }) {
       </div>
       <h3 className="text-lead font-medium text-text mb-1">{t("devices.error.title")}</h3>
       <p className="text-small text-text-secondary max-w-[320px] mb-4">{error}</p>
-      <button
-        onClick={() => fetchDevices()}
-        className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 ease-out"
-      >
+      <button onClick={() => fetchDevices()} className={btnSecondary}>
         {t("common.retry")}
       </button>
     </div>

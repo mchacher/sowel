@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ServiceInstanceView } from "../../types";
-import { btnSecondary } from "../shared-access/ui";
 import { markUndoneRead, undoneReadAt } from "./undone";
+import { btnSecondary } from "../ui/buttons";
 
 /**
  * The last change of a service did not work: Sowel put the former settings back,

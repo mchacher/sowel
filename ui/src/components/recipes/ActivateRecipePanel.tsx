@@ -8,9 +8,9 @@ import { useRecipes } from "../../store/useRecipes";
 import { useZones } from "../../store/useZones";
 import type { RecipeInfo } from "../../types";
 import { SidePanel } from "../services/SidePanel";
-import { btnPrimary, btnSecondary } from "../shared-access/ui";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { AddRecipeForm } from "./AddRecipeForm";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 /** Spec 242 — put a recipe to work in a room that can take it. */
 export function ActivateRecipePanel({
@@ -54,7 +54,7 @@ export function ActivateRecipePanel({
             type="submit"
             form={formId}
             disabled={!zoneId || submitting}
-            className={`${btnPrimary} inline-flex items-center gap-1.5`}
+            className={btnPrimary}
           >
             {submitting && <Loader2 size={14} className="animate-spin" />}
             {t("recipes.house.activateSubmit")}

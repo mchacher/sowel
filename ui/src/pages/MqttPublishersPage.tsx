@@ -47,7 +47,8 @@ import {
   type ZoneOption,
 } from "../lib/zone-path";
 import { MappingSourceFields } from "../components/publishers/MappingSourceFields";
-import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { PageAddButton, PageHeader } from "../components/layout/PageHeader";
+import { btnPrimary, btnSecondary } from "../components/ui/buttons";
 
 export function MqttPublishersPage() {
   const { t } = useTranslation();
@@ -98,9 +99,17 @@ export function MqttPublishersPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <div className="lg:mb-6">
-        <h1 className={TOP_LEVEL_H1}>{t("mqttPublishers.title")}</h1>
-      </div>
+      <PageHeader
+        title={t("mqttPublishers.title")}
+        actions={
+          <PageAddButton
+            label={t("mqttPublishers.newPublisher")}
+            onClick={() => setShowCreate(true)}
+            disabled={brokers.length === 0}
+            title={brokers.length === 0 ? t("mqttPublishers.noBrokersHint") : undefined}
+          />
+        }
+      />
 
       {/* Brokers section */}
       <div className="mb-6">
@@ -113,19 +122,6 @@ export function MqttPublishersPage() {
           {showBrokers ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
         {showBrokers && <BrokersSection brokers={brokers} onRefresh={load} />}
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-3 mb-4">
-        <button
-          onClick={() => setShowCreate(true)}
-          disabled={brokers.length === 0}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
-          title={brokers.length === 0 ? t("mqttPublishers.noBrokersHint") : undefined}
-        >
-          <Plus size={14} />
-          {t("mqttPublishers.newPublisher")}
-        </button>
       </div>
 
       {/* Create form */}
@@ -352,7 +348,7 @@ function BrokerForm({
           <button
             type="submit"
             disabled={saving || !name.trim() || !url.trim()}
-            className="px-4 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+            className={btnPrimary}
           >
             {saving ? (
               <Loader2 size={14} className="animate-spin" />
@@ -362,11 +358,7 @@ function BrokerForm({
               t("common.create")
             )}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-1.5 text-small text-text-secondary hover:text-text transition-colors"
-          >
+          <button type="button" onClick={onCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         </div>
@@ -485,7 +477,7 @@ function PublisherForm({
           <button
             type="submit"
             disabled={saving || !name.trim() || !brokerId || !topic.trim()}
-            className="px-4 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+            className={btnPrimary}
           >
             {saving ? (
               <Loader2 size={14} className="animate-spin" />
@@ -495,11 +487,7 @@ function PublisherForm({
               t("common.create")
             )}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-1.5 text-small text-text-secondary hover:text-text transition-colors"
-          >
+          <button type="button" onClick={onCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         </div>
@@ -849,15 +837,11 @@ function MappingRow({
           <button
             type="submit"
             disabled={saving || !publishKey.trim() || !sourceId || !sourceKey}
-            className="px-3 py-1 bg-primary-fill text-white text-caption rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+            className={btnPrimary}
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : t("common.save")}
           </button>
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="px-3 py-1 text-caption text-text-secondary hover:text-text transition-colors"
-          >
+          <button type="button" onClick={handleCancel} className={btnSecondary}>
             {t("common.cancel")}
           </button>
         </div>
@@ -994,15 +978,11 @@ function AddMappingForm({
         <button
           type="submit"
           disabled={saving || !publishKey.trim() || !sourceId || !sourceKey}
-          className="px-3 py-1 bg-primary-fill text-white text-caption rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+          className={btnPrimary}
         >
           {t("mqttPublishers.addMapping")}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1 text-caption text-text-secondary hover:text-text transition-colors"
-        >
+        <button type="button" onClick={onCancel} className={btnSecondary}>
           {t("common.cancel")}
         </button>
       </div>

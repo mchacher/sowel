@@ -10,6 +10,7 @@ import { ActivityItemRow } from "./ActivityItemRow";
 import { Panel } from "../home/Panel";
 import { groupActivityLog, logPeriodLabel, logSpanLabel } from "../../lib/activity-log";
 import { currentLocale } from "../../lib/format";
+import { chosen } from "../ui/buttons";
 
 const MOBILE_CAP = 10;
 const DESKTOP_MAX_HEIGHT_PX = 480;
@@ -93,7 +94,7 @@ export function ActivityPanel({ zoneId }: Props) {
               aria-pressed={includeDescendants}
               className={
                 includeDescendants
-                  ? "inline-flex items-center justify-center w-7 h-7 rounded-sm bg-primary-fill text-white hover:bg-primary-fill-hover transition-colors"
+                  ? `inline-flex items-center justify-center w-7 h-7 rounded-sm transition-colors ${chosen}`
                   : "inline-flex items-center justify-center w-7 h-7 rounded-sm bg-transparent text-primary border border-[var(--p-100)] hover:bg-primary-light transition-colors"
               }
             >

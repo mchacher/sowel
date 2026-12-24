@@ -8,6 +8,7 @@ import {
   fetchDevices,
   type PlannedBinding,
 } from "./bindingUtils";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 interface MissingBindingsModalProps {
   equipmentId: string;
@@ -185,16 +186,13 @@ export function MissingBindingsModal({
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border-light">
-          <button
-            onClick={onClose}
-            className="px-3 py-1.5 text-small text-text-secondary hover:text-text rounded-sm hover:bg-border-light"
-          >
+          <button onClick={onClose} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
             onClick={handleConfirm}
             disabled={submitting || chosen.length === 0}
-            className="px-3 py-1.5 text-small font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm disabled:opacity-40 disabled:cursor-not-allowed"
+            className={btnPrimary}
           >
             {submitting ? (
               <Loader2 size={14} className="animate-spin" />

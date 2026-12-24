@@ -6,9 +6,10 @@ import type { ServiceInstanceView } from "../../types";
 import { getPluginRequirements, linkPluginRequirement, recreateService } from "../../api";
 import { useServices } from "../../store/useServices";
 import { serviceReasonText, updateVersions } from "../../lib/service-text";
-import { btnDanger, btnPrimary, btnSecondary, Dialog, Refusal } from "../shared-access/ui";
-import { btnLink, Notice } from "./ServiceBits";
+import { Dialog, Refusal } from "../shared-access/ui";
+import { Notice } from "./ServiceBits";
 import { useServiceActions } from "./useServiceActions";
+import { btnDanger, btnDangerFill, btnPrimary, btnSecondary, btnText } from "../ui/buttons";
 
 /**
  * Spec 238 — the one thing to settle on a service's page, the most urgent
@@ -163,7 +164,7 @@ export function ServiceBanner({
               href={instance.changelog}
               target="_blank"
               rel="noopener noreferrer"
-              className={btnLink}
+              className={btnText}
             >
               {t("services.action.changelog")}
             </a>
@@ -188,7 +189,7 @@ export function ServiceBanner({
             </button>
             <button
               type="button"
-              className={btnDanger}
+              className={btnDangerFill}
               onClick={() => {
                 setConfirmFresh(false);
                 void run("fresh", () => recreateService(instance.id, true));

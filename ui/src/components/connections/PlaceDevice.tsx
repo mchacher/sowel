@@ -29,9 +29,10 @@ import {
 } from "../equipments/bindingUtils";
 import { suggestedTypes } from "../equipments/device-types";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
-import { btnLink } from "../services/ServiceBits";
+
 import { TextField } from "../services/ServiceForm";
-import { btnPrimary, inputCls, labelCls, Refusal } from "../shared-access/ui";
+import { inputCls, labelCls, Refusal } from "../shared-access/ui";
+import { btnPrimary, btnText } from "../ui/buttons";
 
 /** One house has one of each. */
 const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
@@ -178,20 +179,20 @@ export function PlaceDevice({
             {made && made.left.length > 0 && (
               <button
                 type="button"
-                className={btnLink}
+                className={btnText}
                 disabled={saving}
                 onClick={() => void retry()}
               >
                 {t("common.retry")}
               </button>
             )}
-            <Link to={`/equipments/${shown[0].id}`} className={btnLink}>
+            <Link to={`/equipments/${shown[0].id}`} className={btnText}>
               {t("connections.addDevice.open")}
             </Link>
             {channels.length > 0 && (
               <button
                 type="button"
-                className={btnLink}
+                className={btnText}
                 onClick={() => {
                   setAnother(true);
                   setName("");
@@ -213,7 +214,7 @@ export function PlaceDevice({
         <p className="min-w-0 flex-1 text-body text-text break-words">
           {isRawName(device.name) && model ? model : device.name}
         </p>
-        <button type="button" className={btnLink} onClick={onOpen}>
+        <button type="button" className={btnText} onClick={onOpen}>
           {t("connections.addDevice.place")}
         </button>
       </div>
@@ -305,7 +306,7 @@ export function PlaceDevice({
         </button>
         <button
           type="button"
-          className={btnLink}
+          className={btnText}
           onClick={() => (another ? setAnother(false) : onLater())}
         >
           {t(another ? "common.cancel" : "connections.addDevice.later")}

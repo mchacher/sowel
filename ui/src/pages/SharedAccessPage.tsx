@@ -8,15 +8,10 @@ import { useSharedAccess } from "../store/useSharedAccess";
 import { AccessEditor, type EditorMode } from "../components/shared-access/AccessEditor";
 import { AccessRow } from "../components/shared-access/AccessRow";
 import { ProfilesTab } from "../components/shared-access/ProfilesTab";
-import {
-  Refusal,
-  Switch,
-  btnPrimary,
-  btnSecondary,
-  errorCode,
-  useRefusalText,
-} from "../components/shared-access/ui";
+import { Refusal, Switch, errorCode, useRefusalText } from "../components/shared-access/ui";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { PageAddButton } from "../components/layout/PageHeader";
+import { btnSecondary, btnSecondarySm } from "../components/ui/buttons";
 
 type Tab = string; // a gate's equipment id, "all" or "profiles"
 const ALL = "all";
@@ -202,15 +197,9 @@ function SharedAccessBody({
             {t("sharedAccess.tabs.profiles")}
           </button>
         </div>
-        <button
-          type="button"
-          className={`${btnPrimary} inline-flex items-center gap-1 shrink-0 mb-1.5`}
-          aria-expanded={picking}
-          onClick={createHere}
-        >
-          <Plus size={14} strokeWidth={1.5} />
-          {t("sharedAccess.create")}
-        </button>
+        <span className="mb-1.5">
+          <PageAddButton label={t("sharedAccess.create")} onClick={createHere} expanded={picking} />
+        </span>
       </div>
 
       {picking && (
@@ -231,7 +220,7 @@ function SharedAccessBody({
                   disabled={!g.hasCommand}
                   title={g.hasCommand ? undefined : t("sharedAccess.editor.noCommand")}
                   onClick={() => openNewOn(g.equipmentId)}
-                  className="px-3 py-1.5 text-small border border-border rounded-sm hover:border-primary hover:text-primary disabled:opacity-50 cursor-pointer disabled:cursor-default"
+                  className={btnSecondarySm}
                 >
                   {g.name}
                 </button>
@@ -249,11 +238,7 @@ function SharedAccessBody({
           {lines.length === 0 ? (
             <div className="card p-5 text-center">
               <p className="text-small text-text-secondary mb-3">{t("sharedAccess.empty")}</p>
-              <button
-                type="button"
-                className={`${btnPrimary} inline-flex items-center gap-1`}
-                onClick={createHere}
-              >
+              <button type="button" className={btnSecondary} onClick={createHere}>
                 <Plus size={14} strokeWidth={1.5} />
                 {t("sharedAccess.create")}
               </button>

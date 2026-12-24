@@ -5,6 +5,7 @@ import { useWebSocket, type UpdateFailure } from "../../store/useWebSocket";
 import { useAuth } from "../../store/useAuth";
 import { getHealth } from "../../api";
 import { isSwapDone, type Baseline } from "../../lib/update-swap";
+import { btnSecondary } from "../ui/buttons";
 
 /**
  * Full-screen overlay shown during a self-update.
@@ -53,10 +54,7 @@ function FailedOverlay({ failure, showReason }: { failure: UpdateFailure; showRe
         <p className="mt-3 text-small text-text-secondary leading-relaxed">
           {t(isRestart ? "update.restartFailedHint" : "update.failedHint")}
         </p>
-        <button
-          onClick={() => setUpdateFailure(null)}
-          className="mt-6 px-4 py-2 mx-auto text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors cursor-pointer"
-        >
+        <button onClick={() => setUpdateFailure(null)} className={`${btnSecondary} mt-6 mx-auto`}>
           {t("common.close")}
         </button>
       </div>
@@ -138,7 +136,7 @@ function ActiveOverlay() {
         {showFallback && (
           <button
             onClick={() => window.location.reload()}
-            className="mt-6 flex items-center gap-2 px-4 py-2 mx-auto text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors cursor-pointer"
+            className={`${btnSecondary} mt-6 mx-auto`}
           >
             <RefreshCw size={14} />
             {t("update.overlayReload")}

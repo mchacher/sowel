@@ -4,6 +4,7 @@ import { X, Radio, Loader2, ChevronRight } from "lucide-react";
 import { getDevices, getDevice, type DeviceWithData } from "../../api";
 import type { DeviceWithDetails, DeviceData, DeviceOrder } from "../../types";
 import { resolveAlias } from "./bindingUtils";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 type BindingMode = "data" | "order";
 
@@ -264,16 +265,13 @@ export function AddBindingModal({
 
         {/* Footer */}
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-border-light">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-          >
+          <button onClick={onClose} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
             onClick={handleSubmit}
             disabled={!selectedItemId || !alias.trim() || submitting}
-            className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={btnPrimary}
           >
             {submitting ? t("common.adding") : t("binding.addBinding")}
           </button>

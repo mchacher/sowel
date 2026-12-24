@@ -12,7 +12,7 @@ import { useMounted } from "../../lib/useMounted";
 import { useServices } from "../../store/useServices";
 import { useZones } from "../../store/useZones";
 import { SidePanel } from "../services/SidePanel";
-import { btnPrimary, btnSecondary, inputCls, labelCls, Refusal } from "../shared-access/ui";
+import { inputCls, labelCls, Refusal } from "../shared-access/ui";
 import type { Entry } from "./catalog";
 import { SourceValues } from "./DeviceAccess";
 import { currentChoices, deviceAccessOf, type NeedChoice } from "./needs";
@@ -20,6 +20,7 @@ import { OpenPairing } from "./OpenPairing";
 import { PlaceDevice } from "./PlaceDevice";
 import { capabilityName, refusalText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 const POLL_MS = 2_000;
 /** Beyond, the devices left without an equipment stay folded. */
@@ -518,7 +519,7 @@ function Reread({
       {error && <Refusal>{error}</Refusal>}
       <button
         type="button"
-        className={`${btnPrimary} mt-3`}
+        className={`${btnSecondary} mt-3`}
         disabled={state === "busy"}
         onClick={() => void read()}
       >

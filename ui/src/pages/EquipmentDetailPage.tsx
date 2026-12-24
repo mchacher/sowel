@@ -94,6 +94,7 @@ import { formatNumber } from "../lib/format";
 import { readEquipmentOrigin, type EquipmentOrigin } from "../lib/equipment-origin";
 import { flattenZonesWithPath } from "../lib/zone-path";
 import { mainHistoryAlias } from "../components/history/main-series";
+import { btnPrimary, btnSecondary, btnSecondarySm, btnText } from "../components/ui/buttons";
 
 export function EquipmentDetailPage() {
   useWsSubscription(["equipments", "devices", "energy"]);
@@ -250,11 +251,7 @@ export function EquipmentDetailPage() {
             {notFound || !failure ? t("equipments.notFound.message") : failure.message}
           </p>
           {!notFound && failure && (
-            <button
-              type="button"
-              onClick={retry}
-              className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150 cursor-pointer"
-            >
+            <button type="button" onClick={retry} className={`${btnSecondary} mt-4`}>
               <RefreshCw size={14} strokeWidth={1.5} />
               {t("common.retry")}
             </button>
@@ -368,7 +365,8 @@ export function EquipmentDetailPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowEditForm(true)}
-              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150 cursor-pointer"
+              className={`${btnSecondary} max-sm:w-10 max-sm:px-0`}
+              aria-label={t("common.edit")}
               title={t("common.edit")}
             >
               <Pencil size={14} strokeWidth={1.5} />
@@ -720,7 +718,7 @@ export function EquipmentDetailPage() {
                     </span>
                     <button
                       onClick={() => setShowMissingBindings(true)}
-                      className="px-2 py-1 text-micro font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors duration-150 flex-shrink-0"
+                      className={`${btnSecondarySm} flex-shrink-0`}
                     >
                       {t("binding.missingReview")}
                     </button>
@@ -734,10 +732,7 @@ export function EquipmentDetailPage() {
                       <Link2 size={13} strokeWidth={1.5} />
                       {t("equipments.dataBindings")}
                     </h4>
-                    <button
-                      onClick={() => setShowAddDataBinding(true)}
-                      className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-                    >
+                    <button onClick={() => setShowAddDataBinding(true)} className={btnText}>
                       <Plus size={11} strokeWidth={1.5} />
                       {t("common.add")}
                     </button>
@@ -821,10 +816,7 @@ export function EquipmentDetailPage() {
                       <Zap size={13} strokeWidth={1.5} />
                       {t("equipments.orderBindings")}
                     </h4>
-                    <button
-                      onClick={() => setShowAddOrderBinding(true)}
-                      className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-                    >
+                    <button onClick={() => setShowAddOrderBinding(true)} className={btnText}>
                       <Plus size={11} strokeWidth={1.5} />
                       {t("common.add")}
                     </button>
@@ -1130,10 +1122,7 @@ function DevicesSection({
         <span className="text-micro text-text-tertiary">{devices.length}</span>
         {open && (
           <div className="ml-auto" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={onChangeDevice}
-              className="flex items-center gap-1 px-2 py-1 text-micro font-medium text-primary border border-primary/30 rounded-sm hover:bg-primary-light transition-colors duration-150"
-            >
+            <button onClick={onChangeDevice} className={btnText}>
               {devices.length > 0 ? (
                 <>
                   <RefreshCw size={11} strokeWidth={1.5} /> {t("equipments.changeDevice")}
@@ -1258,18 +1247,14 @@ function ChangeDeviceModal({
 
         {/* Actions */}
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-border-light flex-shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-          >
+          <button type="button" onClick={onClose} className={btnSecondary}>
             {t("common.cancel")}
           </button>
           <button
             type="button"
             onClick={handleConfirm}
             disabled={selectedDeviceIds.length === 0 || saving}
-            className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={btnPrimary}
           >
             {saving ? t("common.saving") : t("common.save")}
           </button>

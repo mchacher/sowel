@@ -21,7 +21,7 @@ import { useServices } from "../store/useServices";
 import { localized, shownInput } from "../lib/service-text";
 import { UndoneNotice } from "../components/services/UndoneNotice";
 import { PluginIcon } from "../components/plugins/PluginIcon";
-import { btnPrimary, btnSecondary, Dialog, Refusal } from "../components/shared-access/ui";
+import { Dialog, Refusal } from "../components/shared-access/ui";
 import { Notice, OperationSteps, ServiceStateLabel } from "../components/services/ServiceBits";
 import { ServiceBanner } from "../components/services/ServiceBanner";
 import { ServiceLogs } from "../components/services/ServiceLogs";
@@ -43,6 +43,7 @@ import {
 import { capabilityName, cutOffBy, listNames, nameOf } from "../components/connections/texts";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 import { useServiceActions } from "../components/services/useServiceActions";
+import { btnPrimary, btnSecondary } from "../components/ui/buttons";
 
 /** Spec 238 — everything about one service, on one page. */
 export function ServiceInstancePage() {
@@ -332,11 +333,7 @@ function Settings({ instance, onEdit }: { instance: ServiceInstanceView; onEdit?
           )}
         </button>
         {onEdit && (
-          <button
-            type="button"
-            className={`${btnSecondary} inline-flex items-center gap-1.5 shrink-0`}
-            onClick={onEdit}
-          >
+          <button type="button" className={`${btnSecondary} shrink-0`} onClick={onEdit}>
             <Pencil size={14} strokeWidth={1.5} />
             {t("services.action.edit")}
           </button>
@@ -382,9 +379,7 @@ function HeaderButton({
   return (
     <button
       type="button"
-      className={`${
-        primary ? `${btnPrimary} w-full sm:w-auto` : `${btnSecondary} flex-1 sm:flex-none`
-      } inline-flex items-center justify-center gap-1.5`}
+      className={primary ? `${btnPrimary} w-full sm:w-auto` : `${btnSecondary} flex-1 sm:flex-none`}
       disabled={loading}
       onClick={onClick}
     >

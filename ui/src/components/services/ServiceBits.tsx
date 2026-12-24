@@ -4,10 +4,6 @@ import { CircleCheck, CircleX, Info, Loader2, TriangleAlert, type LucideIcon } f
 import type { ServiceProgress, ServiceState } from "../../types";
 import { serviceTone, type ServiceTone } from "../../lib/service-text";
 
-/** The link-like button of the services screens. */
-export const btnLink =
-  "py-2 text-small font-medium text-primary hover:underline underline-offset-2 disabled:opacity-50 cursor-pointer disabled:cursor-default";
-
 const DOT: Record<ServiceTone, string> = {
   ok: "bg-success",
   off: "bg-text-tertiary",

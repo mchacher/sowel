@@ -8,6 +8,7 @@ import type { CalendarSlot, CalendarModeAction } from "../types";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import { FIELD_LABEL } from "../components/ui/text-roles";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { btnPrimary, btnSecondary, choiceOff, choiceOn } from "../components/ui/buttons";
 
 export function CalendarPage() {
   useWsSubscription(["calendar", "modes"]);
@@ -107,11 +108,11 @@ export function CalendarPage() {
             {profiles.map((profile) => (
               <button
                 key={profile.id}
+                type="button"
+                aria-pressed={selectedProfileId === profile.id}
                 onClick={() => handleProfileChange(profile.id)}
                 className={`px-4 py-2 text-small font-medium rounded-sm transition-colors duration-150 ${
-                  selectedProfileId === profile.id
-                    ? "bg-primary-fill text-white"
-                    : "bg-border-light text-text-secondary hover:bg-border"
+                  selectedProfileId === profile.id ? choiceOn : choiceOff
                 }`}
               >
                 {calendarProfileLabel(profile, t)}
@@ -359,11 +360,11 @@ function SlotForm({
           {dayLabels.map((day) => (
             <button
               key={day.index}
+              type="button"
+              aria-pressed={days.includes(day.index)}
               onClick={() => toggleDay(day.index)}
               className={`px-2.5 py-1 text-micro font-medium rounded-sm transition-colors duration-150 ${
-                days.includes(day.index)
-                  ? "bg-primary-fill text-white"
-                  : "bg-border-light text-text-tertiary hover:bg-border"
+                days.includes(day.index) ? choiceOn : choiceOff
               }`}
             >
               {day.label}
@@ -425,14 +426,11 @@ function SlotForm({
         <button
           onClick={handleSubmit}
           disabled={days.length === 0 || !time || !hasModeActions || saving}
-          className="px-3 py-1.5 bg-primary-fill text-white text-caption font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50"
+          className={btnPrimary}
         >
           {submitLabel}
         </button>
-        <button
-          onClick={onCancel}
-          className="px-3 py-1.5 bg-border-light text-text-secondary text-caption font-medium rounded-sm hover:bg-border transition-colors duration-150"
-        >
+        <button onClick={onCancel} className={btnSecondary}>
           {t("common.cancel")}
         </button>
       </div>

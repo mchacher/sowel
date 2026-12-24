@@ -6,7 +6,8 @@ import {
   updateSharedAccessApp,
   type SharedAccessAppView,
 } from "../../api/sharedAccess";
-import { Refusal, btnPrimary, btnSecondary, inputCls, labelCls } from "../shared-access/ui";
+import { Refusal, inputCls, labelCls } from "../shared-access/ui";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 const SIZES = [180, 192, 512] as const;
 type Icons = Record<"180" | "192" | "512", string>;

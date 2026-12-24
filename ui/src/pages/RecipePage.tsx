@@ -9,13 +9,7 @@ import { ActivateRecipePanel } from "../components/recipes/ActivateRecipePanel";
 import { RecipeIconTile } from "../components/recipes/RecipeIconTile";
 import { useRecipePackages } from "../components/recipes/useRecipePackages";
 import { useZoneOptions } from "../components/recipes/useZoneOptions";
-import {
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
-  Dialog,
-  Refusal,
-} from "../components/shared-access/ui";
+import { Dialog, Refusal } from "../components/shared-access/ui";
 import { Switch } from "../components/ui/Switch";
 import { apiErrorText } from "../lib/api-error";
 import { categoryOf, localizedDescription, localizedName } from "../lib/plugin-categories";
@@ -26,6 +20,13 @@ import { useEquipments } from "../store/useEquipments";
 import { useRecipes } from "../store/useRecipes";
 import { useZones } from "../store/useZones";
 import type { PluginInfo, RecipeInfo } from "../types";
+import {
+  btnAdd,
+  btnDanger,
+  btnDangerFill,
+  btnPrimary,
+  btnSecondary,
+} from "../components/ui/buttons";
 
 /** Spec 242 — one recipe across the house. */
 export function RecipePage() {
@@ -172,7 +173,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
           type="button"
           onClick={() => setParams({ activate: "1" }, { state: { panelPushed: true } })}
           disabled={!canActivate}
-          className={`${btnPrimary} inline-flex items-center justify-center gap-1.5 shrink-0`}
+          className={`${btnAdd} shrink-0`}
         >
           <Plus size={14} strokeWidth={2} />
           {t("recipes.house.activate")}
@@ -252,7 +253,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
             {plugin.latestVersion && (
               <button
                 type="button"
-                className={`${btnPrimary} mt-2 mb-1 w-full inline-flex items-center justify-center gap-1.5`}
+                className={`${btnSecondary} mt-2 mb-1 w-full`}
                 disabled={updater.updating || busy}
                 onClick={() => void updater.update()}
               >
@@ -329,7 +330,7 @@ function RecipeBody({ plugin, reload }: { plugin: PluginInfo; reload: () => Prom
             </button>
             <button
               type="button"
-              className={asking === "pause" ? btnPrimary : btnDanger}
+              className={asking === "pause" ? btnPrimary : btnDangerFill}
               disabled={busy}
               onClick={() => void (asking === "pause" ? pauseAll() : uninstall())}
             >

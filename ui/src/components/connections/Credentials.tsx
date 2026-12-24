@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { revealServiceSecrets } from "../../api";
 import { useServiceActions } from "../services/useServiceActions";
-import { btnSecondary, Refusal } from "../shared-access/ui";
+import { Refusal } from "../shared-access/ui";
 import { CopyLine } from "./bits";
+import { btnSecondary } from "../ui/buttons";
 
 /** The users Sowel made on a service, for a program the admin connects by hand (spec 238, FR19). */
 export function Credentials({ id }: { id: string }) {

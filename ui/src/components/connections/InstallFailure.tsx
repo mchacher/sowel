@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { ServiceCatalogItem } from "../../types";
 import { useServices } from "../../store/useServices";
 import { Notice } from "../services/ServiceBits";
-import { btnSecondary } from "../shared-access/ui";
+import { btnSecondary } from "../ui/buttons";
 
 /** An install that stopped once its panel was closed: nothing else would tell. */
 export function InstallFailure({ services }: { services: ServiceCatalogItem[] }) {

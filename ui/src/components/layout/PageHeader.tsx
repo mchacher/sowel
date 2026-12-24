@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
 import { TOP_LEVEL_H1 } from "./page-title";
+import { btnAdd } from "../ui/buttons";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -37,26 +39,51 @@ export function PageHeader({ title, subtitle, actions, className = "mb-6" }: Pag
   );
 }
 
-interface PageHeaderButtonProps {
-  icon: LucideIcon;
+interface PageAddButtonProps {
   label: string;
-  onClick: () => void;
+  /** What it does, or the page it opens. */
+  onClick?: () => void;
+  to?: string;
+  disabled?: boolean;
+  title?: string;
+  expanded?: boolean;
 }
 
 /**
- * Primary header button. Below 640 px only the icon shows, in a 40×40 button;
- * the label stays as its accessible name.
+ * The one button of a page that adds to what it lists (spec 247), at the right
+ * of the header on every page. Below 640 px only the « + » shows, in a 40×40
+ * button; the label stays as its accessible name.
  */
-export function PageHeaderButton({ icon: Icon, label, onClick }: PageHeaderButtonProps) {
-  return (
+export function PageAddButton({
+  label,
+  onClick,
+  to,
+  disabled,
+  title,
+  expanded,
+}: PageAddButtonProps) {
+  const className = `${btnAdd} shrink-0 max-sm:w-10 max-sm:px-0`;
+  const content = (
+    <>
+      <Plus size={16} strokeWidth={2} />
+      <span className="hidden sm:inline">{label}</span>
+    </>
+  );
+  return to ? (
+    <Link to={to} aria-label={label} className={className}>
+      {content}
+    </Link>
+  ) : (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:h-auto sm:px-4 sm:py-2 shrink-0 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
+      aria-expanded={expanded}
+      disabled={disabled}
+      title={title}
+      className={className}
     >
-      <Icon size={16} strokeWidth={1.5} />
-      <span className="hidden sm:inline">{label}</span>
+      {content}
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { fetchLogs, setLogLevel } from "../api";
 import { useAuth } from "../store/useAuth";
 import type { LogEntry, LogLevel } from "../types";
 import { TOP_LEVEL_H1 } from "../components/layout/page-title";
+import { btnSecondarySm } from "../components/ui/buttons";
 
 const LOG_LEVELS: LogLevel[] = ["debug", "info", "warn", "error", "fatal"];
 
@@ -239,10 +240,7 @@ export function LogsPage() {
         </button>
 
         {/* Clear */}
-        <button
-          onClick={handleClear}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors cursor-pointer"
-        >
+        <button onClick={handleClear} className={btnSecondarySm}>
           <Trash2 size={14} />
           {t("logs.clear")}
         </button>

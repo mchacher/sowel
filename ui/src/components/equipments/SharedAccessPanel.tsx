@@ -4,8 +4,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { KeyRound, Loader2 } from "lucide-react";
 import { getSharedAccessGatePanel, setSharedAccessArmed } from "../../api";
 import { useSharedAccess } from "../../store/useSharedAccess";
-import { Refusal, Switch, btnPrimary, errorCode, useRefusalText } from "../shared-access/ui";
+import { Refusal, Switch, errorCode, useRefusalText } from "../shared-access/ui";
 import { ConfigRow } from "./ConfigRow";
+import { btnSecondary } from "../ui/buttons";
 
 /**
  * Spec 181 R8.31 — « Accès partagés » on a gate's own page, beside
@@ -116,7 +117,7 @@ export function SharedAccessPanel({
             <span className="flex-1" />
             <button
               type="button"
-              className={btnPrimary}
+              className={btnSecondary}
               onClick={() =>
                 navigate(`/shared-access?gate=${encodeURIComponent(equipmentId)}&new=1`)
               }
