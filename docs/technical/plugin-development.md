@@ -476,9 +476,9 @@ Read methods (`getAll`, `getById`, `getDeviceData`, `getDeviceDataValue`, `logSu
 
 ### 4. Errors in lifecycle methods are confined
 
-A throw in `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` is **logged with your plugin id** and replaced by a safe default (`undefined`, `"error"`, `false`, `[]`, `null`). The Sowel core keeps running.
+A throw in `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` is **logged with your plugin id** and replaced by a safe default (`undefined`, `"error"`, `false`, `[]`, `null`). The Sowel core keeps running.
 
-A throw in `start()`, `stop()`, `executeOrder()` or `handleOAuthCallback()` is still logged but **rethrown** because the caller (registry, recipe engine, OAuth route) needs to react.
+A throw in `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` or `pairing.open()` / `close()` is still logged but **rethrown** because the caller (registry, recipe engine, the admin waiting for an answer) needs to react. The message is the reason a caller of the API gets: write it for a person.
 
 You are free to throw inside any lifecycle method without worrying about taking down Sowel.
 
@@ -532,6 +532,14 @@ interface IntegrationPlugin {
   refresh?(): Promise<void>;
   getPollingInfo?(): { lastPollAt: string; intervalMs: number } | null;
   getStatusDetail?(): string | null;
+  readonly pairing?: PairingControl;
+}
+
+/** For an integration whose devices have to be let in, such as a radio network. */
+interface PairingControl {
+  open(seconds: number, network?: string): Promise<void>; // resolves once it is really open
+  close(): Promise<void>;
+  state(): { open: boolean; secondsLeft: number; joining: number; networks?: string[] };
 }
 
 type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "error";
@@ -552,6 +560,9 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 | `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.                                                                                                                           |
 | `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear. The core replaces any `state` parameter of the URL with its own single-use one and checks it on the callback: do not rely on yours. |
 | `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                                                                                                                                                   |
+
+!!! tip "`pairing`: adding a device from Sowel"
+With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
 
 !!! warning "Polling plugins: implement `getPollingInfo()`"
 Since spec 141, Sowel watches every order it dispatches and expects the equipment to report

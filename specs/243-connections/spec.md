@@ -58,6 +58,7 @@ This spec merges the three pages into one, "Connections", and keeps two notions:
 - The fault, if any, with its action (FR8). A newer version, with "Update" and a link to what it brings; if it failed, why.
 - **Settings**: every setting of the integration, credentials included, plus the inputs of the services it is the only one able to use (the Zigbee dongle and channel). One form for both. Settings filled by a service are not shown. A stored password reads "Hidden" and is kept when its field is left empty. Technical settings are folded.
 - When the integration uses several instances of one service (two Zigbee dongles), their inputs are grouped under each instance's name, and "Add another one" installs one more.
+- "Stop using" sets one of them aside, after a confirmation. Its devices stay in Sowel with their equipments, offline, and are the same ones when it is used again.
 - **Services used**: each one with its state and a link, and "Change" (FR6).
 - "Pause" and "Remove". Pausing is today's disabling.
 - An integration missing from the catalogue (personal source) has the same page, from its own manifest.
@@ -123,6 +124,7 @@ One fault per integration, the first that applies. It gives the text of the row 
 - Missing means `requires` not met in the sense of spec 238 (`PluginRequirementView.met`), never "Connected" beside it.
 - A service is an integration's own when no other integration of the catalogue can use it. Its fault is then the integration's.
 - The fault of a shared service is said once, on top of the list, with the button that fixes it and the integrations it stops, the paused ones left out. If several services of a chain are down, each says its own fault: a USB dongle unplugged while the broker is stopped is not hidden by it.
+- A service meant to run that stays down for two minutes raises an alarm, as one that keeps restarting does. One the admin stopped does not.
 - "No connection" shows `statusDetail` when the integration gives one, and links to the logs filtered on it. Refused credentials read this way: no plugin tells them apart from another failure.
 - The maker's site sends back to the integration's page, which says whether the account is linked.
 
@@ -164,21 +166,23 @@ Names, groups, ways to add a device, needs, probes, labels of capabilities and a
 
 ## Acceptance criteria
 
-- [ ] AC1: an admin finds everything the three former pages offered under Connections, personal sources, updates, manual install and install without starting included. Former addresses open the right page.
+- [x] AC1: an admin finds everything the three former pages offered under Connections, personal sources, updates, manual install and install without starting included. Former addresses open the right page.
 - [ ] AC2: on an empty Sowel with a Zigbee dongle, Zigbee works after one form and one button, without opening another page.
-- [ ] AC3: closing the browser during that install does not stop it.
-- [ ] AC4: a failure in the middle, then "Try again", ends with a working integration and no duplicate service.
-- [ ] AC5: the second integration that needs a broker is added without a question about it.
-- [ ] AC6: Tasmota can go from an external broker to Mosquitto, alone or with the others, without being removed.
-- [ ] AC7: changing the broker of Zigbee moves its Zigbee2MQTT too, and devices keep their names and equipments.
-- [ ] AC8: each fault of FR8 shows the right text and an action that works.
-- [ ] AC9: an integration whose required service is missing is never shown as connected.
+- [x] AC3: closing the browser during that install does not stop it.
+- [x] AC4: a failure in the middle, then "Try again", ends with a working integration and no duplicate service.
+- [x] AC5: the second integration that needs a broker is added without a question about it.
+- [x] AC6: Tasmota can go from an external broker to Mosquitto, alone or with the others, without being removed.
+- [x] AC7: changing the broker of Zigbee moves its Zigbee2MQTT too, and devices keep their names and equipments.
+- [x] AC8: each fault of FR8 shows the right text and an action that works.
+- [x] AC9: an integration whose required service is missing is never shown as connected.
 - [ ] AC10: Zigbee removed with its data kept, then added again on the same dongle, finds its devices without pairing.
-- [ ] AC11: from a public address, the values to copy show the local address of the machine.
-- [ ] AC12: a made-up integration and a made-up service, present only as data in the tests, install, fail, change source and uninstall like the real ones.
-- [ ] AC13: no refused call is silent.
-- [ ] AC14: no horizontal scroll at 360 px; dark theme, French and English, keyboard: a dialog takes the focus, keeps it and gives it back.
-- [ ] AC15: from the list, without opening a page: the state of everything, restart, pause, stop, update and the action of each fault.
+- [x] AC11: from a public address, the values to copy show the local address of the machine.
+- [x] AC12: a made-up integration and a made-up service, present only as data in the tests, install, fail, change source and uninstall like the real ones.
+- [x] AC13: no refused call is silent.
+- [x] AC14: no horizontal scroll at 360 px; dark theme, French and English, keyboard: a dialog takes the focus, keeps it and gives it back.
+- [x] AC15: from the list, without opening a page: the state of everything, restart, pause, stop, update and the action of each fault.
+
+AC2 and AC10 passed on a real Docker with a stand-in for Zigbee2MQTT. They stay open until tried with a real dongle.
 
 ## Edge cases
 

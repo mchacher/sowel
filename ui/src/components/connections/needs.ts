@@ -279,7 +279,8 @@ export function deviceAccessOf(
     const port = house.services
       .find((s) => s.id === service.serviceId)
       ?.manifest.ports?.find((p) => p.publish)?.publish?.hostPort;
-    if (access && door && port) return { ...access, port, open: service.inputs[door] === true };
+    if (access && door && port)
+      return { ...access, port, door, open: service.inputs[door] === true };
   }
   return null;
 }

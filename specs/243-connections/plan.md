@@ -29,10 +29,10 @@ Four pull requests, each one releasable. A and B change nothing visible. C repla
 
 ### Slice D: adding a device
 
-- [ ] D.1 Panel for `push` and `account`, local address, equipment placement
-- [ ] D.2 `pairing` in the plugin contract and its routes
+- [x] D.1 Panel for `push` and `account`, local address, equipment placement
+- [x] D.2 `pairing` in the plugin contract and its routes
 - [ ] D.3 `sowel-plugin-zigbee2mqtt`: pairing, minor release, registry bump
-- [ ] D.4 Docs
+- [x] D.4 Docs
 
 ## Test plan
 

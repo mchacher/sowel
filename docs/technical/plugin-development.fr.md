@@ -445,9 +445,9 @@ Les méthodes de lecture (`getAll`, `getById`, `getDeviceData`, `getDeviceDataVa
 
 ### 4. Les erreurs des méthodes lifecycle sont confinées
 
-Un throw dans `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
+Un throw dans `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` est **loggé avec l'id de votre plugin** et remplacé par une valeur par défaut sûre (`undefined`, `"error"`, `false`, `[]`, `null`). Le core Sowel continue à tourner.
 
-Un throw dans `start()`, `stop()`, `executeOrder()` ou `handleOAuthCallback()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, route OAuth) doit pouvoir réagir.
+Un throw dans `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` ou `pairing.open()` / `close()` est toujours loggé mais **rethrown** parce que l'appelant (registry, moteur de recettes, l'admin qui attend une réponse) doit pouvoir réagir. Le message est la raison que reçoit l'appelant de l'API : écrivez-le pour une personne.
 
 Le core remplace tout paramètre `state` de l'URL renvoyée par `getOAuthUrl()` par le sien, à usage unique, et le vérifie au retour : ne comptez pas sur le vôtre.
 
@@ -488,6 +488,14 @@ interface IntegrationPlugin {
   refresh?(): Promise<void>;
   getPollingInfo?(): { lastPollAt: string; intervalMs: number } | null;
   getStatusDetail?(): string | null;
+  readonly pairing?: PairingControl;
+}
+
+/** Pour une intégration dont les appareils doivent être autorisés, comme un réseau radio. */
+interface PairingControl {
+  open(seconds: number, network?: string): Promise<void>; // rend la main une fois le réseau vraiment ouvert
+  close(): Promise<void>;
+  state(): { open: boolean; secondsLeft: number; joining: number; networks?: string[] };
 }
 
 type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "error";
@@ -506,6 +514,9 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 | `refresh()`           | Non     | Force un rafraîchissement immédiat (par ex. re-poll de l'API cloud). Appelé depuis le bouton refresh de l'UI.      |
 | `getPollingInfo()`    | Non     | Retourne le timestamp du dernier poll et l'intervalle. Affiché dans l'UI intégrations pour les plugins en polling. |
 | `getStatusDetail()`   | Non     | Une phrase courte qui dit pourquoi le plugin n'est pas connecté et quoi vérifier. Affichée sous le statut.         |
+
+!!! tip "`pairing` : ajouter un appareil depuis Sowel"
+Avec lui, **Ajouter un appareil** sur la page de l'intégration lance lui-même la recherche. Sans lui, la page renvoie à l'interface du service qui appaire. `open()` est appelé avec 254 secondes au plus et échoue avec la raison quand rien n'a été ouvert. `close()` est appelé à la fermeture du panneau, même si `open()` n'a pas encore répondu. `state()` est lu toutes les deux secondes et doit répondre de mémoire : `joining` compte les appareils vus mais pas encore décrits, et `networks` liste les réseaux entre lesquels choisir quand il y en a plusieurs, celui par défaut en premier. Un appareil qui a rejoint le réseau s'annonce par `upsertFromDiscovery()`, comme les autres. L'entrée du plugin dans le registre porte `connection.kind: "pairing"`.
 
 ---
 

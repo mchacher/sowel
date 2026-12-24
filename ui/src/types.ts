@@ -2069,8 +2069,22 @@ export interface IntegrationInfo {
    * not loaded at boot, regardless of `configured` or its runtime `status`. */
   enabled?: boolean;
   supportsOAuth?: boolean;
+  /** Spec 243: Sowel can open its network to a new device. */
+  supportsPairing?: boolean;
+  /** Spec 243: it can read its list of devices again. */
+  supportsRefresh?: boolean;
   /** Spec 230 — a core integration (Solite, the annexes' devices): no settings, no actions. */
   core?: boolean;
+}
+
+/** Spec 243: whether an integration lets a new device in, and for how long. */
+export interface PairingState {
+  open: boolean;
+  secondsLeft: number;
+  /** Devices heard but not known yet. */
+  joining: number;
+  /** The networks one can choose from, when there are several. */
+  networks?: string[];
 }
 
 // ============================================================
@@ -2589,6 +2603,8 @@ export interface ServiceCatalogItem {
     network: "sowel" | "host";
     provides: { capability: string }[];
     preciousData?: boolean;
+    /** Set when it has pages of its own. */
+    ui?: object;
     /** `publish`: opened to the home network when this input is on. */
     ports?: { port: number; protocol: string; publish?: { input: string; hostPort: number } }[];
   };

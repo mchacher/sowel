@@ -2,7 +2,7 @@ import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { DeviceManager } from "../devices/device-manager.js";
-import type { IntegrationPlugin } from "../integrations/integration-registry.js";
+import type { IntegrationPlugin, PairingControl } from "../integrations/integration-registry.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import type { EngineEvent } from "../shared/types.js";
 
@@ -38,10 +38,19 @@ export const ALLOWED_EMIT_TYPES: ReadonlySet<EngineEvent["type"]> = new Set<Engi
 
 /**
  * Methods on IntegrationPlugin whose errors must propagate back to the
- * caller. Other async methods (refresh, getStatus, etc.) are swallowed
- * to avoid a buggy plugin tearing down the core.
+ * caller: each is asked for by someone who has to be told (spec 243 for
+ * `refresh` and the pairing). The others are swallowed to avoid a buggy plugin
+ * tearing down the core.
  */
-const RETHROW_METHODS = new Set(["start", "stop", "executeOrder", "handleOAuthCallback"]);
+const RETHROW_METHODS = new Set([
+  "start",
+  "stop",
+  "executeOrder",
+  "handleOAuthCallback",
+  "refresh",
+  "pairing.open",
+  "pairing.close",
+]);
 
 /** Default slow-call threshold for the wrapper warning. */
 const SLOW_CALL_MS = 1000;
@@ -298,9 +307,8 @@ export function makeDeviceManagerProxy(
 
 /**
  * Wrap the plugin's lifecycle methods so a throw is logged with
- * pluginId context and either rethrown (start, stop, executeOrder,
- * handleOAuthCallback — callers need the error) or swallowed (refresh,
- * getStatus, etc. — degraded view, no crash).
+ * pluginId context and either rethrown (`RETHROW_METHODS`: callers need the
+ * error) or swallowed (getStatus, etc. — degraded view, no crash).
  *
  * Also records per-call duration and emits a `warn` line above the
  * slow-call threshold so a runaway plugin is visible in logs.
@@ -342,6 +350,10 @@ export function wrapPluginMethods(
     };
   }
 
+  // A plugin written before this contract may have a member of the same name.
+  const given = plugin.pairing as Partial<PairingControl> | undefined;
+  const whole = [given?.open, given?.close, given?.state].every((f) => typeof f === "function");
+  const pairing = whole ? plugin.pairing : undefined;
   return {
     id: plugin.id,
     name: plugin.name,
@@ -374,5 +386,14 @@ export function wrapPluginMethods(
           plugin.handleOAuthCallback.bind(plugin),
         ) as IntegrationPlugin["handleOAuthCallback"])
       : undefined,
+    pairing: pairing && {
+      open: wrapAsync("pairing.open", pairing.open.bind(pairing)) as PairingControl["open"],
+      close: wrapAsync("pairing.close", pairing.close.bind(pairing)) as PairingControl["close"],
+      state: wrapSync("pairing.state", pairing.state.bind(pairing), {
+        open: false,
+        secondsLeft: 0,
+        joining: 0,
+      }),
+    },
   };
 }

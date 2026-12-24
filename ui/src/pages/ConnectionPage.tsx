@@ -21,14 +21,15 @@ import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
-import { useServiceActions } from "../components/services/useServiceActions";
 import {
+  btnAdd,
   btnDanger,
   btnPrimary,
   btnSecondary,
   Dialog,
   Refusal,
 } from "../components/shared-access/ui";
+import { AddDevicePanel } from "../components/connections/AddDevicePanel";
 import { Fact, SubPage } from "../components/connections/bits";
 import { entryOf, ownerOf, type Entry, type Field } from "../components/connections/catalog";
 import {
@@ -151,6 +152,7 @@ function Body({
     service: ServiceInstanceView;
     left: string[];
   } | null>(null);
+  const [placing, setPlacing] = useState(false);
   const { running, error, act, signIn, clearError } = useIntegrationActions(id, house.entries);
   const update = usePackageUpdate(id, {
     onUpdated: () => {
@@ -175,6 +177,13 @@ function Body({
   const own = house.instances.filter((i) => ownerOf(i, house.entries) === id);
   const filled = new Set(sources.flatMap((s) => s.settings));
   const fields = entry.fields.filter((f) => !filled.has(f.key));
+
+  // One that does not run could not bring a device in.
+  const canAdd =
+    ["pairing", "push", "account"].includes(entry.kind) &&
+    integration.status === "connected" &&
+    fault?.kind !== "own" &&
+    fault?.kind !== "shared";
 
   /** These instances, and no other: one more, or one less. */
   const use = (capability: string, instanceIds: string[]) =>
@@ -239,7 +248,27 @@ function Body({
             )}
           </div>
         </div>
+        {canAdd && deviceCount > 0 && (
+          <button
+            type="button"
+            className={`${btnAdd} hidden sm:inline-flex h-9 px-4 shrink-0`}
+            onClick={() => setPlacing(true)}
+          >
+            <Plus size={16} strokeWidth={2} />
+            {t("connections.addDevice.action")}
+          </button>
+        )}
       </header>
+      {canAdd && deviceCount > 0 && (
+        <button
+          type="button"
+          className={`${btnAdd} sm:hidden w-full h-10 mb-5`}
+          onClick={() => setPlacing(true)}
+        >
+          <Plus size={16} strokeWidth={2} />
+          {t("connections.addDevice.action")}
+        </button>
+      )}
 
       <div className="space-y-3 mb-6 empty:hidden">
         <SignedIn name={entry.name} connected={integration.status === "connected"} />
@@ -328,24 +357,17 @@ function Body({
         {!fault && deviceCount === 0 && entry.kind !== "none" && (
           <section className="card px-5 py-5">
             <h2 className="text-body font-semibold text-text">{t("connections.noDevice.title")}</h2>
-            {entry.kind === "pairing" && own.map((s) => <OpenPairing key={s.id} service={s} />)}
-            <p className="text-small text-text-secondary mt-1">
-              {entry.guide?.how ?? t("connections.noDevice.text")}
-            </p>
-            {entry.menu && (
-              <p className="text-small text-text-secondary mt-1">
-                {t("connections.noDevice.menu", { menu: entry.menu })}
-              </p>
+            <p className="text-small text-text-secondary mt-1">{t("connections.noDevice.text")}</p>
+            {canAdd && (
+              <button
+                type="button"
+                className={`${btnAdd} h-10 sm:h-9 px-4 mt-3`}
+                onClick={() => setPlacing(true)}
+              >
+                <Plus size={16} strokeWidth={2} />
+                {t("connections.addDevice.action")}
+              </button>
             )}
-            {entry.kind === "push" &&
-              sources.map((s) => (
-                <Values
-                  key={s.capability}
-                  integration={integration}
-                  capability={s.capability}
-                  house={house}
-                />
-              ))}
           </section>
         )}
         {fields.length + own.length > 0 && (
@@ -470,6 +492,14 @@ function Body({
                 : null,
             );
           }}
+        />
+      )}
+      {placing && (
+        <AddDevicePanel
+          integration={integration}
+          entry={entry}
+          house={house}
+          onClose={() => setPlacing(false)}
         />
       )}
       {adding && (
@@ -685,27 +715,6 @@ function FaultNotice({
         </Notice>
       );
   }
-}
-
-/** Pairing is opened in the interface of the service that does it. */
-function OpenPairing({ service }: { service: ServiceInstanceView }) {
-  const { t } = useTranslation();
-  const { running, error, openUi } = useServiceActions(service.id);
-  if (!service.hasUi) return null;
-  return (
-    <div className="mt-1 text-small text-text-secondary">
-      <p>{t("connections.noDevice.pairing", { name: service.name })}</p>
-      <button
-        type="button"
-        className={`${btnSecondary} my-2`}
-        disabled={running !== null}
-        onClick={() => void openUi()}
-      >
-        {t("connections.page.open", { name: service.name })}
-      </button>
-      {error && <Refusal>{error}</Refusal>}
-    </div>
-  );
 }
 
 /** Where the devices are to send, as it is now. */

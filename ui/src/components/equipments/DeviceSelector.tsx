@@ -9,45 +9,9 @@ import {
   type BindingCandidate,
 } from "../../lib/binding-candidates";
 import { freeCandidates } from "../../lib/binding-utils";
-import { EQUIPMENT_TYPE_CATEGORIES } from "./equipment-type-meta";
+import { isCompatibleDevice, looksLikeWaterValve } from "./device-types";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
-import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
-import { isThermostatDevice } from "../../lib/thermostat-contract";
 import { formatPower } from "../../lib/format";
-
-/** Maps EquipmentType to required data keys for filtering (when category alone is too broad). */
-const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
-  // thermostat: no entry — compatibility is the contract identity (spec 177),
-  // a `setpoint` data category or a `set_setpoint` order category, never the
-  // raw Panasonic key `targetTemperature` this used to require.
-  weather_forecast: ["j1_condition"],
-  media_player: ["volume", "input_source"],
-  water_valve: ["flow", "irrigation_capacity", "irrigation_duration", "irrigation_interval"],
-  // Pool equipments are key-driven because vendor data categories are noisy
-  // (Tasmota emits category="generic" for relays and "position" for shutters).
-  // Match on common relay / shutter keys so multi-channel devices appear.
-  pool_pump: ["power1", "power2", "power3", "power4", "POWER", "state"],
-  pool_cover: [
-    "shutter_position",
-    "shutter1_position",
-    "shutter2_position",
-    "shutter_state",
-    "shutter1_state",
-    "shutter2_state",
-  ],
-};
-
-/** Data keys that strongly indicate a smart water valve (used to exclude from light/switch lists). */
-const WATER_VALVE_MARKERS = new Set([
-  "flow",
-  "irrigation_capacity",
-  "irrigation_duration",
-  "irrigation_interval",
-]);
-
-function looksLikeWaterValve(device: DeviceWithData): boolean {
-  return device.data.some((d) => WATER_VALVE_MARKERS.has(d.key));
-}
 
 // Spec 150 — CANDIDATE_BASED_TYPES now lives in the shared binding-candidates
 // module (single source of truth with the backend and bindingUtils). A device
@@ -131,41 +95,20 @@ export function DeviceSelector({
     boundDataKeysByDevice,
   ]);
 
-  const categories = EQUIPMENT_TYPE_CATEGORIES[equipmentType];
-  const requiredKeys = EQUIPMENT_TYPE_DATA_KEYS[equipmentType];
-  let compatible: DeviceWithData[] = isCandidateBased
-    ? availableDevices.filter((d) => (candidatesByDevice.get(d.id)?.length ?? 0) > 0)
-    : equipmentType === "thermostat"
-      ? availableDevices.filter((d) => isThermostatDevice(d.data, d.orders ?? []))
-      : // Spec 182 — a charger is identified by its contract categories; spec 193
-        // — then the energy meters, for a charger that reports nothing itself.
-        equipmentType === "ev_charger"
-        ? [
-            ...availableDevices.filter((d) => isEvChargerDevice(d.data, d.orders ?? [])),
-            ...availableDevices.filter((d) => isMeteredChargerDevice(d.data, d.orders ?? [])),
-          ]
-        : // Spec 183 — a car is identified by its traction-battery level.
-          equipmentType === "electric_vehicle"
-          ? availableDevices.filter((d) => isElectricVehicleDevice(d.data, d.orders ?? []))
-          : requiredKeys
-            ? availableDevices.filter((device) =>
-                device.data.some((d) => requiredKeys.includes(d.key)),
-              )
-            : categories && categories.length > 0
-              ? availableDevices.filter((device) =>
-                  device.data.some((d) => categories.includes(d.category)),
-                )
-              : availableDevices;
-
-  // Spec 150 — gate is candidate-based: blind single-button gates (Somfy RTS
-  // gate_trigger), LoRa R1..R4 relays, Zigbee on/off relays (SONOFF MINI-ZBD)
-  // and contact-only sensors all yield candidates, so the former gate-specific
-  // filter here is gone.
-
+  let compatible: DeviceWithData[] = availableDevices.filter((d) =>
+    isCandidateBased
+      ? (candidatesByDevice.get(d.id)?.length ?? 0) > 0
+      : isCompatibleDevice(equipmentType, d),
+  );
   // Exclude smart water valves from light/switch creation flows so they don't
   // pollute the list (their `state` is misclassified as `light_state`).
   if (equipmentType === "light_onoff" || equipmentType === "switch") {
     compatible = compatible.filter((device) => !looksLikeWaterValve(device));
+  }
+  // Spec 193 — the real chargers, then the energy meters.
+  if (equipmentType === "ev_charger") {
+    const own = compatible.filter((d) => isEvChargerDevice(d.data, d.orders ?? []));
+    compatible = [...own, ...compatible.filter((d) => !own.includes(d))];
   }
 
   const baseDevices = showAll ? availableDevices : compatible;

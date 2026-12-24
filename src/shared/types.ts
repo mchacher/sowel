@@ -2401,6 +2401,20 @@ export interface IntegrationInfo {
   offlineDeviceCount: number;
   /** True if the integration supports OAuth 2.0 authorization flow */
   supportsOAuth?: boolean;
+  /** Spec 243: Sowel can open its network to a new device. */
+  supportsPairing?: boolean;
+  /** Spec 243: it can read its list of devices again. */
+  supportsRefresh?: boolean;
+}
+
+/** Spec 243: whether an integration lets a new device in, and for how long. */
+export interface PairingState {
+  open: boolean;
+  secondsLeft: number;
+  /** Devices heard but not known yet. */
+  joining: number;
+  /** The networks one can choose from, when there are several. */
+  networks?: string[];
 }
 
 // ============================================================
