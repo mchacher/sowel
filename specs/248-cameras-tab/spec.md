@@ -1,0 +1,63 @@
+# Spec 248: Cameras tab
+
+- **Status**: implemented, unreleased
+- **Related**: spec 133 (camera equipment), spec 196 (navigation), spec 208 (phone bar), issue #1264
+
+## Context
+
+A camera is an equipment of a room (spec 133). To look at the cameras of a house, one has to know in which room each one is. On the phone, the dashboard tile of a camera shows an icon and no picture.
+
+A camera whose monitoring is off serves no picture (measured on a Netatmo Indoor Camera Advance, 2026-12-24: HTTP 500). Sowel shows « Snapshot unavailable » in red with a retry button, as for a fault.
+
+The maintainer chose this design on 2026-12-24, on a clickable mockup.
+
+## Goals
+
+1. One place that shows every camera of the house, one tap away on a phone.
+2. A camera stays an equipment of its room: nothing moves, nothing to configure.
+3. A camera switched off by the household does not look broken.
+
+## Non-goals
+
+- Live view in the list. It stays on the camera's page.
+- A picture in the phone dashboard tile: the tile would only show a narrow strip of it. The tab replaces that need.
+- Choosing or reordering the tabs.
+
+## Functional rules
+
+- **FR1** `/cameras` lists the enabled `camera` equipments, in the order of the rooms, then by name. Any signed-in user can open it.
+- **FR2** Each card has the picture (refreshed every 30 s), its age, the name, the room, and the monitoring button when the camera has that order. The picture opens the camera's page, whose back link returns to Cameras.
+- **FR3** The phone bar has a Cameras tab when the house has at least one enabled camera. The bar holds five tabs at most, « Plus » included.
+- **FR4** When the house has both cameras and energy data, Modes leaves the bar and becomes the first entry of « Plus ». Otherwise it stays in the bar. Without a camera, nothing changes.
+- **FR5** On a computer, the sidebar has a Cameras entry after Maison under the same condition. Modes stays where it is.
+- **FR6** The Cameras tab stays selected on a camera's page opened from it.
+- **FR7** When a camera reports its monitoring off and serves no picture, every view says so in a neutral colour: words on the Cameras page and the camera's page, an icon on the dashboard tile (computer) and the room's row. A camera that still serves a picture with monitoring off shows it.
+- **FR8** A change of monitoring asks for a new picture at once.
+- **FR9** The last detection is written in the user's language: person, animal, vehicle, movement. An unknown kind is shown as the camera sent it.
+- **FR10** An order that fails says why under the camera.
+
+## Edge cases
+
+| Case                                         | Behaviour                                              |
+| -------------------------------------------- | ------------------------------------------------------ |
+| No camera, `/cameras` opened by its address  | « No camera », with how one gets there                 |
+| Camera without the monitoring order          | No button                                              |
+| Camera that does not report its monitoring   | Never « monitoring is off »; a failure stays a failure |
+| Camera whose room is not loaded              | Listed last, without a room                            |
+| Refresh that fails after a picture was shown | The last picture stays, its age tells how old it is    |
+
+## Acceptance criteria
+
+- [x] AC1 The four combinations of cameras and energy give the tabs of FR3 and FR4.
+- [x] AC2 Modes opens from « Plus » when it left the bar.
+- [x] AC3 The page shows picture, room and monitoring, and switches the monitoring.
+- [x] AC4 Monitoring off without a picture is said in words, without a retry; a fault keeps its retry.
+- [x] AC5 The camera's page returns to Cameras, with the tab selected.
+- [ ] AC6 Checked on a real installation with three Netatmo cameras.
+
+## Docs delta
+
+- `docs/user/equipments.md` and `.fr.md`: the Cameras page, the monitoring-off notice.
+- `docs/user/modes.md` and `.fr.md`: where Modes is on a phone.
+- `docs/user/dashboard.md` and `.fr.md`: where the pictures are.
+- `design-system/components/mobile-tabbar.md`, `design-system/components.md`: the tab rule.

@@ -9,6 +9,8 @@ import {
 import { Camera } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
+import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { isMonitoringOff } from "../../lib/cameras";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
 import { SensorValues } from "../equipments/SensorValues";
 import { LightControl } from "../equipments/LightControl";
@@ -309,7 +311,7 @@ export function CompactEquipmentCard({
        * can't carry the Authorization header the media-proxy route needs). */}
       {isCamera && hasCameraSnapshot && (
         <RowReadings>
-          <CompactCameraThumbnail equipmentId={equipment.id} />
+          <CompactCameraThumbnail equipment={equipment} />
         </RowReadings>
       )}
 
@@ -671,12 +673,15 @@ const COMPACT_SNAPSHOT_REFRESH_MS = 60_000;
 
 /** Small snapshot thumbnail for the zone row, refreshed less often than the
  * equipment detail page's own view since many rows may be visible at once. */
-function CompactCameraThumbnail({ equipmentId }: { equipmentId: string }) {
-  const { url } = useCameraSnapshot(equipmentId, true, COMPACT_SNAPSHOT_REFRESH_MS);
+function CompactCameraThumbnail({ equipment }: { equipment: EquipmentWithDetails }) {
+  const off = isMonitoringOff(equipment);
+  const { url, error } = useCameraSnapshot(equipment.id, true, COMPACT_SNAPSHOT_REFRESH_MS, !off);
 
   return (
     <div className="w-11 h-8 rounded-sm bg-black/80 overflow-hidden flex items-center justify-center flex-shrink-0">
-      {url ? (
+      {off && (error || !url) ? (
+        <CameraOffNotice compact />
+      ) : url ? (
         <img src={url} alt="" className="w-full h-full object-cover" />
       ) : (
         <Camera size={14} strokeWidth={1.5} className="text-white/40" />

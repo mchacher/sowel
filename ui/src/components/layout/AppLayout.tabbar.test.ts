@@ -48,7 +48,7 @@ describe("phone tab bar (#1264)", () => {
     const at = src.indexOf("function MobileNavLink");
     const body = src.slice(at, src.indexOf("\n}\n", at));
     expect(body).toMatch(
-      /isActive\s*\?\s*`\$\{TAB_SELECTED_CLASS\} bg-text\/8 text-primary font-semibold`/,
+      /isActive \|\| selected\s*\?\s*`\$\{TAB_SELECTED_CLASS\} bg-text\/8 text-primary font-semibold`/,
     );
     expect(body).toMatch(/:\s*`\$\{TAB_CLASS\} text-text-secondary font-medium`/);
   });

@@ -17,6 +17,8 @@ Think of modes as presets for your entire home. Instead of manually turning off 
 
 Several modes can be active together: Night and Guests, for example. When some modes must exclude each other, such as Home, Away and Holidays, put them in a [group](#mode-groups).
 
+On a phone, Modes is a tab of the bottom bar. In a house that has both cameras and energy data, it is the first entry of the **More** menu instead.
+
 ![Modes page with three named profiles and a toggle to activate the current mode](../screenshots/modes-en.png)
 
 ## Creating a mode

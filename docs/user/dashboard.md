@@ -40,7 +40,7 @@ On a phone, a small sign in the top-right corner of each tile tells you what a t
 - **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather, washing machine);
 - **shield**: the tap asks you to slide to confirm before anything moves: a single-command gate with **Confirmation before action** turned on, and the timed tile of such a gate. A guarded gate with several commands shows **›**: its panel opens, and its buttons ask there.
 
-A tile with no sign does nothing on a tap, and does not press in under your finger: meters, solar panels, cameras. A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
+A tile with no sign does nothing on a tap, and does not press in under your finger: meters, solar panels, cameras. The pictures of the cameras are in the [Cameras tab](equipments.md#the-cameras-page). A disabled equipment is never switched from its tile. A car whose last report is old shows its age at the end of the state line.
 
 To reach the equipment's own page (its 24-hour chart, its settings), click the **tile title** on a computer, or tap **Open the page ›** at the foot of the panel a tile opens on a phone. **Back** on that page returns to the dashboard.
 

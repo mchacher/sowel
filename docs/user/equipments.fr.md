@@ -345,6 +345,14 @@ Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte d
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
 
+##### La page Caméras
+
+Dès que la maison a une caméra activée, une entrée **Caméras** apparaît : un onglet dans la barre du bas sur téléphone, une ligne dans le menu sur ordinateur. La page montre toutes les caméras les unes sous les autres, avec leur dernière image (renouvelée toutes les 30 secondes), l'âge de cette image, la pièce et, si la caméra le permet, le bouton qui active ou coupe la surveillance. Touchez une image pour ouvrir la page de la caméra, où se trouvent le direct et les autres commandes. Chaque caméra reste aussi dans sa pièce, comme tout autre équipement.
+
+Sur téléphone, la barre tient cinq onglets au plus. Dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** passe en tête du menu **Plus**.
+
+Une caméra dont la surveillance est coupée peut ne fournir aucune image. Sowel écrit alors « Pas d'image, la surveillance est coupée » : rien n'est en panne, réactivez la surveillance pour retrouver l'image.
+
 ### Autre
 
 #### Prise ou relais

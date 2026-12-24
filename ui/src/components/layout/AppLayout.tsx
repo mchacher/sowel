@@ -19,6 +19,7 @@ import { useEquipments } from "../../store/useEquipments";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
 import { useAuth } from "../../store/useAuth";
 import {
+  Camera,
   Home,
   Layers,
   LayoutDashboard,
@@ -69,7 +70,13 @@ import { useUiState } from "../../store/useUiState";
 import { useModes } from "../../store/useModes";
 import { getSettings } from "../../api";
 import { useSharedAccess } from "../../store/useSharedAccess";
-import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
+import {
+  equipmentIdFromPath,
+  isUsageEquipmentPage,
+  readEquipmentOrigin,
+} from "../../lib/equipment-origin";
+import { phoneTabs, type PhoneTab } from "../../lib/phone-tabs";
+import { isUsedCamera } from "../../lib/cameras";
 import { importWithReload } from "../../lib/lazy-page";
 
 // #1187: fetched when it is first opened, with the services texts it shows.
@@ -562,6 +569,7 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
     if (pathname.startsWith("/energy/production")) return [energy, t("nav.energy.production")];
     return [energy];
   }
+  if (pathname.startsWith("/cameras")) return [t("nav.cameras")];
   if (pathname.startsWith("/modes")) return [t("nav.modes")];
   if (pathname.startsWith("/analyse")) return [t("nav.analyse")];
   if (pathname.startsWith("/shared-access")) return [t("nav.sharedAccess")];
@@ -585,6 +593,21 @@ function getRouteLabel(pathname: string, t: (k: string) => string): string[] | n
   return null;
 }
 
+const PHONE_TABS: Record<PhoneTab, { to: string; labelKey: string; icon: LucideIcon }> = {
+  dashboard: { to: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
+  home: { to: "/home", labelKey: "nav.maison", icon: Home },
+  energy: { to: "/energy", labelKey: "nav.energy", icon: Zap },
+  cameras: { to: "/cameras", labelKey: "nav.cameras", icon: Camera },
+  modes: { to: "/modes", labelKey: "nav.modes", icon: Layers },
+};
+
+/** The tabs this house has: Energy and Cameras come with what they show. */
+function usePhoneTabs(): PhoneTab[] {
+  const energy = useEnergy((s) => s.available === true);
+  const cameras = useEquipments((s) => s.equipments.some(isUsedCamera));
+  return phoneTabs({ energy, cameras });
+}
+
 function MobileNav({
   drawerOpen,
   setDrawerOpen,
@@ -593,7 +616,12 @@ function MobileNav({
   setDrawerOpen: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const energyAvailable = useEnergy((s) => s.available);
+  const tabs = usePhoneTabs();
+  const location = useLocation();
+  // A camera opened from the Cameras tab keeps it selected.
+  const cameraPage =
+    equipmentIdFromPath(location.pathname) !== null &&
+    readEquipmentOrigin(location.state)?.to === "/cameras";
 
   return (
     <>
@@ -607,10 +635,18 @@ function MobileNav({
         aria-label={t("nav.main")}
         className="lg:hidden absolute inset-x-4 bottom-(--tabbar-offset) z-30 flex h-(--tabbar-height) p-1.25 rounded-full border border-border-light bg-(--tabbar-glass) backdrop-blur-xl backdrop-saturate-150 shadow-lg"
       >
-        <MobileNavLink to="/dashboard" label={t("nav.dashboard")} icon={LayoutDashboard} />
-        <MobileNavLink to="/home" label={t("nav.maison")} icon={Home} />
-        {energyAvailable && <MobileNavLink to="/energy" label={t("nav.energy")} icon={Zap} />}
-        <MobileNavLink to="/modes" label={t("nav.modes")} icon={Layers} />
+        {tabs.map((tab) => {
+          const { to, labelKey, icon } = PHONE_TABS[tab];
+          return (
+            <MobileNavLink
+              key={tab}
+              to={to}
+              label={t(labelKey)}
+              icon={icon}
+              selected={tab === "cameras" && cameraPage}
+            />
+          );
+        })}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -629,6 +665,7 @@ function MobileNav({
 
 function MobileDrawer({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const tabs = usePhoneTabs();
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
   const isAdmin = user?.role === "admin";
@@ -669,6 +706,15 @@ function MobileDrawer({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-3 pb-4 space-y-1">
+          {/* Modes, when the bar has no room for it (spec 248) */}
+          {!tabs.includes("modes") && (
+            <DrawerLink
+              icon={<Layers size={18} strokeWidth={1.5} />}
+              label={t("nav.modes")}
+              onClick={() => go("/modes")}
+            />
+          )}
+
           {/* My account (spec 220) */}
           <DrawerLink
             icon={<CircleUser size={18} strokeWidth={1.5} />}
@@ -831,19 +877,30 @@ const TAB_CLASS = `flex-1 ${TAB_BASE}`;
 // equal share left it 6; measured on the glyph, 40 % keeps it inside from 320 to 430 px (#1294).
 const TAB_SELECTED_CLASS = `flex-[1.4] ${TAB_BASE}`;
 
-function MobileNavLink({ to, label, icon }: { to: string; label: string; icon: LucideIcon }) {
+function MobileNavLink({
+  to,
+  label,
+  icon,
+  selected = false,
+}: {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** The page shown belongs to this tab though its route does not say so. */
+  selected?: boolean;
+}) {
   return (
     <NavLink
       to={to}
       className={({ isActive }) =>
-        isActive
+        isActive || selected
           ? `${TAB_SELECTED_CLASS} bg-text/8 text-primary font-semibold`
           : `${TAB_CLASS} text-text-secondary font-medium`
       }
     >
       {({ isActive }) => (
         <>
-          <MobileNavIcon icon={icon} active={isActive} />
+          <MobileNavIcon icon={icon} active={isActive || selected} />
           <span className="text-micro leading-3">{label}</span>
         </>
       )}
