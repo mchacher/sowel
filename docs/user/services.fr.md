@@ -64,7 +64,7 @@ Un service tourne de son côté : redémarrer ou mettre à jour Sowel ne l'arrê
 | **Erreur**     | La dernière opération a échoué. La page donne la raison et ce que vous pouvez faire.            |
 | **Supprimé**   | Son conteneur a été effacé en dehors de Sowel. **Le recréer** le ramène avec ses données.       |
 
-Un service qui redémarre sans arrêt déclenche aussi une alarme.
+Un service qui redémarre sans arrêt, ou qui reste arrêté plus de deux minutes sans que vous l'ayez demandé, déclenche aussi une alarme.
 
 ---
 

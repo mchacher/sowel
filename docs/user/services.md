@@ -64,7 +64,7 @@ A service runs on its own: restarting or updating Sowel does not stop it.
 | **Error**       | The last operation failed. The page gives the reason and what you can do.                          |
 | **Removed**     | Its container was deleted outside Sowel. **Create it again** brings it back with its data.         |
 
-A service that keeps restarting also raises an alarm.
+A service that keeps restarting, or that stays down for more than two minutes without you having stopped it, also raises an alarm.
 
 ---
 

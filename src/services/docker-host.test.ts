@@ -220,6 +220,7 @@ describe("DockerHost.start", () => {
   const container = (Paused: boolean) => ({
     start: vi.fn().mockRejectedValue(status(409)),
     unpause: vi.fn(async () => {}),
+    restart: vi.fn(async () => {}),
     inspect: async () => ({ State: { Paused } }),
   });
 
@@ -227,6 +228,8 @@ describe("DockerHost.start", () => {
     const paused = container(true);
     await host({ getContainer: () => paused }).start("sowel-mosquitto");
     expect(paused.unpause).toHaveBeenCalled();
+    // Its health was last read while it was frozen.
+    expect(paused.restart).toHaveBeenCalled();
   });
 
   it("tells any other refusal", async () => {
