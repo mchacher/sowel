@@ -365,6 +365,7 @@ function EquipmentWidgetBody({
         sublabel={sublabel}
         equipment={equipment}
         onExecuteOrder={onExecuteOrder}
+        editMode={editMode}
       />
     );
 
@@ -2073,11 +2074,13 @@ function CameraEquipmentWidget({
   sublabel,
   equipment,
   onExecuteOrder,
+  editMode,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
   onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>;
+  editMode?: boolean;
 }) {
   const { t } = useTranslation();
   const reported = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
@@ -2088,14 +2091,20 @@ function CameraEquipmentWidget({
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
-      <Link
-        to={`/equipments/${equipment.id}`}
-        state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
-        aria-label={label}
-        className="flex-1 min-h-0"
-      >
-        <CameraPicture camera={equipment} />
-      </Link>
+      {editMode ? (
+        <div className="flex-1 min-h-0">
+          <CameraPicture camera={equipment} />
+        </div>
+      ) : (
+        <Link
+          to={`/equipments/${equipment.id}`}
+          state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
+          aria-label={label}
+          className="flex-1 min-h-0"
+        >
+          <CameraPicture camera={equipment} />
+        </Link>
+      )}
       {(order || typeof reported?.value === "boolean") && (
         <div className="flex items-center justify-between gap-2 mt-2 min-h-6 text-caption">
           <CameraMonitoringState monitoring={monitoring} />
@@ -2103,7 +2112,7 @@ function CameraEquipmentWidget({
             <Switch
               checked={monitoring.on}
               onChange={monitoring.toggle}
-              disabled={!equipment.enabled}
+              disabled={!equipment.enabled || editMode}
               label={`${label}, ${t("cameras.monitoring.label")}`}
             />
           )}

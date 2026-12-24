@@ -368,7 +368,6 @@ describe("mobile tap table (spec 196)", () => {
         "energy_production_meter",
         "solar_panel",
         "display",
-        "camera",
         "ups",
         "button",
       ] as const
@@ -383,6 +382,22 @@ describe("mobile tap table (spec 196)", () => {
     const action = getMobileClickAction(widget, equipment, t, vi.fn(), vi.fn(), vi.fn());
     expect(action?.kind).toBe(kind);
     if (action) expect(tapGlyphOf(action.kind)).toBe(glyph);
+  });
+
+  it("a camera opens its sheet, never switches its monitoring on the spot", () => {
+    const onExecuteOrder = vi.fn();
+    const onOpenDetail = vi.fn();
+    const action = getMobileClickAction(
+      widget,
+      eq({ type: "camera" }),
+      t,
+      onExecuteOrder,
+      onOpenDetail,
+    );
+    expect(action?.kind).toBe("sheet");
+    action?.run();
+    expect(onOpenDetail).toHaveBeenCalled();
+    expect(onExecuteOrder).not.toHaveBeenCalled();
   });
 
   it("does not advertise a sheet when no sheet is wired", () => {

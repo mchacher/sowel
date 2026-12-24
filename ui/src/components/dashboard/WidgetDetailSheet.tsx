@@ -326,9 +326,8 @@ export function EquipmentDetailSheet({
             <CameraPanel
               bare
               dataBindings={equipment.dataBindings}
-              orderBindings={equipment.orderBindings}
+              orderBindings={equipment.enabled ? equipment.orderBindings : []}
               equipmentId={equipment.id}
-              annexId={equipment.annexId}
               onExecuteOrder={execOrder}
             />
           </Suspense>
