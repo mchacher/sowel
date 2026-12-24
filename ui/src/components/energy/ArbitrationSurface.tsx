@@ -45,7 +45,7 @@ function fmtW(v: number | null): string {
  * #807 — a load tolerating more grid import than it draws has a NEGATIVE need:
  * it starts with no surplus at all. The engine keeps that figure truthful (the
  * grant pass does not floor it either); the column renders it as 0 W, and the
- * Tolerates cell beside it explains why.
+ * tolerated import written under it explains why.
  */
 function fmtNeed(v: number | null): string {
   return v === null ? "–" : fmtW(Math.max(0, v));
@@ -105,8 +105,7 @@ function StatePill({ state }: { state: ArbiterLoadState }) {
   const { t } = useTranslation();
   const color = loadStateColor(state);
   const label = t(`arbiter.loadState.${state}`);
-  // #807 — "Granted (not consuming)" is 150 px on its own and breaks the row on
-  // a phone. Below 640 px the dimmed dot carries the distinction, which is
+  // #807 — even "Granted, idle" is tight on a phone. Below 640 px the dimmed dot carries the distinction, which is
   // exactly what `arbiterColors` dims it for.
   // Every other state is short enough to render once, which keeps its label
   // unique in the DOM for anything reading the row.
@@ -273,136 +272,143 @@ export function ArbitrationSurface() {
       )}
 
       {rows.length > 0 && (
-        <div className="flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-6">
-          <div className="flex-1 min-w-0 lg:max-w-[760px]">
-            <div className="overflow-x-auto">
-              <table className="w-full text-caption border-collapse">
-                <thead>
-                  <tr className="text-caption uppercase tracking-[0.04em] text-text-tertiary">
-                    {/* Spec 197 (FR-E2.5) — the 1 to 5 before each name is the
+        // #1518 — the "next load" panel sits beside the table only when the CARD
+        // has room for both. The viewport cannot tell: the sidebar takes 260 px
+        // of it, and at 1024 px the panel pushed three columns out of sight.
+        <div className="@container">
+          <div className="flex flex-col @4xl:flex-row @4xl:items-start gap-4 @4xl:gap-6">
+            <div className="flex-1 min-w-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-caption border-collapse">
+                  <thead>
+                    <tr className="text-caption uppercase tracking-[0.04em] text-text-tertiary">
+                      {/* Spec 197 (FR-E2.5) — the 1 to 5 before each name is the
                         rank. #1162 — said in this tooltip, not in a caption. */}
-                    <th
-                      className="text-left font-semibold pb-2 pr-3 border-b border-border"
-                      title={t("arbiter.rosterHint.equipment")}
-                    >
-                      {t("arbiter.roster.equipment")}
-                    </th>
-                    <th
-                      className="text-left font-semibold pb-2 px-3 border-b border-border"
-                      title={t("arbiter.rosterHint.state")}
-                    >
-                      {t("arbiter.roster.state")}
-                    </th>
-                    <th
-                      className="text-right font-semibold pb-2 px-3 border-b border-border whitespace-nowrap"
-                      title={t("arbiter.rosterHint.gap")}
-                    >
-                      {t("arbiter.roster.gap")}
-                    </th>
-                    <th
-                      className="hidden lg:table-cell text-right font-semibold pb-2 px-3 border-b border-border whitespace-nowrap"
-                      title={t("arbiter.rosterHint.load")}
-                    >
-                      {t("arbiter.roster.load")}
-                    </th>
-                    <th
-                      className="hidden lg:table-cell text-right font-semibold pb-2 px-3 border-b border-border whitespace-nowrap"
-                      title={t("arbiter.rosterHint.tolerates")}
-                    >
-                      {t("arbiter.roster.tolerates")}
-                    </th>
-                    <th
-                      className="hidden sm:table-cell text-right font-semibold pb-2 pl-3 border-b border-border whitespace-nowrap"
-                      title={t("arbiter.rosterHint.need", {
-                        margin: formatPower(state.engageMarginW),
-                      })}
-                    >
-                      {t("arbiter.roster.need")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => {
-                    const atRest = r.state === "idle" || r.state === "suspended";
-                    return (
-                      <tr
-                        key={r.equipmentId}
-                        className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150"
+                      <th
+                        className="text-left font-semibold pb-2 pr-3 lg:pr-2.5 border-b border-border"
+                        title={t("arbiter.rosterHint.equipment")}
                       >
-                        <td className="text-left py-2.5 pr-3">
-                          <div
-                            className={`font-semibold lg:whitespace-nowrap ${atRest ? "text-text-secondary" : "text-text"}`}
-                          >
-                            {/* #807 — the roster has been priority-ordered since
+                        {t("arbiter.roster.equipment")}
+                      </th>
+                      <th
+                        className="text-left font-semibold pb-2 px-3 lg:px-2.5 border-b border-border"
+                        title={t("arbiter.rosterHint.state")}
+                      >
+                        {t("arbiter.roster.state")}
+                      </th>
+                      <th
+                        className="text-right font-semibold pb-2 px-3 lg:px-2.5 border-b border-border whitespace-nowrap"
+                        title={t("arbiter.rosterHint.gap")}
+                      >
+                        {t("arbiter.roster.gap")}
+                      </th>
+                      <th
+                        className="hidden lg:table-cell text-right font-semibold pb-2 px-3 lg:px-2.5 border-b border-border whitespace-nowrap"
+                        title={t("arbiter.rosterHint.load")}
+                      >
+                        {t("arbiter.roster.load")}
+                      </th>
+                      <th
+                        className="hidden sm:table-cell text-right font-semibold pb-2 pl-3 lg:pl-2.5 border-b border-border whitespace-nowrap"
+                        title={t("arbiter.rosterHint.need", {
+                          margin: formatPower(state.engageMarginW),
+                        })}
+                      >
+                        {t("arbiter.roster.need")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => {
+                      const atRest = r.state === "idle" || r.state === "suspended";
+                      return (
+                        <tr
+                          key={r.equipmentId}
+                          className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150"
+                        >
+                          <td className="text-left py-2.5 pr-3 lg:pr-2.5">
+                            <div
+                              className={`font-semibold ${atRest ? "text-text-secondary" : "text-text"}`}
+                            >
+                              {/* #807 — the roster has been priority-ordered since
                                 #616 and nothing said so. On a phone, where the
                                 numeric columns are gone, it is the only clue left. */}
-                            <span className="inline-block w-[15px] tabular-nums text-micro font-medium text-text-tertiary">
-                              {i + 1}
-                            </span>
-                            {r.equipmentName}
-                          </div>
-                        </td>
-                        <td className="text-left py-2.5 px-3">
-                          <StatePill state={r.state} />
-                        </td>
-                        {/* No `whitespace-nowrap` below 1024 px, unlike the
-                            figure columns: the longest words ("outside
-                            arbitration") would push a 375 px card into a
-                            sideways scroll. From there, one line (spec 197):
-                            wrapped words doubled every row's height. */}
-                        <td className="text-right py-2.5 px-3 tabular-nums text-text-tertiary lg:whitespace-nowrap">
-                          <GapCell row={r} deficit={deficit} holdS={state.engageHoldS} />
-                        </td>
-                        <td className="hidden lg:table-cell text-right py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">
-                          {fmtW(r.state === "suspended" ? null : r.watts)}
-                          {/* Spec 185 — a modulating load: the budget the
-                              arbiter assigned, out of its maximum. */}
-                          {r.modulation && r.budgetW !== undefined && r.state !== "suspended" && (
-                            <div className="text-micro text-text-tertiary">
-                              {t("arbiter.budget", {
-                                budget: fmtW(r.budgetW),
-                                max: fmtW(r.modulation.maxW),
-                              })}
+                              <span className="inline-block w-[15px] tabular-nums text-micro font-medium text-text-tertiary">
+                                {i + 1}
+                              </span>
+                              {r.equipmentName}
                             </div>
-                          )}
-                        </td>
-                        <td className="hidden lg:table-cell text-right py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">
-                          {fmtW(r.state === "suspended" ? null : r.toleratedImportW)}
-                        </td>
-                        <td className="hidden sm:table-cell text-right py-2.5 pl-3 tabular-nums text-text-secondary whitespace-nowrap">
-                          {fmtNeed(r.state === "suspended" ? null : r.needW)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="text-left py-2.5 px-3 lg:px-2.5">
+                            <StatePill state={r.state} />
+                          </td>
+                          {/* No `whitespace-nowrap`, unlike the figure columns: the
+                              longest words ("outside arbitration") would push the table
+                              into a sideways scroll, on a phone and at 1024 px. Wrapping
+                              costs no height on a desktop, where the need cell already
+                              takes two lines (#1518). */}
+                          <td className="text-right py-2.5 px-3 lg:px-2.5 tabular-nums text-text-tertiary">
+                            <GapCell row={r} deficit={deficit} holdS={state.engageHoldS} />
+                          </td>
+                          <td className="hidden lg:table-cell text-right py-2.5 px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
+                            {fmtW(r.state === "suspended" ? null : r.watts)}
+                            {/* Spec 185 — a modulating load: the budget the
+                              arbiter assigned, out of its maximum. */}
+                            {r.modulation && r.budgetW !== undefined && r.state !== "suspended" && (
+                              <div className="text-micro text-text-tertiary">
+                                {t("arbiter.budget", {
+                                  budget: fmtW(r.budgetW),
+                                  max: fmtW(r.modulation.maxW),
+                                })}
+                              </div>
+                            )}
+                          </td>
+                          <td className="hidden sm:table-cell text-right py-2.5 pl-3 lg:pl-2.5 tabular-nums text-text-secondary whitespace-nowrap">
+                            {fmtNeed(r.state === "suspended" ? null : r.needW)}
+                            {/* #1518 — the tolerated import is one term of this
+                              figure: under it, not in a sixth column that
+                              pushed this one out of the card. */}
+                            {r.toleratedImportW !== null && r.state !== "suspended" && (
+                              <div
+                                className="hidden lg:block text-micro text-text-tertiary"
+                                title={t("arbiter.rosterHint.tolerates")}
+                              >
+                                {t("arbiter.tolerates", { watts: fmtW(r.toleratedImportW) })}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
 
-          {!dormant && nextUp && (
-            // #1162 — the next-up block only: the surplus figure it also held
-            // repeated the header sticker.
-            <aside className="lg:flex-none lg:w-[208px] border-t lg:border-t-0 lg:border-l border-border-light pt-3 lg:pt-0 lg:pl-5">
-              {/* Spec 197 (FR-E2.6) — labelled at every width: on a phone
+            {!dormant && nextUp && (
+              // #1162 — the next-up block only: the surplus figure it also held
+              // repeated the header sticker.
+              <aside className="@4xl:flex-none @4xl:w-[208px] border-t @4xl:border-t-0 @4xl:border-l border-border-light pt-3 @4xl:pt-0 @4xl:pl-5">
+                {/* Spec 197 (FR-E2.6) — labelled at every width: on a phone
                   the name used to float under the table with no heading. */}
-              <div className="text-caption text-text-tertiary">{t("arbiter.aside.next")}</div>
-              <div className="text-small sm:text-lead leading-tight mt-0.5 text-text">
-                {nextUp.equipmentName}
-              </div>
-              <div className="text-caption text-text-tertiary mt-1">
-                {/* The shortfall stays in the roster: « Démarrera dès 600 W
+                <div className="text-caption text-text-tertiary">{t("arbiter.aside.next")}</div>
+                <div className="text-small sm:text-lead leading-tight mt-0.5 text-text">
+                  {nextUp.equipmentName}
+                </div>
+                <div className="text-caption text-text-tertiary mt-1">
+                  {/* The shortfall stays in the roster: « Démarrera dès 600 W
                     de surplus » is the threshold, not the load's draw. */}
-                {/* #1262 — the countdown is in the roster; this line does not
+                  {/* #1262 — the countdown is in the roster; this line does not
                     repeat it. */}
-                {(nextUp.shortfallW ?? 0) > 0
-                  ? t("arbiter.aside.nextHint", { need: fmtNeed(nextUp.needW) })
-                  : nextUp.engageAtIso
-                    ? t("arbiter.aside.nextHolding")
-                    : t("arbiter.aside.nextCovered")}
-              </div>
-            </aside>
-          )}
+                  {(nextUp.shortfallW ?? 0) > 0
+                    ? t("arbiter.aside.nextHint", { need: fmtNeed(nextUp.needW) })
+                    : nextUp.engageAtIso
+                      ? t("arbiter.aside.nextHolding")
+                      : t("arbiter.aside.nextCovered")}
+                </div>
+              </aside>
+            )}
+          </div>
         </div>
       )}
 

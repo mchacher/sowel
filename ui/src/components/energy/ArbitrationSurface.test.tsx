@@ -78,7 +78,7 @@ describe("ArbitrationSurface roster (#561, spec 165)", () => {
     expect(screen.getByText("Waiting")).toBeTruthy();
     expect(screen.getByText("400 W")).toBeTruthy(); // need
     expect(screen.getByText("600 W")).toBeTruthy(); // load
-    expect(screen.getByText("300 W")).toBeTruthy(); // tolerated
+    expect(screen.getByText("tolerated import 300 W")).toBeTruthy();
   });
 
   it("shows a running must-run fallback as unmanaged, never waiting (#491)", () => {
@@ -110,7 +110,7 @@ describe("ArbitrationSurface roster (#561, spec 165)", () => {
     expect(screen.getByText("1,500 W")).toBeTruthy();
   });
 
-  it("shows a granted load consuming nothing as 'Granted (not consuming)' (spec 164/165)", () => {
+  it("shows a granted load consuming nothing as 'Granted, idle' (spec 164/165)", () => {
     seed({
       loads: [
         load({
@@ -125,12 +125,12 @@ describe("ArbitrationSurface roster (#561, spec 165)", () => {
     render(<ArbitrationSurface />);
 
     // The gap issue #732 left open: the ribbon knew, the roster did not.
-    expect(screen.getByText("Granted (not consuming)")).toBeTruthy();
-    // #807 - the phone pill says just "Granted" (the full label is 150 px and
-    // breaks the row); the dimmed dot carries the distinction there. Above
+    expect(screen.getByText("Granted, idle")).toBeTruthy();
+    // #807 - the phone pill says just "Granted" (the full label is too long
+    // for the row there); the dimmed dot carries the distinction there. Above
     // 640 px only the full label shows.
     expect(screen.getByText("Granted").className).toContain("sm:hidden");
-    expect(screen.getByText("Granted (not consuming)").className).toContain("hidden sm:inline");
+    expect(screen.getByText("Granted, idle").className).toContain("hidden sm:inline");
   });
 
   it("renders a suspended load with no figures", () => {
@@ -379,8 +379,37 @@ describe("ArbitrationSurface need and gap columns (#807)", () => {
     render(<ArbitrationSurface />);
 
     // 600 + 100 margin - 0 = 700: a dash here would make that unverifiable.
-    expect(screen.getByText("0 W")).toBeTruthy();
+    expect(screen.getByText("tolerated import 0 W")).toBeTruthy();
     expect(screen.getByText("700 W")).toBeTruthy();
+  });
+
+  it("writes the tolerated import under the need it helps compute, not in a column (#1518)", () => {
+    seed({
+      loads: [
+        load({
+          equipmentId: "pump",
+          equipmentName: "Pompe",
+          watts: 600,
+          needW: 400,
+          toleratedImportW: 300,
+        }),
+        load({
+          equipmentId: "heater",
+          equipmentName: "Chauffe-eau",
+          state: "suspended",
+          toleratedImportW: 150,
+        }),
+      ],
+    });
+    render(<ArbitrationSurface />);
+
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    const line = screen.getByText("tolerated import 300 W");
+    expect(line.closest("td")?.textContent).toContain("400");
+    // Desktop only: the narrow tables never showed this figure.
+    expect(line.className).toContain("hidden lg:block");
+    // A suspended row carries no figures, this one included.
+    expect(screen.queryByText("tolerated import 150 W")).toBeNull();
   });
 
   it("separates thousands, by the language's rule (comma in English)", () => {
@@ -556,7 +585,6 @@ describe("ArbitrationSurface need and gap columns (#807)", () => {
     expect(header("Short by")?.className).not.toContain("hidden");
     expect(header("Surplus needed")?.className).toContain("hidden sm:table-cell");
     expect(header("Power")?.className).toContain("hidden lg:table-cell");
-    expect(header("Tolerated import")?.className).toContain("hidden lg:table-cell");
     // Spec 197 — every header says what it means on hover.
     for (const th of screen.getAllByRole("columnheader")) {
       expect(th.getAttribute("title"), th.textContent ?? "").toBeTruthy();
@@ -609,12 +637,10 @@ describe("ArbitrationSurface need and gap columns (#807)", () => {
     render(<ArbitrationSurface />);
 
     const cell = screen.getByText("outside arbitration").closest("td");
-    // Spec 197 — one line from 1024 px only, where the renamed columns made
-    // « non demandé » wrap and doubled the rows; the table scrolls there if
-    // it must.
-    const tokens = cell?.className.split(/\s+/) ?? [];
-    expect(tokens).not.toContain("whitespace-nowrap");
-    expect(tokens).toContain("lg:whitespace-nowrap");
+    // #1518 — at every width. Spec 197 held it on one line from 1024 px, since
+    // a wrap doubled the row; the need cell takes two lines there now, and a
+    // sideways scroll hid the last column.
+    expect(cell?.className).not.toContain("whitespace-nowrap");
   });
 
   it("hides the context panel at night, where the dormant line already explains", () => {
