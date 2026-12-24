@@ -13,6 +13,7 @@ import type { EnergyLoadClass, EnergyLoadProfile, EquipmentWithDetails } from ".
 import { ConfigRow } from "./ConfigRow";
 import { InfoTooltip } from "../InfoTooltip";
 import { currentLocale, formatPower } from "../../lib/format";
+import { btnPrimary } from "../ui/buttons";
 
 /**
  * Spec 140 — flexible-load declaration on an equipment (FR-1). Admin only,
@@ -317,7 +318,7 @@ export function EnergyManagementPanel({
                   void commit({ cls, watts, toleratedImportW, minOnS, minOffS, releaseDelayS })
                 }
                 disabled={saving}
-                className="mt-3 px-3 py-1.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover disabled:opacity-50"
+                className={`${btnPrimary} mt-3`}
               >
                 {t("energyProfile.save")}
               </button>

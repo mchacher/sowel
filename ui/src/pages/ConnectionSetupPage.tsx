@@ -11,8 +11,8 @@ import { useServices } from "../store/useServices";
 import { PluginIcon } from "../components/plugins/PluginIcon";
 import { CommunityConfirmModal } from "../components/plugins/CommunityConfirm";
 import { usePackageInstall } from "../components/plugins/usePackageInstall";
-import { btnLink, Notice } from "../components/services/ServiceBits";
-import { btnPrimary, btnSecondary, Refusal } from "../components/shared-access/ui";
+import { Notice } from "../components/services/ServiceBits";
+import { Refusal } from "../components/shared-access/ui";
 import { SubPage } from "../components/connections/bits";
 import {
   fieldProblem,
@@ -37,6 +37,7 @@ import {
 import { reloadHouse } from "../components/connections/house-store";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 import { useNeedsForm } from "../components/connections/useNeedsForm";
+import { btnPrimary, btnSecondary, btnText } from "../components/ui/buttons";
 
 /** Spec 243 (FR5) — one form adds an integration with the services it needs. */
 export function ConnectionSetupPage() {
@@ -289,7 +290,7 @@ function SetupForm({
                 <button
                   type="button"
                   aria-expanded={showMore}
-                  className={`${btnLink} inline-flex items-center gap-1.5`}
+                  className={btnText}
                   onClick={() => setOpen(!open)}
                 >
                   <Chevron size={14} strokeWidth={1.5} />
@@ -300,11 +301,7 @@ function SetupForm({
             )}
             {(error ?? pack.error) && <Refusal>{error ?? pack.error}</Refusal>}
             <div className="flex flex-wrap gap-3">
-              <button
-                type="submit"
-                className={`${btnPrimary} inline-flex items-center gap-2`}
-                disabled={working || other !== null}
-              >
+              <button type="submit" className={btnPrimary} disabled={working || other !== null}>
                 {working && <Loader2 size={14} className="animate-spin" />}
                 {t(
                   working

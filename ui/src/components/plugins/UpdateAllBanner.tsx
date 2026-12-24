@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { CircleArrowUp, Loader2 } from "lucide-react";
 import { updatePlugin } from "../../api";
 import { serviceKey, useUpdates } from "../../store/useUpdates";
-import { btnSecondary } from "../shared-access/ui";
 import { localizedName } from "../../lib/plugin-categories";
 import type { PluginInfo } from "../../types";
+import { btnSecondary } from "../ui/buttons";
 
 /**
  * Bulk update affordance for the Connections page (issue #749, spec 243), whose
@@ -120,7 +120,7 @@ export function UpdateAllBanner({
           type="button"
           onClick={() => void handleUpdateAll()}
           disabled={updating}
-          className={`${btnSecondary} inline-flex items-center justify-center gap-1.5 shrink-0`}
+          className={`${btnSecondary} shrink-0`}
         >
           {updating && <Loader2 size={14} className="animate-spin" />}
           {updating

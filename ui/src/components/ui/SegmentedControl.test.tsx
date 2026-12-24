@@ -29,13 +29,13 @@ describe("SegmentedControl", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it("draws one shape: outlined group, primary fill on the chosen segment, 44 px taps", () => {
+  it("draws one shape: outlined group, light blue on the chosen segment, 44 px taps", () => {
     render(<SegmentedControl options={OPTIONS} value="eur" onChange={() => {}} label="Unit" />);
     const group = screen.getByRole("group");
     expect(group.className).toMatch(/\bborder border-border\b/);
     expect(group.className).toMatch(/\bhit-group\b/);
     const eur = screen.getByRole("button", { name: "€" });
-    expect(eur.className).toMatch(/\bbg-primary-fill text-white\b/);
+    expect(eur.className).toMatch(/\bbg-choice text-choice-ink\b/);
     for (const b of screen.getAllByRole("button")) {
       expect(b.className).toMatch(/\bhit-44\b/);
       expect(b.className).toMatch(/\bpx-3 py-1\.5 text-caption font-medium\b/);

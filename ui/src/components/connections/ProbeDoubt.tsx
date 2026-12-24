@@ -2,10 +2,10 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProbeResult } from "../../types";
 import { useShown } from "../../lib/show-problem";
-import { btnSecondary } from "../shared-access/ui";
 import { Notice } from "../services/ServiceBits";
 import { capabilityName } from "./texts";
 import type { House } from "./needs";
+import { btnSecondary } from "../ui/buttons";
 
 /**
  * Why an address typed by hand does not convince Sowel. It can be saved all the

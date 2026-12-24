@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { btnDangerFill, btnSecondary, Dialog } from "../shared-access/ui";
+import { Dialog } from "../shared-access/ui";
+import { btnDangerFill, btnSecondary } from "../ui/buttons";
 
 /** Before stopping a service that integrations rely on: which of them it cuts off. */
 export function StopDialog({

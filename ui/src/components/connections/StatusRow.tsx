@@ -4,8 +4,8 @@ import { CircleArrowUp, Loader2 } from "lucide-react";
 import type { ServiceTone } from "../../lib/service-text";
 import { PluginIcon } from "../plugins/PluginIcon";
 import { ToneLabel } from "../services/ServiceBits";
-import { btnSecondary } from "../shared-access/ui";
 import { ActionMenu, type ActionItem } from "../ui/ActionMenu";
+import { btnSecondarySm } from "../ui/buttons";
 
 export interface RowNote {
   text: string;
@@ -53,7 +53,7 @@ export function StatusRow({
   button?: RowButton | null;
   menu?: { label: string; items: ActionItem[]; disabled?: boolean };
 }) {
-  const buttonCls = `${btnSecondary} h-10 sm:h-8 py-0 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-surface`;
+  const buttonCls = `${btnSecondarySm} w-full sm:w-auto`;
   return (
     <li className="relative flex flex-wrap items-center gap-x-3 px-4 py-3 hover:bg-border-light/50 transition-colors">
       <PluginIcon

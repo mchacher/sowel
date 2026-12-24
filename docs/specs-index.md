@@ -390,6 +390,7 @@ Specs are grouped by theme and annotated with status:
 | 241 | Assistant API token: equipments and intents only         | 🟡     | An API token with scope `assistant` reads equipments and sends intents, nothing else (403 `token_scope`); for the Matter bridge. Unreleased.                                                                                                        |
 | 242 | Recipes page                                             | 🟡     | `/recipes` lists installed recipes with the rooms where they run, plus catalogue, recipe page and activation in a room (`recipe-fit.ts`, `recipe-house.ts`); recipes leave the Plugins page. UI only, amends spec 137. Shipped in v1.101.0.         |
 | 243 | Connections page: integrations and their services        | 🟡     | `/connections` replaces the Integrations, Plugins and Services pages: one form adds an integration with the services it needs (`SetupRunner`), one source per integration, faults with their fix, adding a device. Amends spec 238. Unreleased.     |
+| 247 | One set of buttons                                       | 🟡     | One file draws every button (`buttons.ts`, `PageAddButton`): filled blue only sends a form or repairs a fault, the add button is outlined in blue, a chosen value is light blue (`choice`), three heights. UI only. Unreleased.                     |
 
 ---
 

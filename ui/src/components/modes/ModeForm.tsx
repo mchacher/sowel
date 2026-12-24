@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { modeGroupNames } from "../../lib/mode-groups";
 import type { Mode } from "../../types";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 export interface ModeFormData {
   name: string;
@@ -167,17 +168,13 @@ export function ModeForm({ initial, onSubmit, onClose, title, modes, editing }: 
 
           {/* Actions */}
           <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-            >
+            <button type="button" onClick={onClose} className={btnSecondary}>
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={!name.trim() || newGroupMissing || saving}
-              className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnPrimary}
             >
               {saving ? t("common.saving") : initial ? t("common.save") : t("common.create")}
             </button>

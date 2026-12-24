@@ -7,10 +7,11 @@ import { dismissSetup } from "../../api/connections";
 import { apiErrorText } from "../../lib/api-error";
 import { useServices } from "../../store/useServices";
 import { markUndoneRead } from "../services/undone";
-import { btnSecondary, Refusal } from "../shared-access/ui";
+import { Refusal } from "../shared-access/ui";
 import { isChange } from "./faults";
 import { capabilityName, nameOf, setupErrorDetail, setupErrorText } from "./texts";
 import type { ConnectionsHouse } from "./useHouse";
+import { btnSecondary } from "../ui/buttons";
 
 const serviceOf = (step: SetupStep | undefined, house: ConnectionsHouse): string | undefined =>
   house.instances.find((i) => i.id === step?.instanceId)?.name ??

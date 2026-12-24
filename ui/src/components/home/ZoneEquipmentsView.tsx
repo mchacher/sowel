@@ -17,6 +17,7 @@ import type { EquipmentWithDetails } from "../../types";
 import { SECTIONS, sectionOf, type SectionId } from "../../lib/equipment-family";
 import { CompactEquipmentCard } from "./CompactEquipmentCard";
 import { SliceHeader } from "./Panel";
+import { btnAdd } from "../ui/buttons";
 
 // Spec 208 — one section per equipment family (coloured title) or neutral
 // section, in the order of SECTIONS; the membership rule lives in
@@ -100,10 +101,7 @@ function EmptyZone({ zoneName, onAdd }: { zoneName: string; onAdd?: () => void }
         {t("equipments.noEquipmentsMessage", { name: zoneName })}
       </p>
       {onAdd && (
-        <button
-          onClick={onAdd}
-          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
-        >
+        <button onClick={onAdd} className={`${btnAdd} mt-4`}>
           {t("equipments.createEquipment")}
         </button>
       )}

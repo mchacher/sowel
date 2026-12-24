@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { SharedAccessStatus } from "../../types";
 import { useDialogFocus } from "../../lib/use-dialog-focus";
+import { chosen, iconBtn } from "../ui/buttons";
 import { FIELD_LABEL } from "../ui/text-roles";
 
 // ============================================================
@@ -17,21 +18,6 @@ export const inputCls =
 export const inputBadCls =
   "px-3 py-2 text-body bg-background border border-error rounded-sm text-text placeholder:text-text-tertiary focus:outline-none";
 export const labelCls = FIELD_LABEL;
-export const btnPrimary =
-  "px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
-export const btnSecondary =
-  "px-3 py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
-export const btnDanger =
-  "px-3 py-2 text-small font-medium text-error border border-error/40 rounded-sm hover:bg-error/10 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
-/** Only in the dialog that asks to confirm. */
-export const btnDangerFill =
-  "px-4 py-2 text-small font-medium bg-error text-on-status rounded-sm hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer disabled:cursor-default";
-/** The one button of a page that adds something to it. */
-export const btnAdd =
-  "inline-flex items-center justify-center gap-2 text-small font-semibold text-primary bg-surface border border-primary rounded-sm hover:bg-primary-light transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-default";
-export const iconBtn =
-  "p-1.5 rounded-sm text-text-tertiary hover:text-text hover:bg-border-light transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-default";
-
 /** A server refusal code (`{ error }` of a 4xx), in words. */
 export function useRefusalText(): (code: string) => string {
   const { t } = useTranslation();
@@ -150,7 +136,7 @@ export function Segmented<T extends string>({
             i > 0 ? "border-l border-border" : ""
           } ${
             value === o.value
-              ? "bg-primary-light text-primary font-semibold"
+              ? `${chosen} font-medium`
               : "bg-surface text-text-secondary hover:bg-border-light"
           }`}
         >

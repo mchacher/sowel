@@ -6,7 +6,7 @@ import type { PluginRequirement, ServiceCatalogItem, ServiceInputDef } from "../
 import { inputProblem, providersOf, withDevice } from "../../lib/service-form";
 import { localized } from "../../lib/service-text";
 import { PluginIcon } from "../plugins/PluginIcon";
-import { btnLink, Notice } from "../services/ServiceBits";
+import { Notice } from "../services/ServiceBits";
 import { InputField, TextField } from "../services/ServiceForm";
 import { KeptDataChoice } from "../services/ServicePanel";
 import { ProbeDoubt } from "./ProbeDoubt";
@@ -14,6 +14,7 @@ import { externalFields, installable, sourcesInUse, type House, type Need } from
 import { CATALOGUE } from "./paths";
 import { capabilityName } from "./texts";
 import type { NeedsForm } from "./useNeedsForm";
+import { btnText } from "../ui/buttons";
 
 /** Each service an integration needs: the one there, one to install, or the admin's own. */
 export function NeedsFields({
@@ -159,7 +160,7 @@ function NeedCard({
         </div>
         <button
           type="button"
-          className={btnLink}
+          className={btnText}
           aria-label={t("connections.change.title", { name: label })}
           onClick={() => setChanging(true)}
         >
@@ -330,7 +331,7 @@ function ServiceInputs({ service, form }: { service: ServiceCatalogItem; form: N
         <button
           type="button"
           aria-expanded={shown}
-          className={`${btnLink} inline-flex items-center gap-1.5`}
+          className={btnText}
           onClick={() => setOpen(!open)}
         >
           <Chevron size={14} strokeWidth={1.5} />

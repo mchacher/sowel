@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Layers, Plus, Loader2, AlertCircle, ToggleRight, ToggleLeft, Clock } from "lucide-react";
+import { Layers, Loader2, AlertCircle, ToggleRight, ToggleLeft, Clock } from "lucide-react";
 import { useModes } from "../store/useModes";
 import { useAuth } from "../store/useAuth";
 import { getActiveCalendar } from "../api";
@@ -10,6 +10,8 @@ import { groupModes } from "../lib/mode-groups";
 import { Switch } from "../components/ui/Switch";
 import type { ModeWithDetails, CalendarSlot } from "../types";
 import { useWsSubscription } from "../hooks/useWsSubscription";
+import { PageAddButton, PageHeader } from "../components/layout/PageHeader";
+import { btnSecondary } from "../components/ui/buttons";
 
 export function ModesPage() {
   useWsSubscription(["modes"]);
@@ -60,7 +62,7 @@ export function ModesPage() {
               setError(null);
               fetchModes();
             }}
-            className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
+            className={btnSecondary}
           >
             {t("common.retry")}
           </button>
@@ -72,25 +74,20 @@ export function ModesPage() {
   return (
     <div className="p-4 sm:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4 sm:mb-6">
-        <div className="hidden lg:block">
-          <h1>{t("modes.title")}</h1>
-        </div>
-        <div className="flex items-center gap-2 sm:gap-3">
-          {isAdmin && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150"
-            >
-              <Plus size={16} strokeWidth={1.5} />
-              <span className="hidden sm:inline">{t("modes.addMode")}</span>
-            </button>
-          )}
-          <span className="text-small font-medium text-primary bg-primary-light px-3 py-1.5 rounded-sm tabular-nums">
-            {modes.length}
-          </span>
-        </div>
-      </div>
+      <PageHeader
+        title={t("modes.title")}
+        className="mb-4 sm:mb-6"
+        actions={
+          <>
+            <span className="hidden sm:inline text-small font-medium text-primary bg-primary-light px-3 py-1.5 rounded-sm tabular-nums">
+              {modes.length}
+            </span>
+            {isAdmin && (
+              <PageAddButton label={t("modes.addMode")} onClick={() => setShowForm(true)} />
+            )}
+          </>
+        }
+      />
 
       {/* Content */}
       {modes.length === 0 ? (

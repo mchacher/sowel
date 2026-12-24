@@ -14,7 +14,7 @@ import { freeName, inputProblem, withDevice, type InputValues } from "../../lib/
 import { showProblem } from "../../lib/show-problem";
 import { useServices } from "../../store/useServices";
 import { InputField, TextField } from "../services/ServiceForm";
-import { btnDanger, btnPrimary, btnSecondary, Dialog, Refusal } from "../shared-access/ui";
+import { Dialog, Refusal } from "../shared-access/ui";
 import { fieldProblem, type Entry, type Field, type FieldProblem } from "./catalog";
 import { NeedsFields } from "./NeedsFields";
 import { currentChoices, fellowUsers, orphansAfter, sameSource } from "./needs";
@@ -23,6 +23,7 @@ import { capabilityName, listNames, nameOf, refusalText, refusedFields, without 
 import { reloadHouse } from "./house-store";
 import { type ConnectionsHouse } from "./useHouse";
 import { useNeedsForm, useSerialDevices } from "./useNeedsForm";
+import { btnDangerFill, btnPrimary, btnSecondary } from "../ui/buttons";
 
 function Buttons({
   onClose,
@@ -45,7 +46,11 @@ function Buttons({
       <button type="button" className={btnSecondary} onClick={onClose}>
         {t("common.cancel")}
       </button>
-      <button type="submit" className={danger ? btnDanger : btnPrimary} disabled={busy || disabled}>
+      <button
+        type="submit"
+        className={danger ? btnDangerFill : btnPrimary}
+        disabled={busy || disabled}
+      >
         {busy ? busyLabel : label}
       </button>
     </div>

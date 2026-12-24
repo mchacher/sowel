@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FolderGit2, Loader2, Plus, X } from "lucide-react";
 import { addPluginSource, removePluginSource } from "../../api";
 import type { PluginSource } from "../../types";
+import { btnSecondary } from "../ui/buttons";
 
 /** The user's own GitHub repositories (spec 136), on the Plugins and Recipes pages. */
 export function PersonalSourcesSection({
@@ -73,7 +74,7 @@ export function PersonalSourcesSection({
         <button
           type="submit"
           disabled={adding || !repoInput.trim()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-caption font-medium text-white bg-primary-fill hover:bg-primary-fill-hover rounded-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+          className={`${btnSecondary} shrink-0`}
         >
           {adding ? (
             <Loader2 size={14} className="animate-spin" />

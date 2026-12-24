@@ -4,10 +4,10 @@ import { Link } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { PluginIcon } from "../plugins/PluginIcon";
 import { Notice } from "../services/ServiceBits";
-import { btnSecondary } from "../shared-access/ui";
 import { copyToClipboard } from "../../lib/clipboard";
 import { useServices } from "../../store/useServices";
 import { reloadHouse } from "./house-store";
+import { btnSecondary } from "../ui/buttons";
 
 /** The frame of a page under the list: a way back, then its content or why it is not there. */
 export function SubPage({

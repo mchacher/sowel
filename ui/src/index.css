@@ -20,6 +20,8 @@
   --color-primary-mid: var(--p-mid); /* logo mid-blue (smile/eyes), soft selection border */
   --color-primary-light: var(--p-50);
   --color-primary-hover: var(--p-600);
+  --color-choice: var(--p-100); /* the chosen value among a few (spec 247) */
+  --color-choice-ink: var(--p-600);
   /* Primary fill (spec 196, slice 4b): the background of a button, selected
      segment, checked box or switch. bg-primary is the ink (dots, bars, the
      light blue of dark links) and never carries text. */

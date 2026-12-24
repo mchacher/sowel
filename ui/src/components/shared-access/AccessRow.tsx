@@ -9,7 +9,8 @@ import { ChangeCodeDialog, ConfirmDialog, JournalDialog, PhonesDialog } from "./
 import { CopyButton } from "./Invitation";
 import { pluginName } from "./helpers";
 import { useSaFormat } from "./useSaFormat";
-import { Refusal, StatusBadge, errorCode, iconBtn, useRefusalText } from "./ui";
+import { Refusal, StatusBadge, errorCode, useRefusalText } from "./ui";
+import { iconBtn } from "../ui/buttons";
 
 type Open = null | "menu" | "code" | "journal" | "phones" | "revoke" | "delete";
 

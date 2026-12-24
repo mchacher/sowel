@@ -8,6 +8,7 @@ import { typesOfferedOnEdit } from "../../../../src/shared/equipment-type-change
 import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "light_onoff", labelKey: "equipments.type.light_onoff" },
@@ -260,29 +261,21 @@ export function EquipmentForm({
           <div className="flex justify-between gap-3 px-6 py-4 border-t border-border-light flex-shrink-0">
             {step === "devices" ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setStep("info")}
-                  className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-                >
+                <button type="button" onClick={() => setStep("info")} className={btnSecondary}>
                   {t("common.back")}
                 </button>
                 <button
                   type="button"
                   onClick={handleCreate}
                   disabled={!name.trim() || !zoneId || saving || !poolHeatPumpValidation.ok}
-                  className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={btnPrimary}
                 >
                   {saving ? t("common.creating") : initial ? t("common.save") : t("common.create")}
                 </button>
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-                >
+                <button type="button" onClick={onClose} className={btnSecondary}>
                   {t("common.cancel")}
                 </button>
                 {initial ? (
@@ -290,7 +283,7 @@ export function EquipmentForm({
                     type="button"
                     onClick={handleCreate}
                     disabled={!name.trim() || !zoneId || saving}
-                    className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={btnPrimary}
                   >
                     {saving ? t("common.saving") : t("common.save")}
                   </button>
@@ -299,7 +292,7 @@ export function EquipmentForm({
                     type="button"
                     onClick={() => setStep("devices")}
                     disabled={!name.trim() || !zoneId}
-                    className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={btnPrimary}
                   >
                     {t("equipments.form.nextDevices")}
                   </button>

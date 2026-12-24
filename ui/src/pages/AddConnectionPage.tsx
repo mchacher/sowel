@@ -17,7 +17,7 @@ import { PersonalBadge } from "../components/plugins/PersonalConfirm";
 import { PersonalSourcesSection } from "../components/plugins/PersonalSources";
 import { Notice } from "../components/services/ServiceBits";
 import { ServicePanel, type ServicePanelTarget } from "../components/services/ServicePanel";
-import { btnSecondary, Refusal } from "../components/shared-access/ui";
+import { Refusal } from "../components/shared-access/ui";
 import { InstallFailure } from "../components/connections/InstallFailure";
 import { Line, Lines, SubPage } from "../components/connections/bits";
 import { GROUPS, matches, type Entry } from "../components/connections/catalog";
@@ -30,6 +30,7 @@ import {
 import { capabilityName, listNames } from "../components/connections/texts";
 import { reloadHouse } from "../components/connections/house-store";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
+import { btnSecondary } from "../components/ui/buttons";
 
 /** Spec 243 (FR4) — everything that can be added, by brand or kind of device. */
 export function AddConnectionPage() {
@@ -103,7 +104,7 @@ function Catalogue({ house }: { house: ConnectionsHouse }) {
         />
         <button
           type="button"
-          className={`${btnSecondary} inline-flex items-center gap-1.5`}
+          className={btnSecondary}
           disabled={refreshing}
           onClick={() => void refresh()}
         >

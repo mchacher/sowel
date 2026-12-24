@@ -13,7 +13,8 @@ import {
 import type { SharedAccessTimeWindow } from "../../types";
 import { useSaFormat } from "./useSaFormat";
 import { DateTimePicker } from "./DateTimePicker";
-import { btnSecondary, iconBtn, inputBadCls, inputCls, Refusal, Segmented } from "./ui";
+import { inputBadCls, inputCls, Refusal, Segmented } from "./ui";
+import { btnSecondary, iconBtn, chosen } from "../ui/buttons";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -110,7 +111,7 @@ function WindowDays({
                   onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d])}
                   className={`min-h-[40px] rounded-sm border text-small font-semibold transition-colors cursor-pointer ${
                     on
-                      ? "bg-primary-fill border-primary-fill text-white"
+                      ? `${chosen} border-choice-ink/40`
                       : "bg-surface border-border text-text-secondary hover:bg-border-light"
                   }`}
                 >
@@ -301,7 +302,7 @@ export function ValidityGroups({
             <div>
               <button
                 type="button"
-                className={`${btnSecondary} inline-flex items-center gap-1`}
+                className={btnSecondary}
                 onClick={() => set({ windows: [...value.windows, { from: "18:00", to: "20:00" }] })}
               >
                 <Plus size={14} strokeWidth={1.5} />

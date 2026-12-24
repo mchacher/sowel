@@ -17,15 +17,8 @@ import { formatRelative } from "../../lib/format-relative";
 import { useSharedAccess } from "../../store/useSharedAccess";
 import { Invitation } from "./Invitation";
 import { useSaFormat } from "./useSaFormat";
-import {
-  Dialog,
-  Refusal,
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
-  errorCode,
-  useRefusalText,
-} from "./ui";
+import { Dialog, Refusal, errorCode, useRefusalText } from "./ui";
+import { btnDanger, btnDangerFill, btnPrimary, btnSecondary } from "../ui/buttons";
 
 /**
  * R3.9 — one « Changer le code »: a new code (when the access has one) and a
@@ -70,7 +63,7 @@ export function ChangeCodeDialog({
         </p>
         <Invitation link={done.invitationUrl} code={done.code} />
         <div className="flex justify-end mt-5">
-          <button type="button" className={btnPrimary} onClick={onClose}>
+          <button type="button" className={btnSecondary} onClick={onClose}>
             {t("common.close")}
           </button>
         </div>
@@ -381,7 +374,7 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          className={btnDanger}
+          className={btnDangerFill}
           disabled={busy}
           onClick={async () => {
             setBusy(true);

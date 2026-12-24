@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { KeyRound, Loader2 } from "lucide-react";
 import { getSettings, updateSettings } from "../../api";
 import { SHARED_ACCESS_SETTING, useSharedAccess } from "../../store/useSharedAccess";
-import { Refusal, Switch, btnPrimary, inputCls, labelCls } from "../shared-access/ui";
+import { Refusal, Switch, inputCls, labelCls } from "../shared-access/ui";
 import { SharedAccessAppSettings } from "./SharedAccessAppSettings";
 import { InfoTooltip } from "../InfoTooltip";
+import { btnPrimary } from "../ui/buttons";
 
 const BASE_URL = "sharedAccess.publicBaseUrl";
 /** Anchor of this card on the Users page (spec 220). */

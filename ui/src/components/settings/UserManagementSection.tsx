@@ -4,6 +4,7 @@ import { Loader2, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { adminResetUserMfa, getUsers, createUser, updateUser, deleteUser } from "../../api";
 import type { User, UserRole } from "../../types";
 import { FIELD_LABEL } from "../ui/text-roles";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 // ============================================================
 // User Management (admin only)
@@ -151,14 +152,11 @@ export function UserManagementSection({ currentUserId }: { currentUserId: string
             <button
               onClick={handleCreate}
               disabled={creating || !newUsername || !newDisplayName || !newPassword}
-              className="px-4 py-2 text-small font-medium bg-primary-fill text-white rounded-sm hover:bg-primary-fill-hover transition-colors disabled:opacity-50"
+              className={btnPrimary}
             >
               {creating ? t("common.creating") : t("common.create")}
             </button>
-            <button
-              onClick={() => setShowAdd(false)}
-              className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text rounded-sm border border-border hover:bg-border-light transition-colors"
-            >
+            <button onClick={() => setShowAdd(false)} className={btnSecondary}>
               {t("common.cancel")}
             </button>
           </div>

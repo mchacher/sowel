@@ -11,6 +11,7 @@ import { electricVehicleStateOf, evBatteryTone, evChargingStateKey } from "./ele
 import { formatWithUnit } from "../../lib/format";
 import { SetpointStepper } from "./SetpointStepper";
 import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
+import { btnSecondarySm } from "../ui/buttons";
 
 /** A car reports minutes after an order: the sent limit is held this long at most. */
 const CHARGE_LIMIT_SETTLE_MS = 15 * 60_000;
@@ -187,7 +188,7 @@ export function ElectricVehicleControl({ equipment, onExecuteOrder }: ElectricVe
                   t("equipments.electricVehicle.startSent"),
                 )
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium bg-primary-fill text-white hover:bg-primary-fill-hover disabled:opacity-50 cursor-pointer"
+              className={btnSecondarySm}
             >
               {busy === "start" ? (
                 <Loader2 size={13} className="animate-spin" />

@@ -33,11 +33,12 @@ import {
 import { formatDateTime } from "../../lib/format";
 import { serviceErrorText } from "../../lib/service-text";
 import { useShown } from "../../lib/show-problem";
-import { btnPrimary, btnSecondary, Refusal } from "../shared-access/ui";
+import { Refusal } from "../shared-access/ui";
 import { InputField, SourceField, TextField, ToggleField } from "./ServiceForm";
-import { btnLink, OperationSteps } from "./ServiceBits";
+import { OperationSteps } from "./ServiceBits";
 import { ManualResult } from "./ManualResult";
 import { SidePanel } from "./SidePanel";
+import { btnPrimary, btnSecondary, btnText } from "../ui/buttons";
 
 export type ServicePanelTarget =
   | { mode: "install" | "manual"; service: ServiceCatalogItem; plugins?: string[] }
@@ -311,7 +312,7 @@ export function ServicePanel({
       footer={
         <>
           {target.mode === "install" && (
-            <button type="button" className={btnLink} onClick={() => setManual(!manual)}>
+            <button type="button" className={btnText} onClick={() => setManual(!manual)}>
               {t(manual ? "services.panel.withSowel" : "services.byHand")}
             </button>
           )}
@@ -320,7 +321,7 @@ export function ServicePanel({
           </button>
           <button
             type="button"
-            className={`${btnPrimary} inline-flex items-center gap-2`}
+            className={btnPrimary}
             onClick={() => void submit()}
             disabled={busy || listing}
           >
@@ -384,7 +385,7 @@ export function ServicePanel({
               <button
                 type="button"
                 aria-expanded={advanced}
-                className={`${btnLink} inline-flex items-center gap-1.5`}
+                className={btnText}
                 onClick={() => setAdvanced(!advanced)}
               >
                 {advanced ? (
@@ -542,7 +543,7 @@ function InstallProgress({
                 {t("services.open")}
               </button>
             )}
-            <button type="button" className={`${btnPrimary} ml-auto`} onClick={onClose}>
+            <button type="button" className={`${btnSecondary} ml-auto`} onClick={onClose}>
               {t("common.close")}
             </button>
           </>

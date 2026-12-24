@@ -4,9 +4,10 @@ import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
 import { ZoneTree } from "../components/zones/ZoneTree";
 import { ZoneForm, flattenZoneTree } from "../components/zones/ZoneForm";
-import { Home, Loader2, Plus } from "lucide-react";
+import { Home, Loader2 } from "lucide-react";
 import { useWsSubscription } from "../hooks/useWsSubscription";
-import { PageHeader, PageHeaderButton } from "../components/layout/PageHeader";
+import { PageHeader, PageAddButton } from "../components/layout/PageHeader";
+import { btnSecondary } from "../components/ui/buttons";
 
 export function ZonesPage() {
   useWsSubscription(["zones"]);
@@ -33,9 +34,13 @@ export function ZonesPage() {
         subtitle={zoneCount === 0 ? undefined : t("zones.count", { count: zoneCount })}
         actions={
           <>
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-sm bg-primary-light text-primary">
+              <Home size={16} strokeWidth={1.5} />
+              <span className="text-small font-medium">{zoneCount}</span>
+            </div>
+
             {isAdmin && (
-              <PageHeaderButton
-                icon={Plus}
+              <PageAddButton
                 label={t("zones.addZone")}
                 onClick={() => {
                   setDefaultParentId(null);
@@ -43,11 +48,6 @@ export function ZonesPage() {
                 }}
               />
             )}
-
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-sm bg-primary-light text-primary">
-              <Home size={16} strokeWidth={1.5} />
-              <span className="text-small font-medium">{zoneCount}</span>
-            </div>
           </>
         }
       />
@@ -110,10 +110,7 @@ function ErrorState({ error }: { error: string }) {
       </div>
       <h3 className="text-lead font-medium text-text mb-1">{t("zones.error.title")}</h3>
       <p className="text-small text-text-secondary max-w-[320px] mb-4">{error}</p>
-      <button
-        onClick={() => fetchZones()}
-        className="px-4 py-2 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 ease-out"
-      >
+      <button onClick={() => fetchZones()} className={btnSecondary}>
         {t("common.retry")}
       </button>
     </div>
