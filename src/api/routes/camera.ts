@@ -5,13 +5,7 @@ import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { DataCategory } from "../../shared/types.js";
 import { openMediaUrl, sealMediaUrl } from "../camera-media-reference.js";
-import {
-  CameraPictures,
-  PICTURE_KEEP_MS,
-  PICTURE_WIDTHS,
-  PictureRefused,
-  type PictureWidth,
-} from "../camera-pictures.js";
+import { CameraPictures, PICTURE_WIDTHS, PictureRefused } from "../camera-pictures.js";
 
 interface CameraDeps {
   equipmentManager: EquipmentManager;
@@ -60,22 +54,25 @@ export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): vo
     pictures.clear();
   });
 
-  app.get<{ Params: { id: string }; Querystring: { width?: PictureWidth; maxAge?: number } }>(
+  app.get<{ Params: { id: string }; Querystring: { width?: string; maxAge?: string } }>(
     "/api/v1/equipments/:id/camera/snapshot",
     {
       schema: {
         querystring: {
           type: "object",
           properties: {
-            width: { type: "integer", enum: [...PICTURE_WIDTHS] },
-            maxAge: { type: "integer", minimum: 0, maximum: PICTURE_KEEP_MS / 1000 },
+            // Text, as every query is: the server converts nothing (issue #452),
+            // so an "integer" here would refuse every thumbnail.
+            width: { type: "string", enum: PICTURE_WIDTHS.map(String) },
+            maxAge: { type: "string", pattern: "^([0-9]|[1-5][0-9]|60)$" },
           },
         },
       },
     },
     async (request, reply) => {
       const { id } = request.params;
-      const { width, maxAge = 0 } = request.query;
+      const width = PICTURE_WIDTHS.find((w) => String(w) === request.query.width);
+      const maxAge = Number(request.query.maxAge ?? 0);
       const gated = resolveCameraBinding(id, "camera_snapshot_url");
       if ("error" in gated) return reply.code(gated.status).send({ error: gated.error });
       const invalid = mediaUrlError(gated.value);

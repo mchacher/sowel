@@ -13,6 +13,12 @@ This page summarises every published version, newest first. For the full diff be
 
 ## 1.106.x: Cameras on the dashboard, and notified in one switch
 
+### v1.106.1 — 2026-12-24 { #v1-106-1 }
+
+Fixes the camera pictures, which v1.106.0 no longer showed. Update if you have cameras.
+
+- Fix (api): **the pictures of the cameras show again** (#1549). With v1.106.0, the Cameras page and the dashboard tiles read "Preview unavailable" for every camera: Sowel refused its own requests for light thumbnails. The cameras themselves were fine, and nothing needs to be set again.
+
 ### v1.106.0 — 2026-12-24 { #v1-106-0 }
 
 A camera now shows its picture on the dashboard and can be switched on or off from there. One switch on its page turns its notifications on, and thumbnails show much faster.

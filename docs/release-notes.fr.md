@@ -13,6 +13,12 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ## 1.106.x : Les caméras sur l'accueil, et prévenu avec un seul interrupteur
 
+### v1.106.1 — 2026-12-24 { #v1-106-1 }
+
+Corrige les images des caméras, que la v1.106.0 n'affichait plus. Mettez à jour si vous avez des caméras.
+
+- Fix (api) : **les images des caméras s'affichent de nouveau** (#1549). Avec la v1.106.0, la page Caméras et les tuiles de l'accueil indiquaient « Aperçu indisponible » pour toutes les caméras : Sowel refusait ses propres demandes de vignettes légères. Les caméras n'avaient rien, et il n'y a rien à régler de nouveau.
+
 ### v1.106.0 — 2026-12-24 { #v1-106-0 }
 
 Une caméra montre maintenant son image sur l'accueil, et sa surveillance se coupe ou s'active de là. Un seul interrupteur sur sa page active ses notifications, et les vignettes s'affichent bien plus vite.
