@@ -15,22 +15,24 @@ export interface Moved {
 const KEY = "sowel-connections-moved";
 export const signatureOf = (source: NeedChoice | undefined) => JSON.stringify(source ?? null);
 
-const all = (): Record<string, Moved> => {
+/** By integration. A map: the ids come from the address of the page. */
+const all = (): Map<string, Moved> => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Moved>;
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, Moved>;
+    return new Map(Object.entries(kept));
   } catch {
-    return {};
+    return new Map();
   }
 };
 
-export const readMoved = (integrationId: string): Moved | null => all()[integrationId] ?? null;
+export const readMoved = (integrationId: string): Moved | null => all().get(integrationId) ?? null;
 
 export function keepMoved(integrationId: string, moved: Moved | null): void {
   const kept = all();
-  delete kept[integrationId];
-  if (moved) kept[integrationId] = moved;
+  if (moved) kept.set(integrationId, moved);
+  else kept.delete(integrationId);
   try {
-    localStorage.setItem(KEY, JSON.stringify(kept));
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept)));
   } catch {
     // Without a store, the page still tells it while it is open.
   }

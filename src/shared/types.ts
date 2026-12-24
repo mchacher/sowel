@@ -3573,7 +3573,7 @@ export interface CapabilityInfo {
   label: LocalizedText;
   fields: CapabilityField[];
   /** How to try an address, and the field that holds it. */
-  probe?: { kind: "mqtt" | "http" | "tcp"; url: string };
+  probe?: { kind: "mqtt" | "tcp"; url: string };
   /** Service id → what a device of the house signs in with. */
   deviceAccess?: Record<string, { username: string; secret: string }>;
 }
