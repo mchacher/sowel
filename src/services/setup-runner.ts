@@ -572,7 +572,7 @@ export class SetupRunner {
     reused: Map<string, string>,
   ): Promise<NewService[]> {
     const found = new Map<string, NewService & { state: "open" | "placed" }>();
-    const kept: Record<string, KeptData[]> = {};
+    const kept = new Map<string, KeptData[]>();
     const placed: NewService[] = [];
     const visit = async (choice: NewChoice): Promise<void> => {
       const known = found.get(choice.serviceId);
@@ -584,7 +584,7 @@ export class SetupRunner {
         inputs: choice.inputs,
         instanceId: reused.get(choice.serviceId),
       });
-      if (checked.kept.length > 0 && !choice.keptData) kept[choice.serviceId] = checked.kept;
+      if (checked.kept.length > 0 && !choice.keptData) kept.set(choice.serviceId, checked.kept);
       if (
         !reused.has(choice.serviceId) &&
         choice.keptData &&
@@ -607,9 +607,9 @@ export class SetupRunner {
     };
     for (const choice of Object.values(sources)) if (choice.kind === "new") await visit(choice);
     // All the questions at once, and before anything starts.
-    if (Object.keys(kept).length > 0) {
+    if (kept.size > 0) {
       throw new ServiceError(409, "kept_data", "Data of uninstalled services was kept", undefined, {
-        kept,
+        kept: Object.fromEntries(kept),
       });
     }
     return placed;

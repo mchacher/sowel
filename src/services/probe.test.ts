@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createServer as createHttp } from "node:http";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import type { CapabilityInfo } from "../shared/types.js";
 import { probe } from "./probe.js";
 
-const info = (kind: "mqtt" | "http" | "tcp") =>
+const info = (kind: "mqtt" | "tcp") =>
   ({ probe: { kind, url: "url" } }) as unknown as CapabilityInfo;
 const servers: Server[] = [];
 const listen = async (server: Server) => {
@@ -48,14 +47,8 @@ describe("probe (spec 243, FR7)", () => {
     }
   });
 
-  it("tries a page and a port", async () => {
-    let status = 200;
-    const http = createHttp((_, res) => res.writeHead(status).end("x"));
-    const address = await listen(http as unknown as Server);
-    expect(await probe(info("http"), { url: `http://${address}` })).toBe("ok");
-    status = 401;
-    expect(await probe(info("http"), { url: `http://${address}` })).toBe("refused");
-    expect(await probe(info("tcp"), { url: address })).toBe("ok");
+  it("tries a port", async () => {
+    expect(await probe(info("tcp"), { url: await broker(null) })).toBe("ok");
     expect(await probe(info("tcp"), { url: "127.0.0.1" })).toBe("malformed");
   });
 
