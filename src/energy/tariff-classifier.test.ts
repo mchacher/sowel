@@ -134,6 +134,15 @@ describe("TariffClassifier.classify", () => {
     expect(neg.hp + neg.hc).toBe(-2.5);
   });
 
+  it("leaves no residue on the other tariff of a single-tariff window", () => {
+    const c = makeClassifier(nightAndDay);
+    // (x * 30) / 30 is not x for these two readings: the remainder was about 2e-15.
+    for (const wh of [12.995138888888889, 12.619305555555556, -12.995138888888889]) {
+      expect(c.classify(wh, epochAt(`${MONDAY}T12:00:00`))).toEqual({ hp: wh, hc: 0 });
+      expect(c.classify(wh, epochAt(`${MONDAY}T02:00:00`))).toEqual({ hp: 0, hc: wh });
+    }
+  });
+
   it("falls back to HP for a day with no schedule", () => {
     const c = makeClassifier({
       schedules: [{ days: [0], slots: [{ start: "22:00", end: "06:00", tariff: "hc" }] }],

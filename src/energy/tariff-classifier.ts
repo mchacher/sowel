@@ -156,8 +156,13 @@ export class TariffClassifier {
       return { hp: totalWh, hc: 0 };
     }
 
+    // A single tariff takes the total as is. The proportion below can miss it
+    // by a floating-point residue on a 30-min window, and readers test `hc > 0`.
+    if (hcMinutes === 0) return { hp: totalWh, hc: 0 };
+    if (hpMinutes === 0) return { hp: 0, hc: totalWh };
+
     // No rounding: windows are one minute, so whole Wh would turn 2.5 into 3.
-    // hc is the remainder, so hp + hc is exactly totalWh (negatives included).
+    // hc is the remainder, so hp + hc gives totalWh back (negatives included).
     const hp = (totalWh * hpMinutes) / totalMinutes;
     return { hp, hc: totalWh - hp };
   }
