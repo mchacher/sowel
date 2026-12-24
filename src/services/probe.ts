@@ -18,8 +18,6 @@ export async function probe(
     switch (info.probe.kind) {
       case "mqtt":
         return await probeMqtt(address, values, timeoutMs);
-      case "http":
-        return await probeHttp(address, timeoutMs);
       case "tcp":
         return await probeTcp(address, timeoutMs);
     }
@@ -59,13 +57,6 @@ function probeMqtt(
       answer(MQTT_REFUSED.has((err as { code?: number }).code ?? 0) ? "refused" : "unreachable"),
     );
   });
-}
-
-async function probeHttp(address: string, timeoutMs: number): Promise<ProbeResult> {
-  if (!/^https?:$/.test(new URL(address).protocol)) return "malformed";
-  const res = await fetch(address, { signal: AbortSignal.timeout(timeoutMs), redirect: "manual" });
-  await res.body?.cancel();
-  return res.status === 401 || res.status === 403 ? "refused" : "ok";
 }
 
 function probeTcp(address: string, timeoutMs: number): Promise<ProbeResult> {

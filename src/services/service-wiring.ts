@@ -433,7 +433,8 @@ export class ServiceWiring implements PluginWiring {
   /** What was typed over what is in use: a secret left as it was shown is kept. */
   mergeExternal(key: string, typed: Record<string, string>, user?: string): Record<string, string> {
     const { capability, all } = this.externalValues(key, user);
-    const merged = { ...all };
+    // A map: the names of the fields come from the request.
+    const merged = new Map(Object.entries(all));
     const required = this.requiredFields(capability);
     /** Typed, and not what was there. */
     const changed = (field: string): string => {
@@ -454,23 +455,23 @@ export class ServiceWiring implements PluginWiring {
       const before = (all[field] ?? "").trim();
       const value = (typed[field] ?? withoutLogin(before)).trim();
       if (this.isSecret(capability, field)) {
-        if (typed[field]?.trim()) merged[field] = value;
+        if (typed[field]?.trim()) merged.set(field, value);
         continue;
       }
       // Shown without the login it carries, which goes along unless one is typed.
       const login = loginAfter(LOGIN.exec(before)?.[2]);
-      merged[field] = LOGIN.test(value) ? value : value.replace(SCHEME, (s) => s + login);
+      merged.set(field, LOGIN.test(value) ? value : value.replace(SCHEME, (s) => s + login));
     }
     // A password belongs to a user: once the user is taken out, it goes too.
     const users = Object.keys(typed).filter(
       (field) => !required.includes(field) && !this.isSecret(capability, field),
     );
-    if (users.length > 0 && users.every((field) => !merged[field])) {
-      for (const field of Object.keys(merged)) {
-        if (this.isSecret(capability, field) && !typed[field]?.trim()) merged[field] = "";
+    if (users.length > 0 && users.every((field) => !merged.get(field))) {
+      for (const field of merged.keys()) {
+        if (this.isSecret(capability, field) && !typed[field]?.trim()) merged.set(field, "");
       }
     }
-    return merged;
+    return Object.fromEntries(merged);
   }
 
   /** The installed plugins linked to an instance. */
