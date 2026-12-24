@@ -1303,7 +1303,7 @@ Two things the modal wording hides. The install path **throws** `CommunityPlugin
 
 #### Moving a plugin to another owner
 
-A plugin becomes official when its repository is transferred to an official owner. Keep the same `id`: Sowel finds an installed package in the registry by its `id`, so existing installs keep receiving updates from the new repository. Sowel versions up to v1.101.0 looked it up by the repository recorded at install time, and refuse the update with `Package not found in registry`.
+A plugin becomes official when its repository is transferred to an official owner. Keep the same `id`: Sowel finds an installed package in the registry by its `id`, so existing installs keep receiving updates from the new repository. Sowel versions up to v1.101.0 looked it up by the repository recorded at install time, and refuse the update with `Package not found in registry`. A move to a different owner that is not official is refused: the user uninstalls the plugin and installs it again, which asks for confirmation.
 
 After the transfer, change `repo` in the plugin's `manifest.json`, release a new version, then update `repo`, `owner`, `version` and `sha256` in the registry entry.
 

@@ -1204,7 +1204,7 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 
 #### Transférer un plugin à un autre propriétaire
 
-Un plugin devient officiel quand son dépôt est transféré à un propriétaire officiel. Gardez le même `id` : Sowel retrouve un paquet installé dans le registre par son `id`, donc les installations existantes continuent de recevoir les mises à jour depuis le nouveau dépôt. Jusqu'à la v1.101.0, Sowel le cherchait par le dépôt enregistré à l'installation et refuse la mise à jour avec `Package not found in registry`.
+Un plugin devient officiel quand son dépôt est transféré à un propriétaire officiel. Gardez le même `id` : Sowel retrouve un paquet installé dans le registre par son `id`, donc les installations existantes continuent de recevoir les mises à jour depuis le nouveau dépôt. Jusqu'à la v1.101.0, Sowel le cherchait par le dépôt enregistré à l'installation et refusait la mise à jour avec `Package not found in registry`. Vers un propriétaire non officiel différent, la mise à jour est refusée : il faut désinstaller puis réinstaller le plugin, ce qui redemande la confirmation.
 
 Après le transfert, changez `repo` dans le `manifest.json` du plugin, publiez une nouvelle version, puis mettez à jour `repo`, `owner`, `version` et `sha256` dans l'entrée du registre.
 

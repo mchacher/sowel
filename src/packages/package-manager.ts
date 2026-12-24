@@ -544,11 +544,9 @@ export class PackageManager {
     if (!row) {
       throw new Error(`Package "${packageId}" is not installed`);
     }
-    const installedRepo = (JSON.parse(row.manifest) as PluginManifest).repo;
-    const entry =
-      row.source === "personal"
-        ? this.getRegistryEntries().find((e) => e.repo === installedRepo)
-        : this.findEntryForInstalled(packageId, installedRepo);
+    // Spec 136: a personal package only ever trusts its own repository and hash.
+    const installedRepo = this.rowToPackage(row).manifest.repo;
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
     const repo = entry?.repo ?? installedRepo;
     if (!repo) {
       throw new Error(
@@ -561,6 +559,7 @@ export class PackageManager {
       if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
         throw new RegistryEntryInvalidError(entry.id, "sha256");
       }
+      this.assertOwnerAccepted(entry, installedRepo);
       expectedSha256 = entry.sha256;
       logId = entry.id;
     } else {
@@ -625,10 +624,7 @@ export class PackageManager {
     const currentManifest = JSON.parse(row.manifest) as PluginManifest;
     // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
     // since last install if the registry advances).
-    const entry =
-      row.source === "personal"
-        ? undefined
-        : this.findEntryForInstalled(packageId, currentManifest.repo);
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
     const repo = entry?.repo ?? currentManifest.repo ?? this.getRepoFromRegistry(packageId);
     if (!repo) {
       throw new Error(`Package "${packageId}" has no repo in manifest or registry: cannot update`);
@@ -646,6 +642,7 @@ export class PackageManager {
     if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
       throw new RegistryEntryInvalidError(entry.id, "sha256");
     }
+    this.assertOwnerAccepted(entry, currentManifest.repo);
 
     const tmpDir = this.makeTmpDir();
     try {
@@ -879,24 +876,36 @@ export class PackageManager {
   }
 
   /**
-   * Registry entry of an installed registry package. The id comes first: it is
-   * also what the offered version is read from, and the repository recorded at
+   * Registry entry of an installed registry package. Looked up by id, which is
+   * also what the offered version is read from: the repository recorded at
    * install time goes stale when the plugin is handed over to another owner.
    */
-  private findEntryForInstalled(
-    packageId: string,
-    installedRepo: string | undefined,
-  ): RegistryEntry | undefined {
-    const entries = this.getRegistryEntries();
-    return (
-      entries.find((e) => e.id === packageId) ??
-      (installedRepo ? entries.find((e) => e.repo === installedRepo) : undefined)
+  private findEntryById(packageId: string): RegistryEntry | undefined {
+    return this.getRegistryEntries().find((e) => e.id === packageId);
+  }
+
+  /**
+   * Spec 089 C1: the user accepted the owner a package was installed from. A
+   * hand-over to an official owner needs no consent, one to any other owner
+   * does, and only the install flow asks for it.
+   */
+  private assertOwnerAccepted(entry: RegistryEntry, installedRepo: string | undefined): void {
+    if (!installedRepo || installedRepo === entry.repo) return;
+    const owner = entry.owner ?? entry.repo.split("/")[0] ?? "unknown";
+    if (!isOfficial(entry) && owner !== installedRepo.split("/")[0]) {
+      throw new Error(
+        `Package "${entry.id}" is now published by the community owner "${owner}": uninstall it and install it again to accept the new owner`,
+      );
+    }
+    this.logger.info(
+      { packageId: entry.id, from: installedRepo, to: entry.repo },
+      "Package repository moved",
     );
   }
 
   /** Lookup repo URL from registry */
   getRepoFromRegistry(packageId: string): string | undefined {
-    return this.getRegistryEntries().find((e) => e.id === packageId)?.repo;
+    return this.findEntryById(packageId)?.repo;
   }
 
   /**

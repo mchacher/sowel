@@ -417,9 +417,22 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
       expect(releaseLookups().every((url) => url.includes(`/repos/${NEW_REPO}/`))).toBe(true);
     });
 
-    it("falls back to the repository when the registry entry changed id", async () => {
-      const sha = await publish("1.1.0", OLD_REPO);
-      setRegistry([entryFor(OLD_REPO, sha, { id: "renamed-plugin" })]);
+    it("refuses to follow the package to another community owner", async () => {
+      const sha = await publish("1.1.0", "stranger/sowel-plugin-test");
+      setRegistry([entryFor("stranger/sowel-plugin-test", sha)]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toThrow(
+        /community owner "stranger"/,
+      );
+      await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(
+        /community owner "stranger"/,
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("follows a repository renamed by the same community owner", async () => {
+      const sha = await publish("1.1.0", "third-party/renamed");
+      setRegistry([entryFor("third-party/renamed", sha)]);
 
       await expect(manager.updateFiles("test-plugin")).resolves.toMatchObject({
         version: "1.1.0",
@@ -1003,7 +1016,10 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("a personal package ignores a registry entry that carries the same id", async () => {
+  it.each([
+    ["the same id", "someone/other-repo"],
+    ["the same id and repository", PERSONAL_REPO],
+  ])("a personal package ignores a registry entry with %s", async (_label, repo) => {
     await addSourceAndInstall();
     rmSync(resolve(pluginsDir, "mytest"), { recursive: true });
     setRegistry([
@@ -1013,7 +1029,7 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
         description: "x",
         icon: "Puzzle",
         author: "someone",
-        repo: "someone/other-repo",
+        repo,
         owner: "someone",
         sha256: "0".repeat(64),
         tags: [],
