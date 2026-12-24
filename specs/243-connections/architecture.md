@@ -39,7 +39,7 @@ Bounds are checked in the form and in `PUT /settings`, on the values that change
 interface CapabilityInfo {
   label: LocalizedText; // "MQTT broker"
   fields: Array<{ key: string; label: LocalizedText; secret?: boolean; required?: boolean }>;
-  probe?: { kind: "mqtt" | "http" | "tcp"; url: string }; // field that holds the address
+  probe?: { kind: "mqtt" | "tcp"; url: string }; // field that holds the address
   // service id → what a device of the house signs in with
   deviceAccess?: Record<string, { username: string; secret: string }>;
 }
