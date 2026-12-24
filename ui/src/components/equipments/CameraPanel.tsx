@@ -13,8 +13,10 @@ import { apiErrorText } from "../../lib/api-error";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { RelativeTime } from "../RelativeTime";
 import { btnSecondarySm } from "../ui/buttons";
-import { CameraMonitoringButton } from "../cameras/CameraMonitoringButton";
+import { Switch } from "../ui/Switch";
+import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
 import { detectionLabel } from "../../lib/cameras";
 
 interface CameraPanelProps {
@@ -70,6 +72,18 @@ export function CameraPanel({
   const sirenOrder = orderByCategory.get("trigger_camera_siren");
   const detectionBinding = dataByCategory.get("camera_detection");
 
+  const monitoring = useCameraMonitoring(monitoringBinding?.value, async (on) => {
+    if (!monitoringOrder) return;
+    setFailure(null);
+    try {
+      await onExecuteOrder(monitoringOrder.alias, on);
+    } catch (err) {
+      if (!annexId) setFailure(apiErrorText(err, t));
+      throw err;
+    }
+  });
+  const note = failure ?? (monitoring.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
+
   const hasAnything =
     hasSnapshot ||
     hasStream ||
@@ -109,20 +123,18 @@ export function CameraPanel({
       )}
 
       {(monitoringOrder || (lightModeOrder && lightModeBinding) || sirenOrder) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {monitoringOrder && (
-            <CameraMonitoringButton
-              on={monitoringBinding?.value}
-              onToggle={async (on) => {
-                setFailure(null);
-                try {
-                  await onExecuteOrder(monitoringOrder.alias, on);
-                } catch (err) {
-                  if (!annexId) setFailure(apiErrorText(err, t));
-                  throw err;
-                }
-              }}
-            />
+            <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
+              <Switch
+                checked={monitoring.on}
+                onChange={monitoring.toggle}
+                label={t(
+                  monitoring.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown",
+                )}
+              />
+              <CameraMonitoringState monitoring={monitoring} />
+            </div>
           )}
 
           {lightModeOrder && lightModeBinding && (
@@ -152,9 +164,9 @@ export function CameraPanel({
         </div>
       )}
 
-      {failure && (
+      {note && (
         <p role="status" className="text-caption text-warning-ink">
-          {failure}
+          {note}
         </p>
       )}
 

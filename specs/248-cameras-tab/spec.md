@@ -26,7 +26,7 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 ## Functional rules
 
 - **FR1** `/cameras` lists the enabled `camera` equipments, in the order of the rooms, then by name. Any signed-in user can open it.
-- **FR2** Each card has the picture (refreshed every 30 s), its age, the name, the room, and the monitoring button when the camera has that order. The picture opens the camera's page, whose back link returns to Cameras.
+- **FR2** Each card has the picture (refreshed every 30 s), its age, the name, and the monitoring (FR11) when the camera has that order, its room otherwise. The picture opens the camera's page, whose back link returns to Cameras.
 - **FR3** The phone bar has a Cameras tab when the house has at least one enabled camera. The bar holds five tabs at most, « Plus » included.
 - **FR4** When the house has both cameras and energy data, Modes leaves the bar and becomes the first entry of « Plus ». Otherwise it stays in the bar. Without a camera, nothing changes.
 - **FR5** On a computer, the sidebar has a Cameras entry after Maison under the same condition. Modes stays where it is.
@@ -35,13 +35,14 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 - **FR8** A change of monitoring asks for a new picture at once.
 - **FR9** The last detection is written in the user's language: person, animal, vehicle, movement. An unknown kind is shown as the camera sent it.
 - **FR10** An order that fails says why under the camera.
+- **FR11** Monitoring is a switch, with its state in words and a shield beside it. The switch moves at once, and the words say « Turning on » or « Turning off » until the camera reports the state asked. After 70 s without it (longer than a one-minute poll), the switch returns to the reported state and a line says that the camera did not confirm. It can be turned back while it waits, and then holds the last order for 5 s, since the first one may still show up. (Amended 2026-12-24, after the first day in production: the button wrote the state in green, looked like a label, and did not move until the next poll. The maintainer pressed it three times.)
 
 ## Edge cases
 
 | Case                                         | Behaviour                                                        |
 | -------------------------------------------- | ---------------------------------------------------------------- |
 | No camera, `/cameras` opened by its address  | « No camera », with how one gets there                           |
-| Camera without the monitoring order          | No button                                                        |
+| Camera without the monitoring order          | No switch                                                        |
 | Camera that does not report its monitoring   | « Monitoring unknown », never « off »; a failure stays a failure |
 | Camera switched back on                      | No fault while it wakes up: Sowel retries for about 12 s         |
 | Equipments that could not be loaded          | The reason, not « No camera »                                    |
@@ -55,6 +56,7 @@ The maintainer chose this design on 2026-12-24, on a clickable mockup.
 - [x] AC3 The page shows picture, room and monitoring, and switches the monitoring.
 - [x] AC4 Monitoring off without a picture is said in words, without a retry; a fault keeps its retry.
 - [x] AC5 The camera's page returns to Cameras, with the tab selected.
+- [x] AC7 The switch moves at once, waits, returns when nothing comes or the order fails, and follows the camera afterwards.
 - [ ] AC6 Checked on a real installation with three Netatmo cameras.
 
 ## Docs delta

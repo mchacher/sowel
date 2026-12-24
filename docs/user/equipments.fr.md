@@ -349,7 +349,7 @@ L'aperçu et le flux en direct passent par le backend de Sowel — votre navigat
 
 ##### La page Caméras
 
-Dès que la maison a une caméra activée, une entrée **Caméras** apparaît : un onglet dans la barre du bas sur téléphone, une ligne dans le menu sur ordinateur. La page montre toutes les caméras, les unes sous les autres sur téléphone, avec leur dernière image (renouvelée toutes les 30 secondes), l'âge de cette image, la pièce et, si la caméra le permet, le bouton qui active ou coupe la surveillance. Touchez une image pour ouvrir la page de la caméra, où se trouvent le direct et les autres commandes. Chaque caméra reste aussi dans sa pièce, comme tout autre équipement.
+Dès que la maison a une caméra activée, une entrée **Caméras** apparaît : un onglet dans la barre du bas sur téléphone, une ligne dans le menu sur ordinateur. La page montre toutes les caméras, les unes sous les autres sur téléphone, avec leur dernière image (renouvelée toutes les 30 secondes), l'âge de cette image et, si la caméra le permet, un interrupteur qui active ou coupe la surveillance. L'interrupteur bouge tout de suite et Sowel écrit « Coupure en cours » jusqu'à ce que la caméra annonce son nouvel état, en quelques secondes ou jusqu'à une minute selon l'intégration. Si la caméra n'a pas confirmé au bout de 70 secondes, l'interrupteur revient à l'état réel et Sowel le dit. Une caméra sans cet interrupteur affiche sa pièce à la place. Touchez une image pour ouvrir la page de la caméra, où se trouvent le direct et les autres commandes. Chaque caméra reste aussi dans sa pièce, comme tout autre équipement.
 
 Sur téléphone, la barre tient cinq onglets au plus. Dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** passe en tête du menu **Plus**.
 

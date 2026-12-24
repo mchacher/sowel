@@ -67,11 +67,13 @@ describe("CamerasPage", () => {
     });
   });
 
-  it("shows each camera's picture, room and monitoring", () => {
+  it("shows each camera's picture and monitoring", () => {
     const { container } = show();
     expect(container.querySelector('img[src="blob:a"]')).toBeTruthy();
-    expect(within(card("Garage")).getByText("Outside")).toBeTruthy();
-    expect(within(card("Garage")).getByRole("button").textContent).toBe("Monitoring on");
+    expect(within(card("Garage")).getByText("Monitoring on")).toBeTruthy();
+    expect(
+      screen.getByRole("switch", { name: "Garage, Monitoring" }).getAttribute("aria-checked"),
+    ).toBe("true");
     // The private address stays out of the page.
     expect(container.innerHTML).not.toContain("private.invalid");
   });
@@ -91,20 +93,21 @@ describe("CamerasPage", () => {
 
   it("switches monitoring from the card, and says when the order fails", async () => {
     show();
-    await userEvent.click(within(card("Living room")).getByRole("button"));
+    await userEvent.click(within(card("Living room")).getByRole("switch"));
     expect(executeOrder).toHaveBeenCalledWith("b", "monitoring", true);
 
     executeOrder.mockRejectedValueOnce(new Error("boom"));
-    await userEvent.click(within(card("Garage")).getByRole("button"));
+    await userEvent.click(within(card("Garage")).getByRole("switch"));
     expect(executeOrder).toHaveBeenLastCalledWith("a", "monitoring", false);
     expect((await within(card("Garage")).findByRole("status")).textContent).toBeTruthy();
+    expect(within(card("Garage")).getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 
   it("does not say off for a camera that does not report its monitoring", async () => {
     useEquipments.setState({ equipments: [camera("a", "Garage", null)] });
     show();
-    const button = within(card("Garage")).getByRole("button");
-    expect(button.textContent).toBe("Monitoring unknown");
+    const button = within(card("Garage")).getByRole("switch");
+    expect(within(card("Garage")).getByText("Monitoring unknown")).toBeTruthy();
     await userEvent.click(button);
     expect(executeOrder).toHaveBeenLastCalledWith("a", "monitoring", true);
     await userEvent.click(button);
@@ -118,10 +121,11 @@ describe("CamerasPage", () => {
     expect(screen.queryByText("No camera")).toBeNull();
   });
 
-  it("offers no monitoring button on a camera without the order", () => {
+  it("offers no switch on a camera without the order, and names its room", () => {
     useEquipments.setState({ equipments: [camera("a", "Garage", true, false)] });
     show();
-    expect(within(card("Garage")).queryByRole("button")).toBeNull();
+    expect(within(card("Garage")).queryByRole("switch")).toBeNull();
+    expect(within(card("Garage")).getByText("Outside")).toBeTruthy();
   });
 
   it("opens the camera's page from its picture, and says where it came from", async () => {
