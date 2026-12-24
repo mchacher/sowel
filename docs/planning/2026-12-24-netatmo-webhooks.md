@@ -1,11 +1,16 @@
 # Netatmo webhooks: cameras and weather station
 
-Status: study, not a spec yet. Written 2026-12-24.
+Status: study, kept for a future improvement of the plugins. Written and decided on 2026-12-24.
 Scope: `sowel-plugin-netatmo-camera`, `sowel-plugin-netatmo-weather`, the core.
 Follows issue [#1355](https://github.com/mchacher/sowel/issues/1355), which covered the weather station only.
 Not published on the docs site (`docs/planning/` is excluded in `mkdocs.yml`).
 
 ## 1. Conclusion
+
+**Decision (2026-12-24): no webhooks for now.** The goal is the reliability of the Netatmo plugins, and
+webhooks do not replace polling: a message can arrive late or be lost, so polling has to stay. For the
+cameras they would be a second path beside it. Reopen the subject if camera 1.2.0 misses detections or
+reports them too late in real use.
 
 Webhooks are usable for both products, and Sowel can receive them wherever it has a public HTTPS address.
 Two things matter more than the webhooks themselves.
@@ -16,9 +21,10 @@ With three cameras the camera plugin made 300. Camera 1.2.0 and weather 2.4.0, r
 
 **What Sowel does with a detection.** Today a camera detection can turn on no light, and the same detection
 twice in a row sends one notification (section 6). A faster detection would change almost nothing until that
-is fixed. The fix is useful with polling too, so it comes first.
+is fixed. The fix would be useful with polling too.
 
-Then the webhooks are worth building for the cameras if a measurement shows that Netatmo delivers quickly.
+If the subject is reopened, webhooks are worth building for the cameras only if a measurement shows that
+Netatmo delivers quickly.
 Users have reported delays from 16 seconds to 8 minutes. For the weather station alone the gain does not
 justify the work.
 
@@ -194,15 +200,17 @@ removes the webhook. It was tried against a fake Netatmo only.
 
 Around twenty detections are enough for a first verdict. If it is good, a longer run tells whether it holds.
 
-## 9. Proposed order
+## 9. Next steps
 
 1. ~~Reduce the calls of both plugins.~~ Released on 2026-12-24.
-2. **Make detections usable** (section 6). Plugin release, and an amendment to spec 133.
-3. **Measure** (section 8), at any time.
-4. **Decide.** If most detections arrive within 30 seconds, write the spec for the core route and the camera
-   plugin. Otherwise stay on polling and measure again when Netatmo adds cameras to the new service.
-5. **Pictures in notifications**, as a feature of its own: any camera could use it.
-6. **Weather station last**, reusing the core route, if quota or freshness becomes a real need.
+2. **Watch both releases** for a few days on a real installation: errors, and each camera receiving its own
+   detections.
+3. **Stop there if nothing is missing or late.** Otherwise measure the webhook delay (section 8). If most
+   detections arrive within 30 seconds, write the spec for the core route and the camera plugin, with polling
+   kept. If not, stay on polling and measure again when Netatmo adds cameras to the new service.
+
+Separate ideas, not planned: detections usable as motion (section 6, amends spec 133), pictures in
+notifications, and webhooks for the weather station.
 
 ## 10. Open questions
 
