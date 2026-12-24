@@ -10,8 +10,10 @@ import { useEquipments } from "../../store/useEquipments";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { apiErrorText } from "../../lib/api-error";
 import { RelativeTime } from "../RelativeTime";
-import { CameraMonitoringButton } from "./CameraMonitoringButton";
+import { Switch } from "../ui/Switch";
+import { CameraMonitoringState } from "./CameraMonitoringState";
 import { CameraOffNotice } from "./CameraOffNotice";
+import { useCameraMonitoring } from "./useCameraMonitoring";
 
 const REFRESH_MS = 30_000;
 
@@ -46,8 +48,11 @@ export function CameraCard({
       throw err;
     }
   };
+  const state = useCameraMonitoring(monitoring?.value, setMonitoring);
   // An annex's camera words its own refusals (spec 230).
-  const note = camera.annexId ? annexOrders.note : failure;
+  const note =
+    (camera.annexId ? annexOrders.note : failure) ??
+    (state.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
 
   return (
     <article className="card overflow-hidden">
@@ -78,13 +83,19 @@ export function CameraCard({
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-text truncate">{camera.name}</h2>
-          {room && <p className="text-caption text-text-secondary truncate">{room}</p>}
+          {monitoringOrder ? (
+            <p className="text-caption">
+              <CameraMonitoringState monitoring={state} />
+            </p>
+          ) : (
+            room && <p className="text-caption text-text-secondary truncate">{room}</p>
+          )}
         </div>
         {monitoringOrder && (
-          <CameraMonitoringButton
-            on={monitoring?.value}
-            onToggle={setMonitoring}
-            cameraName={camera.name}
+          <Switch
+            checked={state.on}
+            onChange={state.toggle}
+            label={`${camera.name}, ${t("cameras.monitoring.label")}`}
           />
         )}
       </div>

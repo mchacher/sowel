@@ -182,7 +182,7 @@ describe("CameraPanel without a picture", () => {
         }}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Monitoring on" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Monitoring" }));
     expect(screen.queryByRole("status") !== null).toBe(said);
   });
 

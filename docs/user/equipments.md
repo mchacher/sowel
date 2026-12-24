@@ -252,7 +252,7 @@ never talks to the camera directly, and never learns its network address.
 
 #### The Cameras page
 
-As soon as the house has an enabled camera, a **Cameras** entry appears: a tab in the bottom bar on a phone, a line in the menu on a computer. The page shows every camera, one under the other on a phone, with its latest picture (renewed every 30 seconds), how old that picture is, its room and, when the camera allows it, the button that turns monitoring on or off. Press a picture to open the camera's page, where the live view and the other controls are. Each camera also stays in its room, like any other equipment.
+As soon as the house has an enabled camera, a **Cameras** entry appears: a tab in the bottom bar on a phone, a line in the menu on a computer. The page shows every camera, one under the other on a phone, with its latest picture (renewed every 30 seconds), how old that picture is and, when the camera allows it, a switch that turns monitoring on or off. The switch moves at once and Sowel writes « Turning off » until the camera reports the new state, usually within a few seconds. If the camera has not confirmed after 20 seconds, the switch returns to the real state and Sowel says so. A camera without this switch shows its room instead. Press a picture to open the camera's page, where the live view and the other controls are. Each camera also stays in its room, like any other equipment.
 
 On a phone, the bar holds five tabs at most. In a house that has both cameras and energy data, **Modes** moves to the top of the **More** menu.
 

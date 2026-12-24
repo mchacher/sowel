@@ -4,15 +4,16 @@ UI only. No table, no route, no event, no change to the plugin contract.
 
 ## Pieces
 
-| File                                                   | Role                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `ui/src/lib/phone-tabs.ts`                             | `phoneTabs({ energy, cameras })`: the tabs of the bar. The « Plus » menu shows Modes when it is absent |
-| `ui/src/lib/cameras.ts`                                | `isUsedCamera`, `listCameras`, `isMonitoringOff`, `detectionLabel`                                     |
-| `ui/src/pages/CamerasPage.tsx`                         | The page, its own chunk                                                                                |
-| `ui/src/components/cameras/CameraCard.tsx`             | One camera: picture, age, name, room, monitoring                                                       |
-| `ui/src/components/cameras/CameraMonitoringButton.tsx` | The button, taken out of `CameraPanel` and shared                                                      |
-| `ui/src/components/cameras/CameraOffNotice.tsx`        | « No picture », in words or as an icon                                                                 |
-| `ui/src/hooks/useCameraSnapshot.ts`                    | `takenAt`, a new picture when monitoring changes                                                       |
+| File                                                  | Role                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `ui/src/lib/phone-tabs.ts`                            | `phoneTabs({ energy, cameras })`: the tabs of the bar. The « Plus » menu shows Modes when it is absent |
+| `ui/src/lib/cameras.ts`                               | `isUsedCamera`, `listCameras`, `isMonitoringOff`, `detectionLabel`                                     |
+| `ui/src/pages/CamerasPage.tsx`                        | The page, its own chunk                                                                                |
+| `ui/src/components/cameras/CameraCard.tsx`            | One camera: picture, age, name, room, monitoring                                                       |
+| `ui/src/components/cameras/useCameraMonitoring.ts`    | What the switch shows: asked, reported, waiting, never confirmed                                       |
+| `ui/src/components/cameras/CameraMonitoringState.tsx` | The state in words, with its shield                                                                    |
+| `ui/src/components/cameras/CameraOffNotice.tsx`       | « No picture », in words or as an icon                                                                 |
+| `ui/src/hooks/useCameraSnapshot.ts`                   | `takenAt`, a new picture when monitoring changes                                                       |
 
 `AppLayout` and `Sidebar` read the equipments store, which the layout already loads. The selectors return a boolean, so a data change does not redraw the navigation.
 
