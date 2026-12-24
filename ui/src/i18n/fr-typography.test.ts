@@ -140,6 +140,8 @@ const SAME_AS_EN = new Set<string>([
   "mqttPublishers.broker",
   "mqttPublishers.test",
   "nav.notificationPublishers",
+  "cameras.notify.minutes_one",
+  "cameras.notify.minutes_other",
   "notifPublishers.chatId",
   "notifPublishers.message",
   "notifPublishers.zone",

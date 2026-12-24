@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { updateEquipment } from "../api";
 import { useEquipments } from "../store/useEquipments";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
@@ -139,6 +140,10 @@ export function EquipmentsPage() {
                 data.type,
                 data.candidateByDevice,
               );
+              // The camera exists by now: a failure here must not keep the form open,
+              // a second press would create another one. Its page has the switch.
+              if (data.notifyDetections)
+                await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
               await fetchEquipments();
             }
           }}

@@ -952,6 +952,47 @@ describe("PUT /api/v1/equipments/:id — family (spec 208)", () => {
   });
 });
 
+describe("PUT /api/v1/equipments/:id — camera notifications (spec 251)", () => {
+  it("passes a valid setting on, and refuses a malformed one", async () => {
+    let received: Record<string, unknown> | null = null;
+    const app = Fastify({ logger: false, ajv: validationAjvOptions });
+    installValidationErrorHandler(app);
+    const cam = { id: "cam", name: "Cam", type: "camera" };
+    registerEquipmentRoutes(app, {
+      equipmentManager: {
+        getById: () => cam,
+        update: (_id: string, input: Record<string, unknown>) => ((received = input), cam),
+      } as unknown as Parameters<typeof registerEquipmentRoutes>[1]["equipmentManager"],
+      logger: createLogger("silent").logger,
+    });
+    await app.ready();
+    const put = async (cameraNotify: unknown) => {
+      received = null;
+      const res = await app.inject({
+        method: "PUT",
+        url: "/api/v1/equipments/cam",
+        payload: { cameraNotify },
+      });
+      return res.statusCode;
+    };
+
+    for (const valid of [{}, null, { kinds: ["person"], throttleMs: 60_000 }]) {
+      expect(await put(valid)).toBe(200);
+      expect(received!["cameraNotify"]).toEqual(valid);
+    }
+    for (const wrong of [
+      { kinds: [] },
+      { kinds: ["cat"] },
+      { throttleMs: -1 },
+      { throttleMs: 90_000_000 },
+    ]) {
+      expect(await put(wrong)).toBe(400);
+      expect(received).toBeNull();
+    }
+    await app.close();
+  });
+});
+
 // ── #832 — the feed must not serve a leftover as a current measurement ──
 //
 // The energy display is this feed's consumer and cannot work a reading's age

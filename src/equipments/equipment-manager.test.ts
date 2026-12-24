@@ -2462,6 +2462,86 @@ describe("EquipmentManager", () => {
     });
   });
 
+  describe("camera notifications (spec 251)", () => {
+    function camera(opts: { enumValues?: string[]; detects?: boolean } = {}) {
+      const zone = zoneManager.create({ name: "Entrée" });
+      const eq = manager.create({ name: "Cam", type: "camera", zoneId: zone.id });
+      const { dataIds } = seedDevice(db, {
+        dataKeys: [
+          { key: "monitoring", category: "camera_monitoring" },
+          ...(opts.detects === false
+            ? []
+            : [
+                {
+                  id: "detect",
+                  key: "detection",
+                  type: "text",
+                  category: "camera_detection",
+                  value: '"human"',
+                  enumValues: opts.enumValues ?? ["human", "animal"],
+                },
+              ]),
+        ],
+      });
+      manager.addDataBinding(eq.id, dataIds[0], "monitoring");
+      return eq;
+    }
+
+    it("needs no binding of the detection, and is off at first", () => {
+      const eq = camera();
+      expect(manager.getByIdWithDetails(eq.id)?.cameraDetection?.kinds).toEqual([
+        "person",
+        "animal",
+      ]);
+      expect(manager.getById(eq.id)?.cameraNotify).toBeUndefined();
+      expect(manager.getCamerasNotifying("detect")).toEqual([]);
+    });
+
+    it("takes the kinds of the camera and five minutes by default", () => {
+      const eq = camera();
+      manager.update(eq.id, { cameraNotify: {} });
+      const notify = { kinds: ["person", "animal"], throttleMs: 300_000 };
+      expect(manager.getById(eq.id)?.cameraNotify).toEqual(notify);
+      expect(manager.getCamerasNotifying("detect")).toEqual([{ id: eq.id, name: "Cam", notify }]);
+    });
+
+    it("keeps the setting on another change, and clears it on demand", () => {
+      const eq = camera();
+      manager.update(eq.id, { cameraNotify: { kinds: ["animal"], throttleMs: 60_000 } });
+      manager.update(eq.id, { name: "Cam 2" });
+      expect(manager.getById(eq.id)?.cameraNotify).toEqual({
+        kinds: ["animal"],
+        throttleMs: 60_000,
+      });
+      manager.update(eq.id, { cameraNotify: null });
+      expect(manager.getCamerasNotifying("detect")).toEqual([]);
+    });
+
+    it("says nothing for a disabled camera, nor for another data of the device", () => {
+      const eq = camera();
+      manager.update(eq.id, { cameraNotify: {} });
+      const other = manager.getDataBindingsWithValues(eq.id)[0].deviceDataId;
+      expect(manager.getCamerasNotifying(other)).toEqual([]);
+      manager.update(eq.id, { enabled: false });
+      expect(manager.getCamerasNotifying("detect")).toEqual([]);
+    });
+
+    it("refuses what the camera does not report, and any other equipment", () => {
+      const eq = camera();
+      expect(() => manager.update(eq.id, { cameraNotify: { kinds: ["vehicle"] } })).toThrow(
+        EquipmentError,
+      );
+      const light = manager.create({ name: "L", type: "light_onoff", zoneId: eq.zoneId });
+      expect(() => manager.update(light.id, { cameraNotify: {} })).toThrow(EquipmentError);
+    });
+
+    it("refuses a camera that reports no detection", () => {
+      const eq = camera({ detects: false });
+      expect(manager.getByIdWithDetails(eq.id)?.cameraDetection).toBeUndefined();
+      expect(() => manager.update(eq.id, { cameraNotify: {} })).toThrow(EquipmentError);
+    });
+  });
+
   // ============================================================
   // getByIdWithDetails
   // ============================================================

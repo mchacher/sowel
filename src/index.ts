@@ -89,6 +89,8 @@ import { MqttPublishService } from "./mqtt-publishers/mqtt-publish-service.js";
 import { NotificationPublisherManager } from "./notifications/notification-publisher-manager.js";
 import { PushSubscriptionManager } from "./notifications/push-subscription-manager.js";
 import { ensureVapidKeys } from "./notifications/vapid.js";
+import { CameraNotifier } from "./notifications/camera-notifier.js";
+import { WebPushChannel } from "./notifications/channels/web-push.js";
 import { NotificationPublishService } from "./notifications/notification-publish-service.js";
 import { PackageManager } from "./packages/package-manager.js";
 import { PluginLoader } from "./plugins/plugin-loader.js";
@@ -565,6 +567,8 @@ async function main() {
   const pushSubscriptionManager = new PushSubscriptionManager(db, logger);
   const vapidKeys = ensureVapidKeys(settingsManager, logger);
   const userManager = new UserManager(db, logger);
+  // Spec 188 O6 — a push is worded in its recipient's language preference.
+  const languageOf = (userId: string) => userManager.getById(userId)?.preferences.language;
   const notificationPublishService = new NotificationPublishService(
     eventBus,
     notificationPublisherManager,
@@ -574,8 +578,14 @@ async function main() {
     pushSubscriptionManager,
     vapidKeys,
     logger,
-    // Spec 188 O6 — a push is worded in its recipient's language preference.
-    (userId) => userManager.getById(userId)?.preferences.language,
+    languageOf,
+  );
+  // Spec 251 — the notifications turned on from a camera's page.
+  const cameraNotifier = new CameraNotifier(
+    eventBus,
+    equipmentManager,
+    new WebPushChannel(pushSubscriptionManager, vapidKeys, logger, languageOf),
+    logger,
   );
 
   // 12c. Create MQTT Publish Service (needs RecipeManager)
@@ -989,6 +999,7 @@ async function main() {
   await runUnlessShadow("notificationPublishService.init()", () =>
     notificationPublishService.init(),
   );
+  await runUnlessShadow("cameraNotifier.init()", () => cameraNotifier.init());
 
   // 19. Initialize mode manager, calendar, and button actions
   modeManager.init();
@@ -1175,6 +1186,7 @@ async function main() {
     }
     try {
       notificationPublishService.destroy();
+      cameraNotifier.destroy();
     } catch (err) {
       logger.error({ err }, "Error stopping notification publish service");
     }

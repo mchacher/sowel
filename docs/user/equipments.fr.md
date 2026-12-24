@@ -357,7 +357,11 @@ Quand la surveillance d'une caméra est coupée, Sowel montre sa dernière vue, 
 
 ##### Être prévenu d'une détection
 
-Liez la détection sur la page de la caméra, puis ajoutez une notification dessus dans **Administration**, **Notifications**. Une détection en envoie alors une, par exemple « Personne détectée », sous le message que vous avez saisi, même si le même type a déjà été vu. Une notification push est dans votre langue ; Telegram est toujours en anglais. Le délai **Anti-spam**, cinq minutes par défaut, compte séparément pour les personnes, les animaux, les véhicules et les mouvements : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien, ni sur le moment ni plus tard. Les rappels ne s'appliquent pas aux détections. La notification ne contient pas d'image, et sa rapidité dépend de l'intégration de la caméra.
+Activez **Recevoir des notifications** sur la page de la caméra, ou au moment de l'ajouter. Chaque téléphone ou ordinateur qui a activé les notifications dans **Mon compte** est alors prévenu de ce que voit la caméra, par exemple « Personne détectée ». Un appui sur la notification ouvre la caméra.
+
+Sous l'interrupteur, choisissez parmi ce que votre caméra sait distinguer (personnes, animaux, véhicules, mouvements) et le délai entre deux notifications d'un même type, cinq minutes par défaut. Chaque type compte à part : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien, ni sur le moment ni plus tard. L'interrupteur est coupé au départ, et seul un administrateur le voit. La notification ne contient pas d'image, et sa rapidité dépend de l'intégration de la caméra.
+
+Pour Telegram, ou pour un texte à vous, liez la détection sur la page de la caméra et ajoutez une notification dessus dans **Administration**, **Notifications**. Telegram est toujours en anglais. Dans ce cas, coupez l'interrupteur, sinon vos téléphones sont prévenus deux fois.
 
 ### Autre
 

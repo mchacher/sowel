@@ -2,6 +2,9 @@
 // Data Types (mirrors src/shared/types.ts)
 // ============================================================
 
+import type { CameraNotify, DetectionKind } from "../../src/shared/camera-detection";
+export type { CameraNotify, DetectionKind };
+
 export type DataType = "boolean" | "number" | "enum" | "text" | "json";
 
 export type DataCategory =
@@ -490,6 +493,8 @@ export interface Equipment {
   /** Spec 174 phase 2 — the timed command this equipment offers, absent when it
    *  offers none. Configuration; the window running is `timedAction`. */
   timedCommand?: TimedCommand | null;
+  /** Spec 251: the detections of this camera that notify; absent = none. */
+  cameraNotify?: CameraNotify | null;
   /** Spec 160 — declared array geometry. */
   solarProfile?: SolarProfile;
 }
@@ -783,6 +788,13 @@ export interface TimedAction {
 }
 
 export interface EquipmentWithDetails extends Equipment {
+  /** Spec 251: a camera whose device reports detections, bound or not. */
+  cameraDetection?: {
+    /** The device data it is read from: `device.data.updated` carries the next ones. */
+    dataId: string;
+    kinds: DetectionKind[];
+    last: { value: string; at: string } | null;
+  };
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   computedData?: ComputedDataEntry[];

@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { EquipmentType, ZoneWithChildren } from "../../types";
 import { DeviceSelector } from "./DeviceSelector";
+import { importWithReload } from "../../lib/lazy-page";
 import { getDevices, type DeviceWithData } from "../../api";
 import { typesOfferedOnEdit } from "../../../../src/shared/equipment-type-change";
 import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
@@ -45,6 +46,13 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
 
+// Its texts stay out of the first load, which holds this form (#1187).
+const NotifySwitch = lazy(() =>
+  importWithReload(() => import("../cameras/CameraNotify")).then((m) => ({
+    default: m.NotifySwitch,
+  })),
+);
+
 interface EquipmentFormProps {
   title: string;
   initial?: {
@@ -61,6 +69,8 @@ interface EquipmentFormProps {
     selectedDeviceIds: string[];
     /** For candidate-based types: deviceId → chosen candidate.id. */
     candidateByDevice?: Record<string, string>;
+    /** Spec 251: a new camera whose detections notify. */
+    notifyDetections?: boolean;
   }) => Promise<void>;
   onClose: () => void;
   boundDeviceIds?: Set<string>;
@@ -91,12 +101,13 @@ export function EquipmentForm({
   const [zoneId, setZoneId] = useState(initial?.zoneId ?? defaultZoneId ?? "");
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
   const [candidateByDevice, setCandidateByDevice] = useState<Record<string, string>>({});
+  const [notifyDetections, setNotifyDetections] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<DeviceWithData[]>([]);
 
   useEffect(() => {
-    if (type === "pool_heat_pump") {
+    if (type === "pool_heat_pump" || type === "camera") {
       getDevices()
         .then(setAllDevices)
         .catch(() => setAllDevices([]));
@@ -117,6 +128,15 @@ export function EquipmentForm({
     const hasRelay = selected.some((d) => d.data.some((x) => x.category === "light_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);
+
+  // Spec 251: asked for a new camera only, when what it is made of can detect.
+  const canDetect =
+    !initial &&
+    type === "camera" &&
+    allDevices.some(
+      (d) =>
+        selectedDeviceIds.includes(d.id) && d.data.some((x) => x.category === "camera_detection"),
+    );
 
   // Spec 230 — an annex's zones take no equipment of Sowel's.
   const flatZones = useMemo(() => flattenZonesWithPath(withoutAnnexZones(zones)), [zones]);
@@ -142,6 +162,7 @@ export function EquipmentForm({
         zoneId,
         selectedDeviceIds,
         candidateByDevice,
+        ...(canDetect && notifyDetections && { notifyDetections: true }),
       });
       onClose();
     } catch (err) {
@@ -244,6 +265,13 @@ export function EquipmentForm({
                   boundOrderKeysByDevice={boundOrderKeysByDevice}
                   boundDataKeysByDevice={boundDataKeysByDevice}
                 />
+                {canDetect && (
+                  <div className="border-t border-border-light pt-4">
+                    <Suspense fallback={null}>
+                      <NotifySwitch on={notifyDetections} onChange={setNotifyDetections} />
+                    </Suspense>
+                  </div>
+                )}
                 {type === "pool_heat_pump" && !poolHeatPumpValidation.ok && (
                   <p className="text-caption text-warning-ink">
                     {!poolHeatPumpValidation.hasPac
