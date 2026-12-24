@@ -9,7 +9,6 @@
   "connections.devices_other": "{{count}} devices",
   "connections.offline_one": "{{count}} offline",
   "connections.offline_other": "{{count}} offline",
-  "connections.updateReady": "Update available",
   "connections.elsewhere": "On another machine",
   "connections.unused": "Not used",
   "connections.for": "For {{name}}",
@@ -247,5 +246,13 @@
   "connections.addDevice.idle_other": "{{count}} devices already there, without an equipment",
   "connections.addDevice.sameService": "Give it the address and credentials set for {{name}}.",
   "connections.addDevice.nothingToUse": "This device has not sent anything Sowel can use yet. You can wait here, or come back to it later.",
-  "connections.addDevice.leftFor": "A device left for later stays in"
+  "connections.addDevice.leftFor": "A device left for later stays in",
+  "connections.actionsOf": "Actions of {{name}}",
+  "connections.update.ready": "Version {{version}} available",
+  "connections.update.failed": "The update failed, version {{version}} is still in place.",
+  "connections.update.text": "The integration stops for a moment, then starts again by itself.",
+  "connections.action.finish": "Finish",
+  "connections.action.signInAgain": "Reconnect",
+  "connections.action.resumeBusy": "Resuming",
+  "connections.action.startBusy": "Starting"
 }

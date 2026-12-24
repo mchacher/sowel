@@ -1,5 +1,11 @@
 import type { TFunction } from "i18next";
-import type { CapabilityInfo, ServiceCatalogItem, SetupJob } from "../../types";
+import type {
+  CapabilityInfo,
+  IntegrationInfo,
+  ServiceCatalogItem,
+  ServiceInstanceView,
+  SetupJob,
+} from "../../types";
 import { ApiError } from "../../api/client";
 import { providersOf } from "../../lib/service-form";
 import { localized, reasonOf, serviceErrorText, serviceReasonText } from "../../lib/service-text";
@@ -23,6 +29,15 @@ export function listNames(names: string[], t: TFunction): string {
 
 export const nameOf = (id: string, entries: Entry[]): string =>
   entries.find((e) => e.id === id)?.name ?? id;
+
+/** The integrations that stop with a service, by name: one in pause does not. */
+export const cutOffBy = (
+  service: ServiceInstanceView,
+  house: { integrations: IntegrationInfo[]; entries: Entry[] },
+): string[] =>
+  service.plugins
+    .filter((id) => house.integrations.some((i) => i.id === id && i.enabled !== false))
+    .map((id) => nameOf(id, house.entries));
 
 export function capabilityName(
   capability: string,

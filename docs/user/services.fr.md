@@ -48,7 +48,7 @@ Cliquez sur un service pour ouvrir sa page : son état, sa version, ce à quoi i
 
 ![La page d'un service Zigbee2MQTT](../screenshots/services-detail-fr.png)
 
-- **Démarrer**, **Arrêter** et **Redémarrer** font ce qu'ils disent. Un service arrêté le reste, même après un redémarrage de la machine.
+- **Démarrer**, **Arrêter** et **Redémarrer** font ce qu'ils disent. Avant un arrêt, Sowel nomme les intégrations qui seront coupées. Un service arrêté le reste, même après un redémarrage de la machine.
 - **Modifier** change ses réglages, puis le redémarre. Ses données sont gardées.
 - **Ouvrir l'interface** ouvre Zigbee2MQTT à travers Sowel, réservé aux administrateurs connectés. Rien n'est ouvert sur votre réseau.
 - **Journal** montre ce que fait le service, en direct. **Événements** laisse de côté les lignes de routine : les valeurs envoyées par les appareils, que Sowel affiche déjà, et les vérifications de santé de Sowel. **Alertes** garde les alertes et les erreurs, **Tout** montre l'ensemble. Cliquez sur une ligne pour lire le message entier. Le téléchargement donne le journal tel que le service l'a écrit.

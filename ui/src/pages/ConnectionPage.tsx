@@ -3,23 +3,18 @@ import "../i18n/connections";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleArrowUp, Plus } from "lucide-react";
 import type {
   IntegrationInfo,
   IntegrationSource,
   ServiceCatalogItem,
   ServiceInstanceView,
 } from "../types";
-import {
-  disablePlugin,
-  enablePlugin,
-  getPluginOAuthUrl,
-  refreshIntegration,
-  restartIntegration,
-} from "../api";
+import { disablePlugin, enablePlugin, refreshIntegration, restartIntegration } from "../api";
 import { startSetup } from "../api/connections";
 import { providersOf } from "../lib/service-form";
 import { localized, serviceTone, shownInput } from "../lib/service-text";
+import { releaseNotesUrl } from "../lib/package-updates";
 import { useServices } from "../store/useServices";
 import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
 import { PersonalBadge } from "../components/plugins/PersonalConfirm";
@@ -27,6 +22,7 @@ import { PluginIcon } from "../components/plugins/PluginIcon";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { btnLink, Notice, OperationSteps, ToneLabel } from "../components/services/ServiceBits";
 import {
+  btnAdd,
   btnDanger,
   btnPrimary,
   btnSecondary,
@@ -44,7 +40,7 @@ import {
 import { UndoneNotice } from "../components/services/UndoneNotice";
 import { SourceValues } from "../components/connections/DeviceAccess";
 import { InstallFailure } from "../components/connections/InstallFailure";
-import { faultOf, type Fault } from "../components/connections/faults";
+import { faultOf, faultTone, type Fault } from "../components/connections/faults";
 import { keepMoved, readMoved, signatureOf, type Moved } from "../components/connections/moved";
 import { currentChoices, sourceOf } from "../components/connections/needs";
 import {
@@ -56,14 +52,9 @@ import {
 } from "../components/connections/paths";
 import { ServiceTrouble } from "../components/connections/ServiceTrouble";
 import { SetupProgress } from "../components/connections/SetupProgress";
-import {
-  capabilityName,
-  faultText,
-  listNames,
-  nameOf,
-  refusalText,
-} from "../components/connections/texts";
+import { capabilityName, faultText, listNames, nameOf } from "../components/connections/texts";
 import { reloadHouse } from "../components/connections/house-store";
+import { useIntegrationActions } from "../components/connections/useIntegrationActions";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 
 /** Spec 243 — one integration: how it is doing, its settings, its services. */
@@ -106,7 +97,7 @@ export function ConnectionPage() {
             kind="info"
             title={t("connections.page.notInstalled")}
             actions={
-              <Link to={known ? addPath(id) : CATALOGUE} className={btnPrimary}>
+              <Link to={known ? addPath(id) : CATALOGUE} className={btnSecondary}>
                 {known
                   ? t("connections.setup.title", { name: known.name })
                   : t("connections.catalogue.title")}
@@ -162,17 +153,21 @@ function Body({
     left: string[];
   } | null>(null);
   const [placing, setPlacing] = useState(false);
-  const [running, setRunning] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { running, error, act, signIn, clearError } = useIntegrationActions(id, house.entries);
   const update = usePackageUpdate(id, {
     onUpdated: () => {
       void reloadHouse();
       refreshPluginUpdateCount();
     },
-    onError: setError,
   });
 
   const fault = faultOf(integration, house);
+  const news =
+    integration.latestVersion &&
+    releaseNotesUrl(
+      house.packages.find((p) => p.manifest.id === id)?.manifest.repo,
+      integration.latestVersion,
+    );
   const { setup } = house;
   const mine = setup?.integrationId === id && setup.status !== "done" ? setup : null;
   const sourceNow = (capability: string) =>
@@ -190,17 +185,6 @@ function Body({
     fault?.kind !== "own" &&
     fault?.kind !== "shared";
 
-  const act = async (name: string, call: () => Promise<unknown>) => {
-    setRunning(name);
-    setError(null);
-    try {
-      await call();
-    } catch (err) {
-      setError(refusalText(err, house.entries, t));
-    }
-    await reloadHouse();
-    setRunning(null);
-  };
   /** These instances, and no other: one more, or one less. */
   const use = (capability: string, instanceIds: string[]) =>
     act("use", async () => {
@@ -219,11 +203,6 @@ function Body({
         },
       });
       useServices.setState({ setup });
-    });
-  const signIn = () =>
-    act("signIn", async () => {
-      const { url } = await getPluginOAuthUrl(id);
-      window.location.assign(url);
     });
   const action = (name: string, call: () => Promise<unknown>) => (
     <button
@@ -251,7 +230,7 @@ function Body({
             {personal && <PersonalBadge />}
           </h1>
           <div className="flex flex-wrap items-center gap-x-3">
-            <State fault={fault} house={house} />
+            <State fault={fault} house={house} updating={update.updating} />
             {deviceCount > 0 && (
               <Link
                 to={`/devices?tab=${encodeURIComponent(id)}`}
@@ -272,9 +251,10 @@ function Body({
         {canAdd && deviceCount > 0 && (
           <button
             type="button"
-            className={`${btnSecondary} hidden sm:block shrink-0`}
+            className={`${btnAdd} hidden sm:inline-flex h-9 px-4 shrink-0`}
             onClick={() => setPlacing(true)}
           >
+            <Plus size={16} strokeWidth={2} />
             {t("connections.addDevice.action")}
           </button>
         )}
@@ -282,9 +262,10 @@ function Body({
       {canAdd && deviceCount > 0 && (
         <button
           type="button"
-          className={`${btnSecondary} sm:hidden w-full mb-5`}
+          className={`${btnAdd} sm:hidden w-full h-10 mb-5`}
           onClick={() => setPlacing(true)}
         >
+          <Plus size={16} strokeWidth={2} />
           {t("connections.addDevice.action")}
         </button>
       )}
@@ -333,19 +314,42 @@ function Body({
         )}
         {integration.latestVersion && fault?.kind !== "installing" && (
           <Notice
-            kind="info"
-            title={t("connections.update.title", { version: integration.latestVersion })}
-            actions={
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={update.updating}
-                onClick={() => void update.update()}
-              >
-                {t(update.updating ? "connections.update.busy" : "connections.update.action")}
-              </button>
+            kind={update.error ? "warn" : "info"}
+            icon={update.error ? undefined : CircleArrowUp}
+            title={
+              update.error
+                ? t("connections.update.failed", { version: integration.pluginVersion })
+                : t("connections.update.title", { version: integration.latestVersion })
             }
-          />
+            actions={
+              <>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  disabled={update.updating}
+                  onClick={() => {
+                    clearError();
+                    void update.update();
+                  }}
+                >
+                  {t(
+                    update.updating
+                      ? "connections.update.busy"
+                      : update.error
+                        ? "common.retry"
+                        : "connections.update.action",
+                  )}
+                </button>
+                {news && (
+                  <a href={news} target="_blank" rel="noopener noreferrer" className={btnLink}>
+                    {t("services.action.changelog")}
+                  </a>
+                )}
+              </>
+            }
+          >
+            {update.error ?? t("connections.update.text")}
+          </Notice>
         )}
       </div>
 
@@ -357,9 +361,10 @@ function Body({
             {canAdd && (
               <button
                 type="button"
-                className={`${btnPrimary} mt-3`}
+                className={`${btnAdd} h-10 sm:h-9 px-4 mt-3`}
                 onClick={() => setPlacing(true)}
               >
+                <Plus size={16} strokeWidth={2} />
                 {t("connections.addDevice.action")}
               </button>
             )}
@@ -529,16 +534,19 @@ function Operation({ service }: { service: ServiceInstanceView }) {
   );
 }
 
-function State({ fault, house }: { fault: Fault | null; house: ConnectionsHouse }) {
+function State({
+  fault,
+  house,
+  updating,
+}: {
+  fault: Fault | null;
+  house: ConnectionsHouse;
+  updating: boolean;
+}) {
   const { t } = useTranslation();
+  if (updating) return <ToneLabel tone="wait">{t("connections.update.busy")}</ToneLabel>;
   if (!fault) return <ToneLabel tone="ok">{t("status.connected")}</ToneLabel>;
-  const tone =
-    fault.kind === "installing"
-      ? "wait"
-      : fault.kind === "paused" || fault.kind === "shared"
-        ? "off"
-        : "warn";
-  return <ToneLabel tone={tone}>{faultText(fault, house, t)}</ToneLabel>;
+  return <ToneLabel tone={faultTone(fault)}>{faultText(fault, house, t)}</ToneLabel>;
 }
 
 /** Back from the maker's site (spec 212), told once. */
@@ -589,18 +597,13 @@ function FaultNotice({
   const service =
     (fault.kind === "own" || fault.kind === "shared") &&
     house.instances.find((i) => i.id === fault.issue.instanceId);
-  const button = (label: string, onClick: () => void, secondary = false) => (
-    <button
-      type="button"
-      className={secondary ? btnSecondary : btnPrimary}
-      disabled={busy !== null}
-      onClick={onClick}
-    >
+  const button = (label: string, onClick: () => void) => (
+    <button type="button" className={btnSecondary} disabled={busy !== null} onClick={onClick}>
       {t(label)}
     </button>
   );
   const link = (to: string, label: ReactNode) => (
-    <Link to={to} className={btnPrimary}>
+    <Link to={to} className={btnSecondary}>
       {label}
     </Link>
   );
@@ -658,8 +661,11 @@ function FaultNotice({
           })}
           actions={
             <>
-              {button("connections.signIn.action", () => void onSignIn())}
-              {onEdit && button("connections.settings.see", onEdit, true)}
+              {button(
+                fault.again ? "connections.action.signInAgain" : "connections.signIn.action",
+                () => void onSignIn(),
+              )}
+              {onEdit && button("connections.settings.see", onEdit)}
             </>
           }
         >
@@ -679,7 +685,7 @@ function FaultNotice({
                   {t("connections.external.see")}
                 </Link>
               ))}
-              {onEdit && button("connections.settings.see", onEdit, true)}
+              {onEdit && button("connections.settings.see", onEdit)}
               <Link to={`/logs?module=${encodeURIComponent(`plugin:${id}`)}`} className={btnLink}>
                 {t("connections.page.logs")}
               </Link>

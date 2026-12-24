@@ -3,25 +3,23 @@ import "../i18n/connections";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
-import type { ExternalService, ServiceInstanceView } from "../types";
+import type { ServiceInstanceView } from "../types";
 import { serviceTone } from "../lib/service-text";
-import { providersOf } from "../lib/service-form";
+import { useServices } from "../store/useServices";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { PageHeader } from "../components/layout/PageHeader";
 import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
 import { UpdateAllBanner } from "../components/plugins/UpdateAllBanner";
-import { btnPrimary } from "../components/shared-access/ui";
+import { asksOnUpdate, runServiceUpdate } from "../components/services/update";
+import { btnAdd } from "../components/shared-access/ui";
 import { ServiceTrouble } from "../components/connections/ServiceTrouble";
 import { Line, Lines, Waiting } from "../components/connections/bits";
 import { ownerOf } from "../components/connections/catalog";
-import { faultOf, faultRank, isLoud } from "../components/connections/faults";
-import {
-  addPath,
-  CATALOGUE,
-  externalPath,
-  integrationPath,
-  servicePath,
-} from "../components/connections/paths";
-import { capabilityName, faultText, nameOf } from "../components/connections/texts";
+import { faultOf, faultRank } from "../components/connections/faults";
+import { ExternalRow, IntegrationRow, ServiceRow } from "../components/connections/HouseRows";
+import { StatusRow } from "../components/connections/StatusRow";
+import { addPath, CATALOGUE, servicePath } from "../components/connections/paths";
+import { nameOf } from "../components/connections/texts";
 import { reloadHouse } from "../components/connections/house-store";
 import { useHouse, type ConnectionsHouse } from "../components/connections/useHouse";
 
@@ -51,9 +49,14 @@ function arrivalOf({ setup, integrations }: ConnectionsHouse) {
   return integrations.some((i) => i.id === id) ? null : { id, failed: status === "failed" };
 }
 
+const works = (service: ServiceInstanceView) =>
+  service.plugins.length + service.usedBy.length === 0 ||
+  ["ok", "wait"].includes(serviceTone(service.state));
+
 function Content({ house, error }: { house: ConnectionsHouse; error: string | null }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const mobile = useIsMobile();
   const { integrations, core, instances, externals, entries, packages } = house;
   const entry = (id: string) => entries.find((e) => e.id === id);
   const rows = integrations
@@ -72,6 +75,9 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
   const active = new Set(integrations.filter((i) => i.enabled !== false).map((i) => i.id));
   // The fault of a shared service is said once, here; its own, on the line of its integration.
   const arrival = arrivalOf(house);
+  const usable = useServices((s) => s.availability?.available === true);
+  // Those in fault first, as above.
+  const services = [...instances].sort((a, b) => Number(works(a)) - Number(works(b)));
   const troubles = instances.filter(
     (i) => i.plugins.some((id) => active.has(id)) && !ownerOf(i, entries),
   );
@@ -79,11 +85,14 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
     <div className="p-4 sm:p-6 max-w-[760px]">
       <PageHeader
         title={t("connections.title")}
+        className={mobile ? "" : "mb-6"}
         actions={
-          <Link to={CATALOGUE} className={`${btnPrimary} inline-flex items-center gap-2`}>
-            <Plus size={16} strokeWidth={1.5} />
-            {t("connections.add")}
-          </Link>
+          !mobile && (
+            <Link to={CATALOGUE} className={`${btnAdd} h-9 px-4`}>
+              <Plus size={16} strokeWidth={2} />
+              {t("connections.add")}
+            </Link>
+          )
         }
       />
       <div className="space-y-3 mb-6 empty:hidden">
@@ -101,53 +110,70 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
       </div>
       <UpdateAllBanner
         plugins={packs}
+        services={instances
+          .filter((i) => i.updateVersion && !i.busy)
+          .map((i) => ({
+            id: i.id,
+            name: i.name,
+            update:
+              usable && !asksOnUpdate(i, house.services) ? () => runServiceUpdate(i, t) : null,
+          }))}
         lang={i18n.language?.split("-")[0] ?? "en"}
         onRefresh={() => {
           void reloadHouse();
           refreshPluginUpdateCount();
         }}
       />
-      <h2 className="text-lead font-semibold text-text mb-2">{t("connections.integrations")}</h2>
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <h2 className="text-lead font-semibold text-text">{t("connections.integrations")}</h2>
+        {mobile && (
+          <Link
+            to={CATALOGUE}
+            aria-label={t("connections.add")}
+            className={`${btnAdd} w-10 h-10 shrink-0`}
+          >
+            <Plus size={18} strokeWidth={2} />
+          </Link>
+        )}
+      </div>
       {rows.length + core.length === 0 && !arrival ? (
         <p className="text-body text-text-secondary">{t("connections.noIntegration")}</p>
       ) : (
         <Lines>
           {arrival && (
-            <Line
+            <StatusRow
               to={addPath(arrival.id)}
               icon={entry(arrival.id)?.icon ?? "Plug"}
               name={nameOf(arrival.id, entries)}
-              notes={[
-                {
-                  text: t(
-                    arrival.failed ? "connections.setup.failed" : "connections.fault.installing",
-                  ),
-                  loud: arrival.failed,
-                },
-              ]}
+              state={
+                arrival.failed
+                  ? { tone: "warn", text: t("connections.setup.failed") }
+                  : { tone: "wait", text: t("connections.fault.installing") }
+              }
             />
           )}
           {rows.map(({ integration, name, fault }) => (
-            <Line
+            <IntegrationRow
               key={integration.id}
-              to={integrationPath(integration.id)}
-              icon={entry(integration.id)?.icon ?? integration.icon}
+              integration={integration}
               name={name}
-              dim={fault?.kind === "paused"}
-              notes={[
-                ...(fault ? [{ text: faultText(fault, house, t), loud: isLoud(fault) }] : []),
-                ...(integration.latestVersion ? [{ text: t("connections.updateReady") }] : []),
-              ]}
-              aside={t("connections.devices", { count: integration.deviceCount })}
+              icon={integration.icon}
+              fault={fault}
+              house={house}
             />
           ))}
           {core.map((line) => (
-            <Line
+            <StatusRow
               key={line.id}
               to="/solite"
               icon={line.icon}
               name={line.name}
-              aside={t("connections.devices", { count: line.deviceCount })}
+              state={
+                line.status === "connected"
+                  ? { tone: "ok", text: t("status.connected") }
+                  : { tone: "error", text: t("connections.fault.down") }
+              }
+              detail={t("connections.devices", { count: line.deviceCount })}
             />
           ))}
         </Lines>
@@ -157,80 +183,17 @@ function Content({ house, error }: { house: ConnectionsHouse; error: string | nu
           <h2 className="text-lead font-semibold text-text">{t("connections.services")}</h2>
           <p className="text-small text-text-secondary mb-2">{t("connections.servicesText")}</p>
           <Lines>
-            {instances.map((service) => (
-              <ServiceLine key={service.id} service={service} house={house} />
+            {services.map((service) => (
+              <ServiceRow key={service.id} service={service} house={house} />
             ))}
             {externals.map((external) => (
-              <ExternalLine key={external.key} external={external} house={house} />
+              <ExternalRow key={external.key} external={external} house={house} />
             ))}
           </Lines>
         </section>
       )}
     </div>
   );
-}
-
-function ServiceLine({
-  service,
-  house,
-}: {
-  service: ServiceInstanceView;
-  house: ConnectionsHouse;
-}) {
-  const { t } = useTranslation();
-  const { state, plugins, usedBy, updateVersion } = service;
-  const users = plugins.length > 0 ? plugins : usedBy;
-  const names = users.map(
-    (id) => house.instances.find((i) => i.id === id)?.name ?? nameOf(id, house.entries),
-  );
-  const tone = serviceTone(state);
-  return (
-    <Line
-      to={servicePath(service.id)}
-      icon={service.icon}
-      name={service.name}
-      notes={[
-        ...(tone === "ok"
-          ? []
-          : [{ text: t(`services.state.${state}`), loud: tone !== "wait" && users.length > 0 }]),
-        ...(updateVersion ? [{ text: t("connections.updateReady") }] : []),
-      ]}
-      aside={<UsedBy names={names} />}
-    />
-  );
-}
-
-function ExternalLine({ external, house }: { external: ExternalService; house: ConnectionsHouse }) {
-  const { t } = useTranslation();
-  const { capability, key, values, integrations, instances } = external;
-  const address = Object.values(values).find(Boolean);
-  const names = [
-    ...integrations.map((id) => nameOf(id, house.entries)),
-    ...(integrations.length > 0
-      ? []
-      : instances.flatMap((id) => house.instances.find((i) => i.id === id)?.name ?? [])),
-  ];
-  return (
-    <Line
-      to={externalPath(key)}
-      icon={providersOf(capability, house.services)[0]?.icon ?? "Plug"}
-      name={capabilityName(capability, house)}
-      notes={[
-        {
-          text: address ? t("connections.need.elsewhere", { address }) : t("connections.elsewhere"),
-        },
-      ]}
-      aside={<UsedBy names={names} />}
-    />
-  );
-}
-
-function UsedBy({ names }: { names: string[] }) {
-  const { t } = useTranslation();
-  if (names.length === 0) return t("connections.unused");
-  return names.length === 1
-    ? t("connections.for", { name: names[0] })
-    : t("connections.forMany", { count: names.length });
 }
 
 /** Nothing yet: what most people start with. */

@@ -665,7 +665,7 @@ describe("The list (spec 243, FR2)", () => {
       integrationOf("shelly_mqtt", { latestVersion: "9.0.0" }),
     ];
     visit("/connections");
-    expect(await screen.findByText("2 integration updates available")).toBeTruthy();
+    expect(await screen.findByText("2 updates available")).toBeTruthy();
     await click("Update all");
     await waitFor(() => expect(api.updatePlugin).toHaveBeenCalledTimes(2));
   });
@@ -1136,7 +1136,8 @@ describe("The page of an integration (spec 243, FR3)", () => {
     await click("Pause");
     expect((await screen.findByRole("alert")).textContent).toMatch(/No pause today/);
     await click("Update");
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Checksum/));
+    expect(await screen.findByText(/Checksum mismatch/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
     await click("Remove");
     const dialog = within(screen.getByRole("dialog"));
     await user().click(dialog.getByRole("button", { name: "Remove" }));
@@ -1170,7 +1171,7 @@ describe("The page of an integration (spec 243, FR3)", () => {
     await click("Close");
     expect(where()).toBe("/connections/smartthings");
     expect(screen.getByText("Your Samsung account must sign in again.")).toBeTruthy();
-    await click("Sign in");
+    await click("Reconnect");
     expect((await screen.findByRole("alert")).textContent).toMatch(/Set the client first/);
   });
 

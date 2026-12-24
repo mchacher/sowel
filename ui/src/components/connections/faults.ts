@@ -1,4 +1,5 @@
 import type { IntegrationInfo, ServiceInstanceView, ServiceIssue, SetupJob } from "../../types";
+import type { ServiceTone } from "../../lib/service-text";
 import { ownerOf, type Entry } from "./catalog";
 
 /** A micro-inverter is silent every night: two days before saying anything. */
@@ -92,6 +93,9 @@ const RANK: Record<Fault["kind"], number> = {
 /** Those to fix, then silent, waiting for a service, fine, paused (FR2). */
 export const faultRank = (fault: Fault | null): number => (fault ? RANK[fault.kind] : 3);
 
-/** One the admin can do something about here. */
-export const isLoud = (fault: Fault | null): boolean =>
-  fault !== null && !["installing", "paused", "shared"].includes(fault.kind);
+/** Orange asks for something, red does not work, grey waits or was asked for. */
+export function faultTone({ kind }: Fault): ServiceTone {
+  if (kind === "installing") return "wait";
+  if (kind === "paused" || kind === "shared") return "off";
+  return kind === "own" || kind === "down" ? "error" : "warn";
+}

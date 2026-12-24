@@ -209,5 +209,8 @@
   "services.credentials.title": "Identifiants",
   "services.credentials.hint": "Pour un programme que vous reliez vous-même.",
   "services.credentials.show": "Afficher les mots de passe",
-  "services.credentials.hide": "Masquer"
+  "services.credentials.hide": "Masquer",
+  "services.stop.title": "Arrêter {{name}} ?",
+  "services.stop.text_one": "{{names}} ne recevra plus rien et n'enverra plus d'ordre tant qu'il est arrêté.",
+  "services.stop.text_other": "{{names}} ne recevront plus rien et n'enverront plus d'ordre tant qu'il est arrêté."
 }

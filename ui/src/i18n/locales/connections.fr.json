@@ -9,7 +9,6 @@
   "connections.devices_other": "{{count}} appareils",
   "connections.offline_one": "{{count}} hors ligne",
   "connections.offline_other": "{{count}} hors ligne",
-  "connections.updateReady": "Mise à jour disponible",
   "connections.elsewhere": "Sur une autre machine",
   "connections.unused": "Pas utilisé",
   "connections.for": "Pour {{name}}",
@@ -247,5 +246,13 @@
   "connections.addDevice.idle_other": "{{count}} appareils déjà là, sans équipement",
   "connections.addDevice.sameService": "Donnez-lui l'adresse et les identifiants réglés pour {{name}}.",
   "connections.addDevice.nothingToUse": "Cet appareil n'a encore rien envoyé que Sowel sache utiliser. Vous pouvez attendre ici, ou y revenir plus tard.",
-  "connections.addDevice.leftFor": "Un appareil remis à plus tard reste dans"
+  "connections.addDevice.leftFor": "Un appareil remis à plus tard reste dans",
+  "connections.actionsOf": "Actions de {{name}}",
+  "connections.update.ready": "Version {{version}} disponible",
+  "connections.update.failed": "La mise à jour a échoué, la version {{version}} est toujours en place.",
+  "connections.update.text": "L'intégration s'arrête un instant, puis repart toute seule.",
+  "connections.action.finish": "Terminer",
+  "connections.action.signInAgain": "Reconnecter",
+  "connections.action.resumeBusy": "Reprise en cours",
+  "connections.action.startBusy": "Démarrage en cours"
 }

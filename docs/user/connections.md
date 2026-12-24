@@ -7,7 +7,14 @@ Everything Sowel talks to is under **Administration > Connections** (admin only)
 
 ![The Connections page](../screenshots/connections-en.png)
 
-Only what needs your attention says more than its name and its number of devices.
+Each line gives its state: **Connected** or **Running** when all is well, otherwise what is wrong. What needs your attention comes first, with the button that settles it: **Reconnect**, **Retry**, **Resume**.
+
+The **⋯** button at the end of the line opens the other actions:
+
+- for an integration: refresh it, restart it, pause it;
+- for a service: open its interface, see its log, restart it, stop it. Before a service in use is stopped, Sowel says which integrations it cuts off.
+
+The rest of the line opens the page of the integration or the service.
 
 ---
 
@@ -39,7 +46,7 @@ Zigbee, for instance, needs Zigbee2MQTT, which itself needs a broker. Both are i
 
 ### When you sign in with the maker
 
-Some integrations send you to the maker's site to approve the access. You come back to the integration's page. When the approval runs out, the page says so and **Sign in** starts it again. To link another account, choose **Reconnect the account** at the bottom of the page.
+Some integrations send you to the maker's site to approve the access. You come back to the integration's page. When the approval runs out, the page says so and **Reconnect** renews it. To link another account, choose **Reconnect the account** at the bottom of the page.
 
 ---
 
@@ -64,7 +71,7 @@ Choose an integration to open its page.
 - **Settings**, with **Edit**. The settings of a service that only this integration uses are there too, such as the Zigbee dongle and channel. Leave a password empty to keep the one in place.
 - **Services used**, with **Change** to go through another one. An integration that accepts several, such as two Zigbee networks, can **use another one too**, or stop using one of them. Its devices then stay in Sowel, offline, and work again when you use it again.
 - **Pause** keeps the integration and its settings, and Sowel stops reading its devices. **Resume** starts it again.
-- **Update**, when a version is available. Settings, devices and history are kept. When several are behind, a banner above the list updates them all at once.
+- **Update**, when a version is available, here or from the list. Settings, devices and history are kept. **What's new** tells what the version brings. If the update fails, the version before stays in place and the page says why. When there are several, services included, a banner above the list updates them all.
 
 ### Change a service for another
 
