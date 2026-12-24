@@ -30,6 +30,7 @@ A room's temperature now comes from every sensor that measures its air, whatever
 - Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
 - Fix (ui): **an offline sensor says so** (#1492, #1496, #1499) on its tile, in its panel and on the Equipments page, instead of showing its last readings as if they were live. A sensor with no data bound is not marked as disconnected (#1501).
 - Feat (api): **an API token limited to an assistant** (spec 241, #1477), by @computingify. Created with `scope: "assistant"`, it reads equipments and zones and sends intents, and nothing else. There is no screen for it yet.
+- Fix (plugins): **a plugin still updates after its repository moved to an official owner** (#1511, #1512). The update used to fail, and so did the download of a missing plugin at startup. A move to another community owner is refused.
 - Perf (docker): **the image is 40 % smaller** (#1490), about 150 MB to download instead of 250. This update still downloads it whole; the next ones fetch only what changed.
 - Plugins and recipes to update, **after Sowel**:
   - Zigbee2MQTT 2.12.2 and LoRa2MQTT 2.4.2 say what each temperature and humidity measures.

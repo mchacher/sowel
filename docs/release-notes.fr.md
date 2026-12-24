@@ -30,6 +30,7 @@ La température d'une pièce vient maintenant de tous les capteurs qui mesurent 
 - Feat (accueil) : **la tuile Capteurs d'une zone affiche ses valeurs** (#1487, #1489), par @luca95b : température et humidité moyennes, et mouvement. Son panneau a une ligne par capteur. Quand un capteur a plusieurs sources, chacune porte son nom (#1493, #1495).
 - Fix (interface) : **un capteur hors ligne le dit** (#1492, #1496, #1499) sur sa tuile, dans son panneau et sur la page Équipements, au lieu de montrer ses dernières mesures comme si elles étaient en direct. Un capteur sans donnée liée n'est pas marqué déconnecté (#1501).
 - Feat (api) : **un jeton d'API réservé à un assistant** (spec 241, #1477), par @computingify. Créé avec `scope: "assistant"`, il lit les équipements et les zones et envoie des intentions, rien d'autre. Il n'a pas encore d'écran.
+- Fix (plugins) : **un plugin se met toujours à jour quand son dépôt passe chez un propriétaire officiel** (#1511, #1512). La mise à jour échouait, comme le téléchargement d'un plugin manquant au démarrage. Un passage à un autre propriétaire de la communauté est refusé.
 - Perf (docker) : **l'image est 40 % plus petite** (#1490), environ 150 Mo à télécharger au lieu de 250. Cette mise à jour la télécharge encore en entier ; les suivantes ne prendront que ce qui a changé.
 - Plugins et recettes à mettre à jour, **après Sowel** :
   - Zigbee2MQTT 2.12.2 et LoRa2MQTT 2.4.2 disent ce que mesure chaque température et chaque humidité.
