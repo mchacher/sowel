@@ -1,6 +1,6 @@
 # Spec 250: Camera detection notifications
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.105.0
 - **Related**: spec 133 (cameras, detection bound on demand), spec 128 (reminders), spec 248 (Cameras page)
 
 ## Context

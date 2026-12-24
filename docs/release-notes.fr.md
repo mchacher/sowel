@@ -11,6 +11,22 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.105.x : Prévenu à chaque détection de caméra
+
+### v1.105.0 — 2026-12-24 { #v1-105-0 }
+
+Sowel peut maintenant vous prévenir chaque fois qu'une caméra détecte quelque chose, et dit ce qu'elle a vu.
+
+- Feat (core) : **une notification à chaque détection de caméra** (spec 250, #1541), pour les personnes, les animaux, les véhicules et les mouvements. Jusqu'ici, elle ne partait que si le type changeait : deux visiteurs à une heure d'écart ne donnaient qu'une notification.
+  - Le texte dit « Personne détectée » sous votre propre message, au lieu du mot brut de la caméra. Une notification push est dans votre langue ; Telegram est toujours en anglais.
+  - Le délai **Anti-spam**, cinq minutes par défaut, compte séparément pour chaque type : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien.
+  - Les rappels ne s'appliquent pas aux détections.
+  - **Pour l'activer** : liez la détection sur la page de la caméra, puis ajoutez une notification dessus dans **Administration**, **Notifications**. Rien n'est envoyé avant cela. La notification ne contient pas d'image.
+  - **Ce qui change** : si vous avez déjà une notification sur une détection, vous en recevrez davantage. Allongez son délai **Anti-spam** pour en avoir moins.
+- Docs : [Être prévenu d'une détection](user/equipments.md#etre-prevenu-dune-detection), et la règle pour les plugins de caméra dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
 ## 1.104.x : Des caméras plus simples à couper et à réactiver
 
 ### v1.104.0 — 2026-12-24 { #v1-104-0 }

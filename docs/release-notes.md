@@ -11,6 +11,22 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.105.x: Told of every camera detection
+
+### v1.105.0 — 2026-12-24 { #v1-105-0 }
+
+Sowel can now notify you each time a camera detects something, and says what it saw.
+
+- Feat (core): **a notification at every camera detection** (spec 250, #1541), for persons, animals, vehicles and movements. Until now it went out only when the kind changed: two visitors an hour apart gave one notification.
+  - The text reads « Person detected » under your own message, instead of the raw word of the camera. A push uses your language; Telegram is always in English.
+  - The **Anti-spam** delay, five minutes unless you change it, counts for each kind apart: a cat does not hide the person who comes a minute later. A second person within the delay sends nothing.
+  - Reminders do not apply to detections.
+  - **To turn it on**: bind the detection on the camera's page, then add a notification on it in **Administration**, **Notifications**. Nothing is sent before that. The notification carries no picture.
+  - **What changes**: if you already have a notification on a detection, you will receive more of them. Raise its **Anti-spam** delay to get fewer.
+- Docs: [Be notified of a detection](user/equipments.md#be-notified-of-a-detection), and the rule for camera plugins in [Plugin development](technical/plugin-development.md).
+
+---
+
 ## 1.104.x: Cameras easier to switch on and off
 
 ### v1.104.0 — 2026-12-24 { #v1-104-0 }

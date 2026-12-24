@@ -394,7 +394,7 @@ Specs are grouped by theme and annotated with status:
 | 247 | One set of buttons                                       | 🟡     | One file draws every button (`buttons.ts`, `PageAddButton`): filled blue only sends a form or repairs a fault, the add button is outlined in blue, a chosen value is light blue (`choice`), three heights. UI only. Shipped in v1.102.1.                 |
 | 248 | Cameras tab                                              | 🟡     | `/cameras` shows every camera of the house; phone tab and sidebar entry when there is one, Modes moves to « Plus » when Energy is there too (`phone-tabs.ts`); a camera with monitoring off says so. UI only, amends 208. Shipped in v1.103.0.           |
 | 249 | Updates in view                                          | 🟡     | Opening Connections or Recipes looks for new versions (`?auto=true`, once in 10 min), a line says when; the update banner shows from the first one, in red; menu counts follow on their own. Amends 243. Shipped in v1.103.0.                            |
-| 250 | Camera detection notifications                           | 🟡     | A notification on a camera detection goes out every time, even for the same kind; the anti-spam delay counts for each kind apart; body worded in EN or FR. No picture yet. Unreleased.                                                                   |
+| 250 | Camera detection notifications                           | 🟡     | A notification on a camera detection goes out every time, even for the same kind; the anti-spam delay counts for each kind apart; body worded in EN or FR. No picture yet. Shipped in v1.105.0.                                                          |
 
 ---
 
