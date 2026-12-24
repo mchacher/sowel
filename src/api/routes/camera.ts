@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { DataCategory } from "../../shared/types.js";
+import { openMediaUrl, sealMediaUrl } from "../camera-media-reference.js";
 
 interface CameraDeps {
   equipmentManager: EquipmentManager;
@@ -22,7 +23,8 @@ const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
  * holds a plugin-resolved URL (local or vendor-relay) — this route simply
  * fetches it server-side and streams the bytes to the authenticated UI
  * client. The browser never learns the camera's real URL, credentials, or
- * LAN address (spec 111 plugin isolation extends naturally here since no
+ * LAN address: the REST and WebSocket answers mask those two values (#1528,
+ * shared/private-values.ts) (spec 111 plugin isolation extends naturally here since no
  * plugin code runs in this path at all).
  *
  * Both routes are binding-gated: a category not bound on the equipment is
@@ -47,17 +49,22 @@ export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): vo
   );
 
   // Sub-resource proxy for HLS segments/child playlists referenced by a
-  // rewritten manifest (see rewriteHlsManifest below). `u` must resolve to
-  // the same origin as the camera's current camera_stream_url value — this
+  // rewritten manifest (see rewriteHlsManifest below). `u` is the reference
+  // the manifest gave, never an address (#1528). It must resolve to the same
+  // origin as the camera's current camera_stream_url value — this
   // keeps the route from being usable as an open proxy by a caller who
   // already has an authenticated session.
   app.get<{ Params: { id: string }; Querystring: { u?: string } }>(
     "/api/v1/equipments/:id/camera/stream/segment",
     async (request, reply) => {
       const equipmentId = request.params.id;
-      const target = request.query.u;
-      if (!target) {
+      const reference = request.query.u;
+      if (!reference) {
         return reply.code(400).send({ error: "u is required" });
+      }
+      const target = openMediaUrl(equipmentId, reference);
+      if (!target) {
+        return reply.code(400).send({ error: "Unknown segment reference" });
       }
 
       const gated = resolveCameraBinding(equipmentId, "camera_stream_url");
@@ -214,7 +221,10 @@ function rewriteHlsManifest(manifest: string, manifestUrl: URL, equipmentId: str
   const base = `/api/v1/equipments/${equipmentId}/camera/stream/segment`;
   const rewriteUri = (uri: string): string => {
     try {
-      return `${base}?u=${encodeURIComponent(new URL(uri, manifestUrl).toString())}`;
+      const target = new URL(uri, manifestUrl);
+      // `data:` and the key schemes of DRM systems are not addresses to fetch here.
+      if (target.protocol !== "http:" && target.protocol !== "https:") return uri;
+      return `${base}?u=${sealMediaUrl(equipmentId, target.toString())}`;
     } catch {
       return uri;
     }
@@ -223,12 +233,12 @@ function rewriteHlsManifest(manifest: string, manifestUrl: URL, equipmentId: str
     .split("\n")
     .map((line) => {
       const trimmed = line.trim();
-      // fMP4-packaged HLS points at an init segment via an EXT-X-MAP tag
-      // rather than a plain URI line — its URI attribute needs the same
-      // rewrite or the browser resolves it against this route's own URL
-      // and 404s, exactly like an unrewritten segment line.
-      if (trimmed.startsWith("#EXT-X-MAP:")) {
-        return line.replace(/URI="([^"]+)"/, (_match, uri: string) => `URI="${rewriteUri(uri)}"`);
+      // A tag can carry an address too: the init segment of fMP4-packaged HLS
+      // (EXT-X-MAP), a key, another audio track. Its URI attribute needs the
+      // same rewrite, or the browser resolves it against this route's own URL
+      // and 404s, or reads the camera's address there (#1528).
+      if (trimmed.startsWith("#EXT")) {
+        return line.replace(/\bURI="([^"]+)"/, (_match, uri: string) => `URI="${rewriteUri(uri)}"`);
       }
       if (trimmed === "" || trimmed.startsWith("#")) return line;
       return rewriteUri(trimmed);

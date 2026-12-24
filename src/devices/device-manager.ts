@@ -24,6 +24,7 @@ import type {
   PowerSource,
   EngineEvent,
 } from "../shared/types.js";
+import { isPrivateCategory } from "../shared/private-values.js";
 import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
@@ -699,6 +700,7 @@ export class DeviceManager {
         previous: previous !== null ? JSON.parse(previous) : null,
         timestamp: new Date().toISOString(),
         ...(sourceTimestamp !== undefined && { sourceTimestamp }),
+        ...(isPrivateCategory(dataRow.category as DataCategory) && { private: true as const }),
       });
     }
   }

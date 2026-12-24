@@ -189,6 +189,7 @@
   "devices.col.category": "Catégorie",
   "devices.col.value": "Valeur",
   "devices.col.updated": "Mis à jour",
+  "devices.privateValue": "Gardée par Sowel",
   "devices.col.range": "Plage / valeurs",
   "devices.col.topic": "Topic",
   "devices.deleteConfirm": "Supprimer cet appareil de Sowel ? Il sera redécouvert automatiquement s'il est toujours actif sur le bridge.",

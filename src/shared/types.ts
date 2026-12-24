@@ -2046,6 +2046,8 @@ export type EngineEvent =
       timestamp: string;
       /** Optional source timestamp (epoch seconds) for aligned time-series writes. */
       sourceTimestamp?: number;
+      /** The value stays on the server: masked before it reaches a client (#1528). */
+      private?: true;
     }
   | {
       type: "device.heartbeat";
@@ -2069,6 +2071,8 @@ export type EngineEvent =
       previous: unknown;
       /** Optional source timestamp (epoch seconds) for aligned time-series writes. */
       sourceTimestamp?: number;
+      /** The value stays on the server: masked before it reaches a client (#1528). */
+      private?: true;
     }
   // Spec 239 — an order is about to be sent (after validation, before any send): lets a
   // safety lock arm before the dispatch, whatever its outcome.

@@ -278,6 +278,12 @@ describe("formatDataValue — numbers by their unit's rule", () => {
   it("is a dash when missing", () => {
     expect(formatDataValue(null)).toBe("–");
   });
+
+  it("says that Sowel keeps a private value", async () => {
+    expect(formatDataValue("[private]")).toBe("Kept by Sowel");
+    await i18n.changeLanguage("fr");
+    expect(formatDataValue("[private]")).toBe("Gardée par Sowel");
+  });
 });
 
 describe("formatRelativeTime — Sowel's language", () => {

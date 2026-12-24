@@ -195,7 +195,8 @@ export function formatValue(value: unknown, unit?: string): string {
     value === null ||
     value === undefined ||
     typeof value === "boolean" ||
-    typeof value === "number"
+    typeof value === "number" ||
+    typeof value === "string"
   ) {
     return formatDataValue(value, unit);
   }
