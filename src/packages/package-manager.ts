@@ -539,8 +539,22 @@ export class PackageManager {
    * SHA256 is still verified; user already accepted the plugin at first
    * install so no community-confirm prompt is re-issued here.
    */
-  async downloadMissing(repo: string): Promise<void> {
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
+  async downloadMissing(packageId: string): Promise<void> {
+    const row = this.stmts.getById.get(packageId) as PackageRow | undefined;
+    if (!row) {
+      throw new Error(`Package "${packageId}" is not installed`);
+    }
+    const installedRepo = (JSON.parse(row.manifest) as PluginManifest).repo;
+    const entry =
+      row.source === "personal"
+        ? this.getRegistryEntries().find((e) => e.repo === installedRepo)
+        : this.findEntryForInstalled(packageId, installedRepo);
+    const repo = entry?.repo ?? installedRepo;
+    if (!repo) {
+      throw new Error(
+        `Package "${packageId}" has no repo in manifest or registry: cannot download`,
+      );
+    }
     let expectedSha256: string;
     let logId: string;
     if (entry) {
@@ -553,14 +567,7 @@ export class PackageManager {
       // Spec 136: personal package restored from backup — verify against
       // the TOFU-pinned hash instead of a registry hash. Works even if
       // the source itself was not (yet) re-added.
-      const row = (this.stmts.getAll.all() as PackageRow[]).find((r) => {
-        try {
-          return (JSON.parse(r.manifest) as PluginManifest).repo === repo;
-        } catch {
-          return false;
-        }
-      });
-      if (!row || row.source !== "personal") {
+      if (row.source !== "personal") {
         throw new Error(`Package not found in registry: ${repo}`);
       }
       if (!row.pinned_sha256 || !SHA256_HEX.test(row.pinned_sha256)) {
@@ -616,7 +623,13 @@ export class PackageManager {
     }
 
     const currentManifest = JSON.parse(row.manifest) as PluginManifest;
-    const repo = currentManifest.repo ?? this.getRepoFromRegistry(packageId);
+    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
+    // since last install if the registry advances).
+    const entry =
+      row.source === "personal"
+        ? undefined
+        : this.findEntryForInstalled(packageId, currentManifest.repo);
+    const repo = entry?.repo ?? currentManifest.repo ?? this.getRepoFromRegistry(packageId);
     if (!repo) {
       throw new Error(`Package "${packageId}" has no repo in manifest or registry: cannot update`);
     }
@@ -627,9 +640,6 @@ export class PackageManager {
       return this.updatePersonalFiles(row, repo, opts);
     }
 
-    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
-    // since last install if the registry advances).
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
     if (!entry) {
       throw new Error(`Package not found in registry: ${repo}`);
     }
@@ -866,6 +876,22 @@ export class PackageManager {
   getAvailableUpdateFor(pkg: InstalledPackage): string | undefined {
     const latest = this.getLatestVersionFor(pkg);
     return latest && isNewerVersion(latest, pkg.manifest.version) ? latest : undefined;
+  }
+
+  /**
+   * Registry entry of an installed registry package. The id comes first: it is
+   * also what the offered version is read from, and the repository recorded at
+   * install time goes stale when the plugin is handed over to another owner.
+   */
+  private findEntryForInstalled(
+    packageId: string,
+    installedRepo: string | undefined,
+  ): RegistryEntry | undefined {
+    const entries = this.getRegistryEntries();
+    return (
+      entries.find((e) => e.id === packageId) ??
+      (installedRepo ? entries.find((e) => e.repo === installedRepo) : undefined)
+    );
   }
 
   /** Lookup repo URL from registry */

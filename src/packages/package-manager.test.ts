@@ -333,6 +333,107 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
     expect(manifest.id).toBe("test-plugin");
   });
 
+  // The registry id is what identifies an installed package: its repository
+  // may be handed over to another owner.
+  describe("repository moved to another owner", () => {
+    const OLD_REPO = "third-party/sowel-plugin-test";
+    const NEW_REPO = "mchacher/sowel-plugin-test";
+
+    function entryFor(repo: string, sha256: string, overrides: Partial<RegistryEntry> = {}) {
+      const owner = repo.split("/")[0] ?? "";
+      return {
+        id: "test-plugin",
+        name: "Test",
+        description: "x",
+        icon: "Puzzle",
+        author: owner,
+        repo,
+        owner,
+        sha256,
+        tags: [],
+        ...overrides,
+      };
+    }
+
+    async function publish(version: string, repo: string): Promise<string> {
+      writeFileSync(
+        resolve(pkgSrcDir, "manifest.json"),
+        JSON.stringify({
+          id: "test-plugin",
+          name: "Test Plugin",
+          version,
+          description: "test",
+          icon: "Puzzle",
+          repo,
+        }),
+      );
+      await buildTarball(pkgSrcDir, tarballPath);
+      mockGithubFetch(tarballPath);
+      return sha256OfFile(tarballPath);
+    }
+
+    function releaseLookups(): string[] {
+      return vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => String(input))
+        .filter((url) => url.startsWith("https://api.github.com/repos/"));
+    }
+
+    beforeEach(async () => {
+      const sha = await publish("1.0.0", OLD_REPO);
+      setRegistry([entryFor(OLD_REPO, sha)]);
+      await manager.installFromGitHub(OLD_REPO, { confirmed: true });
+    });
+
+    it("updates from the repository the registry now names", async () => {
+      const sha = await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, sha)]);
+
+      const manifest = await manager.updateFiles("test-plugin");
+
+      expect(manifest.version).toBe("1.1.0");
+      expect(manifest.repo).toBe(NEW_REPO);
+      expect(releaseLookups()).not.toHaveLength(0);
+      expect(releaseLookups().every((url) => url.includes(`/repos/${NEW_REPO}/`))).toBe(true);
+    });
+
+    it("still verifies the registry hash after the move", async () => {
+      await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, "0".repeat(64))]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toBeInstanceOf(
+        ChecksumMismatchError,
+      );
+    });
+
+    it("downloads the missing files from the repository the registry now names", async () => {
+      const sha = await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, sha)]);
+      rmSync(resolve(pluginsDir, "test-plugin"), { recursive: true });
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(existsSync(resolve(pluginsDir, "test-plugin", "manifest.json"))).toBe(true);
+      expect(releaseLookups().every((url) => url.includes(`/repos/${NEW_REPO}/`))).toBe(true);
+    });
+
+    it("falls back to the repository when the registry entry changed id", async () => {
+      const sha = await publish("1.1.0", OLD_REPO);
+      setRegistry([entryFor(OLD_REPO, sha, { id: "renamed-plugin" })]);
+
+      await expect(manager.updateFiles("test-plugin")).resolves.toMatchObject({
+        version: "1.1.0",
+      });
+    });
+
+    it("refuses an update and a re-download once the package left the registry", async () => {
+      setRegistry([]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toThrow(/not found in registry/);
+      await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(/not found in registry/);
+    });
+  });
+
   // C1 — package absent from registry is refused (not silently downloaded)
   it("refuses install when repo is not in registry", async () => {
     setRegistry([]);
@@ -876,7 +977,7 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     await addSourceAndInstall();
     rmSync(resolve(pluginsDir, "mytest"), { recursive: true });
 
-    await manager.downloadMissing(PERSONAL_REPO);
+    await manager.downloadMissing("mytest");
     expect(existsSync(resolve(pluginsDir, "mytest", "manifest.json"))).toBe(true);
   });
 
@@ -890,17 +991,38 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     await buildTarball(pkgSrcDir, tampered);
     mockPersonalFetch(tampered);
 
-    await expect(manager.downloadMissing(PERSONAL_REPO)).rejects.toBeInstanceOf(
-      ChecksumMismatchError,
-    );
+    await expect(manager.downloadMissing("mytest")).rejects.toBeInstanceOf(ChecksumMismatchError);
     expect(existsSync(resolve(pluginsDir, "mytest"))).toBe(false);
   });
 
-  it("downloadMissing still refuses an unknown repo (spec 089 regression)", async () => {
+  it("downloadMissing refuses a package that is not installed (spec 089 regression)", async () => {
     mockPersonalFetch(tarballPath);
     await expect(manager.downloadMissing("attacker/foreign-repo")).rejects.toThrow(
-      /not found in registry/,
+      /is not installed/,
     );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("a personal package ignores a registry entry that carries the same id", async () => {
+    await addSourceAndInstall();
+    rmSync(resolve(pluginsDir, "mytest"), { recursive: true });
+    setRegistry([
+      {
+        id: "mytest",
+        name: "Test",
+        description: "x",
+        icon: "Puzzle",
+        author: "someone",
+        repo: "someone/other-repo",
+        owner: "someone",
+        sha256: "0".repeat(64),
+        tags: [],
+      },
+    ]);
+
+    await manager.downloadMissing("mytest");
+
+    expect(existsSync(resolve(pluginsDir, "mytest", "manifest.json"))).toBe(true);
   });
 
   // ── Store merge ───────────────────────────────────────────────
