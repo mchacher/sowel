@@ -489,13 +489,52 @@ describe("computeBindingCandidates", () => {
     expect(result[0].dataKeys).toEqual(["ch1_voltage", "ch1_current", "ch1_power", "ch1_energy"]);
   });
 
-  it("solar_panel with inverter-level keys only (no ch<N>_) → no candidate", () => {
-    const datas = [
-      data("power", "number", { category: "power" }),
-      data("inverter_temp", "number", { category: "temperature_device" }),
-    ];
-    const result = computeBindingCandidates("solar_panel", datas, []);
-    expect(result).toHaveLength(0);
+  // One micro-inverter per panel: no channel in the keys, the categories decide.
+  // The keys below are those of the Enphase plugin, in the order the database
+  // returns them (by key), which puts the grid voltage before the panel's.
+  const microInverter = [
+    data("ac_voltage", "number", { category: "voltage" }),
+    data("dc_current", "number", { category: "current" }),
+    data("dc_voltage", "number", { category: "voltage" }),
+    data("energy", "number", { category: "energy" }),
+    data("energy_today", "number", { category: "generic" }),
+    data("energy_total", "number", { category: "generic" }),
+    data("max_power", "number", { category: "generic" }),
+    data("power", "number", { category: "power" }),
+    data("temperature", "number", { category: "temperature_device" }),
+  ];
+
+  it("solar_panel on a device without channels → one panel, bound by category", () => {
+    const result = computeBindingCandidates("solar_panel", microInverter, []);
+    expect(result).toHaveLength(1);
+    expect(result[0].dataKeys).toEqual([
+      "power",
+      "energy",
+      "dc_voltage",
+      "dc_current",
+      "temperature",
+    ]);
+    expect(result[0].orderKeys).toEqual([]);
+  });
+
+  it("solar_panel on a device that reports a wattage alone → one panel", () => {
+    const datas = [data("watts", "number", { category: "power" })];
+    expect(computeBindingCandidates("solar_panel", datas, [])[0].dataKeys).toEqual(["watts"]);
+  });
+
+  it("solar_panel keeps the grid voltage when it is the only one", () => {
+    const datas = microInverter.filter((d) => d.key !== "dc_voltage");
+    expect(computeBindingCandidates("solar_panel", datas, [])[0].dataKeys).toContain("ac_voltage");
+  });
+
+  it("solar_panel is not offered for a metering plug, nor without a wattage", () => {
+    const plug = [data("power", "number", { category: "power" })];
+    const relay = [order("state", "enum", { enumValues: ["ON", "OFF"] })];
+    expect(computeBindingCandidates("solar_panel", plug, relay)).toEqual([]);
+    const thermometer = [data("temperature", "number", { category: "temperature_device" })];
+    expect(computeBindingCandidates("solar_panel", thermometer, [])).toEqual([]);
+    const onOff = [data("power", "boolean", { category: "power" })];
+    expect(computeBindingCandidates("solar_panel", onOff, [])).toEqual([]);
   });
 });
 

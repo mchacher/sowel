@@ -391,7 +391,7 @@ export function computeBindingCandidates(
     }
 
     case "solar_panel": {
-      // One candidate per inverter channel (key prefix `ch<N>_`). Each panel
+      // Several panels on one device: one candidate per channel (key prefix `ch<N>_`). Each panel
       // groups that channel's metrics (voltage/current/power/energy) plus the
       // shared inverter temperature `inverter_temp` so both panels of a DS3
       // display the same inverter temperature. Inverter-level keys (total
@@ -406,6 +406,9 @@ export function computeBindingCandidates(
         if (!byChannel.has(n)) byChannel.set(n, []);
         byChannel.get(n)!.push(d.key);
       }
+      // No channel: one device, one panel (a micro-inverter per panel). The
+      // categories say it all, no key convention is asked of the plugin.
+      if (byChannel.size === 0) return singlePanelCandidate(deviceData, deviceOrders);
       return [...byChannel.entries()]
         .sort(([a], [b]) => a - b)
         .map(([n, keys]) => ({
@@ -568,6 +571,41 @@ export function computeBindingCandidates(
       ];
     }
   }
+}
+
+/** What a panel shows, one reading each (spec 125). */
+const PANEL_CATEGORIES: readonly DataCategory[] = [
+  "power",
+  "energy",
+  "voltage",
+  "current",
+  "temperature_device",
+];
+
+/**
+ * The panel of a device that carries only one: one reading per category. It
+ * must report a wattage and take no order, or every metering plug would be
+ * offered as a panel. A micro-inverter often gives two voltages: the panel's
+ * own is the DC side, so it wins over the grid side.
+ */
+function singlePanelCandidate(
+  deviceData: readonly CandidateData[],
+  deviceOrders: readonly CandidateOrder[],
+): BindingCandidate[] {
+  if (deviceOrders.length > 0) return [];
+  const dataKeys = PANEL_CATEGORIES.flatMap((category) => {
+    const same = deviceData.filter(
+      (d) => d.category === category && (d.type === undefined || d.type === "number"),
+    );
+    const own =
+      same.find((d) => d.key === category) ??
+      same.find((d) => /^dc_/i.test(d.key)) ??
+      same.find((d) => !/^ac_/i.test(d.key)) ??
+      same[0];
+    return own ? [{ category, key: own.key }] : [];
+  });
+  if (!dataKeys.some((d) => d.category === "power")) return [];
+  return [{ id: "panel", label: "Panel", dataKeys: dataKeys.map((d) => d.key), orderKeys: [] }];
 }
 
 /**
