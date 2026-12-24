@@ -59,6 +59,8 @@ import { fillTemplate } from "./templates.js";
 const SERVICES_NETWORK = "sowel-services";
 const DOCKER_OWN_NETWORKS = ["bridge", "host", "none"];
 const RECONCILE_INTERVAL_MS = 60_000;
+/** A restart of the machine, or a dongle put back at once, is no alarm. */
+const DOWN_ALARM_MS = 2 * 60_000;
 const HEALTH_POLL_MS = 1_000;
 /** Ends of the container after which waiting for its health is pointless. */
 const MAX_RESTARTS_AT_START = 3;
@@ -190,7 +192,10 @@ export class ServiceManager implements ServiceDataExporter {
   /** Being uninstalled: nothing may start to rely on them. */
   private leaving = new Set<string>();
   private undone = new Map<string, NonNullable<ServiceInstanceView["undone"]>>();
-  private alarmed = new Set<string>();
+  /** The alarm raised for each service, by instance. */
+  private alarmed = new Map<string, string>();
+  /** Since when each service meant to run does not. */
+  private downSince = new Map<string, number>();
   private wiring: PluginWiring | null = null;
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -345,25 +350,46 @@ export class ServiceManager implements ServiceDataExporter {
     this.eventBus.emit({ type: "service.status.changed", instanceId: id, state, reason });
   }
 
+  /**
+   * One alarm at a time per service meant to run: at once when it keeps
+   * restarting, and when it is still down a while later. Nothing else would
+   * tell that a house lost its Zigbee network: the broker still answers.
+   */
   private updateAlarm(instance: ServiceInstance, looping: boolean, state: ServiceState): void {
-    const alarmId = `service-restart-loop:${instance.id}`;
-    if (looping && !this.alarmed.has(instance.id)) {
-      this.alarmed.add(instance.id);
-      this.eventBus.emit({
-        type: "system.alarm.raised",
-        alarmId,
-        level: "error",
-        source: ALARM_SOURCE,
-        message: `${instance.name} keeps restarting`,
-      });
-    } else if (!looping && state === "running" && this.alarmed.delete(instance.id)) {
-      this.eventBus.emit({
-        type: "system.alarm.resolved",
-        alarmId,
-        source: ALARM_SOURCE,
-        message: `${instance.name} is running again`,
-      });
+    const { id, name, desired } = instance;
+    const wanted = desired === "running" && state !== "running";
+    if (!wanted) this.downSince.delete(id);
+    else if (!this.downSince.has(id)) this.downSince.set(id, Date.now());
+    if (this.alarmed.has(id)) {
+      if (!looping && !wanted) {
+        this.endAlarm(id, state === "running" ? `${name} is running again` : `${name} was stopped`);
+      }
+      return;
     }
+    const down = Date.now() - (this.downSince.get(id) ?? Infinity) >= DOWN_ALARM_MS;
+    if (!looping && !down) return;
+    const alarmId = `${looping ? "service-restart-loop" : "service-down"}:${id}`;
+    this.alarmed.set(id, alarmId);
+    this.eventBus.emit({
+      type: "system.alarm.raised",
+      alarmId,
+      level: "error",
+      source: ALARM_SOURCE,
+      message: looping ? `${name} keeps restarting` : `${name} is not working`,
+    });
+  }
+
+  private endAlarm(id: string, message: string): void {
+    const alarmId = this.alarmed.get(id);
+    this.downSince.delete(id);
+    if (!alarmId) return;
+    this.alarmed.delete(id);
+    this.eventBus.emit({
+      type: "system.alarm.resolved",
+      alarmId,
+      source: ALARM_SOURCE,
+      message,
+    });
   }
 
   // ── Reading ───────────────────────────────────────────────
@@ -1821,14 +1847,7 @@ export class ServiceManager implements ServiceDataExporter {
           await this.forgetRestore(id);
         });
         this.restarts.clear(id);
-        if (this.alarmed.delete(id)) {
-          this.eventBus.emit({
-            type: "system.alarm.resolved",
-            alarmId: `service-restart-loop:${id}`,
-            source: ALARM_SOURCE,
-            message: `${instance.name} was uninstalled`,
-          });
-        }
+        this.endAlarm(id, `${instance.name} was uninstalled`);
         this.eventBus.emit({ type: "service.removed", instanceId: id });
         return null;
       },

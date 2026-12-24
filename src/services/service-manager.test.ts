@@ -1246,6 +1246,43 @@ describe("ServiceManager", () => {
       expect(alarms()).toEqual(["system.alarm.raised", "system.alarm.resolved"]);
     });
 
+    it("raises one alarm for a service that stays down, unless the admin stopped it", async () => {
+      const id = await installBroker();
+      await manager.start();
+      vi.useFakeTimers();
+      const alarms = () =>
+        events.flatMap((e) => ("alarmId" in e ? [`${e.type} ${e.alarmId}`] : []));
+      const raised = `system.alarm.raised service-down:${id}`;
+      const resolved = `system.alarm.resolved service-down:${id}`;
+      const { containerName } = manager.get(id);
+      const wait = async (minutes: number) => {
+        await vi.advanceTimersByTimeAsync(minutes * 60_000);
+        await manager.reconcile();
+      };
+
+      // Back within the two minutes: a restart, not a fault.
+      await docker.stop(containerName);
+      docker.emit("die", id);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await docker.start(containerName);
+      await wait(3);
+      expect(alarms()).toEqual([]);
+
+      await docker.stop(containerName);
+      docker.emit("die", id);
+      await wait(5);
+      expect(alarms()).toEqual([raised]);
+      await docker.start(containerName);
+      await wait(1);
+      expect(alarms()).toEqual([raised, resolved]);
+
+      const stopping = manager.stopInstance(id);
+      await vi.advanceTimersByTimeAsync(1000);
+      await stopping;
+      await wait(5);
+      expect(alarms()).toEqual([raised, resolved]);
+    });
+
     it("ends the restart-loop alarm when the service is uninstalled", async () => {
       const id = await installBroker();
       await manager.start();
