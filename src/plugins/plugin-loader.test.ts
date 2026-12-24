@@ -265,10 +265,10 @@ describe("PluginLoader.loadPlugin (shadow mode runtime gate)", () => {
 describe("PluginLoader — plugin missing on disk", () => {
   it("asks for the download by package id, not by repository (#1511)", async () => {
     const downloadMissing = vi.fn().mockRejectedValue(new Error("offline"));
+    const gone = { enabled: true, manifest: { id: "gone", repo: "owner/gone" } };
     const packageManager = Object.assign(makePackageManager(), {
-      getInstalledByType: vi.fn(() => [
-        { enabled: true, manifest: { id: "gone", repo: "owner/gone" } },
-      ]),
+      getInstalledByType: vi.fn(() => [gone]),
+      getById: () => gone,
       getPackageDir: () => "/tmp/sowel-loader-test-missing",
       downloadMissing,
     });
