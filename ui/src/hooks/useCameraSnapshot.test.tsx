@@ -78,6 +78,21 @@ describe("useCameraSnapshot", () => {
     expect(api.fetchCameraSnapshot).toHaveBeenLastCalledWith("cam", { width: 480, maxAge: 0 });
   });
 
+  it("reads the camera again after a pause, the live view", async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useCameraSnapshot("cam", enabled, 60_000, true),
+      { initialProps: { enabled: true } },
+    );
+    await waitFor(() => expect(result.current.url).toBe("blob:1"));
+    rerender({ enabled: false });
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.url).toBe("blob:2"));
+    expect(api.fetchCameraSnapshot).toHaveBeenLastCalledWith("cam", {
+      width: undefined,
+      maxAge: 0,
+    });
+  });
+
   it("does not call a camera switched back on broken while it wakes up", async () => {
     vi.useFakeTimers();
     try {

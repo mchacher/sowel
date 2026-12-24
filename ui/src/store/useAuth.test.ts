@@ -288,11 +288,15 @@ describe("refreshSession", () => {
     localStorage.setItem(ACCESS_KEY, "acc-old");
     localStorage.setItem(REFRESH_KEY, "ref-old");
     localStorage.setItem("sowel_camera_last_cam", "data:tiny");
+    const pictures = await import("../lib/camera-pictures");
+    pictures.keepCameraPicture("cam", new Blob(["x"]), new Date().toISOString());
     api.authRefresh.mockRejectedValue(new Error("expired"));
 
     const ok = await useAuth.getState().refreshSession();
 
     expect(ok).toBe(false);
+    // Spec 253 — and the sharp ones, in memory.
+    expect(pictures.readCameraPicture("cam")).toBeNull();
     // Spec 248 — the blurred camera views go with the session.
     expect(localStorage.getItem("sowel_camera_last_cam")).toBeNull();
     const s = useAuth.getState();

@@ -29,6 +29,12 @@ describe("camera pictures (spec 253)", () => {
     expect(readCameraPicture("other")).toBeNull();
   });
 
+  it("prefers another size when it is clearly newer", () => {
+    keepCameraPicture("cam", blob, ago(9 * 60_000));
+    keepCameraPicture("cam", blob, ago(10_000), 480);
+    expect(readCameraPicture("cam")?.url).toBe("blob:2");
+  });
+
   it("frees the former picture once the views have the new one", () => {
     keepCameraPicture("cam", blob, ago(0));
     const seen = vi.fn(() => expect(revoked).toEqual([]));

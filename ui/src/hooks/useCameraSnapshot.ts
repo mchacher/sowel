@@ -52,6 +52,8 @@ export function useCameraSnapshot(
   const lastMonitoring = useRef(monitoring);
   const [tick, setTick] = useState(0);
   const lastTick = useRef(tick);
+  /** Back from the live view: the picture from before it would pass for the current one. */
+  const paused = useRef(false);
 
   // A failure from before the cut: the camera gets its time to wake up.
   if (monitoring === false && failed !== null) setFailed(null);
@@ -62,13 +64,17 @@ export function useCameraSnapshot(
       forgetCameraPicture(equipmentId);
       return;
     }
-    if (!enabled) return;
+    if (!enabled) {
+      paused.current = true;
+      return;
+    }
     let cancelled = false;
     let retries = monitoring === true && lastMonitoring.current === false ? WAKE_RETRIES : 0;
     let retry: ReturnType<typeof setTimeout> | undefined;
     lastMonitoring.current = monitoring;
-    const asked = tick !== lastTick.current;
+    const asked = tick !== lastTick.current || paused.current;
     lastTick.current = tick;
+    paused.current = false;
 
     const load = async (maxAge: number) => {
       try {

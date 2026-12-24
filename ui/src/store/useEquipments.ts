@@ -150,8 +150,15 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
 
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
     useOrderTiming.getState().markReceived(equipmentId, alias);
-    // `false` on a camera is its monitoring turned off, on any page (spec 253).
-    if (value === false) forgetCameraPicture(equipmentId);
+    // Spec 253: a camera's monitoring is turned off, whatever the page shown.
+    if (
+      value === false &&
+      get()
+        .equipments.find((eq) => eq.id === equipmentId)
+        ?.dataBindings.some((b) => b.alias === alias && b.category === "camera_monitoring")
+    ) {
+      forgetCameraPicture(equipmentId);
+    }
     const now = new Date().toISOString();
     set((state) => ({
       equipments: state.equipments.map((eq) => {
