@@ -1,6 +1,6 @@
 # Spec 251: Notifications from the camera's page
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.106.0
 - **Related**: spec 250 (a notification at every detection), spec 133 (detection on demand), spec 127 (push)
 
 ## Context

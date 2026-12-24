@@ -1,6 +1,6 @@
 # Spec 252: Camera tiles on the dashboard
 
-- **Status**: implemented, unreleased
+- **Status**: implemented, shipped in v1.106.0
 - **Related**: spec 248 (Cameras page, last view blurred), spec 196 (tiles and taps)
 
 ## Context

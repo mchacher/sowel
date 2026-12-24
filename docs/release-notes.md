@@ -11,6 +11,30 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.106.x: Cameras on the dashboard, and notified in one switch
+
+### v1.106.0 — 2026-12-24 { #v1-106-0 }
+
+A camera now shows its picture on the dashboard and can be switched on or off from there. One switch on its page turns its notifications on, and thumbnails show much faster.
+
+- Feat (core): **one switch to be notified of what a camera sees** (spec 251, #1543), on the camera's page and when you add one. Nothing to bind, nothing to add in **Administration** any more.
+  - Choose among what your camera can tell apart, and the delay between two notifications of a same kind, five minutes by default.
+  - A press on the notification opens the camera.
+  - The switch is off at first, and only an administrator sees it. The notification carries no picture.
+  - **What changes**: if you added a notification on a camera's detection by hand, delete it when you turn the switch on. Otherwise each detection notifies you twice.
+- Feat (ui): **the dashboard tile of a camera shows its picture on a phone too** (spec 252, #1544), where it was a grey icon that did nothing. A tap opens the picture, the live view and the monitoring switch. On a computer, the switch is on the tile. If the camera could not be switched, the tile says so.
+- Feat (core): **camera thumbnails show much faster** (spec 253, #1545).
+  - A picture you have already seen shows at once when you come back to a page, then is refreshed.
+  - Thumbnails are light: 7 to 14 KB on the three cameras we measured, instead of 102 to 178.
+  - Sowel keeps the last picture of a camera for one minute, in memory only. It is erased as soon as the monitoring is turned off.
+- Fix (core): **notifications no longer replace one another on your phone** (#1543). Only the reminders of a same notification still do, and each one rings.
+- Fix (equipments): **a micro-inverter can now be added as a solar panel** (#1547), when the device carries one panel. Only inverters with several panels were offered until now.
+- New community plugin: **Enphase Envoy** (#1540), by Arnaud Plat. It reads an Enphase gateway on your network: production, grid, consumption and each micro-inverter.
+- Plugin, to update from **Connections**: **Netatmo Camera 1.2.1** (#1546) says what each model can detect: persons, animals and vehicles outdoors, persons and animals for the Indoor Camera Advance. Without this update, Sowel also offers movements.
+- Docs: [Be notified of a detection](user/equipments.md#be-notified-of-a-detection), the camera tile in [Dashboard](user/dashboard.md), and the picture's parameters in the [API reference](technical/api-reference.md).
+
+---
+
 ## 1.105.x: Told of every camera detection
 
 ### v1.105.0 — 2026-12-24 { #v1-105-0 }
