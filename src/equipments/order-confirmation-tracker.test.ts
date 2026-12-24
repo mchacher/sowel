@@ -301,11 +301,66 @@ describe("OrderConfirmationTracker", () => {
         messageParams: { equipment: "Pompe Piscine" },
       });
       expect((alarmsRaised()[0] as { message: string }).message).toMatch(
-        /^Pompe Piscine: switched on, but the vehicle is not asking for current/,
+        /^Pompe Piscine: start order sent, but the vehicle is not asking for current/,
       );
 
       emitData("ON");
       expect(alarmsResolved()).toHaveLength(1);
+    });
+
+    const wordingKeys = (): Array<string | undefined> =>
+      alarmsRaised().map((a) => (a as { messageKey?: string }).messageKey);
+
+    it("raises once for repeated declined starts", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      expect(wordingKeys()).toEqual(["alarms.orderOutcome.vehicleNotAsking"]);
+    });
+
+    it("does not keep that cause for a later start that fails for another reason", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      vehicle = "disconnected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      // The generic alarm is then carried over in silence, as spec 141 wants.
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      expect(wordingKeys()).toEqual([
+        "alarms.orderOutcome.vehicleNotAsking",
+        "alarms.orderOutcome.notConfirmedTimeout",
+        "alarms.orderOutcome.vehicleNotAsking",
+      ]);
+    });
+
+    it("words a start the integration could not take, over a standing alarm", () => {
+      equipmentType = "ev_charger";
+      vehicle = "connected";
+      emitOrder(true);
+      vi.advanceTimersByTime(31_000);
+      integrationStatus = "disconnected";
+      eventBus.emit({
+        type: "equipment.order.failed",
+        equipmentId: "eq-1",
+        orderAlias: "state",
+        value: true,
+        error: "not connected",
+      });
+      // A held order alarms only once the integration has stayed away a while.
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(wordingKeys()).toEqual([
+        "alarms.orderOutcome.vehicleNotAsking",
+        "alarms.orderOutcome.notConfirmedUnreachable",
+      ]);
     });
 
     it("keeps the generic wording for a stop order", () => {

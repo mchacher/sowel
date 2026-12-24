@@ -1191,7 +1191,16 @@ export class OrderConfirmationTracker {
     const signature = wording
       ? `${wording.messageKey}(${JSON.stringify(wording.messageParams)})`
       : undefined;
-    if (entry.alarmRaised && (signature === undefined || signature === entry.alarmWording)) return;
+    // #1522 — a worded alarm inherited by an untracked order that failed for
+    // another reason must not keep the earlier cause: it goes back to generic.
+    const outdated =
+      signature === undefined && entry.kind === "mirror" && entry.alarmWording !== undefined;
+    if (
+      entry.alarmRaised &&
+      !outdated &&
+      (signature === undefined || signature === entry.alarmWording)
+    )
+      return;
 
     const detail =
       reason === "device_offline"
@@ -1208,14 +1217,15 @@ export class OrderConfirmationTracker {
       `Order not confirmed: ${name} ${entry.alias} → ${String(entry.value)} (${detail})`;
     entry.alarmRaised = true;
     if (signature !== undefined) entry.alarmWording = signature;
+    else delete entry.alarmWording;
     this.eventBus.emit({
       type: "system.alarm.raised",
       alarmId: this.alarmId(entry),
       level: "warning",
       source: ALARM_SOURCE,
       message,
-      // #1151 — the orders with no outcome wording (a mirror order, a held
-      // one) carry a key too, so the UI and the push word them in the
+      // #1151 — the orders with no outcome wording (a mirror order other than
+      // #1522's, a held one) carry a key too, so the UI and the push word them in the
       // viewer's language. The key stays out of the re-raise signature above:
       // such an alarm is still carried over as it is (spec 141).
       ...(wording ?? this.notConfirmedWording(entry, name, reason)),
@@ -1456,6 +1466,9 @@ export class OrderConfirmationTracker {
       timeoutMs: this.confirmationTimeoutFor(deviceIds),
       unconfirmed: false,
       alarmRaised: confirmable ? (previous?.alarmRaised ?? false) : false,
+      ...(confirmable && previous?.alarmWording !== undefined
+        ? { alarmWording: previous.alarmWording }
+        : {}),
       retried: false,
       offlineAtDispatch: false,
       redispatchTtlMs: DISCONNECTED_REDISPATCH_TTL_MS,

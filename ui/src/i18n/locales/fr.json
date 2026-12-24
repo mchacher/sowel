@@ -2296,7 +2296,7 @@
   "alarms.orderOutcome.faultDetail": "{{equipment}} : défaut ({{detail}})",
   "alarms.orderOutcome.recovered": "{{equipment}} : l'état attendu est finalement arrivé",
   "alarms.orderOutcome.superseded": "{{equipment}} : alarme levée par une commande suivante",
-  "alarms.orderOutcome.vehicleNotAsking": "{{equipment}} : borne allumée, mais la voiture ne demande pas de courant (batterie pleine, voiture endormie ou charge programmée dans la voiture)",
+  "alarms.orderOutcome.vehicleNotAsking": "{{equipment}} : ordre de marche envoyé, mais la voiture ne demande pas de courant (batterie pleine, voiture endormie ou charge programmée dans la voiture)",
   "alarms.orderOutcome.notConfirmedTimeout": "{{equipment}} : commande {{alias}} → {{value}} non confirmée (aucun changement d'état en {{seconds}} s)",
   "alarms.orderOutcome.notConfirmedOffline": "{{equipment}} : commande {{alias}} → {{value}} non confirmée (appareil hors ligne)",
   "alarms.orderOutcome.notConfirmedUnreachable": "{{equipment}} : commande {{alias}} → {{value}} non confirmée (intégration injoignable)",
