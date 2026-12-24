@@ -14,7 +14,7 @@ When `user_category` is set, the binding carries `defaultCategory`, the category
 
 ## Data model
 
-Migration `055_measure_categories.sql`: column `data_bindings.user_category`, then the corrections of FR3.
+Migration `055_measure_categories.sql` adds the column `data_bindings.user_category`. The corrections of FR3 to stored rows are `EquipmentManager.repairMeasureCategories()`, called at startup before anything reads a binding.
 
 ## Files
 

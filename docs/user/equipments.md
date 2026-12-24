@@ -142,7 +142,7 @@ A shutter, an awning and a door can be switched into one another from the equipm
 
 The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
 
-**What the sensor measures.** A sensor or a thermostat that reads a temperature or a humidity has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
+**What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
 
 **Motion sensitivity.** When a motion sensor exposes a sensitivity setting, its equipment page shows a **Motion sensitivity** row in the Configuration card (admins only), with Low, Medium and High. A battery sensor sleeps between two detections, so it takes the new value at its next wake-up, that is, the next motion it detects; until then the row says **Waiting for the sensor**. Lower it when a sensor triggers with nobody around.
 

@@ -116,7 +116,16 @@ export function familiesCompatible(a: ChartFamily | null, b: ChartFamily | null)
 /** Display unit per data category. Empty when the category carries none. */
 export const CATEGORY_UNITS: Record<string, string> = {
   temperature: "°C",
+  temperature_outdoor: "°C",
+  temperature_water: "°C",
+  temperature_soil: "°C",
+  temperature_device: "°C",
+  temperature_other: "°C",
+  pool_water_temperature: "°C",
   humidity: "%",
+  humidity_outdoor: "%",
+  humidity_soil: "%",
+  humidity_other: "%",
   pressure: "hPa",
   luminosity: "lx",
   power: "W",

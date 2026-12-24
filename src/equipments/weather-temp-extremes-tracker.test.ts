@@ -485,6 +485,10 @@ describe("WeatherTempExtremesTracker", () => {
     const indoor = equipmentManager
       .getDataBindingsWithValues(eqId)
       .find((b) => b.alias === "temperature_2")!;
+    equipmentManager.setDataBindingCategory(eqId, indoor.id, "temperature_outdoor");
+    expect(
+      tracker.getComputedDataForEquipment(eqId).find((e) => e.alias === "temperature_2_min_today"),
+    ).toMatchObject({ value: 21, category: "temperature_outdoor" });
     equipmentManager.setDataBindingCategory(eqId, indoor.id, "temperature_other");
 
     expect(entriesOf(eqId)).toEqual({ temperature_min_today: 10, temperature_max_today: 10 });

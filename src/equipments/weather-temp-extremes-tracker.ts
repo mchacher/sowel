@@ -164,21 +164,22 @@ export class WeatherTempExtremesTracker {
       if (env.day !== today) continue;
       // A binding that stopped qualifying (retyped equipment, renamed alias)
       // keeps its row until midnight, but is no longer shown.
-      if (!tracked.has(alias)) continue;
+      const category = tracked.get(alias);
+      if (!category) continue;
       const lastUpdated = env.lastSampleAt ?? env.updatedAt;
       entries.push(
         {
           alias: `${alias}_min_today`,
           value: env.min,
           unit: "°C",
-          category: env.category,
+          category,
           lastUpdated,
         },
         {
           alias: `${alias}_max_today`,
           value: env.max,
           unit: "°C",
-          category: env.category,
+          category,
           lastUpdated,
         },
       );
@@ -221,6 +222,7 @@ export class WeatherTempExtremesTracker {
     } else if (value < current.min || value > current.max) {
       env = {
         ...current,
+        category,
         min: Math.min(current.min, value),
         max: Math.max(current.max, value),
         updatedAt,

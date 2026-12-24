@@ -30,13 +30,13 @@ The alias plays no part in the zone's live values, the offline list, the zone hi
 
 - The keys `device_temperature`, `soil_temperature` and `soil_moisture` are stored under their own category even when a plugin declares `temperature` or `humidity`. Sowel can be updated before its plugins.
 - A plain `temperature` bound to a water heater, an EV charger or a pool heat pump gets the category of what it measures. A `temperature` bound as `setpoint` becomes a `setpoint`.
-- Migration 055 applies the same rules to existing rows.
+- The same rules are applied to the stored rows at each startup (`repairMeasureCategories`), not once in a migration: a backup taken before this version is corrected too, and an override is dropped once a plugin declares the reading better.
 
 ### FR4: The owner's choice
 
 - `PATCH /api/v1/equipments/:id/data-bindings/:bindingId` with `{ category }` says what a reading measures. A temperature can become any temperature category, a humidity any humidity one. `null` goes back to the default.
 - The choice is kept in `data_bindings.user_category`, apart from `category_override`, which Sowel recomputes. It survives a change of equipment type.
-- The equipment page of a sensor or a thermostat has a row "What the sensor measures" in its Configuration card (admins only).
+- The equipment page has a row "What the sensor measures" in its Configuration card (admins only) as soon as a reading counts as the room's, on any type but a weather station.
 
 ## Non-Goals
 
@@ -48,14 +48,14 @@ The alias plays no part in the zone's live values, the offline list, the zone hi
 
 - A sensor left out by its name until now enters the average at the update. This is the point of the spec; the release notes say so and how to take one out.
 - A binding removed and added again loses the owner's choice.
-- An equipment mirrored from an annex refuses the choice, like every other setting.
+- An equipment mirrored from an annex refuses the choice, like every other setting. It follows the one made on the box.
 
 ## Acceptance Criteria
 
 - [x] A sensor reading of category `temperature` aliased `room_temp` counts in the zone, live and in the history.
 - [x] No other temperature or humidity category counts, even aliased `temperature`.
 - [x] `device_temperature`, `soil_temperature` and `soil_moisture` declared by an old plugin are stored under their own category.
-- [x] A water heater's, a charger's and a pool heat pump's plain temperature stay out of the zone after migration 055.
+- [x] A water heater's, a charger's and a pool heat pump's plain temperature stay out of the zone after the update, and after the restore of an older backup.
 - [x] An owner can take a freezer probe out of the average and put it back, and the zone follows at once.
 - [x] The choice survives a change of equipment type.
 - [x] Zone values computed from production's data are the same before and after.

@@ -15,7 +15,7 @@
 
 ### Modules to test
 
-`zone-aggregator`, `zone-history`, `weather-temp-extremes-tracker`, `equipment-manager`, `device-manager`, the route, migration 055, `MeasurePanel`, `zone-history-groups`.
+`zone-aggregator`, `zone-history`, `weather-temp-extremes-tracker`, `equipment-manager`, `device-manager`, `annex-mirror`, the route, `MeasurePanel`, `zone-history-groups`.
 
 ### Scenarios
 
@@ -29,5 +29,7 @@
 | extremes tracker  | a reading said not to be the room's                             | its min and max are gone                   |
 | equipment-manager | choice, `null`, default chosen again, type change, wrong family | kept, cleared, cleared, kept, refused      |
 | device-manager    | old plugin's declaration, twice; undeclared payload key         | corrected each time                        |
-| migration 055     | rows of each kind, on a filled database                         | corrected, the others untouched            |
+| equipment-manager | repair of rows of each kind, twice; a better declaration later  | corrected, the others untouched; let go    |
+| annex-mirror      | choice made on the box, then undone                             | followed, without a rewrite each time      |
+| charts            | units, main series and sparkline of the new categories          | one °C axis, temperature first, one series |
 | MeasurePanel      | which readings are asked about; a pick                          | the room's kinds only; saved and refreshed |

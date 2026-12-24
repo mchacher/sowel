@@ -1038,6 +1038,73 @@ describe("EquipmentManager", () => {
     });
   });
 
+  describe("repairMeasureCategories (spec 245)", () => {
+    /** One bound reading stored as an older Sowel would; the category it is read under. */
+    function stored(type: EquipmentType, key: string, category: string, alias: string) {
+      const zone = zoneManager.create({ name: `Z ${key} ${type}` });
+      const { dataIds } = seedDevice(db, {
+        name: `D ${key} ${type}`,
+        dataKeys: [{ key, type: "number", category }],
+      });
+      const eq = manager.create({ name: "E", type, zoneId: zone.id });
+      const id = manager.addDataBinding(eq.id, dataIds[0], alias).id;
+      db.prepare("UPDATE data_bindings SET category_override = NULL WHERE id = ?").run(id);
+      return {
+        dataId: dataIds[0],
+        read: () => manager.getDataBindingsWithValues(eq.id)[0].category,
+      };
+    }
+
+    it("corrects the update and the restore of an older backup, and leaves the rest", () => {
+      const rows = [
+        stored("sensor", "device_temperature", "temperature", "device_temperature"),
+        stored("sensor", "soil_temperature", "temperature", "soil_temperature"),
+        stored("sensor", "soil_moisture", "humidity", "soil_moisture"),
+        stored("water_heater", "temperature", "temperature", "water_temperature"),
+        stored("ev_charger", "temperature", "temperature", "charger_temperature"),
+        stored("pool_heat_pump", "temperature", "temperature", "temperature"),
+        stored("thermostat", "target", "temperature", "setpoint"),
+        stored("sensor", "room_temp", "temperature", "room_temp"),
+        stored("weather", "temperature", "temperature_outdoor", "temperature"),
+        stored("sensor", "humidity", "humidity", "humidity"),
+      ];
+      const expected = [
+        "temperature_device",
+        "temperature_soil",
+        "humidity_soil",
+        "temperature_water",
+        "temperature_device",
+        "temperature_water",
+        "setpoint",
+        "temperature",
+        "temperature_outdoor",
+        "humidity",
+      ];
+      manager.repairMeasureCategories();
+      expect(rows.map((r) => r.read())).toEqual(expected);
+      manager.repairMeasureCategories();
+      expect(rows.map((r) => r.read())).toEqual(expected);
+    });
+
+    it("lets go of an override once the device declares the reading better", () => {
+      const probe = stored("pool_heat_pump", "air", "temperature", "air");
+      manager.repairMeasureCategories();
+      expect(probe.read()).toBe("temperature_water");
+      db.prepare("UPDATE device_data SET category = 'temperature_outdoor' WHERE id = ?").run(
+        probe.dataId,
+      );
+      manager.repairMeasureCategories();
+      expect(probe.read()).toBe("temperature_outdoor");
+    });
+
+    it("does not touch an override that is not a temperature's", () => {
+      const relay = stored("water_heater", "state_l2", "light_state", "solar_state");
+      db.prepare("UPDATE data_bindings SET category_override = 'solar_state'").run();
+      manager.repairMeasureCategories();
+      expect(relay.read()).toBe("solar_state");
+    });
+  });
+
   describe("setDataBindingCategory (spec 245)", () => {
     function seed(category = "temperature", type: EquipmentType = "sensor") {
       const zone = zoneManager.create({ name: "Cellier" });

@@ -180,6 +180,8 @@ interface BoxBinding {
   deviceId: string;
   key: string;
   alias: string;
+  /** Spec 245 — what the box's owner says the reading measures. */
+  userCategory?: string;
 }
 
 interface BoxEquipment {
@@ -320,7 +322,9 @@ function parseBindings(raw: unknown): BoxBinding[] {
     // A binding that names no device (a gate's or a pool cover's derived
     // state) is skipped: Sowel derives its own (FR7).
     if (!deviceId || !key || !alias) continue;
-    out.push({ deviceId, key, alias });
+    // `defaultCategory` is there only when the owner chose: `category` is their choice.
+    const userCategory = b.defaultCategory !== undefined ? optStr(b.category) : undefined;
+    out.push({ deviceId, key, alias, ...(userCategory ? { userCategory } : {}) });
   }
   return out;
 }
@@ -880,13 +884,13 @@ export class AnnexMirror {
     bindings: BoxBinding[],
     boxDevices: Map<string, BoxDevice>,
     kind: "data" | "order",
-  ): { deviceDataId: string; alias: string }[] {
+  ): { deviceDataId: string; alias: string; userCategory?: string }[] {
     const table = kind === "data" ? "device_data" : "device_orders";
     const stmt = this.deps.db.prepare(
       `SELECT r.id FROM ${table} r JOIN devices d ON d.id = r.device_id
        WHERE d.integration_id = ? AND d.source_device_id = ? AND r.key = ?`,
     );
-    const out: { deviceDataId: string; alias: string }[] = [];
+    const out: { deviceDataId: string; alias: string; userCategory?: string }[] = [];
     for (const b of bindings) {
       const device = boxDevices.get(b.deviceId);
       const declared =
@@ -896,7 +900,7 @@ export class AnnexMirror {
       if (!declared) continue;
       const row = stmt.get(SOLITE_INTEGRATION_ID, `${annexId}/${b.deviceId}`, b.key) as
         { id: string } | undefined;
-      if (row) out.push({ deviceDataId: row.id, alias: b.alias });
+      if (row) out.push({ deviceDataId: row.id, alias: b.alias, userCategory: b.userCategory });
     }
     return out;
   }

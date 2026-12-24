@@ -51,8 +51,10 @@ describe("measureBindings", () => {
     ]);
   });
 
-  it("asks nothing on a type whose readings have one meaning", () => {
+  it("asks on any type for a reading that counts, never on a weather station", () => {
+    expect(asked("switch", reading("temperature"))).toEqual(["temperature"]);
     expect(asked("water_heater", reading("temperature_water"))).toEqual([]);
+    expect(asked("weather", reading("temperature"), reading("humidity"))).toEqual([]);
   });
 });
 

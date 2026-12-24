@@ -31,8 +31,9 @@ import {
   computeBindingCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
+  MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
-import { measureChoices } from "../shared/measure-categories.js";
+import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -186,7 +187,7 @@ export interface MirrorEquipmentInput {
   invertDirection: boolean;
   plugInHybrid: boolean;
   /** The bindings, on the mirrored devices' data and orders. */
-  dataBindings: { deviceDataId: string; alias: string }[];
+  dataBindings: { deviceDataId: string; alias: string; userCategory?: string }[];
   orderBindings: { deviceOrderId: string; alias: string }[];
 }
 
@@ -1136,6 +1137,54 @@ export class EquipmentManager {
   }
 
   /**
+   * Spec 245 — gives the stored readings that are not a room's air their own
+   * category. At each startup, so it covers the update, the restore of an older
+   * backup, and a plugin that declares a reading better than it used to.
+   */
+  repairMeasureCategories(): void {
+    const setDeclared = this.db.prepare("UPDATE device_data SET category = ? WHERE id = ?");
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const readings = this.db
+        .prepare(
+          "SELECT id, key, category FROM device_data WHERE category IN ('temperature', 'humidity')",
+        )
+        .all() as { id: string; key: string; category: DataCategory }[];
+      for (const r of readings) {
+        const category = correctMeasureCategory(r.key, r.category);
+        if (category === r.category) continue;
+        setDeclared.run(category, r.id);
+        count++;
+      }
+      const bindings = this.db
+        .prepare(
+          `SELECT db.id, db.alias, db.category_override AS override, e.type, dd.category
+           FROM data_bindings db
+           JOIN equipments e ON e.id = db.equipment_id
+           JOIN device_data dd ON dd.id = db.device_data_id`,
+        )
+        .all() as {
+        id: string;
+        alias: string;
+        override: string | null;
+        type: EquipmentType;
+        category: string;
+      }[];
+      for (const b of bindings) {
+        const inferred = inferDataBindingCategory(b.type, b.alias, b.category);
+        if (inferred === b.override) continue;
+        // Only the temperatures: the other overrides are not this method's.
+        if (!MEASURE_OVERRIDES.has(b.override ?? inferred ?? "")) continue;
+        this.stmts.updateDataBindingCategoryOverride.run(inferred, b.id);
+        count++;
+      }
+      return count;
+    })();
+    if (repaired > 0)
+      this.logger.info({ repaired }, "Temperature and humidity categories repaired");
+  }
+
+  /**
    * Spec 245 — what the owner says a temperature or a humidity measures: a probe
    * in a freezer is not the room's air, and only they know. `null` goes back to
    * what the device declares.
@@ -1355,6 +1404,26 @@ export class EquipmentManager {
     return { id, events: changed ? [{ type: "equipment.updated", equipment }] : [] };
   }
 
+  /** Spec 245 — what the box's owner says each reading measures; true when one changed. */
+  private mirrorUserCategories(id: string, input: MirrorEquipmentInput): boolean {
+    let changed = false;
+    const bindings = this.stmts.getDataBindingsByEquipment.all(id) as DataBindingRow[];
+    for (const b of bindings) {
+      const said = input.dataBindings.find((x) => x.alias === b.alias)?.userCategory;
+      const byDefault = (b.category_override ??
+        this.stmts.deviceDataCategory.get(b.device_data_id)) as DataCategory;
+      // A newer box may name a category this Sowel does not know.
+      const category =
+        said !== undefined && measureChoices(byDefault)?.includes(said as DataCategory)
+          ? said
+          : null;
+      if (category === b.user_category) continue;
+      this.stmts.setUserCategory.run(category, b.id);
+      changed = true;
+    }
+    return changed;
+  }
+
   /** The bindings of a mirrored equipment made equal to the box's; true when one changed. */
   private mirrorBindings(id: string, type: EquipmentType, input: MirrorEquipmentInput): boolean {
     let changed = false;
@@ -1381,6 +1450,7 @@ export class EquipmentManager {
       });
       changed = true;
     }
+    if (this.mirrorUserCategories(id, input)) changed = true;
 
     const orders = this.stmts.getOrderBindingsByEquipment.all(id) as OrderBindingRow[];
     const wantedOrders = new Map<string, string>();
@@ -2628,6 +2698,8 @@ interface DataBindingRow {
   equipment_id: string;
   device_data_id: string;
   alias: string;
+  category_override: string | null;
+  user_category: string | null;
 }
 
 interface OrderBindingRow {

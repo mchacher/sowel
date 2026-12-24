@@ -647,9 +647,12 @@ export async function querySparkline(
   |> filter(fn: (r) => r.alias == "${fluxStr(params.alias)}")
   |> filter(fn: (r) => r._field == "value_number")
   |> aggregateWindow(every: 30m, fn: mean, createEmpty: false)
+  |> group()
   |> sort(columns: ["_time"])
   |> limit(n: 48)`;
 
+    // `group()`: a zone or a category that changed today starts a new series
+    // (both are tags), and each would otherwise be sorted on its own.
     for await (const { values: rowValues, tableMeta } of queryApi.iterateRows(flux)) {
       const o = tableMeta.toObject(rowValues);
       const v = o._value as number | undefined;

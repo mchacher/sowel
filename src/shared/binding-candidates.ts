@@ -682,9 +682,16 @@ export function inferDataBindingCategory(
   return null;
 }
 
+/** The overrides a plain `temperature` may be given above, and only those. */
+export const MEASURE_OVERRIDES: ReadonlySet<string> = new Set<DataCategory>([
+  "setpoint",
+  "temperature_water",
+  "temperature_device",
+]);
+
 /** Spec 245 — what a plain `temperature` measures on these types: never the room. */
 const NOT_ROOM_TEMPERATURE: Partial<Record<EquipmentType, DataCategory>> = {
   water_heater: "temperature_water",
   ev_charger: "temperature_device",
-  pool_heat_pump: "pool_water_temperature",
+  pool_heat_pump: "temperature_water",
 };
