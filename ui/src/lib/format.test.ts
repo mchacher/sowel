@@ -16,6 +16,7 @@ import {
   formatPower,
   formatPowerParts,
   formatRange,
+  formatRawValue,
   formatTemperature,
   formatWithUnit,
   roundTo,
@@ -281,6 +282,9 @@ describe("formatDataValue — numbers by their unit's rule", () => {
 
   it("says that Sowel keeps a private value", async () => {
     expect(formatDataValue("[private]")).toBe("Kept by Sowel");
+    expect(formatRawValue("[private]")).toBe("Kept by Sowel");
+    expect(formatRawValue(true)).toBe("true");
+    expect(formatRawValue(null)).toBe("–");
     await i18n.changeLanguage("fr");
     expect(formatDataValue("[private]")).toBe("Gardée par Sowel");
   });

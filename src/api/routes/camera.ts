@@ -200,12 +200,21 @@ async function fetchAndPipe(
       Readable.fromWeb(upstream.body as unknown as import("node:stream/web").ReadableStream),
     );
   } catch (err) {
-    log.warn({ err, equipmentId, url: parsed.origin }, "Camera media proxy fetch failed");
+    // Not `err` itself: its message can quote the address, and the logs are
+    // readable through the API (#1528).
+    log.warn({ equipmentId, reason: failureReason(err) }, "Camera media proxy fetch failed");
     return reply.code(502).send({ error: "Failed to fetch camera media" });
   } finally {
     clearTimeout(timeout);
     request.raw.off("close", onClose);
   }
+}
+
+/** What went wrong, without the address: « ECONNREFUSED », « AbortError ». */
+function failureReason(err: unknown): string {
+  if (!(err instanceof Error)) return "unknown";
+  const code = (err.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : err.name;
 }
 
 /**

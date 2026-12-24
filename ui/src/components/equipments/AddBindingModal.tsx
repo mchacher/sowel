@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { formatRawValue } from "../../lib/format";
 import { useTranslation } from "react-i18next";
 import { X, Radio, Loader2, ChevronRight } from "lucide-react";
 import { getDevices, getDevice, type DeviceWithData } from "../../api";
@@ -227,9 +228,7 @@ export function AddBindingModal({
                         </div>
                         {dataItem && (
                           <span className="text-caption tabular-nums text-text-secondary">
-                            {dataItem.value !== null && dataItem.value !== undefined
-                              ? String(dataItem.value)
-                              : "–"}
+                            {formatRawValue(dataItem.value)}
                           </span>
                         )}
                       </button>

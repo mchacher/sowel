@@ -1,3 +1,4 @@
+import { maskPrivateValue } from "../shared/private-values.js";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { NotificationPublisherManager } from "./notification-publisher-manager.js";
@@ -181,6 +182,7 @@ export class NotificationPublishService {
               event.alias,
               event.value,
               event.previous,
+              event.private,
             );
             break;
 
@@ -261,6 +263,7 @@ export class NotificationPublishService {
     sourceKey: string,
     value: unknown,
     previous: unknown,
+    isPrivate?: true,
   ): void {
     if (value === null || value === undefined) return;
 
@@ -317,7 +320,14 @@ export class NotificationPublishService {
 
     if (sent > 0) {
       this.logger.info(
-        { sourceType, sourceId, sourceKey, value, refsCount: refs.length, sent },
+        {
+          sourceType,
+          sourceId,
+          sourceKey,
+          value: isPrivate ? maskPrivateValue(value) : value,
+          refsCount: refs.length,
+          sent,
+        },
         "Notifications dispatched",
       );
     }

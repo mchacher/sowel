@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import Fastify from "fastify";
-import { createLogger } from "../../core/logger.js";
+import { createLogger, type Logger } from "../../core/logger.js";
 import { registerCameraRoutes } from "./camera.js";
 import { sealMediaUrl } from "../camera-media-reference.js";
 import type { EquipmentWithDetails } from "../../shared/types.js";
@@ -523,7 +523,10 @@ describe("camera addresses in a rewritten manifest", () => {
     "live0001.ts?token=abc",
   ].join("\n");
 
-  async function start(fetchMock: (url: URL) => Response) {
+  async function start(
+    fetchMock: (url: URL) => Response,
+    logger: Logger = createLogger("silent").logger,
+  ) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: URL) => fetchMock(url)),
@@ -543,7 +546,7 @@ describe("camera addresses in a rewritten manifest", () => {
           ],
         },
       }),
-      logger: createLogger("silent").logger,
+      logger,
     });
     await app.ready();
   }
@@ -570,6 +573,25 @@ describe("camera addresses in a rewritten manifest", () => {
     expect(await read()).toBe(segment);
     expect((await app.inject({ url: segment })).statusCode).toBe(200);
     expect(asked.at(-1)).toBe(`https://${HOST}/live/live0001.ts?token=abc`);
+  });
+
+  it("does not write the address in the logs when the camera cannot be read", async () => {
+    const warn = vi.fn();
+    const refused = new TypeError(`cannot fetch https://user:pass@${HOST}/live/index.m3u8`, {
+      cause: Object.assign(new Error(`connect ECONNREFUSED ${HOST}`), { code: "ECONNREFUSED" }),
+    });
+    await start(
+      () => {
+        throw refused;
+      },
+      { child: () => ({ warn }) } as unknown as Logger,
+    );
+    const res = await app.inject({ url: "/api/v1/equipments/cam1/camera/stream" });
+    expect(res.statusCode).toBe(502);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      { equipmentId: "cam1", reason: "ECONNREFUSED" },
+      expect.any(String),
+    );
   });
 
   it("refuses a plain address, a changed reference, and one made for another camera", async () => {

@@ -11,7 +11,7 @@ import {
 import { freeCandidates } from "../../lib/binding-utils";
 import { isCompatibleDevice, looksLikeWaterValve } from "./device-types";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
-import { formatPower } from "../../lib/format";
+import { formatPower, formatRawValue } from "../../lib/format";
 
 // Spec 150 — CANDIDATE_BASED_TYPES now lives in the shared binding-candidates
 // module (single source of truth with the backend and bindingUtils). A device
@@ -336,9 +336,7 @@ export function DeviceSelector({
                       <div key={d.id} className="flex items-center gap-2">
                         <span className="font-mono">{d.key}</span>
                         <span className="text-text-tertiary">({d.category})</span>
-                        <span className="text-text-secondary">
-                          {d.value !== null && d.value !== undefined ? String(d.value) : "–"}
-                        </span>
+                        <span className="text-text-secondary">{formatRawValue(d.value)}</span>
                         {d.unit && <span>{d.unit}</span>}
                       </div>
                     ))}
