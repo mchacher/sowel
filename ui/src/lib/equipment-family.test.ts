@@ -28,7 +28,7 @@ const EXPECTED: Record<string, EquipmentType[]> = {
   ],
   sensors: ["sensor", "weather", "weather_forecast", "camera"],
   media: ["media_player"],
-  appliances: ["appliance"],
+  appliances: ["appliance", "washing_machine"],
   plugs: ["switch"],
   controls: ["button"],
   displays: ["display"],

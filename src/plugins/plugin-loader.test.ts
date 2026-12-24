@@ -262,6 +262,30 @@ describe("PluginLoader.loadPlugin (shadow mode runtime gate)", () => {
   });
 });
 
+describe("PluginLoader — plugin missing on disk", () => {
+  it("asks for the download by package id, not by repository (#1511)", async () => {
+    const downloadMissing = vi.fn().mockRejectedValue(new Error("offline"));
+    const packageManager = Object.assign(makePackageManager(), {
+      getInstalledByType: vi.fn(() => [
+        { enabled: true, manifest: { id: "gone", repo: "owner/gone" } },
+      ]),
+      getPackageDir: () => "/tmp/sowel-loader-test-missing",
+      downloadMissing,
+    });
+    const loader = new PluginLoader(
+      packageManager,
+      makeIntegrationRegistry(),
+      makeCoreDeps(),
+      logger,
+      false,
+    );
+
+    await loader.loadAll();
+
+    expect(downloadMissing).toHaveBeenCalledExactlyOnceWith("gone");
+  });
+});
+
 describe("PluginLoader — plugin id and failed update", () => {
   let dir: string;
   beforeEach(() => {

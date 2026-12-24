@@ -1465,6 +1465,97 @@ describe("EquipmentManager", () => {
       },
     );
 
+    it.each(["washing_machine", "appliance"] as const)(
+      "binds a %s under the cycle contract through the API path (spec 246)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Buanderie" });
+        const { deviceId } = seedDevice(db, {
+          name: "Machine",
+          dataKeys: [
+            // A maker point whose key equals a contract alias, listed first.
+            { key: "state", type: "text", category: "generic" },
+            { key: "status", type: "enum", category: "appliance_state" },
+            { key: "programPhase", type: "enum", category: "cycle_phase" },
+            { key: "left", type: "number", category: "cycle_remaining_time" },
+            { key: "eco_kwh", type: "number", category: "cycle_energy" },
+            { key: "signal_door", type: "enum", category: "appliance_door" },
+            { key: "detergent_level_1", type: "number", category: "generic" },
+          ],
+        });
+        const eq = manager.createWithAutoBindings({
+          name: "Lave-linge",
+          type,
+          zoneId: zone.id,
+          deviceIds: [deviceId],
+        });
+        const aliasOf = Object.fromEntries(eq.dataBindings.map((b) => [b.key, b.alias]));
+        expect(aliasOf).toEqual({
+          status: "state",
+          programPhase: "phase",
+          left: "remaining_time",
+          eco_kwh: "cycle_energy",
+          signal_door: "door",
+          detergent_level_1: "detergent_level_1",
+          // Numbered, not lost: it is what the panel lists under Other data.
+          state: "state_2",
+        });
+      },
+    );
+
+    it.each(["washing_machine", "appliance"] as const)(
+      "binds only what a plug measures on a %s, never its relay nor its command (spec 246)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Buanderie" });
+        const { deviceId } = seedDevice(db, {
+          name: "Prise",
+          dataKeys: [
+            { key: "state", type: "boolean", category: "light_state" },
+            { key: "power", type: "number", category: "power" },
+            { key: "energy", type: "number", category: "energy" },
+          ],
+          orderKeys: [{ key: "state", type: "boolean", category: "light_toggle" }],
+        });
+        const eq = manager.createWithAutoBindings({
+          name: "Lave-linge",
+          type,
+          zoneId: zone.id,
+          deviceIds: [deviceId],
+        });
+        // `state` stays free for the recipe that reads the watts (spec 214).
+        expect(eq.dataBindings.map((b) => b.alias).sort()).toEqual(["energy", "power"]);
+        expect(eq.orderBindings).toEqual([]);
+      },
+    );
+
+    it("keeps `power` for the watts when the machine also reports an on/off (spec 246)", () => {
+      const zone = zoneManager.create({ name: "Buanderie" });
+      const washer = seedDevice(db, {
+        name: "Washer",
+        dataKeys: [
+          { key: "power", type: "boolean", category: "power" },
+          { key: "state", type: "enum", category: "appliance_state" },
+        ],
+      });
+      const plug = seedDevice(db, {
+        name: "Prise",
+        dataKeys: [{ key: "power", type: "number", category: "power" }],
+      });
+      const eq = manager.createWithAutoBindings({
+        name: "Lave-linge",
+        type: "washing_machine",
+        zoneId: zone.id,
+        deviceIds: [washer.deviceId, plug.deviceId],
+      });
+      const byAlias = Object.fromEntries(
+        eq.dataBindings.map((b) => [b.alias, [b.type, b.category]]),
+      );
+      expect(byAlias).toEqual({
+        on: ["boolean", "generic"],
+        state: ["enum", "appliance_state"],
+        power: ["number", "power"],
+      });
+    });
+
     it("binds an electric vehicle under its contract aliases through the API path (spec 183)", () => {
       const zone = zoneManager.create({ name: "Garage" });
       const { deviceId } = seedDevice(db, {

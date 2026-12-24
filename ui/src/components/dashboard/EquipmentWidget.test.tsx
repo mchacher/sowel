@@ -654,6 +654,48 @@ describe("EquipmentWidget — stale power readings (#839)", () => {
   });
 });
 
+// Spec 246 — a machine's tile opens its panel and wears the icon chosen for it.
+describe("EquipmentWidget — washing machine", () => {
+  const machine = (type: "washing_machine" | "appliance") =>
+    makeEquipment({
+      name: "Lave-linge",
+      type,
+      dataBindings: [
+        { alias: "state", category: "appliance_state", value: "running" },
+        { alias: "left", category: "cycle_remaining_time", value: 42 },
+      ] as unknown as EquipmentWithDetails["dataBindings"],
+      orderBindings: [],
+    });
+
+  it.each(["washing_machine", "appliance"] as const)("opens the panel of a %s", async (type) => {
+    const onOpenDetail = vi.fn();
+    render(
+      <EquipmentWidget
+        widget={makeWidget()}
+        equipment={machine(type)}
+        onExecuteOrder={vi.fn()}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+    expect(screen.getByText(/^42\smin$/)).toBeTruthy();
+    await userEvent.click(screen.getByText("Lave-linge"));
+    expect(onOpenDetail).toHaveBeenCalledOnce();
+  });
+
+  it("draws the chosen icon in place of the machine's own", () => {
+    const tile = (icon?: string) =>
+      render(
+        <EquipmentWidget
+          widget={{ ...makeWidget(), icon }}
+          equipment={machine("washing_machine")}
+          onExecuteOrder={vi.fn()}
+        />,
+      ).container;
+    expect(tile().querySelector(".lucide-washing-machine")).toBeTruthy();
+    expect(tile("light_bulb").querySelector(".lucide-washing-machine")).toBeNull();
+  });
+});
+
 // #1129 — decision pr3-degre: a tile writes « 20,5° ». The setpoint used the
 // page form (« 10,0 °C ») beside a temperature in the tile form (« 10,5° »).
 describe("EquipmentWidget — thermostat tile degrees", () => {

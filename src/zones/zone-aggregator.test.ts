@@ -365,6 +365,22 @@ describe("ZoneAggregator", () => {
       expect(data?.motionSensors).toBe(1);
     });
 
+    it("does not count a machine's open door (spec 246)", () => {
+      const zone = zoneManager.create({ name: "Buanderie" });
+      const dev = seedDevice(db, {
+        name: "Machine",
+        dataKeys: [{ key: "door", type: "enum", category: "appliance_door", value: "open" }],
+      });
+      const eq = equipmentManager.create({
+        name: "Lave-linge",
+        type: "washing_machine",
+        zoneId: zone.id,
+      });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "door");
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.openDoors).toBe(0);
+    });
+
     it("counts open doors from contact_door category", () => {
       const zone = zoneManager.create({ name: "Entrée" });
 

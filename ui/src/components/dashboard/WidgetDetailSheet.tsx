@@ -76,6 +76,7 @@ import {
   zoneChainMap,
 } from "../../lib/zone-path";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
+import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
 import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -89,6 +90,13 @@ import { formatNumber, formatPercent, formatTemperature } from "../../lib/format
 const SensorDataRows = lazy(() =>
   importWithReload(() => import("../equipments/SensorDataPanel")).then((m) => ({
     default: m.SensorDataRows,
+  })),
+);
+
+// Spec 246 — fetched when a machine opens, with its texts.
+const ApplianceDetails = lazy(() =>
+  importWithReload(() => import("../equipments/AppliancePanel")).then((m) => ({
+    default: m.ApplianceDetails,
   })),
 );
 
@@ -121,6 +129,7 @@ export function EquipmentDetailSheet({
     isSensor,
     isGate,
     isPoolHeatPump,
+    isAppliance,
     isShutterFamily,
     shutterIsOpen,
     isOn,
@@ -157,7 +166,9 @@ export function EquipmentDetailSheet({
               ? gateIsOpen
               : isShutterFamily
                 ? shutterIsOpen
-                : isOn,
+                : isAppliance
+                  ? applianceShownState(equipment.dataBindings) === "running"
+                  : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -346,6 +357,30 @@ export function EquipmentDetailSheet({
       >
         <div className="p-4">
           <VmcControl equipment={equipment} onExecuteOrder={execOrder} />
+        </div>
+      </BottomSheet>
+    );
+  }
+
+  if (isAppliance) {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={
+          <>
+            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
+            {modePills}
+          </>
+        }
+      >
+        <div className="p-4">
+          <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
+            <ApplianceDetails equipment={equipment} />
+          </Suspense>
         </div>
       </BottomSheet>
     );

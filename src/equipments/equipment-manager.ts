@@ -51,6 +51,12 @@ import {
   pilotWireBindingKeys,
   resolveHeaterState,
 } from "../shared/heater-contract.js";
+import {
+  CYCLE_MACHINE_CATEGORY_ALIASES,
+  CYCLE_MACHINE_DATA_CATEGORIES,
+  cycleMachineAlias,
+  isCycleMachine,
+} from "../shared/cycle-machine-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -71,13 +77,15 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /** A function that returns computed data entries for a given equipment. */
@@ -112,6 +120,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "solar_panel",
   "media_player",
   "appliance",
+  "washing_machine",
   "water_valve",
   "pool_pump",
   "pool_cover",
@@ -581,7 +590,23 @@ export class EquipmentManager {
               ...items.filter((i) => !contractAlias(i.category)),
             ]
           : [...items];
+      // Spec 246 — a machine that runs a cycle binds what the contract lists,
+      // and no order. A name already taken is numbered, as the UI does, so a
+      // maker's point is never lost.
+      const cycleMachine = isCycleMachine(input.type);
       const bindWithFallback = (bind: (alias: string) => void, alias: string, key: string) => {
+        if (cycleMachine) {
+          for (let n = 1; n <= 9; n++) {
+            try {
+              bind(n === 1 ? alias : `${alias}_${n}`);
+              return;
+            } catch {
+              // taken: next number
+            }
+          }
+          this.logger.warn({ equipmentId: equipment.id, alias, key }, "Auto-binding skipped");
+          return;
+        }
         try {
           bind(alias);
         } catch {
@@ -603,12 +628,18 @@ export class EquipmentManager {
       // Bind all device data (sensors/state)
       for (const data of contractFirst(device.data)) {
         if (pilot && !pilot.dataKeys.includes(data.key)) continue;
-        const alias = vmcAlias[data.key] ?? contractAlias(data.category) ?? data.key;
+        if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
+        const alias =
+          vmcAlias[data.key] ??
+          (cycleMachine
+            ? cycleMachineAlias(data.category, data.type)
+            : contractAlias(data.category)) ??
+          data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
       }
 
       // Bind all device orders (commands)
-      for (const order of contractFirst(device.orders)) {
+      for (const order of cycleMachine ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
         const alias =
           input.type === "gate"
