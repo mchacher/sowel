@@ -432,6 +432,7 @@ const RESOLVERS: Readonly<Record<EquipmentType, readonly Resolver[]>> = {
   awning: [awning],
   gate: [gate],
   appliance: [],
+  washing_machine: [],
   button: [],
   camera: [],
   display: [],

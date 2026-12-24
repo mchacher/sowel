@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "../equipments/bindingUtils";
+import { isCycleMachine } from "../../lib/cycle-machine-contract";
 import { gateNeedsConfirm } from "./gate-confirm";
 import { needsDetailSheet } from "./widget-utils";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
@@ -139,7 +140,13 @@ export function getMobileClickAction(
   // Sensor / weather → open detail sheet to see all data.
   // Spec 168 adds the forecast: the tile qualifies tomorrow, the sheet shows
   // the five days as columns, each with its confidence.
-  if (type === "sensor" || type === "weather" || type === "weather_forecast") {
+  // Spec 246: a machine's panel holds its cycle and what its maker reports.
+  if (
+    type === "sensor" ||
+    type === "weather" ||
+    type === "weather_forecast" ||
+    isCycleMachine(type)
+  ) {
     return sheet(onOpenDetail);
   }
 

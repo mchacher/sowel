@@ -22,6 +22,7 @@
  * callers can pass their own DeviceData/DeviceOrder shapes.
  */
 
+import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
 import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
@@ -423,6 +424,7 @@ export function computeBindingCandidates(
     case "energy_production_meter":
     case "button":
     case "appliance":
+    case "washing_machine":
     case "media_player":
     case "display":
     case "ups": {
@@ -674,6 +676,14 @@ export function inferDataBindingCategory(
   // on/off state by the arbiter's isStateAlias and invisible to metering.
   if (alias === THERMOSTAT_STATE_ALIAS && equipmentType === "thermostat") {
     return "appliance_state";
+  }
+  // Spec 246 — same clash on a machine: its on/off reading is not a wattage.
+  if (
+    alias === CYCLE_MACHINE_ON_ALIAS &&
+    deviceCategory === "power" &&
+    isCycleMachine(equipmentType)
+  ) {
+    return "generic";
   }
   if (deviceCategory === "temperature") {
     if (alias === "setpoint") return "setpoint";
