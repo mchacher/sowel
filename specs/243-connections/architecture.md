@@ -128,7 +128,7 @@ The demo of 2026-12-23 is the base, on this branch. Its French texts go to the E
 | Method and path                                      | Role                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `POST /api/v1/integrations/:id/setup`                | `{ settings?, sources, alsoFor? }`, 202 with the job. Adds, finishes, or changes a source |
-| `GET /api/v1/integrations/setup`                     | The job in progress or the last failed one                                                |
+| `GET /api/v1/integrations/setup`                     | The job in progress or the last failed one, with what was asked, secrets left out         |
 | `DELETE /api/v1/integrations/setup`                  | Dismisses a failed job                                                                    |
 | `GET /api/v1/services/external`                      | Services elsewhere, without secrets                                                       |
 | `PUT /api/v1/services/external/:key`                 | New values, for all its users                                                             |
