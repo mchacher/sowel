@@ -97,9 +97,8 @@ export class ArbiterGainMeter {
 
     const startMs = now - dtMs;
     const day = localDateStr(new Date(startMs));
-    // The classifier rounds to whole Wh, far too coarse for a minute of a
-    // load: ask it for the HP / HC proportions of the window on a large
-    // nominal, then apply them.
+    // Every load shares the window's HP / HC proportions: ask the classifier
+    // for them once, on a nominal energy, then apply them to each load.
     const split = this.deps.tariff.classify(SPLIT_NOMINAL_WH, startMs / 1000, dtMs / 1000);
     const splitTotal = split.hp + split.hc;
     const hpShare = splitTotal > 0 ? split.hp / splitTotal : 1;
