@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { EquipmentType, ZoneWithChildren } from "../../types";
 import { DeviceSelector } from "./DeviceSelector";
-import { NotifySwitch } from "../cameras/CameraNotify";
+import { importWithReload } from "../../lib/lazy-page";
 import { getDevices, type DeviceWithData } from "../../api";
 import { typesOfferedOnEdit } from "../../../../src/shared/equipment-type-change";
 import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
@@ -45,6 +45,13 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "ev_charger", labelKey: "equipments.type.ev_charger" },
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
+
+// Its texts stay out of the first load, which holds this form (#1187).
+const NotifySwitch = lazy(() =>
+  importWithReload(() => import("../cameras/CameraNotify")).then((m) => ({
+    default: m.NotifySwitch,
+  })),
+);
 
 interface EquipmentFormProps {
   title: string;
@@ -260,7 +267,9 @@ export function EquipmentForm({
                 />
                 {canDetect && (
                   <div className="border-t border-border-light pt-4">
-                    <NotifySwitch on={notifyDetections} onChange={setNotifyDetections} />
+                    <Suspense fallback={null}>
+                      <NotifySwitch on={notifyDetections} onChange={setNotifyDetections} />
+                    </Suspense>
                   </div>
                 )}
                 {type === "pool_heat_pump" && !poolHeatPumpValidation.ok && (
