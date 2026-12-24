@@ -83,7 +83,8 @@ const DRAW_CONFIRM_MS = 300_000;
 // #1517 — the way back is quicker: a load that draws next to the words "not
 // consuming" is a contradiction on screen, while the stop delay alone already
 // bounds how often the pair can be journaled. Just over a minute, so a meter
-// reporting once a minute has to confirm with a second reading.
+// reporting once a minute has time for the second reading `restartConfirmed`
+// asks for.
 const DRAW_START_CONFIRM_MS = 75_000;
 
 interface ArbiterConfig {
@@ -232,7 +233,7 @@ export class CapacityArbiter {
   private lastMeterAt: number | null = null;
 
   // Per-equipment runtime state
-  private liveDraw = new Map<string, { ema: number; at: number }>();
+  private liveDraw = new Map<string, { ema: number; last: number; at: number }>();
   private lastRevokedAt = new Map<string, number>();
   private overridesUntil = new Map<string, number>();
   private unresponsiveUntil = new Map<string, number>();
@@ -520,11 +521,15 @@ export class CapacityArbiter {
     ) {
       const prev = this.liveDraw.get(equipmentId);
       if (!prev) {
-        this.liveDraw.set(equipmentId, { ema: value, at: now });
+        this.liveDraw.set(equipmentId, { ema: value, last: value, at: now });
       } else {
         const dt = Math.max(0.001, (now - prev.at) / 1000);
         const alpha = 1 - Math.exp(-dt / LIVE_DRAW_TAU_S);
-        this.liveDraw.set(equipmentId, { ema: prev.ema + alpha * (value - prev.ema), at: now });
+        this.liveDraw.set(equipmentId, {
+          ema: prev.ema + alpha * (value - prev.ema),
+          last: value,
+          at: now,
+        });
       }
       const granted = this.grantedClaimFor(equipmentId);
       // Spec 185 — a modulating load draws what its budget says: a median of
@@ -1803,12 +1808,12 @@ export class CapacityArbiter {
   private measuredIdle(equipmentId: string): boolean | null {
     const live = this.freshLiveDraw(equipmentId);
     if (live === null) return null;
+    return live < this.idleThresholdW(equipmentId);
+  }
+
+  private idleThresholdW(equipmentId: string): number {
     const nominal = this.profileOf(equipmentId)?.nominalPowerW ?? 0;
-    const threshold = Math.min(
-      IDLE_DRAW_CEIL_W,
-      Math.max(IDLE_DRAW_FLOOR_W, nominal * IDLE_DRAW_RATIO),
-    );
-    return live < threshold;
+    return Math.min(IDLE_DRAW_CEIL_W, Math.max(IDLE_DRAW_FLOOR_W, nominal * IDLE_DRAW_RATIO));
   }
 
   private freshLiveDraw(equipmentId: string): number | null {
@@ -2343,7 +2348,11 @@ export class CapacityArbiter {
       // Measure how long the contradiction has HELD, from its onset.
       const since = this.drawChangeSince.get(eq) ?? now;
       this.drawChangeSince.set(eq, since);
-      if (now - since < (drawing ? DRAW_START_CONFIRM_MS : DRAW_CONFIRM_MS)) continue;
+      if (drawing) {
+        const restart = this.restartConfirmed(eq, since);
+        if (restart === null) this.drawChangeSince.delete(eq);
+        if (!restart || now - since < DRAW_START_CONFIRM_MS) continue;
+      } else if (now - since < DRAW_CONFIRM_MS) continue;
       this.drawState.set(eq, drawing);
       this.drawChangeSince.delete(eq);
       this.journal({
@@ -2352,6 +2361,19 @@ export class CapacityArbiter {
         watts: Math.round(this.freshLiveDraw(eq) ?? 0),
       });
     }
+  }
+
+  /**
+   * #1517 — does the load's meter itself back a restart first seen at `since`?
+   * The smoothed draw is not enough over so short a window: one spike keeps it
+   * above the idle threshold for longer than that, zeros following or not.
+   * `true` once a later reading is above the threshold too, `false` while none
+   * has come, `null` when the latest one is back under it: a blip.
+   */
+  private restartConfirmed(equipmentId: string, since: number): boolean | null {
+    const entry = this.liveDraw.get(equipmentId);
+    if (!entry || entry.last < this.idleThresholdW(equipmentId)) return null;
+    return entry.at > since;
   }
 
   /** Spec 164 — every path out of a grant ends the draw observation. Spec 166:

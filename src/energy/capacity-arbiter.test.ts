@@ -1327,12 +1327,37 @@ describe("capacity arbiter", () => {
     };
     for (let i = 0; i < 10; i++) minute(0);
     expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
-    minute(500); // a blip, gone at the next report
-    for (let i = 0; i < 5; i++) minute(0);
-    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
+    // A blip, gone at the next report. The strong ones leave the smoothed draw
+    // above the idle threshold for longer than the delay.
+    for (const blip of [500, 2200, 7400]) {
+      minute(blip);
+      for (let i = 0; i < 5; i++) minute(0);
+      expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
+    }
     minute(2200);
     minute(2200);
     expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped", "draw-started"]);
+  });
+
+  it("does not take a spike from an on-change meter for a restart (#1517)", () => {
+    const h = makeHarness({
+      profiles: { heater: { class: "deferrable", nominalPowerW: 2200, minOnS: 0, minOffS: 0 } },
+    });
+    h.claim("heaterI", { equipmentId: "heater" });
+    h.run(-5000, 150);
+    for (let i = 0; i < 10; i++) {
+      h.feedLoadPower("heater", 0);
+      h.run(-5000, 60);
+    }
+    h.feedLoadPower("heater", 2200);
+    vi.advanceTimersByTime(2_000);
+    h.feedLoadPower("heater", 0); // then silence: nothing left to report
+    h.run(-5000, 600);
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
+    // One reading and silence is no confirmation either.
+    h.feedLoadPower("heater", 2200);
+    h.run(-5000, 600);
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
   });
 
   it("a load cycling faster than the stop delay journals nothing (#1517)", () => {

@@ -32,7 +32,8 @@ readable at a glance.
   when that observation **holds for 5 minutes** (`DRAW_CONFIRM_MS`). Two new
   decision kinds carry it: `draw-stopped` (granted, measured idle) and
   `draw-started` (granted, measured drawing again).
-  _Amended by #1517: `draw-started` needs 75 s (`DRAW_START_CONFIRM_MS`), so a
+  _Amended by #1517: `draw-started` needs 75 s (`DRAW_START_CONFIRM_MS`) and a
+  second reading above the threshold, so a
   load that draws stops reading "not consuming" about a minute later. The
   5 minutes stay for `draw-stopped`._
 - **FR-2** The evidence is the load's **own measurement only**. A load with no
