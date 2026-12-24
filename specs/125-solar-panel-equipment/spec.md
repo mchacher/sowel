@@ -99,7 +99,10 @@ a DS3 display the same inverter temperature (allowed: `data_bindings` is unique 
 - Device with `ch1_*` + `ch2_*` → 2 candidates ("Panel 1", "Panel 2"), each =
   `{ch<N>_voltage, ch<N>_current, ch<N>_power, ch<N>_energy, inverter_temp}`.
 - Device with only `ch1_*` → 1 candidate.
-- Device with no `ch<N>_*` keys → `[]`.
+- Device with no `ch<N>_*` keys → 1 candidate when it reports a `power` and takes no order (a
+  micro-inverter per panel, such as Enphase): one reading per category among `power`, `energy`,
+  `voltage`, `current` and `temperature_device`, the DC side winning over the AC one. Otherwise
+  `[]`. (Amended 2026-12-24: it used to be `[]` in every case, which hid these devices.)
 
 Inverter-level `power`/`energy`/`ac_voltage`/`frequency`/`signal` stay on the device,
 unbound (available to a future inverter-health sensor).

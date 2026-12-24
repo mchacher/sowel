@@ -56,6 +56,17 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     expect(new Set(types).size).toBe(types.length);
   });
 
+  it("offers a solar panel for a micro-inverter, never for a metering plug", () => {
+    const readings: [string, DataCategory][] = [
+      ["power", "power"],
+      ["energy", "energy"],
+    ];
+    expect(suggestedTypes(device(readings))).toContain("solar_panel");
+    expect(suggestedTypes(device(readings, [["state", "light_toggle"]]))).not.toContain(
+      "solar_panel",
+    );
+  });
+
   it("proposes something for a device that says nothing", () => {
     expect(suggestedTypes(device([]))).not.toHaveLength(0);
   });
