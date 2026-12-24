@@ -2030,11 +2030,11 @@
     "icon": "Camera",
     "author": "alpitux",
     "repo": "mchacher/sowel-plugin-netatmo-camera",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "tags": ["netatmo", "camera", "security", "snapshot", "live-view", "motion-detection"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "0df0298f256aeeca98a506336d846dd68d742ddb8609962aedf551e003524de8",
+    "sha256": "88984fffedf50afaa417f2bd987f856c482e1d1b204af1ea17e07b5fd64201b7",
     "connection": {
       "name": {
         "en": "Netatmo cameras",
