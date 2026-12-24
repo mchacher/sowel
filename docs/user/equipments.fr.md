@@ -355,6 +355,10 @@ Sur téléphone, la barre tient cinq onglets au plus. Dans une maison qui a à l
 
 Quand la surveillance d'une caméra est coupée, Sowel montre sa dernière vue, floutée, avec « Surveillance coupée » : rien n'est en panne, réactivez la surveillance pour retrouver l'image. Seule une copie minuscule de cette vue, de 32 pixels de large, est gardée sur votre téléphone ou votre ordinateur, et la déconnexion l'efface. Un appareil qui n'a pas encore affiché cette caméra montre un fond gris et « Pas d'image ».
 
+##### Être prévenu d'une détection
+
+Liez la détection sur la page de la caméra, puis ajoutez une notification dessus dans **Administration**, **Notifications**. Une détection en envoie alors une, par exemple « Personne détectée », sous le message que vous avez saisi, même si le même type a déjà été vu. Une notification push est dans votre langue ; Telegram est toujours en anglais. Le délai **Anti-spam**, cinq minutes par défaut, compte séparément pour les personnes, les animaux, les véhicules et les mouvements : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien, ni sur le moment ni plus tard. Les rappels ne s'appliquent pas aux détections. La notification ne contient pas d'image, et sa rapidité dépend de l'intégration de la caméra.
+
 ### Autre
 
 #### Prise ou relais
