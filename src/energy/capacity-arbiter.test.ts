@@ -1291,6 +1291,68 @@ describe("capacity arbiter", () => {
     expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped", "draw-started"]);
   });
 
+  it("says a load consumes again about a minute after it restarts (#1517)", () => {
+    const h = makeHarness({
+      profiles: { heater: { class: "deferrable", nominalPowerW: 2200, minOnS: 0, minOffS: 0 } },
+    });
+    const stateOf = () =>
+      h.arbiter.getPublicState().loads.find((l) => l.equipmentId === "heater")?.state;
+    const feed = (watts: number, ticks: number) => {
+      for (let i = 0; i < ticks; i++) {
+        vi.advanceTimersByTime(10_000);
+        h.feedMeter(-5000);
+        h.feedLoadPower("heater", watts);
+      }
+    };
+    h.claim("heaterI", { equipmentId: "heater" });
+    h.run(-5000, 150);
+    feed(0, 60);
+    expect(stateOf()).toBe("granted-idle");
+    feed(2200, 6); // one minute: still inside the window
+    expect(stateOf()).toBe("granted-idle");
+    feed(2200, 4); // 100 s in all, far short of the five minutes a stop needs
+    expect(stateOf()).toBe("granted");
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped", "draw-started"]);
+  });
+
+  it("does not take one reading from a once-a-minute meter for a restart (#1517)", () => {
+    const h = makeHarness({
+      profiles: { heater: { class: "deferrable", nominalPowerW: 2200, minOnS: 0, minOffS: 0 } },
+    });
+    h.claim("heaterI", { equipmentId: "heater" });
+    h.run(-5000, 150);
+    const minute = (watts: number) => {
+      h.feedLoadPower("heater", watts);
+      h.run(-5000, 60);
+    };
+    for (let i = 0; i < 10; i++) minute(0);
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
+    minute(500); // a blip, gone at the next report
+    for (let i = 0; i < 5; i++) minute(0);
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped"]);
+    minute(2200);
+    minute(2200);
+    expect(drawEntries(h).map((j) => j.kind)).toEqual(["draw-stopped", "draw-started"]);
+  });
+
+  it("a load cycling faster than the stop delay journals nothing (#1517)", () => {
+    const h = makeHarness({
+      profiles: { heater: { class: "deferrable", nominalPowerW: 2200, minOnS: 0, minOffS: 0 } },
+    });
+    h.claim("heaterI", { equipmentId: "heater" });
+    h.run(-5000, 150);
+    for (let cycle = 0; cycle < 6; cycle++) {
+      for (const watts of [2200, 0]) {
+        for (let i = 0; i < 18; i++) {
+          vi.advanceTimersByTime(10_000);
+          h.feedMeter(-5000);
+          h.feedLoadPower("heater", watts);
+        }
+      }
+    }
+    expect(drawEntries(h)).toHaveLength(0);
+  });
+
   it("says nothing about a dip shorter than the confirmation window", () => {
     const h = makeHarness({
       profiles: { heater: { class: "deferrable", nominalPowerW: 2200, minOnS: 0, minOffS: 0 } },

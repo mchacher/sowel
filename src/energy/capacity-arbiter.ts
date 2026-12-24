@@ -80,6 +80,11 @@ const TICK_MS = 10_000;
 // thermostat cycling mid-run does not fill the journal, short enough to be
 // visible at the ribbon's 15-min resolution.
 const DRAW_CONFIRM_MS = 300_000;
+// #1517 — the way back is quicker: a load that draws next to the words "not
+// consuming" is a contradiction on screen, while the stop delay alone already
+// bounds how often the pair can be journaled. Just over a minute, so a meter
+// reporting once a minute has to confirm with a second reading.
+const DRAW_START_CONFIRM_MS = 75_000;
 
 interface ArbiterConfig {
   enabled: boolean;
@@ -2338,7 +2343,7 @@ export class CapacityArbiter {
       // Measure how long the contradiction has HELD, from its onset.
       const since = this.drawChangeSince.get(eq) ?? now;
       this.drawChangeSince.set(eq, since);
-      if (now - since < DRAW_CONFIRM_MS) continue;
+      if (now - since < (drawing ? DRAW_START_CONFIRM_MS : DRAW_CONFIRM_MS)) continue;
       this.drawState.set(eq, drawing);
       this.drawChangeSince.delete(eq);
       this.journal({
