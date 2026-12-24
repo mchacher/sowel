@@ -1204,6 +1204,12 @@ Depuis la spec 059, Sowel récupère `plugins/registry.json` depuis `https://raw
 - Les **forks privés** peuvent pointer Sowel vers leur propre registre en changeant `REGISTRY_URL` dans `package-manager.ts`
 - Les **plugins sont re-téléchargés automatiquement** au démarrage du conteneur si leur répertoire est manquant (par ex. après une restauration de backup, spec 058)
 
+#### Transférer un plugin à un autre propriétaire
+
+Un plugin devient officiel quand son dépôt est transféré à un propriétaire officiel. Gardez le même `id` : Sowel retrouve un paquet installé dans le registre par son `id`, donc les installations existantes continuent de recevoir les mises à jour depuis le nouveau dépôt. Jusqu'à la v1.101.0, Sowel le cherchait par le dépôt enregistré à l'installation et refusait la mise à jour avec `Package not found in registry`. Vers un propriétaire non officiel différent, la mise à jour est refusée : il faut désinstaller puis réinstaller le plugin, ce qui redemande la confirmation.
+
+Après le transfert, changez `repo` dans le `manifest.json` du plugin, publiez une nouvelle version, puis mettez à jour `repo`, `owner`, `version` et `sha256` dans l'entrée du registre.
+
 ### Sources personnelles (spec 136)
 
 Depuis la spec 136, un troisième niveau de confiance existe à côté d'officiel et communautaire : les **sources personnelles**. Un admin peut enregistrer son propre dépôt GitHub comme source de plugins directement depuis l'UI (page Plugins, onglet Catalogue, section "Sources personnelles" ; pour un dépôt `sowel-recipe-*`, la même section de la page Recettes), sans aucune PR sur le registre, ni pour la première publication ni pour les montées de version. C'est la boucle recommandée pendant le développement d'un plugin pour sa propre instance.

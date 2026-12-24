@@ -85,7 +85,7 @@ export class PluginLoader {
             "Plugin missing on disk, downloading",
           );
           try {
-            await this.packageManager.downloadMissing(repo);
+            await this.packageManager.downloadMissing(pkg.manifest.id);
           } catch (err) {
             this.logger.error({ err, pluginId: pkg.manifest.id }, "Failed to auto-download plugin");
             continue;

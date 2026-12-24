@@ -269,7 +269,7 @@ export function createRecipe() { return { id: "temp-recipe", name: NAME }; }`,
 
       await loader.loadAll();
       // Download attempted; load still fails (still missing) but no throw.
-      expect(pm.downloadMissing).toHaveBeenCalledWith("owner/gone");
+      expect(pm.downloadMissing).toHaveBeenCalledWith("gone");
     });
 
     it("skips a missing package with no repo in its manifest", async () => {

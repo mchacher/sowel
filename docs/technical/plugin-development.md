@@ -1303,6 +1303,12 @@ To become an official owner today, ping the Sowel maintainer — the whitelist i
 
 Two things the modal wording hides. The install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. And three separate refusals sit in front of it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`), a tarball whose hash does not match fails after (`ChecksumMismatchError`), and a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
 
+#### Moving a plugin to another owner
+
+A plugin becomes official when its repository is transferred to an official owner. Keep the same `id`: Sowel finds an installed package in the registry by its `id`, so existing installs keep receiving updates from the new repository. Sowel versions up to v1.101.0 looked it up by the repository recorded at install time, and refuse the update with `Package not found in registry`. A move to a different owner that is not official is refused: the user uninstalls the plugin and installs it again, which asks for confirmation.
+
+After the transfer, change `repo` in the plugin's `manifest.json`, release a new version, then update `repo`, `owner`, `version` and `sha256` in the registry entry.
+
 ### Personal sources (spec 136)
 
 Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Plugins page, Store tab, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
