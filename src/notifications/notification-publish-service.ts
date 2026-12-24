@@ -85,7 +85,7 @@ export class NotificationPublishService {
   /** Throttle state: mappingId → last sent timestamp */
   private lastSent: Map<string, number> = new Map();
 
-  /** Spec 250 — last sent timestamp per mapping and kind of camera detection */
+  /** Spec 250 — last sent timestamp per mapping, source and kind of camera detection */
   private lastDetection: Map<string, number> = new Map();
 
   /** Last notified value per mapping — used to detect real changes when previous is unknown */
@@ -359,7 +359,7 @@ export class NotificationPublishService {
    * not apply, as nothing ever ends a detection.
    */
   private notifyDetection(ref: MappingRef, value: string): boolean {
-    const key = `${ref.mappingId}:${detectionKind(value)}`;
+    const key = `${ref.mappingId}:${ref.sourceId}:${ref.sourceKey}:${detectionKind(value)}`;
     const last = this.lastDetection.get(key);
     if (last !== undefined && Date.now() - last < ref.throttleMs) return false;
     this.sendNotification(ref, formatDetection(ref.message, value));
