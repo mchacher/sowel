@@ -48,7 +48,7 @@ This spec merges the three pages into one, "Connections", and keeps two notions:
 - Stopping a service that integrations use asks first, and names those it cuts off. The same on its page.
 - Order: those to fix, then silent, waiting for a service, fine, paused; then by number of devices.
 - A service row: name, state, and who uses it: "For Zigbee", "For 7 integrations", "For Zigbee2MQTT" when only another service does, "Not used". A service on another machine is listed with "On another machine".
-- An update shows on its row, "Version 2.13.0 available" with "Update", then under way, then, if it failed, which version is still in place. From two, integrations and services together, a banner above the list updates them all. It is no alarm: a card, without red.
+- An update shows on its row, "Version 2.13.0 available" with "Update", then under way, then, if it failed, which version is still in place. A banner above the list updates them all, integrations and services together. Amended by spec 249: the banner shows from the first update, and its title and the version on the row are red.
 - The attached Solite box keeps its row, which opens the Solite page.
 - Empty house: "Where to start?", with the integrations the catalogue marks as featured, and a link to the whole catalogue.
 

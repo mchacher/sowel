@@ -171,7 +171,7 @@ Depuis la spec 053, **toutes les intégrations et recettes sont des plugins** di
 
 Les plugins vivent dans des repos GitHub séparés (par ex. `mchacher/sowel-plugin-zigbee2mqtt`). Chaque release embarque un tarball pré-compilé. Le **registre**, la liste des packages disponibles, est récupéré depuis :
 
-- **Distant** : `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (TTL de cache 1 h)
+- **Distant** : `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (TTL de cache 1 h), lu tout de suite par l'API GitHub quand on ouvre Connexions ou Recettes (au plus toutes les 10 min) ou avec « Rafraîchir » (spec 249)
 - **Fallback** : `plugins/registry.json` local livré dans l'image Docker
 
 Flux d'installation :

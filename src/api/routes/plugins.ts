@@ -174,21 +174,29 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
   });
 
-  // POST /api/v1/plugins/store/refresh — bypass CDN cache, re-fetch registry
-  app.post("/api/v1/plugins/store/refresh", async (request, reply) => {
-    if (!request.auth || request.auth.role !== "admin") {
-      return reply.code(403).send({ error: "Admin access required" });
-    }
-    try {
-      const result = await packageManager.refreshRegistryNow();
-      return result;
-    } catch (err) {
-      logger.error({ err }, "Failed to refresh plugin registry");
-      return reply.code(500).send({
-        error: err instanceof Error ? err.message : "Failed to refresh plugin registry",
-      });
-    }
-  });
+  // POST /api/v1/plugins/store/refresh — bypass CDN cache, re-fetch registry.
+  // `auto`: asked by the opening of a page, skipped when the last one is recent.
+  app.post<{ Querystring: { auto?: "true" | "false" } }>(
+    "/api/v1/plugins/store/refresh",
+    {
+      schema: {
+        querystring: { type: "object", properties: { auto: { enum: ["true", "false"] } } },
+      },
+    },
+    async (request, reply) => {
+      if (!request.auth || request.auth.role !== "admin") {
+        return reply.code(403).send({ error: "Admin access required" });
+      }
+      try {
+        return await packageManager.refreshRegistryNow({ auto: request.query.auto === "true" });
+      } catch (err) {
+        logger.error({ err }, "Failed to refresh plugin registry");
+        return reply.code(500).send({
+          error: err instanceof Error ? err.message : "Failed to refresh plugin registry",
+        });
+      }
+    },
+  );
 
   // GET /api/v1/plugins/sources — list personal sources (spec 136)
   app.get("/api/v1/plugins/sources", async (request, reply) => {

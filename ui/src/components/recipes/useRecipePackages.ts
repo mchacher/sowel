@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getPlugins, getPluginSources, getPluginStore } from "../../api";
-import { refreshPluginUpdateCount } from "../layout/usePluginUpdates";
+import { onUpdateCounts, refreshPluginUpdateCount } from "../layout/usePluginUpdates";
 import { useRecipes } from "../../store/useRecipes";
 import { apiErrorText } from "../../lib/api-error";
 import type { PluginInfo, PluginManifest, PluginSource } from "../../types";
@@ -28,6 +28,8 @@ export function useRecipePackages({ catalogue = false } = {}): {
   const fetchInstances = useRecipes((s) => s.fetchInstances);
   const [data, setData] = useState<RecipePackages | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The updates on the page, to compare with those of the menu. */
+  const pending = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -40,6 +42,7 @@ export function useRecipePackages({ catalogue = false } = {}): {
       ]);
       const installed = plugins.filter((p) => isRecipe(p.manifest));
       const ids = new Set(installed.map((p) => p.manifest.id));
+      pending.current = installed.filter((p) => p.latestVersion).length;
       setData({ installed, store: store.filter((m) => isRecipe(m) && !ids.has(m.id)), sources });
       setError(null);
       refreshPluginUpdateCount();
@@ -54,7 +57,14 @@ export function useRecipePackages({ catalogue = false } = {}): {
       if (document.visibilityState === "visible") void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    // A page left open says the same as the menu (spec 249).
+    const stop = onUpdateCounts(({ recipes }) => {
+      if (pending.current !== null && recipes !== pending.current) void reload();
+    });
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [reload]);
 
   return { data, error, reload };

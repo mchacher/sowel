@@ -71,7 +71,9 @@ Choose an integration to open its page.
 - **Settings**, with **Edit**. The settings of a service that only this integration uses are there too, such as the Zigbee dongle and channel. Leave a password empty to keep the one in place.
 - **Services used**, with **Change** to go through another one. An integration that accepts several, such as two Zigbee networks, can **use another one too**, or stop using one of them. Its devices then stay in Sowel, offline, and work again when you use it again.
 - **Pause** keeps the integration and its settings, and Sowel stops reading its devices. **Resume** starts it again.
-- **Update**, when a version is available, here or from the list. Settings, devices and history are kept. **What's new** tells what the version brings. If the update fails, the version before stays in place and the page says why. When there are several, services included, a banner above the list updates them all.
+- **Update**, when a version is available, here or from the list. Settings, devices and history are kept. **What's new** tells what the version brings. If the update fails, the version before stays in place and the page says why. When there are several, services included, the banner above the list updates them all.
+
+Opening the Connections page looks for new versions, at most once every ten minutes. The line under the title says when it was last done, and **Refresh** does it at once. What can be updated shows in red, in a banner above the list and on its row.
 
 ### Change a service for another
 

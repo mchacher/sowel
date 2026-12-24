@@ -9,7 +9,7 @@ import { btnSecondarySm } from "../ui/buttons";
 
 export interface RowNote {
   text: string;
-  /** `update`: a newer version, which can wait. */
+  /** `update`: a newer version. Red to be seen (spec 249), the state beside it stays green. */
   kind: "plain" | "update" | "warn" | "error";
 }
 export interface RowButton {
@@ -23,7 +23,7 @@ export interface RowButton {
 
 const NOTE: Record<RowNote["kind"], string> = {
   plain: "text-text-tertiary",
-  update: "text-primary",
+  update: "text-error font-medium",
   warn: "text-warning-ink",
   error: "text-error",
 };

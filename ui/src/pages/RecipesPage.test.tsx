@@ -6,7 +6,9 @@ import * as api from "../api";
 import { CommunityPluginConfirmationRequiredError } from "../api";
 import { useZones } from "../store/useZones";
 import { useRecipes } from "../store/useRecipes";
+import { forgetUpdateCheck } from "../store/useUpdateCheck";
 import type { PluginInfo, PluginManifest, RecipeInstance, ZoneWithChildren } from "../types";
+import { refreshPluginUpdateCount } from "../components/layout/usePluginUpdates";
 import { RecipesPage } from "./RecipesPage";
 
 vi.mock("../api", async (orig) => ({
@@ -14,6 +16,10 @@ vi.mock("../api", async (orig) => ({
   getPlugins: vi.fn(),
   getPluginStore: vi.fn(),
   getPluginSources: vi.fn().mockResolvedValue([]),
+  refreshPluginStore: vi.fn(),
+  getServiceAvailability: vi.fn(),
+  getServiceCatalog: vi.fn().mockResolvedValue([]),
+  getServiceInstances: vi.fn().mockResolvedValue([]),
   getRecipes: vi.fn().mockResolvedValue([]),
   getRecipeInstances: vi.fn(),
   installPlugin: vi.fn(),
@@ -61,6 +67,13 @@ describe("RecipesPage (spec 242)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     void i18n.changeLanguage("en");
+    forgetUpdateCheck();
+    vi.mocked(api.refreshPluginStore).mockImplementation(async () => ({
+      count: 1,
+      source: "remote",
+      checkedAt: new Date().toISOString(),
+      skipped: false,
+    }));
     useRecipes.setState({ recipes: [], instances: [] });
     useZones.setState({
       tree: [
@@ -167,5 +180,24 @@ describe("RecipesPage (spec 242)", () => {
     open("/recipes?tab=catalogue");
     await userEvent.click(await screen.findByRole("button", { name: "Install and choose a room" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Checksum mismatch");
+  });
+
+  it("looks for updates when it opens, and shows the one it finds (spec 249)", async () => {
+    vi.mocked(api.refreshPluginStore).mockImplementation(async () => {
+      vi.mocked(api.getPlugins).mockResolvedValue([pkg("motion", { latestVersion: "2.0.0" })]);
+      return { count: 1, source: "remote", checkedAt: new Date().toISOString(), skipped: false };
+    });
+    open();
+    expect(await screen.findByText("motion, version 2.0.0")).toBeTruthy();
+    expect(screen.getByText(/^Updates checked/)).toBeTruthy();
+    expect(api.refreshPluginStore).toHaveBeenCalledWith(true);
+  });
+
+  it("left open, follows the count of the menu (spec 249)", async () => {
+    open();
+    await screen.findByText(/^Everything is up to date/);
+    vi.mocked(api.getPlugins).mockResolvedValue([pkg("motion", { latestVersion: "2.0.0" })]);
+    refreshPluginUpdateCount();
+    expect(await screen.findByText("motion, version 2.0.0")).toBeTruthy();
   });
 });

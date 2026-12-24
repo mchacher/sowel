@@ -393,6 +393,7 @@ Specs are grouped by theme and annotated with status:
 | 243 | Connections page: integrations and their services        | 🟡     | `/connections` replaces the Integrations, Plugins and Services pages: one form adds an integration with the services it needs (`SetupRunner`), one source per integration, faults with their fix, adding a device. Amends spec 238. Shipped in v1.102.1. |
 | 247 | One set of buttons                                       | 🟡     | One file draws every button (`buttons.ts`, `PageAddButton`): filled blue only sends a form or repairs a fault, the add button is outlined in blue, a chosen value is light blue (`choice`), three heights. UI only. Shipped in v1.102.1.                 |
 | 248 | Cameras tab                                              | 🟡     | `/cameras` shows every camera of the house; phone tab and sidebar entry when there is one, Modes moves to « Plus » when Energy is there too (`phone-tabs.ts`); a camera with monitoring off says so. UI only, amends 208. Unreleased.                    |
+| 249 | Updates in view                                          | 🟡     | Opening Connections or Recipes looks for new versions (`?auto=true`, once in 10 min), a line says when; the update banner shows from the first one, in red; menu counts follow on their own. Amends 243. Unreleased.                                     |
 
 ---
 

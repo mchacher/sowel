@@ -15,6 +15,7 @@ import { ExternalServicePage } from "../../pages/ExternalServicePage";
 import { ServiceInstancePage } from "../../pages/ServiceInstancePage";
 import { useUpdates } from "../../store/useUpdates";
 import { useServices } from "../../store/useServices";
+import { forgetUpdateCheck } from "../../store/useUpdateCheck";
 import { render } from "../../test-utils";
 import type {
   CapabilityInfo,
@@ -171,6 +172,7 @@ export function emptyHouse() {
   });
   useUpdates.setState({ items: {} });
   useHouseStore.setState({ data: null, error: null });
+  forgetUpdateCheck();
   const packages = () =>
     server.integrations.map((i) => ({
       manifest: { ...manifestOf(i.id), version: i.pluginVersion ?? "1.0.0" },
@@ -190,6 +192,12 @@ export function emptyHouse() {
       .map((m) => ({ ...m, ...server.offers?.[m.id] })),
   );
   vi.mocked(api.getPluginSources).mockResolvedValue([]);
+  vi.mocked(api.refreshPluginStore).mockImplementation(async () => ({
+    count: store.length,
+    source: "remote",
+    checkedAt: new Date().toISOString(),
+    skipped: false,
+  }));
   vi.mocked(api.getServiceInstances).mockImplementation(async () => server.instances);
   vi.mocked(api.getServiceAvailability).mockResolvedValue(available);
   vi.mocked(api.getServiceCatalog).mockResolvedValue(services);

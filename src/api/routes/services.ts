@@ -163,17 +163,18 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
 
   app.get(`${BASE}/availability`, options, async () => serviceManager.availability());
 
-  // `refresh`: read the published catalogue now. Unreachable, the one known is given.
-  app.get<{ Querystring: { refresh?: boolean } }>(
+  // `refresh`: read the published catalogue now. In words: nothing is coerced (#452).
+  // Unreachable, the one known is given.
+  app.get<{ Querystring: { refresh?: "true" | "false" } }>(
     `${BASE}/catalog`,
     {
       ...options,
       schema: {
-        querystring: { type: "object", properties: { refresh: { type: "boolean" } } },
+        querystring: { type: "object", properties: { refresh: { enum: ["true", "false"] } } },
       },
     },
     async (request) => {
-      if (request.query.refresh) await serviceCatalog.refresh();
+      if (request.query.refresh === "true") await serviceCatalog.refresh();
       return serviceCatalog
         .list()
         .map((entry) => ({ ...entry, compatible: serviceCatalog.isCompatible(entry) }));

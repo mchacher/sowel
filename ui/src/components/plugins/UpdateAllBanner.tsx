@@ -1,3 +1,4 @@
+import "../../i18n/updates";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleArrowUp, Loader2 } from "lucide-react";
@@ -6,6 +7,7 @@ import { serviceKey, useUpdates } from "../../store/useUpdates";
 import { localizedName } from "../../lib/plugin-categories";
 import type { PluginInfo } from "../../types";
 import { btnSecondary } from "../ui/buttons";
+import type { ServiceUpdate } from "./banner-updates";
 
 /**
  * Bulk update affordance for the Connections page (issue #749, spec 243), whose
@@ -15,6 +17,9 @@ import { btnSecondary } from "../ui/buttons";
  * (`packageUpdates`): everything on that page with a newer version. The two
  * disagreeing was confusing, the badge saying "2 updates" while the page showed
  * nothing.
+ *
+ * It shows from the first update on, in red so that it is seen (spec 249). With
+ * a single one it carries the button, and the row leaves its own out.
  *
  * What it can *act* on is narrower: spec 136 requires an explicit TOFU
  * re-confirmation of the tarball fingerprint for each personal-source package,
@@ -31,10 +36,10 @@ export function UpdateAllBanner({
 }: {
   plugins: PluginInfo[];
   lang: string;
-  onRefresh: () => void;
+  onRefresh: () => void | Promise<void>;
   kind?: "connections" | "recipes";
-  /** The services with an update; `update` null when their own page has to ask something. */
-  services?: { id: string; name: string; update: (() => Promise<boolean>) | null }[];
+  /** The services with an update. */
+  services?: ServiceUpdate[];
 }) {
   const { t } = useTranslation();
   const [running, setRunning] = useState(false);
@@ -47,20 +52,29 @@ export function UpdateAllBanner({
   const batchable = pending.filter((p) => p.source !== "personal");
   const ready = services.flatMap((s) => s.update ?? []);
   const count = pending.length + services.length;
-  const asking = count - batchable.length - ready.length;
+  const doable = batchable.length + ready.length;
+  const asking = pending.length - batchable.length + services.filter((s) => s.asks).length;
   // One started from its row, or from here before the page was left.
   const updating =
     running ||
     pending.some((p) => items[p.manifest.id] === "busy") ||
     services.some((s) => items[serviceKey(s.id)] === "busy");
 
-  // A single pending update is already fully served by its own row.
-  if (count < 2 && !running) return null;
+  // Nothing left, or a last service under way: its row says so.
+  if (count === 0) return null;
+  const names = [
+    ...pending.map((p) => ({
+      name: localizedName(p.manifest, lang),
+      version: p.latestVersion ?? "",
+    })),
+    ...services,
+  ];
 
   const handleUpdateAll = async () => {
     setRunning(true);
     setFailed(0);
     let failures = 0;
+    const done: string[] = [];
     try {
       // Sequential on purpose: each update restarts a plugin server-side.
       for (const plugin of batchable) {
@@ -68,7 +82,7 @@ export function UpdateAllBanner({
         keep(id, "busy");
         try {
           await updatePlugin(id);
-          keep(id, null);
+          done.push(id);
         } catch (err) {
           keep(id, { error: err instanceof Error ? err.message : t("plugins.actionFailed") });
           // Keep going — one failing package must not strand the others — but
@@ -81,8 +95,10 @@ export function UpdateAllBanner({
       setFailed(failures);
       // Give the restarted plugins a moment before re-reading their state.
       await new Promise((r) => setTimeout(r, 1500));
-      onRefresh();
+      await onRefresh();
     } finally {
+      // Only now: before, the row would offer again the version just installed.
+      for (const id of done) keep(id, null);
       setRunning(false);
     }
   };
@@ -90,18 +106,17 @@ export function UpdateAllBanner({
   return (
     <div className="card flex flex-col gap-3 sm:flex-row sm:items-center mb-6 px-4 py-3">
       <div className="flex gap-3 min-w-0 flex-1">
-        <CircleArrowUp size={18} strokeWidth={1.5} className="text-primary shrink-0 mt-px" />
+        <CircleArrowUp size={18} strokeWidth={1.5} className="text-error shrink-0 mt-px" />
         <div className="min-w-0">
-          <p className="text-body font-semibold text-text">
+          <p className="text-body font-semibold text-error">
             {t(kind === "recipes" ? "recipes.house.updates" : "plugins.updatesAvailable", {
               count,
             })}
           </p>
           <p className="text-caption text-text-tertiary break-words">
-            {[
-              ...pending.map((p) => localizedName(p.manifest, lang)),
-              ...services.map((s) => s.name),
-            ].join(", ")}
+            {count === 1
+              ? t("updates.one", { name: names[0].name, version: names[0].version })
+              : names.map((n) => n.name).join(", ")}
           </p>
           {failed > 0 && (
             <p role="status" className="text-caption text-warning-ink">
@@ -115,7 +130,7 @@ export function UpdateAllBanner({
           )}
         </div>
       </div>
-      {batchable.length + ready.length > 0 && (
+      {doable > 0 && (
         <button
           type="button"
           onClick={() => void handleUpdateAll()}
@@ -125,9 +140,9 @@ export function UpdateAllBanner({
           {updating && <Loader2 size={14} className="animate-spin" />}
           {updating
             ? t("plugins.updating")
-            : asking > 0
+            : doable < count
               ? t("plugins.updateOthers")
-              : t("plugins.updateAll")}
+              : t(count === 1 ? "plugins.update" : "plugins.updateAll")}
         </button>
       )}
     </div>
