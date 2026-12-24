@@ -27,6 +27,7 @@ Migration `055_measure_categories.sql` adds the column `data_bindings.user_categ
 | `src/equipments/equipment-manager.ts`, `src/api/routes/equipments.ts`                                            | `setDataBindingCategory`, the PATCH route                          |
 | `src/zones/zone-aggregator.ts`, `src/history/zone-history.ts`, `src/equipments/weather-temp-extremes-tracker.ts` | category alone                                                     |
 | `ui/src/components/equipments/MeasurePanel.tsx`, `measure.ts`                                                    | the Configuration row                                              |
+| `ui/src/i18n/equipment.ts`, `locales/equipment.{en,fr}.json`                                                     | texts only the equipment page shows, out of the first load (#1187) |
 | `ui/src/components/history/zone-history-groups.ts`                                                               | same rule as the server                                            |
 
 ## Events
