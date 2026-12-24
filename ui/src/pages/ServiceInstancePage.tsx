@@ -200,7 +200,7 @@ function InstanceBody({
       {availability && !usable && (
         <Notice kind="info" title={t(`services.unavailable.${availability.reason}`)} />
       )}
-      {(busy || failed) && steps ? (
+      {steps && (busy || (failed && !instance.undone)) ? (
         <section className="card p-4">
           <OperationSteps steps={steps} />
         </section>

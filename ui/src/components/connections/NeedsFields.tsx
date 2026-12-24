@@ -151,7 +151,12 @@ function NeedCard({
           </p>
           {shared}
         </div>
-        <button type="button" className={btnLink} onClick={() => setChanging(true)}>
+        <button
+          type="button"
+          className={btnLink}
+          aria-label={t("connections.change.title", { name: label })}
+          onClick={() => setChanging(true)}
+        >
           {t("connections.change.action")}
         </button>
       </li>

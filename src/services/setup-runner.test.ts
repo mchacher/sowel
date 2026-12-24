@@ -528,10 +528,57 @@ describe("SetupRunner (spec 243)", () => {
     });
     const [external] = wiring.externals();
     expect(external.values).toEqual({ url: "mqtt://nas:1883" });
-    await runner.changeExternal(external.key, { url: "mqtt://nas:1883", username: "you" });
+    await runner.changeExternal(external.key, { url: "mqtt://nas2:1883", password: "" });
     await vi.waitFor(() => expect(runner.current()).toBeNull());
-    expect(value("tasmota", "mqtt_url")).toBe(url);
-    expect(value("tasmota", "mqtt_username")).toBe("you");
+    expect(value("tasmota", "mqtt_url")).toBe("mqtt://me:s3cret@nas2:1883");
+  });
+
+  it("gives a stopped service its new input and its new source at once, once that one runs", async () => {
+    await setup("zigbee2mqtt", { sources: { zigbee2mqtt: newZ2m, "mqtt-broker": nas() } });
+    const z2m = instance("zigbee2mqtt").id;
+    await manager.stopInstance(z2m);
+    const starts = vi.spyOn(manager, "reconfigure");
+    const job = await setup("zigbee2mqtt", {
+      sources: {
+        zigbee2mqtt: { kind: "instance", instanceIds: [z2m], inputs: { adapter: "ember" } },
+        "mqtt-broker": newBroker,
+      },
+    });
+    expect(job.error).toBeNull();
+    expect(kinds(job).slice(0, 3)).toEqual(["service done", "move done", "run done"]);
+    expect(job.steps.filter((s) => s.kind === "move")).toHaveLength(1);
+    expect(starts).toHaveBeenCalledTimes(1);
+    expect(manager.get(z2m)).toMatchObject({ state: "running", inputs: { adapter: "ember" } });
+    expect(wiring.sourcesOf(z2m)["mqtt-broker"]).toEqual({
+      kind: "instance",
+      instanceId: instance("mosquitto").id,
+    });
+  });
+
+  it("gets a stopped service running before installing one that relies on it", async () => {
+    await setup("tasmota", { sources: { "mqtt-broker": newBroker } });
+    const broker = instance("mosquitto").id;
+    await manager.stopInstance(broker);
+    const job = await setup("zigbee2mqtt", {
+      sources: { zigbee2mqtt: newZ2m, "mqtt-broker": installed("mosquitto") },
+    });
+    expect(kinds(job).slice(0, 2)).toEqual(["run done", "service done"]);
+  });
+
+  it("refuses a name or an address that cannot be, before anything starts", async () => {
+    const sources = { zigbee2mqtt: newZ2m, "mqtt-broker": newBroker };
+    await expect(
+      runner.start("zigbee2mqtt", {
+        sources: { ...sources, zigbee2mqtt: { ...newZ2m, name: "a\u0007b" } as SourceChoice },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_name" });
+    for (const username of ["a\u0007b", "x".repeat(1025)]) {
+      await expect(
+        runner.start("zigbee2mqtt", { sources: { ...sources, "mqtt-broker": nas({ username }) } }),
+      ).rejects.toMatchObject({ code: "invalid_requirement" });
+    }
+    expect(manager.list()).toEqual([]);
+    expect(runner.current()).toBeNull();
   });
 
   it("starts a chosen service that is stopped, and makes again one that is gone", async () => {

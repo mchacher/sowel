@@ -433,6 +433,66 @@ describe("A setup that does not go as planned (spec 243, FR5 and FR10)", () => {
     expect(await button("Add")).toBeTruthy();
   });
 
+  it("sends nothing once it is closed while an address is being tried", async () => {
+    let answer: (result: "ok") => void = () => {};
+    vi.mocked(connections.probeService).mockImplementation(() => new Promise((r) => (answer = r)));
+    server.externals = [DESK];
+    server.integrations = [
+      fedBy("tasmota", { [BROKER]: DESK.key }),
+      fedBy("shelly_mqtt", { [BROKER]: DESK.key }),
+    ];
+    const change = visit("/connections/tasmota");
+    await click(/^Change/);
+    let dialog = within(screen.getByRole("dialog"));
+    await user().click(dialog.getByRole("radio", { name: "I already have one elsewhere" }));
+    await user().type(dialog.getByLabelText(/address/i), "mqtt://nas:1883");
+    await user().click(dialog.getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(connections.probeService).toHaveBeenCalledTimes(1));
+    await user().click(dialog.getByRole("button", { name: "Cancel" }));
+    await act(async () => answer("ok"));
+    expect(setups()).toHaveLength(0);
+    change.unmount();
+
+    visit(`/connections/services/external/${DESK.key}`);
+    await click("Edit");
+    dialog = within(screen.getByRole("dialog"));
+    await user().type(dialog.getByLabelText(/address/i), "9");
+    await user().click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(connections.probeService).toHaveBeenCalledTimes(2));
+    await user().click(dialog.getByRole("button", { name: "Cancel" }));
+    await act(async () => answer("ok"));
+    expect(connections.updateExternalService).not.toHaveBeenCalled();
+  });
+
+  it("sends the dongle it had picked again on a second try", async () => {
+    vi.mocked(api.getSerialDevices).mockResolvedValue([DONGLE]);
+    serverInstalls();
+    visit("/connections/add/zigbee2mqtt");
+    const picked = async () =>
+      waitFor(() =>
+        expect((screen.getByLabelText("Zigbee coordinator") as HTMLSelectElement).value).toBe(
+          DONGLE.path,
+        ),
+      );
+    await screen.findByLabelText("Zigbee coordinator");
+    await picked();
+    await click("Add");
+    await waitFor(() => expect(setups()).toHaveLength(1));
+    // Installed on that dongle, then a later step failed.
+    vi.mocked(api.getSerialDevices).mockResolvedValue([{ ...DONGLE, usedBy: "Zigbee2MQTT" }]);
+    await act(() =>
+      tell({
+        instances: [instanceOf(zigbee2mqtt, { inputs: { coordinator: DONGLE.path } })],
+        setup: jobOf("zigbee2mqtt", { status: "failed", error: { code: "failed", message: "x" } }),
+      }),
+    );
+    // The list of dongles is read again every few seconds.
+    await screen.findByRole("option", { name: /used by/i }, { timeout: 6000 });
+    await click("Retry");
+    await waitFor(() => expect(setups()).toHaveLength(2));
+    expect(setups()[1][1].sources!.zigbee2mqtt).toEqual(setups()[0][1].sources!.zigbee2mqtt);
+  });
+
   it("changes nothing while an address is being tried", async () => {
     let answer: (result: "ok") => void = () => {};
     vi.mocked(connections.probeService).mockReturnValue(new Promise((r) => (answer = r)));
@@ -592,8 +652,10 @@ describe("The page of an integration (spec 243, FR3)", () => {
     server.integrations = [fedBy("orchids", { "orchid-bridge": "orchid-1" })];
     visit("/connections/orchids");
     await screen.findByText("Pot number");
+    const undone = { code: "not_healthy", message: "No such pot", at: "2026-12-23T00:10:00Z" };
     act(() =>
       useServices.setState({
+        instances: [{ ...server.instances[0], undone }],
         progress: {
           "orchid-1": [
             {
@@ -609,6 +671,30 @@ describe("The page of an integration (spec 243, FR3)", () => {
     );
     expect(await screen.findByText(/It is back to how it was/)).toBeTruthy();
     expect(screen.getByText("No such pot")).toBeTruthy();
+    await click("Close");
+    expect(screen.queryByText("No such pot")).toBeNull();
+  });
+
+  it("says that a part was saved when a service refuses the rest, and uses it at once", async () => {
+    server.instances = [
+      instanceOf(orchid, { inputs: { pot: "3", light: "7" }, plugins: ["orchids"] }),
+    ];
+    server.integrations = [
+      fedBy("orchids", { "orchid-bridge": "orchid-1" }, { settingValues: { species: "vanda" } }),
+    ];
+    vi.mocked(api.restartIntegration).mockResolvedValue(undefined as never);
+    vi.mocked(api.reconfigureService).mockRejectedValueOnce(
+      new api.ApiError(409, "busy", { body: { code: "busy" } }),
+    );
+    visit("/connections/orchids");
+    await click("Edit");
+    const dialog = within(screen.getByRole("dialog"));
+    await user().type(dialog.getByLabelText("Pot number"), "4");
+    await user().type(dialog.getByDisplayValue("vanda"), "2");
+    await user().click(dialog.getByRole("button", { name: "Save" }));
+    expect(await dialog.findByText(/Your other changes are saved/)).toBeTruthy();
+    expect(api.updateSettings).toHaveBeenCalledWith({ "integration.orchids.species": "vanda2" });
+    expect(api.restartIntegration).toHaveBeenCalledWith("orchids");
   });
 
   it("still says it to a page opened afterwards, until it is closed", async () => {
@@ -695,7 +781,7 @@ describe("The page of an integration (spec 243, FR3)", () => {
       return server.setup;
     });
     visit("/connections/tasmota");
-    await click("Change");
+    await click(/^Change/);
     const dialog = within(screen.getByRole("dialog"));
     const submit = dialog.getByRole("button", { name: "Change" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
@@ -741,7 +827,7 @@ describe("The page of an integration (spec 243, FR3)", () => {
       return server.setup;
     });
     const page = visit("/connections/tasmota");
-    await click("Change");
+    await click(/^Change/);
     await user().click(await screen.findByRole("radio", { name: /^Install Mosquitto/ }));
     await user().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change" }));
     await waitFor(() => expect(setups()).toHaveLength(1));
@@ -807,7 +893,7 @@ describe("The page of an integration (spec 243, FR3)", () => {
       },
     ];
     visit("/connections/tasmota");
-    await click("Change");
+    await click(/^Change/);
     expect(await screen.findByRole("radio", { name: /1883 \(me\)/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /1883 \(you\)/ })).toBeTruthy();
   });
@@ -817,7 +903,7 @@ describe("The page of an integration (spec 243, FR3)", () => {
     server.externals = [{ ...DESK, integrations: ["tasmota"] }];
     vi.mocked(connections.startSetup).mockImplementation(async (id) => jobOf(id));
     visit("/connections/tasmota");
-    await click("Change");
+    await click(/^Change/);
     await user().click(await screen.findByRole("radio", { name: /^Install Mosquitto/ }));
     const dialog = screen.getByRole("dialog");
     await user().click(within(dialog).getByRole("button", { name: "Change" }));
