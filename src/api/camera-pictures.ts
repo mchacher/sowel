@@ -47,7 +47,7 @@ export class CameraPictures {
   /** The picture of a camera, read again when the one kept is older than `maxAgeMs`. */
   async get(id: string, url: string, maxAgeMs: number, width?: PictureWidth): Promise<Picture> {
     const kept = this.kept.get(id);
-    const usable = kept && kept.url === url && Date.now() - kept.at <= maxAgeMs;
+    const usable = kept && kept.url === url && Date.now() - kept.at < maxAgeMs;
     const picture = usable ? kept : await this.read(id, url);
     return width ? this.small(id, picture, width) : picture;
   }

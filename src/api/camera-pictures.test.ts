@@ -36,6 +36,12 @@ describe("CameraPictures (spec 253)", () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
+  it("reads it again when no age is accepted, even at the same instant", async () => {
+    const pictures = make();
+    await pictures.get("a", URL_A, 0);
+    expect((await pictures.get("a", URL_A, 0)).body[0]).toBe(2);
+  });
+
   it("asks once for two phones at the same time, whatever the size", async () => {
     const pictures = make();
     const [full, small] = await Promise.all([
