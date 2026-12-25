@@ -10,7 +10,7 @@ import type {
 } from "../../types";
 import { recipeSlotName, recipeSlotOptionLabel } from "../../lib/recipe-i18n";
 import { equipmentCandidates } from "../../lib/recipe-slots";
-import { equipmentLabelMap, type ZoneOption } from "../../lib/zone-path";
+import { equipmentLabelMap, equipmentZoneQualifiers, type ZoneOption } from "../../lib/zone-path";
 import { durationToMinutes } from "./recipe-slot-helpers";
 import { cycleOptionLabel, resolveCycle } from "./recipe-cycle";
 import { formatDuration } from "../../lib/format";
@@ -195,10 +195,12 @@ function formatCountdown(s: number): string {
 // ============================================================
 
 export function DurationInput({
+  id,
   value,
   onChange,
   placeholder,
 }: {
+  id?: string;
   value: string;
   onChange: (durationStr: string) => void;
   placeholder?: string;
@@ -211,6 +213,7 @@ export function DurationInput({
   return (
     <div className="flex items-center gap-1.5">
       <input
+        id={id}
         type="number"
         min={1}
         value={displayValue}
@@ -235,16 +238,19 @@ export function DurationInput({
 // ============================================================
 
 export function TimeInput({
+  id,
   value,
   onChange,
   placeholder,
 }: {
+  id?: string;
   value: string;
   onChange: (timeStr: string) => void;
   placeholder?: string;
 }) {
   return (
     <input
+      id={id}
       type="time"
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
@@ -484,15 +490,14 @@ export function EquipmentCheckboxList({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const labels = equipmentLabelMap(equipments, zoneChains);
+  const zoneOf = equipmentZoneQualifiers(equipments, zoneChains);
   const selected = value.split(",").filter(Boolean);
 
   return (
     <div className="space-y-1">
       {equipments.map((eq) => {
         const checked = selected.includes(eq.id);
-        const label = labels.get(eq.id) ?? eq.name;
-        const zone = label === eq.name ? null : label.slice(eq.name.length + 3);
+        const zone = zoneOf.get(eq.id);
         return (
           <label
             key={eq.id}
