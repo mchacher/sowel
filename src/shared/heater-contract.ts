@@ -128,7 +128,7 @@ interface HeaterModeOrderBinding {
 const RELAY_TOGGLE_CATEGORIES = ["toggle_power", "light_toggle"];
 
 /** The on/off order of a relay heater: by category, then the `state` alias. */
-function relayToggle<T extends HeaterModeOrderBinding>(orders: readonly T[]): T | undefined {
+export function relayToggle<T extends HeaterModeOrderBinding>(orders: readonly T[]): T | undefined {
   return (
     orders.find((o) => o.category != null && RELAY_TOGGLE_CATEGORIES.includes(o.category)) ??
     orders.find((o) => o.alias === "state")

@@ -22,7 +22,7 @@ import type {
   EquipmentWithDetails,
   OrderBindingWithDetails,
 } from "../../types";
-import { recipeName } from "../../lib/recipe-i18n";
+import { impactInstanceLabel, orderDetail } from "../../lib/mode-impacts";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { formatPercent, formatWithUnit } from "../../lib/format";
 import { SliceAddButton, SliceHeader } from "./Panel";
@@ -275,10 +275,8 @@ function ImpactEditor({
     [instances, zoneId],
   );
 
-  const resolveRecipeName = (recipeId: string): string => {
-    const recipe = recipes.find((r) => r.id === recipeId);
-    return recipe ? recipeName(recipe, lang) : recipeId;
-  };
+  const instanceLabel = (instanceId: string): string =>
+    impactInstanceLabel(instanceId, instances, recipes, equipments, lang);
 
   const handleRemoveAction = async (actionIndex: number) => {
     const newActions = savedActions.filter((_, i) => i !== actionIndex);
@@ -328,8 +326,7 @@ function ImpactEditor({
                   key={idx}
                   action={action}
                   equipments={zoneEquipments}
-                  instances={zoneInstances}
-                  resolveRecipeName={resolveRecipeName}
+                  instanceLabel={instanceLabel}
                   onRemove={() => handleRemoveAction(idx)}
                   onUpdate={(updated) => handleUpdateAction(idx, updated)}
                 />
@@ -345,7 +342,7 @@ function ImpactEditor({
             <AddActionForm
               equipments={zoneEquipments}
               instances={zoneInstances}
-              resolveRecipeName={resolveRecipeName}
+              instanceLabel={instanceLabel}
               onAdd={handleAddAction}
               onDone={() => setShowAddAction(false)}
             />
@@ -362,72 +359,23 @@ function formatOrderLabel(
   t: ReturnType<typeof useTranslation>["t"],
 ): React.ReactNode {
   const name = eq?.name ?? action.equipmentId;
+  const detail = orderDetail(action, eq, t);
 
-  // Spec 190 — a door takes the same Open / Close orders as a shutter.
-  if (eq?.type === "shutter" || eq?.type === "door") {
-    if (action.orderAlias === "state" && action.value === "OPEN")
+  const opens = eq?.type === "shutter" || eq?.type === "door";
+  if (opens && action.orderAlias === "state") {
+    const Chevron =
+      action.value === "OPEN" ? ChevronUp : action.value === "CLOSE" ? ChevronDown : null;
+    if (Chevron) {
       return (
         <>
-          {name} <ChevronUp size={10} strokeWidth={1.5} className="inline -mt-0.5" />{" "}
-          {t("controls.open")}
-        </>
-      );
-    if (action.orderAlias === "state" && action.value === "CLOSE")
-      return (
-        <>
-          {name} <ChevronDown size={10} strokeWidth={1.5} className="inline -mt-0.5" />{" "}
-          {t("controls.close")}
-        </>
-      );
-    if (action.orderAlias === "position")
-      return (
-        <>
-          {name} → {t("controls.position")} {formatPercent(Number(action.value))}
-        </>
-      );
-  }
-
-  if (eq?.type?.startsWith("light_")) {
-    if (
-      (action.orderAlias === "state" && (action.value === "ON" || action.value === "OFF")) ||
-      (action.orderAlias === "turn_on" && typeof action.value === "boolean")
-    ) {
-      const on = action.value === "ON" || action.value === true;
-      return (
-        <>
-          {name} → {on ? t("controls.on") : t("controls.off")}
-        </>
-      );
-    }
-    if (action.orderAlias === "brightness") {
-      const scale = brightnessScale(eq.orderBindings.find((o) => o.alias === "brightness"));
-      return (
-        <>
-          {name} → {t("controls.brightness")}{" "}
-          {formatPercent(brightnessPercent(Number(action.value), scale))}
+          {name} <Chevron size={10} strokeWidth={1.5} className="inline -mt-0.5" /> {detail}
         </>
       );
     }
   }
-
-  if (action.orderAlias === "state" && (action.value === "ON" || action.value === "OFF")) {
-    return (
-      <>
-        {name} → {action.value === "ON" ? t("controls.on") : t("controls.off")}
-      </>
-    );
-  }
-  if (action.orderAlias === "turn_on" && typeof action.value === "boolean") {
-    return (
-      <>
-        {name} → {action.value ? t("controls.on") : t("controls.off")}
-      </>
-    );
-  }
-
   return (
     <>
-      {name} → {action.orderAlias} = {JSON.stringify(action.value)}
+      {name} → {detail}
     </>
   );
 }
@@ -435,15 +383,13 @@ function formatOrderLabel(
 function ActionRow({
   action,
   equipments,
-  instances,
-  resolveRecipeName,
+  instanceLabel,
   onRemove,
   onUpdate,
 }: {
   action: ZoneModeImpactAction;
   equipments: EquipmentWithDetails[];
-  instances: { id: string; recipeId: string; params: Record<string, unknown> }[];
-  resolveRecipeName: (recipeId: string) => string;
+  instanceLabel: (instanceId: string) => string;
   onRemove: () => void;
   onUpdate?: (updated: ZoneModeImpactAction) => void;
 }) {
@@ -492,13 +438,9 @@ function ActionRow({
   if (action.type === "order") {
     label = formatOrderLabel(action, eq, t);
   } else if (action.type === "recipe_toggle") {
-    const inst = instances.find((i) => i.id === action.instanceId);
-    const name = inst ? resolveRecipeName(inst.recipeId) : action.instanceId;
-    label = `${name} → ${action.enabled ? t("common.on") : t("common.off")}`;
+    label = `${instanceLabel(action.instanceId)} → ${action.enabled ? t("common.on") : t("common.off")}`;
   } else if (action.type === "recipe_params") {
-    const inst = instances.find((i) => i.id === action.instanceId);
-    const name = inst ? resolveRecipeName(inst.recipeId) : action.instanceId;
-    label = `${name} → ${JSON.stringify(action.params)}`;
+    label = `${instanceLabel(action.instanceId)} → ${JSON.stringify(action.params)}`;
   }
 
   if (editing) {
@@ -507,14 +449,7 @@ function ActionRow({
         <div className="text-micro text-text-tertiary truncate">
           {action.type === "order"
             ? (eq?.name ?? action.equipmentId)
-            : (() => {
-                const inst = instances.find(
-                  (i) => i.id === (action as { instanceId: string }).instanceId,
-                );
-                return inst
-                  ? resolveRecipeName(inst.recipeId)
-                  : (action as { instanceId: string }).instanceId;
-              })()}
+            : instanceLabel(action.instanceId)}
         </div>
         {action.type === "order" && eq && (
           <SmartOrderPicker
@@ -861,6 +796,21 @@ function SmartOrderPicker({
     );
   }
 
+  // A heater's relay is worded as the mode it sets, like its saved line.
+  const toggleLabel = (val: string, plain: string): string =>
+    equipment.type === "heater" && toggleAlias
+      ? orderDetail(
+          {
+            type: "order",
+            equipmentId: equipment.id,
+            orderAlias: toggleAlias,
+            value: JSON.parse(val),
+          },
+          equipment,
+          t,
+        )
+      : plain;
+
   if (toggleAlias && orders.length <= 2) {
     return (
       <div className="inline-flex">
@@ -868,13 +818,13 @@ function SmartOrderPicker({
           onClick={() => onSelect(toggleAlias, onVal)}
           className={seg(isActive(toggleAlias, onVal), "first")}
         >
-          ON
+          {toggleLabel(onVal, "ON")}
         </button>
         <button
           onClick={() => onSelect(toggleAlias, offVal)}
           className={seg(isActive(toggleAlias, offVal), "last")}
         >
-          OFF
+          {toggleLabel(offVal, "OFF")}
         </button>
       </div>
     );
@@ -912,13 +862,13 @@ function SmartOrderPicker({
 function AddActionForm({
   equipments,
   instances,
-  resolveRecipeName,
+  instanceLabel,
   onAdd,
   onDone,
 }: {
   equipments: EquipmentWithDetails[];
   instances: { id: string; recipeId: string; params: Record<string, unknown> }[];
-  resolveRecipeName: (recipeId: string) => string;
+  instanceLabel: (instanceId: string) => string;
   onAdd: (action: ZoneModeImpactAction) => Promise<void>;
   onDone: () => void;
 }) {
@@ -1026,7 +976,7 @@ function AddActionForm({
               <option value="">{t("modes.form.selectRecipe")}</option>
               {instances.map((inst) => (
                 <option key={inst.id} value={inst.id}>
-                  {resolveRecipeName(inst.recipeId)}
+                  {instanceLabel(inst.id)}
                 </option>
               ))}
             </select>
