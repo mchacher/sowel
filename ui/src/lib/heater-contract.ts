@@ -5,6 +5,7 @@
  */
 
 export {
+  isPilotWireMode,
   HEATER_CATEGORY_ALIASES,
   PILOT_WIRE_DATA_CATEGORY,
   PILOT_WIRE_MODES,
