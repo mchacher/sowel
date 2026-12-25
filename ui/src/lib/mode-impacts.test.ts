@@ -51,8 +51,18 @@ describe("orderDetail", () => {
     expect(say(equipment("door"), "state", "CLOSE")).toBe(fr["controls.close"]);
     expect(say(equipment("light_onoff"), "turn_on", false)).toBe(fr["controls.off"]);
     expect(say(equipment("switch"), "state", "ON")).toBe(fr["controls.on"]);
-    expect(say(equipment("thermostat"), "setpoint", 17)).toBe("setpoint = 17");
     expect(say(undefined, "state", true)).toBe("state = true");
+  });
+
+  it("reads a setpoint in degrees, whatever its alias", () => {
+    const pac = equipment("thermostat", [{ alias: "setpoint", category: "set_setpoint" }]);
+    expect(say(pac, "setpoint", 17)).toMatch(/^Consigne 17[.,]0\s°C$/);
+    expect(say(pac, "setpoint", "19.5")).toMatch(/^Consigne 19[.,]5\s°C$/);
+    const pool = equipment("pool_heat_pump", [
+      { alias: "water", category: "set_pool_temperature_setpoint" },
+    ]);
+    expect(say(pool, "water", 28)).toMatch(/^Consigne 28[.,]0\s°C$/);
+    expect(say(pac, "setpoint", null)).toBe("setpoint = null");
   });
 });
 

@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { EquipmentWithDetails, RecipeInfo, ZoneModeImpactAction } from "../types";
 import { heaterModeKey } from "../components/equipments/heaterMode";
 import { brightnessPercent, brightnessScale } from "./brightness";
-import { formatPercent } from "./format";
+import { formatPercent, formatTemperature } from "./format";
 import {
   isPilotWireMode,
   PILOT_WIRE_ORDER_CATEGORY,
@@ -15,6 +15,8 @@ import { instanceEquipmentNames, shortNameList } from "./recipe-slots";
 
 // What a mode does, in words: the mode's page and the zone's modes panel both
 // read it here, so they cannot say it differently (#1566).
+
+const SETPOINT_CATEGORIES = new Set(["set_setpoint", "set_pool_temperature_setpoint"]);
 
 type OrderAction = ZoneModeImpactAction & { type: "order" };
 
@@ -52,6 +54,12 @@ export function orderDetail(
     const scale = brightnessScale(eq.orderBindings.find((o) => o.alias === "brightness"));
     return `${t("controls.brightness")} ${formatPercent(brightnessPercent(Number(value), scale))}`;
   }
+  // The alias is the contract of a thermostat, the category that of a pool.
+  const category = eq?.orderBindings.find((o) => o.alias === alias)?.category;
+  const isSetpoint = alias === "setpoint" || SETPOINT_CATEGORIES.has(category ?? "");
+  if (isSetpoint && isNumeric(value)) {
+    return `${t("category.setpoint")} ${formatTemperature(Number(value))}`;
+  }
   if (alias === "state" && (value === "ON" || value === "OFF")) {
     return t(value === "ON" ? "controls.on" : "controls.off");
   }
@@ -59,6 +67,13 @@ export function orderDetail(
     return t(value ? "controls.on" : "controls.off");
   }
   return `${alias} = ${JSON.stringify(value)}`;
+}
+
+function isNumeric(value: unknown): boolean {
+  return (
+    typeof value === "number" ||
+    (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)))
+  );
 }
 
 /** A recipe instance by name, with what it acts on: « Presence thermostat, Stove ». */
