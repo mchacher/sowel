@@ -102,6 +102,8 @@ interface RecipeSlotDef {
   required: boolean;
   list?: boolean; // Allow multiple values (equipment lists)
   defaultValue?: unknown;
+  unit?: string; // "°C", "W"…
+  advanced?: boolean; // Folded under "Advanced settings"
   constraints?: {
     equipmentType?: EquipmentType | EquipmentType[]; // Filter equipment selector
     min?: number;
@@ -162,6 +164,13 @@ slots: RecipeSlotDef[] = [
 | `boolean`   | Bascule           | `true` / `false`                      |
 
 **Slot liste de zones (spec 233).** Un slot `{ type: "zone", list: true }` permet de cocher des zones de la maison, présentées dans l'ordre de l'arbre. La valeur est un tableau d'identifiants de zones, éventuellement vide. Il ne désigne jamais la zone de l'instance : celle-ci reste le slot `zone` non-liste, que le cœur lit pour placer l'instance. Résolvez les identifiants au démarrage avec `ctx.zoneManager.getById` et lisez les données de chaque zone avec `ctx.zoneAggregator.getByZoneId` ; une zone supprimée entre-temps renvoie `null`.
+
+**Unités et réglages avancés (spec 254).** Deux champs facultatifs aident le formulaire ; un Sowel plus ancien les ignore.
+
+- `unit: "°C"` s'écrit dans le champ d'un nombre et se lit au lecteur d'écran. Ne la mettez plus dans le nom du slot. Une `duration` affiche déjà des minutes.
+- `advanced: true` replie le slot sous « Réglages avancés ». Dès qu'un slot le porte, la recette décide pour tous. Sinon, ce sont les slots facultatifs hors de tout groupe qui sont repliés.
+
+**Ce que le formulaire fait de lui-même.** Donnez une `defaultValue` dès qu'il en existe une raisonnable : « Rétablir » apparaît sous une valeur qui s'en écarte, et un groupe dont tous les slots ont un défaut est toujours affiché. Un groupe facultatif dont un slot n'en a pas, comme une deuxième plage horaire, attend derrière un « + ». Un équipement obligatoire qui n'a qu'un candidat est choisi à l'activation. `constraints.min` et `max` sont vérifiés avant l'envoi, avec un message dans la langue de l'utilisateur, mais `validate()` doit toujours les vérifier : l'API ne passe pas par le formulaire.
 
 ## Traductions (i18n)
 

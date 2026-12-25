@@ -41,6 +41,7 @@
   "recipes.house.uninstallIdle": "It runs in no room.",
   "recipes.house.uninstallTitle": "Uninstall {{name}}?",
   "recipes.house.uninstallKeeps": "The settings are kept and come back if you reinstall it.",
+  "recipes.house.settingsIn": "Settings: {{room}}",
   "recipes.house.runIn": "Run the recipe: {{room}}",
   "recipes.house.room": "Room",
   "recipes.house.chooseRoom": "Choose a room",

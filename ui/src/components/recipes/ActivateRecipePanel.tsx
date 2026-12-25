@@ -76,7 +76,7 @@ export function ActivateRecipePanel({
               id={zoneFieldId}
               value={zoneId}
               onChange={(e) => setPicked(e.target.value)}
-              className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
+              className="w-full min-h-11 sm:min-h-9 px-3 py-1 text-lead sm:text-body border border-border bg-surface rounded-sm text-text"
             >
               {!zoneId && <option value="">{t("recipes.house.chooseRoom")}</option>}
               {zones.map((z) => (

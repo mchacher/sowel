@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, userEvent } from "../../test-utils";
+import { fireEvent, render, screen, userEvent } from "../../test-utils";
 import { AddRecipeForm } from "./AddRecipeForm";
 import { RecipeSettings } from "./RecipeSettings";
-import { EquipmentCheckboxList } from "./recipe-form-fields";
-import { groupGridClass, slotLimitError } from "./recipe-slot-helpers";
+import { formSections, isExtraGroup, slotLimitError, toPayload } from "./recipe-slot-helpers";
 import { useRecipes } from "../../store/useRecipes";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
@@ -16,7 +15,7 @@ import type {
   ZoneWithChildren,
 } from "../../types";
 
-// #1563: one field component for both forms, in a group and outside.
+// #1563, spec 254: one form for the activation and the settings.
 
 const slot = (id: string, over: Partial<RecipeSlotDef>): RecipeSlotDef => ({
   id,
@@ -38,7 +37,7 @@ const RECIPE: RecipeInfo = {
     slot("groupedDelay", { type: "duration", group: "g", required: true, defaultValue: "45m" }),
     slot("groupedFlag", { type: "boolean", group: "g" }),
     slot("groupedZones", { type: "zone", list: true, group: "g" }),
-    slot("percent", { group: "g", defaultValue: 50, constraints: { min: 10, max: 90 } }),
+    slot("percent", { group: "g", defaultValue: 50, constraints: { min: 10, max: 90 }, unit: "%" }),
   ],
 };
 
@@ -55,7 +54,7 @@ const instance = (params: Record<string, unknown>): RecipeInstance => ({
   state: {},
 });
 
-function openSettings(params: Record<string, unknown>) {
+function openSettings(params: Record<string, unknown>, onClose = vi.fn()) {
   const updateInstance = vi.fn().mockResolvedValue(undefined);
   useRecipes.setState({ instances: [], updateInstance });
   render(
@@ -65,7 +64,7 @@ function openSettings(params: Record<string, unknown>) {
       zoneId="z"
       context=""
       alarm={false}
-      onClose={vi.fn()}
+      onClose={onClose}
       onDuplicate={vi.fn()}
       onDelete={vi.fn()}
       deleting={false}
@@ -94,19 +93,109 @@ describe("recipe slot fields", () => {
     useZoneAggregation.setState({ data: {} });
   });
 
+  const openZones = () => userEvent.click(screen.getByRole("button", { name: /^groupedZones/ }));
+
   it.each([
-    ["activation", openAdd],
-    ["settings", () => openSettings({ freeDelay: "3h", groupedDelay: "45m", percent: "50" })],
-  ])("draws a slot the same in a group and outside (%s form)", (_name, open) => {
+    ["activation", () => void openAdd()],
+    ["settings", () => void openSettings({ freeDelay: "3h", groupedDelay: "45m", percent: "50" })],
+  ])("draws a slot the same in a group and outside (%s form)", async (_name, open) => {
     open();
-    expect((screen.getByLabelText("freeDelay") as HTMLInputElement).value).toBe("180");
     const grouped = screen.getByLabelText(/^groupedDelay/) as HTMLInputElement;
     expect([grouped.type, grouped.value]).toEqual(["number", "45"]);
-    for (const flag of ["freeFlag", "groupedFlag", "Salon"]) {
-      expect((screen.getByLabelText(flag) as HTMLInputElement).type).toBe("checkbox");
-    }
+    expect(screen.getByRole("switch", { name: "groupedFlag" })).toBeTruthy();
     expect(screen.getByText("help of groupedDelay")).toBeTruthy();
-    expect(screen.getByText("help of groupedFlag")).toBeTruthy();
+    // The optional settings out of a group are folded, with their names.
+    expect(screen.queryByLabelText("freeDelay")).toBeNull();
+    const fold = screen.getByRole("button", { name: /^Advanced settings/ });
+    expect(fold.textContent).toContain("freeDelay, freeFlag");
+    await userEvent.click(fold);
+    expect((screen.getByLabelText("freeDelay") as HTMLInputElement).value).toBe("180");
+    expect(screen.getByRole("switch", { name: "freeFlag" })).toBeTruthy();
+  });
+
+  it("does not fold what the user chose", () => {
+    openSettings({ freeDelay: "1h", groupedDelay: "45m" });
+    expect((screen.getByLabelText("freeDelay") as HTMLInputElement).value).toBe("60");
+    expect(screen.getByText("2 settings, 1 changed")).toBeTruthy();
+  });
+
+  it("ties the field to its name, its unit and its help", () => {
+    openAdd();
+    const field = screen.getByLabelText(/^groupedDelay/);
+    const described = field
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map((id) => document.getElementById(id)!.textContent);
+    expect(described).toEqual(["min", "help of groupedDelay"]);
+    expect(field.getAttribute("aria-required")).toBe("true");
+    const percent = screen.getByLabelText("percent").getAttribute("aria-describedby")!;
+    expect(document.getElementById(percent.split(" ")[0])!.textContent).toBe("%");
+  });
+
+  it("restores the recipe's default, unit included", async () => {
+    openSettings({ groupedDelay: "1h", percent: "80" });
+    await userEvent.click(screen.getByRole("button", { name: "Restore 50 %" }));
+    expect((screen.getByLabelText("percent") as HTMLInputElement).value).toBe("50");
+    expect(screen.queryByRole("button", { name: "Restore 50 %" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Restore 45/ }));
+    expect((screen.getByLabelText(/^groupedDelay/) as HTMLInputElement).value).toBe("45");
+  });
+
+  it("opens a list on its own page, Escape going one step back only", async () => {
+    const updateInstance = openSettings({ groupedDelay: "45m" });
+    await openZones();
+    expect(screen.queryByLabelText("percent")).toBeNull();
+    await userEvent.click(screen.getByLabelText("Salon"));
+    await userEvent.keyboard("{Escape}");
+    const line = screen.getByRole("button", { name: /^groupedZones/ });
+    expect(line.textContent).toContain("Salon");
+    expect(document.activeElement).toBe(line);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateInstance).toHaveBeenCalledWith(
+      "ri",
+      expect.objectContaining({ groupedZones: ["z"] }),
+    );
+  });
+
+  it("steps back from a list whatever holds the focus", async () => {
+    const onClose = vi.fn();
+    openSettings({ groupedDelay: "45m", groupedZones: ["gone"] }, onClose);
+    await openZones();
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("percent")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("steps back from a list with the arrow of the phone page", async () => {
+    window.matchMedia = ((media: string) => ({
+      matches: true,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const onClose = vi.fn();
+    openSettings({ groupedDelay: "45m" }, onClose);
+    await openZones();
+    await userEvent.click(screen.getByLabelText("Salon"));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onClose).not.toHaveBeenCalled();
+    const line = screen.getByRole("button", { name: /^groupedZones/ });
+    expect(line.textContent).toContain("Salon");
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("goes to the refused field when saved from a list", async () => {
+    const updateInstance = openSettings({ groupedDelay: "45m", percent: "99" });
+    // The value came from the API: change another one to be able to save.
+    await userEvent.click(screen.getByRole("switch", { name: "groupedFlag" }));
+    await openZones();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateInstance).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText("percent"));
   });
 
   it("stores a part of a minute in seconds, the only form the engine reads", async () => {
@@ -136,9 +225,9 @@ describe("recipe slot fields", () => {
   it("counts no change on a form nobody touched, nor on a box put back", async () => {
     openSettings({ groupedDelay: "45m" }); // the other slots have no stored value
     expect(screen.getByText("No change")).toBeTruthy();
-    await userEvent.click(screen.getByLabelText("freeFlag"));
+    await userEvent.click(screen.getByLabelText("groupedFlag"));
     expect(screen.queryByText("No change")).toBeNull();
-    await userEvent.click(screen.getByLabelText("freeFlag"));
+    await userEvent.click(screen.getByLabelText("groupedFlag"));
     expect(screen.getByText("No change")).toBeTruthy();
   });
 
@@ -181,7 +270,7 @@ describe("recipe slot fields", () => {
       ],
     };
     const panel = { formId: "f", onSubmitting: vi.fn(), onCreated: vi.fn() };
-    const { container } = render(
+    render(
       <>
         <AddRecipeForm
           zoneId="z"
@@ -193,41 +282,198 @@ describe("recipe slot fields", () => {
         <button form="f">Go</button>
       </>,
     );
-    expect(container.querySelector("details")!.open).toBe(false);
+    expect(screen.queryByLabelText("folded")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Go" }));
-    expect(container.querySelector("details")!.open).toBe(true);
+    expect(document.activeElement).toBe(screen.getByLabelText("folded"));
     expect(screen.getByText("At least 1")).toBeTruthy();
   });
 
-  it("shows the whole zone name of equipments that share a name", () => {
-    const eq = (id: string, zoneId: string) =>
-      ({ id, name: "Volet", zoneId }) as unknown as EquipmentWithDetails;
-    render(
-      <EquipmentCheckboxList
-        equipments={[eq("1", "k"), eq("2", "b")]}
-        zoneChains={
-          new Map([
-            ["k", ["Maison", "Cuisine"]],
-            ["b", ["Maison", "Bureau"]],
-          ])
-        }
-        value=""
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Cuisine")).toBeTruthy();
-    expect(screen.getByText("Bureau")).toBeTruthy();
+  describe("equipments", () => {
+    const eq = (id: string, name: string, zoneId: string, type = "shutter") =>
+      ({ id, name, zoneId, type, dataBindings: [] }) as unknown as EquipmentWithDetails;
+    const SHUTTERS: RecipeInfo = {
+      ...RECIPE,
+      slots: [
+        slot("zone", { type: "zone", required: true }),
+        slot("shutters", {
+          type: "equipment",
+          list: true,
+          required: true,
+          constraints: { equipmentType: "shutter", includeDescendants: true },
+        }),
+        slot("meter", {
+          type: "equipment",
+          required: true,
+          constraints: { equipmentType: "main_energy_meter", crossZone: true },
+        }),
+      ],
+    };
+    const add = () => {
+      const createInstance = vi.fn().mockResolvedValue({});
+      useRecipes.setState({ instances: [], createInstance });
+      render(
+        <AddRecipeForm zoneId="z" recipes={[SHUTTERS]} initialRecipeId="r" onClose={vi.fn()} />,
+      );
+      return createInstance;
+    };
+    beforeEach(() => {
+      useZones.setState({
+        tree: [
+          {
+            id: "z",
+            name: "Maison",
+            children: [
+              { id: "k", name: "Cuisine", children: [] },
+              { id: "b", name: "Bureau", children: [] },
+            ],
+          },
+        ] as unknown as ZoneWithChildren[],
+      });
+      useEquipments.setState({
+        equipments: [
+          eq("1", "Volet", "k"),
+          eq("2", "Volet", "b"),
+          eq("m", "Compteur", "k", "main_energy_meter"),
+        ],
+      });
+    });
+
+    it("picks the only meter, and ticks every shutter at once, rooms named in full", async () => {
+      const createInstance = add();
+      expect((screen.getByLabelText(/^meter/) as HTMLSelectElement).value).toBe("m");
+      await userEvent.click(screen.getByRole("button", { name: /^shutters/ }));
+      expect(screen.getByText("Cuisine")).toBeTruthy();
+      expect(screen.getByText("Bureau")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Check all" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Back to the settings/ }));
+      expect(screen.getByRole("button", { name: /^shutters/ }).textContent).toContain("2 of 2");
+      await userEvent.click(screen.getByRole("button", { name: "Create" }));
+      expect(createInstance).toHaveBeenCalledWith("r", {
+        zone: "z",
+        shutters: ["1", "2"],
+        meter: "m",
+      });
+    });
+
+    it("says which list is missing, on its line", async () => {
+      const createInstance = add();
+      await userEvent.click(screen.getByRole("button", { name: "Create" }));
+      const line = screen.getByRole("button", { name: /^shutters/ });
+      expect(line.textContent).toContain("shutters is required");
+      expect(document.activeElement).toBe(line);
+      expect(createInstance).not.toHaveBeenCalled();
+    });
+
+    it("still shows a ticked equipment that is gone, so it can be removed", async () => {
+      const updateInstance = vi.fn().mockResolvedValue(undefined);
+      useRecipes.setState({ instances: [], updateInstance });
+      render(
+        <RecipeSettings
+          instance={instance({ shutters: ["1", "old"], meter: "gone" })}
+          recipe={SHUTTERS}
+          zoneId="z"
+          context=""
+          alarm={false}
+          onClose={vi.fn()}
+        />,
+      );
+      expect(screen.getByRole("option", { name: "Deleted equipment" })).toBeTruthy();
+      // Two in the house, and the deleted one: not « 2 of 2 », one is not ticked.
+      const line = screen.getByRole("button", { name: /^shutters/ });
+      expect(line.textContent).toContain("2 of 3");
+      await userEvent.click(line);
+      await userEvent.click(screen.getByLabelText("Deleted equipment"));
+      // Its line is gone: the focus stays in the page.
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: /^Back to the settings/ }),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(updateInstance).toHaveBeenCalledWith(
+        "ri",
+        expect.objectContaining({ shutters: ["1"] }),
+      );
+    });
   });
 
-  it("checks the limits it has, and keeps one column on a phone", () => {
+  it("puts an extra group behind its « + », and back to its defaults when removed", async () => {
+    const recipe: RecipeInfo = {
+      ...RECIPE,
+      slots: [
+        slot("zone", { type: "zone", required: true }),
+        slot("needed", { type: "text", required: true, defaultValue: "x" }),
+        slot("kind", { type: "text", group: "range", defaultValue: "time" }),
+        slot("from", { type: "time", group: "range" }),
+      ],
+    };
+    const createInstance = vi.fn().mockResolvedValue({});
+    useRecipes.setState({ instances: [], createInstance });
+    render(<AddRecipeForm zoneId="z" recipes={[recipe]} initialRecipeId="r" onClose={vi.fn()} />);
+    expect(screen.queryByLabelText("from")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "range" }));
+    await userEvent.type(screen.getByLabelText("from"), "08:00");
+    await userEvent.type(screen.getByLabelText("kind"), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.queryByLabelText("from")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(createInstance).toHaveBeenCalledWith("r", {
+      zone: "z",
+      needed: "x",
+      kind: "time",
+      from: "",
+    });
+  });
+});
+
+describe("the rules of the form", () => {
+  it("checks the limits it has", () => {
     const limited = (min?: number, max?: number) => slot("n", { constraints: { min, max } });
     expect(slotLimitError(limited(0, 10), "")).toBeNull();
     expect(slotLimitError(limited(0, 10), "0")).toBeNull();
     expect(slotLimitError(limited(1), "0")?.key).toBe("recipes.slotAtLeast");
     expect(slotLimitError(limited(undefined, 5), "6")?.key).toBe("recipes.slotAtMost");
-    for (const n of [1, 2, 3, 6]) {
-      expect(groupGridClass(n).split(" ")).toContain("grid-cols-1");
-      expect(groupGridClass(n)).not.toMatch(/(^| )grid-cols-[23]/);
-    }
+  });
+
+  it("lets a recipe say what is advanced, or folds its optional loose slots", () => {
+    const names = (slots: RecipeSlotDef[]) =>
+      formSections(slots).map((s) => `${s.kind}:${s.slots.map((x) => x.id).join("+")}`);
+    const a = slot("a", { required: true });
+    const b = slot("b", {});
+    const c = slot("c", { group: "g" });
+    expect(names([a, b, c])).toEqual(["general:a", "group:c", "advanced:b"]);
+    expect(names([a, b, { ...c, advanced: true }])).toEqual(["general:a+b", "advanced:c"]);
+    // Nothing else to show: nothing is folded.
+    expect(names([b])).toEqual(["general:b"]);
+  });
+
+  it("hides behind a « + » only the groups that wait for something", () => {
+    const slots = [
+      slot("t", { group: "thresholds", defaultValue: 60 }),
+      slot("s", { group: "range", type: "time" }),
+      slot("r", { group: "needed", type: "time", required: true }),
+    ];
+    expect(["thresholds", "range", "needed"].map((g) => isExtraGroup(g, slots))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // An advanced setting is shown elsewhere: it does not hide its group.
+    const tuned = [
+      slot("t", { group: "g", defaultValue: 1 }),
+      slot("u", { group: "g", advanced: true }),
+    ];
+    expect(isExtraGroup("g", tuned)).toBe(false);
+  });
+
+  it("sends lists as arrays and boxes as booleans", () => {
+    const slots = [
+      slot("l", { type: "equipment", list: true }),
+      slot("f", { type: "boolean" }),
+      slot("n", {}),
+    ];
+    expect(toPayload(slots, { l: "a,b", f: "", n: "3" })).toEqual({
+      l: ["a", "b"],
+      f: false,
+      n: "3",
+    });
   });
 });

@@ -41,6 +41,7 @@
   "recipes.house.uninstallIdle": "Elle ne tourne dans aucune pièce.",
   "recipes.house.uninstallTitle": "Désinstaller {{name}} ?",
   "recipes.house.uninstallKeeps": "Les réglages sont gardés : ils reviennent si vous la réinstallez.",
+  "recipes.house.settingsIn": "Réglages : {{room}}",
   "recipes.house.runIn": "Faire tourner la recette : {{room}}",
   "recipes.house.room": "Pièce",
   "recipes.house.chooseRoom": "Choisir une pièce",
