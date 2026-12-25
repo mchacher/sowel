@@ -1457,6 +1457,7 @@
   "energy.live.breakdown.stale": "mesure ancienne",
   "reading.outdated": "mesure ancienne",
   "reading.ago": "il y a {{age}}",
+  "reading.last": "dernière mesure il y a {{age}}",
   "reading.age.seconds": "{{count}} s",
   "reading.age.minutes": "{{count}} min",
   "reading.age.hours": "{{count}} h",
