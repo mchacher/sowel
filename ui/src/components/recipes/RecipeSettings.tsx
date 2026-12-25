@@ -9,38 +9,26 @@ import { useZoneAggregation } from "../../store/useZoneAggregation";
 import type {
   RecipeInfo,
   RecipeInstance,
+  RecipeSlotDef,
   EquipmentWithDetails,
   ZoneWithChildren,
 } from "../../types";
-import {
-  recipeName,
-  recipeSlotName,
-  recipeSlotDescription,
-  recipeGroupLabel,
-  recipeSlotOptionLabel,
-} from "../../lib/recipe-i18n";
+import { recipeName, recipeSlotName, recipeGroupLabel } from "../../lib/recipe-i18n";
 import { isSlotHidden, matchesEquipmentType } from "../../lib/recipe-slots";
 import {
   groupSlots,
   isGroupFilled,
   isGroupRequired,
   getGroupKeys,
-  durationToMinutes,
+  groupGridClass,
+  hasLimitError,
+  isWideSlot,
+  focusFirstInvalid,
 } from "./recipe-slot-helpers";
-import {
-  EquipmentOptions,
-  MultiSelectChips,
-  DurationInput,
-  TimeInput,
-  SingleEquipmentZonePicker,
-  EquipmentListPicker,
-  EquipmentCheckboxList,
-  ZoneCheckboxList,
-} from "./recipe-form-fields";
+import { RecipeSlotField } from "./RecipeSlotField";
 import { useZoneOptions } from "./useZoneOptions";
 import { RecipeIconTile } from "./RecipeIconTile";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { FIELD_LABEL_UNTONED } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
 import { btnPrimary, btnSecondary } from "../ui/buttons";
 
@@ -111,21 +99,22 @@ export function RecipeSettings({
     collect(zoneTree, false);
     return ids;
   }, [zoneTree, zoneId]);
-  const [editParams, setEditParams] = useState<Record<string, string>>(() =>
-    initialParams(recipe, instance),
-  );
+  const [startParams] = useState(() => initialParams(recipe, instance));
+  const [editParams, setEditParams] = useState<Record<string, string>>(startParams);
+  // Refused saves: from the first one, the fields say what is wrong with them.
+  const [refusals, setRefusals] = useState(0);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
   // Required groups and groups that already hold data are shown; the others
   // wait behind their « + » button.
-  const [visibleGroups, setVisibleGroups] = useState<Set<string>>(() => {
-    const params = initialParams(recipe, instance);
-    return new Set(
-      getGroupKeys(recipe.slots).filter(
-        (gk) => isGroupRequired(gk, recipe.slots) || isGroupFilled(gk, recipe.slots, params),
+  const [visibleGroups, setVisibleGroups] = useState<Set<string>>(
+    () =>
+      new Set(
+        getGroupKeys(recipe.slots).filter(
+          (gk) => isGroupRequired(gk, recipe.slots) || isGroupFilled(gk, recipe.slots, startParams),
+        ),
       ),
-    );
-  });
+  );
   const [activeSection, setActiveSection] = useState<string | null>(null);
 
   // A modal (PluginDetailSheet pattern): focus moves in, Tab stays in, Escape
@@ -161,19 +150,29 @@ export function RecipeSettings({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  useEffect(() => {
+    if (refusals > 0) focusFirstInvalid(panelRef.current);
+  }, [refusals]);
   // A press that starts inside the dialog and ends on the backdrop (a text
   // selection dragged out) must not close it and drop the edits.
   const pressedOnBackdrop = useRef(false);
 
+  // Against what the form started from, not what is stored: a slot with no
+  // stored value starts from its default, which the user did not change.
   const isSlotChanged = (slotId: string): boolean => {
-    const val = instance.params[slotId];
-    const original = Array.isArray(val) ? val.join(",") : String(val ?? "");
-    return (editParams[slotId] ?? "") !== original;
+    const now = editParams[slotId] ?? "";
+    const before = startParams[slotId] ?? "";
+    const isBoolean = recipe.slots.find((s) => s.id === slotId)?.type === "boolean";
+    return isBoolean ? (now === "true") !== (before === "true") : now !== before;
   };
 
   const handleSave = async () => {
     if (!recipe) return;
     setEditError("");
+    if (hasLimitError(filteredSlots, editParams, visibleGroups)) {
+      setRefusals((n) => n + 1);
+      return;
+    }
     setSaving(true);
 
     const finalParams: Record<string, unknown> = {};
@@ -301,6 +300,11 @@ export function RecipeSettings({
     (slot) => !isSlotHidden(slot, editParams, recipe.slots) && isSlotChanged(slot.id),
   ).length;
   const hasChanges = changedCount > 0;
+  // A required setting added by a newer version is shown with its default but
+  // not stored: saving must stay possible, or it would never be.
+  const hasUnsavedDefault = filteredSlots.some(
+    (slot) => slot.required && !(slot.id in instance.params) && editParams[slot.id] !== "",
+  );
 
   const goTo = (key: string) => {
     setActiveSection(key);
@@ -308,6 +312,23 @@ export function RecipeSettings({
       .getElementById(sectionDomId(key))
       ?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
+
+  const field = (slot: RecipeSlotDef, grouped: boolean) => (
+    <RecipeSlotField
+      slot={slot}
+      recipe={recipe}
+      lang={lang}
+      params={editParams}
+      onChange={(v) => setEditParams((prev) => ({ ...prev, [slot.id]: v }))}
+      equipments={equipments}
+      options={slot.type === "equipment" ? getEquipmentOptions(slot.id) : []}
+      zones={allZones}
+      zoneChains={zoneChains}
+      grouped={grouped}
+      changed={isSlotChanged(slot.id)}
+      showErrors={refusals > 0}
+    />
+  );
 
   const fields = (
     <>
@@ -325,6 +346,12 @@ export function RecipeSettings({
               if (chunk.group) {
                 if (!visibleGroups.has(chunk.group)) return null;
                 const groupKey = chunk.group;
+                const shown = chunk.slots.filter((s) => !isSlotHidden(s, editParams, recipe.slots));
+                const short = shown.filter((s) => !isWideSlot(s));
+                const wide = (type: RecipeSlotDef["type"]) =>
+                  shown
+                    .filter((s) => isWideSlot(s) && s.type === type)
+                    .map((slot) => <div key={slot.id}>{field(slot, true)}</div>);
                 return (
                   <section
                     key={groupKey}
@@ -356,166 +383,18 @@ export function RecipeSettings({
                         </button>
                       )}
                     </div>
-                    {/* Full-width equipment list slots — cross-zone picker */}
-                    {chunk.slots
-                      .filter((s) => s.type === "equipment" && s.list)
-                      .map((slot) => (
-                        <EquipmentListPicker
-                          key={slot.id}
-                          slot={slot}
-                          value={editParams[slot.id] ?? ""}
-                          onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                          equipments={equipments}
-                          zones={allZones}
-                          recipe={recipe}
-                          lang={lang}
-                          labelClassName={`${FIELD_LABEL_UNTONED} ${isSlotChanged(slot.id) ? "text-primary" : "text-text-secondary"}`}
-                        />
-                      ))}
-                    {/* Compact grid for non-list slots */}
-                    {(() => {
-                      const compactSlots = chunk.slots.filter(
-                        (s) =>
-                          !((s.type === "equipment" || s.type === "select") && s.list) &&
-                          !isSlotHidden(s, editParams, recipe.slots),
-                      );
-                      if (compactSlots.length === 0) return null;
-                      const cols = compactSlots.length <= 3 ? compactSlots.length : 2;
-                      return (
-                        <div
-                          className={`grid gap-1.5 ${cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-2" : "grid-cols-3"}`}
-                        >
-                          {compactSlots.map((slot) => (
-                            <div key={slot.id}>
-                              <label
-                                className={`${FIELD_LABEL_UNTONED} ${isSlotChanged(slot.id) ? "text-primary" : "text-text-secondary"}`}
-                              >
-                                {recipeSlotName(recipe, slot, lang)}
-                                {slot.required && <span className="text-error ml-0.5">*</span>}
-                              </label>
-                              {slot.type === "equipment" ? (
-                                <select
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(e) =>
-                                    setEditParams({
-                                      ...editParams,
-                                      [slot.id]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  <option value="">{t("common.select")}</option>
-                                  <EquipmentOptions
-                                    equipments={getEquipmentOptions(slot.id)}
-                                    zoneChains={zoneChains}
-                                  />
-                                </select>
-                              ) : slot.type === "data-key" ? (
-                                (() => {
-                                  const eqSlot = recipe?.slots.find(
-                                    (s) => s.type === "equipment" && !s.list,
-                                  );
-                                  const eqId = eqSlot ? editParams[eqSlot.id] : undefined;
-                                  const eq = eqId
-                                    ? equipments.find((e) => e.id === eqId)
-                                    : undefined;
-                                  const bindings = eq?.dataBindings ?? [];
-                                  return (
-                                    <select
-                                      value={editParams[slot.id] ?? ""}
-                                      onChange={(e) =>
-                                        setEditParams({
-                                          ...editParams,
-                                          [slot.id]: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                    >
-                                      <option value="">{t("common.select")}</option>
-                                      {bindings.map((b) => (
-                                        <option key={b.alias} value={b.alias}>
-                                          {b.alias}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  );
-                                })()
-                              ) : slot.type === "select" ? (
-                                <select
-                                  value={String(editParams[slot.id] ?? slot.defaultValue ?? "")}
-                                  onChange={(e) =>
-                                    setEditParams({
-                                      ...editParams,
-                                      [slot.id]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  {(slot.options ?? []).map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                      {recipeSlotOptionLabel(recipe, slot, o.value, lang)}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : slot.type === "time" ? (
-                                <TimeInput
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                                />
-                              ) : (
-                                <input
-                                  type={slot.type === "number" ? "number" : "text"}
-                                  min={slot.constraints?.min}
-                                  max={slot.constraints?.max}
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(e) =>
-                                    setEditParams({
-                                      ...editParams,
-                                      [slot.id]: e.target.value,
-                                    })
-                                  }
-                                  placeholder={
-                                    slot.constraints?.max ? `1-${slot.constraints.max}` : ""
-                                  }
-                                  className="w-full px-2 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
-                                />
-                              )}
-                              <p className="text-caption text-text-tertiary mt-0.5">
-                                {recipeSlotDescription(recipe, slot, lang)}
-                              </p>
-                            </div>
+                    <div className="space-y-2.5">
+                      {wide("equipment")}
+                      {short.length > 0 && (
+                        <div className={groupGridClass(short.length)}>
+                          {short.map((slot) => (
+                            <div key={slot.id}>{field(slot, true)}</div>
                           ))}
                         </div>
-                      );
-                    })()}
-                    {/* Full-width multi-select slots (e.g. weekdays) — rendered as chips */}
-                    {chunk.slots
-                      .filter(
-                        (s) =>
-                          s.type === "select" &&
-                          s.list &&
-                          !isSlotHidden(s, editParams, recipe.slots),
-                      )
-                      .map((slot) => (
-                        <div key={slot.id} className="mt-1.5">
-                          <label
-                            className={`${FIELD_LABEL_UNTONED} ${isSlotChanged(slot.id) ? "text-primary" : "text-text-secondary"}`}
-                          >
-                            {recipeSlotName(recipe, slot, lang)}
-                            {slot.required && <span className="text-error ml-0.5">*</span>}
-                          </label>
-                          <MultiSelectChips
-                            slot={slot}
-                            value={editParams[slot.id] ?? ""}
-                            onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                            recipe={recipe}
-                            lang={lang}
-                          />
-                          <p className="text-caption text-text-tertiary mt-0.5">
-                            {recipeSlotDescription(recipe, slot, lang)}
-                          </p>
-                        </div>
-                      ))}
+                      )}
+                      {wide("zone")}
+                      {wide("select")}
+                    </div>
                   </section>
                 );
               }
@@ -532,154 +411,7 @@ export function RecipeSettings({
                         key={slot.id}
                         className={`mb-2.5 pl-2 border-l-2 transition-colors duration-150 ${isSlotChanged(slot.id) ? "border-primary" : "border-transparent"}`}
                       >
-                        {slot.type === "boolean" ? (
-                          <label className="flex items-center gap-2 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text cursor-pointer hover:bg-border-light/30 transition-colors duration-150">
-                            <input
-                              type="checkbox"
-                              checked={editParams[slot.id] === "true"}
-                              onChange={(e) =>
-                                setEditParams({
-                                  ...editParams,
-                                  [slot.id]: e.target.checked ? "true" : "false",
-                                })
-                              }
-                            />
-                            {recipeSlotName(recipe, slot, lang)}
-                          </label>
-                        ) : (
-                          <>
-                            <label
-                              className={`${FIELD_LABEL_UNTONED} ${isSlotChanged(slot.id) ? "text-primary" : "text-text-secondary"}`}
-                            >
-                              {recipeSlotName(recipe, slot, lang)}
-                              {slot.required && <span className="text-error ml-0.5">*</span>}
-                            </label>
-                            {slot.type === "zone" && slot.list ? (
-                              <ZoneCheckboxList
-                                zones={allZones}
-                                value={editParams[slot.id] ?? ""}
-                                onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                              />
-                            ) : slot.type === "equipment" && slot.list ? (
-                              <EquipmentCheckboxList
-                                equipments={getEquipmentOptions(slot.id)}
-                                zoneChains={zoneChains}
-                                value={editParams[slot.id] ?? ""}
-                                onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                              />
-                            ) : slot.type === "equipment" ? (
-                              slot.constraints?.crossZone === true ||
-                              slot.constraints?.includeDescendants === true ? (
-                                <SingleEquipmentZonePicker
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                                  equipments={getEquipmentOptions(slot.id)}
-                                  zones={allZones}
-                                />
-                              ) : (
-                                <select
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(e) =>
-                                    setEditParams({ ...editParams, [slot.id]: e.target.value })
-                                  }
-                                  className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  <option value="">{t("common.select")}</option>
-                                  <EquipmentOptions
-                                    equipments={getEquipmentOptions(slot.id)}
-                                    zoneChains={zoneChains}
-                                  />
-                                </select>
-                              )
-                            ) : slot.type === "data-key" ? (
-                              (() => {
-                                const eqSlot = recipe?.slots.find(
-                                  (s) => s.type === "equipment" && !s.list,
-                                );
-                                const eqId = eqSlot ? editParams[eqSlot.id] : undefined;
-                                const eq = eqId ? equipments.find((e) => e.id === eqId) : undefined;
-                                const bindings = eq?.dataBindings ?? [];
-                                return (
-                                  <select
-                                    value={editParams[slot.id] ?? ""}
-                                    onChange={(e) =>
-                                      setEditParams({ ...editParams, [slot.id]: e.target.value })
-                                    }
-                                    className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                  >
-                                    <option value="">{t("common.select")}</option>
-                                    {bindings.map((b) => (
-                                      <option key={b.alias} value={b.alias}>
-                                        {b.alias}
-                                      </option>
-                                    ))}
-                                  </select>
-                                );
-                              })()
-                            ) : slot.type === "duration" ? (
-                              <DurationInput
-                                value={editParams[slot.id] ?? ""}
-                                onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                                placeholder={
-                                  slot.defaultValue
-                                    ? String(durationToMinutes(String(slot.defaultValue)))
-                                    : undefined
-                                }
-                              />
-                            ) : slot.type === "select" ? (
-                              slot.list ? (
-                                <MultiSelectChips
-                                  slot={slot}
-                                  value={editParams[slot.id] ?? ""}
-                                  onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                                  recipe={recipe}
-                                  lang={lang}
-                                />
-                              ) : (
-                                <select
-                                  value={String(editParams[slot.id] ?? slot.defaultValue ?? "")}
-                                  onChange={(e) =>
-                                    setEditParams({ ...editParams, [slot.id]: e.target.value })
-                                  }
-                                  className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text"
-                                >
-                                  {(slot.options ?? []).map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                      {recipeSlotOptionLabel(recipe, slot, o.value, lang)}
-                                    </option>
-                                  ))}
-                                </select>
-                              )
-                            ) : slot.type === "time" ? (
-                              <TimeInput
-                                value={editParams[slot.id] ?? ""}
-                                onChange={(v) => setEditParams({ ...editParams, [slot.id]: v })}
-                                placeholder={
-                                  slot.defaultValue ? String(slot.defaultValue) : undefined
-                                }
-                              />
-                            ) : (
-                              <input
-                                type={slot.type === "number" ? "number" : "text"}
-                                min={slot.constraints?.min}
-                                max={slot.constraints?.max}
-                                value={editParams[slot.id] ?? ""}
-                                onChange={(e) =>
-                                  setEditParams({ ...editParams, [slot.id]: e.target.value })
-                                }
-                                placeholder={
-                                  slot.defaultValue
-                                    ? String(slot.defaultValue)
-                                    : recipeSlotDescription(recipe, slot, lang)
-                                }
-                                className="w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
-                              />
-                            )}
-                            <p className="text-caption text-text-tertiary mt-0.5">
-                              {recipeSlotDescription(recipe, slot, lang)}
-                            </p>
-                          </>
-                        )}
+                        {field(slot, false)}
                       </div>
                     ),
                   )}
@@ -715,7 +447,7 @@ export function RecipeSettings({
     <button
       type="button"
       onClick={handleSave}
-      disabled={saving || !hasChanges}
+      disabled={saving || !(hasChanges || hasUnsavedDefault)}
       className={btnPrimary}
     >
       {saving ? (

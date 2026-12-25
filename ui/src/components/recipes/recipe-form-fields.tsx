@@ -10,8 +10,8 @@ import type {
 } from "../../types";
 import { recipeSlotName, recipeSlotOptionLabel } from "../../lib/recipe-i18n";
 import { equipmentCandidates } from "../../lib/recipe-slots";
-import { equipmentLabelMap, type ZoneOption } from "../../lib/zone-path";
-import { durationToMinutes } from "./recipe-slot-helpers";
+import { equipmentLabelMap, equipmentZoneQualifiers, type ZoneOption } from "../../lib/zone-path";
+import { durationToMinutes, minutesToDuration } from "./recipe-slot-helpers";
 import { cycleOptionLabel, resolveCycle } from "./recipe-cycle";
 import { formatDuration } from "../../lib/format";
 import { FIELD_LABEL } from "../ui/text-roles";
@@ -195,32 +195,29 @@ function formatCountdown(s: number): string {
 // ============================================================
 
 export function DurationInput({
+  id,
   value,
   onChange,
   placeholder,
 }: {
+  id?: string;
   value: string;
   onChange: (durationStr: string) => void;
   placeholder?: string;
 }) {
   const { t } = useTranslation();
-  // Convert stored "Xm" to numeric minutes for display
   const minutes = durationToMinutes(value);
-  const displayValue = !isNaN(minutes) ? String(minutes) : "";
+  const displayValue = !isNaN(minutes) ? String(Math.round(minutes * 100) / 100) : "";
 
   return (
     <div className="flex items-center gap-1.5">
       <input
+        id={id}
         type="number"
         min={1}
         value={displayValue}
         onChange={(e) => {
-          const num = e.target.value;
-          if (num === "") {
-            onChange("");
-          } else {
-            onChange(`${num}m`);
-          }
+          onChange(minutesToDuration(e.target.value));
         }}
         placeholder={placeholder ?? "10"}
         className="flex-1 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"
@@ -235,16 +232,19 @@ export function DurationInput({
 // ============================================================
 
 export function TimeInput({
+  id,
   value,
   onChange,
   placeholder,
 }: {
+  id?: string;
   value: string;
   onChange: (timeStr: string) => void;
   placeholder?: string;
 }) {
   return (
     <input
+      id={id}
       type="time"
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
@@ -484,15 +484,14 @@ export function EquipmentCheckboxList({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const labels = equipmentLabelMap(equipments, zoneChains);
+  const zoneOf = equipmentZoneQualifiers(equipments, zoneChains);
   const selected = value.split(",").filter(Boolean);
 
   return (
     <div className="space-y-1">
       {equipments.map((eq) => {
         const checked = selected.includes(eq.id);
-        const label = labels.get(eq.id) ?? eq.name;
-        const zone = label === eq.name ? null : label.slice(eq.name.length + 3);
+        const zone = zoneOf.get(eq.id);
         return (
           <label
             key={eq.id}
