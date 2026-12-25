@@ -11,7 +11,7 @@ import type {
 import { recipeSlotName, recipeSlotOptionLabel } from "../../lib/recipe-i18n";
 import { equipmentCandidates } from "../../lib/recipe-slots";
 import { equipmentLabelMap, equipmentZoneQualifiers, type ZoneOption } from "../../lib/zone-path";
-import { durationToMinutes } from "./recipe-slot-helpers";
+import { durationToMinutes, minutesToDuration } from "./recipe-slot-helpers";
 import { cycleOptionLabel, resolveCycle } from "./recipe-cycle";
 import { formatDuration } from "../../lib/format";
 import { FIELD_LABEL } from "../ui/text-roles";
@@ -206,9 +206,8 @@ export function DurationInput({
   placeholder?: string;
 }) {
   const { t } = useTranslation();
-  // Convert stored "Xm" to numeric minutes for display
   const minutes = durationToMinutes(value);
-  const displayValue = !isNaN(minutes) ? String(minutes) : "";
+  const displayValue = !isNaN(minutes) ? String(Math.round(minutes * 100) / 100) : "";
 
   return (
     <div className="flex items-center gap-1.5">
@@ -218,12 +217,7 @@ export function DurationInput({
         min={1}
         value={displayValue}
         onChange={(e) => {
-          const num = e.target.value;
-          if (num === "") {
-            onChange("");
-          } else {
-            onChange(`${num}m`);
-          }
+          onChange(minutesToDuration(e.target.value));
         }}
         placeholder={placeholder ?? "10"}
         className="flex-1 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary"

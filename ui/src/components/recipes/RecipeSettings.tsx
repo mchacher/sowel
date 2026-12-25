@@ -300,6 +300,11 @@ export function RecipeSettings({
     (slot) => !isSlotHidden(slot, editParams, recipe.slots) && isSlotChanged(slot.id),
   ).length;
   const hasChanges = changedCount > 0;
+  // A required setting added by a newer version is shown with its default but
+  // not stored: saving must stay possible, or it would never be.
+  const hasUnsavedDefault = filteredSlots.some(
+    (slot) => slot.required && !(slot.id in instance.params) && editParams[slot.id] !== "",
+  );
 
   const goTo = (key: string) => {
     setActiveSection(key);
@@ -442,7 +447,7 @@ export function RecipeSettings({
     <button
       type="button"
       onClick={handleSave}
-      disabled={saving || !hasChanges}
+      disabled={saving || !(hasChanges || hasUnsavedDefault)}
       className={btnPrimary}
     >
       {saving ? (

@@ -109,6 +109,30 @@ describe("recipe slot fields", () => {
     expect(screen.getByText("help of groupedFlag")).toBeTruthy();
   });
 
+  it("stores a part of a minute in seconds, the only form the engine reads", async () => {
+    const updateInstance = openSettings({ groupedDelay: "30s" });
+    const field = screen.getByLabelText(/^groupedDelay/) as HTMLInputElement;
+    expect(field.value).toBe("0.5");
+    await userEvent.clear(field);
+    await userEvent.type(field, "1.5");
+    expect(field.value).toBe("1.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateInstance).toHaveBeenCalledWith(
+      "ri",
+      expect.objectContaining({ groupedDelay: "90s" }),
+    );
+  });
+
+  it("can save the default of a required setting the instance does not have yet", async () => {
+    const updateInstance = openSettings({});
+    expect(screen.getByText("No change")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateInstance).toHaveBeenCalledWith(
+      "ri",
+      expect.objectContaining({ groupedDelay: "45m" }),
+    );
+  });
+
   it("counts no change on a form nobody touched, nor on a box put back", async () => {
     openSettings({ groupedDelay: "45m" }); // the other slots have no stored value
     expect(screen.getByText("No change")).toBeTruthy();

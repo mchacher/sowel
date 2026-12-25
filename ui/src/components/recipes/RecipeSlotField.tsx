@@ -6,6 +6,7 @@ import {
   recipeSlotName,
   recipeSlotOptionLabel,
 } from "../../lib/recipe-i18n";
+import { formatNumber } from "../../lib/format";
 import type { ZoneOption } from "../../lib/zone-path";
 import { FIELD_LABEL_UNTONED } from "../ui/text-roles";
 import {
@@ -78,7 +79,7 @@ export function RecipeSlotField({
             checked={value === "true"}
             onChange={(e) => onChange(e.target.checked ? "true" : "false")}
           />
-          {name}
+          <span className={changed ? "text-primary" : undefined}>{name}</span>
         </label>
         {helpText}
       </>
@@ -232,7 +233,10 @@ export function RecipeSlotField({
       {control()}
       {limitError && (
         <p id={errorId} className="text-caption text-error mt-0.5">
-          {t(limitError.key, limitError.values)}
+          {t(limitError.key, {
+            min: formatNumber(limitError.values.min),
+            max: formatNumber(limitError.values.max),
+          })}
         </p>
       )}
       {helpText}

@@ -65,6 +65,16 @@ export function durationToMinutes(value: string): number {
   }
 }
 
+/**
+ * What the form stores for a number of minutes. The engine only reads whole
+ * numbers, so a part of a minute is written in seconds: "0.5" gives "30s".
+ */
+export function minutesToDuration(minutes: string): string {
+  if (minutes === "") return "";
+  const num = Number(minutes);
+  return Number.isInteger(num) ? `${num}m` : `${Math.round(num * 60)}s`;
+}
+
 /** The message of a number out of its slot's limits, or null when it is fine. */
 export function slotLimitError(
   slot: RecipeSlotDef,
