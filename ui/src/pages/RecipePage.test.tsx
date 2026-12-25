@@ -227,6 +227,18 @@ describe("RecipePage (spec 242)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("opens an instance's settings, and gives the focus back (spec 254)", async () => {
+    open();
+    const buttons = await screen.findAllByRole("button", { name: /^Settings: / });
+    await userEvent.click(buttons[0]);
+    const dialog = within(screen.getByRole("dialog", { name: "Settings of Motion light" }));
+    // Removing and duplicating stay in the room.
+    expect(dialog.queryByRole("button", { name: "Delete" })).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(buttons[0]);
+  });
+
   describe("activation panel", () => {
     it("offers the rooms that fit, folds the optional fields, then opens the room", async () => {
       vi.mocked(api.createRecipeInstance).mockResolvedValue(inst("i-new", "Bath"));
@@ -240,12 +252,12 @@ describe("RecipePage (spec 242)", () => {
       ).toEqual(["Choose a room", "Hall", "Bath"]);
       expect(panel.getByRole("button", { name: "Activate" })).toHaveProperty("disabled", true);
       await userEvent.selectOptions(room, "Bath");
-      const folded = panel.getByText("Advanced settings").closest("details")!;
-      expect(folded.open).toBe(false);
-      expect(folded.contains(panel.getByText("Lamp Bath"))).toBe(false);
-      expect(folded.querySelector("summary")!.textContent).toContain("Light threshold");
+      const folded = panel.getByRole("button", { name: /^Advanced settings/ });
+      expect(folded.getAttribute("aria-expanded")).toBe("false");
+      expect(folded.textContent).toContain("Light threshold");
 
-      await userEvent.click(panel.getByText("Lamp Bath"));
+      // The only lamp of the room is picked already.
+      expect(panel.getByRole("button", { name: /^Lights/ }).textContent).toContain("Lamp Bath");
       await userEvent.click(panel.getByRole("button", { name: "Activate" }));
       expect(await screen.findByText('at /home/Bath {"addedRecipeInstance":"i-new"}')).toBeTruthy();
       expect(vi.mocked(api.createRecipeInstance).mock.calls[0]).toEqual([
@@ -262,7 +274,6 @@ describe("RecipePage (spec 242)", () => {
       open("/recipes/motion?activate=1");
       const panel = within(await screen.findByRole("dialog"));
       expect(await panel.findByLabelText("Room")).toHaveProperty("value", "Bath");
-      await userEvent.click(panel.getByText("Lamp Bath"));
       await userEvent.click(panel.getByRole("button", { name: "Activate" }));
       expect((await panel.findByRole("alert")).textContent).toBe("No motion sensor in zone");
       await waitFor(() =>
@@ -275,12 +286,13 @@ describe("RecipePage (spec 242)", () => {
       open("/recipes/motion?activate=1");
       const panel = within(await screen.findByRole("dialog"));
       await panel.findByLabelText("Room");
-      await userEvent.click(panel.getByText("Lamp Bath"));
+      await userEvent.click(panel.getByRole("button", { name: /^Advanced settings/ }));
+      await userEvent.type(panel.getByLabelText("Light threshold"), "40");
       const before = useRecipes.getState().recipes;
       vi.mocked(api.getRecipes).mockResolvedValue([{ ...RECIPE }]);
       document.dispatchEvent(new Event("visibilitychange"));
       await waitFor(() => expect(useRecipes.getState().recipes).not.toBe(before));
-      expect(panel.getByRole("checkbox", { name: "Lamp Bath" })).toHaveProperty("checked", true);
+      expect(panel.getByLabelText("Light threshold")).toHaveProperty("value", "40");
     });
 
     it("leaves no history entry that opens it again", async () => {
@@ -294,7 +306,6 @@ describe("RecipePage (spec 242)", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       await activate();
       const panel = within(await screen.findByRole("dialog"));
-      await userEvent.click(panel.getByText("Lamp Bath"));
       await userEvent.click(panel.getByRole("button", { name: "Activate" }));
       await userEvent.click(await screen.findByRole("button", { name: "back" }));
       expect(await screen.findByText("Active in 2 rooms")).toBeTruthy();

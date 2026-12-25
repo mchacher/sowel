@@ -62,6 +62,8 @@ Chaque impact peut contenir une ou plusieurs **actions** :
 - Désactiver la lumière déclenchée par mouvement dans la chambre (pour qu'elle ne s'allume pas la nuit)
 - Activer une recette d'économie d'énergie en mode Éco
 
+Une recette est nommée avec l'équipement qu'elle pilote (par exemple « Thermostat présence, Poêle »), ce qui distingue deux instances de la même recette. Un ordre sur un radiateur électrique se lit comme son mode, confort ou éco, et une consigne en degrés.
+
 ### Exemple : mode Nuit
 
 | Zone            | Actions                                      |

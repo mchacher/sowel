@@ -1,12 +1,13 @@
 import "../i18n/recipes";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUpCircle, ChevronLeft, Loader2, Plus, Power, Trash2 } from "lucide-react";
+import { ArrowUpCircle, ChevronLeft, Loader2, Plus, Power, Settings, Trash2 } from "lucide-react";
 import { disableRecipeInstance, enablePlugin, uninstallPlugin } from "../api";
 import { usePackageUpdate } from "../components/plugins/usePackageUpdate";
 import { ActivateRecipePanel } from "../components/recipes/ActivateRecipePanel";
 import { RecipeIconTile } from "../components/recipes/RecipeIconTile";
+import { RecipeSettings } from "../components/recipes/RecipeSettings";
 import { useRecipePackages } from "../components/recipes/useRecipePackages";
 import { useZoneOptions } from "../components/recipes/useZoneOptions";
 import { Dialog, Refusal } from "../components/shared-access/ui";
@@ -26,6 +27,7 @@ import {
   btnDangerFill,
   btnPrimary,
   btnSecondary,
+  iconBtn,
 } from "../components/ui/buttons";
 
 /** Spec 242 — one recipe across the house. */
@@ -364,6 +366,8 @@ function PlaceRow({
   const enableInstance = useRecipes((s) => s.enableInstance);
   const disableInstance = useRecipes((s) => s.disableInstance);
   const [toggling, setToggling] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const names = shortNameList(
     recipe ? instanceEquipmentNames(recipe.slots, instance.params, equipments) : [],
@@ -410,6 +414,20 @@ function PlaceRow({
             </p>
           )}
         </div>
+        {recipe && zone && (
+          <button
+            ref={opener}
+            type="button"
+            onClick={() => setSetting(true)}
+            aria-label={t("recipes.house.settingsIn", {
+              room: context ? `${room}, ${context}` : room,
+            })}
+            title={t("recipes.settings")}
+            className={`${iconBtn} hit-44 relative`}
+          >
+            <Settings size={18} strokeWidth={1.5} />
+          </button>
+        )}
         <Switch
           checked={instance.enabled}
           onChange={() => void toggle()}
@@ -418,6 +436,17 @@ function PlaceRow({
         />
       </div>
       {error && <Refusal>{error}</Refusal>}
+      {setting && recipe && zone && (
+        <RecipeSettings
+          instance={instance}
+          recipe={recipe}
+          zoneId={zone.id}
+          context={context ? `${room}, ${context}` : room}
+          alarm={isInstanceInAlarm(instance)}
+          onClose={() => setSetting(false)}
+          returnFocus={opener}
+        />
+      )}
     </li>
   );
 }

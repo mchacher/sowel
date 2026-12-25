@@ -86,7 +86,7 @@ Select a recipe to open its page. It lists its instances, each with its room, wh
 
 There are two ways in:
 
-- from the recipe: open it in **Administration > Recipes** and select **Activate in a room**. Only the rooms with the equipments the recipe needs are listed. Optional settings are folded under **Advanced settings**. Once activated, Sowel opens the room, with the new recipe marked **Just added**.
+- from the recipe: open it in **Administration > Recipes** and select **Activate in a room**. Only the rooms with the equipments the recipe needs are listed. When a single equipment fits, it is already picked. Once activated, Sowel opens the room, with the new recipe marked **Just added**.
 - from the room: open it in **Home** and select the **+** of its **Recipes** list.
 
 ### Step 1: Pick a pattern
@@ -119,7 +119,15 @@ In the recipe list, each row reads in two lines: the recipe's name, then what th
 
 When a zone runs several instances of the same recipe -- two watches on the stove, three on the UPS -- they are grouped: the recipe's name once, then one line per instance, each with its own switch.
 
-Click a row (or a line of a group) to open the instance's **log** -- a per-instance trace of what it has done and why, newest first, split like the Activity panel into parts of the day (« Yesterday evening », « 26 October morning »), with how far back it reaches. Errors are in red. Every user can read it; on a phone it opens in a sheet named after the instance. An administrator finds a **Settings** button in it, which opens the instance's parameters in their own window: a dialog on a computer, with the recipe's parameter groups as sections and, when there are more than two, a list of them on the left to jump to one; a full-screen page on a phone. The footer says how many parameters you changed; duplicate and delete sit at its left, on a computer only.
+Click a row (or a line of a group) to open the instance's **log** -- a per-instance trace of what it has done and why, newest first, split like the Activity panel into parts of the day (« Yesterday evening », « 26 October morning »), with how far back it reaches. Errors are in red. Every user can read it; on a phone it opens in a sheet named after the instance. An administrator finds a **Settings** button in it, which opens the instance's settings in their own window: a dialog on a computer, a full-screen page on a phone. The recipe's page opens them too, with the gear beside each room. On a computer, a list on the left jumps to a section when there are more than two, the footer says how many settings you changed, and duplicate and delete sit at its left, except from the recipe's page.
+
+The same form activates a recipe and changes its settings, one setting per line:
+
+- **A list of equipments or zones** is one line, such as « 10 of 10 ». Select it to tick them, one by one or with **Check all**.
+- **Restore** under a value puts back the recipe's default.
+- **Advanced settings** are folded at the end. They start open when you changed one of them.
+- **An extra**, such as a second time range, waits behind its **+**. **Remove** takes it away.
+- **A missing value or a number out of its limits** is refused, with the reason under its field.
 
 ![Zone view showing the Behaviors panel — Modes and Recipes — alongside the live Activity feed](../screenshots/activity-zone-view-en.png)
 

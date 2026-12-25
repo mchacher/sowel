@@ -102,6 +102,8 @@ interface RecipeSlotDef {
   required: boolean;
   list?: boolean; // Allow multiple values (equipment lists)
   defaultValue?: unknown;
+  unit?: string; // "°C", "W"…
+  advanced?: boolean; // Folded under "Advanced settings"
   constraints?: {
     equipmentType?: EquipmentType | EquipmentType[]; // Filter equipment selector
     min?: number;
@@ -167,6 +169,13 @@ slots: RecipeSlotDef[] = [
 **`select` slot (spec 126).** Provide `options: { value: string; label: string }[]`; `label` is the English fallback. Per-language option labels live in the recipe's i18n under `slots[<id>].options[<value>]`. The chosen option's `value` is stored as the param. Use it for a small closed list of named choices (e.g. "fixed time / sunrise / sunset").
 
 **Conditional visibility (spec 126).** Any slot can declare `hiddenWhen: { slot: "<otherSlotId>", equals: <value | value[]> }`. The recipe form hides that slot (removes it from the layout, keeping the remaining fields aligned) when the referenced sibling's effective value (its param, or its `defaultValue` when untouched) matches. Pairs naturally with a `select`: e.g. a fixed-time picker `hiddenWhen` the kind select is `["sunrise", "sunset"]`, and an offset `hiddenWhen` it is `"time"`, so only the relevant field shows.
+
+**Units and advanced settings (spec 254).** Two optional fields help the form; an older Sowel ignores them.
+
+- `unit: "°C"` is written inside a number field and read by screen readers. Keep it out of the slot's name. A `duration` already shows minutes.
+- `advanced: true` folds the slot under « Advanced settings ». As soon as one slot has it, the recipe decides for all of them. Without it, the optional slots out of any group are folded.
+
+**What the form does by itself.** Give a `defaultValue` whenever there is a sensible one: « Restore » appears under a value that differs from it, and a group whose slots all have a default is always shown. An optional group with a slot that has none, such as a second time range, waits behind a « + ». A required equipment with a single candidate is picked at activation. `constraints.min` and `max` are checked before sending, with a message in the user's language, but `validate()` must still check them: the API does not go through the form.
 
 ## Translations (i18n)
 

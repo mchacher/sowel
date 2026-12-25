@@ -34,14 +34,14 @@ import type {
 } from "../types";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import { flattenZonesWithPath } from "../lib/zone-path";
-import { brightnessPercent, brightnessScale } from "../lib/brightness";
-import { formatPercent } from "../lib/format";
+import { impactInstanceLabel, orderDetail } from "../lib/mode-impacts";
 import { equipmentLinkState } from "../lib/equipment-origin";
 import { btnDanger, btnSecondary } from "../components/ui/buttons";
 
 export function ModeDetailPage() {
   useWsSubscription(["modes"]);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("fr") ? "fr" : "en";
   const isAdmin = useAuth((s) => s.user?.role === "admin");
   const { id } = useParams();
   const navigate = useNavigate();
@@ -56,6 +56,9 @@ export function ModeDetailPage() {
   const tree = useZones((s) => s.tree);
   const fetchZones = useZones((s) => s.fetchZones);
   const instances = useRecipes((s) => s.instances);
+  const recipes = useRecipes((s) => s.recipes);
+  const fetchRecipes = useRecipes((s) => s.fetchRecipes);
+  const fetchInstances = useRecipes((s) => s.fetchInstances);
 
   const [mode, setMode] = useState<ModeWithDetails | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +84,12 @@ export function ModeDetailPage() {
   useEffect(() => {
     void fetchModes();
   }, [fetchModes]);
+
+  // Same for the recipes an impact switches, named from the store.
+  useEffect(() => {
+    void fetchRecipes();
+    void fetchInstances();
+  }, [fetchRecipes, fetchInstances]);
 
   useEffect(() => {
     fetchMode();
@@ -263,7 +272,9 @@ export function ModeDetailPage() {
                         key={idx}
                         action={action}
                         equipments={equipments}
-                        instances={instances}
+                        instanceLabel={(instanceId) =>
+                          impactInstanceLabel(instanceId, instances, recipes, equipments, lang)
+                        }
                         t={t}
                       />
                     ))}
@@ -293,12 +304,12 @@ export function ModeDetailPage() {
 function ImpactActionRow({
   action,
   equipments,
-  instances,
+  instanceLabel,
   t,
 }: {
   action: ZoneModeImpactAction;
   equipments: EquipmentWithDetails[];
-  instances: { id: string; recipeId: string; params: Record<string, unknown> }[];
+  instanceLabel: (instanceId: string) => string;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   if (action.type === "order") {
@@ -306,57 +317,28 @@ function ImpactActionRow({
     const name = eq?.name ?? action.equipmentId;
 
     let icon: React.ReactNode = <Power size={12} strokeWidth={1.5} />;
-    let detail = `${action.orderAlias} = ${JSON.stringify(action.value)}`;
-
-    if (eq?.type === "shutter" || eq?.type === "door") {
-      icon =
-        eq.type === "door" ? (
-          <DoorClosed size={12} strokeWidth={1.5} />
-        ) : (
-          <ShutterClosedIcon size={12} strokeWidth={1.5} />
-        );
-      if (action.orderAlias === "state" && action.value === "OPEN") {
-        detail = t("controls.open");
-      } else if (action.orderAlias === "state" && action.value === "CLOSE") {
-        detail = t("controls.close");
-      } else if (action.orderAlias === "position") {
-        detail = `${t("controls.position")} ${formatPercent(Number(action.value))}`;
-      }
-    } else if (eq?.type?.startsWith("light_")) {
-      icon = <Lightbulb size={12} strokeWidth={1.5} />;
-      if (
-        (action.orderAlias === "state" && (action.value === "ON" || action.value === "OFF")) ||
-        (action.orderAlias === "turn_on" && typeof action.value === "boolean")
-      ) {
-        const on = action.value === "ON" || action.value === true;
-        detail = on ? t("controls.on") : t("controls.off");
-      } else if (action.orderAlias === "brightness") {
-        const scale = brightnessScale(eq.orderBindings.find((o) => o.alias === "brightness"));
-        detail = `${t("controls.brightness")} ${formatPercent(brightnessPercent(Number(action.value), scale))}`;
-      }
-    } else if (action.orderAlias === "state" && (action.value === "ON" || action.value === "OFF")) {
-      detail = action.value === "ON" ? t("controls.on") : t("controls.off");
-    }
+    if (eq?.type === "door") icon = <DoorClosed size={12} strokeWidth={1.5} />;
+    else if (eq?.type === "shutter") icon = <ShutterClosedIcon size={12} strokeWidth={1.5} />;
+    else if (eq?.type.startsWith("light_")) icon = <Lightbulb size={12} strokeWidth={1.5} />;
 
     return (
       <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-sm border border-border-light">
         <span className="text-text-tertiary flex-shrink-0">{icon}</span>
         <span className="text-caption text-text font-medium">{name}</span>
         <span className="text-caption text-text-secondary">→</span>
-        <span className="text-caption text-text-secondary">{detail}</span>
+        <span className="text-caption text-text-secondary">{orderDetail(action, eq, t)}</span>
       </div>
     );
   }
 
   if (action.type === "recipe_toggle") {
-    const inst = instances.find((i) => i.id === action.instanceId);
     return (
       <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-sm border border-border-light">
         <span className="text-text-tertiary flex-shrink-0">
           <Layers size={12} strokeWidth={1.5} />
         </span>
         <span className="text-caption text-text font-medium">
-          {inst?.recipeId ?? action.instanceId}
+          {instanceLabel(action.instanceId)}
         </span>
         <span className="text-caption text-text-secondary">→</span>
         <span
@@ -369,14 +351,13 @@ function ImpactActionRow({
   }
 
   if (action.type === "recipe_params") {
-    const inst = instances.find((i) => i.id === action.instanceId);
     return (
       <div className="flex items-center gap-2 px-3 py-1.5 bg-background rounded-sm border border-border-light">
         <span className="text-text-tertiary flex-shrink-0">
           <Layers size={12} strokeWidth={1.5} />
         </span>
         <span className="text-caption text-text font-medium">
-          {inst?.recipeId ?? action.instanceId}
+          {instanceLabel(action.instanceId)}
         </span>
         <span className="text-caption text-text-secondary">→</span>
         <span className="text-caption text-text-secondary font-mono">
