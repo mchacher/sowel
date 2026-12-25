@@ -10,7 +10,7 @@
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { EquipmentManager } from "./equipment-manager.js";
-import type { EquipmentStatus } from "../shared/types.js";
+import type { EquipmentStatus, EquipmentWithDetails } from "../shared/types.js";
 
 /** Coalesce bursts of device events (e.g. integration startup) into a single recompute. */
 const DEBOUNCE_MS = 200;
@@ -24,6 +24,10 @@ export class EquipmentStatusTracker {
   private eventBus: EventBus;
 
   private currentStatus = new Map<string, EquipmentStatus>();
+  /** Devices that reported within the debounce window; only their equipments are recomputed. */
+  private pendingDevices = new Set<string>();
+  /** An equipment was created/updated: the next pass covers every equipment. */
+  private pendingFull = false;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -44,8 +48,12 @@ export class EquipmentStatusTracker {
       switch (event.type) {
         case "device.status_changed":
         case "device.data.updated":
+          this.pendingDevices.add(event.deviceId);
+          this.scheduleRecompute();
+          break;
         case "equipment.created":
         case "equipment.updated":
+          this.pendingFull = true;
           this.scheduleRecompute();
           break;
         case "equipment.removed":
@@ -68,6 +76,8 @@ export class EquipmentStatusTracker {
       clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
     }
+    this.pendingDevices.clear();
+    this.pendingFull = false;
     if (this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
@@ -78,35 +88,60 @@ export class EquipmentStatusTracker {
     if (this.pendingTimer) return; // already scheduled within the debounce window
     this.pendingTimer = setTimeout(() => {
       this.pendingTimer = null;
-      this.recompute();
+      this.flush();
     }, DEBOUNCE_MS);
     if (typeof this.pendingTimer.unref === "function") this.pendingTimer.unref();
   }
 
-  /** Iterate equipments, emit on every status transition. Visible for tests. */
+  /**
+   * Status derives from an equipment's own bindings and backing devices only,
+   * so a device report needs just the equipments bound to it; a full pass is
+   * kept for equipment changes and the periodic tick.
+   */
+  private flush(): void {
+    const full = this.pendingFull;
+    const deviceIds = [...this.pendingDevices];
+    this.pendingFull = false;
+    this.pendingDevices.clear();
+    if (full) return this.recompute();
+    const ids = new Set<string>();
+    for (const deviceId of deviceIds) {
+      for (const equipment of this.equipmentManager.getEquipmentsForDeviceId(deviceId)) {
+        ids.add(equipment.id);
+      }
+    }
+    for (const id of ids) {
+      const equipment = this.equipmentManager.getByIdWithDetails(id);
+      if (equipment) this.check(equipment);
+    }
+  }
+
+  /** Iterate every equipment, emit on every status transition. Visible for tests. */
   recompute(): void {
-    for (const equipment of this.equipmentManager.getAllWithDetails()) {
-      const previous = this.currentStatus.get(equipment.id);
-      if (previous === equipment.status) continue;
-      this.currentStatus.set(equipment.id, equipment.status);
-      // First-time observation (no previous): skip the event but seed the cache.
-      if (previous === undefined) continue;
-      this.eventBus.emit({
-        type: "equipment.status.changed",
+    for (const equipment of this.equipmentManager.getAllWithDetails()) this.check(equipment);
+  }
+
+  private check(equipment: EquipmentWithDetails): void {
+    const previous = this.currentStatus.get(equipment.id);
+    if (previous === equipment.status) return;
+    this.currentStatus.set(equipment.id, equipment.status);
+    // First-time observation (no previous): skip the event but seed the cache.
+    if (previous === undefined) return;
+    this.eventBus.emit({
+      type: "equipment.status.changed",
+      equipmentId: equipment.id,
+      equipmentName: equipment.name,
+      oldStatus: previous,
+      newStatus: equipment.status,
+    });
+    this.logger.info(
+      {
         equipmentId: equipment.id,
         equipmentName: equipment.name,
         oldStatus: previous,
         newStatus: equipment.status,
-      });
-      this.logger.info(
-        {
-          equipmentId: equipment.id,
-          equipmentName: equipment.name,
-          oldStatus: previous,
-          newStatus: equipment.status,
-        },
-        "Equipment status changed",
-      );
-    }
+      },
+      "Equipment status changed",
+    );
   }
 }
