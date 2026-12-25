@@ -211,7 +211,8 @@ export function RecipeSlotField({
                 isDuration ? minutesText(defaultValueOf(slot)) : defaultValueOf(slot) || undefined
               }
               className={`${CONTROL} ${border} ${NO_SPINNER} w-28 text-right tabular-nums`}
-              style={unit ? { paddingRight: `${unit.length + 1.75}ch` } : undefined}
+              // Room for the unit, « W » being the widest letter there is.
+              style={unit ? { paddingRight: `calc(1.25rem + ${unit.length * 0.65}em)` } : undefined}
             />
             {unit && (
               <span
