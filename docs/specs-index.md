@@ -398,6 +398,7 @@ Specs are grouped by theme and annotated with status:
 | 251 | Notifications from the camera's page                     | 🟡     | One switch on the camera, and when adding one: every phone told of what it sees, kinds and delay to choose. No binding, nothing in Administration. A press opens the camera. Amends 250. Shipped in v1.106.0.                                            |
 | 252 | Camera tiles on the dashboard                            | 🟡     | The tile of a camera shows its picture on a phone too, blurred when monitoring is off; a tap opens a sheet (picture, live, switch); on a computer the switch is on the tile. UI only. Shipped in v1.106.0.                                               |
 | 253 | Faster camera pictures                                   | 🟡     | A picture already seen shows at once; the server keeps the last one a minute, in memory, and makes light thumbnails (`sharp`, new dependency). Erased when monitoring is turned off. Shipped in v1.106.0.                                                |
+| 254 | One settings form for recipes                            | 🟡     | The same form activates a recipe and changes its settings: one setting per line, lists on their own page, advanced settings folded, « Restore », 44 px fields. Slots gain `unit` and `advanced`. Settings open from the recipe's page too. #1564, #1565. |
 
 ---
 

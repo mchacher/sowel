@@ -1,196 +1,180 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { EquipmentWithDetails, RecipeInfo, RecipeSlotDef } from "../../types";
+import { ChevronRight } from "lucide-react";
+import { formatDuration, formatNumber } from "../../lib/format";
 import {
   recipeSlotDescription,
   recipeSlotName,
   recipeSlotOptionLabel,
 } from "../../lib/recipe-i18n";
-import { formatNumber } from "../../lib/format";
-import type { ZoneOption } from "../../lib/zone-path";
-import { FIELD_LABEL_UNTONED } from "../ui/text-roles";
+import type { RecipeSlotDef } from "../../types";
+import { choiceOff, choiceOn } from "../ui/buttons";
+import { Switch } from "../ui/Switch";
 import {
-  DurationInput,
-  EquipmentCheckboxList,
-  EquipmentListPicker,
-  EquipmentOptions,
-  MultiSelectChips,
-  SingleEquipmentZonePicker,
-  TimeInput,
-  ZoneCheckboxList,
-} from "./recipe-form-fields";
-import { durationToMinutes, slotLimitError } from "./recipe-slot-helpers";
+  defaultValueOf,
+  durationToMinutes,
+  minutesToDuration,
+  sameSlotValue,
+  selectedIds,
+  slotError,
+} from "./recipe-slot-helpers";
+import type { RecipeFormState } from "./useRecipeForm";
 
+// 16 px on a phone: Safari zooms the page on a field with smaller text.
 const CONTROL =
-  "w-full px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text placeholder:text-text-tertiary";
+  "min-h-11 sm:min-h-9 px-3 py-1 text-lead sm:text-body border bg-surface rounded-sm text-text placeholder:text-text-tertiary";
+const NO_SPINNER =
+  "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 /**
- * One recipe setting: its label, its control, its message and its help text.
- * The activation form and the settings window both draw their fields with it,
- * inside a group (`grouped`) and outside, so a slot type cannot be handled in
- * one place and forgotten in another (#1563).
+ * One setting of a recipe (spec 254): its name and help on the left, its value
+ * on the right. Every slot type is drawn here, for the activation as for the
+ * settings, so a type cannot be handled in one and forgotten in the other.
  */
 export function RecipeSlotField({
   slot,
-  recipe,
+  form,
   lang,
-  params,
-  onChange,
-  equipments,
-  options,
-  zones,
-  zoneChains,
-  grouped = false,
-  changed = false,
-  showErrors,
 }: {
   slot: RecipeSlotDef;
-  recipe: RecipeInfo;
+  form: RecipeFormState;
   lang: string;
-  params: Record<string, string>;
-  onChange: (value: string) => void;
-  /** Every equipment of the house. */
-  equipments: EquipmentWithDetails[];
-  /** The ones this slot accepts, from this zone. */
-  options: EquipmentWithDetails[];
-  zones: ZoneOption[];
-  zoneChains: Map<string, string[]>;
-  grouped?: boolean;
-  /** The value differs from the saved one: the label turns blue. */
-  changed?: boolean;
-  /** Show what is wrong with the value (once the user tried to send). */
-  showErrors: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const errorId = `${id}-error`;
+  const { recipe, params } = form;
   const value = params[slot.id] ?? "";
+  const set = (next: string) => form.set(slot.id, next);
   const name = recipeSlotName(recipe, slot, lang);
-  const labelClassName = `${FIELD_LABEL_UNTONED} ${changed ? "text-primary" : "text-text-secondary"}`;
   const help = recipeSlotDescription(recipe, slot, lang);
-  const helpText = help && <p className="text-caption text-text-tertiary mt-0.5">{help}</p>;
+  const unit = slot.type === "duration" ? t("time.min") : slot.unit;
+  const error = form.refusals > 0 ? slotError(slot, value) : null;
+  const describedBy =
+    [unit && `${id}-unit`, help && `${id}-help`, error && `${id}-error`]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const field = {
+    id,
+    "aria-required": slot.required || undefined,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": describedBy,
+  };
+  const border = error ? "border-error" : "border-border";
+  const tone = form.isChanged(slot) ? "text-primary" : "text-text";
+  const label = (
+    <>
+      {name}
+      {slot.required && (
+        <span className="text-error ml-0.5" aria-hidden="true">
+          *
+        </span>
+      )}
+    </>
+  );
+  const notes = (
+    <>
+      {help && (
+        <span id={`${id}-help`} className="block text-caption text-text-tertiary">
+          {help}
+        </span>
+      )}
+      {error && (
+        <span id={`${id}-error`} role="alert" className="block text-caption text-error">
+          {t(error.key, {
+            name,
+            min: formatNumber(error.values.min),
+            max: formatNumber(error.values.max),
+          })}
+        </span>
+      )}
+    </>
+  );
 
-  if (slot.type === "boolean") {
+  // A list of equipments or zones is one line, which opens its own page.
+  if (slot.list && slot.type !== "select") {
+    const ids = selectedIds(slot, value, form.allZones);
+    const total = slot.type === "zone" ? form.allZones.length : form.candidates(slot).length;
+    const only =
+      ids.length === 1 &&
+      (slot.type === "zone"
+        ? form.allZones.find((z) => z.id === ids[0])?.label
+        : form.equipments.find((e) => e.id === ids[0])?.name);
     return (
-      <>
-        <label className="flex items-center gap-2 px-3 py-1.5 text-small border border-border bg-surface rounded-sm text-text cursor-pointer hover:bg-border-light/30 transition-colors duration-150">
-          <input
-            type="checkbox"
-            checked={value === "true"}
-            onChange={(e) => onChange(e.target.checked ? "true" : "false")}
-          />
-          <span className={changed ? "text-primary" : undefined}>{name}</span>
-        </label>
-        {helpText}
-      </>
+      <button
+        type="button"
+        id={`${form.domId}-${slot.id}`}
+        aria-invalid={error ? true : undefined}
+        onClick={() => form.setPicking(slot.id)}
+        className="w-full min-h-14 flex items-center gap-3 py-2 text-left cursor-pointer"
+      >
+        <span className="min-w-0 flex-1">
+          <span className={`block text-body font-medium ${tone}`}>{label}</span>
+          {notes}
+        </span>
+        <span className="flex items-center gap-1 max-w-[50%] text-body text-text-secondary">
+          <span className="truncate">
+            {ids.length === 0
+              ? t(slot.required ? "recipes.form.choose" : "common.none")
+              : only ||
+                t("recipes.form.count", { n: ids.length, total: Math.max(total, ids.length) })}
+          </span>
+          <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+        </span>
+      </button>
     );
   }
 
-  // Brings its own label, and offers the equipments of the whole house.
-  if (grouped && slot.type === "equipment" && slot.list) {
-    return (
-      <EquipmentListPicker
-        slot={slot}
-        value={value}
-        onChange={onChange}
-        equipments={equipments}
-        zones={zones}
-        recipe={recipe}
-        lang={lang}
-        labelClassName={labelClassName}
-      />
-    );
-  }
-
-  const limitError = showErrors ? slotLimitError(slot, value) : null;
-
-  const control = () => {
+  const control = (): ReactNode => {
     switch (slot.type) {
-      case "zone":
-        if (slot.list) return <ZoneCheckboxList zones={zones} value={value} onChange={onChange} />;
-        break;
+      case "boolean":
+        return (
+          <Switch checked={value === "true"} onChange={(on) => set(String(on))} label={name} />
+        );
       case "equipment":
-        if (slot.list) {
-          return (
-            <EquipmentCheckboxList
-              equipments={options}
-              zoneChains={zoneChains}
-              value={value}
-              onChange={onChange}
-            />
-          );
-        }
-        if (!grouped && (slot.constraints?.crossZone || slot.constraints?.includeDescendants)) {
-          return (
-            <SingleEquipmentZonePicker
-              value={value}
-              onChange={onChange}
-              equipments={options}
-              zones={zones}
-            />
-          );
-        }
         return (
           <select
-            id={id}
+            {...field}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className={CONTROL}
+            onChange={(e) => set(e.target.value)}
+            className={`${CONTROL} ${border} w-full`}
           >
-            <option value="">{t("common.select")}</option>
-            <EquipmentOptions equipments={options} zoneChains={zoneChains} />
+            <option value="">{t(slot.required ? "recipes.form.choose" : "common.none")}</option>
+            <EquipmentChoices slot={slot} form={form} value={value} />
           </select>
         );
       case "data-key": {
         // The keys of the equipment picked in the recipe's first single slot.
         const source = recipe.slots.find((s) => s.type === "equipment" && !s.list);
-        const equipment = source && equipments.find((e) => e.id === params[source.id]);
+        const eq = source && form.equipments.find((e) => e.id === params[source.id]);
+        const keys = (eq?.dataBindings ?? []).map((b) => b.alias);
+        if (value && !keys.includes(value)) keys.unshift(value);
         return (
           <select
-            id={id}
+            {...field}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className={CONTROL}
+            onChange={(e) => set(e.target.value)}
+            className={`${CONTROL} ${border} w-full`}
           >
-            <option value="">{t("common.select")}</option>
-            {(equipment?.dataBindings ?? []).map((b) => (
-              <option key={b.alias} value={b.alias}>
-                {b.alias}
+            <option value="">{t(slot.required ? "recipes.form.choose" : "common.none")}</option>
+            {keys.map((key) => (
+              <option key={key} value={key}>
+                {key}
               </option>
             ))}
           </select>
         );
       }
-      case "duration":
-        return (
-          <DurationInput
-            id={id}
-            value={value}
-            onChange={onChange}
-            placeholder={
-              slot.defaultValue ? String(durationToMinutes(String(slot.defaultValue))) : undefined
-            }
-          />
-        );
       case "select":
-        if (slot.list) {
-          return (
-            <MultiSelectChips
-              slot={slot}
-              value={value}
-              onChange={onChange}
-              recipe={recipe}
-              lang={lang}
-            />
-          );
-        }
         return (
           <select
-            id={id}
-            value={String(params[slot.id] ?? slot.defaultValue ?? "")}
-            onChange={(e) => onChange(e.target.value)}
-            className={CONTROL}
+            {...field}
+            value={value || defaultValueOf(slot)}
+            onChange={(e) => set(e.target.value)}
+            className={`${CONTROL} ${border} w-full`}
           >
+            {!value && !defaultValueOf(slot) && (
+              <option value="">{t("recipes.form.choose")}</option>
+            )}
             {(slot.options ?? []).map((o) => (
               <option key={o.value} value={o.value}>
                 {recipeSlotOptionLabel(recipe, slot, o.value, lang)}
@@ -200,46 +184,168 @@ export function RecipeSlotField({
         );
       case "time":
         return (
-          <TimeInput
-            id={id}
+          <input
+            {...field}
+            type="time"
             value={value}
-            onChange={onChange}
-            placeholder={slot.defaultValue ? String(slot.defaultValue) : undefined}
+            onChange={(e) => set(e.target.value)}
+            className={`${CONTROL} ${border} w-36`}
           />
         );
+      case "number":
+      case "duration": {
+        const isDuration = slot.type === "duration";
+        return (
+          <span className="relative block">
+            <input
+              {...field}
+              type="number"
+              step="any"
+              inputMode="decimal"
+              min={slot.constraints?.min}
+              max={slot.constraints?.max}
+              value={isDuration ? minutesText(value) : value}
+              onChange={(e) => set(isDuration ? minutesToDuration(e.target.value) : e.target.value)}
+              placeholder={
+                isDuration ? minutesText(defaultValueOf(slot)) : defaultValueOf(slot) || undefined
+              }
+              className={`${CONTROL} ${border} ${NO_SPINNER} w-28 text-right tabular-nums`}
+              style={unit ? { paddingRight: `${unit.length + 1.75}ch` } : undefined}
+            />
+            {unit && (
+              <span
+                id={`${id}-unit`}
+                className="absolute inset-y-0 right-3 flex items-center text-small text-text-secondary pointer-events-none"
+              >
+                {unit}
+              </span>
+            )}
+          </span>
+        );
+      }
     }
     return (
       <input
-        id={id}
-        type={slot.type === "number" ? "number" : "text"}
-        min={slot.constraints?.min}
-        max={slot.constraints?.max}
+        {...field}
+        type="text"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={slot.defaultValue !== undefined ? String(slot.defaultValue) : undefined}
-        aria-invalid={limitError ? true : undefined}
-        aria-describedby={limitError ? errorId : undefined}
-        className={`${CONTROL} ${limitError ? "border-error" : ""}`}
+        onChange={(e) => set(e.target.value)}
+        placeholder={defaultValueOf(slot) || undefined}
+        className={`${CONTROL} ${border} w-full`}
       />
     );
   };
 
+  const isChips = slot.type === "select" && slot.list === true;
+  const narrow = ["boolean", "time", "number", "duration"].includes(slot.type);
+  const back = resetTo(slot, value);
+  return (
+    <div className="py-2">
+      <div className="min-h-10 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={isChips || slot.type === "boolean" ? undefined : id}
+            id={`${id}-label`}
+            className={`block text-body font-medium ${tone}`}
+          >
+            {label}
+          </label>
+          {notes}
+          {back !== null && (
+            <button
+              type="button"
+              onClick={() => set(back)}
+              className="hit-44 relative text-caption font-medium text-primary hover:underline underline-offset-2 cursor-pointer"
+            >
+              {back === ""
+                ? t("recipes.form.clear")
+                : t("recipes.form.reset", { value: valueText(back) })}
+            </button>
+          )}
+        </div>
+        {!isChips && <div className={narrow ? "shrink-0" : "w-1/2 shrink-0"}>{control()}</div>}
+      </div>
+      {isChips && (
+        <div role="group" aria-labelledby={`${id}-label`} className="mt-2 flex flex-wrap gap-1.5">
+          {(slot.options ?? []).map((o) => {
+            const chosen = value.split(",").filter(Boolean);
+            const on = chosen.includes(o.value);
+            return (
+              <button
+                key={o.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() =>
+                  set((on ? chosen.filter((v) => v !== o.value) : [...chosen, o.value]).join(","))
+                }
+                className={`min-h-11 sm:min-h-8 px-3 text-small font-medium rounded-sm transition-colors duration-150 cursor-pointer ${on ? choiceOn : choiceOff}`}
+              >
+                {recipeSlotOptionLabel(recipe, slot, o.value, lang)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  function valueText(raw: string): string {
+    if (slot.type === "select") return recipeSlotOptionLabel(recipe, slot, raw, lang);
+    if (slot.type === "duration") return formatDuration(durationToMinutes(raw) * 60);
+    if (slot.type !== "number") return raw;
+    return `${formatNumber(Number(raw))}${unit ? ` ${unit}` : ""}`;
+  }
+}
+
+/**
+ * What the button under a setting goes back to: the recipe's default, or
+ * nothing for an hour, which some browsers give no way to empty. Null: no button.
+ */
+function resetTo(slot: RecipeSlotDef, value: string): string | null {
+  const initial = defaultValueOf(slot);
+  if (slot.type === "boolean" || slot.list) return null;
+  if (initial === "") return slot.type === "time" && value && !slot.required ? "" : null;
+  return sameSlotValue(slot, value, initial) ? null : initial;
+}
+
+function minutesText(duration: string): string {
+  const minutes = durationToMinutes(duration);
+  return isNaN(minutes) ? "" : String(Math.round(minutes * 100) / 100);
+}
+
+/** The equipments of a dropdown, under their room when they come from several. */
+function EquipmentChoices({
+  slot,
+  form,
+  value,
+}: {
+  slot: RecipeSlotDef;
+  form: RecipeFormState;
+  value: string;
+}) {
+  const { t } = useTranslation();
+  const candidates = form.candidates(slot);
+  const rooms = form.allZones.filter((z) => candidates.some((e) => e.zoneId === z.id));
+  const option = (eq: { id: string; name: string }) => (
+    <option key={eq.id} value={eq.id}>
+      {eq.name}
+    </option>
+  );
+  // Set, but no longer offered: moved to another room, or deleted.
+  const lost = value !== "" && !candidates.some((e) => e.id === value);
+  const known = form.equipments.find((e) => e.id === value);
+  const placed = new Set(rooms.map((z) => z.id));
   return (
     <>
-      <label htmlFor={id} className={labelClassName}>
-        {name}
-        {slot.required && <span className="text-error ml-0.5">*</span>}
-      </label>
-      {control()}
-      {limitError && (
-        <p id={errorId} className="text-caption text-error mt-0.5">
-          {t(limitError.key, {
-            min: formatNumber(limitError.values.min),
-            max: formatNumber(limitError.values.max),
-          })}
-        </p>
-      )}
-      {helpText}
+      {lost && <option value={value}>{known?.name ?? t("recipes.form.gone")}</option>}
+      {rooms.length > 1
+        ? rooms.map((zone) => (
+            <optgroup key={zone.id} label={zone.label}>
+              {candidates.filter((e) => e.zoneId === zone.id).map(option)}
+            </optgroup>
+          ))
+        : candidates.filter((e) => placed.has(e.zoneId)).map(option)}
+      {candidates.filter((e) => !placed.has(e.zoneId)).map(option)}
     </>
   );
 }

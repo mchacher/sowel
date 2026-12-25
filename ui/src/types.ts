@@ -1368,6 +1368,11 @@ export interface RecipeSlotDef {
     includeDescendants?: boolean;
   };
   group?: string;
+  /** Written beside the value, e.g. "°C" or "W" (spec 254). Not translated. */
+  unit?: string;
+  /** Folded under « Advanced settings » (spec 254). As soon as one slot of a
+   *  recipe says so, the recipe decides for all of them. */
+  advanced?: boolean;
 }
 
 export interface RecipeSlotI18n {

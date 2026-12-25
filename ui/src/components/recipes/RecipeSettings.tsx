@@ -1,57 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, Copy, Loader2, Minus, Plus, Trash2, X } from "lucide-react";
-import { useRecipes } from "../../store/useRecipes";
-import { useEquipments } from "../../store/useEquipments";
-import { useZones } from "../../store/useZones";
-import { useZoneAggregation } from "../../store/useZoneAggregation";
-import type {
-  RecipeInfo,
-  RecipeInstance,
-  RecipeSlotDef,
-  EquipmentWithDetails,
-  ZoneWithChildren,
-} from "../../types";
-import { recipeName, recipeSlotName, recipeGroupLabel } from "../../lib/recipe-i18n";
-import { isSlotHidden, matchesEquipmentType } from "../../lib/recipe-slots";
-import {
-  groupSlots,
-  isGroupFilled,
-  isGroupRequired,
-  getGroupKeys,
-  groupGridClass,
-  hasLimitError,
-  isWideSlot,
-  focusFirstInvalid,
-} from "./recipe-slot-helpers";
-import { RecipeSlotField } from "./RecipeSlotField";
-import { useZoneOptions } from "./useZoneOptions";
-import { RecipeIconTile } from "./RecipeIconTile";
+import { ArrowLeft, Check, Copy, Loader2, Trash2, X } from "lucide-react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { apiErrorText } from "../../lib/api-error";
+import { recipeGroupLabel, recipeName, recipeSlotName } from "../../lib/recipe-i18n";
+import { useRecipes } from "../../store/useRecipes";
+import type { RecipeInfo, RecipeInstance } from "../../types";
 import { btnPrimary, btnSecondary } from "../ui/buttons";
-
-/** The slot values as the form edits them: strings, a list joined by commas. */
-function initialParams(recipe: RecipeInfo, instance: RecipeInstance): Record<string, string> {
-  const params: Record<string, string> = {};
-  for (const [key, val] of Object.entries(instance.params)) {
-    params[key] = Array.isArray(val) ? val.join(",") : String(val ?? "");
-  }
-  // Slots added by a newer recipe version get their default.
-  for (const slot of recipe.slots) {
-    if (!(slot.id in params)) {
-      params[slot.id] = slot.defaultValue !== undefined ? String(slot.defaultValue) : "";
-    }
-  }
-  return params;
-}
+import { RecipeForm } from "./RecipeForm";
+import { RecipeIconTile } from "./RecipeIconTile";
+import { useRecipeForm } from "./useRecipeForm";
 
 /**
  * A recipe instance's settings (spec 198): a 720 px dialog on a computer, a
- * full-screen page on a phone. The slot groups are sections; with more than
- * two, a rail on the left lists them. The fields, their validation and the
- * save call are those of the former inline form.
+ * full-screen page on a phone. The fields are those of the activation form
+ * (`RecipeForm`, spec 254); with more than two sections, a rail on the left
+ * lists them.
  */
 export function RecipeSettings({
   instance,
@@ -72,9 +37,10 @@ export function RecipeSettings({
   context: string;
   alarm: boolean;
   onClose: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  deleting: boolean;
+  /** Absent where the page does not offer them (the recipe's own page). */
+  onDuplicate?: () => void;
+  onDelete?: () => void;
+  deleting?: boolean;
   /** Where focus goes back on close: the row's opener (the « Réglages » button is gone). */
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
@@ -82,39 +48,9 @@ export function RecipeSettings({
   const lang = i18n.language.startsWith("fr") ? "fr" : "en";
   const isMobile = useIsMobile();
   const updateInstance = useRecipes((s) => s.updateInstance);
-  const allInstances = useRecipes((s) => s.instances);
-  const equipments = useEquipments((s) => s.equipments);
-  const zoneAggregation = useZoneAggregation((s) => s.data);
-  const zoneTree = useZones((s) => s.tree);
-  const { allZones, zoneChains } = useZoneOptions(zoneTree);
-  const zoneAndDescendantIds = useMemo(() => {
-    const ids = new Set<string>();
-    const collect = (nodes: ZoneWithChildren[], inside: boolean): void => {
-      for (const n of nodes) {
-        const here = inside || n.id === zoneId;
-        if (here) ids.add(n.id);
-        if (n.children.length > 0) collect(n.children, here);
-      }
-    };
-    collect(zoneTree, false);
-    return ids;
-  }, [zoneTree, zoneId]);
-  const [startParams] = useState(() => initialParams(recipe, instance));
-  const [editParams, setEditParams] = useState<Record<string, string>>(startParams);
-  // Refused saves: from the first one, the fields say what is wrong with them.
-  const [refusals, setRefusals] = useState(0);
+  const form = useRecipeForm({ recipe, zoneId, instance });
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
-  // Required groups and groups that already hold data are shown; the others
-  // wait behind their « + » button.
-  const [visibleGroups, setVisibleGroups] = useState<Set<string>>(
-    () =>
-      new Set(
-        getGroupKeys(recipe.slots).filter(
-          (gk) => isGroupRequired(gk, recipe.slots) || isGroupFilled(gk, recipe.slots, startParams),
-        ),
-      ),
-  );
   const [activeSection, setActiveSection] = useState<string | null>(null);
 
   // A modal (PluginDetailSheet pattern): focus moves in, Tab stays in, Escape
@@ -150,51 +86,19 @@ export function RecipeSettings({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  useEffect(() => {
-    if (refusals > 0) focusFirstInvalid(panelRef.current);
-  }, [refusals]);
   // A press that starts inside the dialog and ends on the backdrop (a text
   // selection dragged out) must not close it and drop the edits.
   const pressedOnBackdrop = useRef(false);
 
-  // Against what the form started from, not what is stored: a slot with no
-  // stored value starts from its default, which the user did not change.
-  const isSlotChanged = (slotId: string): boolean => {
-    const now = editParams[slotId] ?? "";
-    const before = startParams[slotId] ?? "";
-    const isBoolean = recipe.slots.find((s) => s.id === slotId)?.type === "boolean";
-    return isBoolean ? (now === "true") !== (before === "true") : now !== before;
-  };
-
   const handleSave = async () => {
-    if (!recipe) return;
-    setEditError("");
-    if (hasLimitError(filteredSlots, editParams, visibleGroups)) {
-      setRefusals((n) => n + 1);
-      return;
-    }
+    const { payload, offScreen } = form.check();
+    setEditError(
+      offScreen ? t("recipes.slotRequired", { name: recipeSlotName(recipe, offScreen, lang) }) : "",
+    );
+    if (!payload) return;
     setSaving(true);
-
-    const finalParams: Record<string, unknown> = {};
-    for (const slot of recipe.slots) {
-      const value = editParams[slot.id];
-      if (slot.required && !value) {
-        setEditError(t("recipes.slotRequired", { name: recipeSlotName(recipe, slot, lang) }));
-        setSaving(false);
-        return;
-      }
-      // Convert comma-separated string back to array for list slots
-      if (slot.type === "boolean") {
-        finalParams[slot.id] = value === "true";
-      } else if (slot.list) {
-        finalParams[slot.id] = value ? value.split(",").filter(Boolean) : [];
-      } else {
-        finalParams[slot.id] = value;
-      }
-    }
-
     try {
-      await updateInstance(instance.id, finalParams);
+      await updateInstance(instance.id, payload);
       onClose();
     } catch (err) {
       setEditError(apiErrorText(err, t));
@@ -203,251 +107,38 @@ export function RecipeSettings({
     }
   };
 
-  // Light IDs used by other recipe instances in this zone (exclude current instance)
-  const usedLightIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const inst of allInstances) {
-      if (inst.id === instance.id) continue;
-      if (inst.params.zone !== zoneId) continue;
-      // Support both legacy "light" (string) and new "lights" (array)
-      if (typeof inst.params.light === "string") ids.add(inst.params.light);
-      if (Array.isArray(inst.params.lights)) {
-        for (const id of inst.params.lights) {
-          if (typeof id === "string") ids.add(id);
-        }
-      }
-    }
-    return ids;
-  }, [allInstances, zoneId, instance.id]);
-
-  /** Equipment types that are global (not zone-scoped) — always shown regardless of zone. */
-  const GLOBAL_EQUIPMENT_TYPES = new Set(["weather", "weather_forecast"]);
-
-  const getEquipmentOptions = (slotId: string): EquipmentWithDetails[] => {
-    const slot = recipe?.slots.find((s) => s.id === slotId);
-    if (!slot) return [];
-
-    // Check if this slot targets a global equipment type or opts in to cross-zone selection.
-    const isGlobalSlot =
-      slot.constraints?.equipmentType &&
-      (Array.isArray(slot.constraints.equipmentType)
-        ? slot.constraints.equipmentType.some((t) => GLOBAL_EQUIPMENT_TYPES.has(t))
-        : GLOBAL_EQUIPMENT_TYPES.has(slot.constraints.equipmentType));
-    const isCrossZone = slot.constraints?.crossZone === true;
-    const includeDescendants = slot.constraints?.includeDescendants === true;
-
-    return equipments.filter((eq) => {
-      if (!isGlobalSlot && !isCrossZone) {
-        const allowed = includeDescendants
-          ? zoneAndDescendantIds.has(eq.zoneId)
-          : eq.zoneId === zoneId;
-        if (!allowed) return false;
-      }
-      if (slot.type === "equipment" && !slot.list && usedLightIds.has(eq.id)) return false;
-      if (slot.constraints?.equipmentType) {
-        return matchesEquipmentType(eq.type, slot.constraints.equipmentType);
-      }
-      return true;
-    });
-  };
-
-  // Hide luxThreshold when zone has no lux sensor
-  const shouldShowSlot = (slotId: string): boolean => {
-    if (slotId === "luxThreshold") {
-      const agg = zoneAggregation[zoneId];
-      return agg?.luminosity !== undefined && agg?.luminosity !== null;
-    }
-    if (slotId === "buttons") {
-      return equipments.some((eq) => eq.type === "button");
-    }
-    return true;
-  };
-
-  const domPrefix = `recipe-settings-${instance.id}`;
-  const sectionDomId = (key: string) => `${domPrefix}-${key}`;
-
-  // The sections the rail lists, in the body's order.
-  const filteredSlots = recipe.slots.filter(
-    (slot) => slot.id !== "zone" && shouldShowSlot(slot.id),
-  );
-  // Each ungrouped slot is a chunk of its own: a run of them is one « Général »
-  // section, which the rail points at its first chunk.
-  const sections: { key: string; label: string; changed: boolean }[] = [];
-  groupSlots(filteredSlots).forEach((chunk, i, chunks) => {
-    const changed = chunk.slots.some((sl) => isSlotChanged(sl.id));
-    if (chunk.group) {
-      if (visibleGroups.has(chunk.group)) {
-        sections.push({
-          key: chunk.group,
-          label: recipeGroupLabel(recipe, chunk.group, lang),
-          changed,
-        });
-      }
-      return;
-    }
-    if (i > 0 && chunks[i - 1].group === null) {
-      const run = sections[sections.length - 1];
-      if (run) run.changed = run.changed || changed;
-      return;
-    }
-    sections.push({ key: `general-${i}`, label: t("recipes.settingsGeneral"), changed });
-  });
+  const sections = form.sections.map((section) => ({
+    key: section.key,
+    kind: section.kind,
+    label:
+      section.kind === "group"
+        ? recipeGroupLabel(recipe, section.key, lang)
+        : t(section.kind === "advanced" ? "recipes.house.advanced" : "recipes.settingsGeneral"),
+    changed: section.slots.some((s) => form.isShown(s) && form.isChanged(s)),
+  }));
   const showRail = !isMobile && sections.length > 2;
-
-  // What the footer counts: only the slots the form shows (a hidden slot with a
-  // new default is no change the user made).
-  const changedCount = filteredSlots.filter(
-    (slot) => !isSlotHidden(slot, editParams, recipe.slots) && isSlotChanged(slot.id),
-  ).length;
-  const hasChanges = changedCount > 0;
-  // A required setting added by a newer version is shown with its default but
-  // not stored: saving must stay possible, or it would never be.
-  const hasUnsavedDefault = filteredSlots.some(
-    (slot) => slot.required && !(slot.id in instance.params) && editParams[slot.id] !== "",
-  );
+  const hasChanges = form.changedCount > 0;
 
   const goTo = (key: string) => {
     setActiveSection(key);
-    document
-      .getElementById(sectionDomId(key))
-      ?.scrollIntoView({ block: "start", behavior: "smooth" });
+    form.setPicking(null);
+    if (key === "advanced") form.setAdvancedOpen(true);
+    // Once the form is back in place of a list, or the section unfolded.
+    requestAnimationFrame(() =>
+      document
+        .getElementById(form.sectionDomId(key))
+        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
   };
 
-  const field = (slot: RecipeSlotDef, grouped: boolean) => (
-    <RecipeSlotField
-      slot={slot}
-      recipe={recipe}
-      lang={lang}
-      params={editParams}
-      onChange={(v) => setEditParams((prev) => ({ ...prev, [slot.id]: v }))}
-      equipments={equipments}
-      options={slot.type === "equipment" ? getEquipmentOptions(slot.id) : []}
-      zones={allZones}
-      zoneChains={zoneChains}
-      grouped={grouped}
-      changed={isSlotChanged(slot.id)}
-      showErrors={refusals > 0}
-    />
-  );
-
-  const fields = (
-    <>
-      {(() => {
-        const filteredSlots = recipe.slots.filter(
-          (slot) => slot.id !== "zone" && shouldShowSlot(slot.id),
-        );
-        const chunks = groupSlots(filteredSlots);
-        const allGroupKeys = getGroupKeys(recipe.slots);
-        const hiddenGroups = allGroupKeys.filter((gk) => !visibleGroups.has(gk));
-        return (
-          <>
-            {chunks.map((chunk, chunkIndex) => {
-              // Grouped slots — render as compact inline row
-              if (chunk.group) {
-                if (!visibleGroups.has(chunk.group)) return null;
-                const groupKey = chunk.group;
-                const shown = chunk.slots.filter((s) => !isSlotHidden(s, editParams, recipe.slots));
-                const short = shown.filter((s) => !isWideSlot(s));
-                const wide = (type: RecipeSlotDef["type"]) =>
-                  shown
-                    .filter((s) => isWideSlot(s) && s.type === type)
-                    .map((slot) => <div key={slot.id}>{field(slot, true)}</div>);
-                return (
-                  <section
-                    key={groupKey}
-                    id={sectionDomId(groupKey)}
-                    aria-label={recipeGroupLabel(recipe, groupKey, lang)}
-                    className="mb-4 scroll-mt-3"
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="text-small font-semibold text-text">
-                        {recipeGroupLabel(recipe, groupKey, lang)}
-                      </h3>
-                      {!isGroupRequired(groupKey, recipe.slots) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = { ...editParams };
-                            for (const s of chunk.slots) next[s.id] = "";
-                            setEditParams(next);
-                            setVisibleGroups((prev) => {
-                              const n = new Set(prev);
-                              n.delete(groupKey);
-                              return n;
-                            });
-                          }}
-                          className="p-0.5 rounded-sm text-text-tertiary hover:text-error hover:bg-error/5 transition-colors duration-150"
-                          title={t("common.delete")}
-                        >
-                          <Minus size={14} strokeWidth={1.5} />
-                        </button>
-                      )}
-                    </div>
-                    <div className="space-y-2.5">
-                      {wide("equipment")}
-                      {short.length > 0 && (
-                        <div className={groupGridClass(short.length)}>
-                          {short.map((slot) => (
-                            <div key={slot.id}>{field(slot, true)}</div>
-                          ))}
-                        </div>
-                      )}
-                      {wide("zone")}
-                      {wide("select")}
-                    </div>
-                  </section>
-                );
-              }
-              // Ungrouped — render each slot individually (original logic)
-              return (
-                <section
-                  key={`general-${chunkIndex}`}
-                  id={sectionDomId(`general-${chunkIndex}`)}
-                  className="scroll-mt-3"
-                >
-                  {chunk.slots.map((slot) =>
-                    isSlotHidden(slot, editParams, recipe.slots) ? null : (
-                      <div
-                        key={slot.id}
-                        className={`mb-2.5 pl-2 border-l-2 transition-colors duration-150 ${isSlotChanged(slot.id) ? "border-primary" : "border-transparent"}`}
-                      >
-                        {field(slot, false)}
-                      </div>
-                    ),
-                  )}
-                </section>
-              );
-            })}
-            {/* Add group button */}
-            {hiddenGroups.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2.5">
-                {hiddenGroups.map((gk) => (
-                  <button
-                    key={gk}
-                    type="button"
-                    onClick={() => {
-                      setVisibleGroups((prev) => new Set([...prev, gk]));
-                    }}
-                    className="flex items-center gap-1.5 text-caption text-primary hover:text-primary-hover transition-colors duration-150"
-                  >
-                    <Plus size={14} strokeWidth={1.5} />
-                    {recipeGroupLabel(recipe, gk, lang)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        );
-      })()}
-    </>
-  );
+  const fields = <RecipeForm form={form} lang={lang} />;
 
   const name = recipeName(recipe, lang);
   const saveButton = (
     <button
       type="button"
       onClick={handleSave}
-      disabled={saving || !(hasChanges || hasUnsavedDefault)}
+      disabled={saving || !(hasChanges || form.hasUnsavedDefault)}
       className={btnPrimary}
     >
       {saving ? (
@@ -581,23 +272,27 @@ export function RecipeSettings({
         </div>
         <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-t border-border-light">
           {/* Duplicate / delete: config and destructive, desktop only, away from Save. */}
-          <button
-            type="button"
-            onClick={onDuplicate}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-caption font-medium text-text-secondary rounded-sm hover:text-primary hover:bg-primary/5 transition-colors duration-150"
-          >
-            <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
-            {t("recipes.duplicateAction")}
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={deleting}
-            className="inline-flex items-center gap-1 px-2 py-1.5 text-caption font-medium text-error rounded-sm hover:bg-error/5 transition-colors duration-150 disabled:opacity-50"
-          >
-            <Trash2 size={12} strokeWidth={1.5} aria-hidden="true" />
-            {t("common.delete")}
-          </button>
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={onDuplicate}
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-caption font-medium text-text-secondary rounded-sm hover:text-primary hover:bg-primary/5 transition-colors duration-150"
+            >
+              <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
+              {t("recipes.duplicateAction")}
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-caption font-medium text-error rounded-sm hover:bg-error/5 transition-colors duration-150 disabled:opacity-50"
+            >
+              <Trash2 size={12} strokeWidth={1.5} aria-hidden="true" />
+              {t("common.delete")}
+            </button>
+          )}
           <span className="flex-1" />
           {editError ? (
             <span role="alert" className="text-caption text-error">
@@ -606,7 +301,7 @@ export function RecipeSettings({
           ) : (
             <span className="text-caption text-text-tertiary">
               {hasChanges
-                ? t("recipes.settingsChangeCount", { count: changedCount })
+                ? t("recipes.settingsChangeCount", { count: form.changedCount })
                 : t("recipes.settingsNoChange")}
             </span>
           )}
