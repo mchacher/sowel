@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, userEvent } from "../../test-utils";
+import { fireEvent, render, screen, userEvent } from "../../test-utils";
 import { AddRecipeForm } from "./AddRecipeForm";
 import { RecipeSettings } from "./RecipeSettings";
 import { formSections, isExtraGroup, slotLimitError, toPayload } from "./recipe-slot-helpers";
@@ -54,7 +54,7 @@ const instance = (params: Record<string, unknown>): RecipeInstance => ({
   state: {},
 });
 
-function openSettings(params: Record<string, unknown>) {
+function openSettings(params: Record<string, unknown>, onClose = vi.fn()) {
   const updateInstance = vi.fn().mockResolvedValue(undefined);
   useRecipes.setState({ instances: [], updateInstance });
   render(
@@ -64,7 +64,7 @@ function openSettings(params: Record<string, unknown>) {
       zoneId="z"
       context=""
       alarm={false}
-      onClose={vi.fn()}
+      onClose={onClose}
       onDuplicate={vi.fn()}
       onDelete={vi.fn()}
       deleting={false}
@@ -155,6 +155,47 @@ describe("recipe slot fields", () => {
       "ri",
       expect.objectContaining({ groupedZones: ["z"] }),
     );
+  });
+
+  it("steps back from a list whatever holds the focus", async () => {
+    const onClose = vi.fn();
+    openSettings({ groupedDelay: "45m", groupedZones: ["gone"] }, onClose);
+    await openZones();
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("percent")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("steps back from a list with the arrow of the phone page", async () => {
+    window.matchMedia = ((media: string) => ({
+      matches: true,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const onClose = vi.fn();
+    openSettings({ groupedDelay: "45m" }, onClose);
+    await openZones();
+    await userEvent.click(screen.getByLabelText("Salon"));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onClose).not.toHaveBeenCalled();
+    const line = screen.getByRole("button", { name: /^groupedZones/ });
+    expect(line.textContent).toContain("Salon");
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("goes to the refused field when saved from a list", async () => {
+    const updateInstance = openSettings({ groupedDelay: "45m", percent: "99" });
+    // The value came from the API: change another one to be able to save.
+    await userEvent.click(screen.getByRole("switch", { name: "groupedFlag" }));
+    await openZones();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateInstance).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText("percent"));
   });
 
   it("stores a part of a minute in seconds, the only form the engine reads", async () => {
@@ -337,8 +378,15 @@ describe("recipe slot fields", () => {
         />,
       );
       expect(screen.getByRole("option", { name: "Deleted equipment" })).toBeTruthy();
-      await userEvent.click(screen.getByRole("button", { name: /^shutters/ }));
+      // Two in the house, and the deleted one: not « 2 of 2 », one is not ticked.
+      const line = screen.getByRole("button", { name: /^shutters/ });
+      expect(line.textContent).toContain("2 of 3");
+      await userEvent.click(line);
       await userEvent.click(screen.getByLabelText("Deleted equipment"));
+      // Its line is gone: the focus stays in the page.
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: /^Back to the settings/ }),
+      );
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(updateInstance).toHaveBeenCalledWith(
         "ri",
@@ -408,6 +456,12 @@ describe("the rules of the form", () => {
       true,
       false,
     ]);
+    // An advanced setting is shown elsewhere: it does not hide its group.
+    const tuned = [
+      slot("t", { group: "g", defaultValue: 1 }),
+      slot("u", { group: "g", advanced: true }),
+    ];
+    expect(isExtraGroup("g", tuned)).toBe(false);
   });
 
   it("sends lists as arrays and boxes as booleans", () => {

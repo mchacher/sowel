@@ -126,8 +126,10 @@ export function isSlotSet(slot: RecipeSlotDef, params: Record<string, string>): 
  * slots all have a default already acts, so it always shows.
  */
 export function isExtraGroup(group: string, slots: RecipeSlotDef[]): boolean {
-  if (isGroupRequired(group, slots)) return false;
-  return slots.some((s) => s.group === group && defaultValueOf(s) === "" && s.type !== "boolean");
+  // The advanced settings of the group are shown elsewhere (spec 254).
+  const own = slots.filter((s) => s.group === group && !s.advanced);
+  if (isGroupRequired(group, own)) return false;
+  return own.some((s) => defaultValueOf(s) === "" && s.type !== "boolean");
 }
 
 /** The params to send: arrays and booleans back from the form's strings. */

@@ -79,7 +79,7 @@ export function useRecipeForm({
         getGroupKeys(recipe.slots).filter(
           (group) =>
             !isExtraGroup(group, recipe.slots) ||
-            recipe.slots.some((s) => s.group === group && isSlotSet(s, start)),
+            recipe.slots.some((s) => s.group === group && !s.advanced && isSlotSet(s, start)),
         ),
       ),
   );
@@ -152,7 +152,7 @@ export function useRecipeForm({
     openGroup: (key: string) => setOpenGroups((prev) => new Set([...prev, key])),
     /** Back to what the group is before anyone opens it. */
     removeGroup: (key: string) => {
-      const inGroup = recipe.slots.filter((s) => s.group === key);
+      const inGroup = recipe.slots.filter((s) => s.group === key && !s.advanced);
       setParams((p) => ({
         ...p,
         ...Object.fromEntries(inGroup.map((s) => [s.id, defaultValueOf(s)])),

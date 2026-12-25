@@ -19,12 +19,6 @@ export function RecipeForm({ form, lang }: { form: RecipeFormState; lang: string
   const { recipe } = form;
   const picked = form.picking && recipe.slots.find((s) => s.id === form.picking);
 
-  // A refused submit: to the first field that says why.
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (form.refusals > 0) focusFirstInvalid(body.current);
-  }, [form.refusals]);
-
   // Back from a list, on the line that opened it.
   const lastPicked = useRef<string | null>(null);
   useEffect(() => {
@@ -34,6 +28,13 @@ export function RecipeForm({ form, lang }: { form: RecipeFormState; lang: string
       lastPicked.current = null;
     }
   }, [form.picking, form.domId]);
+
+  // A refused submit: to the first field that says why. After the effect
+  // above, which would otherwise win when a list was open.
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (form.refusals > 0) focusFirstInvalid(body.current);
+  }, [form.refusals]);
 
   const rows = (section: FormSection) => (
     <div className="divide-y divide-border-light">

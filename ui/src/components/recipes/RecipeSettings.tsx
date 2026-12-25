@@ -171,7 +171,8 @@ export function RecipeSettings({
         <div className="grid grid-cols-[44px_1fr_44px] items-center border-b border-border-light pt-[env(safe-area-inset-top)]">
           <button
             type="button"
-            onClick={onClose}
+            // From a list, back to the form: leaving would drop the edits.
+            onClick={() => (form.picking ? form.setPicking(null) : onClose())}
             aria-label={t("common.back")}
             className="w-11 h-11 flex items-center justify-center text-primary"
           >

@@ -27,6 +27,19 @@ export function RecipeSlotPicker({
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), []);
 
+  // One step back, not out of the window with everything typed in it. Caught
+  // before any host's own listener, wherever the focus is.
+  const { setPicking } = form;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setPicking(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [setPicking]);
+
   const zoneOf = new Map(form.allZones.map((z) => [z.id, z.label]));
   const order = new Map(form.allZones.map((z, i) => [z.id, i]));
   const offered = slot.type === "zone" ? [] : form.candidates(slot);
@@ -52,17 +65,7 @@ export function RecipeSlotPicker({
   const allOn = items.length > 0 && items.every((i) => selected.includes(i.id));
 
   return (
-    <div
-      role="group"
-      aria-label={name}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        // One step back, not out of the window with everything typed in it.
-        e.stopPropagation();
-        e.nativeEvent.stopPropagation();
-        form.setPicking(null);
-      }}
-    >
+    <div role="group" aria-label={name}>
       <div className="flex items-center justify-between gap-3 mb-1">
         <button
           ref={back}
@@ -99,13 +102,15 @@ export function RecipeSlotPicker({
               type="checkbox"
               className="w-4 h-4 shrink-0"
               checked={selected.includes(item.id)}
-              onChange={() =>
+              onChange={() => {
                 set(
                   selected.includes(item.id)
                     ? selected.filter((id) => id !== item.id)
                     : [...selected, item.id],
-                )
-              }
+                );
+                // Its line goes away with the tick: keep the focus in the page.
+                if (lost.includes(item.id)) back.current?.focus();
+              }}
             />
             <span className="min-w-0 truncate">{item.name}</span>
             {item.note && (

@@ -93,7 +93,9 @@ export function RecipeSlotField({
   // A list of equipments or zones is one line, which opens its own page.
   if (slot.list && slot.type !== "select") {
     const ids = selectedIds(slot, value, form.allZones);
-    const total = slot.type === "zone" ? form.allZones.length : form.candidates(slot).length;
+    // What is offered, plus what is ticked but no longer offered.
+    const offered = slot.type === "zone" ? form.allZones : form.candidates(slot);
+    const total = new Set([...offered.map((o) => o.id), ...ids]).size;
     const only =
       ids.length === 1 &&
       (slot.type === "zone"
@@ -115,8 +117,7 @@ export function RecipeSlotField({
           <span className="truncate">
             {ids.length === 0
               ? t(slot.required ? "recipes.form.choose" : "common.none")
-              : only ||
-                t("recipes.form.count", { n: ids.length, total: Math.max(total, ids.length) })}
+              : only || t("recipes.form.count", { n: ids.length, total })}
           </span>
           <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
         </span>
@@ -266,7 +267,12 @@ export function RecipeSlotField({
         {!isChips && <div className={narrow ? "shrink-0" : "w-1/2 shrink-0"}>{control()}</div>}
       </div>
       {isChips && (
-        <div role="group" aria-labelledby={`${id}-label`} className="mt-2 flex flex-wrap gap-1.5">
+        <div
+          role="group"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy}
+          className="mt-2 flex flex-wrap gap-1.5"
+        >
           {(slot.options ?? []).map((o) => {
             const chosen = value.split(",").filter(Boolean);
             const on = chosen.includes(o.value);

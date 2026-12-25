@@ -74,7 +74,7 @@ On a computer, a list of the sections stands on the left when there are more tha
 | ----------- | ---------------------------------------------------------------------- |
 | Window      | `role="dialog" aria-modal="true"`, focus kept inside, given back after |
 | Name        | `<label for>` on every field                                           |
-| Description | `aria-describedby`: unit, help, error                                  |
+| Description | `aria-describedby`: unit, help, error (not on a switch or a list line) |
 | Required    | `aria-required`; the `*` is hidden from screen readers                 |
 | Error       | `aria-invalid`, message in `role="alert"`                              |
 
