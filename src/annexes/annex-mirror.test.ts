@@ -596,7 +596,6 @@ describe("link loss", () => {
     const points: unknown[] = [];
     const influx = { isConnected: () => true, writePoint: (p: unknown) => points.push(p) };
     const history = new HistoryWriter(
-      db,
       bus,
       new SettingsManager(db),
       equipments,

@@ -1,4 +1,3 @@
-import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { SettingsManager } from "../core/settings-manager.js";
@@ -130,7 +129,6 @@ export class HistoryWriter {
   private maxWriteInterval = DEFAULT_MAX_WRITE_INTERVAL;
 
   constructor(
-    _db: Database.Database,
     eventBus: EventBus,
     settingsManager: SettingsManager,
     equipmentManager: EquipmentManager,

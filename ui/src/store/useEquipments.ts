@@ -13,7 +13,6 @@ import {
   addOrderBinding as apiAddOrderBinding,
   removeOrderBinding as apiRemoveOrderBinding,
 } from "../api";
-import { useOrderTiming } from "./useOrderTiming";
 import { coalesceCalls } from "../lib/coalesce-calls";
 import { apiErrorText } from "../lib/api-error";
 
@@ -100,7 +99,6 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
   },
 
   executeOrder: async (equipmentId, alias, value) => {
-    useOrderTiming.getState().markSent(equipmentId, alias);
     await apiExecuteOrder(equipmentId, alias, value);
   },
 
@@ -149,7 +147,6 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
   },
 
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
-    useOrderTiming.getState().markReceived(equipmentId, alias);
     // Spec 253: a camera's monitoring is turned off, whatever the page shown.
     if (
       value === false &&

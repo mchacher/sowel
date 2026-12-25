@@ -231,17 +231,6 @@ export class InfluxClient {
     }
   }
 
-  /** Force flush buffered writes. */
-  async flush(): Promise<void> {
-    if (!this.writeApi) return;
-    try {
-      await this.writeApi.flush();
-    } catch (err) {
-      this.tickError();
-      this.logger.warn({ err }, "Error flushing InfluxDB write buffer");
-    }
-  }
-
   /** Get the current config (org/bucket needed by query builder). */
   getConfig(): InfluxConfig | null {
     return this.config;
