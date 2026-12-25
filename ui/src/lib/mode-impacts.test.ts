@@ -32,6 +32,11 @@ describe("orderDetail", () => {
     ]);
   });
 
+  it("finds the relay's order by its category, whatever its alias", () => {
+    const relay = equipment("heater", [{ alias: "power", category: "toggle_power" }]);
+    expect(say(relay, "power", "ON")).toBe("Éco");
+  });
+
   it("reads a pilot-wire module's mode, and leaves its state order alone", () => {
     const pilot = equipment("heater", [
       { alias: "pilot_wire_mode", category: "set_pilot_wire_mode" },

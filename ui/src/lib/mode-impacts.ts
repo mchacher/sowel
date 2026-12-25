@@ -6,6 +6,7 @@ import { formatPercent } from "./format";
 import {
   isPilotWireMode,
   PILOT_WIRE_ORDER_CATEGORY,
+  relayToggle,
   resolveHeaterState,
   type PilotWireMode,
 } from "./heater-contract";
@@ -24,7 +25,7 @@ function heaterOrderMode(action: OrderAction, eq: EquipmentWithDetails): PilotWi
     return isPilotWireMode(action.value) ? action.value : null;
   }
   const { wiring } = resolveHeaterState(eq.dataBindings, eq.orderBindings);
-  if (wiring !== "relay" || action.orderAlias !== "state") return null;
+  if (wiring !== "relay" || action.orderAlias !== relayToggle(eq.orderBindings)?.alias) return null;
   // An order carries the value the relay then reports: ON is eco, OFF comfort.
   return resolveHeaterState([{ alias: "state", value: action.value }], []).mode;
 }

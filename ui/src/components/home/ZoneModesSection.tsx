@@ -796,6 +796,21 @@ function SmartOrderPicker({
     );
   }
 
+  // A heater's relay is worded as the mode it sets, like its saved line.
+  const toggleLabel = (val: string, plain: string): string =>
+    equipment.type === "heater" && toggleAlias
+      ? orderDetail(
+          {
+            type: "order",
+            equipmentId: equipment.id,
+            orderAlias: toggleAlias,
+            value: JSON.parse(val),
+          },
+          equipment,
+          t,
+        )
+      : plain;
+
   if (toggleAlias && orders.length <= 2) {
     return (
       <div className="inline-flex">
@@ -803,13 +818,13 @@ function SmartOrderPicker({
           onClick={() => onSelect(toggleAlias, onVal)}
           className={seg(isActive(toggleAlias, onVal), "first")}
         >
-          ON
+          {toggleLabel(onVal, "ON")}
         </button>
         <button
           onClick={() => onSelect(toggleAlias, offVal)}
           className={seg(isActive(toggleAlias, offVal), "last")}
         >
-          OFF
+          {toggleLabel(offVal, "OFF")}
         </button>
       </div>
     );
