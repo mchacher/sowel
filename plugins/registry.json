@@ -2218,7 +2218,7 @@
     "icon": "Sun",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-sunbath-shutters",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "tags": [
       "shutter",
       "solar",
@@ -2234,7 +2234,7 @@
     },
     "sowelVersion": ">=1.101.0",
     "owner": "mchacher",
-    "sha256": "3ff01932dec51f5488091f787f901f99a5ac8262c5802aff17ed5fb6d22ca1fd"
+    "sha256": "c9f1526378bca0a1a3d648293082864771947f6b22fb2cdce19764fea86d66d6"
   },
   {
     "id": "runtime-guard",
