@@ -11,6 +11,28 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.107.x : Des réglages de recette lisibles sur téléphone
+
+### v1.107.0 — 2026-12-25 { #v1-107-0 }
+
+Les réglages d'une recette ont un nouveau formulaire, le même pour l'activer et pour la modifier, pensé d'abord pour le téléphone.
+
+- Feat (recettes) : **un seul formulaire pour les réglages d'une recette** (spec 254, #1570).
+  - Un réglage par ligne : son nom et son aide à gauche, sa valeur à droite.
+  - Une liste de volets ou de pièces s'ouvre sur sa propre page, avec **Tout cocher**. Revenir en arrière garde ce que vous avez saisi.
+  - Les réglages dont on peut se passer sont repliés sous **Réglages avancés**. Ils s'ouvrent d'eux-mêmes quand vous en avez changé un.
+  - **Rétablir** remet la valeur par défaut de la recette. Une valeur absente ou fausse est signalée sous son champ.
+  - Les réglages s'ouvrent aussi depuis la page de la recette, pour chaque pièce où elle tourne.
+- Fix (recettes) : **quatre défauts de l'ancien formulaire** (#1568) : la première lettre d'une pièce était coupée, certaines durées s'affichaient « 45m », un réglage pouvait passer pour modifié sans que personne y ait touché, et une valeur hors limites n'était pas signalée.
+- Fix (interface) : **un mode dit ce qu'il fait avec des mots clairs** (#1569, #1571) : « Thermostat présence, Poêle » au lieu de `presence-thermostat`, « Éco » au lieu de `state = true`, « Consigne 17,0 °C » au lieu de `setpoint = 17`.
+- Nouvelle recette : **Bain de soleil** (#1560). En hiver, quand la maison est vide, elle ouvre les volets dès que les panneaux solaires indiquent que le soleil est vraiment là, et les ferme quand il part. Il lui faut un compteur de production solaire, ou un panneau, et une température extérieure. La version 0.1.4 demande Sowel 1.107.0.
+- Plugin, à mettre à jour depuis **Connexions** : **Zigbee2MQTT 2.13.1**. Un volet Schneider S520567 envoyé à 100 % s'ouvrait, redescendait, et restait affiché ouvert. Il reste maintenant ouvert. D'ici la mise à jour, utilisez le bouton **Ouvrir** plutôt que le curseur à 100 %.
+- Pour les développeurs de recettes : deux champs facultatifs sur un slot, `unit` et `advanced`. Les recettes existantes marchent telles quelles.
+- Chore (dépendances) : mises à jour mineures des bibliothèques (#1553 à #1557).
+- Docs : [Recettes](user/recipes.md), [Modes](user/modes.md) et [Développement de recettes](technical/recipe-development.md).
+
+---
+
 ## 1.106.x : Les caméras sur l'accueil, et prévenu avec un seul interrupteur
 
 ### v1.106.1 — 2026-12-24 { #v1-106-1 }

@@ -11,6 +11,28 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.107.x: Recipe settings that read well on a phone
+
+### v1.107.0 — 2026-12-25 { #v1-107-0 }
+
+The settings of a recipe have a new form, the same when you activate it and when you change it, made for a phone first.
+
+- Feat (recipes): **one form for the settings of a recipe** (spec 254, #1570).
+  - One setting per line: its name and help on the left, its value on the right.
+  - A list of shutters or rooms opens on its own page, with **Check all**. Going back keeps what you typed.
+  - The settings you can ignore are folded under **Advanced settings**. They open by themselves when you changed one.
+  - **Restore** puts the recipe's default back. A missing or wrong value is said under its field.
+  - The settings also open from the recipe's page, for each room it runs in.
+- Fix (recipes): **four faults of the old form** (#1568): the first letter of a room was cut off, some durations showed as « 45m », a setting could read as changed when nobody touched it, and a value out of its limits was not said.
+- Fix (ui): **a mode says what it does in plain words** (#1569, #1571): « Presence thermostat, Stove » instead of `presence-thermostat`, « Eco » instead of `state = true`, « Setpoint 17.0 °C » instead of `setpoint = 17`.
+- New recipe: **Sunbath shutters** (#1560). In winter, while nobody is home, it opens the shutters when the solar panels say the sun is really there, and closes them when it goes. It needs a solar production meter, or one panel, and an outdoor temperature. Version 0.1.4 needs Sowel 1.107.0.
+- Plugin, to update from **Connections**: **Zigbee2MQTT 2.13.1**. A Schneider S520567 shutter sent to 100% opened, came back down, and still read as open. It now stays open. Until you update, use the **Open** button rather than the slider at 100%.
+- For recipe developers: two optional fields on a slot, `unit` and `advanced`. Existing recipes work as they are.
+- Chore (deps): minor updates of the libraries (#1553 to #1557).
+- Docs: [Recipes](user/recipes.md), [Modes](user/modes.md) and [Recipe development](technical/recipe-development.md).
+
+---
+
 ## 1.106.x: Cameras on the dashboard, and notified in one switch
 
 ### v1.106.1 — 2026-12-24 { #v1-106-1 }

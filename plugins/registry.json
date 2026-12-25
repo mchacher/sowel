@@ -7,18 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.13.0",
-    "tags": [
-      "zigbee",
-      "mqtt",
-      "z2m",
-      "sensors",
-      "lights",
-      "switches"
-    ],
+    "version": "2.13.1",
+    "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
-    "sha256": "7ee78d107361f998c03ccb4964d7659be7050b6445bad75a62744589c5b248ed",
+    "sha256": "879178d5b97b1778ba0404189b800cc8dabbf75d3defbf49368e27943b9f09f6",
     "connection": {
       "name": {
         "en": "Zigbee",
@@ -176,12 +169,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
     "version": "2.4.2",
-    "tags": [
-      "lora",
-      "mqtt",
-      "iot",
-      "sensors"
-    ],
+    "tags": ["lora", "mqtt", "iot", "sensors"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
     "sha256": "d23347607fcbec7dad42c6897082dbaf621a1a1eaddcecbfce9a51e4db3e3507",
@@ -199,9 +187,7 @@
         "en": "lora2mqtt gateway",
         "fr": "Passerelle lora2mqtt"
       },
-      "keywords": [
-        "lora2mqtt"
-      ],
+      "keywords": ["lora2mqtt"],
       "kind": "push",
       "menu": {
         "en": "the settings of the lora2mqtt gateway",
@@ -281,13 +267,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tasmota",
     "version": "1.2.0",
-    "tags": [
-      "tasmota",
-      "sonoff",
-      "mqtt",
-      "switch",
-      "shutter"
-    ],
+    "tags": ["tasmota", "sonoff", "mqtt", "switch", "shutter"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
     "sha256": "59efceb66b53b164f754cd17696ce0ef0021af6098e28027affb1f61914667f5",
@@ -302,12 +282,7 @@
       },
       "group": "devices",
       "featured": true,
-      "keywords": [
-        "sonoff",
-        "nous",
-        "athom",
-        "wifi"
-      ],
+      "keywords": ["sonoff", "nous", "athom", "wifi"],
       "kind": "push",
       "menu": {
         "en": "Configuration, then Configure MQTT",
@@ -393,13 +368,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-panasonic-cc",
     "version": "2.3.3",
-    "tags": [
-      "panasonic",
-      "ac",
-      "heating",
-      "cooling",
-      "comfort-cloud"
-    ],
+    "tags": ["panasonic", "ac", "heating", "cooling", "comfort-cloud"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
     "sha256": "446d4e8d220a38d5de607317be83b04e14c201f1beefd60edeb65ae2777e1cd7",
@@ -415,12 +384,7 @@
       "group": "climate",
       "featured": true,
       "account": "Panasonic Comfort Cloud",
-      "keywords": [
-        "pac",
-        "clim",
-        "comfort cloud",
-        "hvac"
-      ],
+      "keywords": ["pac", "clim", "comfort cloud", "hvac"],
       "kind": "account",
       "guide": {
         "how": {
@@ -488,12 +452,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-mcz-maestro",
     "version": "2.2.0",
-    "tags": [
-      "mcz",
-      "pellet",
-      "stove",
-      "heating"
-    ],
+    "tags": ["mcz", "pellet", "stove", "heating"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
     "sha256": "a91329646dddc5200268cb226a8b4edc508ea5c9998151e42b1a637667961986",
@@ -511,12 +470,7 @@
         "en": "The Maestro app",
         "fr": "L'application Maestro"
       },
-      "keywords": [
-        "pellet",
-        "granulés",
-        "maestro",
-        "chauffage"
-      ],
+      "keywords": ["pellet", "granulés", "maestro", "chauffage"],
       "kind": "none",
       "settings": {
         "serial_number": {
@@ -623,13 +577,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-energy",
     "version": "2.1.1",
-    "tags": [
-      "legrand",
-      "energy",
-      "consumption",
-      "solar",
-      "production"
-    ],
+    "tags": ["legrand", "energy", "consumption", "solar", "production"],
     "sowelVersion": ">=1.2.9",
     "owner": "mchacher",
     "sha256": "d530114800d5ad7e7072d3b8ad44bc14af58bd20397ae1c8a8e7ca6d51b372ae",
@@ -645,11 +593,7 @@
       "group": "energy",
       "account": "Legrand",
       "portal": "dev.netatmo.com",
-      "keywords": [
-        "netatmo",
-        "nlpc",
-        "ecocompteur"
-      ],
+      "keywords": ["netatmo", "nlpc", "ecocompteur"],
       "kind": "account",
       "guide": {
         "how": {
@@ -751,13 +695,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-legrand-control",
     "version": "2.2.1",
-    "tags": [
-      "legrand",
-      "netatmo",
-      "light",
-      "shutter",
-      "plug"
-    ],
+    "tags": ["legrand", "netatmo", "light", "shutter", "plug"],
     "sowelVersion": ">=1.2.12",
     "owner": "mchacher",
     "sha256": "cf8c810a8bb425ff2d6e12160a2434941ecb2e0a0728f2cc54c1bd923c9e960b",
@@ -773,12 +711,7 @@
       "group": "devices",
       "account": "Legrand",
       "portal": "dev.netatmo.com",
-      "keywords": [
-        "netatmo",
-        "idiamant",
-        "céliane",
-        "home control"
-      ],
+      "keywords": ["netatmo", "idiamant", "céliane", "home control"],
       "kind": "account",
       "guide": {
         "how": {
@@ -863,14 +796,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-netatmo-weather",
     "version": "2.4.0",
-    "tags": [
-      "weather",
-      "netatmo",
-      "temperature",
-      "humidity",
-      "rain",
-      "wind"
-    ],
+    "tags": ["weather", "netatmo", "temperature", "humidity", "rain", "wind"],
     "sowelVersion": ">=1.74.0",
     "owner": "mchacher",
     "sha256": "da7954c443056bc832093b7023d68cd1f839cb7a81aa356fc1c974f4a97b3533",
@@ -887,11 +813,7 @@
       "featured": true,
       "account": "Netatmo",
       "portal": "dev.netatmo.com",
-      "keywords": [
-        "pluviomètre",
-        "anémomètre",
-        "rain gauge"
-      ],
+      "keywords": ["pluviomètre", "anémomètre", "rain gauge"],
       "kind": "account",
       "guide": {
         "how": {
@@ -976,11 +898,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-weather-forecast",
     "version": "2.3.0",
-    "tags": [
-      "weather",
-      "forecast",
-      "open-meteo"
-    ],
+    "tags": ["weather", "forecast", "open-meteo"],
     "sowelVersion": ">=1.2.11",
     "owner": "mchacher",
     "sha256": "ac340f921d1c79a3b1f02af46a2c19e17937dc07d7ac9834e3ef1ac3287ccb76",
@@ -995,10 +913,7 @@
       },
       "group": "weather",
       "featured": true,
-      "keywords": [
-        "open-meteo",
-        "météo"
-      ],
+      "keywords": ["open-meteo", "météo"],
       "kind": "none",
       "settings": {
         "polling_interval": {
@@ -1091,13 +1006,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-smartthings",
     "version": "2.2.0",
-    "tags": [
-      "samsung",
-      "smartthings",
-      "tv",
-      "washer",
-      "appliance"
-    ],
+    "tags": ["samsung", "smartthings", "tv", "washer", "appliance"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
     "sha256": "222430c516dddb881a3dcc2dd90d8abe953fd76df9d209aa1dd8776d2e5e30b5",
@@ -1113,11 +1022,7 @@
       "group": "devices",
       "account": "Samsung",
       "portal": "developer.smartthings.com",
-      "keywords": [
-        "tv",
-        "lave-linge",
-        "washing machine"
-      ],
+      "keywords": ["tv", "lave-linge", "washing machine"],
       "kind": "account",
       "guide": {
         "how": {
@@ -1204,14 +1109,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-somfy-rts",
     "version": "1.3.0",
-    "tags": [
-      "somfy",
-      "rts",
-      "mqtt",
-      "shutter",
-      "awning",
-      "gate"
-    ],
+    "tags": ["somfy", "rts", "mqtt", "shutter", "awning", "gate"],
     "sowelVersion": ">=1.12.0",
     "owner": "mchacher",
     "sha256": "614e6b7eb91be4973656b3739db4e0dc82de1bfb5e364cb9c6c019500ec75153",
@@ -1229,12 +1127,7 @@
         "en": "somfyrts2mqtt bridge",
         "fr": "Pont somfyrts2mqtt"
       },
-      "keywords": [
-        "volet",
-        "store",
-        "shutter",
-        "433"
-      ],
+      "keywords": ["volet", "store", "shutter", "433"],
       "kind": "push",
       "menu": {
         "en": "the settings of the somfyrts2mqtt bridge",
@@ -1319,12 +1212,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-switch-light",
     "version": "1.0.0",
-    "tags": [
-      "automation",
-      "button",
-      "light",
-      "toggle"
-    ],
+    "tags": ["automation", "button", "light", "toggle"],
     "i18n": {
       "fr": {
         "name": "Lumière sur interrupteur",
@@ -1345,12 +1233,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-watch",
     "version": "3.2.0",
-    "tags": [
-      "automation",
-      "monitoring",
-      "alarm",
-      "state"
-    ],
+    "tags": ["automation", "monitoring", "alarm", "state"],
     "i18n": {
       "fr": {
         "name": "Surveillance d'état",
@@ -1371,12 +1254,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-appliance-cycle",
     "version": "0.2.0",
-    "tags": [
-      "automation",
-      "appliance",
-      "energy",
-      "alarm"
-    ],
+    "tags": ["automation", "appliance", "energy", "alarm"],
     "i18n": {
       "fr": {
         "name": "Cycle d'appareil",
@@ -1397,12 +1275,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-heater",
     "version": "1.0.3",
-    "tags": [
-      "automation",
-      "heating",
-      "presence",
-      "heater"
-    ],
+    "tags": ["automation", "heating", "presence", "heater"],
     "i18n": {
       "fr": {
         "name": "Chauffage présence",
@@ -1423,12 +1296,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-thermostat",
     "version": "1.3.1",
-    "tags": [
-      "automation",
-      "heating",
-      "thermostat",
-      "presence"
-    ],
+    "tags": ["automation", "heating", "thermostat", "presence"],
     "i18n": {
       "fr": {
         "name": "Thermostat présence",
@@ -1449,11 +1317,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light",
     "version": "1.1.3",
-    "tags": [
-      "automation",
-      "motion",
-      "light"
-    ],
+    "tags": ["automation", "motion", "light"],
     "i18n": {
       "fr": {
         "name": "Lumière sur mouvement",
@@ -1474,12 +1338,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-trigger-light",
     "version": "0.2.3",
-    "tags": [
-      "automation",
-      "state",
-      "trigger",
-      "light"
-    ],
+    "tags": ["automation", "state", "trigger", "light"],
     "i18n": {
       "fr": {
         "name": "Lumière sur changement d'état",
@@ -1500,13 +1359,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light-dimmable",
     "version": "1.0.3",
-    "tags": [
-      "automation",
-      "motion",
-      "light",
-      "dimmable",
-      "brightness"
-    ],
+    "tags": ["automation", "motion", "light", "dimmable", "brightness"],
     "i18n": {
       "fr": {
         "name": "Lumière dimmable sur mouvement",
@@ -1527,13 +1380,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-watering",
     "version": "1.2.2",
-    "tags": [
-      "watering",
-      "irrigation",
-      "garden",
-      "rain",
-      "automation"
-    ],
+    "tags": ["watering", "irrigation", "garden", "rain", "automation"],
     "i18n": {
       "fr": {
         "name": "Arrosage Auto",
@@ -1554,16 +1401,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-pool-pump-schedule",
     "version": "1.9.2",
-    "tags": [
-      "pool",
-      "pump",
-      "heating",
-      "schedule",
-      "automation",
-      "temperature",
-      "solar",
-      "energy"
-    ],
+    "tags": ["pool", "pump", "heating", "schedule", "automation", "temperature", "solar", "energy"],
     "i18n": {
       "fr": {
         "name": "Programmation pompe piscine",
@@ -1584,13 +1422,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-freecooling",
     "version": "1.0.2",
-    "tags": [
-      "shutters",
-      "sunrise",
-      "sleep",
-      "freecooling",
-      "automation"
-    ],
+    "tags": ["shutters", "sunrise", "sleep", "freecooling", "automation"],
     "i18n": {
       "fr": {
         "name": "Freecooling",
@@ -1610,14 +1442,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-shelly-mqtt",
     "version": "1.4.0",
-    "tags": [
-      "shelly",
-      "mqtt",
-      "energy",
-      "em",
-      "solar",
-      "grid"
-    ],
+    "tags": ["shelly", "mqtt", "energy", "em", "solar", "grid"],
     "i18n": {
       "fr": {
         "name": "Shelly MQTT",
@@ -1637,11 +1462,7 @@
         "fr": "Compteurs Shelly Pro 3EM"
       },
       "group": "energy",
-      "keywords": [
-        "3em",
-        "triphasé",
-        "meter"
-      ],
+      "keywords": ["3em", "triphasé", "meter"],
       "kind": "push",
       "menu": {
         "en": "Settings, then MQTT",
@@ -1790,12 +1611,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-polytropic-master",
     "version": "1.0.1",
-    "tags": [
-      "pool",
-      "heat-pump",
-      "modbus",
-      "polytropic"
-    ],
+    "tags": ["pool", "heat-pump", "modbus", "polytropic"],
     "i18n": {
       "fr": {
         "name": "Polytropic Master Inverter",
@@ -1819,12 +1635,7 @@
         "en": "Modbus gateway",
         "fr": "Passerelle Modbus"
       },
-      "keywords": [
-        "piscine",
-        "pool",
-        "modbus",
-        "waveshare"
-      ],
+      "keywords": ["piscine", "pool", "modbus", "waveshare"],
       "kind": "local",
       "settings": {
         "host": {
@@ -1905,12 +1716,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-displays",
     "version": "0.4.0",
-    "tags": [
-      "display",
-      "mqtt",
-      "energy-display",
-      "supervision"
-    ],
+    "tags": ["display", "mqtt", "energy-display", "supervision"],
     "i18n": {
       "fr": {
         "name": "Afficheurs Sowel",
@@ -1930,10 +1736,7 @@
         "fr": "Écrans énergie et papier électronique"
       },
       "group": "devices",
-      "keywords": [
-        "e-paper",
-        "écran"
-      ],
+      "keywords": ["e-paper", "écran"],
       "kind": "push",
       "menu": {
         "en": "the settings page of the display",
@@ -2014,14 +1817,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-presence-display",
     "version": "0.2.2",
-    "tags": [
-      "automation",
-      "display",
-      "motion",
-      "presence",
-      "sleep",
-      "energy"
-    ],
+    "tags": ["automation", "display", "motion", "presence", "sleep", "energy"],
     "i18n": {
       "fr": {
         "name": "Veille afficheur sur absence",
@@ -2041,15 +1837,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-apsystems",
     "version": "0.4.0",
-    "tags": [
-      "apsystems",
-      "solar",
-      "photovoltaic",
-      "inverter",
-      "mqtt",
-      "ds3",
-      "production"
-    ],
+    "tags": ["apsystems", "solar", "photovoltaic", "inverter", "mqtt", "ds3", "production"],
     "i18n": {
       "fr": {
         "name": "APsystems",
@@ -2073,11 +1861,7 @@
         "en": "ESP32-ECU gateway",
         "fr": "Passerelle ESP32-ECU"
       },
-      "keywords": [
-        "solaire",
-        "solar",
-        "photovoltaïque"
-      ],
+      "keywords": ["solaire", "solar", "photovoltaïque"],
       "kind": "push",
       "menu": {
         "en": "the web page of the ESP32-ECU",
@@ -2164,14 +1948,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-schedule-on-off",
     "version": "2.0.2",
-    "tags": [
-      "schedule",
-      "timer",
-      "on-off",
-      "sunrise",
-      "sunset",
-      "automation"
-    ],
+    "tags": ["schedule", "timer", "on-off", "sunrise", "sunset", "automation"],
     "i18n": {
       "fr": {
         "name": "Programmation horaire",
@@ -2192,13 +1969,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-off",
     "version": "0.1.0",
-    "tags": [
-      "automation",
-      "timer",
-      "heater",
-      "light",
-      "switch"
-    ],
+    "tags": ["automation", "timer", "heater", "light", "switch"],
     "i18n": {
       "fr": {
         "name": "Minuterie",
@@ -2218,23 +1989,17 @@
     "icon": "Sun",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-sunbath-shutters",
-    "version": "0.1.3",
-    "tags": [
-      "shutter",
-      "solar",
-      "heating",
-      "away",
-      "automation"
-    ],
+    "version": "0.1.4",
+    "tags": ["shutter", "solar", "heating", "away", "automation"],
     "i18n": {
       "fr": {
         "name": "Bain de soleil",
         "description": "En hiver, quand la maison est vide, ouvre les volets dès que le soleil est vraiment là, mesuré par les panneaux solaires, et les ferme quand il part, pour profiter de sa chaleur."
       }
     },
-    "sowelVersion": ">=1.101.0",
+    "sowelVersion": ">=1.107.0",
     "owner": "mchacher",
-    "sha256": "c9f1526378bca0a1a3d648293082864771947f6b22fb2cdce19764fea86d66d6"
+    "sha256": "c28a58ac481eecd25ab43e4ca1bdc00ae9784fc825b2f0e8bdd9d2709bf0e8d7"
   },
   {
     "id": "runtime-guard",
@@ -2246,14 +2011,7 @@
     "author": "alpitux",
     "repo": "alpitux/sowel-recipe-runtime-guard",
     "version": "1.0.1",
-    "tags": [
-      "safety",
-      "pump",
-      "motor",
-      "power",
-      "protection",
-      "automation"
-    ],
+    "tags": ["safety", "pump", "motor", "power", "protection", "automation"],
     "i18n": {
       "fr": {
         "name": "Protection moteur",
@@ -2274,13 +2032,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-smart-cooling",
     "version": "2.1.0",
-    "tags": [
-      "cooling",
-      "ac",
-      "solar",
-      "energy",
-      "automation"
-    ],
+    "tags": ["cooling", "ac", "solar", "energy", "automation"],
     "i18n": {
       "fr": {
         "name": "Clim intelligente",
@@ -2300,14 +2052,7 @@
     "author": "alpitux",
     "repo": "mchacher/sowel-plugin-netatmo-camera",
     "version": "1.2.1",
-    "tags": [
-      "netatmo",
-      "camera",
-      "security",
-      "snapshot",
-      "live-view",
-      "motion-detection"
-    ],
+    "tags": ["netatmo", "camera", "security", "snapshot", "live-view", "motion-detection"],
     "sowelVersion": ">=1.102.0",
     "owner": "mchacher",
     "sha256": "cc9d5d3265f31c405c9ad2593dfb4e8d98fdcb3cb675325a7f0d9bc06f5af1a7",
@@ -2323,14 +2068,7 @@
       "group": "security",
       "account": "Netatmo",
       "portal": "dev.netatmo.com",
-      "keywords": [
-        "vidéo",
-        "presence",
-        "surveillance",
-        "noc",
-        "noc2",
-        "npc"
-      ],
+      "keywords": ["vidéo", "presence", "surveillance", "noc", "noc2", "npc"],
       "kind": "account",
       "guide": {
         "how": {
@@ -2435,13 +2173,7 @@
     "author": "adn-dev-adrien",
     "repo": "adn-dev-adrien/sowel-recipe-vmc-humidity",
     "version": "0.6.1",
-    "tags": [
-      "ventilation",
-      "vmc",
-      "humidity",
-      "comfort",
-      "automation"
-    ],
+    "tags": ["ventilation", "vmc", "humidity", "comfort", "automation"],
     "i18n": {
       "fr": {
         "name": "VMC hygro-pilotée",
@@ -2462,13 +2194,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-water-heater-solar",
     "version": "0.3.0",
-    "tags": [
-      "water-heater",
-      "solar",
-      "energy",
-      "surplus",
-      "automation"
-    ],
+    "tags": ["water-heater", "solar", "energy", "surplus", "automation"],
     "i18n": {
       "fr": {
         "name": "Chauffe-eau sur surplus solaire",
@@ -2489,13 +2215,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-ev-charge-smart",
     "version": "0.1.5",
-    "tags": [
-      "ev",
-      "charging",
-      "solar",
-      "energy",
-      "automation"
-    ],
+    "tags": ["ev", "charging", "solar", "energy", "automation"],
     "i18n": {
       "fr": {
         "name": "Recharge VE intelligente",
@@ -2515,14 +2235,7 @@
     "author": "adn-dev-adrien",
     "repo": "adn-dev-adrien/sowel-plugin-nut",
     "version": "0.2.0",
-    "tags": [
-      "nut",
-      "ups",
-      "battery",
-      "power",
-      "backup",
-      "monitoring"
-    ],
+    "tags": ["nut", "ups", "battery", "power", "backup", "monitoring"],
     "i18n": {
       "fr": {
         "name": "NUT (onduleur)",
@@ -2546,11 +2259,7 @@
         "en": "NUT server",
         "fr": "Serveur NUT"
       },
-      "keywords": [
-        "nut",
-        "apc",
-        "eaton"
-      ],
+      "keywords": ["nut", "apc", "eaton"],
       "kind": "local",
       "settings": {
         "nut_host": {
@@ -2643,13 +2352,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-simulator",
     "version": "0.4.1",
-    "tags": [
-      "demo",
-      "simulator",
-      "showroom",
-      "testing",
-      "screenshots"
-    ],
+    "tags": ["demo", "simulator", "showroom", "testing", "screenshots"],
     "sowelVersion": ">=1.68.0",
     "owner": "mchacher",
     "sha256": "51f4b1fccb5c87c5bb1648fd8322cdddd551c3e72d56d7a55111b689fe1c3c5b",
@@ -2662,10 +2365,7 @@
         "en": "A made-up house, to try Sowel without devices",
         "fr": "Une maison fictive, pour essayer Sowel sans appareils"
       },
-      "keywords": [
-        "demo",
-        "démo"
-      ],
+      "keywords": ["demo", "démo"],
       "kind": "none",
       "settings": {
         "seed": {
@@ -2697,14 +2397,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tuya",
     "version": "0.2.1",
-    "tags": [
-      "tuya",
-      "local",
-      "ev",
-      "ev-charger",
-      "charger",
-      "energy"
-    ],
+    "tags": ["tuya", "local", "ev", "ev-charger", "charger", "energy"],
     "i18n": {
       "fr": {
         "name": "Tuya (local)",
@@ -2724,11 +2417,7 @@
         "fr": "Chargeur portable 3,7 kW, par le réseau local"
       },
       "group": "car",
-      "keywords": [
-        "tuya",
-        "wallbox",
-        "ev"
-      ],
+      "keywords": ["tuya", "wallbox", "ev"],
       "kind": "local",
       "settings": {
         "host": {
@@ -2827,14 +2516,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-renault",
     "version": "0.3.0",
-    "tags": [
-      "renault",
-      "ev",
-      "electric-vehicle",
-      "car",
-      "cloud",
-      "energy"
-    ],
+    "tags": ["renault", "ev", "electric-vehicle", "car", "cloud", "energy"],
     "i18n": {
       "fr": {
         "name": "Renault",
@@ -2855,13 +2537,7 @@
       },
       "group": "car",
       "account": "MyRenault",
-      "keywords": [
-        "megane",
-        "rafale",
-        "zoe",
-        "r5",
-        "ev"
-      ],
+      "keywords": ["megane", "rafale", "zoe", "r5", "ev"],
       "kind": "account",
       "guide": {
         "how": {
@@ -3073,14 +2749,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-smart-socket-heating",
     "version": "0.5.1",
-    "tags": [
-      "heating",
-      "presence",
-      "thermostat",
-      "socket",
-      "cocoon",
-      "automation"
-    ],
+    "tags": ["heating", "presence", "thermostat", "socket", "cocoon", "automation"],
     "i18n": {
       "fr": {
         "name": "Chauffage sur prise",
@@ -3101,14 +2770,7 @@
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-heater-schedule",
     "version": "1.0.0",
-    "tags": [
-      "heating",
-      "schedule",
-      "heater",
-      "pilot-wire",
-      "fil-pilote",
-      "automation"
-    ],
+    "tags": ["heating", "schedule", "heater", "pilot-wire", "fil-pilote", "automation"],
     "i18n": {
       "fr": {
         "name": "Programmation radiateurs",
@@ -3128,12 +2790,7 @@
     "author": "luca95b",
     "repo": "luca95b/sowel-plugin-supla-mqtt",
     "version": "0.1.1",
-    "tags": [
-      "supla",
-      "mqtt",
-      "thermostat",
-      "sensors"
-    ],
+    "tags": ["supla", "mqtt", "thermostat", "sensors"],
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
     "sha256": "10396f383f2e4a257a585fc0c257e616b9c37a04c82a78f23f4026b903ac7f56",
@@ -3147,10 +2804,7 @@
         "fr": "Modules SUPLA et Zamel"
       },
       "group": "devices",
-      "keywords": [
-        "zamel",
-        "comelit"
-      ],
+      "keywords": ["zamel", "comelit"],
       "kind": "push",
       "menu": {
         "en": "the MQTT settings of your SUPLA server",
@@ -3295,12 +2949,7 @@
     "author": "luca95b",
     "repo": "luca95b/sowel-plugin-esphome",
     "version": "0.2.0",
-    "tags": [
-      "esphome",
-      "esp32",
-      "sensors",
-      "native-api"
-    ],
+    "tags": ["esphome", "esp32", "sensors", "native-api"],
     "sowelVersion": ">=1.5.1",
     "owner": "luca95b",
     "sha256": "0bc2db1ab02dd6fc399477a5f5a1a57b3299516ba40977b99497972e46becee3",
@@ -3314,11 +2963,7 @@
         "fr": "Montages maison à base d'ESP32"
       },
       "group": "devices",
-      "keywords": [
-        "esp32",
-        "esp8266",
-        "diy"
-      ],
+      "keywords": ["esp32", "esp8266", "diy"],
       "kind": "local",
       "settings": {
         "node1_host": {
@@ -3480,13 +3125,7 @@
     "author": "ArnaudPLAT",
     "repo": "ArnaudPLAT/sowel-plugin-enphase-envoy",
     "version": "0.1.2",
-    "tags": [
-      "enphase",
-      "envoy",
-      "solar",
-      "energy",
-      "micro-inverter"
-    ],
+    "tags": ["enphase", "envoy", "solar", "energy", "micro-inverter"],
     "sowelVersion": ">=1.21.0",
     "owner": "ArnaudPLAT",
     "sha256": "25c7495e8679c6abb6cc4acb220f0c06b830939fe22ec283ab07578ce22df1cc",

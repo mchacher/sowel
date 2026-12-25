@@ -1,6 +1,6 @@
 # Spec 254: One settings form for recipes
 
-- **Status**: implemented
+- **Status**: shipped in v1.107.0
 - **Related**: issues #1564 and #1565, #1563 (repairs), spec 198 (settings window), spec 242 (Recipes page), spec 126 (`hiddenWhen`)
 
 ## Context
@@ -53,7 +53,7 @@ The maintainer saw a clickable mockup on 2026-12-25 and asked to go on with it.
 - [x] **AC3** No recipe has to be released again
 - [x] **AC4** Every field has an accessible name
 - [ ] **AC5** On a real iPhone, touching a field does not zoom the page
-- [ ] **AC6** sunbath-shutters uses `unit` and `advanced`, as the first example
+- [x] **AC6** sunbath-shutters 0.1.4 uses `unit` and `advanced`, as the first example
 
 ## Docs delta
 

@@ -377,7 +377,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 251 | Notifications depuis la page d'une caméra                         | 🟡     | Un interrupteur sur la caméra, et à son ajout : tous les téléphones prévenus, types et délai au choix. Ni liaison, ni ligne dans Administration. Un appui ouvre la caméra. Amende 250. Livrée en v1.106.0.                                                  |
 | 252 | Tuiles des caméras sur l'accueil                                  | 🟡     | La tuile d'une caméra montre son image sur téléphone aussi, floutée si la surveillance est coupée ; le toucher ouvre un panneau (image, direct, interrupteur) ; sur ordinateur, interrupteur sur la tuile. UI seule. Livrée en v1.106.0.                    |
 | 253 | Images des caméras plus rapides                                   | 🟡     | Une image déjà vue s'affiche tout de suite ; le serveur garde la dernière une minute, en mémoire, et fait des vignettes légères (`sharp`, nouvelle dépendance). Effacée quand la surveillance est coupée. Livrée en v1.106.0.                               |
-| 254 | Un seul formulaire de réglages pour les recettes                  | 🟡     | Le même formulaire active une recette et la règle : un réglage par ligne, listes sur leur page, réglages avancés repliés, « Rétablir ». Les slots gagnent `unit` et `advanced`. Ouvert aussi depuis la page de la recette. #1564, #1565.                    |
+| 254 | Un seul formulaire de réglages pour les recettes                  | 🟡     | Le même formulaire active une recette et la règle : un réglage par ligne, listes sur leur page, réglages avancés repliés, « Rétablir ». Les slots gagnent `unit` et `advanced`. Ouvert aussi depuis la page de la recette. Livrée en v1.107.0.              |
 
 ---
 
