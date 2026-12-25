@@ -22,10 +22,11 @@ import type {
   TimedCommand,
 } from "../../shared/types.js";
 import { BUDGET_LEARNING_MS, classifyPowerReading } from "../../shared/reading-freshness.js";
+import { maskPrivateReadings } from "../../shared/private-values.js";
 import type { Logger } from "../../core/logger.js";
 import type { IntentService } from "../../equipments/intents.js";
 import { EQUIPMENT_INTENTS } from "../../shared/types.js";
-import type { EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
+import type { DataCategory, EquipmentIntent, EquipmentWithDetails } from "../../shared/types.js";
 
 interface EquipmentsDeps {
   equipmentManager: EquipmentManager;
@@ -66,6 +67,11 @@ const createEquipmentBodySchema = {
   },
 };
 
+import {
+  DETECTION_KINDS,
+  MAX_NOTIFY_THROTTLE_MS,
+  type CameraNotify,
+} from "../../shared/camera-detection.js";
 import { validateSolarProfile } from "../../energy/pv/solar-profile.js";
 import { NON_SUBMETER_TYPES } from "../../equipments/metering.js";
 import { wouldCycle } from "../../energy/metering-nesting.js";
@@ -122,6 +128,21 @@ const updateEquipmentBodySchema = {
         // usable (increasing, in bounds, 2..6 rungs) are named one by one in
         // the handler, so a rejection says which one was broken.
         durationStepsMs: { type: "array", items: { type: "number" } },
+      },
+    },
+    // Spec 251: a camera's notifications, or null to turn them off. An absent
+    // field takes its default: every kind the camera reports, five minutes.
+    cameraNotify: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      properties: {
+        kinds: {
+          type: "array",
+          minItems: 1,
+          uniqueItems: true,
+          items: { type: "string", enum: [...DETECTION_KINDS] },
+        },
+        throttleMs: { type: "integer", minimum: 0, maximum: MAX_NOTIFY_THROTTLE_MS },
       },
     },
     // Spec 160 — declared array geometry. The bounds are the same ones
@@ -186,6 +207,11 @@ const addDataBindingBodySchema = {
   required: ["deviceDataId", "alias"],
   properties: { deviceDataId: { type: "string", minLength: 1 }, alias: nonBlankAlias },
 };
+const setDataBindingBodySchema = {
+  type: "object",
+  required: ["category"],
+  properties: { category: { type: ["string", "null"] } },
+};
 const addOrderBindingBodySchema = {
   type: "object",
   required: ["deviceOrderId", "alias"],
@@ -197,8 +223,12 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
 
   // Spec 239 — read from the same handlers the intent route runs, so a caller
   // never copies the eligibility rules.
-  const withIntents = (eq: EquipmentWithDetails): EquipmentWithDetails =>
-    intentService ? { ...eq, intents: intentService.capabilities(eq) } : eq;
+  // What a client may read of an equipment: its private values masked (#1528).
+  const forClient = (eq: EquipmentWithDetails): EquipmentWithDetails => ({
+    ...eq,
+    dataBindings: maskPrivateReadings(eq.dataBindings),
+    ...(intentService && { intents: intentService.capabilities(eq) }),
+  });
 
   // GET /api/v1/equipments — List all equipments with bindings and current data.
   // Optional ?type=<EquipmentType> narrows the response to a single type.
@@ -241,7 +271,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
   app.get<{ Querystring: { type?: string; role?: string } }>(
     "/api/v1/equipments",
     async (request) => {
-      const all = equipmentManager.getAllWithDetails().map(withIntents);
+      const all = equipmentManager.getAllWithDetails().map(forClient);
       const { type, role } = request.query;
       if (role === "submeter" || type === "energy_meter") {
         const rank = (t: EquipmentType): number =>
@@ -299,7 +329,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
     if (!equipment) {
       return reply.code(404).send({ error: "Equipment not found" });
     }
-    return withIntents(equipment);
+    return forClient(equipment);
   });
 
   // POST /api/v1/equipments — Create equipment (with optional auto-binding from devices)
@@ -328,7 +358,9 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             description,
             deviceIds,
           });
-          return reply.code(201).send(equipment);
+          return reply
+            .code(201)
+            .send({ ...equipment, dataBindings: maskPrivateReadings(equipment.dataBindings) });
         }
 
         const equipment = equipmentManager.create({
@@ -367,6 +399,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       plugInHybrid?: boolean;
       usualVehicleId?: string | null;
       timedCommand?: TimedCommand | null;
+      cameraNotify?: Partial<CameraNotify> | null;
     };
   }>(
     "/api/v1/equipments/:id",
@@ -605,6 +638,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           plugInHybrid: body.plugInHybrid,
           usualVehicleId: body.usualVehicleId,
           timedCommand: body.timedCommand,
+          cameraNotify: body.cameraNotify,
         });
         if (!equipment) {
           return reply.code(404).send({ error: "Equipment not found" });
@@ -782,6 +816,24 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           alias.trim(),
         );
         return reply.code(201).send(binding);
+      } catch (err) {
+        return handleEquipmentError(reply, err);
+      }
+    },
+  );
+
+  // PATCH /api/v1/equipments/:id/data-bindings/:bindingId — What the reading measures (spec 245)
+  app.patch<{
+    Params: { id: string; bindingId: string };
+    Body: { category: DataCategory | null };
+  }>(
+    "/api/v1/equipments/:id/data-bindings/:bindingId",
+    { schema: { body: setDataBindingBodySchema } },
+    async (request, reply) => {
+      const { id, bindingId } = request.params;
+      try {
+        equipmentManager.setDataBindingCategory(id, bindingId, request.body.category);
+        return reply.code(204).send();
       } catch (err) {
         return handleEquipmentError(reply, err);
       }

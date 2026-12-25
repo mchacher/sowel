@@ -18,7 +18,7 @@ Recipe package (GitHub repo, released as sowel-recipe-<id>-<version>.tar.gz)
             -> Recipe subscribes to EventBus events and reacts
 ```
 
-Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Plugins page, install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
+Distribution follows the same conventions as integration plugins (release tarball, registry entry or personal source) — see [plugin-development.md](plugin-development.md#publishing-and-versioning). For your own instance, the fastest loop is a **personal source** (spec 136): add your repo on the Recipes page (Store tab), install through the TOFU confirmation, publish a release per iteration. The Sowel repo also ships a Claude Code skill, `sowel-recipe-dev`, that walks through this whole guide.
 
 ## Creating a Recipe
 
@@ -70,6 +70,17 @@ export function createRecipe(): RecipeDefinition {
 
 `RecipeManager` calls `createInstance()` per running instance; the returned handle's `stop()` is invoked on disable, param update (stop -> validate -> createInstance), recipe update, and shutdown.
 
+`stop(reason?)` receives why the instance stops. The argument is optional: a recipe that ignores it keeps working as before, and older recipes are unaffected.
+
+| `reason`   | When                                                                                                                                            | What a recipe should do                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `restart`  | param update that keeps the same equipments and zone, recipe package update, restart: the same instance starts again right away                 | Clear timers and subscriptions, but leave the load as it is (no off/close, no flicker) |
+| `disable`  | the user or a mode switched the instance off, or a param update changed an equipment or zone slot (the new instance does not know the old ones) | Hand the load back: switch off what the recipe turned on, close what it opened         |
+| `delete`   | the instance is deleted                                                                                                                         | Same as `disable`: nothing will drive the load any more                                |
+| `shutdown` | the engine is stopping; enabled instances start again at boot                                                                                   | Clear timers and subscriptions; leave the load alone, it is picked up again at boot    |
+
+When `reason` is undefined (an older caller), behave as you did before.
+
 ### 3. Write tests
 
 Create `src/index.test.ts` in the recipe repo (vitest). Follow the pattern of `sowel-recipe-schedule-on-off`:
@@ -91,6 +102,8 @@ interface RecipeSlotDef {
   required: boolean;
   list?: boolean; // Allow multiple values (equipment lists)
   defaultValue?: unknown;
+  unit?: string; // "°C", "W"…
+  advanced?: boolean; // Folded under "Advanced settings"
   constraints?: {
     equipmentType?: EquipmentType | EquipmentType[]; // Filter equipment selector
     min?: number;
@@ -156,6 +169,13 @@ slots: RecipeSlotDef[] = [
 **`select` slot (spec 126).** Provide `options: { value: string; label: string }[]`; `label` is the English fallback. Per-language option labels live in the recipe's i18n under `slots[<id>].options[<value>]`. The chosen option's `value` is stored as the param. Use it for a small closed list of named choices (e.g. "fixed time / sunrise / sunset").
 
 **Conditional visibility (spec 126).** Any slot can declare `hiddenWhen: { slot: "<otherSlotId>", equals: <value | value[]> }`. The recipe form hides that slot (removes it from the layout, keeping the remaining fields aligned) when the referenced sibling's effective value (its param, or its `defaultValue` when untouched) matches. Pairs naturally with a `select`: e.g. a fixed-time picker `hiddenWhen` the kind select is `["sunrise", "sunset"]`, and an offset `hiddenWhen` it is `"time"`, so only the relevant field shows.
+
+**Units and advanced settings (spec 254).** Two optional fields help the form; an older Sowel ignores them.
+
+- `unit: "°C"` is written inside a number field and read by screen readers. Keep it out of the slot's name. A `duration` already shows minutes.
+- `advanced: true` folds the slot under « Advanced settings ». As soon as one slot has it, the recipe decides for all of them. Without it, the optional slots out of any group are folded.
+
+**What the form does by itself.** Give a `defaultValue` whenever there is a sensible one: « Restore » appears under a value that differs from it, and a group whose slots all have a default is always shown. An optional group with a slot that has none, such as a second time range, waits behind a « + ». A required equipment with a single candidate is picked at activation. `constraints.min` and `max` are checked before sending, with a message in the user's language, but `validate()` must still check them: the API does not go through the form.
 
 ## Translations (i18n)
 
@@ -400,7 +420,7 @@ Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: o
 
 Every thermometer carries today's minimum and maximum as computed data, `<alias>_min_today` and `<alias>_max_today` (°C), read like any other value of the equipment. They reset at local midnight and are absent until the first sample of the day.
 
-- **Which bindings.** On a `weather` station, every temperature binding (spec 134). On any other equipment, the reading aliased `temperature` (category `temperature`, the one the zone averages — a setpoint never counts) and any `temperature_outdoor` binding.
+- **Which bindings.** Every reading of category `temperature` (the air of a room, spec 245) or `temperature_outdoor`, on any equipment and under any alias. A setpoint, a tank or a chip has another category and gets none.
 - **`lastUpdated`** is the instant of the last sample taken into the envelope, even one that did not move it: a minimum reached at 06:30 still reads fresh at 18:00 while the probe reports.
 - **Events.** Both entries are emitted as `equipment.data.changed` when the envelope moves (a sample inside it only refreshes `lastUpdated`). A recipe reacting to every change of a sensor should filter on the alias it watches.
 
@@ -566,9 +586,9 @@ Key events recipes typically subscribe to:
 1. **Load**: `RecipeLoader.loadAll()` imports each installed, enabled recipe package and registers `createRecipe()`'s definition with `RecipeManager.registerExternal()`. Like plugins, the loader copies `dist/` to a fresh `.hot/<timestamp>/` on every load (keeping the last two) and imports `index.js` from there, so a multi-file `dist/` is reloaded whole (issue #1073). Files outside `dist/` are not copied, so an asset a recipe reads at runtime must ship inside `dist/` and be reached relative to `import.meta.url`
 2. **Instantiation**: user creates via API -> `validate()` -> persisted to SQLite -> `createInstance()`
 3. **Restore**: on engine restart, enabled instances are loaded from DB and `createInstance()` is called
-4. **Param update**: `stop()` -> update params in DB -> `validate()` -> `createInstance()` with new params
+4. **Param update**: `stop("restart")` (`stop("disable")` if an equipment or zone slot changed) -> update params in DB -> `validate()` -> `createInstance()` with new params
 5. **Recipe update**: new package version installed -> definition re-registered from a fresh copy of `dist/`, every file included -> running instances are restarted so they execute the new version (issue #349). No restart of Sowel is needed, and a recipe need not be bundled into a single file for it
-6. **Delete**: `stop()` -> removed from DB (cascades to state + logs)
+6. **Delete**: `stop("delete")` -> removed from DB (cascades to state + logs)
 
 ## Existing Recipes
 

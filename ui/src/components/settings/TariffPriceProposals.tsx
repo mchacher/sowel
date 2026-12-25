@@ -10,6 +10,7 @@ import { apiErrorText } from "../../lib/api-error";
 import { formatCurrency, formatDay, formatNumber, formatWithUnit } from "../../lib/format";
 import type { PriceFileStatus, TariffSupplier } from "../../types";
 import { ColumnLabel } from "../ui/ColumnLabel";
+import { btnSecondary } from "../ui/buttons";
 
 // Spec 203 (FR5) — the prices the file holds for the contract and that wait
 // for a confirmation: listed newest first above the price list, added all at
@@ -180,7 +181,7 @@ export function TariffPriceProposals({
           onClick={() =>
             void run("apply", async () => (await applyPriceFilePrices(startDates)).status)
           }
-          className="min-h-11 sm:min-h-0 flex items-center justify-center gap-1.5 px-2 sm:px-4 py-1.5 bg-primary-fill text-white text-small font-medium rounded-sm hover:bg-primary-fill-hover disabled:opacity-50 transition-colors"
+          className={btnSecondary}
         >
           {busy === "apply" && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
           {t("tariff.proposals.add", { count: pending.length })}
@@ -189,7 +190,7 @@ export function TariffPriceProposals({
           type="button"
           disabled={busy !== null}
           onClick={() => void run("dismiss", () => dismissPriceFilePrices(startDates))}
-          className="min-h-11 sm:min-h-0 flex items-center justify-center gap-1.5 px-2 sm:px-4 py-1.5 border border-border rounded-sm bg-surface text-text text-small font-medium hover:bg-border-light disabled:opacity-50 transition-colors"
+          className={btnSecondary}
         >
           {busy === "dismiss" && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
           {t("tariff.proposals.dismiss")}

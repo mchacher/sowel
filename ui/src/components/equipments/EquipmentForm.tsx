@@ -1,13 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { EquipmentType, ZoneWithChildren } from "../../types";
 import { DeviceSelector } from "./DeviceSelector";
+import { importWithReload } from "../../lib/lazy-page";
 import { getDevices, type DeviceWithData } from "../../api";
 import { typesOfferedOnEdit } from "../../../../src/shared/equipment-type-change";
 import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
+import { btnPrimary, btnSecondary } from "../ui/buttons";
 
 const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "light_onoff", labelKey: "equipments.type.light_onoff" },
@@ -30,6 +32,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "energy_production_meter", labelKey: "equipments.type.energy_production_meter" },
   { value: "solar_panel", labelKey: "equipments.type.solar_panel" },
   { value: "media_player", labelKey: "equipments.type.media_player" },
+  { value: "washing_machine", labelKey: "equipments.type.washing_machine" },
   { value: "appliance", labelKey: "equipments.type.appliance" },
   { value: "water_valve", labelKey: "equipments.type.water_valve" },
   { value: "pool_pump", labelKey: "equipments.type.pool_pump" },
@@ -42,6 +45,13 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "ev_charger", labelKey: "equipments.type.ev_charger" },
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
+
+// Its texts stay out of the first load, which holds this form (#1187).
+const NotifySwitch = lazy(() =>
+  importWithReload(() => import("../cameras/CameraNotify")).then((m) => ({
+    default: m.NotifySwitch,
+  })),
+);
 
 interface EquipmentFormProps {
   title: string;
@@ -59,6 +69,8 @@ interface EquipmentFormProps {
     selectedDeviceIds: string[];
     /** For candidate-based types: deviceId → chosen candidate.id. */
     candidateByDevice?: Record<string, string>;
+    /** Spec 251: a new camera whose detections notify. */
+    notifyDetections?: boolean;
   }) => Promise<void>;
   onClose: () => void;
   boundDeviceIds?: Set<string>;
@@ -89,12 +101,13 @@ export function EquipmentForm({
   const [zoneId, setZoneId] = useState(initial?.zoneId ?? defaultZoneId ?? "");
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
   const [candidateByDevice, setCandidateByDevice] = useState<Record<string, string>>({});
+  const [notifyDetections, setNotifyDetections] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<DeviceWithData[]>([]);
 
   useEffect(() => {
-    if (type === "pool_heat_pump") {
+    if (type === "pool_heat_pump" || type === "camera") {
       getDevices()
         .then(setAllDevices)
         .catch(() => setAllDevices([]));
@@ -115,6 +128,15 @@ export function EquipmentForm({
     const hasRelay = selected.some((d) => d.data.some((x) => x.category === "light_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);
+
+  // Spec 251: asked for a new camera only, when what it is made of can detect.
+  const canDetect =
+    !initial &&
+    type === "camera" &&
+    allDevices.some(
+      (d) =>
+        selectedDeviceIds.includes(d.id) && d.data.some((x) => x.category === "camera_detection"),
+    );
 
   // Spec 230 — an annex's zones take no equipment of Sowel's.
   const flatZones = useMemo(() => flattenZonesWithPath(withoutAnnexZones(zones)), [zones]);
@@ -140,6 +162,7 @@ export function EquipmentForm({
         zoneId,
         selectedDeviceIds,
         candidateByDevice,
+        ...(canDetect && notifyDetections && { notifyDetections: true }),
       });
       onClose();
     } catch (err) {
@@ -242,6 +265,13 @@ export function EquipmentForm({
                   boundOrderKeysByDevice={boundOrderKeysByDevice}
                   boundDataKeysByDevice={boundDataKeysByDevice}
                 />
+                {canDetect && (
+                  <div className="border-t border-border-light pt-4">
+                    <Suspense fallback={null}>
+                      <NotifySwitch on={notifyDetections} onChange={setNotifyDetections} />
+                    </Suspense>
+                  </div>
+                )}
                 {type === "pool_heat_pump" && !poolHeatPumpValidation.ok && (
                   <p className="text-caption text-warning-ink">
                     {!poolHeatPumpValidation.hasPac
@@ -260,29 +290,21 @@ export function EquipmentForm({
           <div className="flex justify-between gap-3 px-6 py-4 border-t border-border-light flex-shrink-0">
             {step === "devices" ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setStep("info")}
-                  className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-                >
+                <button type="button" onClick={() => setStep("info")} className={btnSecondary}>
                   {t("common.back")}
                 </button>
                 <button
                   type="button"
                   onClick={handleCreate}
                   disabled={!name.trim() || !zoneId || saving || !poolHeatPumpValidation.ok}
-                  className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={btnPrimary}
                 >
                   {saving ? t("common.creating") : initial ? t("common.save") : t("common.create")}
                 </button>
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-small font-medium text-text-secondary hover:text-text border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
-                >
+                <button type="button" onClick={onClose} className={btnSecondary}>
                   {t("common.cancel")}
                 </button>
                 {initial ? (
@@ -290,7 +312,7 @@ export function EquipmentForm({
                     type="button"
                     onClick={handleCreate}
                     disabled={!name.trim() || !zoneId || saving}
-                    className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={btnPrimary}
                   >
                     {saving ? t("common.saving") : t("common.save")}
                   </button>
@@ -299,7 +321,7 @@ export function EquipmentForm({
                     type="button"
                     onClick={() => setStep("devices")}
                     disabled={!name.trim() || !zoneId}
-                    className="px-4 py-2 text-small font-medium text-white bg-primary-fill rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={btnPrimary}
                   >
                     {t("equipments.form.nextDevices")}
                   </button>

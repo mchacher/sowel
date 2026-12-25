@@ -26,6 +26,7 @@ function build(role: "admin" | "standard" | null) {
     stopInstance: vi.fn(async () => view),
     restartInstance: vi.fn(async () => view),
   };
+  const refresh = vi.fn(async () => {});
   const wiring = { requirements: vi.fn(() => []), link: vi.fn(async () => {}) };
   const auditLogger = { log: vi.fn() };
   const app = Fastify({ ajv: validationAjvOptions as never });
@@ -36,12 +37,12 @@ function build(role: "admin" | "standard" | null) {
   }
   registerServiceRoutes(app, {
     serviceManager: manager,
-    serviceCatalog: { list: () => [], get: () => null, isCompatible: () => true },
+    serviceCatalog: { refresh, list: () => [], get: () => null, isCompatible: () => true },
     serviceWiring: wiring,
     auditLogger,
     userManager: { getById: () => null },
   } as unknown as ServiceRoutesDeps);
-  return { app, manager, auditLogger };
+  return { app, manager, auditLogger, refresh };
 }
 
 const B = "/api/v1/services";
@@ -165,4 +166,13 @@ describe("service routes", () => {
   it("keeps the service events for administrators", () => {
     expect(isAdminOnlyEvent({ type: "service.removed", instanceId: "i1" })).toBe(true);
   });
+});
+
+it("reads the published catalogue again when the page asks for it", async () => {
+  const { app, refresh } = build("admin");
+  expect((await app.inject({ url: `${B}/catalog` })).statusCode).toBe(200);
+  expect(refresh).not.toHaveBeenCalled();
+  expect((await app.inject({ url: `${B}/catalog?refresh=true` })).statusCode).toBe(200);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await app.close();
 });

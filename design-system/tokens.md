@@ -14,11 +14,11 @@ The Sowel signature color. Used for navigation active states, links, focus rings
 | Token            | Hybrid        | Dark          | Usage                                                          |
 | ---------------- | ------------- | ------------- | -------------------------------------------------------------- |
 | `--p-50`         | `#EEF5F8`     | `#1D303D`     | sidebar item hover/active bg, panel head bg, focus halo        |
-| `--p-100`        | `#D9E7EF`     | `#243B4E`     | panel head border-bottom, subtle separator                     |
+| `--p-100`        | `#D9E7EF`     | `#243B4E`     | the chosen value of a few (`bg-choice`), subtle separator      |
 | `--p-500`        | **`#1A4F6E`** | **`#5BA5CC`** | ink: links, icons, selected text, logo                         |
 | `--p-600`        | `#144159`     | `#82BCDD`     | ink hover (`hover:text-primary-hover`)                         |
 | `--p-700`        | `#0F3146`     | `#A8CEE6`     | rarely used, darker hover                                      |
-| `--p-fill`       | `#1A4F6E`     | **`#2B7299`** | fill: primary button, selected segment, checked box, switch on |
+| `--p-fill`       | `#1A4F6E`     | **`#2B7299`** | fill: primary button, checked box, switch on                   |
 | `--p-fill-hover` | `#144159`     | `#276B8F`     | fill hover                                                     |
 | `--p-on`         | `#FFFFFF`     | `#FFFFFF`     | text and icons on the fill                                     |
 | `--p-mid`        | `#7FB8D4`     | `#7FB8D4`     | logo mid-blue (smile, eyes), soft border of a selection header |
@@ -31,28 +31,29 @@ The Sowel signature color. Used for navigation active states, links, focus rings
 
 One colour, one meaning (spec 196). Use the Tailwind role, never a raw hue. Every text/background pair below is checked in light and dark by `ui/src/lib/color-roles.test.ts` (≥ 4.5:1 for text, ≥ 3:1 for graphics), which also fails on a retired class name.
 
-| Role (Tailwind) | Meaning                                            | Hybrid        | Dark          | Key ratios (hybrid / dark)                    |
-| --------------- | -------------------------------------------------- | ------------- | ------------- | --------------------------------------------- |
-| `active`        | on or running now: fill, icon in a tile            | **`#F2C035`** | **`#F2BC6E`** | never alone as text or icon on light (1.70)   |
-| `active-ink`    | the word or value of something on                  | `#8A6100`     | `#F2BC6E`     | 5.54 on white, 5.12 on `active-bg` / 9.30     |
-| `active-bg`     | tinted pill of something on                        | `#FFF6D6`     | `#332715`     | —                                             |
-| `on-active`     | content on an amber fill (never white)             | `#1C1A14`     | `#1C1A14`     | 10.24 / 10.10                                 |
-| `warning`       | needs attention: dot, fill, icon                   | `#E8730C`     | `#F99549`     | 3.05 on white / 7.18                          |
-| `warning-ink`   | needs attention, in words                          | `#A85500`     | `#F99549`     | 5.30 on white, 4.77 on `warning/10` / 7.18    |
-| `success`       | works as expected: connected, done, mode active    | `#13794A`     | `#3DDB89`     | 5.44 on white, 4.74 on `success/10` / 8.91    |
-| `error`         | fault, failure, offline, leak, destructive action  | `#B42318`     | `#F97066`     | 6.57 on white, 5.58 on `error/10` / 5.75      |
-| `heat`          | heating now (alias of `error`, may diverge later)  | = `error`     | = `error`     | = `error`                                     |
-| `on-status`     | text on a `success`, `error` or `warning-ink` fill | `#FFFFFF`     | `#0E191F`     | 5.30–6.57 / 6.40–9.93                         |
-| `info`          | informational: icon, fill                          | `#247EB5`     | `#5DA8F0`     | 4.44 on white (graphic) / 6.35                |
-| `info-ink`      | informational, in words: humidity, contacts        | `#1D6A9A`     | `#5DA8F0`     | 5.87 on white, 5.17 on `info/10` / 5.37       |
-| `primary-fill`  | primary button, selected segment, switch on        | `#1A4F6E`     | `#2B7299`     | white on it 8.80 / 5.29; 3.03 on dark surface |
-| `illu`          | dashboard illustration at rest                     | `#1A4F6E`     | `#7FB8D4`     | 8.80 / 7.40 on the surface                    |
+| Role (Tailwind)        | Meaning                                            | Hybrid               | Dark                 | Key ratios (hybrid / dark)                    |
+| ---------------------- | -------------------------------------------------- | -------------------- | -------------------- | --------------------------------------------- |
+| `active`               | on or running now: fill, icon in a tile            | **`#F2C035`**        | **`#F2BC6E`**        | never alone as text or icon on light (1.70)   |
+| `active-ink`           | the word or value of something on                  | `#8A6100`            | `#F2BC6E`            | 5.54 on white, 5.12 on `active-bg` / 9.30     |
+| `active-bg`            | tinted pill of something on                        | `#FFF6D6`            | `#332715`            | —                                             |
+| `on-active`            | content on an amber fill (never white)             | `#1C1A14`            | `#1C1A14`            | 10.24 / 10.10                                 |
+| `warning`              | needs attention: dot, fill, icon                   | `#E8730C`            | `#F99549`            | 3.05 on white / 7.18                          |
+| `warning-ink`          | needs attention, in words                          | `#A85500`            | `#F99549`            | 5.30 on white, 4.77 on `warning/10` / 7.18    |
+| `success`              | works as expected: connected, done, mode active    | `#13794A`            | `#3DDB89`            | 5.44 on white, 4.74 on `success/10` / 8.91    |
+| `error`                | fault, failure, offline, leak, destructive action  | `#B42318`            | `#F97066`            | 6.57 on white, 5.58 on `error/10` / 5.75      |
+| `heat`                 | heating now (alias of `error`, may diverge later)  | = `error`            | = `error`            | = `error`                                     |
+| `on-status`            | text on a `success`, `error` or `warning-ink` fill | `#FFFFFF`            | `#0E191F`            | 5.30–6.57 / 6.40–9.93                         |
+| `info`                 | informational: icon, fill                          | `#247EB5`            | `#5DA8F0`            | 4.44 on white (graphic) / 6.35                |
+| `info-ink`             | informational, in words: humidity, contacts        | `#1D6A9A`            | `#5DA8F0`            | 5.87 on white, 5.17 on `info/10` / 5.37       |
+| `primary-fill`         | primary button, switch on                          | `#1A4F6E`            | `#2B7299`            | white on it 8.80 / 5.29; 3.03 on dark surface |
+| `choice`, `choice-ink` | the chosen value of a few: segment, option chip    | `#D9E7EF`, `#144159` | `#243B4E`, `#82BCDD` | see `color-roles.test.ts`                     |
+| `illu`                 | dashboard illustration at rest                     | `#1A4F6E`            | `#7FB8D4`            | 8.80 / 7.40 on the surface                    |
 
 Who may use what:
 
 - **Amber** only for something on or running now: light, switch, plug, water heater heating, VMC, pump, compressor, appliance in a cycle, timer running, charger charging, valve open (water flows), solar command on. Not for alerts, energy, plugins, decoration, links or action buttons. On a fill, the content is `on-active`; as text, `active-ink`. The sun glyph (sunrise, sunny weather) is the one tolerated amber icon; its text stays neutral. On an equipment **control** (power button, dimmer) amber says « on » whatever the family; the equipment **tile** of a running equipment takes its family fill instead (§1.5), which for the lighting family is amber itself.
 - **Orange** (`warning`, `warning-ink`) when something asks for attention but is not a fault: low battery, degraded, connecting, partly offline, waiting for surplus, stale reading, fallback time zone, fairly reliable forecast, unconfirmed order.
-- **Red** (`error`) for faults: failure, offline, leak, smoke, critical battery, delete, restore a backup, surplus revoked. **`heat`** for heating.
+- **Red** (`error`) for faults: failure, offline, leak, smoke, critical battery, delete, restore a backup, surplus revoked. One exception, so that it is seen (spec 249): a newer version to install, on the lines of Connections and Recipes. The state beside it keeps its colour, so it does not read as a fault. **`heat`** for heating.
 - **Green** (`success`) for what works as expected: connected, online, saved, mode active, access armed. Not for open, closed, changed or solar production (energy palette).
 - **Neutral** (`text`, `text-secondary`, icons `text-tertiary`) for positions and openings (open and closed alike: the word and the icon say it), meters and energy values, plugins, the neutral equipment sections (§1.5), decoration.
 - **Family colours** (§1.5) only on the equipment tile and on the title of its Maison section. Never on a pill, a control, a chart or a link: a family says what the equipment is about, not its state.
@@ -71,7 +72,7 @@ Raw amber scale (for fills and the tokens above; use the roles in components):
 | `--a-ink` | `#8A6100`     | `#F2BC6E`     | `active-ink`                                |
 | `--a-on`  | `#1C1A14`     | `#1C1A14`     | `on-active`                                 |
 
-Native controls (checkboxes, radios, selects, date pickers, scrollbars) follow the theme through `color-scheme` and `accent-color: var(--color-primary)` in `ui/src/index.css`; no `accent-*` class is needed. Switches use the shared `ui/src/components/ui/Switch.tsx`: off has a visible outline (`text-tertiary`, 5.37:1) and a grey thumb, on is a `primary-fill` track (white thumb 5.29:1 in dark). Segmented controls (Wh / €, Total / Par usage, the period tabs of Energy and Analyse, the forecast window chips) use the shared `ui/src/components/ui/SegmentedControl.tsx` (spec 197): `border border-border rounded-sm`, segments `px-3 py-1.5 text-caption font-medium`, the selected one `bg-primary-fill text-white`, each a toggle button with `aria-pressed` and a `hit-44` tap area.
+Native controls (checkboxes, radios, selects, date pickers, scrollbars) follow the theme through `color-scheme` and `accent-color: var(--color-primary)` in `ui/src/index.css`; no `accent-*` class is needed. Switches use the shared `ui/src/components/ui/Switch.tsx`: off has a visible outline (`text-tertiary`, 5.37:1) and a grey thumb, on is a `primary-fill` track (white thumb 5.29:1 in dark). Segmented controls (Wh / €, Total / Par usage, the period tabs of Energy and Analyse, the forecast window chips) use the shared `ui/src/components/ui/SegmentedControl.tsx` (spec 197): `border border-border rounded-sm`, segments `px-3 py-1.5 text-caption font-medium`, the selected one `bg-choice text-choice-ink` (spec 247: a choice is not a button), each a toggle button with `aria-pressed` and a `hit-44` tap area.
 
 ### 1.3 Neutrals — ocean-tinted
 

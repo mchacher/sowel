@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../store/useAuth";
 import { SowelLogo } from "../components/layout/SowelLogo";
 import { FIELD_LABEL } from "../components/ui/text-roles";
+import { btnPrimary } from "../components/ui/buttons";
 
 export function LoginPage() {
   const isAuthenticated = useAuth((s) => s.isAuthenticated);
@@ -73,7 +74,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={loading || !username || !password}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-fill text-white text-body font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50"
+              className={`${btnPrimary} w-full`}
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
               {t("auth.login")}
@@ -147,11 +148,7 @@ function MfaStep() {
 
       {error && <p className="text-small text-error mb-4">{error}</p>}
 
-      <button
-        type="submit"
-        disabled={loading || !code}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-fill text-white text-body font-medium rounded-sm hover:bg-primary-fill-hover transition-colors duration-150 disabled:opacity-50"
-      >
+      <button type="submit" disabled={loading || !code} className={`${btnPrimary} w-full`}>
         {loading && <Loader2 size={16} className="animate-spin" />}
         {t("auth.mfa.verify")}
       </button>

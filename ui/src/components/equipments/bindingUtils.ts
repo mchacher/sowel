@@ -24,6 +24,12 @@ import {
 import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-contract";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
+import {
+  CYCLE_MACHINE_CATEGORY_ALIASES,
+  CYCLE_MACHINE_DATA_CATEGORIES,
+  cycleMachineAlias,
+  isCycleMachine,
+} from "../../lib/cycle-machine-contract";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
@@ -143,6 +149,12 @@ const RELEVANT_DATA: Record<string, string[]> = {
   sensor: [
     "temperature",
     "humidity",
+    // Spec 245 — the probes that do not measure a room's air.
+    "temperature_water",
+    "temperature_soil",
+    "temperature_other",
+    "humidity_soil",
+    "humidity_other",
     "pressure",
     "luminosity",
     "co2",
@@ -190,9 +202,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
   gate: ["generic", "contact_door"],
   heater: ["generic", "light_state", "pilot_wire_mode"],
   // Spec 135 — water heater: on/off relay (light_state) + optional water
-  // temperature (aliased water_temperature so it stays out of the zone room
-  // average) + optional power/energy when the relay meters consumption.
-  water_heater: ["light_state", "temperature", "power", "energy"],
+  // temperature (aliased water_temperature) + optional power/energy when the relay meters consumption.
+  water_heater: ["light_state", "temperature", "temperature_water", "power", "energy"],
   // Spec 182 — the EV charger contract's data categories, the charger's own
   // temperature (aliased charger_temperature, out of the zone average) and
   // `generic`, so the plugin's extras (status, last session…) bind too.
@@ -229,7 +240,9 @@ const RELEVANT_DATA: Record<string, string[]> = {
   energy_production_meter: ["energy", "power"],
   solar_panel: ["power", "energy", "voltage", "current", "temperature_device"],
   media_player: ["generic"],
-  appliance: ["generic", "energy"],
+  // Spec 246 — the cycle machine contract, shared with the API path.
+  appliance: [...CYCLE_MACHINE_DATA_CATEGORIES],
+  washing_machine: [...CYCLE_MACHINE_DATA_CATEGORIES],
   water_valve: ["light_state", "battery", "generic"],
   // Accept both the spec-correct Sowel categories and the legacy Tasmota
   // categories (generic for relays, position for shutter) so users on older
@@ -290,6 +303,7 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   solar_panel: [],
   media_player: ["power", "input_source"],
   appliance: [],
+  washing_machine: [],
   water_valve: [
     "state",
     "irrigation_duration",
@@ -445,16 +459,16 @@ const DATA_CATEGORY_ALIASES: Record<string, string> = {
  * DATA_CATEGORY_ALIASES / ORDER_CATEGORY_ALIASES (data and order categories
  * are disjoint namespaces, so one map serves both).
  * - Spec 135: on a water heater, a `temperature` reading is the WATER
- *   temperature, aliased `water_temperature` so the zone aggregator (which
- *   only folds category=temperature bindings with alias exactly "temperature"
- *   into the room average) leaves it out.
+ *   temperature, aliased `water_temperature`. The core gives the binding the
+ *   category `temperature_water`, which keeps it out of the zone's average
+ *   (spec 245).
  * - Spec 150: on a gate, an on/off relay order (light_toggle/toggle_power,
  *   e.g. a Zigbee dry-contact like the SONOFF MINI-ZBD) is the gate command.
  *   GateControl only reacts to the `command` alias; without this override the
  *   global ORDER_CATEGORY_ALIASES would alias it `state`.
  */
 const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string>>> = {
-  water_heater: { temperature: "water_temperature" },
+  water_heater: { temperature: "water_temperature", temperature_water: "water_temperature" },
   gate: { light_toggle: "command", toggle_power: "command" },
   // ThermostatCard drives its toggle through the `power` order alias;
   // without this override the global ORDER_CATEGORY_ALIASES would alias a
@@ -465,8 +479,7 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   // room-temperature alias.
   // Spec 177 — the room temperature is category-driven like the rest of the
   // core: whatever the plugin calls the key, a `temperature` reading on a
-  // thermostat is THE `temperature` alias the zone aggregator folds into the
-  // room average.
+  // thermostat is THE `temperature` alias its card reads.
   thermostat: {
     toggle_power: "power",
     temperature: "temperature",
@@ -487,11 +500,14 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   heater: HEATER_CATEGORY_ALIASES,
 };
 
-/** Types whose contract points bind first (specs 182, 183, 217). */
+/** Types whose contract points bind first (specs 182, 183, 217, 246). */
 const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
+  // Spec 246 — the cycle machine contract.
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /**
@@ -519,6 +535,10 @@ export function resolveAlias(
   // the toggle.
   if (equipmentType === "thermostat" && category === "power" && valueType === "boolean") {
     return THERMOSTAT_STATE_ALIAS;
+  }
+  // Spec 246 — the same clash on a machine that runs a cycle.
+  if (category && isCycleMachine(equipmentType)) {
+    return cycleMachineAlias(category, valueType) ?? key;
   }
   if (category) {
     const perType = TYPE_CATEGORY_ALIASES[equipmentType as EquipmentType]?.[category];
@@ -585,8 +605,7 @@ interface PlanOptions {
    * Device data/order ids to leave out of the plan entirely. Skipped BEFORE an
    * alias is allocated: a point that is already bound under a renamed alias
    * must not burn its natural one, or a new point of the same category is
-   * offered as `temperature_2` and the zone aggregator, which only folds
-   * `alias === "temperature"` into the room average, silently leaves it out.
+   * offered as `temperature_2` for no reason the owner can see.
    */
   skipSourceIds?: ReadonlySet<string>;
 }

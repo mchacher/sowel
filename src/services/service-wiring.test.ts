@@ -12,11 +12,12 @@ import type {
   ServiceCatalogEntry,
   ServiceInstance,
 } from "../shared/types.js";
+import { loadCapabilities } from "./capabilities.js";
 import type { DockerHost } from "./docker-host.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { ServiceManager } from "./service-manager.js";
 import { ServiceStore } from "./service-store.js";
-import { mergeList, ServiceWiring } from "./service-wiring.js";
+import { restartIntegration, mergeList, ServiceWiring } from "./service-wiring.js";
 
 const logger = createLogger("silent").logger;
 const catalog = JSON.parse(
@@ -122,6 +123,10 @@ describe("ServiceWiring", () => {
       settingsManager: settings,
       integrationRegistry: { getById: () => integration as never },
       manifests: () => manifests,
+      capabilities: loadCapabilities(
+        logger,
+        resolve(import.meta.dirname, "../../services/capabilities.json"),
+      ),
       eventBus,
       logger,
     });
@@ -276,6 +281,50 @@ describe("ServiceWiring", () => {
     expect(store.list()).toHaveLength(1);
   });
 
+  it("takes back what the services had written, and leaves what was typed (spec 243)", async () => {
+    settings.set("integration.zigbee2mqtt.base_topic", "maison");
+    z2m("house", "garage");
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"]);
+    expect(value("base_topic")).toBe("maison, garage");
+    expect(value("mqtt_url")).toContain("sowel-broker");
+    manifests = []; // the plugin is gone when it is forgotten
+    wiring.forgetPlugin("zigbee2mqtt");
+    manifests = [plugin];
+    expect(value("base_topic")).toBe("maison");
+    expect(value("mqtt_url")).toBe("");
+    expect(value("mqtt_password")).toBe("");
+    expect(wiring.sources("zigbee2mqtt")[0].external).toBeNull();
+    expect(wiring.externals().filter((e) => e.capability === "mqtt-broker")).toEqual([]);
+  });
+
+  it("keeps an address typed over the one of a service", async () => {
+    await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+    settings.set("integration.zigbee2mqtt.mqtt_url", "mqtt://mine:1883");
+    wiring.forgetPlugin("zigbee2mqtt");
+    expect(value("mqtt_url")).toBe("mqtt://mine:1883");
+  });
+
+  it("replaces the list typed when asked to, and keeps an alias of the same topic", async () => {
+    settings.set("integration.zigbee2mqtt.base_topic", "maison, garage:Garage");
+    z2m("house", "garage");
+    await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"], { insteadOf: true });
+    expect(value("base_topic")).toBe("garage:Garage");
+  });
+
+  it("does not start again an integration paused while it was stopping", async () => {
+    let registered: unknown = integration;
+    const registry = { getById: () => registered as never };
+    integration.stop.mockImplementationOnce(async () => {
+      registered = undefined;
+    });
+    await restartIntegration(registry, integration as never);
+    expect(integration.start).not.toHaveBeenCalled();
+    registered = integration;
+    await restartIntegration(registry, integration as never);
+    expect(integration.start).toHaveBeenCalledOnce();
+  });
+
   describe("diagnosis", () => {
     beforeEach(async () => {
       z2m("a", "za");
@@ -305,6 +354,106 @@ describe("ServiceWiring", () => {
     ] as const)("%s (%s): %s", (state, stateReason, action) => {
       store.update("a", { state, stateReason });
       expect(wiring.diagnose("zigbee2mqtt")).toMatchObject({ state, action });
+    });
+  });
+
+  describe("sources and services elsewhere (spec 243)", () => {
+    const type = (values: Record<string, string>) =>
+      settings.setMany(
+        Object.fromEntries(
+          Object.entries(values).map(([k, v]) => [`integration.zigbee2mqtt.${k}`, v]),
+        ),
+      );
+
+    it("makes one entry of the same address, whoever uses it, and never shows a secret", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me", mqtt_password: "hush" });
+      const external = { url: "mqtt://nas:1883", username: "me", password: "other" };
+      z2m("house", "zigbee2mqtt", { external: { "mqtt-broker": external } });
+      // Linked to the broker in the fixture: an address typed beside does not count.
+      const found = wiring.externals().filter((e) => e.capability === "mqtt-broker");
+      expect(found).toEqual([
+        {
+          key: expect.stringMatching(/^[0-9a-f]{16}$/),
+          capability: "mqtt-broker",
+          values: { url: "mqtt://nas:1883", username: "me" },
+          integrations: ["zigbee2mqtt"],
+          instances: ["house"],
+        },
+      ]);
+    });
+
+    it("makes two entries of two users at the same address", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me" });
+      z2m("house", "t", {
+        external: { "mqtt-broker": { url: "mqtt://nas:1883", username: "you", password: "" } },
+      });
+      expect(new Set(wiring.externals().map((e) => e.key)).size).toBe(2);
+    });
+
+    it("tells the source of each requirement, and none for a default never saved", async () => {
+      expect(wiring.sources("zigbee2mqtt").map((s) => [s.instances, s.external])).toEqual([
+        [[], null],
+        [[], null],
+      ]);
+      await wiring.link("zigbee2mqtt", "mqtt-broker", ["broker"]);
+      type({ base_topic: "zigbee2mqtt" });
+      const [broker, topic] = wiring.sources("zigbee2mqtt");
+      expect(broker).toMatchObject({ instances: ["broker"], external: null });
+      expect(topic).toMatchObject({ instances: [], external: expect.any(String), multiple: true });
+    });
+
+    it("keeps a secret left empty, and nothing else", () => {
+      type({ mqtt_url: "mqtt://nas:1883", mqtt_username: "me", mqtt_password: "hush" });
+      const { key } = wiring.externals()[0];
+      const typed = { url: " mqtt://b ", username: "me", password: "" };
+      expect(wiring.mergeExternal(key, typed)).toEqual({
+        url: "mqtt://b",
+        username: "me",
+        password: "hush",
+      });
+      // No user any more: a password alone keeps the plugins from connecting.
+      expect(wiring.mergeExternal(key, { ...typed, username: "" })).toEqual({
+        url: "mqtt://b",
+        username: "",
+        password: "",
+      });
+      expect(() => wiring.externalValues("nope")).toThrow(/not used any more/);
+    });
+
+    it("carries a login nobody saw over to another address, unless one is typed", () => {
+      type({ mqtt_url: "mqtt://me:s3cret@nas:1883" });
+      const { key } = wiring.externals()[0];
+      const url = (given: string) => wiring.mergeExternal(key, { url: given }).url;
+      expect(url("mqtt://nas:1883")).toBe("mqtt://me:s3cret@nas:1883");
+      expect(url("mqtts://nas2:8883")).toBe("mqtts://me:s3cret@nas2:8883");
+      expect(url("mqtt://you:pw@nas2")).toBe("mqtt://you:pw@nas2");
+    });
+
+    it("lets a typed user or password win over the login the address hides", () => {
+      type({ mqtt_url: "mqtt://me:s3cret@nas:1883" });
+      const [{ key }] = wiring.externals();
+      const shown = { url: "mqtt://nas:1883", username: "", password: "" };
+      expect(wiring.mergeExternal(key, { ...shown, username: "you", password: "n:w@" })).toEqual({
+        url: "mqtt://nas:1883",
+        username: "you",
+        password: "n:w@",
+      });
+      expect(wiring.mergeExternal(key, { ...shown, password: "n:w@" }).url).toBe(
+        "mqtt://me:n%3Aw%40@nas:1883",
+      );
+      expect(wiring.mergeExternal(key, { password: "new" }).url).toBe("mqtt://me:new@nas:1883");
+      expect(wiring.mergeExternal(key, shown).url).toBe("mqtt://me:s3cret@nas:1883");
+    });
+
+    it("tells every fault of a chain, the end of it first", async () => {
+      z2m("house", "zigbee2mqtt", { state: "needs_attention", stateReason: "device_missing" });
+      await wiring.link("zigbee2mqtt", "zigbee2mqtt", ["house"]);
+      store.update("broker", { state: "stopped" });
+      expect(wiring.diagnoseAll("zigbee2mqtt")).toMatchObject([
+        { instanceId: "broker", action: "start" },
+        { instanceId: "house", action: "choose_device" },
+      ]);
+      expect(wiring.diagnose("zigbee2mqtt")?.instanceId).toBe("broker");
     });
   });
 });

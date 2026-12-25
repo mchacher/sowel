@@ -187,6 +187,8 @@ Capteur générique qui affiche une ou plusieurs valeurs mesurées. Sowel adapte
 
 - **Capteurs booléens :** mouvement (Mouvement/Calme), contact (Ouvert/Fermé), fuite d'eau, fumée
 
+**Ce que mesure le capteur.** Un équipement qui lit la température ou l'humidité d'une pièce a une ligne **Ce que mesure le capteur** dans sa carte Configuration (admins uniquement). Elle indique **Air de la pièce** par défaut, et la mesure compte dans la moyenne de la zone. Choisissez **Extérieur**, **Eau**, **Sol**, **L'appareil lui-même** ou **Autre chose** (un congélateur, une boîte fermée) pour l'en sortir.
+
 **Sensibilité du détecteur.** Quand un détecteur de mouvement expose un réglage de sensibilité, la page de son équipement affiche une ligne **Sensibilité du détecteur** dans la carte Configuration (admins uniquement), avec Basse, Moyenne et Haute. Un détecteur sur pile dort entre deux détections : il reçoit la nouvelle valeur à son prochain réveil, c'est-à-dire au prochain mouvement détecté, et la ligne affiche **En attente du capteur** d'ici là. Baissez-la quand un détecteur se déclenche sans personne.
 
 #### Station météo
@@ -256,6 +258,8 @@ Une **borne de recharge** pour véhicule électrique, portable ou murale. Sa car
 
 Sowel définit ce que porte une borne, quelle que soit l'intégration : une intégration qui publie ces données fournit une borne que Sowel reconnaît seul, et le sélecteur de devices la propose en premier. Le reste (code d'état, température, dernière session) reste visible en extra. C'est une charge pilotable et un sous-compteur, **reportable** par défaut pour l'[arbitre énergétique](energy.md).
 
+Une borne allumée ne suffit pas à charger une voiture : c'est la voiture qui décide. Quand un ordre de marche ne lance aucune charge en 30 secondes environ alors qu'une voiture est branchée, l'alerte indique que la voiture ne demande pas de courant : sa batterie est pleine, elle est endormie, ou une charge est programmée dans la voiture ou dans l'application du constructeur. L'alerte disparaît dès que la voiture commence à charger.
+
 La première borne prise en charge est la borne portable dé, via l'intégration [Tuya (local)](https://github.com/mchacher/sowel-plugin-tuya) à partir de sa version 0.2.0 (les versions antérieures publient la borne sans ces catégories). Charger sur le surplus solaire ou en heures creuses est le rôle d'une recette, via l'arbitre ; l'équipement ne fait qu'exposer et commander.
 
 **Une borne qui ne remonte rien** (une wallbox sans connexion, par exemple) peut quand même être suivie par un compteur d'énergie sur sa ligne : une pince ampèremétrique ou un compteur modulaire que Sowel lit déjà. Créez une borne de recharge et choisissez ce compteur : le sélecteur de devices liste les compteurs d'énergie après les bornes, marqués _mesure seule_. Une telle **borne mesurée** affiche sa puissance et son énergie, sans marche/arrêt, et ses recharges sont détectées par sa puissance (plus bas). Une pince mesure une phase : sur une borne triphasée, elle ne voit qu'un tiers de l'énergie. N'y activez la gestion de l'énergie que si le compteur coupe aussi la ligne (un relais avec mesure) : sinon Sowel ne peut pas la couper.
@@ -295,17 +299,25 @@ TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
 
 ### Électroménager
 
-#### Appareil électroménager
+#### Lave-linge
 
-Appareil électroménager connecté tel que lave-linge, sèche-linge ou lave-vaisselle (par ex. Samsung SmartThings Washer).
+Lave-linge connecté, ou lave-linge derrière une prise mesurée.
 
 - **Contrôles :** Affichage de statut en lecture seule
-- **Données attendues :** état d'alimentation, état de fonctionnement (prêt/en cours/en pause), phase courante (lavage/rinçage/essorage), progression (%), temps restant, consommation d'énergie
+- **Données attendues :** état de marche, phase (lavage, rinçage, essorage...), progression (%), temps restant, énergie et eau consommées par le cycle, porte, puissance et énergie
 
-**État de marche depuis une prise mesurée.** Un appareil qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
+#### Appareil électroménager
+
+Les mêmes données, pour toute autre machine qui exécute un cycle (sèche-linge, lave-vaisselle).
+
+La tuile et la page de l'équipement affichent l'état, puis la phase, la progression et le temps restant pendant un cycle. Toucher ou cliquer la tuile ouvre le panneau. Ce qu'une seule marque fournit, comme le programme, la vitesse d'essorage ou les niveaux de lessive, y est listé sous **Autres données** et reste visible quand la machine est éteinte.
+
+**Passer d'Appareil électroménager à Lave-linge.** Le formulaire de modification ne propose pas ce changement. Un appareil existant continue de fonctionner tel quel, avec le même panneau ; choisissez **Lave-linge** quand vous créez un nouvel équipement. Si la recette `appliance-cycle` doit le suivre, mettez d'abord cette recette à jour en 0.2.0, car ses anciennes versions refusent ce type.
+
+**État de marche depuis une prise mesurée.** Une machine qui ne fournit pas son état (un lave-linge derrière une prise mesurée) peut en recevoir un d'une recette qui lit sa puissance et publie l'état sur l'équipement, par exemple `off` / `ready` / `running` / `finished`. La carte, le panneau et l'historique l'affichent alors comme un état venu de la machine. Avec une prise, la carte montre la machine allumée dès 1 W, même sans état.
 
 !!! tip "Notification de fin de cycle"
-Utilisez une recette de surveillance d'état sur l'état de fonctionnement : `ready` pour un lave-linge SmartThings, `finished` pour un état qu'une recette déduit de la puissance.
+Utilisez une recette de surveillance d'état sur l'état de marche, avec la valeur `finished`. Un lave-linge SmartThings la fournit à partir de la version 2.2.0 de son plugin ; une alarme déjà réglée sur `ready` continue de fonctionner.
 
 ---
 
@@ -335,6 +347,22 @@ Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte d
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
 
+##### La page Caméras
+
+Dès que la maison a une caméra activée, une entrée **Caméras** apparaît : un onglet dans la barre du bas sur téléphone, une ligne dans le menu sur ordinateur. La page montre toutes les caméras, les unes sous les autres sur téléphone, avec leur dernière image (renouvelée toutes les 30 secondes), l'âge de cette image et, si la caméra le permet, un interrupteur qui active ou coupe la surveillance. L'interrupteur bouge tout de suite et Sowel écrit « Coupure en cours » jusqu'à ce que la caméra annonce son nouvel état, en quelques secondes ou jusqu'à une minute selon l'intégration. Si la caméra n'a pas confirmé au bout de 70 secondes, l'interrupteur revient à l'état réel et Sowel le dit. Une caméra sans cet interrupteur affiche sa pièce à la place. Touchez une image pour ouvrir la page de la caméra, où se trouvent le direct et les autres commandes. Chaque caméra reste aussi dans sa pièce, comme tout autre équipement.
+
+Sur téléphone, la barre tient cinq onglets au plus. Dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** passe en tête du menu **Plus**.
+
+Quand la surveillance d'une caméra est coupée, Sowel montre sa dernière vue, floutée, avec « Surveillance coupée » : rien n'est en panne, réactivez la surveillance pour retrouver l'image. Seule une copie minuscule de cette vue, de 32 pixels de large, est gardée sur votre téléphone ou votre ordinateur, et la déconnexion l'efface. Un appareil qui n'a pas encore affiché cette caméra montre un fond gris et « Pas d'image ».
+
+##### Être prévenu d'une détection
+
+Activez **Recevoir des notifications** sur la page de la caméra, ou au moment de l'ajouter. Chaque téléphone ou ordinateur qui a activé les notifications dans **Mon compte** est alors prévenu de ce que voit la caméra, par exemple « Personne détectée ». Un appui sur la notification ouvre la caméra.
+
+Sous l'interrupteur, choisissez parmi ce que votre caméra sait distinguer (personnes, animaux, véhicules, mouvements) et le délai entre deux notifications d'un même type, cinq minutes par défaut. Chaque type compte à part : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien, ni sur le moment ni plus tard. L'interrupteur est coupé au départ, et seul un administrateur le voit. La notification ne contient pas d'image, et sa rapidité dépend de l'intégration de la caméra.
+
+Pour Telegram, ou pour un texte à vous, liez la détection sur la page de la caméra et ajoutez une notification dessus dans **Administration**, **Notifications**. Telegram est toujours en anglais. Dans ce cas, coupez l'interrupteur, sinon vos téléphones sont prévenus deux fois.
+
 ### Autre
 
 #### Prise ou relais
@@ -353,6 +381,8 @@ Un onduleur (via le plugin NUT) a une page de détail en lecture seule, construi
 ---
 
 ## Gérer les équipements
+
+Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Un petit signe d'avertissement indique qu'une partie de ses appareils ne répond plus, ou que des mesures ne sont plus à jour.
 
 ### Page de détail
 

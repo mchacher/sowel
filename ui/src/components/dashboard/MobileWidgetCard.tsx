@@ -24,6 +24,7 @@ import {
   PoolCoverIcon,
   WaterValveWidgetIcon,
   EnergyMeterIcon,
+  WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
@@ -33,7 +34,12 @@ import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
 import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { formatRelative } from "../../lib/format-relative";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
+import {
+  applianceIsOn,
+  applianceShownState,
+  applianceStateLabelKey,
+  cycleRemaining,
+} from "../../lib/appliance";
 import {
   EMPTY,
   formatEnergy,
@@ -61,7 +67,7 @@ import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainLine, RainMobileHeadline } from "./RainGauge";
 import { TempExtremes } from "../TempExtremes";
-import { Cloud, WashingMachine, Camera, Fan, BatteryCharging, EvCharger } from "lucide-react";
+import { Cloud, Fan, BatteryCharging, EvCharger } from "lucide-react";
 import { evChargerStateOf, evVehicleKey } from "../equipments/evChargerState";
 import {
   electricVehicleStateOf,
@@ -69,10 +75,14 @@ import {
   evGaugeTone,
   evIsPlugged,
 } from "../equipments/electricVehicleState";
+import { CameraPicture } from "../cameras/CameraPicture";
 import type { MobileTapKind } from "./mobile-click-action";
 import { TapGlyph } from "./TapGlyph";
 import { gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { shownStatus } from "../../lib/shown-status";
+import { isMonitoringOff } from "../../lib/cameras";
 import { ForecastConfidenceMark } from "./ForecastConfidenceMark";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
 import { doorWordPill } from "../equipments/door-pill";
@@ -138,10 +148,25 @@ export function MobileWidgetCard({
         <CardModePills equipmentId={equipment.id} size="sm" />
       </div>
 
-      {/* Icon */}
-      <div className="flex-1 flex items-center justify-center min-h-0">
-        <div className="scale-50 origin-center">{icon}</div>
-      </div>
+      {equipment.type === "camera" ? (
+        <div className="flex-1 min-h-0 w-full mt-1">
+          <CameraPicture camera={equipment} />
+          {/* The shield says « off »: a screen reader needs the other states too. */}
+          {!isMonitoringOff(equipment) && (
+            <span className="sr-only">{`, ${t(
+              equipment.dataBindings.some(
+                (b) => b.category === "camera_monitoring" && b.value === true,
+              )
+                ? "cameras.monitoring.on"
+                : "cameras.monitoring.unknown",
+            )}`}</span>
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 flex items-center justify-center min-h-0">
+          <div className="scale-50 origin-center">{icon}</div>
+        </div>
+      )}
 
       {/* State summary */}
       {stateLines.length > 0 && (
@@ -436,6 +461,14 @@ function useMobileState(
 
   if (isSensor) {
     const sensorIcon = renderWidgetStateIcon(widget.icon, <MultiSensorIcon />);
+    // #1496: offline, the badge replaces the last readings, as on the desktop tile.
+    if (equipment.type === "sensor" && shownStatus(equipment) === "offline") {
+      return {
+        icon: sensorIcon,
+        stateLines: [],
+        footer: <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />,
+      };
+    }
     const allSensorBindings = getSensorBindings(equipment.dataBindings);
     const visibleBindings = widget.config?.visibleBindings;
     const sensorBindings =
@@ -494,30 +527,25 @@ function useMobileState(
   }
 
   if (isAppliance) {
-    const remainingBinding = equipment.dataBindings.find((b) => b.alias === "remaining_time_str");
     // Spec 213 — on/off from the run state, reported or derived from watts.
     const applianceOn = applianceIsOn(equipment.dataBindings);
-    const state = applianceState(equipment.dataBindings) ?? "off";
+    const state = applianceShownState(equipment.dataBindings);
     const stateLabelKey = applianceStateLabelKey(state);
-    const remainingStr =
-      typeof remainingBinding?.value === "string" ? remainingBinding.value : null;
+    const remaining = cycleRemaining(equipment.dataBindings);
     const isRunning = state === "running";
 
     const lines: string[] = [];
     if (!applianceOn || state === "off") {
       lines.push(t("controls.off"));
-    } else if (isRunning && remainingStr) {
-      lines.push(remainingStr);
+    } else if (isRunning && remaining) {
+      lines.push(remaining);
     } else {
       lines.push(stateLabelKey ? t(stateLabelKey) : state);
     }
     return {
-      icon: (
-        <WashingMachine
-          size={96}
-          strokeWidth={1}
-          className={isRunning ? "text-active" : "text-text-tertiary"}
-        />
+      icon: renderWidgetStateIcon(
+        widget.icon,
+        <WashingMachineWidgetIcon on={isRunning} idle={applianceOn} size={96} />,
       ),
       stateLines: lines,
     };
@@ -717,14 +745,8 @@ function useMobileState(
   }
 
   if (equipment.type === "camera") {
-    const monitoring = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
-    return {
-      icon: <Camera size={96} strokeWidth={1.4} className="text-text-tertiary" />,
-      stateLines:
-        monitoring !== undefined
-          ? [monitoring.value === true ? t("cameras.monitoring.on") : t("cameras.monitoring.off")]
-          : [],
-    };
+    // The picture is the tile; blurred under a shield, it says « off » by itself.
+    return { icon: null, stateLines: [] };
   }
 
   // Energy meter — mirrors the desktop EnergyMeterEquipmentWidget (issue #323):

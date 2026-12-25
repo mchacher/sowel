@@ -5,6 +5,7 @@ import type { AuthService } from "../auth/auth-service.js";
 import { verifyBearerToken } from "../auth/auth-middleware.js";
 import type { LogRingBuffer } from "../core/log-buffer.js";
 import type { Logger } from "../core/logger.js";
+import { maskPrivateEvent } from "../shared/private-values.js";
 import type { EngineEvent, UserRole } from "../shared/types.js";
 
 interface WebSocketDeps {
@@ -135,6 +136,9 @@ interface ClientState {
   /** Issue #1307 — whose sockets to close when that user's sessions are revoked. */
   userId: string;
   role: UserRole;
+  scope?: "assistant";
+  /** Set when opened with an API token: closed when that token is deleted. */
+  tokenId?: string;
   topics: Set<WsTopic>;
   pending: EngineEvent[];
   logUnsubscribe?: () => void;
@@ -183,10 +187,16 @@ export function isAdminOnlyEvent(event: EngineEvent): boolean {
  * `system` is always included; admin-only topics are silently dropped for
  * non-admin clients so they cannot subscribe to privileged streams.
  */
-export function resolveSubscribedTopics(requested: string[], role: UserRole): Set<WsTopic> {
+export function resolveSubscribedTopics(
+  requested: string[],
+  role: UserRole,
+  scope?: "assistant",
+): Set<WsTopic> {
   const result = new Set<WsTopic>(["system"]);
   for (const t of requested) {
     if (!VALID_TOPICS.has(t as WsTopic)) continue;
+    // Spec 241 — an assistant token follows equipments, nothing else.
+    if (scope === "assistant" && t !== "equipments") continue;
     if (ADMIN_ONLY_TOPICS.has(t as WsTopic) && role !== "admin") continue;
     result.add(t as WsTopic);
   }
@@ -241,8 +251,12 @@ export const REDACTED_FOR_ROLE = "[redacted]";
  * Returns the event untouched for admins and for every type not listed above,
  * so this costs one map lookup on the hot path.
  */
-export function redactForRole(event: EngineEvent, role: UserRole): EngineEvent {
-  if (role === "admin") return event;
+export function redactForRole(
+  event: EngineEvent,
+  role: UserRole,
+  scope?: "assistant",
+): EngineEvent {
+  if (role === "admin" && !scope) return event;
   const fields = FREE_FORM_SYSTEM_FIELDS.get(event.type);
   if (!fields) return event;
   const copy: Record<string, unknown> = { ...event };
@@ -255,8 +269,11 @@ export function redactForRole(event: EngineEvent, role: UserRole): EngineEvent {
 /** True when a client with the given role and subscriptions should receive the event. */
 export function canReceiveEvent(
   event: EngineEvent,
-  client: { role: UserRole; topics: Set<WsTopic> },
+  client: { role: UserRole; scope?: "assistant"; topics: Set<WsTopic> },
 ): boolean {
+  // Spec 241 — an assistant token gets equipment events and nothing else, whatever its
+  // owner's role: `system` carries secrets (publisher configs, shared access, failures).
+  if (client.scope && getEventTopic(event) !== "equipments") return false;
   if (isAdminOnlyEvent(event) && client.role !== "admin") return false;
   return client.topics.has(getEventTopic(event));
 }
@@ -331,12 +348,13 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
   // Listen for all engine events and enqueue for subscribed clients.
   // canReceiveEvent enforces both the topic subscription and the role gate on
   // admin-only topics/events (security audit S01).
-  eventBus.on((event) => {
+  eventBus.on((raw) => {
     if (clients.size === 0) return;
+    const event = maskPrivateEvent(raw); // for every role (#1528)
 
     for (const [, state] of clients) {
       if (canReceiveEvent(event, state)) {
-        state.pending.push(redactForRole(event, state.role));
+        state.pending.push(redactForRole(event, state.role, state.scope));
       }
     }
   });
@@ -414,6 +432,8 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
       socket,
       userId: verified.payload.userId,
       role,
+      scope: verified.payload.scope,
+      tokenId: verified.payload.tokenId,
       topics: new Set(["system"]),
       pending: [],
     };
@@ -432,7 +452,7 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
         }
         if (msg.type === "subscribe" && Array.isArray(msg.topics)) {
           // Drops admin-only topics for non-admin clients (security audit S01).
-          const newTopics = resolveSubscribedTopics(msg.topics, state.role);
+          const newTopics = resolveSubscribedTopics(msg.topics, state.role, state.scope);
 
           // Handle logs topic subscription/unsubscription
           const hadLogs = state.topics.has("logs");
@@ -493,9 +513,24 @@ export function registerWebSocket(app: FastifyInstance, deps: WebSocketDeps): vo
     if (closed > 0) logger.info({ userId, closed }, "Closed WebSockets of a revoked user");
   });
 
+  // A deleted API token must not keep a socket it opened.
+  const stopTokenRevocationWatch = authService.onApiTokenRevoked((tokenId) => {
+    for (const [socket, state] of clients) {
+      if (state.tokenId !== tokenId) continue;
+      unsubscribeFromLogs(state);
+      clients.delete(socket);
+      try {
+        socket.close(WS_CLOSE_SESSION_REVOKED, "Token revoked");
+      } catch (err) {
+        logger.warn({ err, tokenId }, "Failed to close a WebSocket of a deleted token");
+      }
+    }
+  });
+
   // Cleanup on server close
   app.addHook("onClose", () => {
     clearInterval(batchTimer);
     stopRevocationWatch();
+    stopTokenRevocationWatch();
   });
 }

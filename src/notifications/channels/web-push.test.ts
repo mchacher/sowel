@@ -45,6 +45,17 @@ describe("WebPushChannel", () => {
     sendNotification.mockReset();
   });
 
+  it("carries the page to open, when there is one (spec 251)", async () => {
+    sendNotification.mockResolvedValue({ statusCode: 201 });
+    const channel = new WebPushChannel(createMockManager([sub("https://push/1")]), vapid, logger);
+    await channel.send({}, { title: "Cam", body: "Person detected", url: "/equipments/cam" });
+    expect(JSON.parse(sendNotification.mock.calls[0][1] as string)).toEqual({
+      title: "Cam",
+      body: "Person detected",
+      url: "/equipments/cam",
+    });
+  });
+
   it("sends a JSON payload to every stored subscription", async () => {
     const subs = [sub("https://push/1"), sub("https://push/2")];
     const mgr = createMockManager(subs);

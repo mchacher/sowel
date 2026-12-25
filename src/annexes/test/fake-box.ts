@@ -279,6 +279,8 @@ export class FakeBox {
   readonly pairBodies: Record<string, unknown>[] = [];
   /** The `Origin` header each upgrade carried (undefined when none). */
   readonly upgradeOrigins: (string | undefined)[] = [];
+  /** The `Host` header each accepted socket carried: the address the client used. */
+  readonly acceptedHosts: (string | undefined)[] = [];
   /** The text messages received from clients. */
   readonly received: string[] = [];
   /** How many sockets were accepted with a known token. */
@@ -634,6 +636,7 @@ export class FakeBox {
         return;
       }
       this.connections += 1;
+      this.acceptedHosts.push(req.headers.host);
       this.sockets.add(ws);
       ws.on("close", () => {
         this.sockets.delete(ws);

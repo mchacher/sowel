@@ -243,6 +243,42 @@ describe("the reconcile", () => {
     expect(writes()).toBe(before);
   });
 
+  it("follows what the box's owner says a reading measures (spec 245)", async () => {
+    // The contact's battery reading stands for a freezer probe.
+    const contact = box.snapshot.equipments.find((e) => e.name === "Contact cave")!;
+    const binding = (
+      contact.dataBindings as { key: string; category: string; defaultCategory?: string }[]
+    ).find((b) => b.key === "battery")!;
+    const device = box.snapshot.devices.find(
+      (d) => d.id === (binding as unknown as { deviceId: string }).deviceId,
+    )!;
+    const data = (device.data as { key: string; category: string }[]).find(
+      (d) => d.key === "battery",
+    )!;
+    data.category = "temperature";
+    binding.category = "temperature_other";
+    binding.defaultCategory = "temperature";
+    const annexId = await attach();
+    const read = () =>
+      equipments
+        .getDataBindingsWithValues(mirroredEquipments().find((e) => e.name === "Contact cave")!.id)
+        .find((b) => b.key === "battery")!;
+    expect(read()).toMatchObject({
+      category: "temperature_other",
+      defaultCategory: "temperature",
+    });
+
+    const before = writes();
+    await mirror.reconcileNow(annexId);
+    expect(writes()).toBe(before);
+
+    binding.category = "temperature";
+    delete binding.defaultCategory;
+    await mirror.reconcileNow(annexId);
+    expect(read().category).toBe("temperature");
+    expect(read().defaultCategory).toBeUndefined();
+  });
+
   it("follows a room renamed, an equipment added and a device removed on the box", async () => {
     const annexId = await attach();
     boxZone(box.snapshot, RECORDED_IDS.atelier).name = "Atelier bois";

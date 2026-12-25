@@ -1,3 +1,4 @@
+import { maskPrivateValue } from "../shared/private-values.js";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { NotificationPublisherManager } from "./notification-publisher-manager.js";
@@ -10,6 +11,8 @@ import { TelegramChannel } from "./channels/telegram.js";
 import { WebPushChannel } from "./channels/web-push.js";
 import type { PushSubscriptionManager } from "./push-subscription-manager.js";
 import type { VapidKeys } from "./vapid.js";
+import { wordDetection } from "./detection-words.js";
+import { detectionKind } from "../shared/camera-detection.js";
 import {
   ORDER_OUTCOME_ALARM_SOURCE,
   wordOrderOutcomeAlarm,
@@ -82,6 +85,9 @@ export class NotificationPublishService {
 
   /** Throttle state: mappingId → last sent timestamp */
   private lastSent: Map<string, number> = new Map();
+
+  /** Spec 250 — last sent timestamp per mapping, source and kind of camera detection */
+  private lastDetection: Map<string, number> = new Map();
 
   /** Last notified value per mapping — used to detect real changes when previous is unknown */
   private lastValue: Map<string, unknown> = new Map();
@@ -181,6 +187,7 @@ export class NotificationPublishService {
               event.alias,
               event.value,
               event.previous,
+              event.private,
             );
             break;
 
@@ -261,6 +268,7 @@ export class NotificationPublishService {
     sourceKey: string,
     value: unknown,
     previous: unknown,
+    isPrivate?: true,
   ): void {
     if (value === null || value === undefined) return;
 
@@ -271,6 +279,11 @@ export class NotificationPublishService {
     let sent = 0;
     for (const ref of refs) {
       if (!ref.enabled) continue;
+
+      if (typeof value === "string" && this.isDetection(sourceType, sourceId, sourceKey)) {
+        if (this.notifyDetection(ref, value)) sent++;
+        continue;
+      }
 
       // When previous is unknown (recipe events), fall back to last notified value
       const effectivePrevious =
@@ -317,16 +330,51 @@ export class NotificationPublishService {
 
     if (sent > 0) {
       this.logger.info(
-        { sourceType, sourceId, sourceKey, value, refsCount: refs.length, sent },
+        {
+          sourceType,
+          sourceId,
+          sourceKey,
+          value: isPrivate ? maskPrivateValue(value) : value,
+          refsCount: refs.length,
+          sent,
+        },
         "Notifications dispatched",
       );
     }
   }
 
+  // ── Camera detections (spec 250) ─────────────────────────────
+
+  /** A camera detection is an event: `human` after `human` is another visit. */
+  private isDetection(sourceType: string, sourceId: string, sourceKey: string): boolean {
+    if (sourceType !== "equipment") return false;
+    const binding = this.equipmentManager
+      .getDataBindingsWithValues(sourceId)
+      .find((b) => b.alias === sourceKey);
+    return binding?.category === "camera_detection";
+  }
+
+  /**
+   * Every detection notifies, at most once per throttle for a same kind: a cat
+   * must not hide the person who comes a minute later. Reminders (spec 128) do
+   * not apply, as nothing ever ends a detection.
+   */
+  private notifyDetection(ref: MappingRef, value: string): boolean {
+    const key = `${ref.mappingId}:${ref.sourceId}:${ref.sourceKey}:${detectionKind(value)}`;
+    const last = this.lastDetection.get(key);
+    if (last !== undefined && Date.now() - last < ref.throttleMs) return false;
+    this.sendNotification(ref, formatDetection(ref.message, value));
+    this.lastDetection.set(key, Date.now());
+    return true;
+  }
+
   // ── Re-notify / repeat (spec 128) ────────────────────────────
 
   private activateRepeat(ref: MappingRef, value: unknown): void {
-    this.sendNotification(ref, formatNotificationContent(ref.message, value));
+    this.sendNotification(ref, {
+      ...formatNotificationContent(ref.message, value),
+      tag: ref.mappingId,
+    });
     this.activeMappings.add(ref.mappingId);
     this.repeatCount.set(ref.mappingId, 0);
     this.startRepeatTimer(ref);
@@ -356,7 +404,10 @@ export class NotificationPublishService {
       this.clearRepeatTimer(ref.mappingId);
       return;
     }
-    this.sendNotification(ref, formatNotificationContent(ref.message, value));
+    this.sendNotification(ref, {
+      ...formatNotificationContent(ref.message, value),
+      tag: ref.mappingId,
+    });
     this.lastSent.set(ref.mappingId, Date.now());
     this.repeatCount.set(ref.mappingId, count + 1);
     this.startRepeatTimer(ref);
@@ -389,6 +440,7 @@ export class NotificationPublishService {
     for (const refs of this.index.values()) {
       for (const ref of refs) {
         if (ref.repeatMs === null || !ref.enabled) continue;
+        if (this.isDetection(ref.sourceType, ref.sourceId, ref.sourceKey)) continue;
         const value = this.resolveCurrentValue(ref.sourceType, ref.sourceId, ref.sourceKey);
         if (isActiveValue(value)) {
           this.activeMappings.add(ref.mappingId);
@@ -516,7 +568,11 @@ export class NotificationPublishService {
       );
       if (value === undefined) continue;
 
-      const content = formatNotificationContent(mapping.message, value);
+      const content =
+        typeof value === "string" &&
+        this.isDetection(mapping.sourceType, mapping.sourceId, mapping.sourceKey)
+          ? formatDetection(mapping.message, value)
+          : formatNotificationContent(mapping.message, value);
       await channel.send(publisher.channelConfig, content);
       sent++;
     }
@@ -565,6 +621,19 @@ function formatNotificationContent(message: string, value: unknown): Notificatio
   if (typeof value === "boolean" || value === null) return { title: message };
   // Otherwise the message is the heading and the value is the detail line.
   return { title: message, body: formatDisplayValue(value) };
+}
+
+function formatDetection(message: string, value: string): NotificationContent {
+  const words = wordDetection(value);
+  if (!words) return { title: message, body: value };
+  return {
+    title: message,
+    body: words.en,
+    localized: {
+      en: { title: message, body: words.en },
+      fr: { title: message, body: words.fr },
+    },
+  };
 }
 
 function formatDisplayValue(value: unknown): string {

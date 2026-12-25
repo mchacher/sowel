@@ -118,6 +118,11 @@ describe("re-notify lifecycle (spec 128)", () => {
     expect(telegramSend).toHaveBeenCalledTimes(2); // reminder 1
     vi.advanceTimersByTime(1000);
     expect(telegramSend).toHaveBeenCalledTimes(3); // reminder 2
+    // On a phone each one takes the place of the one before.
+    expect(new Set(telegramSend.mock.calls.map(([, c]) => (c as { tag?: string }).tag)).size).toBe(
+      1,
+    );
+    expect(telegramSend.mock.calls[0][1]).toHaveProperty("tag");
 
     h.setState("alarm", false);
     h.fire();
@@ -372,5 +377,190 @@ describe("system alarm broadcast (spec 143)", () => {
     expect(telegramSend).toHaveBeenCalledTimes(1);
     expect(webPushSend).toHaveBeenCalledTimes(1);
     h.svc.destroy();
+  });
+});
+
+// Issue #1528: the logs are readable through the API.
+it("does not write a private value in the logs", () => {
+  const info = vi.fn();
+  const quiet = { info, debug: vi.fn(), warn: vi.fn(), error: vi.fn(), trace: vi.fn() };
+  let handler: ((e: EngineEvent) => void) | null = null;
+  const publisher = {
+    id: "pub-1",
+    name: "Test",
+    channelType: "telegram",
+    channelConfig: { botToken: "t", chatId: "c" },
+    enabled: true,
+    mappings: [
+      {
+        id: "map-1",
+        publisherId: "pub-1",
+        message: "Camera",
+        sourceType: "equipment",
+        sourceId: "cam",
+        sourceKey: "picture",
+        throttleMs: 0,
+        repeatMs: null,
+        repeatMax: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    ],
+  };
+  const svc = new NotificationPublishService(
+    ...([
+      { on: (h: (e: EngineEvent) => void) => ((handler = h), () => {}) },
+      { getAllWithMappings: () => [publisher], getById: () => publisher },
+      { getDataBindingsWithValues: () => [] },
+      { getAll: () => ({}) },
+      { getInstanceState: () => ({}) },
+      {},
+      { publicKey: "p", privateKey: "k", subject: "mailto:a@b.c" },
+      { ...quiet, child: () => quiet },
+    ] as unknown as ConstructorParameters<typeof NotificationPublishService>),
+  );
+  svc.init();
+  handler!({
+    type: "equipment.data.changed",
+    equipmentId: "cam",
+    alias: "picture",
+    value: "https://relay.example.invalid/abc",
+    previous: null,
+    private: true,
+  });
+  svc.destroy();
+  const dispatched = info.mock.calls.find((c) => c[1] === "Notifications dispatched");
+  expect(dispatched?.[0]).toMatchObject({ value: "[private]" });
+  expect(JSON.stringify(info.mock.calls)).not.toContain("relay.example.invalid");
+});
+
+describe("camera detections (spec 250)", () => {
+  const MINUTE = 60_000;
+
+  beforeEach(() => {
+    telegramSend.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-24T18:00:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function camera(mapping: { throttleMs?: number; repeatMs?: number } = {}, category?: string) {
+    let handler: ((e: EngineEvent) => void) | null = null;
+    let current = "animal";
+    const publisher = {
+      id: "pub-1",
+      name: "Test",
+      channelType: "telegram",
+      channelConfig: { botToken: "t", chatId: "c" },
+      enabled: true,
+      mappings: [
+        {
+          id: "map-1",
+          publisherId: "pub-1",
+          message: "Cam Terrasse",
+          sourceType: "equipment",
+          sourceId: "cam",
+          sourceKey: "detection",
+          throttleMs: mapping.throttleMs ?? 5 * MINUTE,
+          repeatMs: mapping.repeatMs ?? null,
+          repeatMax: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    };
+    const svc = new NotificationPublishService(
+      ...([
+        { on: (h: (e: EngineEvent) => void) => ((handler = h), () => {}) },
+        {
+          getAllWithMappings: () => [publisher],
+          getById: () => publisher,
+          getByIdWithMappings: () => publisher,
+        },
+        {
+          getDataBindingsWithValues: () => [
+            { alias: "detection", category: category ?? "camera_detection", value: current },
+          ],
+        },
+        { getAll: () => ({}) },
+        { getInstanceState: () => ({}) },
+        {},
+        { publicKey: "p", privateKey: "k", subject: "mailto:a@b.c" },
+        logger,
+      ] as unknown as ConstructorParameters<typeof NotificationPublishService>),
+    );
+    svc.init();
+    const sees = (value: string) => {
+      const previous = current;
+      current = value;
+      handler!({
+        type: "equipment.data.changed",
+        equipmentId: "cam",
+        alias: "detection",
+        value,
+        previous,
+      });
+    };
+    return { svc, sees };
+  }
+  const bodies = () => telegramSend.mock.calls.map((c) => (c[1] as { body?: string }).body);
+
+  it("notifies the same kind again once the throttle is over", () => {
+    const { sees } = camera();
+    sees("human");
+    vi.advanceTimersByTime(4 * MINUTE);
+    sees("human");
+    expect(bodies()).toEqual(["Person detected"]);
+    vi.advanceTimersByTime(MINUTE);
+    sees("human");
+    expect(bodies()).toEqual(["Person detected", "Person detected"]);
+  });
+
+  it("does not let one kind hide another, nor repeat one of them", () => {
+    const { sees } = camera();
+    for (const kind of ["animal", "human", "animal", "person", "vehicle"]) sees(kind);
+    expect(bodies()).toEqual(["Animal detected", "Person detected", "Vehicle detected"]);
+  });
+
+  it("notifies every one without a throttle", () => {
+    const { sees } = camera({ throttleMs: 0 });
+    sees("human");
+    sees("human");
+    expect(bodies()).toHaveLength(2);
+  });
+
+  it("words it in each language, and sends an unknown kind as it came", () => {
+    const { sees } = camera();
+    sees("human");
+    expect(telegramSend.mock.calls[0][1]).toEqual({
+      title: "Cam Terrasse",
+      body: "Person detected",
+      localized: {
+        en: { title: "Cam Terrasse", body: "Person detected" },
+        fr: { title: "Cam Terrasse", body: "Personne détectée" },
+      },
+    });
+    sees("constructor");
+    expect(telegramSend.mock.calls[1][1]).toEqual({ title: "Cam Terrasse", body: "constructor" });
+  });
+
+  it("sends no reminder: nothing ends a detection", () => {
+    const { sees } = camera({ repeatMs: MINUTE });
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(bodies()).toEqual([]);
+    sees("human");
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(bodies()).toEqual(["Person detected"]);
+  });
+
+  it("words the test notification too", async () => {
+    const { svc } = camera();
+    await svc.testPublisher("pub-1");
+    expect(bodies()).toEqual(["Animal detected"]);
+  });
+
+  it("leaves any other text as it was: a repeated value stays silent", () => {
+    const { sees } = camera({}, "appliance_state");
+    sees("running");
+    sees("running");
+    expect(bodies()).toEqual(["running"]);
   });
 });

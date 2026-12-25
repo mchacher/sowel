@@ -1,4 +1,5 @@
 import type React from "react";
+import { chosen } from "./buttons";
 
 /**
  * The segmented control (spec 197, FR-E6.4). One drawing for every "pick one
@@ -7,7 +8,7 @@ import type React from "react";
  * pages alone.
  *
  * Outlined like the other controls (`border border-border`, 6 px), the chosen
- * segment filled in primary with white text. Each segment is a toggle button
+ * segment in light blue: a choice, not a button (spec 247). Each segment is a toggle button
  * (`aria-pressed`) with a 44 px tap area on touch screens; the row is a
  * `hit-group` so neighbouring areas never steal a tap. No `overflow-hidden`:
  * it would clip those areas, so the end segments carry the corners instead.
@@ -67,7 +68,7 @@ export function SegmentedControl<T extends string | number>({
               fill ? "flex-1 sm:flex-none" : ""
             } ${
               selected
-                ? "bg-primary-fill text-white"
+                ? chosen
                 : "bg-surface text-text-secondary hover:bg-border-light hover:text-text disabled:hover:bg-surface disabled:hover:text-text-secondary cursor-pointer"
             }`}
           >

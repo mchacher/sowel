@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type Database from "better-sqlite3";
 import { OTP } from "otplib";
-import { MfaService, clampTrustedDeviceDays } from "./mfa-service.js";
+import { MfaService, MfaLockedError, clampTrustedDeviceDays } from "./mfa-service.js";
 import { UserManager } from "./user-manager.js";
 import { createLogger } from "../core/logger.js";
 import { createMigratedTestDb } from "../test-helpers/migrations.js";
@@ -114,6 +114,33 @@ describe("MfaService", () => {
 
     it("rejects when MFA was never confirmed", async () => {
       expect(await mfa.verifyTotp(userId, "123456")).toBe(false);
+    });
+  });
+
+  describe("brute-force lockout", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("refuses TOTP and backup codes after 10 failures, until the window passes", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { secret, backupCodes } = await enrollAndConfirm();
+      for (let i = 0; i < 5; i++) expect(await mfa.verifyTotp(userId, "000000")).toBe(false);
+      for (let i = 0; i < 5; i++) expect(mfa.verifyBackupCode(userId, "WRONG-CODE")).toBe(false);
+
+      // Locked: even the right code is refused, on both paths.
+      await expect(mfa.verifyTotp(userId, await codeAt(secret, 0))).rejects.toBeInstanceOf(
+        MfaLockedError,
+      );
+      expect(() => mfa.verifyBackupCode(userId, backupCodes[0])).toThrow(MfaLockedError);
+
+      vi.setSystemTime(Date.now() + 15 * 60_000 + 1000);
+      expect(mfa.verifyBackupCode(userId, backupCodes[0])).toBe(true);
+    });
+
+    it("a success resets the count", async () => {
+      const { secret } = await enrollAndConfirm();
+      for (let i = 0; i < 9; i++) await mfa.verifyTotp(userId, "000000");
+      expect(await mfa.verifyTotp(userId, await codeAt(secret, 0))).toBe(true);
+      for (let i = 0; i < 9; i++) expect(await mfa.verifyTotp(userId, "000000")).toBe(false);
     });
   });
 

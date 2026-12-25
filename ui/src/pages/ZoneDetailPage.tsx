@@ -14,6 +14,7 @@ import { ROOT_ZONE_ID } from "../lib/constants";
 import { apiErrorText } from "../lib/api-error";
 import { cycleOptionLabel, resolveCycle } from "../components/recipes/recipe-cycle";
 import { modePillColors } from "../lib/recipe-mode-colors";
+import { btnDanger, btnSecondary } from "../components/ui/buttons";
 
 // ── Recipe mode pill ────────────────────────────────────
 
@@ -217,21 +218,23 @@ export function ZoneDetailPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowEditForm(true)}
-              className="p-2 sm:px-3 sm:py-2 text-small font-medium text-text-secondary border border-border rounded-sm hover:bg-border-light transition-colors duration-150"
+              className={`${btnSecondary} max-sm:w-10 max-sm:px-0`}
+              aria-label={t("common.edit")}
               title={t("common.edit")}
             >
               <Pencil size={14} strokeWidth={1.5} />
-              <span className="hidden sm:inline ml-2">{t("common.edit")}</span>
+              <span className="hidden sm:inline">{t("common.edit")}</span>
             </button>
             {zone.id !== ROOT_ZONE_ID && (
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="p-2 sm:px-3 sm:py-2 text-small font-medium text-error border border-error/30 rounded-sm hover:bg-error/10 transition-colors duration-150 disabled:opacity-50"
+                className={`${btnDanger} max-sm:w-10 max-sm:px-0`}
+                aria-label={t("common.delete")}
                 title={t("common.delete")}
               >
                 <Trash2 size={14} strokeWidth={1.5} />
-                <span className="hidden sm:inline ml-2">
+                <span className="hidden sm:inline">
                   {deleting ? t("common.deleting") : t("common.delete")}
                 </span>
               </button>

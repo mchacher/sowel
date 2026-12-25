@@ -30,15 +30,16 @@ function offenders(test: (value: string) => boolean): string[] {
 }
 
 const SAME_AS_EN = new Set<string>([
+  // #1486 — « Signal » is the same word, RSSI the same acronym.
+  "sensors.other.rssi",
   // Spec 238 — « Services » and « version » are the same words, the rest is names.
-  "nav.services",
   "updates.badge.service",
-  "services.title",
   "services.version",
   "services.versionOf",
-  "services.capability.zigbee2mqtt",
   // Spec 231 — room history: symbols and min/max read the same in both.
   "roomHistory.group.co2",
+  // Spec 248 — the same word in both languages.
+  "cameras.detection.animal",
   // Spec 230 (#1371) — « Solite » is a name, the same in both languages.
   "updates.badge.solite",
   // #1377 — « <Solite>, v<from> → v<to> »: names and numbers only.
@@ -85,8 +86,6 @@ const SAME_AS_EN = new Set<string>([
   "binding.alias",
   "controls.stop",
   "controls.position",
-  "sensors.sources_one",
-  "sensors.sources_other",
   "category.co2",
   "category.action",
   "category.value.water_leak.ok",
@@ -115,9 +114,6 @@ const SAME_AS_EN = new Set<string>([
   "settings.longitude",
   "nav.analyse",
   "nav.logs",
-  "integrations.mqttClientId",
-  "integrations.actions",
-  "integrations.configuration",
   "thermostat.mode",
   "thermostat.modes.auto",
   "thermostat.values.fanSpeed.auto",
@@ -144,6 +140,8 @@ const SAME_AS_EN = new Set<string>([
   "mqttPublishers.broker",
   "mqttPublishers.test",
   "nav.notificationPublishers",
+  "cameras.notify.minutes_one",
+  "cameras.notify.minutes_other",
   "notifPublishers.chatId",
   "notifPublishers.message",
   "notifPublishers.zone",
@@ -165,8 +163,6 @@ const SAME_AS_EN = new Set<string>([
   "energy.bilan.arbiter.load",
   "energy.bilan.usage.usage",
   "energy.bilan.usage.energy",
-  "nav.plugins",
-  "plugins.title",
   "plugins.incompatible",
   "plugins.personal.modal.version",
   "plugins.sources.placeholder",
@@ -198,8 +194,14 @@ const SAME_AS_EN = new Set<string>([
   "sharedAccess.validity.dates",
   "sharedAccess.picker.minute",
   "tariff.prices.col.actions",
+  "recipes.house.active_one",
   // Spec 203 — a supplier and its offer, proper nouns.
   "tariff.proposals.suppliers.edf-tarif-bleu",
+  "connections.access.port",
+  "connections.form.unit",
+  "connections.services",
+  "connections.version",
+  "updates.one",
 ]);
 
 describe("French typography (fr.json)", () => {

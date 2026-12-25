@@ -19,12 +19,14 @@ import {
   readFileSync,
   writeFileSync,
   symlinkSync,
+  readdirSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { execFile as execFileCb } from "node:child_process";
 import { promisify } from "node:util";
+import type { PluginManifest } from "../shared/types.js";
 import { PackageManager } from "./package-manager.js";
 import { PersonalSourceManager } from "./personal-sources.js";
 import { applyMigrations } from "../test-helpers/migrations.js";
@@ -332,6 +334,120 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
     expect(manifest.id).toBe("test-plugin");
   });
 
+  // The registry id is what identifies an installed package: its repository
+  // may be handed over to another owner.
+  describe("repository moved to another owner", () => {
+    const OLD_REPO = "third-party/sowel-plugin-test";
+    const NEW_REPO = "mchacher/sowel-plugin-test";
+
+    function entryFor(repo: string, sha256: string, overrides: Partial<RegistryEntry> = {}) {
+      const owner = repo.split("/")[0] ?? "";
+      return {
+        id: "test-plugin",
+        name: "Test",
+        description: "x",
+        icon: "Puzzle",
+        author: owner,
+        repo,
+        owner,
+        sha256,
+        tags: [],
+        ...overrides,
+      };
+    }
+
+    async function publish(version: string, repo: string): Promise<string> {
+      writeFileSync(
+        resolve(pkgSrcDir, "manifest.json"),
+        JSON.stringify({
+          id: "test-plugin",
+          name: "Test Plugin",
+          version,
+          description: "test",
+          icon: "Puzzle",
+          repo,
+        }),
+      );
+      await buildTarball(pkgSrcDir, tarballPath);
+      mockGithubFetch(tarballPath);
+      return sha256OfFile(tarballPath);
+    }
+
+    function releaseLookups(): string[] {
+      return vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => String(input))
+        .filter((url) => url.startsWith("https://api.github.com/repos/"));
+    }
+
+    beforeEach(async () => {
+      const sha = await publish("1.0.0", OLD_REPO);
+      setRegistry([entryFor(OLD_REPO, sha)]);
+      await manager.installFromGitHub(OLD_REPO, { confirmed: true });
+    });
+
+    it("updates from the repository the registry now names", async () => {
+      const sha = await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, sha)]);
+
+      const manifest = await manager.updateFiles("test-plugin");
+
+      expect(manifest.version).toBe("1.1.0");
+      expect(manifest.repo).toBe(NEW_REPO);
+      expect(releaseLookups()).not.toHaveLength(0);
+      expect(releaseLookups().every((url) => url.includes(`/repos/${NEW_REPO}/`))).toBe(true);
+    });
+
+    it("still verifies the registry hash after the move", async () => {
+      await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, "0".repeat(64))]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toBeInstanceOf(
+        ChecksumMismatchError,
+      );
+    });
+
+    it("downloads the missing files from the repository the registry now names", async () => {
+      const sha = await publish("1.1.0", NEW_REPO);
+      setRegistry([entryFor(NEW_REPO, sha)]);
+      rmSync(resolve(pluginsDir, "test-plugin"), { recursive: true });
+
+      await manager.downloadMissing("test-plugin");
+
+      expect(existsSync(resolve(pluginsDir, "test-plugin", "manifest.json"))).toBe(true);
+      expect(releaseLookups().every((url) => url.includes(`/repos/${NEW_REPO}/`))).toBe(true);
+    });
+
+    it("refuses to follow the package to another community owner", async () => {
+      const sha = await publish("1.1.0", "stranger/sowel-plugin-test");
+      setRegistry([entryFor("stranger/sowel-plugin-test", sha)]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toThrow(
+        /community owner "stranger"/,
+      );
+      await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(
+        /community owner "stranger"/,
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("follows a repository renamed by the same community owner", async () => {
+      const sha = await publish("1.1.0", "third-party/renamed");
+      setRegistry([entryFor("third-party/renamed", sha)]);
+
+      await expect(manager.updateFiles("test-plugin")).resolves.toMatchObject({
+        version: "1.1.0",
+      });
+    });
+
+    it("refuses an update and a re-download once the package left the registry", async () => {
+      setRegistry([]);
+
+      await expect(manager.updateFiles("test-plugin")).rejects.toThrow(/not found in registry/);
+      await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(/not found in registry/);
+    });
+  });
+
   // C1 — package absent from registry is refused (not silently downloaded)
   it("refuses install when repo is not in registry", async () => {
     setRegistry([]);
@@ -479,6 +595,83 @@ describe("PackageManager — forced registry refresh (issue #353)", () => {
     expect(result.count).toBe(1);
     expect(urls.some((u) => u.includes("api.github.com"))).toBe(true);
     expect(urls.some((u) => u.includes("raw.githubusercontent.com"))).toBe(true);
+  });
+
+  describe("checks asked by the opening of a page (spec 249)", () => {
+    const answering = () =>
+      vi.fn(async () => new Response(JSON.stringify(REGISTRY), { status: 200 }));
+    afterEach(() => vi.useRealTimers());
+
+    it("asks GitHub once in ten minutes, and always on demand", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T10:00:00Z") });
+      const fetch = answering();
+      vi.stubGlobal("fetch", fetch);
+      const first = await manager.refreshRegistryNow({ auto: true });
+      expect(first).toMatchObject({ skipped: false, checkedAt: "2026-12-24T10:00:00.000Z" });
+
+      vi.setSystemTime(new Date("2026-12-24T10:09:59Z"));
+      const second = await manager.refreshRegistryNow({ auto: true });
+      expect(second).toMatchObject({ skipped: true, source: "remote", checkedAt: first.checkedAt });
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      expect((await manager.refreshRegistryNow()).skipped).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      vi.setSystemTime(new Date("2026-12-24T10:20:00Z"));
+      expect((await manager.refreshRegistryNow({ auto: true })).skipped).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it("shares the check under way", async () => {
+      const fetch = answering();
+      vi.stubGlobal("fetch", fetch);
+      await Promise.all([
+        manager.refreshRegistryNow({ auto: true }),
+        manager.refreshRegistryNow({ auto: true }),
+        manager.refreshRegistryNow(),
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the versions known when GitHub stops answering, and tries again", async () => {
+      // Shipped with this version of Sowel, so older than what was read since.
+      writeFileSync(
+        resolve(tmpDir, "plugins", "registry.json"),
+        JSON.stringify([{ ...REGISTRY[0], version: "1.0.0" }]),
+      );
+      vi.stubGlobal("fetch", answering());
+      const { checkedAt } = await manager.refreshRegistryNow();
+      const down = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      vi.stubGlobal("fetch", down);
+      const failed = await manager.refreshRegistryNow();
+      expect(failed).toMatchObject({ source: "local", checkedAt, skipped: false });
+      expect(manager.getStore().map((e) => e.version)).toEqual(["1.2.0"]);
+    });
+
+    it("reads an expired registry once for all the packages", async () => {
+      vi.stubGlobal("fetch", answering());
+      await manager.refreshRegistryNow();
+      (manager as unknown as { registryCacheTime: number }).registryCacheTime = 0;
+      const pending = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", pending);
+      for (let i = 0; i < 5; i++) manager.getStore();
+      expect(pending).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not count a failure as a check", async () => {
+      const down = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      vi.stubGlobal("fetch", down);
+      expect(await manager.refreshRegistryNow({ auto: true })).toMatchObject({
+        source: "local",
+        checkedAt: null,
+      });
+      expect((await manager.refreshRegistryNow({ auto: true })).skipped).toBe(false);
+      expect(down).toHaveBeenCalledTimes(2);
+    });
   });
 });
 
@@ -662,7 +855,20 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
 
     expect(getRow("mytest")).toBeUndefined();
     expect(existsSync(resolve(pluginsDir, "mytest"))).toBe(false);
-    expect(existsSync(resolve(pluginsDir, ".tmp"))).toBe(false);
+    expect(readdirSync(pluginsDir).filter((e) => e.startsWith(".tmp"))).toEqual([]);
+  });
+
+  it("gives each operation its own scratch dir and sweeps crash leftovers at boot", () => {
+    const make = () => (manager as unknown as { makeTmpDir(): string }).makeTmpDir();
+    const a = make();
+    const b = make();
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/\.tmp-[^/]+$/);
+    mkdirSync(resolve(pluginsDir, ".tmp"), { recursive: true });
+
+    manager.ensureDir();
+
+    expect(readdirSync(pluginsDir).filter((e) => e.startsWith(".tmp"))).toEqual([]);
   });
 
   it("confirmed personal install without expectedSha256 is refused", async () => {
@@ -862,7 +1068,7 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     await addSourceAndInstall();
     rmSync(resolve(pluginsDir, "mytest"), { recursive: true });
 
-    await manager.downloadMissing(PERSONAL_REPO);
+    await manager.downloadMissing("mytest");
     expect(existsSync(resolve(pluginsDir, "mytest", "manifest.json"))).toBe(true);
   });
 
@@ -876,17 +1082,41 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     await buildTarball(pkgSrcDir, tampered);
     mockPersonalFetch(tampered);
 
-    await expect(manager.downloadMissing(PERSONAL_REPO)).rejects.toBeInstanceOf(
-      ChecksumMismatchError,
-    );
+    await expect(manager.downloadMissing("mytest")).rejects.toBeInstanceOf(ChecksumMismatchError);
     expect(existsSync(resolve(pluginsDir, "mytest"))).toBe(false);
   });
 
-  it("downloadMissing still refuses an unknown repo (spec 089 regression)", async () => {
+  it("downloadMissing refuses a package that is not installed (spec 089 regression)", async () => {
     mockPersonalFetch(tarballPath);
     await expect(manager.downloadMissing("attacker/foreign-repo")).rejects.toThrow(
-      /not found in registry/,
+      /is not installed/,
     );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the same id", "someone/other-repo"],
+    ["the same id and repository", PERSONAL_REPO],
+  ])("a personal package ignores a registry entry with %s", async (_label, repo) => {
+    await addSourceAndInstall();
+    rmSync(resolve(pluginsDir, "mytest"), { recursive: true });
+    setRegistry([
+      {
+        id: "mytest",
+        name: "Test",
+        description: "x",
+        icon: "Puzzle",
+        author: "someone",
+        repo,
+        owner: "someone",
+        sha256: "0".repeat(64),
+        tags: [],
+      },
+    ]);
+
+    await manager.downloadMissing("mytest");
+
+    expect(existsSync(resolve(pluginsDir, "mytest", "manifest.json"))).toBe(true);
   });
 
   // ── Store merge ───────────────────────────────────────────────
@@ -1086,6 +1316,33 @@ describe("PackageManager — spec 137 recipe categories", () => {
       isOfficial: true,
       tier: "official",
     });
+  });
+
+  // ── connection (spec 243) ─────────────────────────────────────
+
+  it("getStore serves the declarations of an integration, and drops a malformed block", () => {
+    const settings = [{ key: "host", label: "Host", type: "text" as const, required: true }];
+    const requires = [{ capability: "mqtt-broker", settings: { url: "host" } }];
+    const connection = { name: { en: "Acme", fr: "Acmé" }, kind: "push" as const };
+    setRegistry([
+      recipeEntry({ id: "acme", type: "integration", settings, requires, connection }),
+      recipeEntry({ id: "odd", type: "integration", connection: { name: "Odd" } as never }),
+    ]);
+    const store = manager.getStore();
+    expect(store.find((e) => e.id === "acme")).toMatchObject({ settings, requires, connection });
+    expect(store.find((e) => e.id === "odd")!.connection).toBeUndefined();
+  });
+
+  it("resolveConnection takes the registry first, then the manifest", () => {
+    const own = { name: { en: "Own", fr: "Propre" } };
+    const listed = { name: { en: "Listed", fr: "Listé" } };
+    setRegistry([recipeEntry({ id: "acme", type: "integration", connection: listed })]);
+    const manifest = { id: "acme", connection: own } as unknown as PluginManifest;
+    expect(manager.resolveConnection(manifest)).toEqual(listed);
+    expect(manager.resolveConnection({ ...manifest, id: "mine" })).toEqual(own);
+    expect(manager.resolveConnection({ ...manifest, id: "bare", connection: undefined })).toBe(
+      undefined,
+    );
   });
 
   // ── resolvePackageCategory ────────────────────────────────────

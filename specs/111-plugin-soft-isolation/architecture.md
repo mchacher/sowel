@@ -347,6 +347,8 @@ Decisions:
   callers (registry start sequence, recipe engine order dispatcher,
   OAuth callback route) need the error to surface for retry, alerting,
   and HTTP status codes.
+- Since spec 243, `refresh` and `pairing.open` / `close` rethrow too: an
+  admin asks for them and has to be told.
 - All other methods swallow errors with a typed fallback (`"error"`,
   `false`, `[]`, `null`). The UI gets a degraded but stable view
   instead of a crash.

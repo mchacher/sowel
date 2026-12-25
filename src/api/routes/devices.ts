@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { DeviceError, type DeviceManager } from "../../devices/device-manager.js";
 import type { BatteryMonitor } from "../../devices/battery-monitor.js";
 import type { Logger } from "../../core/logger.js";
+import { maskPrivateReadings } from "../../shared/private-values.js";
 
 // Input schema (issue #452). The old PUT rejected a body with neither `name`
 // nor `zoneId` (`name === undefined && zoneId === undefined`), including a
@@ -25,7 +26,9 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
 
   // GET /api/v1/devices — List all devices with current data
   app.get("/api/v1/devices", async () => {
-    return deviceManager.getAllWithData();
+    return deviceManager
+      .getAllWithData()
+      .map((device) => ({ ...device, data: maskPrivateReadings(device.data) }));
   });
 
   // GET /api/v1/devices/battery-alerts — Active low-battery alerts (spec 143).
@@ -40,7 +43,7 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
     if (!device) {
       return reply.code(404).send({ error: "Device not found" });
     }
-    return device;
+    return { ...device, data: maskPrivateReadings(device.data) };
   });
 
   // PUT /api/v1/devices/:id — Update device (name, zoneId)

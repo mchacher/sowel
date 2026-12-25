@@ -175,7 +175,7 @@ Since spec 053, **all integrations and recipes are plugins** distributed via Git
 
 Plugins live in separate GitHub repos (e.g. `mchacher/sowel-plugin-zigbee2mqtt`). Each release ships a prebuilt tarball. The **registry** — a list of available packages — is fetched from:
 
-- **Remote**: `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (cache TTL 1h)
+- **Remote**: `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (cache TTL 1h), read at once through the GitHub API when Connections or Recipes opens (at most every 10 min) or on « Refresh » (spec 249)
 - **Fallback**: local `plugins/registry.json` shipped in the Docker image
 
 Installation flow:
@@ -488,6 +488,7 @@ Optional per-user TOTP (RFC 6238, `otplib`) second factor, opt-in from My accoun
 - **Login flow**: `AuthService.login()` returns an `MfaChallenge` (`{ mfaRequired: true, mfaToken }`) instead of full tokens when the account has confirmed MFA and no valid trusted-device token was presented. `POST /auth/mfa/verify` (public) exchanges a TOTP/backup code for full tokens.
 - **Token purpose isolation**: `JwtPayload` carries `purpose: "access" | "mfa_pending"`. `AuthService.verifyAccessToken()` — used by the global auth hook on every protected route — rejects any `mfa_pending` token outright, so a replayed `mfaToken` can never grant partial API access before the second factor is checked.
 - **Trusted devices**: an opaque token (SHA-256 hashed server-side) lets a later login skip the MFA step. Duration is a per-user preference, `UserPreferences.mfaTrustedDeviceDays` (1-90, default 30), clamped in `PUT /me/preferences`. Changing the account password revokes all trusted devices for that account.
+- **Brute-force limit**: beyond the per-IP rate limit, `MfaService` counts failed codes per user (TOTP and backup codes together, in memory): 10 failures in 15 minutes answer `429` with `Retry-After` until the window passes, even for a correct code; a success resets the count. Password login is deliberately not locked, since an anonymous caller could then lock the owner out. A restart resets the count.
 - **Recovery**: no email/SMS fallback. An admin can force-disable another user's MFA (`DELETE /users/:id/mfa`); a self-locked-out admin uses the break-glass CLI, `scripts/auth/reset-mfa.mjs <username>` (via `docker exec`).
 - **Data model**: `user_mfa_totp`, `user_mfa_backup_codes`, `mfa_trusted_devices` tables (migration `022_mfa_totp.sql`) — no columns added to `users`.
 
@@ -617,13 +618,14 @@ Details: [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-solite
 
 ## Managed services (spec 238)
 
-`src/services/` installs and runs the programs a home needs beside Sowel (Mosquitto, Zigbee2MQTT), through the Docker socket. The UI is **Administration > Services**, route `/services`.
+`src/services/` installs and runs the programs a home needs beside Sowel (Mosquitto, Zigbee2MQTT), through the Docker socket. The UI is **Administration > Connections** (spec 243), route `/connections`; the former `/integrations`, `/plugins` and `/services` lead there. Its code knows no integration and no service by name: a test scans it.
 
 - **`ServiceCatalog`** reads `services/registry.json` from `main`, with a cache and the copy shipped in the image as fallback. An entry is data only: an image pinned by digest, inputs, ports, volumes, files, environment, health, backup, and the capabilities it provides and requires. `manifest.ts` validates it against an allowlist (no privileged container, no host path, official owners only); an entry it refuses is left out.
 - **`DockerHost`** is the only module that talks to Docker, for the services and for self-update. It touches nothing without Sowel's own labels.
 - **`ServiceManager`** holds the instances (table `managed_service_instances`) and runs their operations one at a time: install, reconfigure, update, recreate, uninstall. `container-spec.ts` turns an instance into a container, with `no-new-privileges` and no capability beyond the manifest's. `service-state.ts` derives the state from what Docker reports: Docker's events, and a check at boot and every 60 s.
 - **An update** copies the data, starts the new digest and waits for its health. Otherwise the previous digest and the data come back. The copy is kept until the new version is known to work, across a restart of Sowel.
 - **`ServiceWiring`** links instances to the plugins whose manifest `requires` a capability, and writes the plugin's settings (`integration.<id>.*`). A list such as the base topics changes in place, since its order is part of the devices' identity. It also tells an integration which service keeps it from connecting.
+- **`SetupRunner`** (spec 243) carries out one form: download the integration, install the services in order, link them, save the settings, start the integration. It checks everything first, runs one job at a time, in memory, and calls the two classes above. A failure keeps what is done; the same request goes on from there. `services/capabilities.json`, bundled and never fetched, says how each capability is named, filled in and tried: a field added to `services/registry.json` instead would make installed versions refuse the entry.
 - **Backup**: `BackupManager` asks the services for their data (`services/<instance id>/` in the archive). A restore leaves it aside for the next boot, where each missing instance is made again.
 - **Web interfaces** go through `/services/<instance id>/ui/` (`service-ui-proxy.ts`), HTTP and WebSocket, for an administrator's session only. Sowel's cookie and `Authorization` are removed before forwarding, and the relay closes with the session.
 - **Shadow mode** lists the instances and changes nothing.
@@ -710,6 +712,8 @@ A backup ZIP contains:
 | `data/*`                  | All non-DB files from `data/` (token secrets, etc.), dynamically scanned against the restore whitelist, excluding `.db`, `.pid`, `.log` files and the `.instance-id` / `.shadow-target` local markers |
 
 The SQLite JSON export covers a curated list of tables (`BACKUP_TABLES` constant in `backup-manager.ts`) in dependency order (parents first for restore).
+
+The list holds every table that cannot be rebuilt, MFA (`user_mfa_totp`, `user_mfa_backup_codes`; the TOTP secret is stored in clear, so there is no key to carry), push subscriptions, personal plugin sources, EV charge sessions and the weather extremes included. `BACKUP_EXCLUDED_TABLES` names the rest with a reason (logs, runtime counters, trusted MFA devices, `timed_actions` which could fire a stale order after a late restore), and a test fails when a migration adds a table found in neither. On restore, a table added to the list after an archive was made is left alone when the archive does not carry it (an older archive must not wipe MFA), and rows of tables the archive does not carry whose parent it lacks are deleted before the foreign-key check rather than failing the restore.
 
 Sessions (`refresh_tokens`) are left out of that list and the restore empties the table, so everyone signs in again after a restore and a session revoked since the backup stays revoked (issue #1309). An archive taken before that change still carries the table: the restore accepts it and inserts none of its rows.
 

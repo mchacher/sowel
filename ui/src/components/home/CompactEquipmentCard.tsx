@@ -9,6 +9,9 @@ import {
 import { Camera } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
+import { CameraLastPicture } from "../cameras/CameraLastPicture";
+import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { isMonitoringOff } from "../../lib/cameras";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
 import { SensorValues } from "../equipments/SensorValues";
 import { LightControl } from "../equipments/LightControl";
@@ -44,7 +47,12 @@ import { hasRowStateIcon, rowStateOf } from "./row-state-icon";
 import { EquipmentRow, RowControls, RowName, RowReadings, RowSpacer } from "./equipment-row-layout";
 import { pickLivePowerBinding, formatWatts } from "../../lib/energy-meter-display";
 import { resolvePowerReading } from "../../lib/power-reading";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
+import {
+  applianceShownState,
+  applianceStateLabelKey,
+  cycleProgress,
+  cycleRemaining,
+} from "../../lib/appliance";
 import { formatRelative } from "../../lib/format-relative";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import type { DataBindingWithValue } from "../../types";
@@ -304,7 +312,7 @@ export function CompactEquipmentCard({
        * can't carry the Authorization header the media-proxy route needs). */}
       {isCamera && hasCameraSnapshot && (
         <RowReadings>
-          <CompactCameraThumbnail equipmentId={equipment.id} />
+          <CompactCameraThumbnail equipment={equipment} />
         </RowReadings>
       )}
 
@@ -666,13 +674,24 @@ const COMPACT_SNAPSHOT_REFRESH_MS = 60_000;
 
 /** Small snapshot thumbnail for the zone row, refreshed less often than the
  * equipment detail page's own view since many rows may be visible at once. */
-function CompactCameraThumbnail({ equipmentId }: { equipmentId: string }) {
-  const { url } = useCameraSnapshot(equipmentId, true, COMPACT_SNAPSHOT_REFRESH_MS);
+function CompactCameraThumbnail({ equipment }: { equipment: EquipmentWithDetails }) {
+  const off = isMonitoringOff(equipment);
+  const { url, last, error } = useCameraSnapshot(
+    equipment.id,
+    true,
+    COMPACT_SNAPSHOT_REFRESH_MS,
+    !off,
+    480,
+  );
 
   return (
     <div className="w-11 h-8 rounded-sm bg-black/80 overflow-hidden flex items-center justify-center flex-shrink-0">
-      {url ? (
+      {off ? (
+        <CameraOffNotice compact last={last} />
+      ) : url ? (
         <img src={url} alt="" className="w-full h-full object-cover" />
+      ) : last && !error ? (
+        <CameraLastPicture src={last} compact />
       ) : (
         <Camera size={14} strokeWidth={1.5} className="text-white/40" />
       )}
@@ -814,17 +833,14 @@ function CompactUps({ equipment }: { equipment: EquipmentWithDetails }) {
 
 function CompactAppliance({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
-  const remainingBinding = equipment.dataBindings.find((b) => b.alias === "remaining_time_str");
-  const progressBinding = equipment.dataBindings.find((b) => b.alias === "progress");
 
   // Spec 213 — on/off from the run state, reported or derived from watts.
-  const isOn = applianceIsOn(equipment.dataBindings);
-  const state = applianceState(equipment.dataBindings);
-  const stateLabelKey = state ? applianceStateLabelKey(state) : null;
-  const remainingStr = typeof remainingBinding?.value === "string" ? remainingBinding.value : null;
-  const progress = typeof progressBinding?.value === "number" ? progressBinding.value : null;
+  const state = applianceShownState(equipment.dataBindings);
+  const stateLabelKey = applianceStateLabelKey(state);
+  const remaining = cycleRemaining(equipment.dataBindings);
+  const progress = cycleProgress(equipment.dataBindings);
 
-  if (!isOn || state === "off") {
+  if (state === "off") {
     return (
       <RowReadings>
         <span className="text-micro text-text-tertiary">{t("controls.off")}</span>
@@ -840,15 +856,15 @@ function CompactAppliance({ equipment }: { equipment: EquipmentWithDetails }) {
         isRunning ? "bg-active-bg text-active-ink" : "bg-border-light text-text-tertiary"
       }`}
     >
-      {stateLabelKey ? t(stateLabelKey) : (state ?? "–")}
+      {stateLabelKey ? t(stateLabelKey) : state}
     </span>,
-    isRunning && remainingStr && (
+    isRunning && remaining && (
       <span
         key="remaining"
         className="flex items-center gap-0.5 text-micro text-text-secondary tabular-nums"
       >
         <Timer size={10} />
-        {remainingStr}
+        {remaining}
       </span>
     ),
     isRunning && progress !== null && progress > 0 && (

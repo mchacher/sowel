@@ -1,12 +1,18 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
+import type { EventBus } from "../../core/event-bus.js";
 import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { DataCategory } from "../../shared/types.js";
+import { openMediaUrl, sealMediaUrl } from "../camera-media-reference.js";
+import { CameraPictures, PICTURE_WIDTHS, PictureRefused } from "../camera-pictures.js";
 
 interface CameraDeps {
   equipmentManager: EquipmentManager;
+  eventBus: Pick<EventBus, "on">;
   logger: Logger;
+  /** For tests. */
+  pictures?: CameraPictures;
 }
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -22,7 +28,8 @@ const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
  * holds a plugin-resolved URL (local or vendor-relay) — this route simply
  * fetches it server-side and streams the bytes to the authenticated UI
  * client. The browser never learns the camera's real URL, credentials, or
- * LAN address (spec 111 plugin isolation extends naturally here since no
+ * LAN address: the REST and WebSocket answers mask those two values (#1528,
+ * shared/private-values.ts) (spec 111 plugin isolation extends naturally here since no
  * plugin code runs in this path at all).
  *
  * Both routes are binding-gated: a category not bound on the equipment is
@@ -31,13 +38,66 @@ const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
  * hidden in the UI.
  */
 export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): void {
-  const { equipmentManager, logger } = deps;
+  const { equipmentManager, eventBus, logger } = deps;
   const log = logger.child({ module: "camera-proxy" });
+  const pictures = deps.pictures ?? new CameraPictures(log);
 
-  app.get<{ Params: { id: string } }>(
+  // Spec 253: `false` on a camera is its monitoring turned off. Dropping a
+  // picture for another reason only costs one read.
+  const unsubscribe = eventBus.on((event) => {
+    if (event.type === "equipment.data.changed" && event.value === false) {
+      pictures.forget(event.equipmentId);
+    }
+  });
+  app.addHook("onClose", async () => {
+    unsubscribe();
+    pictures.clear();
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { width?: string; maxAge?: string } }>(
     "/api/v1/equipments/:id/camera/snapshot",
-    async (request, reply) =>
-      proxyCameraMedia(request, reply, request.params.id, "camera_snapshot_url"),
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            // Text, as every query is: the server converts nothing (issue #452),
+            // so an "integer" here would refuse every thumbnail.
+            width: { type: "string", enum: PICTURE_WIDTHS.map(String) },
+            maxAge: { type: "string", pattern: "^([0-9]|[1-5][0-9]|60)$" },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const width = PICTURE_WIDTHS.find((w) => String(w) === request.query.width);
+      const maxAge = Number(request.query.maxAge ?? 0);
+      const gated = resolveCameraBinding(id, "camera_snapshot_url");
+      if ("error" in gated) return reply.code(gated.status).send({ error: gated.error });
+      const invalid = mediaUrlError(gated.value);
+      if (invalid) return reply.code(502).send({ error: invalid });
+
+      try {
+        const off = equipmentManager
+          .getByIdWithDetails(id)
+          ?.dataBindings.some((b) => b.category === "camera_monitoring" && b.value === false);
+        const picture = await pictures.get(id, gated.value, off ? 0 : maxAge * 1000, width);
+        // Some cameras still answer while off: nothing of it is kept.
+        if (off) pictures.forget(id);
+        return await reply
+          .header("cache-control", "no-store")
+          .header("content-type", picture.type)
+          // Seconds, not a time: the clock of the phone may differ.
+          .header("x-picture-age", Math.round((Date.now() - picture.at) / 1000))
+          .send(picture.body);
+      } catch (err) {
+        if (err instanceof PictureRefused) return reply.code(502).send({ error: err.message });
+        // Not `err` itself: its message can quote the address (#1528).
+        log.warn({ equipmentId: id, reason: failureReason(err) }, "Camera picture not read");
+        return reply.code(502).send({ error: "Failed to fetch camera media" });
+      }
+    },
   );
 
   app.get<{ Params: { id: string } }>(
@@ -47,17 +107,22 @@ export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): vo
   );
 
   // Sub-resource proxy for HLS segments/child playlists referenced by a
-  // rewritten manifest (see rewriteHlsManifest below). `u` must resolve to
-  // the same origin as the camera's current camera_stream_url value — this
+  // rewritten manifest (see rewriteHlsManifest below). `u` is the reference
+  // the manifest gave, never an address (#1528). It must resolve to the same
+  // origin as the camera's current camera_stream_url value — this
   // keeps the route from being usable as an open proxy by a caller who
   // already has an authenticated session.
   app.get<{ Params: { id: string }; Querystring: { u?: string } }>(
     "/api/v1/equipments/:id/camera/stream/segment",
     async (request, reply) => {
       const equipmentId = request.params.id;
-      const target = request.query.u;
-      if (!target) {
+      const reference = request.query.u;
+      if (!reference) {
         return reply.code(400).send({ error: "u is required" });
+      }
+      const target = openMediaUrl(equipmentId, reference);
+      if (!target) {
+        return reply.code(400).send({ error: "Unknown segment reference" });
       }
 
       const gated = resolveCameraBinding(equipmentId, "camera_stream_url");
@@ -125,6 +190,15 @@ export function registerCameraRoutes(app: FastifyInstance, deps: CameraDeps): vo
   }
 }
 
+/** Why an address given by a plugin cannot be fetched, or null. */
+function mediaUrlError(url: string): string | null {
+  if (!URL.canParse(url)) return "Camera media URL is invalid";
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:"
+    ? null
+    : "Camera media URL scheme is not supported";
+}
+
 async function fetchAndPipe(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -133,15 +207,9 @@ async function fetchAndPipe(
   equipmentId: string,
   opts?: { rewriteHls?: boolean; equipmentId?: string },
 ) {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return reply.code(502).send({ error: "Camera media URL is invalid" });
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return reply.code(502).send({ error: "Camera media URL scheme is not supported" });
-  }
+  const invalid = mediaUrlError(url);
+  if (invalid) return reply.code(502).send({ error: invalid });
+  const parsed = new URL(url);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -193,12 +261,21 @@ async function fetchAndPipe(
       Readable.fromWeb(upstream.body as unknown as import("node:stream/web").ReadableStream),
     );
   } catch (err) {
-    log.warn({ err, equipmentId, url: parsed.origin }, "Camera media proxy fetch failed");
+    // Not `err` itself: its message can quote the address, and the logs are
+    // readable through the API (#1528).
+    log.warn({ equipmentId, reason: failureReason(err) }, "Camera media proxy fetch failed");
     return reply.code(502).send({ error: "Failed to fetch camera media" });
   } finally {
     clearTimeout(timeout);
     request.raw.off("close", onClose);
   }
+}
+
+/** What went wrong, without the address: « ECONNREFUSED », « AbortError ». */
+function failureReason(err: unknown): string {
+  if (!(err instanceof Error)) return "unknown";
+  const code = (err.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : err.name;
 }
 
 /**
@@ -214,7 +291,10 @@ function rewriteHlsManifest(manifest: string, manifestUrl: URL, equipmentId: str
   const base = `/api/v1/equipments/${equipmentId}/camera/stream/segment`;
   const rewriteUri = (uri: string): string => {
     try {
-      return `${base}?u=${encodeURIComponent(new URL(uri, manifestUrl).toString())}`;
+      const target = new URL(uri, manifestUrl);
+      // `data:` and the key schemes of DRM systems are not addresses to fetch here.
+      if (target.protocol !== "http:" && target.protocol !== "https:") return uri;
+      return `${base}?u=${sealMediaUrl(equipmentId, target.toString())}`;
     } catch {
       return uri;
     }
@@ -223,12 +303,12 @@ function rewriteHlsManifest(manifest: string, manifestUrl: URL, equipmentId: str
     .split("\n")
     .map((line) => {
       const trimmed = line.trim();
-      // fMP4-packaged HLS points at an init segment via an EXT-X-MAP tag
-      // rather than a plain URI line — its URI attribute needs the same
-      // rewrite or the browser resolves it against this route's own URL
-      // and 404s, exactly like an unrewritten segment line.
-      if (trimmed.startsWith("#EXT-X-MAP:")) {
-        return line.replace(/URI="([^"]+)"/, (_match, uri: string) => `URI="${rewriteUri(uri)}"`);
+      // A tag can carry an address too: the init segment of fMP4-packaged HLS
+      // (EXT-X-MAP), a key, another audio track. Its URI attribute needs the
+      // same rewrite, or the browser resolves it against this route's own URL
+      // and 404s, or reads the camera's address there (#1528).
+      if (trimmed.startsWith("#EXT")) {
+        return line.replace(/\bURI="([^"]+)"/, (_match, uri: string) => `URI="${rewriteUri(uri)}"`);
       }
       if (trimmed === "" || trimmed.startsWith("#")) return line;
       return rewriteUri(trimmed);

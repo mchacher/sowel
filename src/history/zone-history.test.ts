@@ -158,12 +158,23 @@ describe("selectZoneHistoryBindings over sub-zones (spec 235)", () => {
     expect(selectZoneHistoryBindings(eqs, ROOT)).toEqual([]);
   });
 
-  it("keeps only the alias `temperature` of a temperature, as the live mean does", () => {
+  it("keeps a temperature on its category, whatever its alias, as the live mean does (spec 245)", () => {
     const eqs = [
-      equipment("Chauffe-eau", "water_heater", [binding("water_temperature", "temperature")]),
-      equipment("THR", "sensor", [binding("temperature", "temperature")], { zoneId: "room" }),
+      equipment("Chauffe-eau", "water_heater", [binding("water_temperature", "temperature_water")]),
+      equipment("Congélateur", "sensor", [binding("temperature", "temperature_other")]),
+      equipment("THR", "sensor", [binding("room_temp", "temperature")], { zoneId: "room" }),
     ];
-    expect(names(selectZoneHistoryBindings(eqs, ROOT))).toEqual(["THR.temperature"]);
+    expect(names(selectZoneHistoryBindings(eqs, ROOT))).toEqual(["THR.room_temp"]);
+  });
+
+  it("leaves out a weather station whole, as the live mean does (spec 245)", () => {
+    const eqs = [
+      equipment("Station", "weather", [
+        binding("temperature_2", "temperature"),
+        binding("humidity_2", "humidity"),
+      ]),
+    ];
+    expect(selectZoneHistoryBindings(eqs, ROOT)).toEqual([]);
   });
 
   it("counts the power of a submeter, never the grid total", () => {

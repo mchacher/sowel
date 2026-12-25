@@ -46,6 +46,12 @@ async function buildApp(opts: BuildOpts = {}) {
     eventBus: { emit: () => {} } as never,
     auditLogger: { log: (e: unknown) => audited.push(e) } as never,
     userManager: { getById: () => ({ username: "admin" }) } as never,
+    settingInfo: (id, key) =>
+      id === "acme" && key === "poll"
+        ? { min: 60 }
+        : key === "root"
+          ? { pattern: "[a-z]+" }
+          : undefined,
     logger,
   });
 
@@ -194,5 +200,57 @@ describe("internal settings (spec 181)", () => {
     expect(put.json()).toMatchObject({ error: "internal_setting" });
     const res = await app.inject({ method: "GET", url: "/api/v1/settings" });
     expect(res.json()).toEqual({ "home.name": "Maison" });
+  });
+
+  it("refuses a value outside the limits of the integration, and saves nothing (spec 243)", async () => {
+    app = await buildApp({ authed: true });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/settings",
+      payload: {
+        "integration.acme.poll": "5",
+        "integration.acme.root": "a b",
+        "integration.acme.name": "x",
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: "poll: 60 at least, root: this value is not accepted",
+      code: "invalid_setting",
+      settings: [
+        { key: "integration.acme.poll", reason: "min", limit: 60 },
+        { key: "integration.acme.root", reason: "pattern" },
+      ],
+    });
+    const after = await app.inject({ method: "GET", url: "/api/v1/settings" });
+    expect(after.json()).toEqual({});
+  });
+
+  it("lets a value stored before the limit go with the rest of the form (spec 243)", async () => {
+    app = await buildApp({ authed: true, seed: { "integration.acme.poll": "5" } });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/v1/settings",
+      payload: { "integration.acme.poll": "5", "integration.acme.name": "x" },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("keeps only an address of the house as this machine's (spec 243)", async () => {
+    app = await buildApp({ authed: true });
+    const put = (address: string) =>
+      app!.inject({
+        method: "PUT",
+        url: "/api/v1/settings",
+        payload: { "system.lan_address": address },
+      });
+    for (const bad of ["sowel.example.org", "8.8.8.8", "172.32.0.1", "192.168.1.300", "10.1"]) {
+      const res = await put(bad);
+      expect(res.statusCode, bad).toBe(400);
+      expect(res.json().code).toBe("invalid_setting");
+    }
+    for (const good of ["10.0.0.4", "172.16.0.1", "172.31.9.9", "192.168.1.20", ""]) {
+      expect((await put(good)).statusCode, good).toBe(200);
+    }
   });
 });

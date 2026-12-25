@@ -311,7 +311,7 @@ All settings are optional with sensible defaults -- Sowel runs zero-config out o
 | `INFLUX_ORG`      | `sowel`                 | InfluxDB organization                             |
 | `INFLUX_BUCKET`   | `sowel`                 | InfluxDB primary bucket                           |
 
-Integration settings (MQTT, cloud credentials, polling intervals) are configured from the UI (Administration > Integrations), not from `.env`.
+Integration settings (MQTT, cloud credentials, polling intervals) are configured from the UI (Administration > Connections), not from `.env`.
 
 ---
 

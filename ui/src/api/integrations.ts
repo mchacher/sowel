@@ -43,11 +43,19 @@ export async function getPluginStore(): Promise<PluginManifest[]> {
   return fetchJSON<PluginManifest[]>(`${API_BASE}/plugins/store`);
 }
 
-export async function refreshPluginStore(): Promise<{ count: number; source: "remote" | "local" }> {
-  return fetchJSON<{ count: number; source: "remote" | "local" }>(
-    `${API_BASE}/plugins/store/refresh`,
-    { method: "POST" },
-  );
+export interface RegistryCheck {
+  count: number;
+  /** `local`: GitHub did not answer. */
+  source: "remote" | "local";
+  checkedAt: string | null;
+  skipped: boolean;
+}
+
+/** Reads the published versions now. With `auto`, only when the last read is not recent. */
+export async function refreshPluginStore(auto = false): Promise<RegistryCheck> {
+  return fetchJSON<RegistryCheck>(`${API_BASE}/plugins/store/refresh${auto ? "?auto=true" : ""}`, {
+    method: "POST",
+  });
 }
 
 /** Thrown by installPlugin when the server requires explicit confirmation for a community plugin (spec 089). */
@@ -117,7 +125,7 @@ export async function installPlugin(
   repo: string,
   confirmed = false,
   expectedSha256?: string,
-): Promise<PluginManifest> {
+): Promise<{ success: boolean; manifest?: PluginManifest }> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getAccessToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -138,7 +146,7 @@ export async function installPlugin(
         `HTTP ${response.status}: ${response.statusText}`,
     );
   }
-  return (await response.json()) as PluginManifest;
+  return (await response.json()) as { success: boolean; manifest?: PluginManifest };
 }
 
 export async function uninstallPlugin(id: string): Promise<{ success: boolean }> {

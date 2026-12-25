@@ -1,4 +1,5 @@
 import type { EquipmentWithDetails } from "../../types";
+import { isCycleMachine } from "../../lib/cycle-machine-contract";
 import { TYPE_ICONS } from "./equipment-type-meta";
 import { ShutterIcon } from "../icons/ShutterIcons";
 import { AwningIcon } from "../icons/AwningIcon";
@@ -43,7 +44,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const isHeater = equipment.type === "heater";
   const isGate = equipment.type === "gate";
   const isMediaPlayer = equipment.type === "media_player";
-  const isAppliance = equipment.type === "appliance";
+  const isAppliance = isCycleMachine(equipment.type);
   const isWaterValve = equipment.type === "water_valve";
   const isPoolPump = equipment.type === "pool_pump";
   const isPoolCover = equipment.type === "pool_cover";
@@ -194,7 +195,8 @@ export function formatValue(value: unknown, unit?: string): string {
     value === null ||
     value === undefined ||
     typeof value === "boolean" ||
-    typeof value === "number"
+    typeof value === "number" ||
+    typeof value === "string"
   ) {
     return formatDataValue(value, unit);
   }

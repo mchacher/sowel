@@ -11,16 +11,193 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
-## 1.101.x : Les intentions
+## 1.107.x : Des réglages de recette lisibles sur téléphone
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.107.0 — 2026-12-25 { #v1-107-0 }
 
-Un assistant ou un pont devait savoir comment chaque appareil est câblé pour agir dessus. Il peut maintenant dire ce qu'il veut, et Sowel choisit l'ordre.
+Les réglages d'une recette ont un nouveau formulaire, le même pour l'activer et pour la modifier, pensé d'abord pour le téléphone.
 
+- Feat (recettes) : **un seul formulaire pour les réglages d'une recette** (spec 254, #1570).
+  - Un réglage par ligne : son nom et son aide à gauche, sa valeur à droite.
+  - Une liste de volets ou de pièces s'ouvre sur sa propre page, avec **Tout cocher**. Revenir en arrière garde ce que vous avez saisi.
+  - Les réglages dont on peut se passer sont repliés sous **Réglages avancés**. Ils s'ouvrent d'eux-mêmes quand vous en avez changé un.
+  - **Rétablir** remet la valeur par défaut de la recette. Une valeur absente ou fausse est signalée sous son champ.
+  - Les réglages s'ouvrent aussi depuis la page de la recette, pour chaque pièce où elle tourne.
+- Fix (recettes) : **quatre défauts de l'ancien formulaire** (#1568) : la première lettre d'une pièce était coupée, certaines durées s'affichaient « 45m », un réglage pouvait passer pour modifié sans que personne y ait touché, et une valeur hors limites n'était pas signalée.
+- Fix (interface) : **un mode dit ce qu'il fait avec des mots clairs** (#1569, #1571) : « Thermostat présence, Poêle » au lieu de `presence-thermostat`, « Éco » au lieu de `state = true`, « Consigne 17,0 °C » au lieu de `setpoint = 17`.
+- Nouvelle recette : **Bain de soleil** (#1560). En hiver, quand la maison est vide, elle ouvre les volets dès que les panneaux solaires indiquent que le soleil est vraiment là, et les ferme quand il part. Il lui faut un compteur de production solaire, ou un panneau, et une température extérieure. La version 0.1.4 demande Sowel 1.107.0.
+- Plugin, à mettre à jour depuis **Connexions** : **Zigbee2MQTT 2.13.1**. Un volet Schneider S520567 envoyé à 100 % s'ouvrait, redescendait, et restait affiché ouvert. Il reste maintenant ouvert. D'ici la mise à jour, utilisez le bouton **Ouvrir** plutôt que le curseur à 100 %.
+- Pour les développeurs de recettes : deux champs facultatifs sur un slot, `unit` et `advanced`. Les recettes existantes marchent telles quelles.
+- Chore (dépendances) : mises à jour mineures des bibliothèques (#1553 à #1557).
+- Docs : [Recettes](user/recipes.md), [Modes](user/modes.md) et [Développement de recettes](technical/recipe-development.md).
+
+---
+
+## 1.106.x : Les caméras sur l'accueil, et prévenu avec un seul interrupteur
+
+### v1.106.1 — 2026-12-24 { #v1-106-1 }
+
+Corrige les images des caméras, que la v1.106.0 n'affichait plus. Mettez à jour si vous avez des caméras.
+
+- Fix (api) : **les images des caméras s'affichent de nouveau** (#1549). Avec la v1.106.0, la page Caméras et les tuiles de l'accueil indiquaient « Aperçu indisponible » pour toutes les caméras : Sowel refusait ses propres demandes de vignettes légères. Les caméras n'avaient rien, et il n'y a rien à régler de nouveau.
+
+### v1.106.0 — 2026-12-24 { #v1-106-0 }
+
+Une caméra montre maintenant son image sur l'accueil, et sa surveillance se coupe ou s'active de là. Un seul interrupteur sur sa page active ses notifications, et les vignettes s'affichent bien plus vite.
+
+- Feat (core) : **un seul interrupteur pour être prévenu de ce que voit une caméra** (spec 251, #1543), sur la page de la caméra et au moment de l'ajouter. Plus rien à lier, plus rien à ajouter dans **Administration**.
+  - Choisissez parmi ce que votre caméra sait distinguer, et le délai entre deux notifications d'un même type, cinq minutes par défaut.
+  - Un appui sur la notification ouvre la caméra.
+  - L'interrupteur est coupé au départ, et seul un administrateur le voit. La notification ne contient pas d'image.
+  - **Ce qui change** : si vous aviez ajouté à la main une notification sur la détection d'une caméra, supprimez-la en activant l'interrupteur. Sinon, chaque détection vous prévient deux fois.
+- Feat (interface) : **la tuile d'une caméra montre son image sur téléphone aussi** (spec 252, #1544), à la place d'une icône grise qui ne faisait rien. Le toucher ouvre l'image, le direct et l'interrupteur de surveillance. Sur ordinateur, l'interrupteur est sur la tuile. Si la surveillance n'a pas pu être changée, la tuile le dit.
+- Feat (core) : **les vignettes des caméras s'affichent bien plus vite** (spec 253, #1545).
+  - Une image déjà vue s'affiche tout de suite quand vous revenez sur une page, puis se met à jour.
+  - Les vignettes sont légères : 7 à 14 Ko sur les trois caméras mesurées, au lieu de 102 à 178.
+  - Sowel garde la dernière image d'une caméra pendant une minute, en mémoire seulement. Elle est effacée dès que la surveillance est coupée.
+- Fix (core) : **les notifications ne se remplacent plus les unes les autres sur votre téléphone** (#1543). Seuls les rappels d'une même notification le font encore, et chacun sonne.
+- Fix (équipements) : **un micro-onduleur s'ajoute maintenant comme panneau solaire** (#1547), quand l'appareil porte un seul panneau. Jusqu'ici, seuls les onduleurs à plusieurs panneaux étaient proposés.
+- Nouveau plugin de la communauté : **Enphase Envoy** (#1540), par Arnaud Plat. Il lit une passerelle Enphase sur votre réseau : production, réseau, consommation et chaque micro-onduleur.
+- Plugin, à mettre à jour depuis **Connexions** : **Netatmo Camera 1.2.1** (#1546) dit ce que chaque modèle sait détecter : personnes, animaux et véhicules en extérieur, personnes et animaux pour la caméra d'intérieur Advance. Sans cette mise à jour, Sowel propose aussi les mouvements.
+- Docs : [Être prévenu d'une détection](user/equipments.md#etre-prevenu-dune-detection), la tuile de caméra dans [Accueil](user/dashboard.md), et les paramètres de l'image dans la [référence API](technical/api-reference.md).
+
+---
+
+## 1.105.x : Prévenu à chaque détection de caméra
+
+### v1.105.0 — 2026-12-24 { #v1-105-0 }
+
+Sowel peut maintenant vous prévenir chaque fois qu'une caméra détecte quelque chose, et dit ce qu'elle a vu.
+
+- Feat (core) : **une notification à chaque détection de caméra** (spec 250, #1541), pour les personnes, les animaux, les véhicules et les mouvements. Jusqu'ici, elle ne partait que si le type changeait : deux visiteurs à une heure d'écart ne donnaient qu'une notification.
+  - Le texte dit « Personne détectée » sous votre propre message, au lieu du mot brut de la caméra. Une notification push est dans votre langue ; Telegram est toujours en anglais.
+  - Le délai **Anti-spam**, cinq minutes par défaut, compte séparément pour chaque type : un chat ne masque pas la personne qui arrive une minute après. Une deuxième personne pendant ce délai n'envoie rien.
+  - Les rappels ne s'appliquent pas aux détections.
+  - **Pour l'activer** : liez la détection sur la page de la caméra, puis ajoutez une notification dessus dans **Administration**, **Notifications**. Rien n'est envoyé avant cela. La notification ne contient pas d'image.
+  - **Ce qui change** : si vous avez déjà une notification sur une détection, vous en recevrez davantage. Allongez son délai **Anti-spam** pour en avoir moins.
+- Docs : [Être prévenu d'une détection](user/equipments.md#etre-prevenu-dune-detection), et la règle pour les plugins de caméra dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
+## 1.104.x : Des caméras plus simples à couper et à réactiver
+
+### v1.104.0 — 2026-12-24 { #v1-104-0 }
+
+Couper ou réactiver la surveillance d'une caméra devient clair et immédiat, et une caméra coupée montre sa dernière vue, floutée.
+
+- Fix (interface) : **la surveillance devient un interrupteur** (spec 248, #1535), sur la page Caméras et sur la page de la caméra. L'ancien bouton ressemblait à une étiquette, et ne bougeait qu'à la lecture suivante de l'état de la caméra.
+  - L'interrupteur bouge dès que vous appuyez. Le texte à côté du bouclier dit « Coupure en cours » ou « Activation en cours » jusqu'à ce que la caméra annonce son nouvel état.
+  - Si la caméra n'a pas confirmé au bout de 70 secondes, l'interrupteur revient à l'état réel et Sowel le dit.
+  - Sur la page Caméras, ce texte prend la place du nom de la pièce.
+- Feat (interface) : **une caméra coupée montre sa dernière vue, floutée** (spec 248, #1536), au lieu d'un cadre gris. On reconnaît la caméra sur la page Caméras, sur sa page, sur le tableau de bord et dans la pièce.
+  - Sowel ne garde qu'une copie minuscule de cette vue, de 32 pixels de large, dans le navigateur de votre téléphone ou de votre ordinateur. La déconnexion l'efface. Un appareil qui n'a pas encore affiché la caméra garde le cadre gris.
+  - **Ce qui change** : quand la surveillance est coupée, Sowel ne montre plus d'image nette, même si la caméra en envoie encore une, et un direct en cours s'arrête.
+- Plugins, à mettre à jour depuis **Connexions** :
+  - **Netatmo Camera 1.2.0** (#1533, #1534, #1537). L'état suit un ordre tout de suite, alors qu'il pouvait prendre une minute, et un ordre refusé par Netatmo dit pourquoi. Une courte panne chez Netatmo n'envoie plus de notification. Le plugin appelle aussi beaucoup moins Netatmo, avant la baisse de sa limite le 1er mars 2027. En contrepartie, un changement fait dans l'application Netatmo peut mettre environ 5 minutes à s'afficher.
+  - **Netatmo Weather 2.4.0** (#1537) lit la station toutes les 10 minutes par défaut au lieu de 5, pour la même raison. Un intervalle que vous avez déjà enregistré est conservé.
+- Docs : l'interrupteur et la vue floutée dans [Équipements](user/equipments.md#la-page-cameras).
+
+---
+
+## 1.103.x : Toutes les caméras dans un onglet
+
+### v1.103.0 — 2026-12-24 { #v1-103-0 }
+
+Une maison qui a des caméras gagne un onglet qui les montre toutes. Les nouvelles versions de vos intégrations et de vos recettes s'affichent dès que vous ouvrez leur page. Plusieurs correctifs concernent la charge de la voiture et le surplus solaire.
+
+- Feat (interface) : **un onglet Caméras** (spec 248, #1523), dès que la maison a une caméra. Il est dans la barre du bas sur téléphone et dans le menu sur ordinateur.
+  - Chaque caméra montre sa dernière image, l'âge de cette image, sa pièce et, si elle le permet, le bouton qui active ou coupe la surveillance. Touchez l'image pour ouvrir la page de la caméra. Les caméras restent aussi dans leur pièce, et il n'y a rien à régler.
+  - **Ce qui change de place** : sur téléphone, dans une maison qui a à la fois des caméras et des données d'énergie, **Modes** devient la première entrée du menu **Plus**.
+  - Une caméra dont la surveillance est coupée le dit, au lieu d'afficher une erreur. La dernière détection est écrite dans votre langue, et un ordre refusé dit pourquoi.
+- Feat (interface) : **les mises à jour s'affichent dès l'ouverture de Connexions ou de Recettes** (spec 249, #1531). Il fallait parfois attendre une heure pour voir une version déjà sortie.
+  - La page cherche les nouvelles versions à l'ouverture, au plus une fois toutes les dix minutes. Une ligne sous le titre dit quand la dernière recherche a eu lieu, et **Rafraîchir** la refait tout de suite.
+  - Le bandeau apparaît dès la première mise à jour, avec son bouton. Ce qui peut être mis à jour est en rouge, et les chiffres du menu et de la barre du haut suivent tout seuls.
+  - Si GitHub ne répond pas, la page le dit et garde les versions qu'elle connaissait déjà.
+- Fix (équipements) : **Sowel dit quand la voiture refuse la charge** (#1522, #1524). Si la borne est allumée, la voiture branchée et que rien ne démarre, l'alerte dit que la voiture ne demande pas de courant : batterie pleine, voiture endormie, ou charge programmée dans la voiture. Elle disait avant que l'ordre n'était pas confirmé.
+- Fix (énergie) : **une charge qui redémarre le montre au bout d'une minute environ** (#1517, #1520), au lieu de cinq, dans l'arbitrage du surplus. L'énergie solaire qu'elle utilise est aussi comptée plus tôt.
+- Fix (interface) : **le tableau d'arbitrage tient sur tous les écrans** (#1518, #1521). Ses dernières colonnes étaient coupées. L'import toléré passe sous le surplus requis, et « Accordé (ne consomme pas) » devient « Accordé, inactif ».
+- Fix (énergie) : **la répartition heures pleines et heures creuses n'est plus arrondie chaque minute** (#1473), par @computingify. La répartition enregistrée des petites charges était un peu trop basse, de 2 % sur une borne de recharge. Votre facture et les graphiques ne changent pas : ils utilisent le compteur principal. L'historique déjà enregistré reste tel quel.
+- Fix (api) : **l'adresse d'une caméra reste sur le serveur** (#1528, #1530). Chez certains fabricants, cette adresse suffit pour voir l'image. Tous les clients, administrateurs compris, lisent maintenant `"[private]"` dans `camera_snapshot_url` et `camera_stream_url`, en REST comme en WebSocket.
+  - **Si vous utilisez l'API** : prenez l'image sur `GET /api/v1/equipments/:id/camera/snapshot`, et le direct sur `/camera/stream`. Les pages de Sowel, les recettes et l'historique fonctionnent comme avant.
+- Fix (api) : `GET /api/v1/services/catalog?refresh=true` était refusé avec une erreur 400, la liste des services n'était donc jamais relue à la demande (#1531).
+- Plugins : **Netatmo Camera devient un plugin officiel** (#1525, #1529). Il ajoute la Caméra extérieure Original et la Caméra intérieure Advance à la Presence, et la connexion à Netatmo se fait depuis Sowel. Avec plusieurs caméras, prenez la 1.1.1, qui affiche chaque détection sur la bonne caméra.
+- Docs : la page Caméras dans [Équipements](user/equipments.md#la-page-cameras), les mises à jour dans [Connexions](user/connections.md), le tableau d'arbitrage dans [Énergie](user/energy.md), et les images des caméras dans la [référence API](technical/api-reference.md).
+
+---
+
+## 1.102.x : Une seule page Connexions
+
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
+
+Les intégrations et les services dont elles ont besoin sont maintenant sur une seule page, de l'installation aux mises à jour. La température d'une pièce vient de tous les capteurs qui mesurent son air, quel que soit le nom qu'ils lui donnent. Les lave-linge ont leur type et leur panneau, et les tuiles des capteurs en ouvrent un aussi. Une bonne partie est née des signalements et des contributions de @luca95b.
+
+- Feat (interface) : **une seule page Connexions pour les intégrations et les services** (spec 243, #1491, #1494, #1502, #1504). **Administration > Connexions** remplace les pages Intégrations, Plugins et Services. Les anciennes adresses y mènent.
+  - Chaque ligne dit comment elle va. Ce qui ne marche pas passe en premier, avec la raison et le bouton qui répare. Le bouton **⋯** redémarre, met en pause ou arrête, et Sowel dit quelles intégrations seront coupées avant d'arrêter un service.
+  - **Une intégration s'installe avec les services dont elle a besoin**, dans un seul formulaire : celui déjà en place, un nouveau, ou le vôtre ailleurs, dont l'adresse est testée avant d'être enregistrée. Vous pouvez quitter la page pendant l'installation.
+  - Chaque intégration a son broker. **Changer** la fait passer par un autre, et les autres avec elle si vous le voulez.
+  - **Ajouter un appareil** se fait depuis la fiche de son intégration, avec son nom et sa pièce. Pour Zigbee, il faut le plugin 2.13.0.
+  - Les mises à jour des intégrations et des services s'affichent sur leur ligne, dans le menu et dans la barre du haut.
+  - Retirer une intégration garde ses appareils, hors ligne, et propose de retirer les services qui ne servent plus.
+  - Un service arrêté depuis plus de deux minutes déclenche une alarme, sauf si vous l'avez arrêté.
+  - API : de nouvelles routes pour installer une intégration, changer ou tester l'adresse d'un service, et laisser entrer des appareils. `PUT /api/v1/settings` refuse une valeur hors des limites déclarées par l'intégration (400 `invalid_setting`).
+- Feat (interface) : **des boutons plus calmes dans tout Sowel** (spec 247, #1514). Le bleu plein est gardé pour le bouton qui valide un formulaire ou répare une panne. Le bouton d'ajout a un contour bleu, à droite du titre, et une valeur choisie est en bleu clair. Aucun bouton ne fait autre chose qu'avant.
+- Feat (zones) : **la nature de la mesure décide seule de ce qui entre dans la moyenne d'une pièce** (spec 245, #1498, #1505). Un capteur de température était écarté de sa pièce, sans rien dire, quand sa mesure ne s'appelait pas `temperature`.
+  - **Ce qui peut changer chez vous** : un capteur écarté jusqu'ici entre dans la moyenne de sa pièce après la mise à jour. Une sonde de congélateur ou dans une boîte fermée peut donc la décaler.
+  - Pour sortir un capteur, ouvrez sa page et choisissez ce qu'il mesure sous **Ce que mesure le capteur**, dans la carte Configuration. Son historique est conservé.
+  - Les températures de l'eau, du sol et des appareils ont leur propre nature et ne se mélangent jamais à l'air de la pièce. Sowel corrige au démarrage les mesures qu'il connaît déjà.
+  - Le module intérieur d'une station météo ne compte plus dans la page Historique d'une pièce, comme c'était déjà le cas dans sa moyenne en direct.
+- Feat (équipements) : **un type lave-linge** (spec 246, #1503, #1510). Son panneau montre l'état, la phase, la progression, le temps restant, la porte, et l'énergie et l'eau du cycle. Ce que seule sa marque fournit, comme les niveaux de lessive, est listé sous **Autres données**, même machine éteinte.
+  - Toucher ou cliquer la tuile d'un lave-linge ou d'un appareil électroménager ouvre le panneau. La tuile affiche l'icône que vous choisissez.
+  - Les appareils que vous avez déjà continuent de fonctionner et ne sont pas convertis : le type se choisit à la création de l'équipement, et le formulaire de modification ne le change pas. **Mettez la recette Cycle d'appareil à jour en 0.2.0 avant de l'utiliser sur un lave-linge** : ses anciennes versions refusent le nouveau type.
+  - API : créer un `appliance` ou un `washing_machine` depuis une prise mesurée ne lie plus la commande marche/arrêt de la prise, un mode ne peut donc pas couper la machine. Les équipements existants gardent la leur.
+- Feat (accueil) : **la tuile d'un capteur ouvre un panneau avec toutes ses données** (#1486, #1488), par @luca95b : mesures, batterie quel que soit son niveau et, repliés, la tension, le signal et le reste.
+- Feat (accueil) : **la tuile Capteurs d'une zone affiche ses valeurs** (#1487, #1489), par @luca95b : température et humidité moyennes, et mouvement. Son panneau a une ligne par capteur. Quand un capteur a plusieurs sources, chacune porte son nom (#1493, #1495).
+- Fix (interface) : **un capteur hors ligne le dit** (#1492, #1496, #1499) sur sa tuile, dans son panneau et sur la page Équipements, au lieu de montrer ses dernières mesures comme si elles étaient en direct. Un capteur sans donnée liée n'est pas marqué déconnecté (#1501).
+- Feat (api) : **un jeton d'API réservé à un assistant** (spec 241, #1477), par @computingify. Créé avec `scope: "assistant"`, il lit les équipements et les zones et envoie des intentions, rien d'autre. Il n'a pas encore d'écran.
+- Fix (plugins) : **un plugin se met toujours à jour quand son dépôt passe chez un propriétaire officiel** (#1511, #1512). La mise à jour échouait, comme le téléchargement d'un plugin manquant au démarrage. Un passage à un autre propriétaire de la communauté est refusé.
+- Perf (docker) : **l'image est 40 % plus petite** (#1490), environ 150 Mo à télécharger au lieu de 250. Cette mise à jour la télécharge encore en entier ; les suivantes ne prendront que ce qui a changé.
+- Plugins et recettes à mettre à jour, **après Sowel** :
+  - **Zigbee2MQTT 2.13.0, juste après Sowel** : il laisse entrer les appareils depuis Sowel, et dit ce que mesure chaque température et chaque humidité. Tant qu'il n'est pas à jour, ne choisissez pas **Ne plus utiliser** sur un réseau Zigbee : l'ancienne version supprime ses appareils.
+  - LoRa2MQTT 2.4.2 dit ce que mesure chaque température et chaque humidité.
+  - Samsung SmartThings 2.2.0 donne la phase du lave-linge avec les mots de Sowel et dit quand un cycle est terminé. Une alarme réglée sur `ready` fonctionne toujours, un relevé plus tard qu'avant.
+  - Cycle d'appareil 0.2.0 accepte le type lave-linge. Surveillance d'état 3.2.0 nomme tous les états d'une machine.
+- Docs : la nouvelle page [Connexions](user/connections.md), avec [Services](user/services.md) et [Plugins](user/plugins.md) allégées ; les capteurs et les lave-linge dans [Équipements](user/equipments.md), les tuiles dans [Accueil](user/dashboard.md), la nature des mesures et les machines à cycle dans [Développement de plugins](technical/plugin-development.md).
+
+---
+
+## 1.101.x : Toutes les recettes sur une page
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+Vos recettes ne se voyaient que pièce par pièce. Elles ont maintenant leur page, qui montre où chacune tourne. Cette version rend aussi plus sûrs les sauvegardes, les alarmes et la double authentification, grâce à un audit de @computingify.
+
+- Feat (recettes) : **la nouvelle page Administration > Recettes** (spec 242, #1478) liste les recettes installées avec les pièces où elles tournent, et dit lesquelles sont en pause ou pas utilisées.
+  - La fiche d'une recette permet de l'activer ou de la couper pièce par pièce, de la mettre à jour et de la désinstaller. **Désactiver partout** la coupe dans toutes ses pièces et garde leurs réglages.
+  - **Activer dans une pièce** ne propose que les pièces qui ont les équipements demandés par la recette. Le « + » d'une pièce fonctionne toujours comme avant.
+  - **Ce qui change de place** : les recettes quittent la page Plugins, qui ne montre plus que les intégrations. On ne désactive plus le paquet d'une recette : **Désactiver partout** le remplace.
+- Feat (recettes) : **une recette sait pourquoi elle s'arrête** (#1470). Elle peut donc laisser ses équipements dans un état sûr quand vous la coupez, et ne pas y toucher quand Sowel redémarre. Désinstaller une recette l'arrête maintenant tout de suite, et elle repart avec ses réglages si vous la réinstallez. **Mettez à jour Sowel d'abord, vos recettes ensuite**, pour avoir :
+  - la consigne éco quand vous coupez Thermostat présence 1.3.1 ou Chauffage présence 1.0.3 ;
+  - les vannes fermées quand vous coupez Arrosage Auto 1.2.2 ;
+  - une pompe de piscine qui n'est plus coupée au redémarrage de Sowel, avec Programmation pompe piscine 1.9.2.
+- Fix (modes) : **un mode a le dernier mot** (#1471). Il coupe ses recettes avant d'envoyer ses propres ordres. Une recette qui met du temps à s'arrêter peut encore envoyer son dernier ordre après ceux du mode.
 - Feat (api) : **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). On dit `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` ou `set_mode` ; Sowel envoie les bons ordres et répond `sent`, `noop`, `refused` ou `failed`, avec la raison. Les routes d'ordres existantes ne changent pas. Voir la [référence API](technical/api-reference.md#intentions-spec-239).
   - `GET /api/v1/equipments` liste les intentions que chaque équipement accepte, avec la plage ou les modes que chacune prend.
   - Les mots ont le même sens sur tous les appareils : la position 100 est ouverte, une luminosité est un pourcentage, et un store s'ouvre en se déployant.
   - Un portail mû par une seule impulsion ne la reçoit que si son état dit qu'elle le fait aller dans le sens demandé. Après une impulsion de n'importe quelle source (tuile, recette, API), une autre par une intention attend 60 s. L'ouverture est refusée quand le portail demande une confirmation.
+- Feat (zones) : **l'historique d'une pièce se lit mieux, surtout sur téléphone** (spec 232, #1462). Une ligne par mesure, avec sa valeur au curseur, son minimum et son maximum au-dessus de la courbe. L'heure reste à l'écran quand on fait défiler.
+- Fix (énergie) : **les totaux d'un équipement qui a changé de zone sont complets** (#1472). Sa page ne gardait que la partie mesurée dans l'une de ses zones, l'année pouvait donc perdre des mois. Les totaux se corrigent seuls, il n'y a rien à faire.
+- Fix (alarmes) : **une alarme se termine avec sa cause, et revient après un rechargement de la page** (#1469). Elle disparaît quand le plugin, le service ou l'équipement concerné est retiré. Un rechargement ne cache plus une alarme encore active : vous pouvez donc en voir une que vous aviez perdue de vue.
+- Fix (sauvegarde) : **la sauvegarde comprend les tables qu'elle oubliait** (#1466) : secrets de double authentification, téléphones inscrits aux notifications, sources de plugins, relevés de recharge de voiture et de météo. Restaurer une archive plus ancienne garde ce qu'elle ne contient pas. **Deux choses à savoir** : l'archive contient en clair les secrets de double authentification, comme les autres secrets qu'elle avait déjà, gardez-la donc en lieu sûr ; et une version plus ancienne de Sowel refuse une archive faite par celle-ci.
+- Sécurité (#1465) : dix codes de double authentification faux en 15 minutes bloquent un moment la double authentification de cet utilisateur. Relier un compte comme SmartThings n'accepte que la réponse à la demande faite par Sowel, une seule fois et dans les 10 minutes. Les routes d'historique de l'API vérifient les noms et les dates qu'elles reçoivent.
+- Fix (plugins) : **une mise à jour de plugin qui échoue revient à la version d'avant** (#1467). Deux installations en même temps ne se gênent plus. Un plugin dont l'identifiant diffère de celui de son paquet est refusé, et le journal dit pourquoi. Aucun plugin de la liste officielle n'est concerné.
+- Plugins et recettes à mettre à jour, en plus des recettes ci-dessus :
+  - Zigbee2MQTT 2.12.1 : les appareils reviennent en ligne quand le broker redémarre (#1452). LoRa2MQTT 2.4.1 : son état est juste quand Sowel démarre avant le broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 et Netatmo Weather 2.3.1 marquent hors ligne les modules injoignables. Panasonic Comfort Cloud 2.3.3 ne montre plus le mot de passe dans les journaux.
+  - Lumière sur mouvement 1.1.3 et Lumière dimmable sur mouvement 1.0.3 : les lumières restent éteintes une fois coupées par la durée maximale.
+- Dépendances : es-toolkit 1.54.0 dans l'interface (#1461). Les tests du client Solite ne dépendent plus de la vitesse de la machine (#1480).
+- Docs : la page Recettes dans [Recettes](user/recipes.md), [Plugins](user/plugins.md), l'historique d'une pièce dans [Zones](user/zones.md), le contenu d'une sauvegarde dans [Déploiement](technical/deployment.md), et les raisons d'arrêt dans [Développement de recettes](technical/recipe-development.md).
+
+---
 
 ## 1.100.x : Des services installés par Sowel
 

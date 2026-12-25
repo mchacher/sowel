@@ -1,32 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
-import {
-  Camera,
-  RefreshCw,
-  Video,
-  VideoOff,
-  ShieldCheck,
-  ShieldOff,
-  Siren,
-  Lightbulb,
-  WifiOff,
-} from "lucide-react";
+import { Camera, RefreshCw, Video, VideoOff, Siren, Lightbulb, WifiOff } from "lucide-react";
 import type {
   DataBindingWithValue,
   OrderBindingWithDetails,
   DataCategory,
   OrderCategory,
+  EquipmentWithDetails,
 } from "../../types";
 import { getCameraStreamUrl, getAccessToken } from "../../api";
+import { apiErrorText } from "../../lib/api-error";
 import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
 import { RelativeTime } from "../RelativeTime";
+import { btnSecondarySm } from "../ui/buttons";
+import { Switch } from "../ui/Switch";
+import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
+import { CameraLastPicture } from "../cameras/CameraLastPicture";
+import { CameraOffNotice } from "../cameras/CameraOffNotice";
+import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
+import { CameraNotify } from "../cameras/CameraNotify";
+import { detectionLabel } from "../../lib/cameras";
 
 interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
   orderBindings: OrderBindingWithDetails[];
   equipmentId: string;
+  /** Spec 251: what the device reports, and what the phones are told of. */
+  detection?: EquipmentWithDetails["cameraDetection"];
+  notify?: EquipmentWithDetails["cameraNotify"];
+  /** An admin sets the notifications, on a camera of this Sowel. */
+  canNotify?: boolean;
+  onUpdated?: () => Promise<void>;
+  /** The page already words the refusals of an annex's camera (spec 230). */
+  annexId?: string;
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
+  /** Without its card and title, in a sheet that already has them. */
+  bare?: boolean;
 }
 
 const SNAPSHOT_REFRESH_MS = 30_000;
@@ -49,9 +59,16 @@ export function CameraPanel({
   dataBindings,
   orderBindings,
   equipmentId,
+  detection,
+  notify,
+  canNotify = false,
+  onUpdated,
+  annexId,
   onExecuteOrder,
+  bare = false,
 }: CameraPanelProps) {
   const { t } = useTranslation();
+  const [failure, setFailure] = useState<string | null>(null);
 
   const dataByCategory = new Map<DataCategory, DataBindingWithValue>();
   for (const b of dataBindings) {
@@ -70,6 +87,24 @@ export function CameraPanel({
   const lightModeOrder = orderByCategory.get("set_camera_light_mode");
   const sirenOrder = orderByCategory.get("trigger_camera_siren");
   const detectionBinding = dataByCategory.get("camera_detection");
+  // Bound, or read for the notifications: either way the house asked for it.
+  const lastDetection = detectionBinding
+    ? { value: detectionBinding.value, at: detectionBinding.lastUpdated }
+    : notify
+      ? detection?.last
+      : null;
+
+  const monitoring = useCameraMonitoring(monitoringBinding?.value, async (on) => {
+    if (!monitoringOrder) return;
+    setFailure(null);
+    try {
+      await onExecuteOrder(monitoringOrder.alias, on);
+    } catch (err) {
+      if (!annexId) setFailure(apiErrorText(err, t));
+      throw err;
+    }
+  });
+  const note = failure ?? (monitoring.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
 
   const hasAnything =
     hasSnapshot ||
@@ -92,38 +127,43 @@ export function CameraPanel({
   }
 
   return (
-    <div className="card p-4 mb-6 space-y-4">
-      <h3 className="text-body font-semibold text-text flex items-center gap-2">
-        <Camera size={16} strokeWidth={1.5} className="text-text-tertiary" />
-        {t("cameras.panel.title")}
-      </h3>
-
-      {(hasSnapshot || hasStream) && (
-        <CameraView equipmentId={equipmentId} hasSnapshot={hasSnapshot} hasStream={hasStream} />
+    <div className={bare ? "space-y-4" : "card p-4 mb-6 space-y-4"}>
+      {!bare && (
+        <h3 className="text-body font-semibold text-text flex items-center gap-2">
+          <Camera size={16} strokeWidth={1.5} className="text-text-tertiary" />
+          {t("cameras.panel.title")}
+        </h3>
       )}
 
-      {(monitoringOrder || (lightModeOrder && lightModeBinding) || sirenOrder) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {monitoringOrder && (
-            <button
-              onClick={() =>
-                void onExecuteOrder(monitoringOrder.alias, !(monitoringBinding?.value === true))
-              }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium border transition-colors duration-150 ${
-                monitoringBinding?.value === true
-                  ? "bg-success/10 text-success border-success/30"
-                  : "bg-border-light text-text-secondary border-border"
-              }`}
-            >
-              {monitoringBinding?.value === true ? (
-                <ShieldCheck size={14} strokeWidth={1.5} />
-              ) : (
-                <ShieldOff size={14} strokeWidth={1.5} />
+      {(hasSnapshot || hasStream) && (
+        <CameraView
+          equipmentId={equipmentId}
+          hasSnapshot={hasSnapshot}
+          hasStream={hasStream}
+          monitoring={
+            typeof monitoringBinding?.value === "boolean" ? monitoringBinding.value : undefined
+          }
+        />
+      )}
+
+      {(monitoringOrder ||
+        monitoring.known ||
+        (lightModeOrder && lightModeBinding) ||
+        sirenOrder) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {(monitoringOrder || monitoring.known) && (
+            <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
+              {monitoringOrder && (
+                <Switch
+                  checked={monitoring.on}
+                  onChange={monitoring.toggle}
+                  label={t(
+                    monitoring.known ? "cameras.monitoring.label" : "cameras.monitoring.unknown",
+                  )}
+                />
               )}
-              {monitoringBinding?.value === true
-                ? t("cameras.monitoring.on")
-                : t("cameras.monitoring.off")}
-            </button>
+              <CameraMonitoringState monitoring={monitoring} />
+            </div>
           )}
 
           {lightModeOrder && lightModeBinding && (
@@ -153,18 +193,33 @@ export function CameraPanel({
         </div>
       )}
 
-      {detectionBinding && detectionBinding.value != null && (
+      {note && (
+        <p role="status" className="text-caption text-warning-ink">
+          {note}
+        </p>
+      )}
+
+      {lastDetection && lastDetection.value != null && (
         <p className="text-small text-text-secondary">
           {t("cameras.lastDetection")}
           {": "}
-          <span className="font-medium text-text">{String(detectionBinding.value)}</span>
-          {detectionBinding.lastUpdated && (
+          <span className="font-medium text-text">{detectionLabel(lastDetection.value, t)}</span>
+          {lastDetection.at && (
             <>
               {", "}
-              <RelativeTime iso={detectionBinding.lastUpdated} />
+              <RelativeTime iso={lastDetection.at} />
             </>
           )}
         </p>
+      )}
+
+      {canNotify && detection && (
+        <CameraNotify
+          equipmentId={equipmentId}
+          setting={notify}
+          kinds={detection.kinds}
+          onUpdated={onUpdated}
+        />
       )}
     </div>
   );
@@ -174,6 +229,8 @@ interface CameraViewProps {
   equipmentId: string;
   hasSnapshot: boolean;
   hasStream: boolean;
+  /** Undefined when the camera does not report it. */
+  monitoring?: boolean;
 }
 
 /**
@@ -183,7 +240,7 @@ interface CameraViewProps {
  * to stay polite on bandwidth — matches spec 133's "no server-side
  * transcoding, revisit if a vendor needs it" stance.
  */
-function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
+function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraViewProps) {
   const { t } = useTranslation();
   const [live, setLive] = useState(false);
   const [liveError, setLiveError] = useState(false);
@@ -192,9 +249,14 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
   const hlsRef = useRef<Hls | null>(null);
   const {
     url: snapshotUrl,
+    last: lastPicture,
     error: snapshotError,
     refresh: refreshSnapshot,
-  } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS);
+  } = useCameraSnapshot(equipmentId, hasSnapshot && !live, SNAPSHOT_REFRESH_MS, monitoring);
+  // Spec 248 — monitoring off explains the missing picture: not a fault. It
+  // ends the live view too, which must not stay on its last frame.
+  const off = monitoring === false;
+  if (off && live) setLive(false);
 
   useEffect(() => {
     if (!live || !videoRef.current) return;
@@ -322,6 +384,8 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
               className="w-full h-full object-contain"
             />
           )
+        ) : off ? (
+          <CameraOffNotice last={lastPicture} />
         ) : snapshotUrl ? (
           <img src={snapshotUrl} alt="" className="w-full h-full object-contain" />
         ) : snapshotError ? (
@@ -335,22 +399,21 @@ function CameraView({ equipmentId, hasSnapshot, hasStream }: CameraViewProps) {
               {t("cameras.snapshot.retry")}
             </button>
           </div>
+        ) : lastPicture ? (
+          <CameraLastPicture src={lastPicture} />
         ) : (
           <Camera size={28} strokeWidth={1.5} className="text-white/40" />
         )}
       </div>
 
       <div className="flex items-center gap-2">
-        {hasSnapshot && !live && (
-          <button
-            onClick={refreshSnapshot}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-small font-medium text-text-secondary border border-border hover:bg-border-light transition-colors duration-150"
-          >
+        {hasSnapshot && !live && !off && (
+          <button onClick={refreshSnapshot} className={btnSecondarySm}>
             <RefreshCw size={14} strokeWidth={1.5} />
             {t("cameras.snapshot.refresh")}
           </button>
         )}
-        {hasStream && (
+        {hasStream && !off && (
           <button
             onClick={() => {
               if (!live) setLiveError(false);

@@ -1,0 +1,8 @@
+{
+  "updates.check.busy": "Looking for updates",
+  "updates.check.found": "Updates checked",
+  "updates.check.none": "Everything is up to date, checked",
+  "updates.check.failed": "Could not look for updates.",
+  "updates.check.last": "Last check:",
+  "updates.one": "{{name}}, version {{version}}"
+}

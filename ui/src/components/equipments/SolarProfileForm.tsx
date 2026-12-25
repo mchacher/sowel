@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { SolarPlane } from "../../types";
 import { updateEquipment } from "../../api";
 import { CARDINAL_AZIMUTHS, validateSolarProfile } from "./solarProfileValidation";
+import { btnPrimary } from "../ui/buttons";
 
 /**
  * Declare the array (spec 160, FR9).
@@ -255,7 +256,7 @@ export function SolarProfileForm({ equipmentId, planes, since, onSaved }: SolarP
           type="button"
           onClick={save}
           disabled={saving || nothingToSave}
-          className="px-3 py-1.5 rounded-sm bg-primary-fill text-white text-small font-medium disabled:opacity-50"
+          className={btnPrimary}
         >
           {saving ? t("common.saving") : t("common.save")}
         </button>

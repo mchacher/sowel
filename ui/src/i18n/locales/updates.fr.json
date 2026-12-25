@@ -1,0 +1,8 @@
+{
+  "updates.check.busy": "Recherche de mises à jour",
+  "updates.check.found": "Mises à jour vérifiées",
+  "updates.check.none": "Tout est à jour, vérifié",
+  "updates.check.failed": "Recherche impossible.",
+  "updates.check.last": "Dernière :",
+  "updates.one": "{{name}}, version {{version}}"
+}

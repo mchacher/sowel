@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Logger } from "../../core/logger.js";
 import { HistoryWriter } from "../../history/history-writer.js";
 import {
+  parseFrom,
   queryHistory,
   queryHistorizedAliases,
   querySparkline,
@@ -157,8 +158,11 @@ export function registerHistoryRoutes(
 
   app.get<{ Params: { zoneId: string; category: string } }>(
     "/api/v1/history/sparkline/zone/:zoneId/:category",
-    async (req) => {
+    async (req, reply) => {
       const { zoneId, category } = req.params;
+      if (zoneManager && !zoneManager.getById(zoneId)) {
+        return reply.status(404).send({ error: "Zone not found" });
+      }
 
       const influx = influxClient;
       if (!influx.isConnected()) {
@@ -288,6 +292,15 @@ export function registerHistoryRoutes(
       return reply
         .status(400)
         .send({ error: "Invalid aggregation. Must be: raw, 1h, 1d, or auto" });
+    }
+
+    // `from` is ISO or relative (-24h); `to` is ISO. Anything else would throw a
+    // RangeError further down and answer 500.
+    if (
+      Number.isNaN(parseFrom(from ?? "-24h").getTime()) ||
+      (to !== undefined && Number.isNaN(new Date(to).getTime()))
+    ) {
+      return reply.status(400).send({ error: "Invalid from/to date" });
     }
 
     // Look up binding type for proper aggregation strategy

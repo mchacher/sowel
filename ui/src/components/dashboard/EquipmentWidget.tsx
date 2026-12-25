@@ -10,9 +10,7 @@ import {
   Square,
   Flame,
   Snowflake,
-  WashingMachine,
   Timer,
-  Camera,
   Fan,
   BatteryCharging,
   EvCharger,
@@ -35,7 +33,12 @@ import { vmcSpeedOf } from "../equipments/vmcSpeed";
 import { formatRuntime, upsSeverityOf, upsStatusKey, upsStatusOf } from "../equipments/upsStatus";
 import type { DashboardWidget } from "../../types";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
-import { useCameraSnapshot } from "../../hooks/useCameraSnapshot";
+import { Link } from "react-router-dom";
+import { Switch } from "../ui/Switch";
+import { equipmentLinkState } from "../../lib/equipment-origin";
+import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
+import { CameraPicture } from "../cameras/CameraPicture";
+import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -46,6 +49,8 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { shownStatus } from "../../lib/shown-status";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
@@ -61,7 +66,13 @@ import {
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
-import { applianceIsOn, applianceState, applianceStateLabelKey } from "../../lib/appliance";
+import {
+  applianceIsOn,
+  applianceShownState,
+  applianceStateLabelKey,
+  cycleProgress,
+  cycleRemaining,
+} from "../../lib/appliance";
 import {
   LightBulbIcon,
   ShutterWidgetIcon,
@@ -75,6 +86,7 @@ import {
   GarageDoorIcon,
   EnergyMeterIcon,
   PoolCoverIcon,
+  WashingMachineWidgetIcon,
   WaterValveWidgetIcon,
 } from "./WidgetIcons";
 import { WeatherForecastWidget } from "./WeatherForecastWidget";
@@ -304,7 +316,15 @@ function EquipmentWidgetBody({
       />
     );
   if (isAppliance)
-    return <ApplianceEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <ApplianceEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+        onOpenDetail={onOpenDetail}
+      />
+    );
   if (isWaterValve)
     return (
       <WaterValveEquipmentWidget
@@ -334,10 +354,20 @@ function EquipmentWidgetBody({
         equipment={equipment}
         iconKey={widget.icon}
         visibleBindings={widget.config?.visibleBindings}
+        // #1486: a sensor opens the panel a phone opens; a button opens none there.
+        onOpenDetail={equipment.type === "sensor" ? onOpenDetail : undefined}
       />
     );
   if (equipment.type === "camera")
-    return <CameraEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <CameraEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        onExecuteOrder={onExecuteOrder}
+        editMode={editMode}
+      />
+    );
 
   return <GenericEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
 }
@@ -1192,14 +1222,20 @@ function SensorEquipmentWidget({
   equipment,
   iconKey,
   visibleBindings,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
   iconKey?: string;
   visibleBindings?: string[];
+  onOpenDetail?: () => void;
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
+
+  // #1496: offline, the badge replaces the last readings, as on the zone page
+  // (spec 116). Buttons share this tile but report presses, not a state.
+  const offline = equipment.type === "sensor" && shownStatus(equipment) === "offline";
 
   const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
 
@@ -1212,7 +1248,12 @@ function SensorEquipmentWidget({
       : sensorBindings;
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Zone 2: Picto + État — centered vertically (no bottom controls).
        *
        * The readings, unlike the one short word the other tiles put in this
@@ -1232,13 +1273,19 @@ function SensorEquipmentWidget({
         <div className="min-w-[72px] [&>svg]:max-w-full [&>svg]:h-auto">{sensorIcon}</div>
         <div className="flex flex-col items-start pl-2 min-w-fit max-h-full overflow-y-auto overflow-x-hidden">
           <SensorValues
-            sensorBindings={filteredBindings}
+            sensorBindings={offline ? [] : filteredBindings}
             batteryBindings={batteryBindings}
             batteryAlert={batteryAlert}
             layout="column"
           />
         </div>
       </div>
+      {/* Under the drawing: beside it, a narrow tile would cut the badge. */}
+      {offline && (
+        <div className="flex justify-center pb-2">
+          <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />
+        </div>
+      )}
     </WidgetCard>
   );
 }
@@ -1723,53 +1770,47 @@ function ApplianceEquipmentWidget({
   label,
   sublabel,
   equipment,
+  iconKey,
+  onOpenDetail,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  iconKey?: string;
+  /** Spec 246 — opens the machine's panel, unset in edit mode. */
+  onOpenDetail?: () => void;
 }) {
   const { t } = useTranslation();
 
-  const remainingTimeStrBinding = equipment.dataBindings.find(
-    (b) => b.alias === "remaining_time_str",
-  );
-  const progressBinding = equipment.dataBindings.find((b) => b.alias === "progress");
-
   // Spec 213 — on/off from the run state, reported or derived from watts.
   const isOn = applianceIsOn(equipment.dataBindings);
-  const state = applianceState(equipment.dataBindings) ?? "off";
+  const state = applianceShownState(equipment.dataBindings);
   const stateLabelKey = applianceStateLabelKey(state);
-  const remainingStr =
-    typeof remainingTimeStrBinding?.value === "string" ? remainingTimeStrBinding.value : null;
-  const progress = typeof progressBinding?.value === "number" ? progressBinding.value : 0;
+  const remaining = cycleRemaining(equipment.dataBindings);
+  const progress = cycleProgress(equipment.dataBindings) ?? 0;
 
   const isRunning = state === "running";
 
   return (
-    <WidgetCard label={label} sublabel={sublabel}>
+    <WidgetCard
+      label={label}
+      sublabel={sublabel}
+      onClick={onOpenDetail}
+      className={onOpenDetail ? "cursor-pointer transition-colors hover:bg-primary-light/30" : ""}
+    >
       {/* Icon + state */}
       <div className="flex flex-col items-center justify-center flex-1 min-h-0 gap-1">
-        <WashingMachine
-          size={120}
-          strokeWidth={0.8}
-          className={
-            isRunning
-              ? "text-active animate-pulse"
-              : isOn
-                ? "text-text-secondary"
-                : "text-text-tertiary"
-          }
-        />
+        {renderWidgetStateIcon(iconKey, <WashingMachineWidgetIcon on={isRunning} idle={isOn} />)}
 
         {!isOn || state === "off" ? (
           <span className="text-caption text-text-tertiary">{t("controls.off")}</span>
         ) : isRunning ? (
           <div className="flex flex-col items-center gap-0.5">
             <span className="text-caption font-medium text-active-ink">{t("common.running")}</span>
-            {remainingStr && (
+            {remaining && (
               <span className="flex items-center gap-1 text-small tabular-nums text-text">
                 <Timer size={12} />
-                {remainingStr}
+                {remaining}
               </span>
             )}
             {progress > 0 && (
@@ -2032,40 +2073,52 @@ function CameraEquipmentWidget({
   label,
   sublabel,
   equipment,
+  onExecuteOrder,
+  editMode,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>;
+  editMode?: boolean;
 }) {
   const { t } = useTranslation();
-  const hasSnapshot = equipment.dataBindings.some((b) => b.category === "camera_snapshot_url");
-  const monitoringBinding = equipment.dataBindings.find((b) => b.category === "camera_monitoring");
-  // Deliberately does NOT use GenericEquipmentWidget's primaryBinding fallback —
-  // that would print the raw camera_snapshot_url/camera_stream_url string,
-  // leaking an address the media-proxy route exists specifically to hide.
-  const { url } = useCameraSnapshot(equipment.id, hasSnapshot, 60_000);
+  const { state, canSwitch, note } = useCameraSwitch(equipment, onExecuteOrder);
 
   return (
     <WidgetCard label={label} sublabel={sublabel}>
-      <div className="flex-1 min-h-0 rounded-sm bg-black overflow-hidden flex items-center justify-center">
-        {url ? (
-          <img src={url} alt="" className="w-full h-full object-cover" />
-        ) : (
-          <Camera size={32} strokeWidth={1.5} className="text-white/40" />
-        )}
-      </div>
-      {monitoringBinding && (
-        <span
-          className={`text-micro font-medium px-2 py-0.5 rounded-full mt-2 self-center ${
-            monitoringBinding.value === true
-              ? "bg-success/10 text-success"
-              : "bg-border-light text-text-tertiary"
-          }`}
+      {editMode ? (
+        <div className="flex-1 min-h-0">
+          <CameraPicture camera={equipment} />
+        </div>
+      ) : (
+        <Link
+          to={`/equipments/${equipment.id}`}
+          state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
+          aria-label={label}
+          className="flex-1 min-h-0"
         >
-          {monitoringBinding.value === true
-            ? t("cameras.monitoring.on")
-            : t("cameras.monitoring.off")}
-        </span>
+          <CameraPicture camera={equipment} />
+        </Link>
+      )}
+      {(canSwitch || state.known) && (
+        <div className="flex items-center justify-between gap-2 mt-2 min-h-6 text-caption">
+          {note ? (
+            <span role="status" title={note} className="line-clamp-2 text-warning-ink">
+              {note}
+            </span>
+          ) : (
+            <CameraMonitoringState monitoring={state} />
+          )}
+          {canSwitch && (
+            <Switch
+              checked={state.on}
+              onChange={state.toggle}
+              disabled={!equipment.enabled || editMode}
+              label={`${label}, ${t("cameras.monitoring.label")}`}
+            />
+          )}
+        </div>
       )}
     </WidgetCard>
   );

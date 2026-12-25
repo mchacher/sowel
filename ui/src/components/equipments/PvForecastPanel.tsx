@@ -29,6 +29,7 @@ import type { PvForecastResponse } from "../../types";
 import { getPvForecast } from "../../api";
 import { sumKwh, dailyTicks, mergeTimeline } from "./pvForecastUtils";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { btnSecondarySm } from "../ui/buttons";
 
 /**
  * Expected PV production (spec 160), monitoring only since spec 163: the
@@ -110,11 +111,7 @@ export function PvForecastPanel({ equipmentId, onLoaded }: PvForecastPanelProps)
     return failed ? (
       <div className="card mb-6 p-4 sm:p-6">
         <p className="text-small text-text-secondary">{t("equipments.pv.loadFailed")}</p>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="mt-3 px-3 py-1.5 rounded-sm border border-border text-caption text-text-secondary hover:border-primary"
-        >
+        <button type="button" onClick={() => void load()} className={`${btnSecondarySm} mt-3`}>
           {t("common.retry")}
         </button>
       </div>

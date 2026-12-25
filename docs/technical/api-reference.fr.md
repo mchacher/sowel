@@ -102,15 +102,15 @@ physique lié à un mode, qui ne portent aucun rôle.
 
 Profil et tokens de l'utilisateur authentifié.
 
-| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/me`             | Récupère le profil de l'utilisateur courant.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `PUT`    | `/api/v1/me`             | Met à jour le nom d'affichage. Body : `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                            |
-| `PUT`    | `/api/v1/me/preferences` | Met à jour les préférences (langue, thème, etc.). Body : `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                         |
-| `PUT`    | `/api/v1/me/password`    | Change le mot de passe. Body : `{ currentPassword, newPassword }`. Ferme aussitôt toutes les sessions du compte (refresh tokens supprimés, tokens d'accès émis avant le changement refusés) et, appelé avec une session (JWT), retourne un nouveau `{ accessToken, refreshToken, expiresIn, user }` que le client doit adopter. Appelé avec un token d'API, il ne retourne que `{ success: true }`, et le token d'API reste valide. |
-| `GET`    | `/api/v1/me/tokens`      | Liste les tokens d'API personnels.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST`   | `/api/v1/me/tokens`      | Crée un token d'API. Body : `{ name, expiresAt? }`. Retourne la chaîne de token (affichée une fois).                                                                                                                                                                                                                                                                                                                                |
-| `DELETE` | `/api/v1/me/tokens/:id`  | Révoque un token d'API. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Method   | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/me`             | Récupère le profil de l'utilisateur courant.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `PUT`    | `/api/v1/me`             | Met à jour le nom d'affichage. Body : `{ displayName }`.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `PUT`    | `/api/v1/me/preferences` | Met à jour les préférences (langue, thème, etc.). Body : `{ preferences }`.                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `PUT`    | `/api/v1/me/password`    | Change le mot de passe. Body : `{ currentPassword, newPassword }`. Ferme aussitôt toutes les sessions du compte (refresh tokens supprimés, tokens d'accès émis avant le changement refusés) et, appelé avec une session (JWT), retourne un nouveau `{ accessToken, refreshToken, expiresIn, user }` que le client doit adopter. Appelé avec un token d'API, il ne retourne que `{ success: true }`, et le token d'API reste valide.                                                                |
+| `GET`    | `/api/v1/me/tokens`      | Liste les tokens d'API personnels.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST`   | `/api/v1/me/tokens`      | Crée un token d'API. Body : `{ name, expiresAt?, scope? }`. `scope: "assistant"` (spec 241) limite le token à `GET /equipments`, `GET /equipments/:id`, `GET /zones`, `POST /equipments/:id/intent` et au topic WebSocket `equipments` ; le reste répond 403 `{ code: "token_scope" }`. La chaîne du token commence par `swa_`. Le rôle du propriétaire s'applique toujours. La liste renvoie le `scope` de chaque token (`null` = rôle complet). Retourne la chaîne de token (affichée une fois). |
+| `DELETE` | `/api/v1/me/tokens/:id`  | Révoque un token d'API. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ---
 
@@ -258,6 +258,8 @@ Les règles à connaître avant d'appeler :
 
 `PUT /api/v1/equipments/:id` accepte `family` (spec 208, migration `045`) : `lighting`, `openings`, `climate`, `water`, `energy`, `sensors`, ou `null` pour l'effacer. Seul un `switch` en porte une (une prise qui alimente un radiateur est `climate`) ; une famille non nulle sur tout autre type résultant est refusée en `400 FamilyNotApplicable`, et un switch retypé la perd. `GET` ne la renvoie que si elle est posée.
 
+`PUT /api/v1/equipments/:id` accepte `cameraNotify` (spec 251, migration `056`) : `{ kinds?, throttleMs? }` pour prévenir chaque appareil abonné de ce que détecte une caméra, ou `null` pour arrêter. `kinds` se prend parmi `person`, `animal`, `vehicle`, `movement`, `throttleMs` (0 à 24 h) compte à part pour chaque type ; un champ absent prend sa valeur par défaut, tous les types que la caméra signale et cinq minutes. Refusé en `400` sur un autre type, sur une caméra qui ne signale aucune détection, ou aucun de ces types. `GET` le renvoie quand il est posé, et `cameraDetection` sur une caméra qui sait détecter : ses `kinds` et sa dernière détection `last` (`{ value, at }` ou `null`).
+
 `PUT /api/v1/equipments/:id` accepte `trackOrderOutcome` (`true` / `false`, ou `null` pour le défaut du type : actif sur `gate` et `door`, inactif sur `shutter` et `awning` ; spec 188 O10, migration `038`). Il accepte `type`. Le serveur vérifie seulement que le type existe ; le formulaire d'édition ne propose un changement qu'entre `shutter`, `awning` et `door` (spec 190), dont les liaisons restent valides. Les données agrégées de zone portent `doorsOpen` / `doorsTotal` pour les équipements `door` (spec 190).
 
 `PUT /api/v1/equipments/:id` accepte `timedCommand` et le valide contre les liaisons de l'équipement : une configuration qui nomme un ordre absent est refusée là où elle est écrite, pas là où elle serait déclenchée.
@@ -271,10 +273,11 @@ PUT /api/v1/equipments/eq-gate
 
 ### Data Bindings
 
-| Method   | Path                                              | Description                                              |
-| -------- | ------------------------------------------------- | -------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                   |
+| Method   | Path                                              | Description                                                                                                                                                                                              |
+| -------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/data-bindings`            | Ajoute un DataBinding. Body : `{ deviceDataId, alias }`.                                                                                                                                                 |
+| `PATCH`  | `/api/v1/equipments/:id/data-bindings/:bindingId` | Dit ce que mesure une température ou une humidité (spec 245). Body : `{ category }`, une catégorie du même genre, ou `null` pour la valeur par défaut. Retourne 204 ; 400 pour un autre genre de mesure. |
+| `DELETE` | `/api/v1/equipments/:id/data-bindings/:bindingId` | Supprime un DataBinding. Retourne 204.                                                                                                                                                                   |
 
 ### Order Bindings
 
@@ -284,6 +287,20 @@ PUT /api/v1/equipments/eq-gate
 | `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                    |
 
 ---
+
+### Images des caméras (spec 133)
+
+Un plugin caméra donne à Sowel l'adresse de l'image (`camera_snapshot_url`) et du direct (`camera_stream_url`). Sowel va les chercher lui-même et renvoie le contenu au client connecté.
+
+L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fabricants, elle suffit pour voir l'image. Partout où l'API ou le WebSocket porte l'une de ces deux valeurs, le client lit `"[private]"` à la place. Une valeur absente reste `null` : un client sait donc toujours si la caméra a une image à proposer.
+
+| Méthode | Chemin                                                 | Description                                                                                                                                                                                                                                                                                               |
+| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`   | `/api/v1/equipments/:id/camera/snapshot`               | Dernière image, dans le format envoyé par la caméra. `width` (480 ou 960) demande une vignette JPEG ; quand elle ne peut pas être faite, l'image entière est envoyée. `maxAge` (0 à 60 secondes, 0 par défaut) accepte une image que Sowel a déjà ; `X-Picture-Age` donne son âge en secondes (spec 253). |
+| `GET`   | `/api/v1/equipments/:id/camera/stream`                 | Direct. Un manifeste HLS est réécrit pour que ses segments passent par la route suivante ; les autres formats sont transmis tels quels.                                                                                                                                                                   |
+| `GET`   | `/api/v1/equipments/:id/camera/stream/segment?u=<ref>` | Segment ou sous-manifeste. `u` est la référence opaque écrite dans le manifeste : 400 pour toute autre valeur, ou pour une référence d'avant un redémarrage de Sowel. 403 si elle ne mène pas à la même origine que `camera_stream_url`.                                                                  |
+
+`404` si l'équipement n'existe pas ou si la donnée n'y est pas liée, `400` si ce n'est pas une caméra, `409` si elle est hors ligne ou n'a pas encore d'adresse, `502` si l'image n'a pas pu être récupérée.
 
 ### Le rôle submeter (`?role=submeter`)
 
@@ -486,13 +503,18 @@ Mises à jour en direct sur le topic WebSocket `energy` : `energy.ev_session.upd
 
 Routes admin uniquement pour gérer les plugins d'intégration de devices.
 
-| Method | Path                               | Description                                                                                                                                                                 |
-| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/integrations`             | Liste toutes les intégrations avec statut, réglages et nombre de devices. `statusDetail`, s'il est présent, est la raison donnée par le plugin quand il n'est pas connecté. |
-| `POST` | `/api/v1/integrations/:id/start`   | Démarre une intégration.                                                                                                                                                    |
-| `POST` | `/api/v1/integrations/:id/stop`    | Arrête une intégration.                                                                                                                                                     |
-| `POST` | `/api/v1/integrations/:id/restart` | Redémarre une intégration (stop + start).                                                                                                                                   |
-| `POST` | `/api/v1/integrations/:id/refresh` | Force un refresh des données (intégrations en polling uniquement).                                                                                                          |
+| Method   | Path                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/integrations`             | Liste toutes les intégrations avec statut, réglages et nombre de devices. `statusDetail`, s'il est présent, est la raison donnée par le plugin quand il n'est pas connecté. **Spec 243** : `connection` (comment elle est présentée : nom, groupe, `kind`, textes et limites de ses réglages), `lastSeen` (la dernière fois qu'un de ses appareils a répondu), `latestVersion` quand une plus récente est publiée, `sources` (d'où elle tire chaque besoin), `missing` (les besoins obligatoires qu'elle n'a pas, sauf si ses appareils répondent) et `serviceIssues` (tous les services gérés en panne, le premier à réparer d'abord). |
+| `POST`   | `/api/v1/integrations/:id/start`   | Démarre une intégration (arrêtée d'abord : une intégration déjà lancée est redémarrée, pas dupliquée).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `POST`   | `/api/v1/integrations/:id/stop`    | Arrête une intégration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST`   | `/api/v1/integrations/:id/restart` | Redémarre une intégration (stop + start).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `POST`   | `/api/v1/integrations/:id/refresh` | Force un refresh des données (intégrations avec `supportsRefresh`). 500 avec la raison en cas d'échec.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GET`    | `/api/v1/integrations/:id/pairing` | Dit si de nouveaux appareils sont autorisés : `{ open, secondsLeft, joining, networks? }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `POST`   | `/api/v1/integrations/:id/pairing` | Autorise de nouveaux appareils. Corps `{ seconds?, network? }` : 254 s par défaut et au plus, le premier réseau par défaut. Répond avec l'état.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `DELETE` | `/api/v1/integrations/:id/pairing` | N'autorise plus de nouveaux appareils.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+Les routes d'appairage sont réservées aux admins, et aux intégrations avec `supportsPairing`. Les refus portent un `code` : `pairing_unsupported` (400), `not_connected` (409), `pairing_failed` (502, avec la raison).
 
 ---
 
@@ -500,25 +522,25 @@ Routes admin uniquement pour gérer les plugins d'intégration de devices.
 
 Routes admin uniquement pour la gestion des plugins tiers.
 
-| Method | Path                             | Description                                                                               |
-| ------ | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/plugins`                | Liste les plugins installés.                                                              |
-| `GET`  | `/api/v1/plugins/store`          | Liste les plugins disponibles (registre + sources personnelles, chacun avec un `tier`).   |
-| `POST` | `/api/v1/plugins/store/refresh`  | Force le rafraîchissement du registre et des caches de releases des sources perso.        |
-| `GET`  | `/api/v1/plugins/sources`        | Liste les sources personnelles de plugins (spec 136).                                     |
-| `POST` | `/api/v1/plugins/sources`        | Ajoute une source personnelle. Body : `{ repo }` (`owner/repo` GitHub public).            |
-| `POST` | `/api/v1/plugins/sources/remove` | Retire une source personnelle. Body : `{ repo }`. Les plugins installés sont conservés.   |
-| `POST` | `/api/v1/plugins/install`        | Installe depuis GitHub. Body : `{ repo, confirmed?, expectedSha256? }`.                   |
-| `POST` | `/api/v1/plugins/:id/update`     | Met à jour un plugin. Body : `{ confirmed?, expectedSha256? }` (paquets perso seulement). |
-| `POST` | `/api/v1/plugins/:id/uninstall`  | Désinstalle un plugin.                                                                    |
-| `POST` | `/api/v1/plugins/:id/enable`     | Active un plugin (le charge et le démarre).                                               |
-| `POST` | `/api/v1/plugins/:id/disable`    | Désactive un plugin (le stoppe et le décharge).                                           |
+| Method | Path                             | Description                                                                                                                                                                                                                                                               |
+| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/plugins`                | Liste les plugins installés.                                                                                                                                                                                                                                              |
+| `GET`  | `/api/v1/plugins/store`          | Liste les plugins disponibles (registre + sources personnelles, chacun avec un `tier`). **Spec 243** : une intégration porte `settings`, `requires` et `connection`.                                                                                                      |
+| `POST` | `/api/v1/plugins/store/refresh`  | Lit tout de suite sur GitHub le registre et les releases des sources perso. `?auto=true` ne fait rien si GitHub a répondu il y a moins de 10 minutes (spec 249). Répond `{ count, source, checkedAt, skipped }` ; `source: "local"` veut dire que GitHub n'a pas répondu. |
+| `GET`  | `/api/v1/plugins/sources`        | Liste les sources personnelles de plugins (spec 136).                                                                                                                                                                                                                     |
+| `POST` | `/api/v1/plugins/sources`        | Ajoute une source personnelle. Body : `{ repo }` (`owner/repo` GitHub public).                                                                                                                                                                                            |
+| `POST` | `/api/v1/plugins/sources/remove` | Retire une source personnelle. Body : `{ repo }`. Les plugins installés sont conservés.                                                                                                                                                                                   |
+| `POST` | `/api/v1/plugins/install`        | Installe depuis GitHub. Body : `{ repo, confirmed?, expectedSha256? }`.                                                                                                                                                                                                   |
+| `POST` | `/api/v1/plugins/:id/update`     | Met à jour un plugin. Body : `{ confirmed?, expectedSha256? }` (paquets perso seulement).                                                                                                                                                                                 |
+| `POST` | `/api/v1/plugins/:id/uninstall`  | Désinstalle un plugin.                                                                                                                                                                                                                                                    |
+| `POST` | `/api/v1/plugins/:id/enable`     | Active un plugin (le charge et le démarre).                                                                                                                                                                                                                               |
+| `POST` | `/api/v1/plugins/:id/disable`    | Désactive un plugin (le stoppe et le décharge).                                                                                                                                                                                                                           |
 
 Les bodies des routes plugins sont validés par schéma (issue #597). `repo` doit porter la forme `owner/repo` pour **ajouter une source personnelle** comme pour **installer** : la valeur est interpolée dans une URL `api.github.com/repos/<repo>` et jointe au répertoire des plugins, donc sa forme est une frontière de sécurité. La suppression n'a besoin que d'une clé non vide, puisqu'il s'agit d'une recherche dans ce qui est déjà stocké. Sur les deux routes `sources`, `repo` est trimé avant vérification, donc un copier-coller avec un retour à la ligne final fonctionne toujours, et un `repo` non textuel y répond désormais 400 là où il faisait planter le handler en 500 (l'installation répondait déjà 400).
 
 `confirmed` et `expectedSha256`, sur l'installation et la mise à jour, acceptent leur propre type ou `null`, `null` valant absent comme auparavant. Une valeur du mauvais type est désormais refusée : `"confirmed": "true"` installait comme si l'admin avait confirmé, parce que le drapeau n'était lu que pour sa véracité, ce qui neutralisait silencieusement l'étape de confirmation. Un body qui n'est pas un objet est refusé sur la mise à jour, là où il était déstructuré en rien et la mise à jour effectuée quand même.
 
-Toutes les écritures ici sont réservées aux admins, et la vérification s'applique avant la validation pour qu'un non-admin envoyant un body malformé apprenne d'abord qu'il n'y a pas droit. `GET /api/v1/plugins/:id/oauth/callback` fait exception et ne porte aucune session : c'est le fournisseur OAuth qui y redirige.
+Toutes les écritures ici sont réservées aux admins, et la vérification s'applique avant la validation pour qu'un non-admin envoyant un body malformé apprenne d'abord qu'il n'y a pas droit. `GET /api/v1/plugins/:id/oauth/callback` fait exception et ne porte aucune session : c'est le fournisseur OAuth qui y redirige. Elle est liée au clic de l'admin : `GET /plugins/:id/oauth/url` pose un `state` aléatoire à usage unique (10 minutes, remplaçant celui que le plugin aurait mis dans son URL) et le callback refuse tout autre appel avec `?oauth_error=state`, avant d'appeler le plugin.
 
 !!! note "Poignées de confirmation (409)"
 `install` et `update` répondent `409` quand une confirmation explicite est requise :
@@ -532,10 +554,10 @@ Toutes les écritures ici sont réservées aux admins, et la vérification s'app
 
 Stockage clé-valeur des réglages admin (utilisé pour les configs d'intégration, les réglages maison, etc.).
 
-| Method | Path               | Description                                                                 |
-| ------ | ------------------ | --------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/settings` | Récupère tous les réglages.                                                 |
-| `PUT`  | `/api/v1/settings` | Met à jour les réglages. Body : objet clé-valeur `{ "key": "value", ... }`. |
+| Method | Path               | Description                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/settings` | Récupère tous les réglages.                                                                                                                                                                                                                                                                                    |
+| `PUT`  | `/api/v1/settings` | Met à jour les réglages. Body : objet clé-valeur `{ "key": "value", ... }`. **Spec 243** : `400` avec `code: "invalid_setting"` et `settings: [{ key, reason, limit? }]` (`number`, `min`, `max`, `pattern`) quand une nouvelle valeur sort des limites déclarées par son intégration ; rien n'est enregistré. |
 
 ---
 
@@ -800,7 +822,7 @@ Les programmes que Sowel installe et fait tourner à côté de lui. **Administra
 | Méthode  | Chemin                                          | Description                                                                                                                         |
 | -------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/v1/services/availability`                 | Si Sowel peut installer des services ici, et sinon pourquoi : `{ available, reason, architecture, hostNetwork }`.                   |
-| `GET`    | `/api/v1/services/catalog`                      | Le catalogue, chaque fiche avec `compatible`.                                                                                       |
+| `GET`    | `/api/v1/services/catalog`                      | Le catalogue, chaque fiche avec `compatible`. `?refresh=true` lit d'abord celui qui est publié.                                     |
 | `GET`    | `/api/v1/services/host/serial-devices`          | Les périphériques série USB de l'hôte, avec le type de coordinateur s'il est connu.                                                 |
 | `GET`    | `/api/v1/services/instances`                    | Les services installés.                                                                                                             |
 | `GET`    | `/api/v1/services/instances/:id`                | L'un d'eux.                                                                                                                         |
@@ -818,11 +840,32 @@ Les programmes que Sowel installe et fait tourner à côté de lui. **Administra
 | `GET`    | `/api/v1/plugins/:id/requirements`              | Ce dont un plugin a besoin, et les services qui lui sont reliés.                                                                    |
 | `PUT`    | `/api/v1/plugins/:id/requirements/:capability`  | Relier des services à un besoin. Corps : `{ instanceIds }` ; une liste vide détache.                                                |
 
-Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `kept_data`, `name_taken`...).
+Un 202 signifie que l'opération a commencé : les événements la suivent. Une seule opération tourne à la fois, une autre demande reçoit 409 `busy`. Les erreurs sont `{ error, code }`, où `code` est stable (`port_taken`, `device_missing`, `download_failed`, `kept_data`, `name_taken`...). `kept_data` donne pour chaque jeu de données son `name`, son `containerName` et son `createdAt`.
 
-Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente.
+Une instance a un `state` : `installing`, `starting`, `running`, `unhealthy`, `stopped`, `updating`, `error`, `needs_attention` ou `missing`, avec un `stateReason`. `updateVersion` est renseigné quand le catalogue a une version plus récente. `undone` (`{ code, message, at }`) indique que sa dernière modification n'a pas marché et qu'il tourne comme avant, jusqu'à la prochaine opération ou un redémarrage de Sowel.
 
-Événements, sur le topic `system`, livrés aux administrateurs seulement : `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) et `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`).
+Événements, sur le topic `system`, livrés aux administrateurs seulement : `service.status.changed` (`instanceId`, `state`, `reason`), `service.removed` (`instanceId`) et `service.operation.progress` (`instanceId`, `operation`, `step`, `status`, `percent?`, `message?`). **Spec 243** : `service.setup.changed` (`job`, ou `null` quand un échec est écarté).
+
+#### Une intégration et ses services d'un seul geste (spec 243)
+
+| Méthode  | Endpoint                         | Description                                                                                                                                                                                                     |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/integrations/:id/setup` | Télécharge une intégration, installe les services dont elle a besoin, les relie, enregistre ses réglages, la démarre. Corps ci-dessous. 202 avec le travail ; tout est vérifié d'abord, un refus ne lance rien. |
+| `GET`    | `/api/v1/integrations/setup`     | `{ job }` : celui en cours ou le dernier échoué, sinon `null`. Le travail porte sa `request`, sans aucun secret.                                                                                                |
+| `DELETE` | `/api/v1/integrations/setup`     | Écarte un travail échoué. 409 s'il est en cours.                                                                                                                                                                |
+| `GET`    | `/api/v1/services/capabilities`  | Par capacité : son libellé, les champs quand elle est ailleurs, comment l'essayer, avec quoi un appareil s'y connecte.                                                                                          |
+| `GET`    | `/api/v1/services/external`      | Les services qui tournent ailleurs, lus dans les réglages en service : `key`, `capability`, `values` (sans secret), `integrations`, `instances`.                                                                |
+| `PUT`    | `/api/v1/services/external/:key` | Nouvelles valeurs, pour tous ceux qui s'en servent. Corps : `{ values }` ; un secret laissé vide est conservé. 202 avec un travail.                                                                             |
+| `POST`   | `/api/v1/services/probe`         | Essaie une adresse une fois. Corps : `{ capability, values }` ou `{ key, values? }`. Répond `{ result }` : `ok`, `unreachable`, `refused`, `malformed` (pas une adresse, rien n'a été essayé) ou `unknown`.     |
+
+Corps d'une mise en place : `{ settings?, sources?, alsoFor?, confirmed? }`. Une intégration du registre qui n'est pas encore installée est d'abord téléchargée : l'appelant peut partir aussitôt (celle d'une source personnelle s'installe avant, par empreinte). `confirmed` accepte un plugin de la communauté. `sources` donne à chaque capacité l'un de :
+
+- `{ kind: "instance", instanceIds, inputs? }` : des services installés, dont les réglages peuvent changer au passage ;
+- `{ kind: "new", serviceId, name?, inputs?, keptData? }` : en installer un. Ce qu'il demande doit être dans `sources` aussi ;
+- `{ kind: "external", key }` ou `{ kind: "external", values }` : sur une autre machine ;
+- `{ kind: "none" }` : faire sans, pour un besoin facultatif.
+
+`alsoFor` (`{ capacité: [integrationId] }`) donne la même source à d'autres intégrations. Un service géré qui tourne pour l'une d'elles et utilise cette capacité change avec elle. Les refus portent un `code` : `setup_running` (409, un à la fois), `unknown_plugin` (404), `sowel_too_old` (409), `community_confirmation` (409, avec `owner` : demander, puis renvoyer avec `confirmed`), `kept_data` (409, avec `kept` par service), `invalid_setting`, `requirement_unmet`, `invalid_requirement`. Un travail qui finit en `integration_not_loaded` a tout réglé, mais Sowel n'a pas pu charger l'intégration : ses journaux disent pourquoi. Après un échec, la même requête reprend : ce qui a été installé est repris tel quel. Un service choisi qui est arrêté est démarré, un service cassé est recréé. Le travail est en mémoire : après un redémarrage de Sowel, l'intégration indique ce qui manque (`missing`), et les services déjà installés se choisissent en `instance`. Un travail en échec porte `error: { code, message, port? }`, `port` étant celui qui est déjà pris.
 
 ---
 
@@ -863,18 +906,18 @@ Chaque mapping porte son propre flag `enabled` (par défaut `true`). Les mapping
 
 Notifications push (actuellement Telegram) déclenchées par des changements de données.
 
-| Method   | Path                                                      | Description                                                                                             |
-| -------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/notification-publishers`                         | Liste tous les notification publishers avec leurs mappings.                                             |
-| `GET`    | `/api/v1/notification-publishers/:id`                     | Récupère un publisher avec ses mappings.                                                                |
-| `POST`   | `/api/v1/notification-publishers`                         | Crée un publisher. Body : `{ name, channelType, channelConfig, enabled? }`.                             |
-| `PUT`    | `/api/v1/notification-publishers/:id`                     | Met à jour un publisher.                                                                                |
-| `DELETE` | `/api/v1/notification-publishers/:id`                     | Supprime un publisher. Retourne 204.                                                                    |
-| `POST`   | `/api/v1/notification-publishers/:id/test-channel`        | Teste le canal de notification (envoie un message de test).                                             |
-| `POST`   | `/api/v1/notification-publishers/:id/test`                | Teste le publisher complet (déclenche les mappings).                                                    |
-| `POST`   | `/api/v1/notification-publishers/:id/mappings`            | Ajoute un mapping de déclenchement. Body : `{ message, sourceType, sourceId, sourceKey, throttleMs? }`. |
-| `PUT`    | `/api/v1/notification-publishers/:id/mappings/:mappingId` | Met à jour un mapping.                                                                                  |
-| `DELETE` | `/api/v1/notification-publishers/:id/mappings/:mappingId` | Supprime un mapping. Retourne 204.                                                                      |
+| Method   | Path                                                      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/notification-publishers`                         | Liste tous les notification publishers avec leurs mappings.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET`    | `/api/v1/notification-publishers/:id`                     | Récupère un publisher avec ses mappings.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST`   | `/api/v1/notification-publishers`                         | Crée un publisher. Body : `{ name, channelType, channelConfig, enabled? }`.                                                                                                                                                                                                                                                                                                                                                                     |
+| `PUT`    | `/api/v1/notification-publishers/:id`                     | Met à jour un publisher.                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `DELETE` | `/api/v1/notification-publishers/:id`                     | Supprime un publisher. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `POST`   | `/api/v1/notification-publishers/:id/test-channel`        | Teste le canal de notification (envoie un message de test).                                                                                                                                                                                                                                                                                                                                                                                     |
+| `POST`   | `/api/v1/notification-publishers/:id/test`                | Teste le publisher complet (déclenche les mappings).                                                                                                                                                                                                                                                                                                                                                                                            |
+| `POST`   | `/api/v1/notification-publishers/:id/mappings`            | Ajoute un mapping de déclenchement. Body : `{ message, sourceType, sourceId, sourceKey, throttleMs?, repeatMs?, repeatMax? }`. `repeatMs` renotifie toutes les N ms tant que la valeur reste active (null = jamais) ; `repeatMax` limite le nombre de rappels (null = sans limite, spec 128). Sur une donnée `camera_detection`, chaque détection notifie, `throttleMs` compte séparément pour chaque type et `repeatMs` est ignoré (spec 250). |
+| `PUT`    | `/api/v1/notification-publishers/:id/mappings/:mappingId` | Met à jour un mapping.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `DELETE` | `/api/v1/notification-publishers/:id/mappings/:mappingId` | Supprime un mapping. Retourne 204.                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### Web Push
 
@@ -987,14 +1030,24 @@ plus les statuts d'intégration, le nombre de devices et la version du moteur :
   "status": "ok",
   "uptime": { "ms": 10212688, "human": "2h 50m" },
   "integrations": { "zigbee2mqtt": { "status": "connected" } },
+  "alarms": [
+    {
+      "alarmId": "order-fail:eq1",
+      "level": "error",
+      "source": "order-confirmation",
+      "message": "..."
+    }
+  ],
   "devices": { "total": 110, "online": 100, "offline": 4, "unknown": 6 },
   "version": "1.69.0"
 }
 ```
 
+`alarms` liste les alarmes levées et pas encore résolues (`system.alarm.raised` moins `system.alarm.resolved`, en mémoire, 200 au plus). L'interface reconstruit son bandeau depuis cette liste après une reconnexion, donc une alarme résolue pendant la coupure ne reste pas. Tous les rôles la reçoivent, comme ils reçoivent les événements d'alarme.
+
 La version du moteur et la liste des plugins installés sont du matériau de reconnaissance, elles ne
 sont donc pas servies anonymement (issue #926). Un token absent, malformé ou expiré retombe sur la
-forme anonyme au lieu d'échouer : un moniteur n'est jamais cassé par un identifiant périmé.
+forme anonyme (un token restreint aussi) au lieu d'échouer : un moniteur n'est jamais cassé par un identifiant périmé.
 
 ---
 
@@ -1002,7 +1055,7 @@ forme anonyme au lieu d'échouer : un moniteur n'est jamais cassé par un identi
 
 **Endpoint** : `ws://<host>:3000/ws?token=<jwt_or_api_token>`
 
-L'authentification est passée via le paramètre de query `token`. Les tokens JWT et les tokens d'API (préfixe `swl_`) sont tous deux acceptés.
+L'authentification est passée via le paramètre de query `token`. Les tokens JWT et les tokens d'API (préfixe `swl_`, ou `swa_` pour un token restreint) sont tous deux acceptés. Un token supprimé par `DELETE /me/tokens/:id` ferme les sockets ouverts avec lui (code 1008).
 
 ### Connexion
 
@@ -1041,6 +1094,10 @@ Les événements sont batchés toutes les 200 ms et envoyés sous forme de table
   { "type": "zone.data.changed", "zoneId": "...", "key": "temperature", "value": 21.8 }
 ]
 ```
+
+### Clients à token assistant (spec 241)
+
+Un client connecté avec un token `assistant` ne reçoit que les événements `equipment.*`, quel que soit le rôle de son propriétaire : aucun événement `system` ne lui parvient (ni configuration de publisher, ni accès partagé, ni service, ni mise à jour), et aucun autre topic. Le message de bienvenue n'est pas un événement et reste envoyé.
 
 ### Filtrage par rôle (audit de sécurité S01)
 

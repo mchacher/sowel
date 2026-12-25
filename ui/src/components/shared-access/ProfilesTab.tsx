@@ -24,9 +24,6 @@ import { useSaFormat } from "./useSaFormat";
 import { useValidityText } from "./useValidityText";
 import {
   Refusal,
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
   errorCode,
   inputBadCls,
   inputCls,
@@ -34,6 +31,7 @@ import {
   useRefusalText,
   useValueLabel,
 } from "./ui";
+import { btnDanger, btnDangerFill, btnPrimary, btnSecondary } from "../ui/buttons";
 
 const NEW = "__new__";
 
@@ -122,11 +120,7 @@ export function ProfilesTab({ state }: { state: SharedAccessState }) {
           ))}
         </ul>
         <div className="mt-2">
-          <button
-            type="button"
-            className={`${btnSecondary} inline-flex items-center gap-1`}
-            onClick={() => pick(NEW)}
-          >
+          <button type="button" className={btnSecondary} onClick={() => pick(NEW)}>
             <Plus size={14} strokeWidth={1.5} />
             {t("sharedAccess.profiles.add")}
           </button>
@@ -402,7 +396,7 @@ function ProfileEditor({
           <div className="flex gap-2 mt-2">
             <button
               type="button"
-              className={btnDanger}
+              className={btnDangerFill}
               disabled={saving}
               onClick={() => void remove()}
             >

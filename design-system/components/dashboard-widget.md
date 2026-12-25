@@ -40,6 +40,7 @@ Each widget has a distinct **SVG illustration** + a specific footer layout. The 
 | Appliance (washing machine, etc.) | machine drawing                              | state chip + power-btn                                 |
 | Pool pump                         | pump drawing                                 | chip ("ON"/"OFF") + runtime + power-btn                |
 | Energy meter                      | meter drawing                                | current kWh value                                      |
+| Camera                            | its picture, blurred when monitoring is off  | monitoring state + switch (none on a phone)            |
 
 ---
 

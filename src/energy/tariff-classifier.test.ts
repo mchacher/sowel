@@ -121,6 +121,28 @@ describe("TariffClassifier.classify", () => {
     expect(c.classify(1000, epochAt(`${MONDAY}T06:00:00`), 60)).toEqual({ hp: 1000, hc: 0 });
   });
 
+  it("does not round: a 2.5 Wh or 0.33 Wh window keeps its fraction and sums exactly", () => {
+    const c = makeClassifier(nightAndDay);
+    // 05:45 → 06:15 splits in half.
+    expect(c.classify(2.5, epochAt(`${MONDAY}T05:45:00`))).toEqual({ hp: 1.25, hc: 1.25 });
+    // 05:50 → 06:20: 10 min HC, 20 min HP.
+    const s = c.classify(0.33, epochAt(`${MONDAY}T05:50:00`));
+    expect(s.hp).toBeCloseTo(0.22, 10);
+    expect(s.hc).toBeCloseTo(0.11, 10);
+    expect(s.hp + s.hc).toBeCloseTo(0.33, 12);
+    const neg = c.classify(-2.5, epochAt(`${MONDAY}T05:45:00`));
+    expect(neg.hp + neg.hc).toBe(-2.5);
+  });
+
+  it("leaves no residue on the other tariff of a single-tariff window", () => {
+    const c = makeClassifier(nightAndDay);
+    // (x * 30) / 30 is not x for these two readings: the remainder was about 2e-15.
+    for (const wh of [12.995138888888889, 12.619305555555556, -12.995138888888889]) {
+      expect(c.classify(wh, epochAt(`${MONDAY}T12:00:00`))).toEqual({ hp: wh, hc: 0 });
+      expect(c.classify(wh, epochAt(`${MONDAY}T02:00:00`))).toEqual({ hp: 0, hc: wh });
+    }
+  });
+
   it("falls back to HP for a day with no schedule", () => {
     const c = makeClassifier({
       schedules: [{ days: [0], slots: [{ start: "22:00", end: "06:00", tariff: "hc" }] }],

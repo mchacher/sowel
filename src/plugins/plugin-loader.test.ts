@@ -1,5 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PluginLoader } from "./plugin-loader.js";
+import { makeEventBusProxy } from "./scoped-deps.js";
+import type { EngineEvent } from "../shared/types.js";
 import { createLogger } from "../core/logger.js";
 import type {
   IntegrationPlugin,
@@ -84,11 +89,36 @@ describe("PluginLoader.unloadPlugin", () => {
   let loader: PluginLoader;
   let packageManager: PackageManager;
   let registry: IntegrationRegistry & { unregisterCalls: string[] };
+  const emitted: EngineEvent[] = [];
 
   beforeEach(() => {
+    emitted.length = 0;
     packageManager = makePackageManager();
     registry = makeIntegrationRegistry();
-    loader = new PluginLoader(packageManager, registry, makeCoreDeps(), logger);
+    const deps = makeCoreDeps();
+    (deps.eventBus as unknown as { emit: (e: EngineEvent) => void }).emit = (e) => emitted.push(e);
+    loader = new PluginLoader(packageManager, registry, deps, logger);
+  });
+
+  it("resolves the alarms the plugin raised and never resolved", async () => {
+    const open = (
+      loader as unknown as { openAlarmsFor: (id: string) => Map<string, never> }
+    ).openAlarmsFor("zigbee2mqtt");
+    const bus = makeEventBusProxy("zigbee2mqtt", { emit: () => {} } as never, logger, open);
+    const alarm = { level: "error", source: "zigbee2mqtt", message: "x" } as const;
+    bus.emit({ type: "system.alarm.raised", alarmId: "poll-fail:zigbee2mqtt", ...alarm });
+    bus.emit({ type: "system.alarm.raised", alarmId: "b", ...alarm });
+    bus.emit({ type: "system.alarm.resolved", alarmId: "b", source: "zigbee2mqtt", message: "ok" });
+    await (loader as unknown as { unloadPlugin: (id: string) => Promise<void> }).unloadPlugin(
+      "zigbee2mqtt",
+    );
+    expect(emitted).toEqual([
+      expect.objectContaining({
+        type: "system.alarm.resolved",
+        alarmId: "poll-fail:zigbee2mqtt",
+        source: "zigbee2mqtt",
+      }),
+    ]);
   });
 
   /**
@@ -139,6 +169,33 @@ describe("PluginLoader.unloadPlugin", () => {
     inject(p);
     await unload(p.id);
     expect(p.stopCalls).toBe(1);
+  });
+
+  it("is out of the registry before it is stopped (spec 243)", async () => {
+    const p = makeStubPlugin({ status: "connected" });
+    const order: string[] = [];
+    p.stop = async () => {
+      order.push(`stop, out of ${registry.unregisterCalls.join()}`);
+    };
+    inject(p);
+    await unload(p.id);
+    expect(order).toEqual([`stop, out of ${p.id}`]);
+  });
+
+  it("does not wait for ever for a plugin that never ends its start (spec 243)", async () => {
+    vi.useFakeTimers();
+    try {
+      const p = makeStubPlugin({ status: "disconnected" });
+      p.start = () => new Promise(() => {});
+      const { startHotLoaded } = loader as unknown as {
+        startHotLoaded: (id: string, plugin: IntegrationPlugin) => Promise<void>;
+      };
+      const started = startHotLoaded.call(loader, p.id, p);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(started).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("removes the plugin from the registry even if stop() throws", async () => {
@@ -202,5 +259,118 @@ describe("PluginLoader.loadPlugin (shadow mode runtime gate)", () => {
     const loader = new PluginLoader(packageManager, registry, makeCoreDeps(), logger, false);
 
     await expect(loadPluginOf(loader, "missing")).rejects.toThrow(/manifest/i);
+  });
+});
+
+describe("PluginLoader — plugin missing on disk", () => {
+  it("asks for the download by package id, not by repository (#1511)", async () => {
+    const downloadMissing = vi.fn().mockRejectedValue(new Error("offline"));
+    const gone = { enabled: true, manifest: { id: "gone", repo: "owner/gone" } };
+    const packageManager = Object.assign(makePackageManager(), {
+      getInstalledByType: vi.fn(() => [gone]),
+      getById: () => gone,
+      getPackageDir: () => "/tmp/sowel-loader-test-missing",
+      downloadMissing,
+    });
+    const loader = new PluginLoader(
+      packageManager,
+      makeIntegrationRegistry(),
+      makeCoreDeps(),
+      logger,
+      false,
+    );
+
+    await loader.loadAll();
+
+    expect(downloadMissing).toHaveBeenCalledExactlyOnceWith("gone");
+  });
+});
+
+describe("PluginLoader — plugin id and failed update", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "sowel-loader-"));
+    mkdirSync(join(dir, "dist"));
+    writeFileSync(join(dir, "manifest.json"), "{}");
+    writeFileSync(
+      join(dir, "dist", "index.js"),
+      'export function createPlugin() { return { id: "zigbee2mqtt", getStatus: () => "disconnected", isConfigured: () => false, getSettingsSchema: () => [], executeOrder: async () => {}, start: async () => {}, stop: async () => {} }; }',
+    );
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function makeLoader(overrides: Record<string, unknown> = {}) {
+    const packageManager = {
+      ...makePackageManager(),
+      getPackageDir: () => dir,
+      ...overrides,
+    } as unknown as PackageManager;
+    const registry = makeIntegrationRegistry();
+    return { loader: new PluginLoader(packageManager, registry, makeCoreDeps(), logger), registry };
+  }
+
+  it("refuses a package whose plugin id differs from the package id", async () => {
+    const { loader, registry } = makeLoader();
+    await expect(loader.enable("mine")).rejects.toThrow(/refusing to register/);
+    expect(registry.register).not.toHaveBeenCalled();
+  });
+
+  it("registers a plugin whose id matches the package id", async () => {
+    const { loader, registry } = makeLoader();
+    await loader.enable("zigbee2mqtt");
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads the old version when updateFiles throws on an enabled plugin, then rethrows", async () => {
+    const updateFiles = vi.fn().mockRejectedValue(new Error("download failed"));
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles,
+    });
+
+    await expect(loader.update("zigbee2mqtt")).rejects.toThrow("download failed");
+
+    expect(registry.unregisterCalls).toContain("zigbee2mqtt");
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start a second copy when it is enabled during its update", async () => {
+    let downloaded = () => {};
+    const updateFiles = vi.fn(
+      () => new Promise((done) => (downloaded = () => done({ version: "2.0.0" }))),
+    );
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles,
+    });
+    const update = loader.update("zigbee2mqtt");
+    await vi.waitFor(() => expect(updateFiles).toHaveBeenCalled());
+    const enable = loader.enable("zigbee2mqtt");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(registry.register).not.toHaveBeenCalled();
+    downloaded();
+    await Promise.all([update, enable]);
+    expect(registry.register).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not load at boot a plugin removed while another was downloading", async () => {
+    const { loader, registry } = makeLoader({
+      getInstalledByType: () => [{ enabled: true, manifest: { id: "zigbee2mqtt" } }],
+      getById: () => undefined,
+    });
+    await loader.loadAll();
+    expect(registry.register).not.toHaveBeenCalled();
+  });
+
+  it("does not reload a disabled plugin when updateFiles throws", async () => {
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: false, manifest: { version: "1.0.0" } }),
+      probePersonalUpdate: vi.fn(),
+      updateFiles: vi.fn().mockRejectedValue(new Error("boom")),
+    });
+    await expect(loader.update("zigbee2mqtt")).rejects.toThrow("boom");
+    expect(registry.register).not.toHaveBeenCalled();
   });
 });

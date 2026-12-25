@@ -76,6 +76,26 @@ describe("AddRecipeForm", () => {
     seedStores();
   });
 
+  it("folds the optional fields, and leaves the buttons to the panel (spec 242)", () => {
+    const props = {
+      zoneId: "z-salon",
+      recipes: [RECIPE],
+      initialRecipeId: "r-1",
+      onClose: vi.fn(),
+    };
+    const { unmount } = render(<AddRecipeForm {...props} />);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    unmount();
+    const panel = { formId: "f", onSubmitting: vi.fn(), onCreated: vi.fn() };
+    render(<AddRecipeForm {...props} panel={panel} />);
+    expect(screen.getByRole("button", { name: /^Advanced settings/ }).textContent).toContain(
+      "Delay",
+    );
+    expect(screen.queryByLabelText("Delay")).toBeNull();
+    // The panel brings its own buttons.
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
   it("renders the selected recipe's name, description and slot fields", () => {
     render(
       <AddRecipeForm zoneId="z-salon" recipes={[RECIPE]} initialRecipeId="r-1" onClose={vi.fn()} />,
@@ -114,7 +134,8 @@ describe("AddRecipeForm", () => {
       <AddRecipeForm zoneId="z-salon" recipes={[RECIPE]} initialRecipeId="r-1" onClose={vi.fn()} />,
     );
 
-    // Do not pick the required light equipment.
+    // The only light is picked already: put the choice back.
+    await userEvent.selectOptions(screen.getByRole("combobox"), "");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(createInstance).not.toHaveBeenCalled();

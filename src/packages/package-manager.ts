@@ -3,6 +3,7 @@ import {
   existsSync,
   readFileSync,
   mkdirSync,
+  mkdtempSync,
   rmSync,
   createWriteStream,
   lstatSync,
@@ -17,12 +18,14 @@ import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type {
+  ConnectionInfo,
   PluginManifest,
   InstalledPackage,
   PackageType,
   PackageTier,
   PackageSource,
   PluginSource,
+  SettingInfo,
 } from "../shared/types.js";
 import { isNewerVersion, satisfiesMinVersion } from "../shared/version.js";
 import {
@@ -36,6 +39,7 @@ import {
   isOfficial,
   isRecipeCategory,
 } from "./registry-types.js";
+import { parseConnection } from "./connection-info.js";
 import { PersonalSourceManager } from "./personal-sources.js";
 
 const execFile = promisify(execFileCb);
@@ -49,6 +53,12 @@ const REGISTRY_URL = "https://raw.githubusercontent.com/mchacher/sowel/main/plug
 const REGISTRY_API_URL =
   "https://api.github.com/repos/mchacher/sowel/contents/plugins/registry.json";
 const REGISTRY_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+/**
+ * Spec 249: opening a page asks for a check, at most this often for the whole
+ * instance. GitHub allows 60 unauthenticated calls an hour, and every personal
+ * source costs one too.
+ */
+const AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const SHA256_HEX = /^[a-f0-9]{64}$/i;
 
 interface PackageRow {
@@ -72,6 +82,17 @@ export interface InstallOptions {
    * match it. Required on the personal path when `confirmed` is true.
    */
   expectedSha256?: string;
+}
+
+/** The answer to a check of the registry. */
+export interface RegistryCheck {
+  count: number;
+  /** `local`: GitHub did not answer, the list is the one already known. */
+  source: "remote" | "local";
+  /** When GitHub last answered a check, null when never since the start. */
+  checkedAt: string | null;
+  /** An automatic check left out: the last one is recent. */
+  skipped: boolean;
 }
 
 /** Store entry shape returned by getStore() (registry + personal sources). */
@@ -106,6 +127,11 @@ export class PackageManager {
   private stmts: ReturnType<typeof this.prepareStatements>;
   private registryCache: RegistryEntry[] | null = null;
   private registryCacheTime = 0;
+  /** When GitHub last answered a check (spec 249), and the check under way. */
+  private lastCheckAt: number | null = null;
+  private checking: Promise<boolean> | null = null;
+  /** One background read at a time: every package asks for the registry. */
+  private refreshing = false;
   private sowelVersionCache: string | null = null;
   /** Personal plugin sources (spec 136). */
   readonly sources: PersonalSourceManager;
@@ -160,6 +186,22 @@ export class PackageManager {
     if (!existsSync(this.pluginsDir)) {
       mkdirSync(this.pluginsDir, { recursive: true });
     }
+    // Leftovers of an install that was killed mid-way (no package id starts with a dot).
+    for (const e of readdirSync(this.pluginsDir)) {
+      if (e === ".tmp" || e.startsWith(".tmp-")) {
+        rmSync(resolve(this.pluginsDir, e), { recursive: true, force: true });
+      }
+    }
+  }
+
+  /**
+   * A private scratch directory per install/update/probe, on the same
+   * filesystem as the plugins (the final step is a rename). Operations can run
+   * in parallel, so they must not share one `.tmp`.
+   */
+  private makeTmpDir(): string {
+    mkdirSync(this.pluginsDir, { recursive: true });
+    return mkdtempSync(resolve(this.pluginsDir, ".tmp-"));
   }
 
   /**
@@ -244,6 +286,9 @@ export class PackageManager {
           ...(isRecipeCategory(e.category) ? { category: e.category } : {}),
           ...(e.i18n ? { i18n: e.i18n } : {}),
           ...(e.tags?.length ? { tags: e.tags } : {}),
+          ...(e.settings ? { settings: e.settings } : {}),
+          ...(e.requires ? { requires: e.requires } : {}),
+          ...this.connectionOf(e),
           ...(!compatible ? { compatReason: `Requires Sowel >= ${e.sowelVersion}` } : {}),
         };
       });
@@ -267,6 +312,29 @@ export class PackageManager {
     if (isRecipeCategory(manifest.category)) return manifest.category;
     const registryCategory = this.getRegistryEntries().find((e) => e.id === manifest.id)?.category;
     return isRecipeCategory(registryCategory) ? registryCategory : "other";
+  }
+
+  /**
+   * How an installed integration is presented (spec 243): the registry entry
+   * wins, so a text is corrected without a release, then its own manifest.
+   */
+  resolveConnection(manifest: PluginManifest): ConnectionInfo | undefined {
+    const entry = this.getRegistryEntries().find((e) => e.id === manifest.id);
+    return parseConnection(entry?.connection) ?? parseConnection(manifest.connection);
+  }
+
+  /** What is declared of one setting of an installed integration (spec 243). */
+  settingInfo(integrationId: string, key: string): SettingInfo | undefined {
+    const installed = this.getById(integrationId);
+    const connection = installed
+      ? this.resolveConnection(installed.manifest)
+      : this.getStore().find((e) => e.id === integrationId)?.connection;
+    return connection?.settings?.[key];
+  }
+
+  private connectionOf(entry: RegistryEntry): { connection?: ConnectionInfo } {
+    const connection = parseConnection(entry.connection);
+    return connection ? { connection } : {};
   }
 
   /**
@@ -366,7 +434,7 @@ export class PackageManager {
       throw new CommunityPluginConfirmationRequiredError(entry.id, owner);
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
 
@@ -436,7 +504,7 @@ export class PackageManager {
     opts: InstallOptions,
   ): Promise<PluginManifest> {
     const owner = repo.split("/")[0] ?? "unknown";
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       if (!opts.confirmed) {
         const probe = await this.downloadAndHash(repo, tmpDir);
@@ -522,28 +590,34 @@ export class PackageManager {
    * SHA256 is still verified; user already accepted the plugin at first
    * install so no community-confirm prompt is re-issued here.
    */
-  async downloadMissing(repo: string): Promise<void> {
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
+  async downloadMissing(packageId: string): Promise<void> {
+    const row = this.stmts.getById.get(packageId) as PackageRow | undefined;
+    if (!row) {
+      throw new Error(`Package "${packageId}" is not installed`);
+    }
+    // Spec 136: a personal package only ever trusts its own repository and hash.
+    const installedRepo = this.rowToPackage(row).manifest.repo;
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
+    const repo = entry?.repo ?? installedRepo;
+    if (!repo) {
+      throw new Error(
+        `Package "${packageId}" has no repo in manifest or registry: cannot download`,
+      );
+    }
     let expectedSha256: string;
     let logId: string;
     if (entry) {
       if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
         throw new RegistryEntryInvalidError(entry.id, "sha256");
       }
+      this.assertOwnerAccepted(entry, installedRepo);
       expectedSha256 = entry.sha256;
       logId = entry.id;
     } else {
       // Spec 136: personal package restored from backup — verify against
       // the TOFU-pinned hash instead of a registry hash. Works even if
       // the source itself was not (yet) re-added.
-      const row = (this.stmts.getAll.all() as PackageRow[]).find((r) => {
-        try {
-          return (JSON.parse(r.manifest) as PluginManifest).repo === repo;
-        } catch {
-          return false;
-        }
-      });
-      if (!row || row.source !== "personal") {
+      if (row.source !== "personal") {
         throw new Error(`Package not found in registry: ${repo}`);
       }
       if (!row.pinned_sha256 || !SHA256_HEX.test(row.pinned_sha256)) {
@@ -555,7 +629,7 @@ export class PackageManager {
       logId = row.id;
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, expectedSha256, logId);
 
@@ -599,7 +673,10 @@ export class PackageManager {
     }
 
     const currentManifest = JSON.parse(row.manifest) as PluginManifest;
-    const repo = currentManifest.repo ?? this.getRepoFromRegistry(packageId);
+    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
+    // since last install if the registry advances).
+    const entry = row.source === "personal" ? undefined : this.findEntryById(packageId);
+    const repo = entry?.repo ?? currentManifest.repo ?? this.getRepoFromRegistry(packageId);
     if (!repo) {
       throw new Error(`Package "${packageId}" has no repo in manifest or registry: cannot update`);
     }
@@ -610,17 +687,15 @@ export class PackageManager {
       return this.updatePersonalFiles(row, repo, opts);
     }
 
-    // Spec 089 C1: re-resolve registry entry for the SHA256 (may have changed
-    // since last install if the registry advances).
-    const entry = this.getRegistryEntries().find((e) => e.repo === repo);
     if (!entry) {
       throw new Error(`Package not found in registry: ${repo}`);
     }
     if (!entry.sha256 || !SHA256_HEX.test(entry.sha256)) {
       throw new RegistryEntryInvalidError(entry.id, "sha256");
     }
+    this.assertOwnerAccepted(entry, currentManifest.repo);
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const extractDir = await this.downloadPrebuiltAsset(repo, tmpDir, entry.sha256, entry.id);
 
@@ -673,7 +748,7 @@ export class PackageManager {
       );
     }
     const owner = repo.split("/")[0] ?? "unknown";
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       let expected: string;
       if (opts.confirmed) {
@@ -773,7 +848,7 @@ export class PackageManager {
       );
     }
 
-    const tmpDir = resolve(this.pluginsDir, ".tmp");
+    const tmpDir = this.makeTmpDir();
     try {
       const probe = await this.downloadAndHash(repo, tmpDir);
       if (probe.sha256 !== (row.pinned_sha256 ?? "").toLowerCase()) {
@@ -851,9 +926,37 @@ export class PackageManager {
     return latest && isNewerVersion(latest, pkg.manifest.version) ? latest : undefined;
   }
 
+  /**
+   * Registry entry of an installed registry package. Looked up by id, which is
+   * also what the offered version is read from: the repository recorded at
+   * install time goes stale when the plugin is handed over to another owner.
+   */
+  private findEntryById(packageId: string): RegistryEntry | undefined {
+    return this.getRegistryEntries().find((e) => e.id === packageId);
+  }
+
+  /**
+   * Spec 089 C1: the user accepted the owner a package was installed from. A
+   * hand-over to an official owner needs no consent, one to any other owner
+   * does, and only the install flow asks for it.
+   */
+  private assertOwnerAccepted(entry: RegistryEntry, installedRepo: string | undefined): void {
+    if (!installedRepo || installedRepo === entry.repo) return;
+    const owner = entry.owner ?? entry.repo.split("/")[0] ?? "unknown";
+    if (!isOfficial(entry) && owner !== installedRepo.split("/")[0]) {
+      throw new Error(
+        `Package "${entry.id}" is now published by the community owner "${owner}": uninstall it and install it again to accept the new owner`,
+      );
+    }
+    this.logger.info(
+      { packageId: entry.id, from: installedRepo, to: entry.repo },
+      "Package repository moved",
+    );
+  }
+
   /** Lookup repo URL from registry */
   getRepoFromRegistry(packageId: string): string | undefined {
-    return this.getRegistryEntries().find((e) => e.id === packageId)?.repo;
+    return this.findEntryById(packageId)?.repo;
   }
 
   /**
@@ -872,21 +975,39 @@ export class PackageManager {
   }
 
   /**
-   * Force refresh the remote registry, bypassing the CDN cache. Used by the
-   * "Refresh" button on the Plugins page. Also force-refreshes the
-   * personal-source release cache (spec 136).
+   * Force refresh the remote registry, bypassing the CDN cache, and the
+   * personal-source release cache (spec 136). Behind the "Refresh" buttons, and
+   * with `auto` behind the opening of a page: skipped then when GitHub answered
+   * a moment ago (spec 249). Those who ask during a check share its answer.
    */
-  async refreshRegistryNow(): Promise<{ count: number; source: "remote" | "local" }> {
+  async refreshRegistryNow({ auto = false } = {}): Promise<RegistryCheck> {
+    const recent =
+      this.lastCheckAt !== null && Date.now() - this.lastCheckAt < AUTO_CHECK_INTERVAL_MS;
+    const skipped = auto && recent && !this.checking;
+    let fetched = true;
+    if (!skipped) {
+      this.checking ??= this.checkRemote().finally(() => {
+        this.checking = null;
+      });
+      fetched = await this.checking;
+    }
+    return {
+      count: this.registryCache?.length ?? 0,
+      source: fetched ? "remote" : "local",
+      checkedAt: this.lastCheckAt === null ? null : new Date(this.lastCheckAt).toISOString(),
+      skipped,
+    };
+  }
+
+  private async checkRemote(): Promise<boolean> {
     const fetched = await this.fetchRemoteRegistry(true);
     try {
       await this.sources.refreshAll(true);
     } catch (err) {
       this.logger.warn({ err }, "Failed to refresh personal source cache");
     }
-    return {
-      count: this.registryCache?.length ?? 0,
-      source: fetched ? "remote" : "local",
-    };
+    if (fetched) this.lastCheckAt = Date.now();
+    return fetched;
   }
 
   /**
@@ -935,8 +1056,13 @@ export class PackageManager {
     } catch {
       // Remote unreachable — fall back to local
     }
-    this.readLocalRegistry();
-    this.logger.info({ count: this.registryCache?.length ?? 0 }, "Using local registry fallback");
+    // What was read before is newer than the file shipped with this version:
+    // going back to that one would hide the updates already known (spec 249).
+    if (!this.registryCache) this.readLocalRegistry();
+    this.logger.info(
+      { count: this.registryCache?.length ?? 0 },
+      "Remote registry unreachable, using the one known",
+    );
     return false;
   }
 
@@ -971,7 +1097,12 @@ export class PackageManager {
   }
 
   private refreshRegistryInBackground(): void {
-    fetch(REGISTRY_URL, { headers: { Accept: "application/json" } })
+    if (this.refreshing) return;
+    this.refreshing = true;
+    fetch(REGISTRY_URL, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    })
       .then(async (res) => {
         if (!res.ok) return;
         const entries = (await res.json()) as RegistryEntry[];
@@ -983,6 +1114,9 @@ export class PackageManager {
       })
       .catch(() => {
         // Silently fall back to cache/local
+      })
+      .finally(() => {
+        this.refreshing = false;
       });
   }
 

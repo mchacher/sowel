@@ -122,7 +122,7 @@ reports. Sowel then drops the value it had rather than keep the last one, which 
 value shows empty, and a light's card shows it off. The history keeps no point for it. The value
 comes back with the device's next report.
 
-The Integrations page shows a **Solite** line while a Solite is attached: it counts the devices of
+The Connections page shows a **Solite** line while a Solite is attached: it counts the devices of
 the attached Solite and leads to this page (**See the link with Solite**). It has no settings.
 
 ## Ordering a Solite's equipments { #ordering-the-annex }

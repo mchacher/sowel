@@ -13,15 +13,15 @@ import { TOP_LEVEL_H1 } from "../components/layout/page-title";
 import { DiscoveredBoxes } from "../components/annexes/DiscoveredBoxes";
 // The dialog and the button classes of the shared-access screens are Sowel's
 // plain form kit (modal shell, primary, secondary, danger); reused as they are.
+import { Dialog, Refusal, inputCls, labelCls } from "../components/shared-access/ui";
+import { PageAddButton } from "../components/layout/PageHeader";
 import {
-  Dialog,
-  Refusal,
+  btnAdd,
   btnDanger,
+  btnDangerFill,
   btnPrimary,
   btnSecondary,
-  inputCls,
-  labelCls,
-} from "../components/shared-access/ui";
+} from "../components/ui/buttons";
 
 /**
  * Spec 230 — Administration, « Annexes »: the Solite boxes attached to this
@@ -52,14 +52,9 @@ export function AnnexesPage() {
       <div className="flex items-center gap-3 lg:mb-5 mb-3">
         <h1 className={TOP_LEVEL_H1}>{t("annexes.title")}</h1>
         {annexes.length > 0 && (
-          <button
-            type="button"
-            className={`${btnPrimary} inline-flex items-center gap-1 ml-auto`}
-            onClick={() => setDialog({ kind: "add" })}
-          >
-            <Plus size={14} strokeWidth={1.5} />
-            {t("annexes.add")}
-          </button>
+          <span className="ml-auto">
+            <PageAddButton label={t("annexes.add")} onClick={() => setDialog({ kind: "add" })} />
+          </span>
         )}
       </div>
       <p className="text-small text-text-secondary mb-4 max-w-[720px]">{t("annexes.intro")}</p>
@@ -76,11 +71,7 @@ export function AnnexesPage() {
       ) : annexes.length === 0 ? (
         <div className="card p-5 text-center max-w-[720px]">
           <p className="text-small text-text-secondary mb-3">{t("annexes.empty")}</p>
-          <button
-            type="button"
-            className={`${btnPrimary} inline-flex items-center gap-1`}
-            onClick={() => setDialog({ kind: "add" })}
-          >
+          <button type="button" className={btnAdd} onClick={() => setDialog({ kind: "add" })}>
             <Plus size={14} strokeWidth={1.5} />
             {t("annexes.add")}
           </button>
@@ -214,12 +205,7 @@ function AnnexCard({
             {t("annexes.reattach")}
           </button>
         )}
-        <a
-          href={annex.address}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${btnSecondary} inline-flex items-center gap-1`}
-        >
+        <a href={annex.address} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
           <ExternalLink size={14} strokeWidth={1.5} />
           {t("annexes.openBox")}
         </a>
@@ -353,11 +339,7 @@ function AttachDialog({ annex, onClose }: { annex?: Annex; onClose: () => void }
           <button type="button" className={btnSecondary} onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button
-            type="submit"
-            className={`${btnPrimary} inline-flex items-center gap-1`}
-            disabled={!valid || busy}
-          >
+          <button type="submit" className={btnPrimary} disabled={!valid || busy}>
             {busy && <Loader2 size={14} className="animate-spin" />}
             {t("annexes.form.attach")}
           </button>
@@ -470,7 +452,7 @@ function RemoveDialog({ annex, onClose }: { annex: Annex; onClose: () => void })
         </button>
         <button
           type="button"
-          className={`${btnDanger} inline-flex items-center gap-1`}
+          className={btnDangerFill}
           disabled={busy}
           onClick={() => void confirm()}
         >

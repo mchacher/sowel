@@ -112,6 +112,10 @@ const PAIRS: [string, string, number][] = [
   ["on-status", "error", TEXT],
   ["heat", "heat/10", TEXT],
   ["primary", "primary/10", TEXT],
+  // Spec 247 — a chosen value, and an add button under the pointer.
+  ["choice-ink", "choice", TEXT],
+  ["primary", "primary-light", TEXT],
+  ["primary", "surface", TEXT],
   // Spec 208, amended by #1264 — the selected tab of the bottom bar: its label
   // and icon on their grey pill.
   ["primary", "text/8", TEXT],

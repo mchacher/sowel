@@ -40,17 +40,58 @@ Sowel ships several recipes through the official plugin registry. New ones land 
 | **State Watch**             | Monitors a data point and raises an alarm when it stays in a watched state too long                                                                                                      |
 | **Auto-off timer**          | Turns an equipment back off a set time after it was turned on, whoever turned it on; a pilot-wire heater goes back to eco                                                                |
 
-Browse the full list in **Administration > Plugins > Recipe**.
+Browse the full list in **Administration > Recipes**, under **Store**.
+
+---
+
+## The Recipes page
+
+**Administration > Recipes** (administrators only) shows every installed recipe, grouped by category, with the rooms where it runs:
+
+- **6 active**: six instances are running, in the rooms named under the recipe.
+- **Paused**: it has instances, all switched off.
+- **Not used**: it is installed, but no room uses it yet.
+- **Disabled**: the recipe itself was turned off, by an earlier version of Sowel or through the API, so it runs nowhere. **Enable** on its page brings it back.
+
+![The Recipes page: installed recipes by category, with the rooms where each one runs](../screenshots/recipes-en.png)
+
+The search field matches names, descriptions and keywords, and ignores accents. Opening the page looks for new versions, at most once every ten minutes, and **Refresh** does it at once. A recipe with a newer version shows its number in red, and a banner above the list does the updates.
+
+| Category                  | What you find there                          |
+| ------------------------- | -------------------------------------------- |
+| **Lighting**              | Switch, motion or state driven lights        |
+| **Heating and cooling**   | Presence heaters, thermostats, smart cooling |
+| **Watering and pool**     | Garden watering, pool pump scheduling        |
+| **Scheduling**            | Fixed-time or sun-based on/off programs      |
+| **Safety and monitoring** | State watchers, runtime guards               |
+| **Energy and display**    | Presence-driven displays, energy helpers     |
+
+A recipe without a category, for example one from a personal source, appears under **Other**.
+
+The **Store** tab lists the recipes you have not installed. **Install and choose a room** installs one and opens the panel described below. [Trust levels and personal sources](plugins.md#trust-levels) work as they do for plugins.
+
+### One recipe across the house
+
+Select a recipe to open its page. It lists its instances, each with its room, what it acts on and its own switch. From there you can also:
+
+- update the recipe when a newer version exists;
+- **disable it everywhere**: every room keeps its settings, and you switch it back on room by room;
+- **uninstall it**: the rooms lose the automation, and their settings come back if you reinstall it.
+
+![A recipe's page: the rooms where it runs, each with its switch](../screenshots/recipe-page-en.png)
 
 ---
 
 ## Applying a recipe
 
-Go to **Administration > Recipes** and click **Add Recipe**.
+There are two ways in:
+
+- from the recipe: open it in **Administration > Recipes** and select **Activate in a room**. Only the rooms with the equipments the recipe needs are listed. When a single equipment fits, it is already picked. Once activated, Sowel opens the room, with the new recipe marked **Just added**.
+- from the room: open it in **Home** and select the **+** of its **Recipes** list.
 
 ### Step 1: Pick a pattern
 
-The catalogue shows everything installed locally. Each card displays the recipe name, what it does, and the parameters it needs.
+From a room, the list shows the installed recipes this room can take, each with its name and what it does.
 
 ### Step 2: Fill the slots
 
@@ -78,7 +119,15 @@ In the recipe list, each row reads in two lines: the recipe's name, then what th
 
 When a zone runs several instances of the same recipe -- two watches on the stove, three on the UPS -- they are grouped: the recipe's name once, then one line per instance, each with its own switch.
 
-Click a row (or a line of a group) to open the instance's **log** -- a per-instance trace of what it has done and why, newest first, split like the Activity panel into parts of the day (« Yesterday evening », « 26 October morning »), with how far back it reaches. Errors are in red. Every user can read it; on a phone it opens in a sheet named after the instance. An administrator finds a **Settings** button in it, which opens the instance's parameters in their own window: a dialog on a computer, with the recipe's parameter groups as sections and, when there are more than two, a list of them on the left to jump to one; a full-screen page on a phone. The footer says how many parameters you changed; duplicate and delete sit at its left, on a computer only.
+Click a row (or a line of a group) to open the instance's **log** -- a per-instance trace of what it has done and why, newest first, split like the Activity panel into parts of the day (« Yesterday evening », « 26 October morning »), with how far back it reaches. Errors are in red. Every user can read it; on a phone it opens in a sheet named after the instance. An administrator finds a **Settings** button in it, which opens the instance's settings in their own window: a dialog on a computer, a full-screen page on a phone. The recipe's page opens them too, with the gear beside each room. On a computer, a list on the left jumps to a section when there are more than two, the footer says how many settings you changed, and duplicate and delete sit at its left, except from the recipe's page.
+
+The same form activates a recipe and changes its settings, one setting per line:
+
+- **A list of equipments or zones** is one line, such as « 10 of 10 ». Select it to tick them, one by one or with **Check all**.
+- **Restore** under a value puts back the recipe's default.
+- **Advanced settings** are folded at the end. They start open when you changed one of them.
+- **An extra**, such as a second time range, waits behind its **+**. **Remove** takes it away.
+- **A missing value or a number out of its limits** is refused, with the reason under its field.
 
 ![Zone view showing the Behaviors panel — Modes and Recipes — alongside the live Activity feed](../screenshots/activity-zone-view-en.png)
 

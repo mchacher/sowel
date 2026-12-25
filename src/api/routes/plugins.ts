@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Logger } from "../../core/logger.js";
 import type { PackageManager } from "../../packages/package-manager.js";
@@ -103,7 +104,11 @@ const adminOnly = async (request: FastifyRequest, reply: FastifyReply): Promise<
   }
 };
 
+const OAUTH_STATE_TTL_MS = 10 * 60_000;
+
 export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): void {
+  // In memory: a restart mid-flow only means clicking Connect again.
+  const oauthStates = new Map<string, { state: string; expiresAt: number }>();
   const {
     packageManager,
     pluginLoader,
@@ -169,21 +174,29 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
   });
 
-  // POST /api/v1/plugins/store/refresh — bypass CDN cache, re-fetch registry
-  app.post("/api/v1/plugins/store/refresh", async (request, reply) => {
-    if (!request.auth || request.auth.role !== "admin") {
-      return reply.code(403).send({ error: "Admin access required" });
-    }
-    try {
-      const result = await packageManager.refreshRegistryNow();
-      return result;
-    } catch (err) {
-      logger.error({ err }, "Failed to refresh plugin registry");
-      return reply.code(500).send({
-        error: err instanceof Error ? err.message : "Failed to refresh plugin registry",
-      });
-    }
-  });
+  // POST /api/v1/plugins/store/refresh — bypass CDN cache, re-fetch registry.
+  // `auto`: asked by the opening of a page, skipped when the last one is recent.
+  app.post<{ Querystring: { auto?: "true" | "false" } }>(
+    "/api/v1/plugins/store/refresh",
+    {
+      schema: {
+        querystring: { type: "object", properties: { auto: { enum: ["true", "false"] } } },
+      },
+    },
+    async (request, reply) => {
+      if (!request.auth || request.auth.role !== "admin") {
+        return reply.code(403).send({ error: "Admin access required" });
+      }
+      try {
+        return await packageManager.refreshRegistryNow({ auto: request.query.auto === "true" });
+      } catch (err) {
+        logger.error({ err }, "Failed to refresh plugin registry");
+        return reply.code(500).send({
+          error: err instanceof Error ? err.message : "Failed to refresh plugin registry",
+        });
+      }
+    },
+  );
 
   // GET /api/v1/plugins/sources — list personal sources (spec 136)
   app.get("/api/v1/plugins/sources", async (request, reply) => {
@@ -395,6 +408,13 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     },
   );
 
+  // A recipe package's instances run from its files: stop them (handing their
+  // load back) before the files go or the package is switched off. Their
+  // enabled flag stays, so a reinstall or a re-enable starts them again.
+  const stopRecipeInstances = (id: string): void => {
+    if (packageManager.getById(id)?.type === "recipe") recipeLoader.stopInstances(id);
+  };
+
   // POST /api/v1/plugins/:id/uninstall
   app.post<{ Params: { id: string } }>("/api/v1/plugins/:id/uninstall", async (request, reply) => {
     if (!request.auth || request.auth.role !== "admin") {
@@ -402,6 +422,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.uninstall(request.params.id);
       deps.onUninstalled?.(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin uninstalled via API");
@@ -514,7 +535,11 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
-      await pluginLoader.enable(request.params.id);
+      if (packageManager.getById(request.params.id)?.type === "recipe") {
+        await recipeLoader.enable(request.params.id);
+      } else {
+        await pluginLoader.enable(request.params.id);
+      }
       logger.info({ pluginId: request.params.id }, "Plugin enabled via API");
       auditLogger.log({
         ...buildActor(request, userManager),
@@ -539,6 +564,7 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
     }
 
     try {
+      stopRecipeInstances(request.params.id);
       await pluginLoader.disable(request.params.id);
       logger.info({ pluginId: request.params.id }, "Plugin disabled via API");
       auditLogger.log({
@@ -576,42 +602,65 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
         .code(400)
         .send({ error: "OAuth not configured (missing client_id or redirect_uri)" });
     }
-    return { url };
+    // The callback is public: only a flow started here by an admin may end there.
+    // One pending state per plugin; a new click replaces the previous one.
+    const state = randomBytes(24).toString("hex");
+    oauthStates.set(request.params.id, { state, expiresAt: Date.now() + OAUTH_STATE_TTL_MS });
+    const withState = new URL(url);
+    withState.searchParams.set("state", state);
+    return { url: withState.toString() };
   });
 
   // GET /api/v1/plugins/:id/oauth/callback — receive OAuth code
   // No auth required — called by provider's redirect after user authorization
-  app.get<{ Params: { id: string }; Querystring: { code?: string; error?: string } }>(
-    "/api/v1/plugins/:id/oauth/callback",
-    async (request, reply) => {
-      const { code, error } = request.query;
+  app.get<{
+    Params: { id: string };
+    Querystring: { code?: string; error?: string; state?: string };
+  }>("/api/v1/plugins/:id/oauth/callback", async (request, reply) => {
+    const { code, error, state } = request.query;
 
-      if (error) {
-        logger.warn({ pluginId: request.params.id, error }, "OAuth callback received error");
-        return reply.redirect("/settings/integrations?oauth_error=" + encodeURIComponent(error));
-      }
+    // Checked before anything else, including the provider's `error`, so an
+    // anonymous caller can neither reach the plugin nor reflect text into the
+    // page. A mismatch leaves the pending state alone: a stray request must
+    // not cancel the admin's flow in progress.
+    const pending = oauthStates.get(request.params.id);
+    // Spec 243: back on the page of the integration itself.
+    const page = `/connections/${encodeURIComponent(request.params.id)}`;
+    const a = Buffer.from(typeof state === "string" ? state : "");
+    const b = Buffer.from(pending?.state ?? "");
+    if (
+      !pending ||
+      pending.expiresAt <= Date.now() ||
+      a.length !== b.length ||
+      !timingSafeEqual(a, b)
+    ) {
+      logger.warn({ pluginId: request.params.id }, "OAuth callback with missing or bad state");
+      return reply.redirect(`${page}?oauth_error=state`);
+    }
+    oauthStates.delete(request.params.id);
 
-      if (!code) {
-        return reply.redirect("/settings/integrations?oauth_error=missing_code");
-      }
+    if (error) {
+      logger.warn({ pluginId: request.params.id, error }, "OAuth callback received error");
+      return reply.redirect(`${page}?oauth_error=${encodeURIComponent(error)}`);
+    }
 
-      const plugin = integrationRegistry.getById(request.params.id);
-      if (!plugin || !plugin.handleOAuthCallback) {
-        return reply.redirect("/settings/integrations?oauth_error=plugin_not_found");
-      }
+    if (!code) {
+      return reply.redirect(`${page}?oauth_error=missing_code`);
+    }
 
-      try {
-        await plugin.handleOAuthCallback(code);
-        logger.info({ pluginId: request.params.id }, "OAuth callback handled successfully");
-        // Spec 212: the page names the plugin in its success message.
-        return reply.redirect(
-          "/settings/integrations?oauth_success=1&plugin=" + encodeURIComponent(request.params.id),
-        );
-      } catch (err) {
-        logger.error({ err, pluginId: request.params.id }, "OAuth callback failed");
-        const msg = err instanceof Error ? err.message : "OAuth failed";
-        return reply.redirect("/settings/integrations?oauth_error=" + encodeURIComponent(msg));
-      }
-    },
-  );
+    const plugin = integrationRegistry.getById(request.params.id);
+    if (!plugin || !plugin.handleOAuthCallback) {
+      return reply.redirect(`${page}?oauth_error=plugin_not_found`);
+    }
+
+    try {
+      await plugin.handleOAuthCallback(code);
+      logger.info({ pluginId: request.params.id }, "OAuth callback handled successfully");
+      return reply.redirect(`${page}?oauth_success=1`);
+    } catch (err) {
+      logger.error({ err, pluginId: request.params.id }, "OAuth callback failed");
+      const msg = err instanceof Error ? err.message : "OAuth failed";
+      return reply.redirect(`${page}?oauth_error=${encodeURIComponent(msg)}`);
+    }
+  });
 }

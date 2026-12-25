@@ -68,6 +68,7 @@ import { formatAxisTick, seriesFullLabel, seriesMetricLabel } from "./tooltip-fo
 import { currentLocale, formatNumber } from "../../lib/format";
 import { TOP_LEVEL_H1 } from "../layout/page-title";
 import { apiErrorText } from "../../lib/api-error";
+import { btnDangerFill, btnPrimary, btnSecondary } from "../ui/buttons";
 
 // ============================================================
 // Types
@@ -866,7 +867,7 @@ export function AnalyseView() {
               }
             }}
             className="flex items-center gap-1 px-2.5 py-1 rounded-full text-caption font-medium
-              bg-primary-light text-primary hover:bg-primary-fill hover:text-white
+              bg-primary-light text-primary hover:bg-primary/15
               transition-colors cursor-pointer"
           >
             <Plus size={12} strokeWidth={2} />
@@ -896,7 +897,7 @@ export function AnalyseView() {
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-caption font-medium
                   transition-colors cursor-pointer ${
                     envelopeOn
-                      ? "bg-primary-light text-primary hover:bg-primary-fill hover:text-white"
+                      ? "bg-primary-light text-primary hover:bg-primary/15"
                       : "text-text-secondary hover:bg-border-light hover:text-text"
                   }`}
                 title={t("analyse.envelopeToggle")}
@@ -914,7 +915,7 @@ export function AnalyseView() {
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-caption font-medium
                   transition-colors cursor-pointer ${
                     yAxisFit
-                      ? "bg-primary-light text-primary hover:bg-primary-fill hover:text-white"
+                      ? "bg-primary-light text-primary hover:bg-primary/15"
                       : "text-text-secondary hover:bg-border-light hover:text-text"
                   }`}
                 title={t("analyse.yAxisFit")}
@@ -940,7 +941,7 @@ export function AnalyseView() {
                   onClick={handleSave}
                   disabled={saving}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-caption font-medium
-                bg-primary-light text-primary hover:bg-primary-fill hover:text-white
+                bg-primary-light text-primary hover:bg-primary/15
                 transition-colors cursor-pointer disabled:opacity-50"
                   title={t("analyse.save")}
                 >
@@ -1393,8 +1394,7 @@ export function AnalyseView() {
               <button
                 type="button"
                 onClick={() => setShowSaveModal(false)}
-                className="px-3 py-1.5 rounded-sm text-caption font-medium text-text-secondary
-                  hover:bg-border-light transition-colors cursor-pointer"
+                className={btnSecondary}
               >
                 {t("common.cancel")}
               </button>
@@ -1402,8 +1402,7 @@ export function AnalyseView() {
                 type="button"
                 onClick={handleSaveConfirm}
                 disabled={!saveName.trim() || saving}
-                className="px-3 py-1.5 rounded-sm text-caption font-medium bg-primary-fill text-white
-                  hover:bg-primary-fill-hover transition-colors cursor-pointer disabled:opacity-50"
+                className={btnPrimary}
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : t("analyse.save")}
               </button>
@@ -1424,17 +1423,11 @@ export function AnalyseView() {
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirm(false)}
-                className="px-3 py-1.5 rounded-sm text-caption font-medium text-text-secondary
-                  hover:bg-border-light transition-colors cursor-pointer"
+                className={btnSecondary}
               >
                 {t("common.cancel")}
               </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="px-3 py-1.5 rounded-sm text-caption font-medium bg-error text-on-status
-                  hover:bg-error/80 transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={handleDelete} className={btnDangerFill}>
                 {t("common.delete")}
               </button>
             </div>

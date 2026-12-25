@@ -95,19 +95,19 @@ The `manifest.json` file describes the plugin to Sowel. It lives at the root of 
 
 ### Field Reference
 
-| Field          | Type                    | Required | Description                                                                                                                                                                                                      |
-| -------------- | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | string                  | Yes      | Unique plugin identifier. Lowercase with hyphens (e.g. `weather-forecast`). Must match the directory name under `plugins/`.                                                                                      |
-| `name`         | string                  | Yes      | Human-readable display name shown in the UI.                                                                                                                                                                     |
-| `version`      | string                  | Yes      | SemVer version (e.g. `0.2.0`). **Must be updated with each release.** See [Versioning](#versioning).                                                                                                             |
-| `description`  | string                  | Yes      | Short description (one sentence) shown in the plugin store and integrations page.                                                                                                                                |
-| `icon`         | string                  | Yes      | Lucide icon name (e.g. `CloudSun`, `Camera`), shown on the Plugins and Integrations pages. Closed set: the icons the official registry uses, listed in `ui/src/lib/plugin-icons.ts`; any other name shows `Cpu`. |
-| `repo`         | string                  | Yes      | GitHub `owner/repo`. Install throws `Package manifest missing 'repo'` without it, and a backup restore reinstalls from it.                                                                                       |
-| `author`       | string                  | No       | Author name or organization.                                                                                                                                                                                     |
-| `type`         | string                  | No       | `integration` (default) or `recipe`.                                                                                                                                                                             |
-| `category`     | string                  | No       | Store category (spec 137). Recipes without one land in "Other" at the bottom of the store, with no error to explain it.                                                                                          |
-| `sowelVersion` | string                  | No       | SemVer range of compatible Sowel versions (e.g. `>=0.10.0`). Outside the range, the store button is disabled.                                                                                                    |
-| `settings`     | IntegrationSettingDef[] | No       | Array of setting definitions for the UI configuration form. See [Settings](#settings).                                                                                                                           |
+| Field          | Type                    | Required | Description                                                                                                                                                                                                                                  |
+| -------------- | ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | string                  | Yes      | Unique plugin identifier. Lowercase with hyphens (e.g. `weather-forecast`). Must match the directory name under `plugins/`, and the `id` of the object `createPlugin` returns: a package whose plugin returns another id is refused at load. |
+| `name`         | string                  | Yes      | Human-readable display name shown in the UI.                                                                                                                                                                                                 |
+| `version`      | string                  | Yes      | SemVer version (e.g. `0.2.0`). **Must be updated with each release.** See [Versioning](#versioning).                                                                                                                                         |
+| `description`  | string                  | Yes      | Short description (one sentence) shown in the plugin store and integrations page.                                                                                                                                                            |
+| `icon`         | string                  | Yes      | Lucide icon name (e.g. `CloudSun`, `Camera`), shown on the Connections page. Closed set: the icons the official registry uses, listed in `ui/src/lib/plugin-icons.ts`; any other name shows `Cpu`.                                           |
+| `repo`         | string                  | Yes      | GitHub `owner/repo`. Install throws `Package manifest missing 'repo'` without it, and a backup restore reinstalls from it.                                                                                                                   |
+| `author`       | string                  | No       | Author name or organization.                                                                                                                                                                                                                 |
+| `type`         | string                  | No       | `integration` (default) or `recipe`.                                                                                                                                                                                                         |
+| `category`     | string                  | No       | Store category (spec 137). Recipes without one land in "Other" at the bottom of the store, with no error to explain it.                                                                                                                      |
+| `sowelVersion` | string                  | No       | SemVer range of compatible Sowel versions (e.g. `>=0.10.0`). Outside the range, the store button is disabled.                                                                                                                                |
+| `settings`     | IntegrationSettingDef[] | No       | Array of setting definitions for the UI configuration form. See [Settings](#settings).                                                                                                                                                       |
 
 ### What the plugin needs beside it (`requires`, spec 238)
 
@@ -135,6 +135,43 @@ A plugin that works with a program Sowel can install declares it. An administrat
 | `optional`   | `true` when the plugin can do without it.                                                                                                            |
 
 A Sowel older than this feature ignores the field: there is no need to raise `sowelVersion` for it.
+
+### How it is presented (`connection`, spec 243)
+
+What an administrator reads about an integration. Every field is optional; without the block, the name and description of the manifest are shown. For a plugin of the registry, write it in its entry of `plugins/registry.json`: it wins over the manifest, and correcting a text needs no release. A plugin installed from a personal source carries it in its manifest.
+
+```json
+"connection": {
+  "name": { "en": "Acme heating", "fr": "Chauffage Acme" },
+  "examples": { "en": "Radiators and thermostats", "fr": "Radiateurs et thermostats" },
+  "group": "climate",
+  "own": { "en": "Acme gateway", "fr": "Passerelle Acme" },
+  "kind": "local",
+  "keywords": ["radiator", "radiateur"],
+  "settings": {
+    "polling_interval": {
+      "label": { "en": "Refresh every", "fr": "Relevé toutes les" },
+      "unit": { "en": "seconds", "fr": "secondes" },
+      "min": 60
+    }
+  }
+}
+```
+
+| Field               | Description                                                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `examples`  | What it brings, and a few examples.                                                                                                                                                             |
+| `group`             | `devices`, `climate`, `energy`, `weather`, `car` or `security`. Anything else is listed under "Others".                                                                                         |
+| `own`               | What one must have before starting.                                                                                                                                                             |
+| `account`, `portal` | The account it signs in to, and the host where its credentials are created.                                                                                                                     |
+| `keywords`          | Brands and words someone would search for.                                                                                                                                                      |
+| `kind`              | How a device comes in: `pairing`, `push` (it sends to the broker by itself), `account` (it is in the maker's account), `local` or `none`.                                                       |
+| `menu`              | For `push`: where the broker address is typed, on the device.                                                                                                                                   |
+| `guide`             | `how` (one sentence) and `trouble` (what to try when nothing comes).                                                                                                                            |
+| `featured`          | Offered in a house that has nothing yet. The maintainer decides.                                                                                                                                |
+| `settings`          | Per setting key: `label`, `help`, `unit`, `min`, `max`, `pattern` (the whole value must match, 200 characters at most) and `advanced` (folded). Sowel refuses a new value outside these limits. |
+
+Texts need both `en` and `fr`. A field that is not well formed is left out.
 
 **Fields that do NOT exist in the manifest:** `entry`, `integrationId`, `license`, `repository`. Do not include these. Note `repo` above is required and is a different field from `repository`.
 
@@ -439,9 +476,9 @@ Read methods (`getAll`, `getById`, `getDeviceData`, `getDeviceDataValue`, `logSu
 
 ### 4. Errors in lifecycle methods are confined
 
-A throw in `refresh()`, `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` is **logged with your plugin id** and replaced by a safe default (`undefined`, `"error"`, `false`, `[]`, `null`). The Sowel core keeps running.
+A throw in `getStatus()`, `isConfigured()`, `getSettingsSchema()`, `getPollingInfo()`, `getStatusDetail()`, `getOAuthUrl()` is **logged with your plugin id** and replaced by a safe default (`undefined`, `"error"`, `false`, `[]`, `null`). The Sowel core keeps running.
 
-A throw in `start()`, `stop()`, `executeOrder()` or `handleOAuthCallback()` is still logged but **rethrown** because the caller (registry, recipe engine, OAuth route) needs to react.
+A throw in `start()`, `stop()`, `executeOrder()`, `handleOAuthCallback()`, `refresh()` or `pairing.open()` / `close()` is still logged but **rethrown** because the caller (registry, recipe engine, the admin waiting for an answer) needs to react. The message is the reason a caller of the API gets: write it for a person.
 
 You are free to throw inside any lifecycle method without worrying about taking down Sowel.
 
@@ -495,6 +532,14 @@ interface IntegrationPlugin {
   refresh?(): Promise<void>;
   getPollingInfo?(): { lastPollAt: string; intervalMs: number } | null;
   getStatusDetail?(): string | null;
+  readonly pairing?: PairingControl;
+}
+
+/** For an integration whose devices have to be let in, such as a radio network. */
+interface PairingControl {
+  open(seconds: number, network?: string): Promise<void>; // resolves once it is really open
+  close(): Promise<void>;
+  state(): { open: boolean; secondsLeft: number; joining: number; networks?: string[] };
 }
 
 type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "error";
@@ -502,19 +547,22 @@ type IntegrationStatus = "connected" | "disconnected" | "not_configured" | "erro
 
 ### Method Reference
 
-| Method                  | Required | Description                                                                                      |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `getStatus()`           | Yes      | Return the current connection status. Return `"not_configured"` if `isConfigured()` is false.    |
-| `isConfigured()`        | Yes      | Return true if all required settings are present. Sowel only calls `start()` when this is true.  |
-| `getSettingsSchema()`   | Yes      | Return the settings form definition (same as manifest `settings`).                               |
-| `start(options?)`       | Yes      | Start the integration. `pollOffset` is provided by Sowel to stagger multiple polling plugins.    |
-| `stop()`                | Yes      | Stop gracefully: cancel timers, close connections.                                               |
-| `executeOrder()`        | Yes      | Execute a command on a device. Throw an error if the plugin does not support orders.             |
-| `refresh()`             | No       | Force an immediate data refresh (e.g. re-poll the cloud API). Called from the UI refresh button. |
-| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll** — see the warning below.   |
-| `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.   |
-| `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear.             |
-| `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                           |
+| Method                  | Required | Description                                                                                                                                                                                                              |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `getStatus()`           | Yes      | Return the current connection status. Return `"not_configured"` if `isConfigured()` is false.                                                                                                                            |
+| `isConfigured()`        | Yes      | Return true if all required settings are present. Sowel only calls `start()` when this is true.                                                                                                                          |
+| `getSettingsSchema()`   | Yes      | Return the settings form definition (same as manifest `settings`).                                                                                                                                                       |
+| `start(options?)`       | Yes      | Start the integration. `pollOffset` is provided by Sowel to stagger multiple polling plugins.                                                                                                                            |
+| `stop()`                | Yes      | Stop gracefully: cancel timers, close connections.                                                                                                                                                                       |
+| `executeOrder()`        | Yes      | Execute a command on a device. Throw an error if the plugin does not support orders.                                                                                                                                     |
+| `refresh()`             | No       | Force an immediate data refresh (e.g. re-poll the cloud API). Called from the UI refresh button.                                                                                                                         |
+| `getPollingInfo()`      | No       | Return last poll timestamp and interval. **Implement it if you poll** — see the warning below.                                                                                                                           |
+| `getStatusDetail()`     | No       | One short sentence saying why you are not connected and what to check. Shown under the status.                                                                                                                           |
+| `getOAuthUrl()`         | No       | Return the authorization URL. Implementing it is what makes the OAuth button appear. The core replaces any `state` parameter of the URL with its own single-use one and checks it on the callback: do not rely on yours. |
+| `handleOAuthCallback()` | No       | Exchange the callback code for tokens.                                                                                                                                                                                   |
+
+!!! tip "`pairing`: adding a device from Sowel"
+With it, **Add a device** on the integration's page opens the search itself. Without it, the page sends to the interface of the service that pairs. `open()` is called with 254 seconds at most and rejects with the reason when nobody was let in. `close()` is called when the panel closes, even while `open()` has not answered yet. `state()` is read every two seconds and must answer from memory: `joining` counts the devices seen but not described yet, and `networks` lists the networks to choose from when there are several, the default first. A device that has joined is announced with `upsertFromDiscovery()`, like any other. The plugin's manifest entry in the registry carries `connection.kind: "pairing"`.
 
 !!! warning "Polling plugins: implement `getPollingInfo()`"
 Since spec 141, Sowel watches every order it dispatches and expects the equipment to report
@@ -964,6 +1012,14 @@ interface DiscoveredDevice {
 
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
+**Temperature and humidity** (spec 245). `temperature` and `humidity` mean the air inside a room, and nothing else: the zone averages every reading of these two categories, whatever its key. Declare anything else under its own category: `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (a chip, an inverter), `humidity_outdoor`, `humidity_soil`. Use `temperature_other` or `humidity_other` when none fits. When your protocol does not say where the probe is, declare `temperature`: the owner can correct it on the equipment's page.
+
+**Machines that run a cycle** (spec 246). A washing machine, a dryer or a dishwasher publishes `appliance_state`, `cycle_phase`, `cycle_progress` (%), `cycle_remaining_time` (min), `cycle_energy` (kWh) and `cycle_water` (L), both counted from the start of the cycle, and `appliance_door` (`open` / `closed`), whatever the keys. Translate your protocol's words to the closed lists and declare them in `enumValues`: `off`, `ready`, `running`, `paused`, `finished`, `interrupted`, `failure` for the state; `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` for the phase. Never use `energy` for the cycle's own total, nor `contact_door` for its door: Sowel adds up the first and counts the second as an open door of the zone. What only your maker has (programs, spin speed, detergent levels) stays `generic`, and the panel lists it.
+
+**Camera detections** (spec 250). Write a data point of category `camera_detection` once per detection, never as a state: each write notifies, even when the value is the same as before. Do not send the last known detection again at each poll or at start. The kinds Sowel words are `person` (or `human`), `animal`, `vehicle` and `movement` (or `motion`). List in `enumValues` those the camera can report: its page offers them to choose what notifies (spec 251), and offers all four when you list none.
+
+**Solar panels** (spec 125). A `solar_panel` equipment is one panel. When your device carries one panel (a micro-inverter), declare `power`, `energy`, `voltage`, `current` and `temperature_device` by category: Sowel binds one reading of each, whatever the keys. The device must report a numeric `power` and declare no order: with an order, it is not offered as a panel. If it reports both sides of the inverter, name the voltages and currents `dc_…` and `ac_…`: the panel shows the DC side. When one device carries several panels, prefix each panel's keys with its channel, `ch1_power`, `ch2_power`…, and call the shared temperature `inverter_temp`.
+
 **Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
 
 **Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
@@ -977,8 +1033,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5
@@ -1253,19 +1309,21 @@ To make your plugin appear in the Sowel plugin store, submit a PR to the Sowel r
 
 #### Registry Entry Schema
 
-| Field         | Type     | Required | Description                                                                                                                             |
-| ------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | string   | Yes      | Must match the plugin's `manifest.json` id                                                                                              |
-| `type`        | string   | Yes      | `integration` or `recipe` — routes to PluginLoader or RecipeLoader at install time                                                      |
-| `name`        | string   | Yes      | Display name in the store                                                                                                               |
-| `description` | string   | Yes      | Short description                                                                                                                       |
-| `icon`        | string   | Yes      | Lucide icon name. A new name must be added to `ui/src/lib/plugin-icons.ts` in the same bump PR, or `plugin-icons.test.ts` fails         |
-| `author`      | string   | Yes      | Author name (free-form display)                                                                                                         |
-| `repo`        | string   | Yes      | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
-| `owner`       | string   | Yes      | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
-| `version`     | string   | No       | Latest available version (shown in the store "Available" tab)                                                                           |
-| `sha256`      | string   | **Yes**  | SHA256 of the release tarball (64 hex chars). Required since spec 089 — installs fail without it.                                       |
-| `tags`        | string[] | Yes      | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
+| Field                  | Type     | Required     | Description                                                                                                                             |
+| ---------------------- | -------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | string   | Yes          | Must match the plugin's `manifest.json` id                                                                                              |
+| `type`                 | string   | Yes          | `integration` or `recipe` — routes to PluginLoader or RecipeLoader at install time                                                      |
+| `name`                 | string   | Yes          | Display name in the store                                                                                                               |
+| `description`          | string   | Yes          | Short description                                                                                                                       |
+| `icon`                 | string   | Yes          | Lucide icon name. A new name must be added to `ui/src/lib/plugin-icons.ts` in the same bump PR, or `plugin-icons.test.ts` fails         |
+| `author`               | string   | Yes          | Author name (free-form display)                                                                                                         |
+| `repo`                 | string   | Yes          | GitHub `owner/repo` path (used to fetch releases)                                                                                       |
+| `owner`                | string   | Yes          | GitHub login that owns the repo. Used for the official-vs-community distinction (spec 089). Defaults to `repo.split("/")[0]` if absent. |
+| `version`              | string   | No           | Latest available version (shown in the store "Available" tab)                                                                           |
+| `sha256`               | string   | **Yes**      | SHA256 of the release tarball (64 hex chars). Required since spec 089 — installs fail without it.                                       |
+| `tags`                 | string[] | Yes          | Searchable tags (e.g. `["camera", "security"]`)                                                                                         |
+| `connection`           | object   | No           | How it is presented, see [above](#how-it-is-presented-connection-spec-243)                                                              |
+| `settings`, `requires` | array    | Integrations | Copied from the released manifest by the backfill script (spec 243), so the form is known before the install. Never typed by hand       |
 
 #### Security: SHA256 integrity & community plugins (spec 089)
 
@@ -1279,9 +1337,9 @@ There is a helper script in the Sowel repo to compute the hash for every entry:
 
 ```bash
 # In the sowel repo, after pushing a new plugin release
-node scripts/backfill-registry-sha256.mjs
+node scripts/backfill-registry-sha256.mjs my-device
 
-# Force re-hash (e.g. after a release was re-uploaded)
+# Force re-hash of every entry (e.g. after a release was re-uploaded)
 FORCE=1 node scripts/backfill-registry-sha256.mjs
 ```
 
@@ -1299,9 +1357,15 @@ To become an official owner today, ping the Sowel maintainer — the whitelist i
 
 Two things the modal wording hides. The install path **throws** `CommunityPluginConfirmationRequiredError` until the confirmation is passed through, which every non-official author meets on their first install. And three separate refusals sit in front of it, each with its own error: a registry entry with no `sha256` at all fails before anything is downloaded (`RegistryEntryInvalidError`), a tarball whose hash does not match fails after (`ChecksumMismatchError`), and a tarball containing a symlink that escapes the extraction directory is refused outright (`SymlinkInTarballError`).
 
+#### Moving a plugin to another owner
+
+A plugin becomes official when its repository is transferred to an official owner. Keep the same `id`: Sowel finds an installed package in the registry by its `id`, so existing installs keep receiving updates from the new repository. Sowel versions up to v1.101.0 looked it up by the repository recorded at install time, and refuse the update with `Package not found in registry`. A move to a different owner that is not official is refused: the user uninstalls the plugin and installs it again, which asks for confirmation.
+
+After the transfer, change `repo` in the plugin's `manifest.json`, release a new version, then update `repo`, `owner`, `version` and `sha256` in the registry entry.
+
 ### Personal sources (spec 136)
 
-Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Plugins page, Store tab, "Personal sources" section) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
+Since spec 136 there is a third trust tier next to official and community: **personal sources**. An admin can register their own GitHub repository as a plugin source directly from the UI (Connections page, **Add**, "Personal sources" section; for a `sowel-recipe-*` repository, the same section of the Recipes page) — no registry PR needed, neither for the first publication nor for version bumps. This is the recommended loop while developing a plugin for your own instance.
 
 | Tier      | Listed in               | Integrity anchor                     | Install friction                         |
 | --------- | ----------------------- | ------------------------------------ | ---------------------------------------- |
@@ -1345,9 +1409,9 @@ Since spec 059, Sowel fetches `plugins/registry.json` from `https://raw.githubus
 
 There are **two places** where the version matters, and they serve different purposes:
 
-1. **`manifest.json` (in the plugin repository)** -- the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed in the **"Installed" tab** of the Plugins UI.
+1. **`manifest.json` (in the plugin repository)** -- the `version` field here is read when the plugin is installed. It is stored in Sowel's database and displayed on the integration's page, under **Connections**.
 
-2. **`plugins/registry.json` (in the Sowel repository)** -- the `version` field here is displayed in the **"Store" tab** of the Plugins UI, showing users what version is available for installation.
+2. **`plugins/registry.json` (in the Sowel repository)** -- the `version` field here is the one a new install gets, and the one Sowel offers as an update on the **Connections** page.
 
 **Rules:**
 
@@ -1382,7 +1446,7 @@ There are **two places** where the version matters, and they serve different pur
 **Plugin loads but does not start:**
 
 - Verify `isConfigured()` returns true -- Sowel skips `start()` when it returns false
-- Check that all required settings are configured in the UI (Administration > Integrations)
+- Check that all required settings are configured in the UI (Administration > Connections)
 
 **Devices not appearing:**
 

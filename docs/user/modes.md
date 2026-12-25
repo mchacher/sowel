@@ -17,6 +17,8 @@ Think of modes as presets for your entire home. Instead of manually turning off 
 
 Several modes can be active together: Night and Guests, for example. When some modes must exclude each other, such as Home, Away and Holidays, put them in a [group](#mode-groups).
 
+On a phone, Modes is a tab of the bottom bar. In a house that has both cameras and energy data, it is the first entry of the **More** menu instead.
+
 ![Modes page with three named profiles and a toggle to activate the current mode](../screenshots/modes-en.png)
 
 ## Creating a mode
@@ -59,6 +61,8 @@ Each impact can contain one or more **actions**:
 
 - Disable the motion-activated light in the bedroom (so it does not turn on at night)
 - Enable an energy-saving recipe when in Eco mode
+
+A recipe is named with the equipment it acts on (for example "Presence thermostat, Stove"), so two instances of the same recipe can be told apart. An order on an electric heater reads as its mode, comfort or eco, and a setpoint in degrees.
 
 ### Example: Night mode
 

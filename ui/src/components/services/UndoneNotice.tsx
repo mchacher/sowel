@@ -1,0 +1,33 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { ServiceInstanceView } from "../../types";
+import { markUndoneRead, undoneReadAt } from "./undone";
+import { btnSecondary } from "../ui/buttons";
+
+/**
+ * The last change of a service did not work: Sowel put the former settings back,
+ * which a page opened afterwards would not tell. Until it is closed.
+ */
+export function UndoneNotice({ service }: { service: ServiceInstanceView }) {
+  const { t } = useTranslation();
+  const [read, setRead] = useState(() => undoneReadAt(service.id));
+  const { undone } = service;
+  if (!undone || service.busy || undone.at === read) return null;
+  const close = () => {
+    setRead(undone.at);
+    markUndoneRead(service.id, undone.at);
+  };
+  return (
+    <section className="card p-4 space-y-3">
+      <p className="text-body font-semibold text-text">
+        {t("connections.settings.undone", { name: service.name })}
+      </p>
+      <pre className="p-2 max-h-40 overflow-auto whitespace-pre-wrap break-words bg-background rounded-sm font-mono text-micro text-text-secondary">
+        {undone.message}
+      </pre>
+      <button type="button" className={btnSecondary} onClick={close}>
+        {t("common.close")}
+      </button>
+    </section>
+  );
+}

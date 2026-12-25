@@ -13,7 +13,7 @@
  */
 
 import Fastify, { type FastifyInstance } from "fastify";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerPluginRoutes } from "./plugins.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
@@ -55,7 +55,11 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       opts.removeSource?.(repo);
     },
     getStore: () => [],
-    getById: () => undefined,
+    refreshRegistryNow: async (o?: unknown) => {
+      calls.push(["refreshRegistryNow", o]);
+      return { count: 1, source: "remote", checkedAt: null, skipped: false };
+    },
+    getById: (id: string) => (id.startsWith("recipe-") ? { type: "recipe" } : undefined),
     getCurrentVersion: () => "1.63.0",
     sources: new Map((opts.personalSources ?? []).map((r) => [r, {}])),
     listPersonalSources: () => [],
@@ -77,6 +81,9 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
         calls.push(["pluginLoader.update", id, o]);
         return { id, version: "1.0.1" };
       },
+      uninstall: async (id: string) => void calls.push(["pluginLoader.uninstall", id]),
+      enable: async (id: string) => void calls.push(["pluginLoader.enable", id]),
+      disable: async (id: string) => void calls.push(["pluginLoader.disable", id]),
     },
     recipeLoader: {
       loadNewlyInstalled: async () => {},
@@ -86,6 +93,8 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       update: async (id: string, o?: unknown) => {
         calls.push(["recipeLoader.update", id, o]);
       },
+      enable: async (id: string) => void calls.push(["recipeLoader.enable", id]),
+      stopInstances: (id: string) => void calls.push(["recipeLoader.stopInstances", id]),
     },
     integrationRegistry: { getById: (id: string) => opts.integrations?.[id] },
     auditLogger: { log: () => {} },
@@ -399,38 +408,132 @@ describe("POST /api/v1/plugins/:id/update", () => {
 });
 
 describe("GET /api/v1/plugins/:id/oauth/callback (spec 212)", () => {
+  const CB = "/api/v1/plugins/tesla/oauth/callback";
+  /** Starts the flow as the admin would and returns the state the provider will echo. */
+  async function start(): Promise<string> {
+    const res = await app!.inject({ method: "GET", url: "/api/v1/plugins/tesla/oauth/url" });
+    return new URL(res.json().url).searchParams.get("state")!;
+  }
+  const tesla = (handle: (c: string) => Promise<void>) => ({
+    tesla: {
+      getOAuthUrl: () => "https://auth.example/a?state=plugin-own&x=1",
+      handleOAuthCallback: handle,
+    },
+  });
+
+  it("sets a fresh state on the URL, replacing the plugin's own", async () => {
+    app = await buildApp({ integrations: tesla(async () => {}) });
+    const state = await start();
+    expect(state).toMatch(/^[0-9a-f]{48}$/);
+    expect(await start()).not.toBe(state);
+  });
+
   it("names the plugin in the success redirect", async () => {
     const codes: string[] = [];
-    app = await buildApp({
-      role: null,
-      integrations: { tesla: { handleOAuthCallback: async (c: string) => void codes.push(c) } },
-    });
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/v1/plugins/tesla/oauth/callback?code=abc",
-    });
+    app = await buildApp({ integrations: tesla(async (c) => void codes.push(c)) });
+    const state = await start();
+    const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
     expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe("/settings/integrations?oauth_success=1&plugin=tesla");
+    expect(res.headers.location).toBe("/connections/tesla?oauth_success=1");
     expect(codes).toEqual(["abc"]);
   });
 
   it("keeps the error redirect unchanged", async () => {
     app = await buildApp({
-      role: null,
-      integrations: {
-        tesla: {
-          handleOAuthCallback: async () => {
-            throw new Error("Cliquez d'abord sur Connecter");
-          },
-        },
-      },
+      integrations: tesla(async () => {
+        throw new Error("Cliquez d'abord sur Connecter");
+      }),
     });
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/v1/plugins/tesla/oauth/callback?code=abc",
-    });
+    const state = await start();
+    const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
     expect(res.headers.location).toBe(
-      "/settings/integrations?oauth_error=" + encodeURIComponent("Cliquez d'abord sur Connecter"),
+      "/connections/tesla?oauth_error=" + encodeURIComponent("Cliquez d'abord sur Connecter"),
     );
+  });
+
+  it("refuses a missing, wrong or replayed state without touching the plugin", async () => {
+    const codes: string[] = [];
+    app = await buildApp({ integrations: tesla(async (c) => void codes.push(c)) });
+    const state = await start();
+    const bad = "/connections/tesla?oauth_error=state";
+    for (const q of [
+      "code=abc",
+      "code=abc&state=nope",
+      `error=${encodeURIComponent("<b>x</b>")}`,
+    ]) {
+      expect((await app.inject({ method: "GET", url: `${CB}?${q}` })).headers.location).toBe(bad);
+    }
+    expect(codes).toEqual([]);
+    // The refusals did not consume the pending state: the real redirect still works.
+    expect(
+      (await app.inject({ method: "GET", url: `${CB}?code=ok&state=${state}` })).headers.location,
+    ).toContain("oauth_success");
+    // Single use.
+    expect(
+      (await app.inject({ method: "GET", url: `${CB}?code=again&state=${state}` })).headers
+        .location,
+    ).toBe(bad);
+    expect(codes).toEqual(["ok"]);
+  });
+
+  it("refuses an expired state", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      app = await buildApp({ integrations: tesla(async () => {}) });
+      const state = await start();
+      vi.setSystemTime(Date.now() + 10 * 60_000 + 1000);
+      const res = await app.inject({ method: "GET", url: `${CB}?code=abc&state=${state}` });
+      expect(res.headers.location).toBe("/connections/tesla?oauth_error=state");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("uninstalling or disabling a recipe package", () => {
+  it.each(["uninstall", "disable"])("stops its running instances before the %s", async (op) => {
+    app = await buildApp();
+    const res = await app.inject({ method: "POST", url: `/api/v1/plugins/recipe-x/${op}` });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([
+      ["recipeLoader.stopInstances", "recipe-x"],
+      [`pluginLoader.${op}`, "recipe-x"],
+    ]);
+  });
+
+  it("loads the recipe again when its package is enabled", async () => {
+    app = await buildApp();
+    const res = await app.inject({ method: "POST", url: "/api/v1/plugins/recipe-x/enable" });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([["recipeLoader.enable", "recipe-x"]]);
+  });
+
+  it("leaves recipes alone when the package is an integration", async () => {
+    app = await buildApp();
+    await app.inject({ method: "POST", url: "/api/v1/plugins/some-plugin/uninstall" });
+    expect(calls).toEqual([["pluginLoader.uninstall", "some-plugin"]]);
+  });
+});
+
+describe("POST /plugins/store/refresh (spec 249)", () => {
+  const refresh = (query = "") =>
+    app!.inject({ method: "POST", url: `/api/v1/plugins/store/refresh${query}` });
+
+  it.each([
+    ["", false],
+    ["?auto=true", true],
+  ])("passes on whether the page asked by itself: %s", async (query, auto) => {
+    app = await buildApp();
+    expect((await refresh(query)).json()).toMatchObject({ source: "remote", skipped: false });
+    expect(calls).toEqual([["refreshRegistryNow", { auto }]]);
+  });
+
+  it("refuses another value, and a standard user", async () => {
+    app = await buildApp();
+    expect((await refresh("?auto=maybe")).statusCode).toBe(400);
+    await app.close();
+    app = await buildApp({ role: "standard" });
+    expect((await refresh("?auto=true")).statusCode).toBe(403);
+    expect(calls).toEqual([]);
   });
 });

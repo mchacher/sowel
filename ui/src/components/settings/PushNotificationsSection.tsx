@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2, Bell, BellOff } from "lucide-react";
 import { usePushSubscription } from "../../hooks/usePushSubscription";
 import { PushDeviceList } from "./PushDeviceList";
+import { btnSecondarySm } from "../ui/buttons";
 
 // Settings > Account > Notifications (#1199). Every role turns Web Push on or
 // off for the device in hand here: subscriptions are per user (spec 127), and
@@ -47,7 +48,7 @@ export function PushNotificationsSection() {
       <button
         onClick={() => void unsubscribe()}
         disabled={busy}
-        className="flex items-center gap-1.5 px-3 py-1.5 text-small rounded-sm border border-border text-text-secondary hover:text-text disabled:opacity-50 shrink-0"
+        className={`${btnSecondarySm} shrink-0`}
       >
         {busy ? <Loader2 size={14} className="animate-spin" /> : <BellOff size={14} />}
         {t("settings.notifications.disable")}
@@ -58,7 +59,7 @@ export function PushNotificationsSection() {
       <button
         onClick={() => void subscribe()}
         disabled={busy}
-        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-fill text-white text-small rounded-sm hover:bg-primary-fill-hover disabled:opacity-50 shrink-0"
+        className={`${btnSecondarySm} shrink-0`}
       >
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
         {t("settings.notifications.enable")}

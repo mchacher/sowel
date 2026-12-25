@@ -1,3 +1,5 @@
+import { isMonitoringOff } from "../lib/cameras";
+import { forgetCameraPicture } from "../lib/camera-pictures";
 import { create } from "zustand";
 import type { Equipment, EquipmentType, EquipmentStatus, EquipmentWithDetails } from "../types";
 import {
@@ -52,6 +54,7 @@ interface EquipmentsState {
   handleEquipmentRemoved: () => void;
   handleEquipmentDataChanged: (equipmentId: string, alias: string, value: unknown) => void;
   handleEquipmentStatusChanged: (equipmentId: string, newStatus: EquipmentStatus) => void;
+  handleCameraDetection: (dataId: string, value: unknown, at: string) => void;
 }
 
 /** Equipment WS events arrive in batches — one refetch per batch, not one per event. */
@@ -69,6 +72,8 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
     try {
       const equipments = await getEquipments();
       set({ equipments, loading: false });
+      // A cut missed while the app was away.
+      for (const e of equipments) if (isMonitoringOff(e)) forgetCameraPicture(e.id);
     } catch (err) {
       set({
         loading: false,
@@ -127,7 +132,30 @@ export const useEquipments = create<EquipmentsState>((set, get) => ({
   handleEquipmentRemoved: () => {
     refetchEquipments();
   },
+  // Spec 251: a detection needs no binding, so no equipment event tells of it.
+  handleCameraDetection: (dataId, value, at) => {
+    if (typeof value !== "string") return;
+    const seen = (eq: EquipmentWithDetails) => eq.cameraDetection?.dataId === dataId;
+    if (!get().equipments.some(seen)) return;
+    set((state) => ({
+      equipments: state.equipments.map((eq) =>
+        eq.cameraDetection && seen(eq)
+          ? { ...eq, cameraDetection: { ...eq.cameraDetection, last: { value, at } } }
+          : eq,
+      ),
+    }));
+  },
+
   handleEquipmentDataChanged: (equipmentId, alias, value) => {
+    // Spec 253: a camera's monitoring is turned off, whatever the page shown.
+    if (
+      value === false &&
+      get()
+        .equipments.find((eq) => eq.id === equipmentId)
+        ?.dataBindings.some((b) => b.alias === alias && b.category === "camera_monitoring")
+    ) {
+      forgetCameraPicture(equipmentId);
+    }
     const now = new Date().toISOString();
     set((state) => ({
       equipments: state.equipments.map((eq) => {

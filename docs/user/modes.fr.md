@@ -17,6 +17,8 @@ Voyez les modes comme des préréglages pour toute votre maison. Au lieu d'étei
 
 Plusieurs modes peuvent être actifs ensemble, par exemple Nuit et Invités. Quand des modes doivent s'exclure, comme Maison, Absence et Vacances, rangez-les dans un [groupe](#groupes-de-modes).
 
+Sur téléphone, Modes est un onglet de la barre du bas. Dans une maison qui a à la fois des caméras et des données d'énergie, c'est la première entrée du menu **Plus**.
+
 ![Page Modes avec trois profils nommés et un toggle pour activer le mode courant](../screenshots/modes-fr.png)
 
 ## Créer un mode
@@ -59,6 +61,8 @@ Chaque impact peut contenir une ou plusieurs **actions** :
 
 - Désactiver la lumière déclenchée par mouvement dans la chambre (pour qu'elle ne s'allume pas la nuit)
 - Activer une recette d'économie d'énergie en mode Éco
+
+Une recette est nommée avec l'équipement qu'elle pilote (par exemple « Thermostat présence, Poêle »), ce qui distingue deux instances de la même recette. Un ordre sur un radiateur électrique se lit comme son mode, confort ou éco, et une consigne en degrés.
 
 ### Exemple : mode Nuit
 

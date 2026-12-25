@@ -11,16 +11,193 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
-## 1.101.x: Intents
+## 1.107.x: Recipe settings that read well on a phone
 
-### v1.101.0 — 2026-12-22 { #v1-101-0 }
+### v1.107.0 — 2026-12-25 { #v1-107-0 }
 
-An assistant or a bridge had to know how each device is wired to act on it. It can now say what it wants, and Sowel picks the order.
+The settings of a recipe have a new form, the same when you activate it and when you change it, made for a phone first.
 
+- Feat (recipes): **one form for the settings of a recipe** (spec 254, #1570).
+  - One setting per line: its name and help on the left, its value on the right.
+  - A list of shutters or rooms opens on its own page, with **Check all**. Going back keeps what you typed.
+  - The settings you can ignore are folded under **Advanced settings**. They open by themselves when you changed one.
+  - **Restore** puts the recipe's default back. A missing or wrong value is said under its field.
+  - The settings also open from the recipe's page, for each room it runs in.
+- Fix (recipes): **four faults of the old form** (#1568): the first letter of a room was cut off, some durations showed as « 45m », a setting could read as changed when nobody touched it, and a value out of its limits was not said.
+- Fix (ui): **a mode says what it does in plain words** (#1569, #1571): « Presence thermostat, Stove » instead of `presence-thermostat`, « Eco » instead of `state = true`, « Setpoint 17.0 °C » instead of `setpoint = 17`.
+- New recipe: **Sunbath shutters** (#1560). In winter, while nobody is home, it opens the shutters when the solar panels say the sun is really there, and closes them when it goes. It needs a solar production meter, or one panel, and an outdoor temperature. Version 0.1.4 needs Sowel 1.107.0.
+- Plugin, to update from **Connections**: **Zigbee2MQTT 2.13.1**. A Schneider S520567 shutter sent to 100% opened, came back down, and still read as open. It now stays open. Until you update, use the **Open** button rather than the slider at 100%.
+- For recipe developers: two optional fields on a slot, `unit` and `advanced`. Existing recipes work as they are.
+- Chore (deps): minor updates of the libraries (#1553 to #1557).
+- Docs: [Recipes](user/recipes.md), [Modes](user/modes.md) and [Recipe development](technical/recipe-development.md).
+
+---
+
+## 1.106.x: Cameras on the dashboard, and notified in one switch
+
+### v1.106.1 — 2026-12-24 { #v1-106-1 }
+
+Fixes the camera pictures, which v1.106.0 no longer showed. Update if you have cameras.
+
+- Fix (api): **the pictures of the cameras show again** (#1549). With v1.106.0, the Cameras page and the dashboard tiles read "Preview unavailable" for every camera: Sowel refused its own requests for light thumbnails. The cameras themselves were fine, and nothing needs to be set again.
+
+### v1.106.0 — 2026-12-24 { #v1-106-0 }
+
+A camera now shows its picture on the dashboard and can be switched on or off from there. One switch on its page turns its notifications on, and thumbnails show much faster.
+
+- Feat (core): **one switch to be notified of what a camera sees** (spec 251, #1543), on the camera's page and when you add one. Nothing to bind, nothing to add in **Administration** any more.
+  - Choose among what your camera can tell apart, and the delay between two notifications of a same kind, five minutes by default.
+  - A press on the notification opens the camera.
+  - The switch is off at first, and only an administrator sees it. The notification carries no picture.
+  - **What changes**: if you added a notification on a camera's detection by hand, delete it when you turn the switch on. Otherwise each detection notifies you twice.
+- Feat (ui): **the dashboard tile of a camera shows its picture on a phone too** (spec 252, #1544), where it was a grey icon that did nothing. A tap opens the picture, the live view and the monitoring switch. On a computer, the switch is on the tile. If the camera could not be switched, the tile says so.
+- Feat (core): **camera thumbnails show much faster** (spec 253, #1545).
+  - A picture you have already seen shows at once when you come back to a page, then is refreshed.
+  - Thumbnails are light: 7 to 14 KB on the three cameras we measured, instead of 102 to 178.
+  - Sowel keeps the last picture of a camera for one minute, in memory only. It is erased as soon as the monitoring is turned off.
+- Fix (core): **notifications no longer replace one another on your phone** (#1543). Only the reminders of a same notification still do, and each one rings.
+- Fix (equipments): **a micro-inverter can now be added as a solar panel** (#1547), when the device carries one panel. Only inverters with several panels were offered until now.
+- New community plugin: **Enphase Envoy** (#1540), by Arnaud Plat. It reads an Enphase gateway on your network: production, grid, consumption and each micro-inverter.
+- Plugin, to update from **Connections**: **Netatmo Camera 1.2.1** (#1546) says what each model can detect: persons, animals and vehicles outdoors, persons and animals for the Indoor Camera Advance. Without this update, Sowel also offers movements.
+- Docs: [Be notified of a detection](user/equipments.md#be-notified-of-a-detection), the camera tile in [Dashboard](user/dashboard.md), and the picture's parameters in the [API reference](technical/api-reference.md).
+
+---
+
+## 1.105.x: Told of every camera detection
+
+### v1.105.0 — 2026-12-24 { #v1-105-0 }
+
+Sowel can now notify you each time a camera detects something, and says what it saw.
+
+- Feat (core): **a notification at every camera detection** (spec 250, #1541), for persons, animals, vehicles and movements. Until now it went out only when the kind changed: two visitors an hour apart gave one notification.
+  - The text reads « Person detected » under your own message, instead of the raw word of the camera. A push uses your language; Telegram is always in English.
+  - The **Anti-spam** delay, five minutes unless you change it, counts for each kind apart: a cat does not hide the person who comes a minute later. A second person within the delay sends nothing.
+  - Reminders do not apply to detections.
+  - **To turn it on**: bind the detection on the camera's page, then add a notification on it in **Administration**, **Notifications**. Nothing is sent before that. The notification carries no picture.
+  - **What changes**: if you already have a notification on a detection, you will receive more of them. Raise its **Anti-spam** delay to get fewer.
+- Docs: [Be notified of a detection](user/equipments.md#be-notified-of-a-detection), and the rule for camera plugins in [Plugin development](technical/plugin-development.md).
+
+---
+
+## 1.104.x: Cameras easier to switch on and off
+
+### v1.104.0 — 2026-12-24 { #v1-104-0 }
+
+Turning a camera's monitoring on or off is now clear and immediate, and a camera that is off shows its last view, blurred.
+
+- Fix (ui): **monitoring is now a switch** (spec 248, #1535), on the Cameras page and on the camera's page. The former button looked like a label, and did not move until the camera's state was next read.
+  - The switch moves as soon as you press it. The text beside the shield says « Turning off » or « Turning on » until the camera reports its new state.
+  - If the camera has not confirmed after 70 seconds, the switch returns to the real state and Sowel says so.
+  - On the Cameras page, this text takes the place of the room name.
+- Feat (ui): **a camera that is off shows its last view, blurred** (spec 248, #1536), instead of a grey frame. You can tell which camera it is, on the Cameras page, the camera's page, the dashboard and the room.
+  - Sowel keeps only a tiny copy of that view, 32 pixels wide, in the browser of your phone or computer. Signing out erases it. A device that has not shown the camera yet keeps the grey frame.
+  - **What changes**: with monitoring off, Sowel no longer shows a sharp picture, even if the camera still sends one, and a live view in progress stops.
+- Plugins, to update from **Connections**:
+  - **Netatmo Camera 1.2.0** (#1533, #1534, #1537). The state follows an order at once, where it could take a minute, and an order that Netatmo refuses says why. A short outage at Netatmo no longer sends a notification. The plugin also calls Netatmo much less, ahead of the lower limit of 1 March 2027. In return, a change made in the Netatmo app can take about 5 minutes to show.
+  - **Netatmo Weather 2.4.0** (#1537) reads the station every 10 minutes by default instead of 5, for the same reason. An interval you have already saved is kept.
+- Docs: the switch and the blurred view in [Equipments](user/equipments.md#the-cameras-page).
+
+---
+
+## 1.103.x: Every camera in one tab
+
+### v1.103.0 — 2026-12-24 { #v1-103-0 }
+
+A house with cameras gets a tab that shows them all. New versions of your integrations and recipes show as soon as you open their page. Several fixes concern car charging and solar surplus.
+
+- Feat (ui): **a Cameras tab** (spec 248, #1523), as soon as the house has a camera. It is in the bottom bar on a phone and in the menu on a computer.
+  - Each camera shows its latest picture, how old it is, its room, and the button that switches its monitoring when it has one. Tap the picture to open the camera's page. Cameras also stay in their room, and there is nothing to set up.
+  - **What moves**: on a phone, in a house that has both cameras and energy data, **Modes** is now the first entry of the **More** menu.
+  - A camera whose monitoring is off says so, instead of showing an error. The last detection is in your language, and a refused order says why.
+- Feat (ui): **updates show as soon as you open Connections or Recipes** (spec 249, #1531). You could wait up to an hour to see a version that was already out.
+  - The page looks for new versions when it opens, at most once every ten minutes. A line under the title says when it last did, and **Refresh** does it again at once.
+  - The banner shows from the first update, with its button. What can be updated is in red, and the counts in the menu and the top bar follow on their own.
+  - If GitHub does not answer, the page says so and keeps the versions it already knew.
+- Fix (equipments): **Sowel says when the car declines the charge** (#1522, #1524). If the charger is on, the car is plugged in and nothing starts, the alert says that the car is not asking for current: battery full, car asleep, or a charge scheduled in the car. It used to say that the order was not confirmed.
+- Fix (energy): **a load that starts again shows it after about a minute** (#1517, #1520), instead of five, in the surplus arbitration. The solar energy it uses is counted sooner too.
+- Fix (ui): **the arbitration table fits on every screen** (#1518, #1521). Its last columns were cut. The tolerated import is now under the surplus needed, and "Granted (not consuming)" becomes "Granted, idle".
+- Fix (energy): **the peak and off-peak split is no longer rounded every minute** (#1473), by @computingify. The stored split of small loads was a little low, by 2 % on a car charger. Your bill and the charts do not change: they use the main meter. The history already stored stays as it is.
+- Fix (api): **the address of a camera stays on the server** (#1528, #1530). With some makers, that address alone is enough to see the picture. Every client, administrators included, now reads `"[private]"` in `camera_snapshot_url` and `camera_stream_url`, over REST and WebSocket.
+  - **If you use the API**: get the picture from `GET /api/v1/equipments/:id/camera/snapshot`, and the live view from `/camera/stream`. Sowel's own pages, recipes and history work as before.
+- Fix (api): `GET /api/v1/services/catalog?refresh=true` was refused with a 400, so the list of services was never read again on demand (#1531).
+- Plugins: **Netatmo Camera is now an official plugin** (#1525, #1529). It adds the Outdoor Camera Original and the Indoor Camera Advance to the Presence, and you sign in to Netatmo from Sowel. With several cameras, take 1.1.1, which shows each detection on the right camera.
+- Docs: the Cameras page in [Equipments](user/equipments.md#the-cameras-page), updates in [Connections](user/connections.md), the arbitration table in [Energy](user/energy.md), and camera pictures in the [API reference](technical/api-reference.md).
+
+---
+
+## 1.102.x: One Connections page
+
+### v1.102.1 — 2026-12-24 { #v1-102-1 }
+
+Integrations and the services they need are now on one page, from the installation to the updates. A room's temperature comes from every sensor that measures its air, whatever the sensor calls it. Washing machines get their own type and panel, and the sensors' tiles open one too. Much of it started with the reports and pull requests of @luca95b.
+
+- Feat (ui): **one Connections page for integrations and services** (spec 243, #1491, #1494, #1502, #1504). **Administration > Connections** replaces the Integrations, Plugins and Services pages. The former addresses lead to it.
+  - Each line says how it is doing. What does not work comes first, with the reason and the button that settles it. The **⋯** button restarts, pauses or stops, and Sowel says which integrations a service cuts off before it stops.
+  - **An integration installs with the services it needs**, in one form: the one already there, a new one, or yours elsewhere, whose address is tried before it is saved. You can leave the page during the installation.
+  - Each integration has its own broker. **Change** moves it to another one, and the others with it if you want.
+  - **Add a device** from the page of its integration, then give it a name and a room. For Zigbee this needs the plugin 2.13.0.
+  - Updates of integrations and services show on their line, in the menu and in the top bar.
+  - Removing an integration keeps its devices, offline, and offers to remove the services nothing uses any more.
+  - A service that stays down for more than two minutes raises an alarm, unless you stopped it.
+  - API: new routes to set up an integration, change or try the address of a service, and let devices in. `PUT /api/v1/settings` refuses a value outside the limits its integration declares (400 `invalid_setting`).
+- Feat (ui): **calmer buttons across Sowel** (spec 247, #1514). Filled blue is kept for the button that sends a form or repairs a fault. The button that adds is outlined in blue, at the right of the title, and a chosen value is light blue. No button changed what it does.
+- Feat (zones): **the kind of measure alone decides what a room averages** (spec 245, #1498, #1505). A temperature sensor was left out of its room without a word when its reading had another name than `temperature`.
+  - **What may change for you**: a sensor left out until now counts in its room's average after the update. A probe in a freezer or in a closed box may therefore shift it.
+  - To take a sensor out, open its page and choose what it measures under **What the sensor measures**, in the Configuration card. Its history stays.
+  - Water, soil and device temperatures have their own kind and are never mixed with the room's air. Sowel corrects the readings it already has at startup.
+  - The indoor module of a weather station no longer counts in a room's history page, as it already did not in its live average.
+- Feat (equipments): **a washing machine type** (spec 246, #1503, #1510). Its panel shows the state, the phase, the progress, the time left, the door, and the energy and water of the cycle. What only its maker reports, such as the detergent levels, is listed under **Other data**, even when it is off.
+  - A tap or a click on the tile of a washing machine or an appliance opens the panel. The tile shows the icon you choose.
+  - Appliances you already have keep working and are not converted: the type is chosen when you create an equipment, and the edit form does not change it. **Update the Appliance cycle recipe to 0.2.0 before using it on a washing machine**: older versions refuse the new type.
+  - API: creating an `appliance` or a `washing_machine` from a metering plug no longer binds the plug's on/off command, so a mode cannot cut the machine. Existing equipments keep theirs.
+- Feat (dashboard): **a sensor's tile opens a panel with all its data** (#1486, #1488), by @luca95b: readings, battery at any level and, folded, voltage, signal and the rest.
+- Feat (dashboard): **the Sensors tile of a zone shows its values** (#1487, #1489), by @luca95b: average temperature and humidity, and motion. Its panel has one row per sensor. When a sensor has several sources, each is named (#1493, #1495).
+- Fix (ui): **an offline sensor says so** (#1492, #1496, #1499) on its tile, in its panel and on the Equipments page, instead of showing its last readings as if they were live. A sensor with no data bound is not marked as disconnected (#1501).
+- Feat (api): **an API token limited to an assistant** (spec 241, #1477), by @computingify. Created with `scope: "assistant"`, it reads equipments and zones and sends intents, and nothing else. There is no screen for it yet.
+- Fix (plugins): **a plugin still updates after its repository moved to an official owner** (#1511, #1512). The update used to fail, and so did the download of a missing plugin at startup. A move to another community owner is refused.
+- Perf (docker): **the image is 40 % smaller** (#1490), about 150 MB to download instead of 250. This update still downloads it whole; the next ones fetch only what changed.
+- Plugins and recipes to update, **after Sowel**:
+  - **Zigbee2MQTT 2.13.0, right after Sowel**: it lets devices in from Sowel, and says what each temperature and humidity measures. Until it is updated, do not choose **Stop using** on a Zigbee network: the older version deletes its devices.
+  - LoRa2MQTT 2.4.2 says what each temperature and humidity measures.
+  - Samsung SmartThings 2.2.0 reports the washer's phase in Sowel's words and says when a cycle is finished. An alarm set on `ready` still works, one reading later than before.
+  - Appliance cycle 0.2.0 accepts the washing machine type. State Watch 3.2.0 names every state of a machine.
+- Docs: the new [Connections](user/connections.md) page, with [Services](user/services.md) and [Plugins](user/plugins.md) shortened; sensors and washing machines in [Equipments](user/equipments.md), the tiles in [Dashboard](user/dashboard.md), and the kinds of measure and machines that run a cycle in [Plugin development](technical/plugin-development.md).
+
+---
+
+## 1.101.x: Every recipe on one page
+
+### v1.101.0 — 2026-12-23 { #v1-101-0 }
+
+You could see your recipes one room at a time only. They now have their own page, which shows where each one runs. This version also makes backups, alarms and second-factor sign-in safer, thanks to an audit by @computingify.
+
+- Feat (recipes): **the new page Administration > Recipes** (spec 242, #1478) lists the installed recipes with the rooms where they run, and tells which ones are paused or not used.
+  - A recipe's page switches it on or off room by room, updates it and uninstalls it. **Disable everywhere** switches it off in all its rooms and keeps their settings.
+  - **Activate in a room** offers only the rooms that have the equipments the recipe needs. The "+" of a room still works as before.
+  - **What moves**: recipes leave the Plugins page, which now shows integrations only. A recipe can no longer be disabled as a package: **Disable everywhere** replaces it.
+- Feat (recipes): **a recipe knows why it stops** (#1470), so it can leave its equipments in a safe state when you switch it off, and leave them alone when Sowel restarts. Uninstalling a recipe now stops it at once, and it starts again with its settings if you reinstall it. **Update Sowel first, then your recipes**, to get:
+  - eco setpoint when you switch off Presence Thermostat 1.3.1 or Presence Heater 1.0.3;
+  - valves closed when you switch off Auto Watering 1.2.2;
+  - a pool pump that is no longer cut when Sowel restarts, with Pool Pump Schedule 1.9.2.
+- Fix (modes): **a mode has the last word** (#1471). It switches its recipes off before sending its own orders. A recipe that takes time to stop can still send its last order after the mode's.
 - Feat (api): **`POST /api/v1/equipments/:id/intent`** (spec 239, #1430). Say `turn_on`, `turn_off`, `toggle`, `open`, `close`, `stop`, `set_position`, `set_brightness`, `set_setpoint` or `set_mode`; Sowel sends the right orders and answers `sent`, `noop`, `refused` or `failed`, with the reason. The existing order routes are unchanged. See the [API reference](technical/api-reference.md#intents-spec-239).
   - `GET /api/v1/equipments` lists the intents each equipment accepts, with the range or the modes each one takes.
   - The words mean the same thing on every device: position 100 is open, a brightness is a percentage, and an awning opens when it extends.
   - A gate moved by one impulse gets it only when its state says it moves the requested way. After an impulse from any source (tile, recipe, API), another one through an intent waits 60 s. Opening is refused when the gate asks for a confirmation.
+- Feat (zones): **the room history is easier to read, mostly on a phone** (spec 232, #1462). One row per measure, with its value at the cursor, its lowest and its highest above the curve. The time stays on screen while you scroll.
+- Fix (energy): **the totals of an equipment that changed zone are complete** (#1472). Its page kept only the part measured in one of its zones, so the year could miss months. The totals correct themselves, there is nothing to do.
+- Fix (alarms): **an alarm ends with its cause, and comes back after a page reload** (#1469). It goes away when the plugin, service or equipment it is about is removed. An alarm still active is no longer hidden by a reload, so you may see one you had lost sight of.
+- Fix (backup): **the backup includes the tables it left out** (#1466): second-factor secrets, phones registered for notifications, plugin sources, car charging and weather records. Restoring an older archive keeps what it does not contain. **Two things to know**: the archive holds the second-factor secrets in clear, like the other secrets it already had, so keep it in a safe place; and an older version of Sowel refuses an archive made by this one.
+- Security (#1465): ten wrong second-factor codes in 15 minutes block that user's second factor for a while. Linking an account such as SmartThings accepts only an answer to the request Sowel made, once and within 10 minutes. The history routes of the API check the names and dates they receive.
+- Fix (plugins): **a plugin update that fails goes back to the version before** (#1467). Two installs at the same time no longer collide. A plugin whose own id differs from its package's is refused, and the log says why. None of the plugins in the official list is affected.
+- Plugins and recipes to update, besides the recipes above:
+  - Zigbee2MQTT 2.12.1: devices come back online when the broker restarts (#1452). LoRa2MQTT 2.4.1: its status is right when Sowel starts before the broker.
+  - Legrand Control 2.2.1, Legrand Energy 2.1.1 and Netatmo Weather 2.3.1 mark unreachable modules offline. Panasonic Comfort Cloud 2.3.3 no longer shows the password in the logs.
+  - Motion Light 1.1.3 and Motion Light (Dimmable) 1.0.3: the lights stay off once the maximum duration has switched them off.
+- Dependencies: es-toolkit 1.54.0 in the UI (#1461). Tests of the Solite client no longer depend on the machine's speed (#1480).
+- Docs: the Recipes page in [Recipes](user/recipes.md), [Plugins](user/plugins.md), the room history in [Zones](user/zones.md), what a backup contains in [Deployment](technical/deployment.md), and the stop reasons in [Recipe development](technical/recipe-development.md).
+
+---
 
 ## 1.100.x: Services installed by Sowel
 

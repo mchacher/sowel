@@ -120,6 +120,7 @@ case "solar_panel": {
     if (!byChannel.has(n)) byChannel.set(n, []);
     byChannel.get(n)!.push(d.key);
   }
+  if (byChannel.size === 0) return singlePanelCandidate(deviceData, deviceOrders); // amended 2026-12-24
   return [...byChannel.entries()]
     .sort(([a], [b]) => a - b)
     .map(([n, keys]) => ({

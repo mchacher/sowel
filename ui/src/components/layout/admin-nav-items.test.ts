@@ -13,6 +13,7 @@ vi.mock("lucide-react", () => {
     Box: icon,
     Radio: icon,
     Calendar: icon,
+    ChefHat: icon,
     ReceiptText: icon,
     Sun: icon,
     Plug: icon,
@@ -46,11 +47,10 @@ describe("admin-nav-items", () => {
       "/equipments",
       "/devices",
       "/calendar",
+      "/recipes",
       "/contract",
       "/solar",
-      "/integrations",
-      "/plugins",
-      "/services",
+      "/connections",
       "/solite",
       "/mqtt-publishers",
       "/notification-publishers",
@@ -88,16 +88,9 @@ describe("groupAdminNavItems (spec 220)", () => {
     const groups = groupAdminNavItems();
     expect(groups.map((g) => g.id)).toEqual(["property", "energy", "connections", "system"]);
     expect(groups.map((g) => g.items.map((i) => i.to))).toEqual([
-      ["/house", "/zones", "/equipments", "/devices", "/calendar"],
+      ["/house", "/zones", "/equipments", "/devices", "/calendar", "/recipes"],
       ["/contract", "/solar"],
-      [
-        "/integrations",
-        "/plugins",
-        "/services",
-        "/solite",
-        "/mqtt-publishers",
-        "/notification-publishers",
-      ],
+      ["/connections", "/solite", "/mqtt-publishers", "/notification-publishers"],
       ["/users", "/version", "/backup", "/logs"],
     ]);
     expect(groups.flatMap((g) => g.items)).toEqual(ADMIN_NAV_ITEMS);

@@ -171,7 +171,7 @@ Depuis la spec 053, **toutes les intégrations et recettes sont des plugins** di
 
 Les plugins vivent dans des repos GitHub séparés (par ex. `mchacher/sowel-plugin-zigbee2mqtt`). Chaque release embarque un tarball pré-compilé. Le **registre**, la liste des packages disponibles, est récupéré depuis :
 
-- **Distant** : `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (TTL de cache 1 h)
+- **Distant** : `https://raw.githubusercontent.com/mchacher/sowel/main/plugins/registry.json` (TTL de cache 1 h), lu tout de suite par l'API GitHub quand on ouvre Connexions ou Recettes (au plus toutes les 10 min) ou avec « Rafraîchir » (spec 249)
 - **Fallback** : `plugins/registry.json` local livré dans l'image Docker
 
 Flux d'installation :
@@ -378,6 +378,7 @@ Chaque changement est enregistré en entier ; un tick de 30 s ferme les tranches
 - **Rôles** : `admin` > `standard` > `viewer` (permissions hiérarchiques).
 - **Setup au premier démarrage** : `POST /api/v1/auth/setup` crée le premier utilisateur admin.
 - **Révocation des sessions** (issue #1305) : `verifyAccessToken` relit le compte à chaque requête HTTP, donc un compte désactivé ou supprimé est refusé et c'est le rôle enregistré qui s'applique, pas celui signé dans le token. Un changement de mot de passe supprime tous les refresh tokens du compte, incrémente `users.token_version`, porté par chaque token d'accès dans le claim `tv`, pour que les tokens d'accès émis avant soient refusés, et remet une nouvelle paire à l'appelant. Un changement de rôle, une désactivation ou une réinitialisation MFA par un admin supprime les refresh tokens de l'utilisateur. Un WebSocket n'est authentifié qu'à la connexion, donc chaque révocation ferme aussi les sockets ouverts de l'utilisateur avec le code 1008 (issue #1307), token JWT comme token d'API ; le client se reconnecte et retrouve le compte tel qu'il est, ou reçoit 4001 si son token est refusé.
+- **Limite des essais MFA** : en plus de la limite par IP, `MfaService` compte les codes faux par utilisateur (TOTP et codes de secours ensemble, en mémoire). Après 10 échecs en 15 minutes, la réponse est `429` avec `Retry-After` jusqu'à la fin de la fenêtre, même pour un code juste ; un succès remet le compte à zéro, un redémarrage aussi. La connexion par mot de passe n'est pas verrouillée, sinon un appelant anonyme pourrait bloquer le propriétaire.
 
 ---
 
@@ -501,13 +502,14 @@ Détails : [spec 230](https://github.com/mchacher/sowel/tree/main/specs/230-soli
 
 ## Services gérés (spec 238)
 
-`src/services/` installe et fait tourner les programmes dont une maison a besoin à côté de Sowel (Mosquitto, Zigbee2MQTT), par le socket Docker. L'interface est **Administration > Services**, route `/services`.
+`src/services/` installe et fait tourner les programmes dont une maison a besoin à côté de Sowel (Mosquitto, Zigbee2MQTT), par le socket Docker. L'interface est **Administration > Connexions** (spec 243), route `/connections` ; les anciennes `/integrations`, `/plugins` et `/services` y mènent. Son code ne connaît aucune intégration ni aucun service par son nom : un test le vérifie.
 
 - **`ServiceCatalog`** lit `services/registry.json` depuis `main`, avec un cache et, en secours, la copie livrée dans l'image. Une fiche n'est que des données : une image figée par son empreinte, des réglages, des ports, des volumes, des fichiers, un environnement, un contrôle de santé, une sauvegarde, et les capacités qu'elle fournit et demande. `manifest.ts` la valide contre une liste d'autorisations (pas de conteneur privilégié, pas de chemin de l'hôte, propriétaires officiels seulement) ; une fiche refusée est écartée.
 - **`DockerHost`** est le seul module qui parle à Docker, pour les services et pour la mise à jour de Sowel. Il ne touche à rien qui ne porte pas les labels de Sowel.
 - **`ServiceManager`** tient les instances (table `managed_service_instances`) et déroule leurs opérations une à la fois : installation, réglages, mise à jour, recréation, désinstallation. `container-spec.ts` transforme une instance en conteneur, avec `no-new-privileges` et aucune capacité Linux au-delà de celles du manifest. `service-state.ts` déduit l'état de ce que dit Docker : ses événements, et un contrôle au démarrage puis toutes les 60 s.
 - **Une mise à jour** copie les données, démarre la nouvelle empreinte et attend qu'elle réponde. Sinon, l'empreinte précédente et les données reviennent. La copie est gardée jusqu'à ce que la nouvelle version ait fait ses preuves, même à travers un redémarrage de Sowel.
 - **`ServiceWiring`** relie les instances aux plugins dont le manifest demande (`requires`) une capacité, et écrit leurs réglages (`integration.<id>.*`). Une liste comme celle des topics de base change sur place, car son ordre fait partie de l'identité des appareils. Il dit aussi à une intégration quel service l'empêche de se connecter.
+- **`SetupRunner`** (spec 243) déroule un formulaire : télécharger l'intégration, installer les services dans l'ordre, les relier, enregistrer les réglages, démarrer l'intégration. Il vérifie tout d'abord, mène un travail à la fois, en mémoire, et appelle les deux classes ci-dessus. Un échec garde ce qui est fait ; la même requête reprend de là. `services/capabilities.json`, livré avec Sowel et jamais téléchargé, dit comment chaque capacité se nomme, se remplit et s'essaie : un champ ajouté à `services/registry.json` ferait refuser la fiche par les versions installées.
 - **Sauvegarde** : `BackupManager` demande leurs données aux services (`services/<id d'instance>/` dans l'archive). Une restauration les met de côté pour le démarrage suivant, où chaque instance manquante est recréée.
 - **Les interfaces web** passent par `/services/<id d'instance>/ui/` (`service-ui-proxy.ts`), en HTTP et WebSocket, pour une session administrateur seulement. Le cookie de Sowel et `Authorization` sont retirés avant l'envoi, et le relais se ferme avec la session.
 - **Le mode shadow** liste les instances et ne change rien.
@@ -594,6 +596,8 @@ Un ZIP de backup contient :
 | `data/*`                  | Tous les fichiers non DB de `data/` (secrets de tokens, etc.), scannés dynamiquement au regard de la liste blanche de restauration, hors `.db`, `.pid`, `.log` et hors marqueurs locaux `.instance-id` / `.shadow-target` |
 
 L'export JSON SQLite couvre une liste sélectionnée de tables (constante `BACKUP_TABLES` dans `backup-manager.ts`) dans l'ordre des dépendances (parents d'abord pour la restauration).
+
+La liste contient toutes les tables non reconstructibles, dont le MFA (`user_mfa_totp`, `user_mfa_backup_codes` ; le secret TOTP est stocké en clair, il n'y a pas de clé à embarquer), les abonnements push, les sources de plugins personnelles, les sessions de charge VE et les extrêmes météo. `BACKUP_EXCLUDED_TABLES` nomme les autres avec la raison (journaux, compteurs d'exécution, appareils MFA de confiance, `timed_actions` qui pourrait déclencher un ordre périmé après une restauration tardive), et un test échoue quand une migration ajoute une table présente dans aucune des deux listes. À la restauration, une table ajoutée à la liste après la création d'une archive est laissée telle quelle quand l'archive ne la porte pas (une ancienne archive ne doit pas effacer le MFA), et les lignes des tables absentes de l'archive dont le parent manque sont supprimées avant le contrôle des clés étrangères au lieu de faire échouer la restauration.
 
 Les sessions (`refresh_tokens`) sont hors de cette liste et la restauration vide la table : tout le monde se reconnecte après une restauration, et une session révoquée depuis le backup le reste (issue #1309). Une archive antérieure à ce changement porte encore la table : la restauration l'accepte et n'en insère aucune ligne.
 

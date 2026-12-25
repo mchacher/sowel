@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download } from "lucide-react";
 import { usePwaInstall } from "../../hooks/usePwaInstall";
+import { btnSecondarySm } from "../ui/buttons";
 
 export function InstallPrompt() {
   const { t } = useTranslation();
@@ -23,10 +24,7 @@ export function InstallPrompt() {
         >
           {t("app.notNow")}
         </button>
-        <button
-          onClick={install}
-          className="text-caption font-medium text-white bg-primary-fill hover:bg-primary-fill-hover px-3 py-1.5 rounded-sm transition-colors cursor-pointer"
-        >
+        <button onClick={install} className={btnSecondarySm}>
           {t("app.install")}
         </button>
       </div>

@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import {
+  Camera,
   CircleUser,
   Shield,
   Home,
@@ -28,12 +29,14 @@ import { useAuth } from "../../store/useAuth";
 import { useUpdateAvailable } from "../../hooks/useUpdateAvailable";
 import { useEnergy } from "../../store/useEnergy";
 import { usePluginUpdates } from "./usePluginUpdates";
+import { packageUpdates } from "../../lib/package-updates";
 import { useSoliteUpdates } from "./useSoliteUpdates";
 import { useServiceUpdates } from "./useServiceUpdates";
 import { ADMIN_NAV_ITEMS, groupAdminNavItems } from "./admin-nav-items";
 import { getSectionForPath, isAnalyseSubRoute, type SidebarSection } from "./sidebar-section";
 import { equipmentIdFromPath, isUsageEquipmentPage } from "../../lib/equipment-origin";
 import { useEquipments } from "../../store/useEquipments";
+import { isUsedCamera } from "../../lib/cameras";
 import { useSharedAccess } from "../../store/useSharedAccess";
 
 const ADMIN_ROUTES = ADMIN_NAV_ITEMS.map((item) => item.to);
@@ -49,8 +52,9 @@ export function Sidebar() {
   const updateAvailable = useUpdateAvailable();
   const energyAvailable = useEnergy((s) => s.available);
   const hasProduction = useEnergy((s) => s.hasProduction);
+  const hasCameras = useEquipments((s) => s.equipments.some(isUsedCamera));
   const checkEnergyAvailability = useEnergy((s) => s.checkAvailability);
-  const pluginUpdateCount = usePluginUpdates(isAdmin ?? false);
+  const pluginUpdates = usePluginUpdates(isAdmin ?? false);
   // #1377 — the attached Solite's software and recipe updates.
   const soliteUpdates = useSoliteUpdates(isAdmin ?? false);
   const serviceUpdates = useServiceUpdates(isAdmin ?? false);
@@ -97,8 +101,8 @@ export function Sidebar() {
   const adminIcon = (
     <span className="relative">
       <Shield size={ICON_SIZE} strokeWidth={1.5} />
-      {(updateAvailable || pluginUpdateCount > 0 || soliteUpdates > 0 || serviceUpdates > 0) && (
-        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
+      {(updateAvailable || pluginUpdates.total > 0 || soliteUpdates > 0 || serviceUpdates > 0) && (
+        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-primary rounded-full" />
       )}
     </span>
   );
@@ -158,6 +162,20 @@ export function Sidebar() {
               }
             }}
           />
+        )}
+
+        {/* Caméras (spec 248) — visible only when the house has some */}
+        {hasCameras && (
+          <>
+            <SidebarSeparator />
+            <SidebarSectionHeader
+              to="/cameras"
+              label={t("nav.cameras")}
+              icon={<Camera size={ICON_SIZE} strokeWidth={1.5} />}
+              collapsed={collapsed}
+              title={collapsed ? t("nav.cameras") : undefined}
+            />
+          </>
         )}
 
         <SidebarSeparator />
@@ -303,12 +321,10 @@ export function Sidebar() {
                         {t(group.labelKey)}
                       </div>
                       {group.items.map((item) => {
-                        const pluginBadge = item.to === "/plugins" && pluginUpdateCount > 0;
+                        const badge = packageUpdates(item.to, pluginUpdates, serviceUpdates);
                         const showDot =
-                          pluginBadge ||
                           (item.to === "/version" && updateAvailable) ||
-                          (item.to === "/solite" && soliteUpdates > 0) ||
-                          (item.to === "/services" && serviceUpdates > 0);
+                          (item.to === "/solite" && soliteUpdates > 0);
                         const Icon = item.icon;
                         return (
                           <SidebarItem
@@ -319,14 +335,14 @@ export function Sidebar() {
                               <span className="relative">
                                 <Icon size={ICON_SIZE} strokeWidth={1.5} />
                                 {showDot && (
-                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-error rounded-full" />
+                                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
                                 )}
                               </span>
                             }
                             badge={
-                              pluginBadge ? (
-                                <span className="text-micro font-medium text-error bg-error/10 px-1.5 py-0.5 rounded-full">
-                                  {pluginUpdateCount}
+                              badge > 0 ? (
+                                <span className="text-micro font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">
+                                  {badge}
                                 </span>
                               ) : undefined
                             }

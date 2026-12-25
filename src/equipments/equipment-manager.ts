@@ -1,4 +1,10 @@
 import { randomUUID } from "node:crypto";
+import {
+  DEFAULT_NOTIFY_THROTTLE_MS,
+  declaredKinds,
+  isDetectionKind,
+  type CameraNotify,
+} from "../shared/camera-detection.js";
 import type Database from "better-sqlite3";
 import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
@@ -27,11 +33,14 @@ import type {
   AnnexOrderDispatcher,
   AnnexOrderResult,
 } from "../shared/types.js";
+import { maskPrivateValue } from "../shared/private-values.js";
 import {
   computeBindingCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
+  MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
+import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -49,6 +58,12 @@ import {
   pilotWireBindingKeys,
   resolveHeaterState,
 } from "../shared/heater-contract.js";
+import {
+  CYCLE_MACHINE_CATEGORY_ALIASES,
+  CYCLE_MACHINE_DATA_CATEGORIES,
+  cycleMachineAlias,
+  isCycleMachine,
+} from "../shared/cycle-machine-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -69,13 +84,15 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
+  washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
+  appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
 };
 
 /** A function that returns computed data entries for a given equipment. */
@@ -110,6 +127,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "solar_panel",
   "media_player",
   "appliance",
+  "washing_machine",
   "water_valve",
   "pool_pump",
   "pool_cover",
@@ -165,6 +183,8 @@ interface UpdateEquipmentInput {
   usualVehicleId?: string | null;
   /** Spec 174 phase 2 — the timed command this equipment offers. `null` clears it. */
   timedCommand?: TimedCommand | null;
+  /** Spec 251: the camera's notifications; an absent field takes its default, `null` turns them off. */
+  cameraNotify?: Partial<CameraNotify> | null;
 }
 
 /** Spec 230 — an equipment as the annex mirror writes it. */
@@ -185,7 +205,7 @@ export interface MirrorEquipmentInput {
   invertDirection: boolean;
   plugInHybrid: boolean;
   /** The bindings, on the mirrored devices' data and orders. */
-  dataBindings: { deviceDataId: string; alias: string }[];
+  dataBindings: { deviceDataId: string; alias: string; userCategory?: string }[];
   orderBindings: { deviceOrderId: string; alias: string }[];
 }
 
@@ -247,6 +267,7 @@ export class EquipmentManager {
             event.value,
             event.previous,
             event.sourceTimestamp,
+            event.private,
           );
         } catch (err) {
           this.logger.error({ err }, "Error handling device.data.updated for equipment bindings");
@@ -367,8 +388,24 @@ export class EquipmentManager {
          metering_parent_id = @meteringParentId, separate_supply = @separateSupply,
          local_production = @localProduction, family = @family,
          plug_in_hybrid = @plugInHybrid, usual_vehicle_id = @usualVehicleId,
-         timed_command = @timedCommand,
+         timed_command = @timedCommand, camera_notify = @cameraNotify,
          updated_at = datetime('now') WHERE id = @id`,
+      ),
+      // Spec 251: through the device, so that the detection needs no binding.
+      getDetectionData: this.db.prepare(
+        `SELECT dd.id, dd.value, dd.enum_values, dd.last_updated FROM device_data dd
+          WHERE dd.category = 'camera_detection' AND dd.device_id IN (
+            SELECT d2.device_id FROM data_bindings b
+              JOIN device_data d2 ON d2.id = b.device_data_id WHERE b.equipment_id = ?)
+          ORDER BY dd.last_updated DESC LIMIT 1`,
+      ),
+      getCamerasNotifying: this.db.prepare(
+        `SELECT DISTINCT e.id, e.name, e.camera_notify FROM device_data dd
+           JOIN device_data d2 ON d2.device_id = dd.device_id
+           JOIN data_bindings b ON b.device_data_id = d2.id
+           JOIN equipments e ON e.id = b.equipment_id
+          WHERE dd.id = ? AND dd.category = 'camera_detection'
+            AND e.type = 'camera' AND e.enabled = 1 AND e.camera_notify IS NOT NULL`,
       ),
       updateEquipmentEnergyProfile: this.db.prepare(
         `UPDATE equipments SET energy_profile = ?, updated_at = datetime('now') WHERE id = ?`,
@@ -401,7 +438,8 @@ export class EquipmentManager {
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
                 dd.device_id, d.name as device_name, d.integration_id, dd.key, dd.type,
-                COALESCE(db.category_override, dd.category) as category,
+                COALESCE(db.user_category, db.category_override, dd.category) as category,
+                COALESCE(db.category_override, dd.category) as default_category, db.user_category,
                 dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
@@ -409,6 +447,8 @@ export class EquipmentManager {
          WHERE db.equipment_id = ?`,
       ),
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
+      setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
+      deviceDataCategory: this.db.prepare("SELECT category FROM device_data WHERE id = ?").pluck(),
 
       // OrderBinding
       insertOrderBinding: this.db.prepare(
@@ -576,7 +616,23 @@ export class EquipmentManager {
               ...items.filter((i) => !contractAlias(i.category)),
             ]
           : [...items];
+      // Spec 246 — a machine that runs a cycle binds what the contract lists,
+      // and no order. A name already taken is numbered, as the UI does, so a
+      // maker's point is never lost.
+      const cycleMachine = isCycleMachine(input.type);
       const bindWithFallback = (bind: (alias: string) => void, alias: string, key: string) => {
+        if (cycleMachine) {
+          for (let n = 1; n <= 9; n++) {
+            try {
+              bind(n === 1 ? alias : `${alias}_${n}`);
+              return;
+            } catch {
+              // taken: next number
+            }
+          }
+          this.logger.warn({ equipmentId: equipment.id, alias, key }, "Auto-binding skipped");
+          return;
+        }
         try {
           bind(alias);
         } catch {
@@ -598,12 +654,18 @@ export class EquipmentManager {
       // Bind all device data (sensors/state)
       for (const data of contractFirst(device.data)) {
         if (pilot && !pilot.dataKeys.includes(data.key)) continue;
-        const alias = vmcAlias[data.key] ?? contractAlias(data.category) ?? data.key;
+        if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
+        const alias =
+          vmcAlias[data.key] ??
+          (cycleMachine
+            ? cycleMachineAlias(data.category, data.type)
+            : contractAlias(data.category)) ??
+          data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
       }
 
       // Bind all device orders (commands)
-      for (const order of contractFirst(device.orders)) {
+      for (const order of cycleMachine ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
         const alias =
           input.type === "gate"
@@ -651,6 +713,7 @@ export class EquipmentManager {
     const orderBindings = this.getOrderBindingsWithDetails(id);
     const computedData = this.getComputedData(id);
     const timedAction = this.getTimedAction(id);
+    const cameraDetection = equipment.type === "camera" ? this.getCameraDetection(id) : null;
 
     // Spec 116: derive equipment status from bindings + backing devices.
     const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
@@ -669,6 +732,7 @@ export class EquipmentManager {
       ...(reason !== null ? { statusReason: reason } : {}),
       ...(computedData.length > 0 ? { computedData } : {}),
       ...(timedAction !== null ? { timedAction } : {}),
+      ...(cameraDetection ? { cameraDetection } : {}),
     };
   }
 
@@ -679,6 +743,7 @@ export class EquipmentManager {
       const orderBindings = this.getOrderBindingsWithDetails(eq.id);
       const computedData = this.getComputedData(eq.id);
       const timedAction = this.getTimedAction(eq.id);
+      const cameraDetection = eq.type === "camera" ? this.getCameraDetection(eq.id) : null;
       const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
       const { status, reason } = deriveEquipmentStatus(
         dataBindings,
@@ -694,8 +759,69 @@ export class EquipmentManager {
         ...(reason !== null ? { statusReason: reason } : {}),
         ...(computedData.length > 0 ? { computedData } : {}),
         ...(timedAction !== null ? { timedAction } : {}),
+        ...(cameraDetection ? { cameraDetection } : {}),
       };
     });
+  }
+
+  /** Spec 251: the kinds this camera reports and its last detection; null when it reports none. */
+  private getCameraDetection(id: string): EquipmentWithDetails["cameraDetection"] | null {
+    const row = this.stmts.getDetectionData.get(id) as
+      | {
+          id: string;
+          value: string | null;
+          enum_values: string | null;
+          last_updated: string | null;
+        }
+      | undefined;
+    if (!row) return null;
+    const value = parseJson(row.value);
+    const declared = parseJson(row.enum_values);
+    const kinds = declaredKinds(Array.isArray(declared) ? declared.map(String) : undefined);
+    // Only words Sowel does not know: nothing it could notify of.
+    if (kinds.length === 0) return null;
+    const at = toISOUtc(row.last_updated);
+    return {
+      dataId: row.id,
+      kinds,
+      last: typeof value === "string" && at ? { value, at } : null,
+    };
+  }
+
+  /** Spec 251: the cameras to notify for, when this device data is a detection. */
+  getCamerasNotifying(dataId: string): { id: string; name: string; notify: CameraNotify }[] {
+    const rows = this.stmts.getCamerasNotifying.all(dataId) as {
+      id: string;
+      name: string;
+      camera_notify: string;
+    }[];
+    return rows.flatMap(({ id, name, camera_notify }) => {
+      const notify = parseCameraNotify(camera_notify);
+      return notify ? [{ id, name, notify }] : [];
+    });
+  }
+
+  /** The column to store: absent keeps it, `null` or another type clears it. */
+  private resolveCameraNotify(
+    id: string,
+    type: string,
+    input: Partial<CameraNotify> | null | undefined,
+    existing: EquipmentRow,
+  ): string | null {
+    if (type !== "camera") {
+      if (input) throw new EquipmentError("Only a camera notifies of its detections", 400);
+      return null;
+    }
+    if (input === undefined) return existing.camera_notify;
+    if (input === null) return null;
+    const known = this.getCameraDetection(id)?.kinds ?? [];
+    if (known.length === 0) throw new EquipmentError("This camera reports no detection", 400);
+    const kinds = known.filter((k) => !input.kinds || input.kinds.includes(k));
+    if (kinds.length === 0) {
+      throw new EquipmentError(`This camera only reports: ${known.join(", ")}`, 400);
+    }
+    const throttleMs = input.throttleMs ?? DEFAULT_NOTIFY_THROTTLE_MS;
+    return JSON.stringify({ kinds, throttleMs } satisfies CameraNotify);
   }
 
   update(id: string, input: UpdateEquipmentInput): Equipment | null {
@@ -733,8 +859,11 @@ export class EquipmentManager {
           ? input.usualVehicleId
           : existing.usual_vehicle_id;
 
+    const cameraNotify = this.resolveCameraNotify(id, newType, input.cameraNotify, existing);
+
     this.stmts.updateEquipment.run({
       id,
+      cameraNotify,
       name: input.name ?? existing.name,
       zoneId: newZoneId,
       type: input.type ?? existing.type,
@@ -900,15 +1029,13 @@ export class EquipmentManager {
    * Spec 152 — re-infer `category_override` for all DATA bindings on a type
    * change (symmetric with retagOrderBindingOverrides). Keeps a `solar_state`
    * override consistent with the new type so aggregation / Analyse (which key on
-   * category, not alias) never mis-tag a channel after a type switch.
+   * category, not alias) never mis-tag a channel after a type switch. The
+   * owner's own choice (`user_category`, spec 245) is left alone.
    */
   private retagDataBindingOverrides(equipmentId: string, equipmentType: EquipmentType): void {
-    const rows = this.stmts.getDataBindingsByEquipment.all(equipmentId) as Array<{
-      id: string;
-      alias: string;
-    }>;
+    const rows = this.stmts.getDataBindingsByEquipment.all(equipmentId) as DataBindingRow[];
     for (const row of rows) {
-      const override = inferDataBindingCategory(equipmentType, row.alias);
+      const override = this.inferDataCategory(equipmentType, row.alias, row.device_data_id);
       this.stmts.updateDataBindingCategoryOverride.run(override, row.id);
     }
   }
@@ -968,7 +1095,7 @@ export class EquipmentManager {
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
     // solar_state so it never collides with the main on/off light_state.
-    const categoryOverride = inferDataBindingCategory(equipment.type, alias);
+    const categoryOverride = this.inferDataCategory(equipment.type, alias, deviceDataId);
 
     const id = randomUUID();
     try {
@@ -1121,6 +1248,89 @@ export class EquipmentManager {
       if (device) result.set(binding.id, device);
     }
     return result;
+  }
+
+  /** The category Sowel gives a binding over its device's, null for none. */
+  private inferDataCategory(
+    type: EquipmentType,
+    alias: string,
+    deviceDataId: string,
+  ): DataCategory | null {
+    const declared = this.stmts.deviceDataCategory.get(deviceDataId) as string | undefined;
+    return inferDataBindingCategory(type, alias, declared);
+  }
+
+  /**
+   * Spec 245 — gives the stored readings that are not a room's air their own
+   * category. At each startup, so it covers the update, the restore of an older
+   * backup, and a plugin that declares a reading better than it used to.
+   */
+  repairMeasureCategories(): void {
+    const setDeclared = this.db.prepare("UPDATE device_data SET category = ? WHERE id = ?");
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const readings = this.db
+        .prepare(
+          "SELECT id, key, category FROM device_data WHERE category IN ('temperature', 'humidity')",
+        )
+        .all() as { id: string; key: string; category: DataCategory }[];
+      for (const r of readings) {
+        const category = correctMeasureCategory(r.key, r.category);
+        if (category === r.category) continue;
+        setDeclared.run(category, r.id);
+        count++;
+      }
+      const bindings = this.db
+        .prepare(
+          `SELECT db.id, db.alias, db.category_override AS override, e.type, dd.category
+           FROM data_bindings db
+           JOIN equipments e ON e.id = db.equipment_id
+           JOIN device_data dd ON dd.id = db.device_data_id`,
+        )
+        .all() as {
+        id: string;
+        alias: string;
+        override: string | null;
+        type: EquipmentType;
+        category: string;
+      }[];
+      for (const b of bindings) {
+        const inferred = inferDataBindingCategory(b.type, b.alias, b.category);
+        if (inferred === b.override) continue;
+        // Only the temperatures: the other overrides are not this method's.
+        if (!MEASURE_OVERRIDES.has(b.override ?? inferred ?? "")) continue;
+        this.stmts.updateDataBindingCategoryOverride.run(inferred, b.id);
+        count++;
+      }
+      return count;
+    })();
+    if (repaired > 0)
+      this.logger.info({ repaired }, "Temperature and humidity categories repaired");
+  }
+
+  /**
+   * Spec 245 — what the owner says a temperature or a humidity measures: a probe
+   * in a freezer is not the room's air, and only they know. `null` goes back to
+   * what the device declares.
+   */
+  setDataBindingCategory(
+    equipmentId: string,
+    bindingId: string,
+    category: DataCategory | null,
+  ): void {
+    const binding = this.getDataBindingsWithValues(equipmentId).find((b) => b.id === bindingId);
+    if (!binding || !this.stmts.getDataBindingById.get(bindingId)) {
+      throw new EquipmentError("DataBinding not found", 404);
+    }
+    this.refuseMirroredId(equipmentId);
+    const byDefault = binding.defaultCategory ?? binding.category;
+    if (category !== null && !measureChoices(byDefault)?.includes(category)) {
+      throw new EquipmentError(`A "${byDefault}" reading cannot be a "${category}"`, 400);
+    }
+    // The default chosen again is no choice: it follows the device from then on.
+    this.stmts.setUserCategory.run(category === byDefault ? null : category, bindingId);
+    this.logger.info({ equipmentId, bindingId, category }, "DataBinding category updated");
+    this.emitEquipmentUpdated(equipmentId);
   }
 
   /** Set the historize flag on a data binding. NULL = category default, 1 = force ON, 0 = force OFF. */
@@ -1318,6 +1528,26 @@ export class EquipmentManager {
     return { id, events: changed ? [{ type: "equipment.updated", equipment }] : [] };
   }
 
+  /** Spec 245 — what the box's owner says each reading measures; true when one changed. */
+  private mirrorUserCategories(id: string, input: MirrorEquipmentInput): boolean {
+    let changed = false;
+    const bindings = this.stmts.getDataBindingsByEquipment.all(id) as DataBindingRow[];
+    for (const b of bindings) {
+      const said = input.dataBindings.find((x) => x.alias === b.alias)?.userCategory;
+      const byDefault = (b.category_override ??
+        this.stmts.deviceDataCategory.get(b.device_data_id)) as DataCategory;
+      // A newer box may name a category this Sowel does not know.
+      const category =
+        said !== undefined && measureChoices(byDefault)?.includes(said as DataCategory)
+          ? said
+          : null;
+      if (category === b.user_category) continue;
+      this.stmts.setUserCategory.run(category, b.id);
+      changed = true;
+    }
+    return changed;
+  }
+
   /** The bindings of a mirrored equipment made equal to the box's; true when one changed. */
   private mirrorBindings(id: string, type: EquipmentType, input: MirrorEquipmentInput): boolean {
     let changed = false;
@@ -1340,10 +1570,11 @@ export class EquipmentManager {
         equipmentId: id,
         deviceDataId,
         alias,
-        categoryOverride: inferDataBindingCategory(type, alias),
+        categoryOverride: this.inferDataCategory(type, alias, deviceDataId),
       });
       changed = true;
     }
+    if (this.mirrorUserCategories(id, input)) changed = true;
 
     const orders = this.stmts.getOrderBindingsByEquipment.all(id) as OrderBindingRow[];
     const wantedOrders = new Map<string, string>();
@@ -1869,6 +2100,20 @@ export class EquipmentManager {
         message: `Order dispatch failed: ${ctx.equipmentName} ${ctx.alias} (${ctx.lastError})`,
       });
     }
+  }
+
+  /**
+   * The integration was uninstalled: no later order can end its `order-fail:<id>`
+   * alarm, so end it here.
+   */
+  forgetIntegration(integrationId: string): void {
+    if (!this.failedIntegrations.delete(integrationId)) return;
+    this.eventBus.emit({
+      type: "system.alarm.resolved",
+      alarmId: `order-fail:${integrationId}`,
+      source: integrationId,
+      message: `${integrationId} was uninstalled`,
+    });
   }
 
   /**
@@ -2447,6 +2692,7 @@ export class EquipmentManager {
     value: unknown,
     previous: unknown,
     sourceTimestamp?: number,
+    isPrivate?: true,
   ): void {
     const bindings = this.stmts.getDataBindingsByDeviceData.all(dataId) as DataBindingRow[];
 
@@ -2458,8 +2704,8 @@ export class EquipmentManager {
           equipmentId: binding.equipment_id,
           equipmentName: equipment?.name,
           alias: binding.alias,
-          value,
-          previous,
+          value: isPrivate ? maskPrivateValue(value) : value,
+          previous: isPrivate ? maskPrivateValue(previous) : previous,
         },
         "Equipment binding propagated",
       );
@@ -2481,6 +2727,7 @@ export class EquipmentManager {
         value,
         previous,
         ...(sourceTimestamp !== undefined && { sourceTimestamp }),
+        ...(isPrivate && { private: true as const }),
       });
 
       // For gates, also emit derived abstract state
@@ -2560,6 +2807,7 @@ interface EquipmentRow {
   plug_in_hybrid: number;
   usual_vehicle_id: string | null;
   timed_command: string | null;
+  camera_notify: string | null;
   /** Spec 230 — set on an annex's equipments. */
   annex_id: string | null;
   annex_remote_id: string | null;
@@ -2577,6 +2825,8 @@ interface DataBindingRow {
   equipment_id: string;
   device_data_id: string;
   alias: string;
+  category_override: string | null;
+  user_category: string | null;
 }
 
 interface OrderBindingRow {
@@ -2599,6 +2849,9 @@ interface DataBindingJoinRow {
   key: string;
   type: string;
   category: string;
+  /** Spec 245 — the category without the owner's choice. */
+  default_category: string;
+  user_category: string | null;
   value: string | null;
   unit: string | null;
   enum_values: string | null;
@@ -2654,6 +2907,23 @@ function parseEnergyProfile(json: string | null): EnergyLoadProfile | undefined 
   } catch {
     return undefined;
   }
+}
+
+function parseJson(json: string | null): unknown {
+  if (json === null) return null;
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+/** Parse the camera_notify JSON column (spec 251); null when it says nothing usable. */
+function parseCameraNotify(json: string): CameraNotify | null {
+  const parsed = parseJson(json) as Partial<CameraNotify> | null;
+  if (!Array.isArray(parsed?.kinds) || typeof parsed.throttleMs !== "number") return null;
+  const kinds = parsed.kinds.filter(isDetectionKind);
+  return kinds.length > 0 ? { kinds, throttleMs: parsed.throttleMs } : null;
 }
 
 /**
@@ -2742,6 +3012,7 @@ function rowToEquipment(row: EquipmentRow): Equipment {
     ...(row.plug_in_hybrid === 1 && { plugInHybrid: true }),
     ...(row.usual_vehicle_id !== null && { usualVehicleId: row.usual_vehicle_id }),
     timedCommand: parseTimedCommand(row.timed_command),
+    ...(row.camera_notify !== null && { cameraNotify: parseCameraNotify(row.camera_notify) }),
     ...(row.annex_id ? { annexId: row.annex_id } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
@@ -2776,6 +3047,9 @@ function rowToDataBindingWithValue(row: DataBindingJoinRow): DataBindingWithValu
     key: row.key,
     type: row.type as DataType,
     category: row.category as DataCategory,
+    ...(row.user_category !== null
+      ? { defaultCategory: row.default_category as DataCategory }
+      : {}),
     value,
     unit: row.unit ?? undefined,
     enumValues,

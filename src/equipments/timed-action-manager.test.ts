@@ -104,6 +104,9 @@ function buildHarness() {
     throwDispatch: (error: Error) => {
       throws = error;
     },
+    heal: () => {
+      throws = null;
+    },
     of: <T extends EngineEvent["type"]>(type: T) => events.filter((e) => e.type === type),
   };
 }
@@ -280,6 +283,28 @@ describe("TimedActionManager", () => {
 
       await vi.advanceTimersByTimeAsync(60 * 60_000);
       expect(h.dispatches).toHaveLength(2);
+    });
+
+    it("the revert alarm ends on the next successful arm, and on equipment removal", async () => {
+      vi.useFakeTimers();
+      h.manager.start();
+      await h.manager.arm(h.gateId, ARM);
+      h.throwDispatch(new Error("integration unreachable"));
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      const resolved = () =>
+        h.of("system.alarm.resolved").map((e) => e.type === "system.alarm.resolved" && e.alarmId);
+      expect(resolved()).toEqual([]);
+
+      h.heal();
+      await h.manager.arm(h.gateId, ARM);
+      expect(resolved()).toEqual([`timed-action-failed:${h.gateId}:command`]);
+
+      // A new failure, then the equipment goes away.
+      h.throwDispatch(new Error("again"));
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      expect(h.of("system.alarm.raised")).toHaveLength(2);
+      h.eventBus.emit({ type: "equipment.removed", equipmentId: h.gateId } as never);
+      expect(resolved()).toHaveLength(2);
     });
 
     it("revertNow() sends it early, disarm() sends nothing", async () => {
