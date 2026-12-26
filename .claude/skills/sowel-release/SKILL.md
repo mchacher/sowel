@@ -57,6 +57,18 @@ The `verify-release-notes` job in `.github/workflows/release.yml` fails the whol
 
 1. List everything shipped since the last release: `git log v<last>..main --oneline --no-merges`. The notes must cover **all** merged PRs in that range, not just the latest change.
 2. Add a `### vX.Y.Z — YYYY-MM-DD { #vX-Y-Z }` block under the matching minor section in **both** `docs/release-notes.md` and `docs/release-notes.fr.md`. The explicit `{ #vX-Y-Z }` anchor is required (the in-app UpdatesSheet links to it).
+3. **Thank the contributors.** List the pull requests merged since the last tag by anyone but the maintainer and the bots:
+
+```bash
+gh pr list --state merged --base main --limit 200 \
+  --search "merged:>$(git log -1 --format=%cI v<last>) -author:mchacher -author:app/dependabot" \
+  --json number,title,author --jq '.[] | "@\(.author.login) #\(.number) \(.title)"'
+```
+
+If the list is not empty, the block ends with one line naming **every** author with **all** their pull requests, registry and docs ones included, in both files:
+
+- EN: `- Thanks to @alice (#101, #104) and @bob (#102).`
+- FR: `- Merci à @alice (#101, #104) et @bob (#102).`
 
 The same `verify-release-notes` job also runs `bash scripts/check-specs-index.sh released`
 (spec 167): no spec folder shipped in this release may still read `Unreleased` in
@@ -71,6 +83,7 @@ Recovery is the same as a missing anchor: fix the rows, amend the release commit
 `git tag -f vX.Y.Z && git push --force origin vX.Y.Z`.
 
 > **CHECK**: Both release-notes files have the new block with the `{ #vX-Y-Z }` anchor,
+> every contributor of the list is thanked with their pull requests,
 > and `check-specs-index.sh released` passes.
 
 ---
