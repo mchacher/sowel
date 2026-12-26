@@ -3268,11 +3268,11 @@
     "icon": "WashingMachine",
     "author": "luca95b",
     "repo": "luca95b/sowel-plugin-miele",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "tags": ["miele", "washing-machine", "appliance", "twindos"],
     "sowelVersion": ">=1.102.1",
     "owner": "luca95b",
-    "sha256": "e5cbc8c228730b2311d1d5e5fae11e24d2bd6ce0de75c72f6f4002d9ea450554",
+    "sha256": "b571108b424fbc74620e478225a345ba86a3fbe08d6dff8ee33b4768af452275",
     "connection": {
       "name": {
         "en": "Miele washing machine",
