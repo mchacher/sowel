@@ -3259,5 +3259,86 @@
         "placeholder": "Min 30, default 60"
       }
     ]
+  },
+  {
+    "id": "miele",
+    "type": "integration",
+    "name": "Miele",
+    "description": "Miele washing machines: state, program, consumption, detergent levels (read-only)",
+    "icon": "WashingMachine",
+    "author": "luca95b",
+    "repo": "luca95b/sowel-plugin-miele",
+    "version": "0.2.0",
+    "tags": ["miele", "washing-machine", "appliance", "twindos"],
+    "sowelVersion": ">=1.102.1",
+    "owner": "luca95b",
+    "sha256": "e5cbc8c228730b2311d1d5e5fae11e24d2bd6ce0de75c72f6f4002d9ea450554",
+    "connection": {
+      "name": {
+        "en": "Miele washing machine",
+        "fr": "Lave-linge Miele"
+      },
+      "examples": {
+        "en": "Connected washing machines",
+        "fr": "Lave-linge connectés"
+      },
+      "group": "devices",
+      "account": "Miele",
+      "portal": "developer.miele.com",
+      "keywords": ["miele", "lave-linge", "washing machine", "twindos"],
+      "kind": "account",
+      "guide": {
+        "how": {
+          "en": "Add it in the Miele app first. Then read the list again here.",
+          "fr": "Ajoutez-le d'abord dans l'application Miele. Relisez ensuite la liste ici."
+        }
+      },
+      "settings": {
+        "client_id": {
+          "label": {
+            "en": "Client ID",
+            "fr": "Identifiant client"
+          }
+        },
+        "client_secret": {
+          "label": {
+            "en": "Client secret",
+            "fr": "Secret client"
+          }
+        },
+        "redirect_uri": {
+          "label": {
+            "en": "Return address",
+            "fr": "Adresse de retour"
+          },
+          "help": {
+            "en": "The address you open Sowel with, followed by /api/v1/plugins/miele/oauth/callback.",
+            "fr": "L'adresse à laquelle vous ouvrez Sowel, suivie de /api/v1/plugins/miele/oauth/callback."
+          },
+          "pattern": "https?://\\S+"
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "redirect_uri",
+        "label": "Redirect URI",
+        "type": "text",
+        "required": true,
+        "placeholder": "http(s)://<your Sowel address>/api/v1/plugins/miele/oauth/callback"
+      }
+    ]
   }
 ]
