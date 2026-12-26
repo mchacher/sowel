@@ -7,11 +7,12 @@ import type { AuditLogger } from "../../core/audit-logger.js";
 import type { UserRole } from "../../shared/types.js";
 import { pathIsUnder, requireAdmin } from "../../auth/auth-middleware.js";
 import { buildActor } from "../audit-context.js";
-import { nonEmptyString } from "../schemas.js";
+import { newUsername, nonEmptyString } from "../schemas.js";
 
 // Input schema (issue #452) for POST /users. Old guards: `!username ||
 // !password || !displayName` (bare, no trim), `password.length < 6`, and an
-// optional-role enum check. nonEmptyString matches the truthiness guards;
+// optional-role enum check. nonEmptyString matches the truthiness guards,
+// except for the username, which must not be blank (#1580);
 // password gets minLength 6. `role` is optional and enum-checked. The 409
 // unique-username check and admin gating (onRequest hook) stay as-is, both
 // running in the same order as before (403 hook -> body 400 -> 409).
@@ -19,7 +20,7 @@ const createUserBodySchema = {
   type: "object",
   required: ["username", "password", "displayName"],
   properties: {
-    username: nonEmptyString,
+    username: newUsername,
     password: { type: "string", minLength: 6 },
     displayName: nonEmptyString,
     role: { enum: ["admin", "standard"] },
@@ -98,7 +99,7 @@ export function registerUserRoutes(app: FastifyInstance, deps: UsersDeps): void 
       targetType: "user",
       targetId: user.id,
       ip: request.ip,
-      meta: { username, role: role ?? "standard" },
+      meta: { username: user.username, role: role ?? "standard" },
     });
 
     return reply.code(201).send(user);

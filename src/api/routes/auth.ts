@@ -4,7 +4,7 @@ import { AuthError } from "../../auth/auth-service.js";
 import type { UserManager } from "../../auth/user-manager.js";
 import type { Logger } from "../../core/logger.js";
 import type { AuditLogger } from "../../core/audit-logger.js";
-import { nonEmptyString } from "../schemas.js";
+import { newUsername, nonEmptyString } from "../schemas.js";
 
 // Input schemas (issue #452 / #482). login/refresh had bare `!x` guards (no
 // trim), so nonEmptyString matches. /auth/setup is schema-validated too (#482):
@@ -30,7 +30,7 @@ const refreshBodySchema = {
 };
 
 // First-run admin creation. `password` min length 6 reproduces the old
-// `!password || password.length < 6`; username/displayName use nonEmptyString
+// `!password || password.length < 6`; displayName uses nonEmptyString
 // (old bare `!x`). `language` is an optional string (old took it verbatim,
 // defaulting to "fr"); only a non-string language, which was never valid, is
 // newly rejected.
@@ -38,7 +38,7 @@ const setupBodySchema = {
   type: "object",
   required: ["username", "password", "displayName"],
   properties: {
-    username: nonEmptyString,
+    username: newUsername,
     password: { type: "string", minLength: 6 },
     displayName: nonEmptyString,
     language: { type: "string" },

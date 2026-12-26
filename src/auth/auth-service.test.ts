@@ -60,6 +60,23 @@ describe("AuthService", () => {
       expect(result).toEqual({ mfaRequired: true, mfaToken: expect.any(String) });
     });
 
+    it("accepts spaces around the username, never around the password (#1580)", async () => {
+      expect(await auth.login("alice ", "test-fixture-password")).toHaveProperty("accessToken");
+      expect(await auth.login(" alice", "test-fixture-password")).toHaveProperty("accessToken");
+      await expect(auth.login("alice ", "test-fixture-password ")).rejects.toThrow(
+        "Invalid credentials",
+      );
+    });
+
+    it("still asks for the second factor when the username has a trailing space (#1580)", async () => {
+      const setup = await mfa.beginEnrollment(userId, "alice");
+      const code = await totp.generate({ secret: setup.secret });
+      await mfa.confirmEnrollment(userId, code);
+
+      const result = await auth.login("alice ", "test-fixture-password");
+      expect(result).toEqual({ mfaRequired: true, mfaToken: expect.any(String) });
+    });
+
     it("skips MFA and returns full tokens when a valid trusted-device token is presented", async () => {
       const setup = await mfa.beginEnrollment(userId, "alice");
       const code = await totp.generate({ secret: setup.secret });

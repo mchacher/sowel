@@ -14,3 +14,6 @@ export const descriptionField = { type: ["string", "null"], maxLength: 500 };
  * `nameField` where the old code did not `.trim()`.
  */
 export const nonEmptyString = { type: "string", minLength: 1 };
+
+/** The username of a new account: not blank, since createUser trims it (#1580). */
+export const newUsername = { type: "string", pattern: "\\S" };

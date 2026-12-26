@@ -120,6 +120,15 @@ describe("login — MFA challenge (spec 151)", () => {
     expect(api.authLogin).toHaveBeenCalledWith("alice", "pw", "trusted-tok-1");
   });
 
+  it("finds the trusted-device token when the username has surrounding spaces (#1580)", async () => {
+    localStorage.setItem("sowel_trusted_device_alice", "trusted-tok-1");
+    api.authLogin.mockResolvedValue(tokens());
+
+    await useAuth.getState().login("alice ", "pw");
+
+    expect(api.authLogin).toHaveBeenCalledWith("alice ", "pw", "trusted-tok-1");
+  });
+
   it("passes undefined when no trusted-device token is stored for that username", async () => {
     api.authLogin.mockResolvedValue(tokens());
 
@@ -181,6 +190,16 @@ describe("verifyMfa", () => {
   it("saves the returned trustedDeviceToken under the username that just logged in", async () => {
     api.authLogin.mockResolvedValue({ mfaRequired: true, mfaToken: "mfa-tok-1" });
     await useAuth.getState().login("alice", "pw");
+
+    api.authMfaVerify.mockResolvedValue({ ...tokens(), trustedDeviceToken: "new-trusted-tok" });
+    await useAuth.getState().verifyMfa("123456", { trustDevice: true });
+
+    expect(localStorage.getItem("sowel_trusted_device_alice")).toBe("new-trusted-tok");
+  });
+
+  it("saves the trustedDeviceToken under the username without surrounding spaces (#1580)", async () => {
+    api.authLogin.mockResolvedValue({ mfaRequired: true, mfaToken: "mfa-tok-1" });
+    await useAuth.getState().login("alice ", "pw");
 
     api.authMfaVerify.mockResolvedValue({ ...tokens(), trustedDeviceToken: "new-trusted-tok" });
     await useAuth.getState().verifyMfa("123456", { trustDevice: true });

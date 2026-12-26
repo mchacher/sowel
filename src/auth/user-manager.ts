@@ -72,15 +72,16 @@ export class UserManager {
 
     this.stmts.insert.run({
       id,
-      username: input.username,
+      username: input.username.trim(),
       displayName: input.displayName,
       passwordHash,
       role: input.role,
       preferences: JSON.stringify(preferences),
     });
 
-    this.logger.info({ userId: id, username: input.username, role: input.role }, "User created");
-    return this.getById(id)!;
+    const user = this.getById(id)!;
+    this.logger.info({ userId: id, username: user.username, role: input.role }, "User created");
+    return user;
   }
 
   getById(id: string): User | null {
@@ -89,7 +90,9 @@ export class UserManager {
   }
 
   getByUsername(username: string): (User & { passwordHash: string }) | null {
-    const row = this.stmts.getByUsername.get(username) as UserRow | undefined;
+    // Exact match first: an existing account may be stored with a space (#1580).
+    const row = (this.stmts.getByUsername.get(username) ??
+      this.stmts.getByUsername.get(username.trim())) as UserRow | undefined;
     if (!row) return null;
     return { ...rowToUser(row), passwordHash: row.password_hash };
   }
