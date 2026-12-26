@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Power } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
+import { useShownOffline } from "./useShownOffline";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
 import { findOrderByCategory, findMainOnOffOrder, relayStateOn } from "./bindingUtils";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
@@ -30,6 +31,8 @@ export function LightControl({
   );
 
   const isOn = relayStateOn(equipment.dataBindings);
+  // #1578: offline, the last state is not current: grey, and the button names its action.
+  const offline = useShownOffline(equipment);
 
   const deviceBrightness = brightnessBinding
     ? typeof brightnessBinding.value === "number"
@@ -109,7 +112,7 @@ export function LightControl({
           className={`
             p-2 rounded-sm transition-colors duration-150 cursor-pointer
             ${
-              isOn
+              isOn && !offline
                 ? "bg-active text-on-active hover:bg-active/80"
                 : "bg-border-light text-text-tertiary hover:bg-border hover:text-text-secondary"
             }
@@ -134,7 +137,7 @@ export function LightControl({
             flex items-center gap-2 px-4 py-2 rounded-sm text-small font-medium
             transition-colors duration-150
             ${
-              isOn
+              isOn && !offline
                 ? "bg-active text-on-active hover:bg-active/80"
                 : "bg-border-light text-text-secondary hover:bg-border hover:text-text"
             }
@@ -142,7 +145,11 @@ export function LightControl({
           `}
         >
           <Power size={16} strokeWidth={1.5} />
-          {executing ? "..." : isOn ? t("common.on") : t("common.off")}
+          {executing
+            ? "..."
+            : offline
+              ? t(isOn ? "controls.turnOff" : "controls.turnOn")
+              : t(isOn ? "common.on" : "common.off")}
         </button>
       )}
 

@@ -22,6 +22,7 @@ import { ZoneWidget } from "./ZoneWidget";
 import { IconPicker } from "./IconPicker";
 import { BindingsPicker } from "./BindingsPicker";
 import { MobileWidgetCard } from "./MobileWidgetCard";
+import { useTileOffline } from "./offline-tile";
 import { TapGlyph } from "./TapGlyph";
 import { TimedEquipmentWidget } from "./TimedEquipmentWidget";
 import { TileEquipmentContext } from "../equipments/order-outcome";
@@ -455,8 +456,6 @@ function WidgetRenderer({
   onConfirmAction?: () => void;
   editMode?: boolean;
 }) {
-  const { t } = useTranslation();
-
   // Spec 169 — a recipe tile serves itself from the recipes store: its content
   // comes from the instance state, not from the equipment/zone maps threaded
   // through this renderer.
@@ -489,16 +488,14 @@ function WidgetRenderer({
 
     // On mobile: ALL equipment widgets use compact MobileWidgetCard
     if (isMobile) {
-      const mobileClick = editMode
-        ? undefined
-        : getMobileClickAction(widget, equipment, t, onExecuteOrder, onOpenDetail, onConfirmAction);
       return (
-        <MobileWidgetCard
+        <MobileEquipmentTile
           widget={widget}
           equipment={equipment}
           equipmentZone={equipmentZone}
-          onClick={mobileClick?.run}
-          tapKind={mobileClick?.kind}
+          onExecuteOrder={onExecuteOrder}
+          onOpenDetail={onOpenDetail}
+          onConfirmAction={onConfirmAction}
           editMode={editMode}
         />
       );
@@ -543,6 +540,48 @@ function WidgetRenderer({
     );
   }
   return null;
+}
+
+function MobileEquipmentTile({
+  widget,
+  equipment,
+  equipmentZone,
+  onExecuteOrder,
+  onOpenDetail,
+  onConfirmAction,
+  editMode,
+}: {
+  widget: DashboardWidget;
+  equipment: EquipmentWithDetails;
+  equipmentZone?: string;
+  onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>;
+  onOpenDetail?: () => void;
+  onConfirmAction?: () => void;
+  editMode?: boolean;
+}) {
+  const { t } = useTranslation();
+  const offline = useTileOffline(equipment);
+  const click = editMode
+    ? undefined
+    : getMobileClickAction(
+        widget,
+        equipment,
+        t,
+        onExecuteOrder,
+        onOpenDetail,
+        onConfirmAction,
+        offline,
+      );
+  return (
+    <MobileWidgetCard
+      widget={widget}
+      equipment={equipment}
+      equipmentZone={equipmentZone}
+      onClick={click?.run}
+      tapKind={click?.kind}
+      editMode={editMode}
+    />
+  );
 }
 
 // Family types for zone widget filtering

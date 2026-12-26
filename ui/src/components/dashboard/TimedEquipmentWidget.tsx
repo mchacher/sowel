@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Loader2, TimerReset, X } from "lucide-react";
 import { WidgetCard } from "./WidgetCard";
 import { TapGlyph } from "./TapGlyph";
+import { OfflineTile } from "./OfflineTile";
+import { useTileOffline } from "./offline-tile";
+import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { armTimedCommand, cancelTimedCommand } from "../../api";
 import { TimedCountdown } from "../equipments/TimedCountdown";
 import { useEquipments } from "../../store/useEquipments";
@@ -49,6 +52,7 @@ export function TimedEquipmentWidget({
   // nor the cancel: the confirmation precedes the arming, not its undoing.
   const { guardGate, element: confirmElement } = useGuardedAction();
 
+  const offline = useTileOffline(equipment);
   const configured = equipment.timedCommand;
   const running = equipment.timedAction;
   const minutes = configured ? Math.round(configured.durationMs / 60_000) : 0;
@@ -99,6 +103,10 @@ export function TimedEquipmentWidget({
       : t("dashboard.timed.next", { count: Math.round(running.nextDurationMs / 60_000) })
     : t("dashboard.timed.arm", { count: minutes });
 
+  // #1578: an offline equipment arms nothing. A countdown already running stays, with its cancel.
+  if (offline && !running)
+    return <OfflineTile label={label} sublabel={sublabel} equipment={equipment} />;
+
   return (
     <>
       <WidgetCard
@@ -146,7 +154,8 @@ export function TimedEquipmentWidget({
           )}
         </div>
 
-        <div className="shrink-0 flex justify-center pt-1">
+        <div className="shrink-0 flex flex-wrap justify-center gap-1 pt-1">
+          {offline && <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />}
           {running ? (
             <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-active-bg text-active-ink">
               <TimedCountdown action={running} />
@@ -167,7 +176,7 @@ export function TimedEquipmentWidget({
         <div className="shrink-0 flex justify-center gap-3 pt-1">
           <button
             onClick={arm}
-            disabled={busy || editMode || inert}
+            disabled={busy || editMode || inert || offline}
             title={nextPress}
             className={`w-10 h-10 flex items-center justify-center rounded-sm transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed ${
               running ? "!border-active !text-active-ink !bg-active-bg" : ""

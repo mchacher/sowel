@@ -83,6 +83,14 @@ describe("metering plug sheet (spec 255)", () => {
     expect(screen.queryByRole("button", { name: /Turn o/ })).toBeNull();
   });
 
+  it("offline: no state that reads as current, and the button stays (#1578)", async () => {
+    const send = await open(all, { status: "offline" });
+    expect(screen.getByText("Disconnected")).toBeTruthy();
+    expect(screen.queryByText("On")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("says that the annex of the plug is unreachable (spec 230)", async () => {
     useAnnexes.setState({
       loaded: true,

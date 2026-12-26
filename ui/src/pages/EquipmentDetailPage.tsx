@@ -9,6 +9,7 @@ import { getHistoryBindings, setHistorize } from "../api";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { LightControl } from "../components/equipments/LightControl";
 import { SolarControl } from "../components/equipments/SolarControl";
+import { useShownOffline } from "../components/equipments/useShownOffline";
 import { findOrderByCategory, findMainOnOffOrder } from "../components/equipments/bindingUtils";
 import { ShutterControl } from "../components/equipments/ShutterControl";
 import { ThermostatCard } from "../components/equipments/ThermostatCard";
@@ -63,6 +64,7 @@ import { FamilyPanel } from "../components/equipments/FamilyPanel";
 import { MediaPlayerPanel } from "../components/equipments/MediaPlayerPanel";
 import { AppliancePanel } from "../components/equipments/AppliancePanel";
 import { isCycleMachine } from "../lib/cycle-machine-contract";
+import { familyOf, tileClasses } from "../lib/equipment-family";
 import {
   ArrowLeft,
   Loader2,
@@ -208,6 +210,7 @@ export function EquipmentDetailPage() {
     status: "online",
   };
   const equipmentState = useEquipmentState(equipment ?? EMPTY);
+  const offline = useShownOffline(equipment ?? EMPTY);
 
   // Eagerly load history bindings so HistoryPanel can render immediately
   const loadHistoryBindings = useCallback(async () => {
@@ -317,7 +320,12 @@ export function EquipmentDetailPage() {
         <div className="flex items-center gap-3 min-w-0">
           {/* Spec 208 — the tile of its family, as in the Maison rows. */}
           <div
-            className={`w-10 h-10 shrink-0 rounded-md flex items-center justify-center ${equipmentState.iconColor}`}
+            className={`w-10 h-10 shrink-0 rounded-md flex items-center justify-center ${
+              // #1578: as in the list, an offline equipment never looks on.
+              offline
+                ? `opacity-55 ${tileClasses(familyOf(equipment), false)}`
+                : equipmentState.iconColor
+            }`}
           >
             {equipmentState.iconElement}
           </div>

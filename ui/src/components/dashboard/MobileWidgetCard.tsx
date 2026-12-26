@@ -81,7 +81,8 @@ import { TapGlyph } from "./TapGlyph";
 import { gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
-import { shownStatus } from "../../lib/shown-status";
+import { OfflineIcon } from "./OfflineTile";
+import { useTileOffline } from "./offline-tile";
 import { isMonitoringOff } from "../../lib/cameras";
 import { ForecastConfidenceMark } from "./ForecastConfidenceMark";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
@@ -119,7 +120,16 @@ export function MobileWidgetCard({
   // Two half-width columns on a phone: joining the zone to the title would cut
   // it off exactly where it starts to disambiguate. Own line, quieter.
   const zone = widget.label ? undefined : equipmentZone;
-  const { icon, stateLines, footer } = useMobileState(widget, equipment, t);
+  const live = useMobileState(widget, equipment, t);
+  // #1578: offline, one tile for every type, as on a computer.
+  const offline = useTileOffline(equipment);
+  const { icon, stateLines, footer } = offline
+    ? {
+        icon: <OfflineIcon equipment={equipment} iconKey={widget.icon} />,
+        stateLines: [],
+        footer: <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />,
+      }
+    : live;
   // Spec 196 — the corner says what a tap does; a tile that does nothing is a
   // plain block that does not press, and edit mode shows no gesture.
   const gesture = !editMode && onClick ? tapKind : undefined;
@@ -148,7 +158,7 @@ export function MobileWidgetCard({
         <CardModePills equipmentId={equipment.id} size="sm" />
       </div>
 
-      {equipment.type === "camera" ? (
+      {equipment.type === "camera" && !offline ? (
         <div className="flex-1 min-h-0 w-full mt-1">
           <CameraPicture camera={equipment} />
           {/* The shield says « off »: a screen reader needs the other states too. */}
@@ -461,14 +471,6 @@ function useMobileState(
 
   if (isSensor) {
     const sensorIcon = renderWidgetStateIcon(widget.icon, <MultiSensorIcon />);
-    // #1496: offline, the badge replaces the last readings, as on the desktop tile.
-    if (equipment.type === "sensor" && shownStatus(equipment) === "offline") {
-      return {
-        icon: sensorIcon,
-        stateLines: [],
-        footer: <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />,
-      };
-    }
     const allSensorBindings = getSensorBindings(equipment.dataBindings);
     const visibleBindings = widget.config?.visibleBindings;
     const sensorBindings =

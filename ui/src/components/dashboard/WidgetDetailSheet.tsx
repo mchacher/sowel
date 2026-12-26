@@ -46,6 +46,8 @@ import { resolveSetpoint, setpointLevel, zoneSetpointBounds } from "../equipment
 import { SensorValues } from "../equipments/SensorValues";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { shownStatus } from "../../lib/shown-status";
+import { useShownOffline } from "../equipments/useShownOffline";
+import { atRest } from "./offline-tile";
 import {
   booleanSensorTone,
   formatSensorValue,
@@ -1818,10 +1820,13 @@ function MeteringPlugDetailContent({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
   const annexOrders = useAnnexOrders(equipment, onExecuteOrder);
+  const offline = useShownOffline(equipment);
   // The tile's own descriptor, so the two cannot disagree (spec 149).
   const presentation = resolveWidgetPresentation(widget, equipment, t);
   if (!presentation) return null;
   const toggle = presentation.controls.find((c) => c.kind === "toggle");
+  // #1578: offline, the state is only the last one known, so it is not shown.
+  const shown = offline ? resolveWidgetPresentation(widget, atRest(equipment), t) : presentation;
 
   const handleToggle = async () => {
     if (executing || !toggle) return;
@@ -1837,17 +1842,19 @@ function MeteringPlugDetailContent({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2">
         <div className="h-16 flex items-center justify-center">
-          <div className="scale-[0.6]">{presentation.icon({ surface: "detail" })}</div>
+          <div className="scale-[0.6]">{shown?.icon({ surface: "detail" })}</div>
         </div>
-        <span
-          className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${
-            presentation.isActive
-              ? "bg-active-bg text-active-ink"
-              : "bg-border-light text-text-tertiary"
-          }`}
-        >
-          {presentation.state.primary}
-        </span>
+        {!offline && (
+          <span
+            className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${
+              presentation.isActive
+                ? "bg-active-bg text-active-ink"
+                : "bg-border-light text-text-tertiary"
+            }`}
+          >
+            {presentation.state.primary}
+          </span>
+        )}
       </div>
 
       {toggle && equipment.enabled && (

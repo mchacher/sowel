@@ -50,3 +50,30 @@ describe("LightControl — declared brightness range (#933)", () => {
     expect(screen.getByRole("slider").getAttribute("max")).toBe("254");
   });
 });
+
+describe("LightControl — offline (#1578)", () => {
+  const relay = (status: string, value: boolean) =>
+    ({
+      ...dimmer(0, {}),
+      type: "switch",
+      status,
+      dataBindings: [{ id: "s", alias: "state", category: "light_state", type: "boolean", value }],
+      orderBindings: [{ id: "o", alias: "state", category: "light_toggle", type: "boolean" }],
+    }) as unknown as EquipmentWithDetails;
+
+  it.each([
+    ["offline", true, "Turn off", false],
+    ["offline", false, "Turn on", false],
+    ["online", true, "On", true],
+    ["degraded", true, "On", true],
+  ])("%s, last known on: %s, reads « %s », amber: %s", (status, value, text, amber) => {
+    render(<LightControl equipment={relay(status, value)} onExecuteOrder={noop} />);
+    const button = screen.getByRole("button", { name: text });
+    expect(button.className.includes("bg-active ")).toBe(amber);
+  });
+
+  it("is grey in the list too, and names its action", () => {
+    render(<LightControl equipment={relay("offline", true)} onExecuteOrder={noop} compact />);
+    expect(screen.getByTitle("Turn off").className).not.toContain("bg-active ");
+  });
+});
