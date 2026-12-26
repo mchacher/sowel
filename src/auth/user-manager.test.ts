@@ -105,7 +105,9 @@ describe("UserManager", () => {
     });
 
     it("getByUsername ignores surrounding spaces, but an exact match wins (#1580)", async () => {
-      const spaced = await makeAdmin({ username: "alice " });
+      const spaced = await makeAdmin();
+      // Accounts created before #1580 may be stored with a space.
+      db.prepare("UPDATE users SET username = 'alice ' WHERE id = ?").run(spaced.id);
       const plain = await makeAdmin();
 
       expect(manager.getByUsername(" alice")?.id).toBe(plain.id);

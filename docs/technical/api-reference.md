@@ -54,6 +54,8 @@ Public endpoints -- no auth required for `status` and `setup`.
 | `POST` | `/api/v1/auth/refresh` | Refresh access token. Body: `{ refreshToken }`. Returns new token pair.                                                                                                                                                                                                                                                                                                                          |
 | `POST` | `/api/v1/auth/logout`  | Invalidate refresh token. Body: `{ refreshToken }`. Returns 204.                                                                                                                                                                                                                                                                                                                                 |
 
+Spaces around `username` are ignored at login. They are removed when an account is created (`/auth/setup` and `POST /api/v1/users`), and a username made only of spaces is refused with `400`. The password is always taken as typed.
+
 ---
 
 ## Two-Factor Authentication (MFA)

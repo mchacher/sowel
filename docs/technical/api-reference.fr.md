@@ -53,6 +53,8 @@ Endpoints publics, aucune auth requise pour `status` et `setup`.
 | `POST` | `/api/v1/auth/refresh` | Rafraîchit le token d'accès. Body : `{ refreshToken }`. Retourne une nouvelle paire de tokens.                                                      |
 | `POST` | `/api/v1/auth/logout`  | Invalide le refresh token. Body : `{ refreshToken }`. Retourne 204.                                                                                 |
 
+Les espaces autour de `username` sont ignorés à la connexion. Ils sont retirés à la création d'un compte (`/auth/setup` et `POST /api/v1/users`), et un nom d'utilisateur composé uniquement d'espaces est refusé avec `400`. Le mot de passe est toujours pris tel quel.
+
 ---
 
 ## Rôles et autorisation

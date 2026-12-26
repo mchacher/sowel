@@ -72,15 +72,16 @@ export class UserManager {
 
     this.stmts.insert.run({
       id,
-      username: input.username,
+      username: input.username.trim(),
       displayName: input.displayName,
       passwordHash,
       role: input.role,
       preferences: JSON.stringify(preferences),
     });
 
-    this.logger.info({ userId: id, username: input.username, role: input.role }, "User created");
-    return this.getById(id)!;
+    const user = this.getById(id)!;
+    this.logger.info({ userId: id, username: user.username, role: input.role }, "User created");
+    return user;
   }
 
   getById(id: string): User | null {
