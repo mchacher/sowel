@@ -60,6 +60,7 @@ A camera now shows its picture on the dashboard and can be switched on or off fr
 - New community plugin: **Enphase Envoy** (#1540), by Arnaud Plat. It reads an Enphase gateway on your network: production, grid, consumption and each micro-inverter.
 - Plugin, to update from **Connections**: **Netatmo Camera 1.2.1** (#1546) says what each model can detect: persons, animals and vehicles outdoors, persons and animals for the Indoor Camera Advance. Without this update, Sowel also offers movements.
 - Docs: [Be notified of a detection](user/equipments.md#be-notified-of-a-detection), the camera tile in [Dashboard](user/dashboard.md), and the picture's parameters in the [API reference](technical/api-reference.md).
+- Thanks to @ArnaudPLAT (#1540).
 
 ---
 
@@ -162,6 +163,7 @@ Integrations and the services they need are now on one page, from the installati
   - Samsung SmartThings 2.2.0 reports the washer's phase in Sowel's words and says when a cycle is finished. An alarm set on `ready` still works, one reading later than before.
   - Appliance cycle 0.2.0 accepts the washing machine type. State Watch 3.2.0 names every state of a machine.
 - Docs: the new [Connections](user/connections.md) page, with [Services](user/services.md) and [Plugins](user/plugins.md) shortened; sensors and washing machines in [Equipments](user/equipments.md), the tiles in [Dashboard](user/dashboard.md), and the kinds of measure and machines that run a cycle in [Plugin development](technical/plugin-development.md).
+- Thanks to @computingify (#1477) and @luca95b (#1488, #1489).
 
 ---
 
@@ -196,6 +198,7 @@ You could see your recipes one room at a time only. They now have their own page
   - Motion Light 1.1.3 and Motion Light (Dimmable) 1.0.3: the lights stay off once the maximum duration has switched them off.
 - Dependencies: es-toolkit 1.54.0 in the UI (#1461). Tests of the Solite client no longer depend on the machine's speed (#1480).
 - Docs: the Recipes page in [Recipes](user/recipes.md), [Plugins](user/plugins.md), the room history in [Zones](user/zones.md), what a backup contains in [Deployment](technical/deployment.md), and the stop reasons in [Recipe development](technical/recipe-development.md).
+- Thanks to @computingify (#1458).
 
 ---
 
@@ -217,6 +220,7 @@ To use Zigbee, you had to install a broker and Zigbee2MQTT beside Sowel, in a te
 - Fix (ui): **the pool pump icon is readable again** (#1434, #1435). Its pressure gauge looked like a « no entry » sign, mostly in dark mode.
 - Plugins: seven integrations now say they need a broker, so Sowel can fill in its address and password when you install or link the service from their panel: Zigbee2MQTT 2.12.0, LoRa2MQTT 2.4.0, Shelly MQTT 1.4.0, Tasmota 1.2.0, Somfy RTS Bridge 1.3.0, Sowel Displays 0.4.0 and APsystems 0.4.0 (#1449). Update them from the Plugins page. Settings you entered yourself are kept.
 - Docs: the new [Services](user/services.md) page, the thermostat tile in [Dashboard](user/dashboard.md), the menu in [Zones](user/zones.md), [Managed services](technical/deployment.md#managed-services-spec-238) in Deployment, and `requires` in [Plugin development](technical/plugin-development.md).
+- Thanks to @luca95b (#1437).
 
 ---
 
@@ -231,6 +235,7 @@ Tapping a thermostat on the dashboard now opens everything its equipment page of
 - Fix (integrations): **Save starts a stopped integration once it is ready** (#1425, #1427). On an enabled integration that is not running, with its required fields filled, the button reads **Save and start**. A disabled integration still only saves.
 - Registry: two community integrations by @luca95b, available since their merge: **SUPLA MQTT** (SUPLA channels over MQTT, thermostat orders optional, #1422) and **ESPHome** (nodes over the native API, #1426). The 0.1 °C setpoint step of SUPLA MQTT takes effect with this release.
 - Docs: the thermostat panel in [Dashboard](user/dashboard.md), **Save and start** in [Getting started](user/getting-started.md), `step` in [Plugin development](technical/plugin-development.md).
+- Thanks to @luca95b (#1422, #1423, #1426).
 
 ---
 
@@ -245,6 +250,7 @@ A visitor who taps the disc on the shared access page, instead of sliding it up,
 - Fix (ui): **only « New chart » is highlighted on the empty Analyse page** (#1419, #1420). The Analyse header was highlighted too, just above it.
 - Security (deps): semver 7.8.6, fixing a ReDoS in version range parsing (#1418). Dependency updates: backend, UI, toolchains and GitHub Actions (#1410 to #1414).
 - Docs: the tap demonstration in [Shared access](user/shared-access.md).
+- Thanks to @computingify (#1408).
 
 ---
 
@@ -342,6 +348,7 @@ Sowel can now attach a Solite, the small Zigbee box that runs an outbuilding on 
 - Feat (ui): **a share icon on the shared-access guest page** (#1364). One tap opens the sheet on « Share this access ».
 - Fix (ws): **the app resyncs when it comes back from the background** (#1353). A phone app suspended with a dead socket refetches every store after 30 s hidden, and a ping replaces a socket silent for 5 s. A car no longer shows unplugged for hours.
 - Maintenance: dependency updates (#1356, #1358, #1359, #1361 to #1363, #1365 to #1370), including @fastify/static 11 and the minimatch and glob advisories. Registry: renault 0.3.0 (#1354).
+- Thanks to @computingify (#1364).
 
 ---
 
@@ -403,6 +410,7 @@ Electric heaters on a pilot-wire module now get their real modes. An integration
 - Feat (recipes): **today's extremes on every thermometer, and history for recipes** (spec 211, #1315). Any equipment with a temperature binding keeps today's minimum and maximum, not only weather stations. Recipes get a bounded, read-only `ctx.helpers.history.query()` (hourly or daily, up to 7 days, complete periods only).
 - Docs: the host setup page explains which broker URL to use from the container (#1317); the manual links back to the showcase site and its articles (spec 209, #1313); a stable anchor for the spec 214 section (#1281); a roadmap folder with the AI recipes and MCP server ideas, and the spec 215 draft (#1314, #1316); the message architecture of the launch plan (spec 209, #1261).
 - Maintenance (registry): the seven MQTT plugins for spec 216 (#1318), zigbee2mqtt 2.10.0 for pilot-wire modes (#1320).
+- Thanks to @computingify (#1315).
 
 ---
 
@@ -453,6 +461,7 @@ Sowel has a new logo: one drawing used everywhere (app, splash, icons, docs), an
 - Feat (ui): a washing machine among the recipe icons, for the upcoming appliance-cycle recipe (#1274).
 - Fix (docs): the install command on the docs home page points at the script that exists (#1258).
 - Maintenance (deps): the weekly library and toolchain updates (#1267, #1268, #1269, #1270).
+- Thanks to @computingify (#1265, #1266).
 
 ---
 
@@ -706,6 +715,7 @@ Sowel now tells you what charging each car at home costs, a motorised door gets 
 - Fix (shared access): **the hours of a time window can be typed on a phone** (#1087). The phone now opens its time wheel; before, the number pad had no « : ».
 - Plugins and recipes: **`renault`**: a car plugged in with its charging flap open no longer reads « Unplugged » (mchacher/sowel-plugin-renault#6). Coming with its next release.
 - Maintenance (deps): the weekly library, toolchain and GitHub Actions updates (#1090, #1091, #1092, #1094, #1095), and `croner` 11 (#1093), the scheduler behind the calendar, with steadier timing around clock changes.
+- Thanks to @computingify (#1087, #1088, #1089).
 
 ---
 
@@ -722,6 +732,7 @@ A shared access can now open on chosen days only, a recipe update no longer need
 - Security (deps): **`fast-uri` 3.1.9 and 4.2.3** (#1079) close several medium-severity advisories on URI parsing (scheme spoofing, host confusion); the server uses it through Fastify. **`ip-address` 10.7.5** (#1083) closes a medium-severity advisory where one long IPv6 string could stall the process. Also `fast-uri` (#1081) and `serialize-javascript` (#1080) in the UI build tooling.
 - Docs (specs): **the state of Netatmo's API for its newer cameras** (#1078). The Indoor Camera Advance and the new outdoor camera are still invisible to third-party apps; Netatmo plans the fix in a firmware release at the end of October.
 - Maintenance (deps): the weekly library, toolchain and GitHub Actions updates (#1066, #1067, #1068, #1069, #1070), and a UI test that failed on the day the clocks change (#1077).
+- Thanks to @computingify (#1084).
 
 ---
 
@@ -754,6 +765,7 @@ The backup taken before an update no longer runs a small host out of memory. On 
 - Plugins and recipes (registry): **`state-trigger-light` 0.2.3** (#1048): a stale OFF report arriving before the lights confirmed ON used to cancel the off-timer, and the lights stayed on indefinitely.
 - Plugins and recipes (registry): **`ev-charge-smart` 0.1.3 and 0.1.4** (#1041, #1056): the guaranteed minimum takes the surplus when the surplus is larger. A charge the charger starts by itself is taken over. The off-peak guarantee at night charges at the maximum current.
 - Maintenance (deps): the weekly library, toolchain and GitHub Actions updates (#1049, #1050, #1051, #1052, #1054), and `vite-plugin-pwa` 2.0 (#1053), whose build output is identical to the one before.
+- Thanks to @computingify (#1045, #1046).
 
 ### v1.74.0 — 2026-10-10 { #v1-74-0 }
 
@@ -768,6 +780,7 @@ A rain gauge gets its own tile, rain history reaches back a year, and a Netatmo 
 - Plugins and recipes (registry): **`netatmo_weather` 2.2.0** (#1039, requires this version). The plugin published the dashboard's 5-minute rain reading, read twice or not at all depending on the poll, and the history took it for an hourly total: on the owner's station, 3.2 mm for a day that saw between 12 and 23. It now publishes Netatmo's own hourly totals, and after the update it rewrites the past year of rain history in about 45 minutes, the most recent weeks first.
 - Security (deps): **`@fastify/busboy` 3.2.2** (#1017) closes two high-severity denial-of-service advisories on multipart parsing; in Sowel only the admin backup restore parses multipart. Also `fast-copy` 4.1.2 (#1035) and `source-map-js` 1.2.2 (build only, #1033).
 - Maintenance (deps): `dotenv` 18 (#1001), and the weekly library, toolchain and GitHub Actions updates (#1028, #1029, #1030, #1031, #1002).
+- Thanks to @computingify (#1024, #1025, #1026, #1027, #1032).
 
 ---
 
@@ -828,6 +841,7 @@ One new feature, contributed by Adrien Jouve and validated in production on his 
 - Maintenance (deps): the backend and UI minor/patch and toolchain groups, the GitHub Actions group and `@babel/core` (#968, #971, #972, #973, #974, #981).
 - Maintenance (tests): **a test could write into the real repository from a git hook** (issue #993, #994). Run from the pre-push hook in a git worktree, the registry-bump test inherited `GIT_DIR`, re-initialised the real repository as bare and committed onto the branch being pushed. Every git call in it now runs without the repository-local variables. Also: the pino-roll logger tests get room and a diagnosable deadline (issue #988, #992), and a CI comment says what really happens to queued runs on main (#995).
 - Maintenance (plugins): the simulator joins the registry (0.3.0, then 0.4.0 and 0.4.1), with water-heater-solar 0.3.0, zigbee2mqtt 2.7.2 and apsystems 0.2.0 (#940, #975, #977, #978, #984).
+- Thanks to @computingify (#970).
 
 ---
 
@@ -856,6 +870,7 @@ Two fixes, and each draws a line that had never been drawn. A public health endp
 - Maintenance (deps): **adm-zip 0.6.1, clearing an advisory nothing had opened a pull request for** (#953). Dependabot alert 142 (GHSA-vwc7-r8mq-g2x9, moderate, runtime scope) had been open for four days with nothing proposing a fix, because the advisory records no patched version: extraction following destination symlinks was reported against a range ending at whatever was newest at the time. 0.6.1 shipped two hours after that morning's Dependabot run and blocks extraction from writing through symlinks inside the target, but the advisory has not caught up, and Dependabot only opens a security pull request when it has a fix to point at. Sowel was never exposed: the advisory concerns AdmZip's own extraction helpers, which appear nowhere here, and backup restore reads each entry's buffer and writes it itself, after refusing symlink entries, confining the resolved path under the data directory and holding the extension to a whitelist — the spec 089 C2 hardening. Hygiene rather than an incident, which is why no code moved, and `npm audit` is back to zero.
 - Maintenance (docs): **two unlisted decks on AI-assisted development** (#941, #942). Thirteen rules for building software with an AI, each shown with its real implementation in these repositories and its GitHub Copilot equivalent. Written for a talk and hosted here so it can be shared as a link: one cut aimed at numerical-computing engineers, one at developers, differing in the closing line of each rule, three worked examples and one extra trap about reviewing a diff out of reflex. Served verbatim as self-contained HTML rather than MkDocs pages, so each keeps its own layout and needs no nav entry, and kept out of the indexes three ways — absent from `nav`, `noindex` in the head, and the paths disallowed in `docs/robots.txt`. Unlisted, not private: the URL is enough to read them.
 - Maintenance (plugins): pool-pump-schedule 1.8.3 in the registry (#951). A denied pump claim, after a manual order left an override active, was held for ever, so the pump never re-claimed solar surplus until the instance was restarted.
+- Thanks to @computingify (#938).
 
 ## 1.69.x: Declared once, rather than inferred from whatever arrived
 
@@ -873,6 +888,7 @@ Three features, and each replaces a definition the engine had never written down
 - Maintenance (ci): **three developer-machine hooks that failed for reasons unrelated to the change being pushed** (#917, #918, #920). The specs-index check spawned two processes per spec folder per index, 700 of them at 175 folders, taking 13 s on macOS and blowing vitest's default timeout — so `npm run validate` and the pre-push hook were red on a developer machine while CI stayed green on Linux, and a hook that fails for an unrelated reason is a hook people learn to bypass. Set membership does not need a process per element: 13 s became 0.06 s, and two sibling scripts with the same shape followed, `check-specs-index.sh` in full going from 1.81 s to 0.07 s and `check-specs-complete.sh` from 1.87 s to 0.14 s. Behaviour is unchanged and the fourteen tests covering both assertions still pass. The secret scan, meanwhile, tested for the Docker CLI before falling back to it, which is true on any machine where Docker Desktop is installed and not running: the fallback then failed to connect and blocked every commit until Docker was started. It now asks the daemon, the cheapest question that actually means "can I run a container right now".
 - Maintenance (docs): **documentation screenshots are shot on a throwaway local instance** (#914, #915). The screenshot pipeline depended on a Raspberry Pi demo host reachable over SSH; a box that has to be kept alive, reachable and up to date for something needed a few times a year is a liability, every session began by repairing it, and it has now gone away entirely. It is replaced by a disposable Sowel on the developer's own machine, on its own port, project name and volumes so tearing it down cannot touch anything else, and with no Docker socket mounted, since that mount grants effective root and self-update is not needed here. The agent guide also now names the three repositories of the public demonstrator and the project map that holds its decisions, together with the rule that keeps the product clean: the demo never justifies a core change on its own.
 - Maintenance (plugins): panasonic_cc 2.3.2 in the registry (#906), the companion release to spec 176.
+- Thanks to @computingify (#909, #910, #911).
 
 ---
 
@@ -903,6 +919,7 @@ A wattage is the reading that lies quietly, and v1.65.0 started teaching the int
 - Fix (ui): **a refused plugin action lands under the row** (#880). Enable, disable and uninstall caught their errors and ignored them outright, and the update path dropped everything it did not recognise. The refusal now appears under the row and in the detail sheet, which is where uninstall lives. The case that exposed it: renaming a personal package's GitHub repository. GitHub redirects the old name, so the old package id keeps advertising an update that can never install, and the server's explanation never reached the screen.
 - Maintenance (plugins): **six MQTT integrations shipped the same connection fix** (#891, and one report worth reading, `sowel-plugin-zigbee2mqtt#19`). A broker not yet reachable when Sowel boots is an ordinary startup race, but it left the plugin frozen on "disconnected" for its whole lifetime: device data stopped at the first retained message and orders were never dispatched, until the container was restarted. The subscriptions issued on the closed socket were never retried either, and since the client uses clean sessions that loss also happened after any later reconnection, not only at boot. The same file lived in six repositories, five of them byte for byte, so all six are released: zigbee2mqtt 2.7.1, somfy-rts 1.1.1, tasmota 1.0.7, shelly_mqtt 1.2.3, displays 0.2.2, apsystems 0.1.1. Update them from the plugins page.
 - Maintenance (ci): **two gates moved to where they can still be answered cheaply** (#872, #886, #892, #893). A missing specs-index row used to fail at the tag, charging a release for a gap the author could have closed with one table row: v1.64.0 and v1.65.0 were both blocked that way, and both tags had to be force-updated. That half of the check now runs on the pull request, in both indexes, and prints the row to paste in the right language. The other gate is new: nothing verified that a registry entry's SHA256 was the hash of the tarball GitHub actually publishes for the version beside it, and a wrong pair breaks the install on every instance about an hour later, once the CDN has propagated. A bumped entry is now checked against its published asset, hash and manifest, on the pull request that bumps it. The release procedure itself was two checks behind what CI enforces, and now runs the same set (#894).
+- Thanks to @computingify (#880).
 
 ---
 
@@ -917,6 +934,7 @@ Three features, and each of them started as something the engine had no words fo
 - Feat (ui): **a click anywhere on a recipe tile fires its control** (spec 171, #868). Spec 169 gave a recipe instance a Dashboard tile and left the whole card inert: the only thing that acted was the pill at its foot, on a card that said "Ready — one click opens the Gate for 15 min". Every other widget on that Dashboard has actuated on a card click since spec 098. A tile rendering exactly one control now fires it from the whole card, same cycle and same next value, with the pill still there for anyone who prefers to aim; two controls and the card stays inert, since it would have to guess which one, and so do zero controls, a disabled instance and edit mode. Because that turns a 240 px square into a gate opener, the recipe declares what should be asked first. Reaching for `tile.confirmFrom`, naming the equipment slot the control actuates, is the answer that scales: that equipment's own "Confirmation before action" then decides alone, so the question is answered once, on the gate, for every surface that actuates it, and a user who turned the guard on for their Portail no longer gets a tile that fires on a tap. Where no equipment can be derived, a boolean slot named in `confirmParam` lets the instance decide, and `tile.confirm` remains the package's default for an instance never asked. On mobile the guarded card opens the spec 146 slide-to-confirm sheet naming the position it is about to switch to; the pill is never guarded and desktop never confirms, a small target and a mouse click being deliberate already.
 - Feat (ui): **two workshop icons, and a printer that shows which of its four states it is in** (#876). A smart plug in a workshop most often drives a compressor or a 3D printer, and the picker had a shape for neither, so both wore a wall socket. The printer is off, powered and idle, printing, or in fault, and the last one is what a plug on it is watched for, so it takes a state rather than a boolean: the fault reads as a badge and not as a colour alone, so it survives a colour-blind eye and a 48 px picker cell.
 - Maintenance: the agent guide asks for short, ordered answers in the terminal (#877).
+- Thanks to @computingify (#868, #873, #875, #876).
 
 ---
 
@@ -930,6 +948,7 @@ One number arrives on the zone header, and most of the work here went into decid
 - Fix (ui): **an outdated wattage is no longer drawn as a live measurement** (#865, issue #839). Eight render sites across five files printed watts without ever consulting the age of the reading. The engine's own `stale` flag cannot answer that question, and deliberately so: the electrical window applies only to declared meters, because a tight window on a steady load would flag a healthy appliance as degraded on every reporting cycle, so a water heater carrying a power channel reports `stale: false` however old its value is. Measured on production: 560 W drawn and `0 W` displayed, the reading 944 s old, and a wood stove carrying a value 124 days old. The rule already existed and already served the live breakdown and the submeter feed; what was missing was a way for the tiles to ask it. They now do, and a reading that cannot be presented as current is replaced by a dash with its age beside it rather than by a number. Two sources get a looser budget because they cannot be fresher by construction: a `demand_5min` power is already averaged over five minutes, and the one solar integration in the registry delivers on a 300 s Tasmota cadence.
 - Fix (ui): **a personal package updates from the top bar panel** (spec 172, #869). A package installed from your own GitHub source is only updated after you re-pin the fingerprint of the new version, which is the guarantee spec 136 exists to give. The updates panel offered an Update button for those packages, then printed the server's refusal as a raw error code in red, because it did not know how to raise the fingerprint dialog. The only way through was Administration then Plugins, so the panel built to be the one place updates happen was the one place a personal update could not. The dialog moves out of the Plugins page into a shared component and both surfaces raise the same one. The gate itself does not move: a new release is new content, and its fingerprint is still confirmed per version. What changes is only where the question can be answered.
 - Maintenance (docs): fourteen screenshots refreshed across the documentation, an English page that was showing French, and one leak the anonymised fixtures had missed (#863, #864).
+- Thanks to @computingify (#866, #869).
 
 ---
 
@@ -944,6 +963,7 @@ Four of the five changes here were shaped, or corrected, by looking at the thing
 - Fix (ui): **the live energy page says which meter is frozen, instead of flagging the whole page** (#859, issue #854). The banner was raised from the spec 116 equipment status, a verdict on the whole meter that turns degraded when any streaming binding ages out, voltage and current at five minutes and energy at ten included. The flow diagram draws none of those. On the reference installation the production meter alone flipped online and degraded twelve times in twenty minutes, and the page answered each time with one anonymous "live data stale" sentence, over a grid figure that was updating once a second. The freshness question is now asked of the power readings the diagram actually draws, through the classifier the submeter breakdown and the `?role=submeter` feed already share, and the answer is one line per affected source with its own age: "Production: reading frozen for 3 min", with no grid line at all when the grid is fine. A meter degraded only by a reading this page never shows raises nothing. The page also gains the clock the breakdown already had, because a meter that goes silent sends no event and nothing would otherwise re-render the page at the moment its reading ages out.
 - Fix (ui): **the gate confirmation slide fits a thumb** (#860, issue #858). The control filled the sheet, so on a 393 px phone it was a 353 px track with 295 px of travel, starting in the bottom-left corner of the screen: the point farthest from the thumb of the hand holding the phone, on a control whose whole purpose is one-handed use standing in front of a gate. The track is capped at 260 px and centred, so the knob starts at x=72 instead of x=20 and the sweep is 202 px, and the sheet sits 134 px off the bottom edge instead of 88. That height is bought with content rather than with empty space: growing the sheet and floating it off the bottom were both tried on the device and both read as a hole in the layout, so the cancel became a real button instead of a text link, deliberately narrower and lighter than the slide. Travel is derived from the rendered width, so the confirm threshold, the progress fill and the knob all followed the cap; the label did not, and it now takes whichever half the knob is not occupying rather than starting underneath it. A partial drag still snaps back and actuates nothing, which is the whole point of spec 146.
 - Maintenance (specs): the UI redesign mockups moved into the spec that owns them (#856).
+- Thanks to @computingify (#853).
 
 ---
 
@@ -1029,6 +1049,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Maintenance (security): **three dependency advisories closed.** `@fastify/multipart` 10.1.1 (two advisories, on the backup upload path, verified end to end against a copy of production data before merging), plus the transitive `brace-expansion` and `serialize-javascript` fixes. (#665, #682, #735)
 - Maintenance (deps): **the frontend dependency backlog is cleared.** Fourteen libraries move in one group, react 19.2.8, tailwind 4.3.3, recharts 3.10.1 and the rest, unblocked by a tooltip type migration recharts 3.10 required. i18next 26 and react-i18next 17 land together, along with @types/node 26, globals 17 and lint-staged 17. No behaviour change is expected anywhere; the tooltip formatting is pinned by new tests and the translation rendering was checked against real data. (#737, #739, #668, #659, #656, #666, #670, #660, #736)
 - Docs: **an energy monitoring tour on docs.sowel.org**, and the deep dive articles are now reachable from the landing page instead of only by URL. (#731, #726)
+- Thanks to @computingify (#728).
 
 ## 1.58.x: Knowing when the panels stop performing
 
@@ -1060,6 +1081,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Maintenance (packages): **the Weather Forecast plugin is bumped to 2.3.0** in the registry, carrying the ensemble confidence, the irradiance series and the 45 days of past irradiance the two features above need. (#715)
 - Maintenance (packages): **the NUT community plugin is bumped to 0.2.0.** (#710)
 - Maintenance (docs): **a maintainer playbook for triaging dependency updates**, distilled from a full backlog pass: read why a PR is red before acting, bump peer-coupled majors together, and the versions currently held back on purpose. (#690)
+- Thanks to @computingify (#709, #710).
 
 ## 1.56.x: Knowing how much to trust the forecast
 
@@ -1067,6 +1089,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 
 - Feat (ui): **the forecast card now shows how much to trust its own numbers** (spec 159). Until now it showed one temperature per day with no way to tell a figure the models agree on from one they do not, and a household acting on "tomorrow reaches 34 °C" had no way to know whether that meant 33 to 35 or 29 to 37. The card now prints the uncertainty under each daily maximum and names its source under the row: `AROME 2.5 km`, or `median of 4 models`. A day whose models span 8 °C reads immediately as not actionable, which no single blended number can express. The figures come from **version 2.0 of the Weather Forecast plugin**, which resolves each day across every model that covers the home instead of accepting an undisclosed pick, and derives a genuine rain probability from 51 ensemble members. Until that plugin is updated the card renders exactly as before, so the two can be updated in either order. (#704)
 - Maintenance (packages): **a community NUT plugin joins the registry**. `sowel-plugin-nut` exposes the uninterruptible power supplies served by a Network UPS Tools server, the stream shipped by Synology, QNAP, Proxmox and most Linux hosts, and pairs with the UPS equipment type added in v1.53.0. It comes from outside the official author list, so Sowel flags it as a community package and asks for an explicit confirmation at install, showing the archive's fingerprint. It requires Sowel 1.53.0 or later. Contributed by adn-dev-adrien. (#703)
+- Thanks to @computingify (#703).
 
 ## 1.55.x: Measuring the arbiter, and fixing what every restart was losing
 
@@ -1083,6 +1106,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 
 - Feat (ui): **the whole dashboard tile now toggles an on/off equipment**. Lights, switches, plugs, water heaters, water valves, heaters, pool pumps, media players and single-action gates switch when you tap anywhere on the card, not just the small button under the icon, matching how the mobile card already behaved. Tiles with several controls (shutters, thermostats, pool covers, VMC) keep their own buttons, and in edit mode the tile stops acting so it can be dragged and renamed safely. A brightness-slider drag released off its track no longer flips the light off. (#689)
 - Feat (ui): **the UPS detail panel is rebuilt on a shared power-flow diagram** (spec 157). The Energy · Live routing diagram is extracted into a reusable component, and the UPS panel is rebuilt on it: three cards (the live diagram, a margins-and-thresholds card, and a collapsed technical sheet) replace the previous flat list of undifferentiated rows. Field names are translated, booleans render as a check or a dash instead of the word "false", and no value appears twice. The Energy page renders exactly as before, guarded by a characterization test written before the extraction. (#688)
+- Thanks to @computingify (#688, #689).
 
 ## 1.53.x: UPS equipment type
 
@@ -1090,6 +1114,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 
 - Feat (equipments): **a new read-only UPS (uninterruptible power supply) equipment type** (spec 156). Model an inverter or UPS as one functional unit with its power state (on mains, on battery, battery low, bypass, overload, output off), its battery charge, its remaining autonomy and its output load. It binds whatever telemetry the plugin reports, renders only the values actually present, and carries no command surface on purpose: an accidental shutdown order to a UPS is unrecoverable, so the orderly-shutdown chain stays with the host running `upsmon`. A new "Power" group gathers UPS equipments in the zone and home views. The companion integration is `sowel-plugin-nut` (Network UPS Tools), which reads the stream shipped by Synology, QNAP, Proxmox and most Linux hosts. (#676)
 - Maintenance: **dependency and CI updates**. React Router, PostCSS, nanoid, js-yaml and fast-uri were bumped on the UI, together with a backend minor/patch group and the GitHub Actions used by CI, several of them clearing security advisories. No functional change. (#641, #642, #643, #644, #645, #677, #678, #680)
+- Thanks to @computingify (#676).
 
 ## 1.52.x: Two-speed ventilation and a steadier arbiter
 
@@ -1097,15 +1122,18 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 
 - Security (ws): **the live WebSocket now enforces role-based authorization**. Privileged data (MQTT broker and notification publisher configuration, and the server log stream) is delivered only to admin sessions; a non-admin session can no longer subscribe to those streams. Admin behaviour is unchanged. (#646)
 - Fix (equipments): **an equipment no longer reads a stale device status as a delivery failure**. After a restart the database still holds the status the last shutdown left behind, until the integration replays the real one a second or two later; the order-confirmation fast path used to treat that as proof the command could not be delivered and raise a false alarm. It now waits for real evidence, and a re-ordered load no longer produces repeated bogus warnings during an integration outage. (#635)
+- Thanks to @computingify (#635, #636).
 
 ### v1.52.7 — 2026-08-20 { #v1-52-7 }
 
 - Feat (energy): **a per-equipment shutdown delay for the arbiter**. An inertial load (for example an Atlantic Calypso water heater whose heat pump keeps running about 30 minutes after its solar contact opens) no longer triggers a false "revoke not honored" alarm on every release. Set the optional "Shutdown delay" on the equipment's energy panel so the arbiter waits out the tail before flagging it; the anti-cascade protection for other loads stays prompt. With no delay set, behaviour is unchanged. (#632)
 - Fix (energy): **cumulative energy is no longer blanked out at the start of an hour, day, month or year**. A zero-width InfluxDB query (for example between 00:00 and 00:59 local, when no hour of the day is closed yet) used to throw and discard every cumulative value for the equipment, producing hundreds of warnings per night. Empty ranges now resolve to 0 without querying, so the readings stay stable across those boundaries. (#633)
+- Thanks to @computingify (#633).
 
 ### v1.52.6 — 2026-08-19 { #v1-52-6 }
 
 - Feat (equipments): **the per-equipment "invert direction" toggle (spec 154) now covers gate and boolean momentary triggers too**. A relay wired to pulse on the OFF edge instead of ON (reported on a SONOFF MINI-ZBD driving a garage door) can be flipped right from the equipment page, the same toggle already used to invert a shutter's open/close. It stays opt-in per equipment, so existing setups are unaffected. (#628)
+- Thanks to @alpitux (#628).
 
 ### v1.52.5 — 2026-08-19 { #v1-52-5 }
 
@@ -1146,6 +1174,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (ui): **raw arbiter translation keys (such as the waiting state) are now shown as proper text**. (#575, #576)
 - Under the hood: **API input validation hardened** (declarative body schemas across more routes, keeping the 403/404-before-400 ordering) and the equipment order-execution path refactored into named helpers, both fully test-covered. (#453, #482)
 - Chore (registry): the vmc-humidity recipe published and updated for native VMC support; zigbee2mqtt registry entry refreshed. (#571, #572, #582, #585)
+- Thanks to @alpitux (#579, #580) and @computingify (#585).
 
 ## 1.51.x: Two-factor authentication and a sharper energy arbiter
 
@@ -1158,6 +1187,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (energy): **a submeter that reports no power measurement is dropped from the consumption breakdown** instead of showing a spurious zero row. (#560, #567)
 - Fix (devices): **a `battery_low` indicator is categorised as a generic reading, not a battery level**. (#559)
 - Chore (registry): zigbee2mqtt to 2.5.1 (battery_low twin fix), smart-cooling to 2.1.0 (surplus-proportional pre-cooling), pool-pump-schedule to 1.6.2. (#554, #556, #558, #564, #566)
+- Thanks to @alpitux (#541) and @computingify (#559).
 
 ## 1.50.x: Per-equipment surplus tolerance
 
@@ -1203,6 +1233,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (deployment): **container logs are capped and InfluxDB stdout is quieted**. Compose now bounds each container's log file size and sets INFLUXD_LOG_LEVEL so InfluxDB stops flooding stdout, keeping disk use and log noise down on a long-running instance. (#512, #516, #517)
 - Internal (ui): the dashboard widget presentation now flows through a shared resolver, with switch, media_player and pool_pump migrated; no user-facing change. (#325, #513)
 - Internal (tooling): the Sowel issue skill gained an agent-review phase before the PR is opened. (#520)
+- Thanks to @computingify (#512).
 
 ## 1.46.x: Analyse page polish, resilient activity, and a clearer arbiter timeline
 
@@ -1227,6 +1258,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (ui): **idle nodes in the live energy diagram stay opaque**. A node at rest dimmed enough for the flow paths to bleed through its icon; the box now keeps full opacity while only its content dims. Contributed by Adrien Jouve (computingify). (#487)
 - Fix (ui): **the energy-meter widget now renders on mobile and the media-player widget on desktop**. Each of the two dashboard widget categories rendered on only one breakpoint. (#323, #324, #485)
 - Internal (ui): a large maintainability pass on the recipe and publisher UI, with no user-facing change. The 2200-line `ZoneRecipesSection` was split into focused per-component modules with a shared zone-options hook, the notification and MQTT publisher pages were unified onto a shared descriptor-driven editor and mapping-source layer, and a jsdom + Testing Library component-test tier was introduced. (#456, #387, #457, #458, #484, #486, #489, #490)
+- Thanks to @computingify (#474, #487, #488).
 
 ## 1.44.x: API input validation and OpenAPI
 
@@ -1243,6 +1275,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Feat (devices): **low battery alerts for battery-powered devices**. A battery-powered sensor could go flat silently: spec 116 treats the radio silence of event-driven battery hardware as normal, so a dead cell still showed as online while the low percentage sat unread. Sowel now watches the battery level of every battery-powered device, raises a system alert at 20% or below (clearing again at 25%), reminds once a week while it stays low, and resolves the alert when the cell is replaced. The equipment card shows a battery marker next to its readings. Devices are detected automatically, and precisely once the Zigbee2MQTT plugin 2.5.0 declares each device's power source. As part of this, system alarms (battery, unconfirmed orders, integration errors) now reach every enabled notification publisher instead of only the first Telegram one, so a web-push-only setup receives them too. Contributed by Adrien Jouve (computingify). (spec 143, #444)
 - Feat (ui): **per-series colours and fitted Y axes on the Analyse chart**. Three things were out of reach on an Analyse chart. Series colours followed insertion order with nothing saved, so removing a series recoloured the rest; each series now opens a colour picker and the choice is saved. A measurement axis was anchored at zero, so a tank temperature living between 48 and 55 degrees read as a flat line at the top; a toggle now fits each measurement axis to its own range. And every measurement shared one scale; a chart plotting exactly two quantities now gets an axis each, left and right, grouped by unit. Both settings are optional, so charts saved before this change keep the palette order and the zero-anchored axis, except that a pre-existing chart plotting exactly two different-unit quantities will now open with split left and right axes. Contributed by Adrien Jouve (computingify). (spec 145, #446)
 - Internal: broader automated test coverage (the UserManager, several previously-untested backend modules, and the useAuth and useWebSocket UI stores), a tidy-up of the shadow-mode boot gates and the UI API client, and a new CI gate plus backfilled design docs for the spec folders. No user-facing change. (#459, #461, #462, #463, #464, #465, #466, #467, #468)
+- Thanks to @computingify (#444, #446).
 
 ## 1.42.x: State history and clearer navigation
 
@@ -1253,6 +1286,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Feat (ui): **zone paths are shown in every zone dropdown and label**. Two rooms sharing a name (a "Bathroom" on each floor) were indistinguishable in most pickers; every zone now carries its disambiguating path everywhere. Contributed by Adrien Jouve (computingify). (spec 139, #433)
 - Fix (ui): **the energy view is reachable right after local midnight**. "Today" was computed in UTC, so for the first hours after local midnight (until 02:00 in summer) the current day was treated as the future and its data was unreachable. It now uses the local calendar day. (#432)
 - Fix (equipments): **report-on-change devices no longer flap between online and degraded**. A metering plug reports power only when it changes, so a steady load stopped updating and the tight freshness window tipped the equipment to degraded on every reporting cycle (180 status changes in an hour on one install). Power, current and voltage that arrive as a bonus on a non-metering equipment are now exempt from that window; dedicated meters still degrade on genuine silence. Contributed by Adrien Jouve (computingify). (spec 116, #440)
+- Thanks to @computingify (#433, #440, #442).
 
 ---
 
@@ -1264,6 +1298,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (energy): **energy is no longer lost on meters that report many times a minute**. A live energy tick carries the watt-hours accumulated since the previous one, but the generic de-duplication treated it as a sample and dropped most of them, so a chatty meter (the Tuya PJ-1203A publishes about thirty ticks a minute) had its production pinned to zero and left the Production chart empty. Ticks are now summed into one point per minute, the grid energy series has a single writer to remove a double-write, and the HP/HC split is computed over the real one-minute window instead of a thirty-minute one, so energy is no longer smeared across a tariff transition. Past data is not backfilled; figures are correct from this release forward. Contributed by Adrien Jouve (computingify). (#415)
 - Fix (equipments): **equipments backed by an on/off state are no longer flagged "degraded" while online**. A boolean power binding (Panasonic Comfort Cloud, a TV, a washing machine) refreshes on the integration's own cadence, often slower than the two-minute streaming window, so a steady on/off value read as stale and tipped the whole equipment to degraded even though the device was online and polling. Boolean states are now exempt from streaming staleness; numeric live reads (Shelly, Legrand clamps) still degrade on genuine silence. (#422)
 - Chore (registry): pool-pump-schedule bumped to 1.2.0; smart-cooling to 1.4.0. (#427)
+- Thanks to @computingify (#415).
 
 ---
 
@@ -1274,6 +1309,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Feat (ui): **energy settings now live in their own tab**. The tariff schedule and the surplus arbiter moved out of Settings > Administration, where they sat next to user management, into a dedicated **Settings > Energy** tab, so everything energy is in one place. Each of the arbiter's advanced thresholds gained a hover tooltip explaining what it does and its unit, so they are no longer opaque numbers. (#418)
 - Fix (energy): the surplus arbiter **no longer mistakes an order re-delivery for a manual override**. When a flexible load's device dropped offline and reconnected with an unconfirmed order, Sowel re-sent that order (the delivery-confirmation retry from v1.39.0) and the arbiter read it as a human taking manual control, suspending itself for two hours. It now ignores its own retry channel, so a flaky Zigbee load no longer shows a spurious "Manual until ..." on its energy panel. (#420)
 - Fix (ui): the **Activity panel recovers from transient load failures** instead of staying stuck on "cannot load activity" until you left the zone and came back. It now retries, offers a Retry button, reloads on WebSocket reconnect, and no longer lets a stale request overwrite a newer result. The WebSocket refetch bursts that could exhaust the request rate limit (a full reload per recipe or equipment event) are coalesced, and GET requests retry once on a rate-limit response. Contributed by Adrien Jouve (computingify). (#413)
+- Thanks to @computingify (#413).
 
 ---
 
@@ -1293,6 +1329,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (ui): the equipments list **groups by zone identity, not by zone name** (two rooms sharing a name no longer merge), and the community-plugin badge shows a Users icon rather than a warning triangle. (#406, #411)
 - Chore (registry): Zigbee2MQTT bumped to 2.4.0; pool-pump-schedule to 1.1.0; netatmo_weather to 2.1.0. (#397, #409)
 - Docs: the several-Zigbee-coordinators setup rules are carried into the device and getting-started pages that already cover Zigbee; new user and developer documentation for the surplus arbiter. (#407)
+- Thanks to @computingify (#406, #407).
 
 ---
 
@@ -1303,6 +1340,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Feat (settings): **one Sowel instance can now serve several Zigbee coordinators** (large houses, outbuildings out of radio range, coordinator device limits). Zigbee2MQTT drives one coordinator per instance, so the `base_topic` setting of the Zigbee2MQTT integration now accepts a comma-separated list, one entry per Z2M instance on the shared MQTT broker. The core exposes the parsed list to the plugin, and a new **"Several Zigbee coordinators"** section in the host setup guide walks through the whole setup: one container per coordinator, the configuration differences, and why base topics and Zigbee channels must differ. Pairs with the Zigbee2MQTT plugin **2.4.0**, which requires this version. Contributed by Adrien Jouve (computingify). (#395)
 - Fix (ui): recipe pickers now **auto-select a zone that holds exactly one candidate** instead of leaving a one-option dropdown, and the chips recapping a filled equipment-list slot read zone-then-equipment, matching the order of the controls that produced them. The candidate-filtering predicate, previously written four times inline, moves to a single tested helper. (#390, #393)
 - Fix (packages): the update badge **no longer offers a release you already leapfrogged**. Personal-source installs download the latest release live, but the badge read a 1-hour release cache that nothing invalidated after an install — skip a version, install the next one, and the UI kept proposing a downgrade. The cache is now invalidated after every personal install or update, and a cached version older than the installed one is never surfaced as an update. (#391)
+- Thanks to @computingify (#391, #393, #395).
 
 ---
 
@@ -1312,12 +1350,14 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 
 - Fix (ui): **recipe equipment and zone pickers now spell out the zone**, so homonymous rooms and sensors can be told apart (spec 139). An installation with a bathroom per floor used to list "Salle de bain" several times with nothing to choose between, and equipment lists showed the bare name (integrations name every sensor "Température"). Each option now carries the shortest ancestor path that makes it unique, and the same helper tidies up the Analyse view labels. Contributed by Adrien Jouve (computingify). (#386)
 - Fix (ui): the **Energy tariff page no longer shows its default hours as if they were saved** (#384). On an instance that never saved a tariff, the standard 06:00-22:00 HP / 22:00-06:00 HC schedule looked configured while it was not, so energy cost attribution and load-shifting recipes appeared broken. The form still lands on those hours for convenience, but a banner now marks them as a suggestion until you click Save. Reported by Adrien Jouve (computingify). (#388)
+- Thanks to @computingify (#386).
 
 ### v1.37.0 — 2026-08-09 { #v1-37-0 }
 
 - Feat (recipes): **recipes can read the configured HP/HC tariff schedule** (spec 138). A load-shifting recipe (water heater, pool pump, EV charger) no longer has to re-ask for off-peak hours the instance already knows: `ctx.helpers.getTariff()` returns today's off-peak slots and whether the current time is off-peak, straight from the schedule configured under Settings. Read-only by construction, and tariff **prices are deliberately not exposed** to recipe packages — knowing when energy is cheap is enough to schedule a load. Recipes should keep their own time slots as a fallback for instances with no tariff configured. Contributed by Adrien Jouve (computingify). (#379)
 - Fix (api): reading the tariff configuration over the API (`GET /api/v1/settings/energy/tariff`) now requires the **admin role**, like the rest of the settings. Any authenticated user could previously read the schedule and the prices; writing was already admin-only, and recipes are unaffected since they read through the new helper. Found during review of #379. (#382)
 - Docs: specs index catch-up (specs 137/138) and French translation of the new recipe tariff documentation. (#380)
+- Thanks to @computingify (#379).
 
 ---
 
@@ -1352,6 +1392,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Fix (equipments): relay modules exposing on/off as a boolean order (Tuya WHD02 and similar) could not be associated with a **light or pool pump** equipment: the binding candidate rule only accepted ON/OFF enums for those types, although the same relay bound fine as a switch. Both now accept boolean on/off orders, aligned with the switch rule. (#358)
 - Chore (registry): **Netatmo camera** community plugin 1.0.0 added (Netatmo Presence: snapshot, live view, monitoring toggle, spot light, motion detections), binding into the camera equipment type introduced in v1.31.0. By Romain (alpitux). (#356)
 - Chore (registry): **Zigbee2MQTT plugin 2.3.0**: the Tuya PJ-1203A bidirectional dual-channel energy meter now lands as one device per channel feeding the energy pipeline (signed energy deltas, same shape as the Shelly Pro 3EM), contributed by Adrien Jouve (computingify); plus the Tuya relay binding fix and the binary wire-value declarations used by the order fix above. (#357, #363)
+- Thanks to @alpitux (#356).
 
 ---
 
@@ -1384,6 +1425,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 - Feat (equipments): new vendor-agnostic **camera** equipment type (spec 133). A camera equipment shows a periodically refreshed snapshot (equipment detail page and dashboard widget) and an on-demand live view (HLS), plus optional monitoring on/off, light mode and siren controls when the integration exposes them. Media is proxied through the Sowel backend, so the browser never talks to the camera or vendor relay directly and the camera's real URL is never exposed. Each feature is enabled by simply binding its data/order category, enforced server-side. No camera integration ships in core: vendor plugins provide the devices (a Netatmo camera community plugin is on its way). Known limitation: live view is not yet available on iOS Safari (snapshots work everywhere). Contributed by Romain (alpitux). (#339)
 - Fix (ui): the service worker rule that keeps API calls network-only never actually matched, because the pattern was tested against the full URL instead of the path. No known user-facing impact, fixed for correctness. (#339)
 - Chore (plugins): the legacy Netatmo Security plugin (monitoring on/off only) is removed from the plugin store, superseded by the camera equipment type and the upcoming Netatmo camera plugin. Instances that already installed it keep running it; it is simply no longer listed or updated. (#340)
+- Thanks to @alpitux (#339).
 
 ---
 
@@ -1392,6 +1434,7 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 ### v1.30.0 — 2026-07-31 { #v1-30-0 }
 
 - Feat (energy): the Energy → Live page can now show a per-phase power breakdown for three-phase installations. A main energy meter equipment may carry `power_l1` / `power_l2` / `power_l3` data bindings (a convention any integration exposing per-phase power can adopt), and when at least two phases are bound, a "Phase breakdown" panel renders one bar per phase under the live flow diagram, making an unbalanced phase visible at a glance. Single-phase installations are unaffected: without those bindings the panel does not exist. Pairs with the Legrand Energy plugin v2.1.0, which now discovers Legrand Drivia with Netatmo three-phase meters (NLY modules, ref. 412175) as a "Total" device plus one device per phase. Contributed by Romain (alpitux). (#336, legrand-energy #1)
+- Thanks to @alpitux (#336).
 
 ---
 
@@ -1405,11 +1448,13 @@ No feature and no behaviour change. This is a maintenance release, and the reaso
 ### v1.29.3 — 2026-07-21 { #v1-29-3 }
 
 - Fix (ui): the bulk "Stop all shutters" / "Stop all awnings" commands (zone toolbar, whole house, dashboard zone widget and its detail sheet, and the physical button-action picker) are now hidden when any shutter in scope cannot actually stop mid-travel (e.g. Bubendorff via iDiamant). This extends the single-shutter fix from v1.29.2 to grouped commands, which act on the whole zone subtree. Groups where every shutter supports Stop are unaffected. (#332)
+- Thanks to @alpitux (#331, #332).
 
 ### v1.29.2 — 2026-07-20 { #v1-29-2 }
 
 - Fix (ui): the shutter Stop button is now hidden when the bridge cannot actually stop the motor mid-travel. Some bridges (confirmed on Bubendorff shutters via an iDiamant with Netatmo bridge) only pause briefly before continuing to the original target, so a Stop button there was misleading. An integration signals this by omitting "STOP" from the move order; every shutter that keeps a real Stop is unaffected. (#327)
 - Fix (equipments): shutter auto-binding now works for integrations that do not use Tasmota-style key names. Adding a shutter whose device exposes current_position / target_position / state (e.g. Legrand / Bubendorff Home+Control) produced an equipment with no bindings, shown as offline; a category-based fallback now binds it correctly. (#327)
+- Thanks to @alpitux (#327).
 
 ### v1.29.1 — 2026-07-19 { #v1-29-1 }
 

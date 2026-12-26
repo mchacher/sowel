@@ -134,7 +134,7 @@ Every `plugins/registry.json` entry carries `sha256` and `owner`; installs refus
 
 ### Release notes (spec 108 — MANDATORY for AI agents)
 
-Every release has a `### vX.Y.Z — YYYY-MM-DD { #vX-Y-Z }` entry in **both** `docs/release-notes.md` and `docs/release-notes.fr.md` before the tag: the in-app UpdatesSheet links to that anchor, and the `verify-release-notes` job fails the release without it. Do NOT bypass it. Procedure: the `sowel-release` skill.
+Every release has a `### vX.Y.Z — YYYY-MM-DD { #vX-Y-Z }` entry in **both** `docs/release-notes.md` and `docs/release-notes.fr.md` before the tag: the in-app UpdatesSheet links to that anchor, and the `verify-release-notes` job fails the release without it. Do NOT bypass it. The entry ends with a line thanking every contributor other than the maintainer and the bots, by GitHub login, with all their pull requests. Procedure: the `sowel-release` skill.
 
 ### Documentation currency (spec 167 — MANDATORY for AI agents)
 
