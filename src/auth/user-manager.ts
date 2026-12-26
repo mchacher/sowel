@@ -89,7 +89,9 @@ export class UserManager {
   }
 
   getByUsername(username: string): (User & { passwordHash: string }) | null {
-    const row = this.stmts.getByUsername.get(username) as UserRow | undefined;
+    // Exact match first: an existing account may be stored with a space (#1580).
+    const row = (this.stmts.getByUsername.get(username) ??
+      this.stmts.getByUsername.get(username.trim())) as UserRow | undefined;
     if (!row) return null;
     return { ...rowToUser(row), passwordHash: row.password_hash };
   }

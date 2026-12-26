@@ -104,6 +104,16 @@ describe("UserManager", () => {
       expect(manager.getByUsername("nobody")).toBeNull();
     });
 
+    it("getByUsername ignores surrounding spaces, but an exact match wins (#1580)", async () => {
+      const spaced = await makeAdmin({ username: "alice " });
+      const plain = await makeAdmin();
+
+      expect(manager.getByUsername(" alice")?.id).toBe(plain.id);
+      expect(manager.getByUsername("alice")?.id).toBe(plain.id);
+      expect(manager.getByUsername("alice ")?.id).toBe(spaced.id);
+      expect(manager.getByUsername("  ")).toBeNull();
+    });
+
     it("getAll returns every user", async () => {
       await makeAdmin();
       await manager.createUser({

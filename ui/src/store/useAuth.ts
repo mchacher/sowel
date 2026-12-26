@@ -80,12 +80,13 @@ function getStoredRefreshToken(): string | null {
 
 // Spec 151 — keyed by username, not global: a shared browser/tablet may see
 // logins from multiple household accounts, each with its own device trust.
+// Trimmed because the server ignores spaces around the username (#1580).
 function getStoredTrustedDeviceToken(username: string): string | null {
-  return localStorage.getItem(TRUSTED_DEVICE_PREFIX + username);
+  return localStorage.getItem(TRUSTED_DEVICE_PREFIX + username.trim());
 }
 
 function saveTrustedDeviceToken(username: string, token: string): void {
-  localStorage.setItem(TRUSTED_DEVICE_PREFIX + username, token);
+  localStorage.setItem(TRUSTED_DEVICE_PREFIX + username.trim(), token);
 }
 
 export const useAuth = create<AuthState>((set, get) => {
