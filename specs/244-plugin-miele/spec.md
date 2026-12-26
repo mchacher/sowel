@@ -1,6 +1,6 @@
 # Spec 244: Miele washing machine
 
-Status: agreed with the maintainer. The registry entry waits for a full cycle on the real machine.
+Status: agreed with the maintainer. Checked over a full cycle on the real machine; the registry entry comes next.
 Issue: mchacher/sowel#1503.
 
 ## Context
@@ -99,9 +99,9 @@ Miele uses the serial number as the device id. Sowel only gets a stable name mad
 
 ## Acceptance Criteria
 
-- [ ] AC1: after Connect, the WCH870 appears as a device with the FR3 data.
+- [x] AC1: after Connect, the WCH870 appears as a device with the FR3 data.
 - [ ] AC2: a state change on the machine reaches Sowel through the stream, without waiting for a poll.
-- [ ] AC3: the levels shown match those in the Miele app.
+- [x] AC3: the levels shown match those in the Miele app.
 - [ ] AC4: a new `washing_machine` equipment on that device binds every point with no manual step, and its panel lists the detergent levels under Other data, also with the machine off.
 - [ ] AC5: over a full cycle, the sum of `energy` equals the machine's final figure, including with a plugin restart in the middle.
 - [ ] AC6: over a full cycle, every state and phase is one of the closed lists, and `other` is not used for a phase the Miele app names.
@@ -131,7 +131,14 @@ Read on a WCH870 (EK057 module), switched off, on 2026-12-24:
 - The answer for one machine's levels has the fields at its top level, with no `fillingLevels` wrapper.
 - The stream sends the state of every device right after the connection.
 
-Still to check: a full cycle (phases, times, status codes, and whether the consumption restarts at the start of the cycle), and a local network address as `redirect_uri`.
+A full Delicates wash at 900 rpm, on 2026-12-26, with plugin 0.2.0 on a real installation, compared with the Miele app:
+
+- The values shown in Sowel agree with those in the app, during the wash and at its end.
+- The phase (seen on the rinse), the remaining time and the energy of the cycle follow the app.
+- The state ends on `finished`.
+- Miele reports the energy in steps of 0.1 kWh, so Sowel's hourly figures move in steps of 100 Wh.
+
+Still to check: a plugin restart in the middle of a cycle, a revoked token on the real account, a local network address as `redirect_uri`, and the full list of phases (AC6): not every phase of this wash was noted.
 
 ## Docs Delta
 
