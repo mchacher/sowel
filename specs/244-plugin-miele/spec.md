@@ -1,6 +1,6 @@
 # Spec 244: Miele washing machine
 
-Status: agreed with the maintainer. Checked over a full cycle on the real machine; the registry entry comes next.
+Status: in the registry since plugin 0.2.1 (#1576), after a full cycle on the real machine.
 Issue: mchacher/sowel#1503.
 
 ## Context
@@ -33,7 +33,8 @@ A community plugin, `sowel-plugin-miele`, that publishes a Miele washing machine
 
 - The plugin reads all devices once at start, then listens to the event stream for all devices (one connection).
 - The server sends a ping when nothing else was sent for 20 s. With no data for 120 s, the plugin closes the stream and opens a new one.
-- Reconnection waits longer after each failure, up to 5 minutes, and also after an HTTP 503 (Miele's rate limit). Each reconnection reads all devices again, so a change missed meanwhile is caught.
+- Reconnection waits longer after each failure, up to 5 minutes, and also after an HTTP 503 (Miele's rate limit). Each reconnection reads all devices again, so a change missed meanwhile is caught. A stream that closes without an event is a failure too.
+- When only the stream fails, the machines stay online and the status detail says that live updates are unavailable.
 - Detergent levels have their own endpoint and are not known to be in the stream. They are read at start, every 30 minutes, and when a cycle ends.
 
 ### FR3: Device data
@@ -85,7 +86,8 @@ Miele reports the energy of the current cycle in kWh and resets it. Sowel's `ene
 - The last cycle reading is kept in the plugin's settings, so a restart in the middle of a cycle loses nothing and counts nothing twice.
 - A higher reading publishes the difference. A lower one means a new cycle: the plugin publishes the new reading.
 - The very first reading is only a baseline.
-- A machine that is off and no longer reports the cycle counts as zero, so the next cycle is counted from its start.
+- The last reading is kept while the machine is off. Miele may start a cycle by reporting the total of the previous one, and only then go back to 0: counting from zero would count that total twice (found in review, fixed in 0.2.1).
+- The cost: if Sowel misses the start of a cycle and the first reading is already above the last total, only the difference is counted.
 
 A machine that also sits behind a metering plug has two sources for the same energy. The user binds one of them.
 
@@ -138,7 +140,7 @@ A full Delicates wash at 900 rpm, on 2026-12-26, with plugin 0.2.0 on a real ins
 - The state ends on `finished`.
 - Miele reports the energy in steps of 0.1 kWh, so Sowel's hourly figures move in steps of 100 Wh.
 
-Still to check: a plugin restart in the middle of a cycle, a revoked token on the real account, a local network address as `redirect_uri`, and the full list of phases (AC6): not every phase of this wash was noted.
+Still to check: a second cycle with 0.2.1 after the machine was switched off, a plugin restart in the middle of a cycle, a revoked token on the real account, a local network address as `redirect_uri`, and the full list of phases (AC6): not every phase of this wash was noted.
 
 ## Docs Delta
 

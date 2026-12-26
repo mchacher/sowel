@@ -22,7 +22,7 @@
 ### Slice D: Publication
 
 - D.1: a full cycle on the real machine, with 0.2.0 on Sowel 1.102.1. What does not fit goes back to #1503.
-- D.2: the registry PR.
+- D.2: the registry PR (#1576). Its review found the energy counted twice at the start of a cycle: release 0.2.1.
 
 ## Test Plan
 
@@ -33,6 +33,8 @@
 | plugin `mapping` | `null`, `-32768`, missing field                             | Key left out                                        |
 | plugin `mapping` | Elapsed and remaining both 0                                | No division by zero, progress 0                     |
 | plugin `mapping` | Energy: first reading, rise, same, reset, restart mid-cycle | Baseline, difference, nothing, new value, no double |
+| plugin `index`   | A cycle that starts with the previous total                 | Not counted again                                   |
+| plugin `index`   | Only the stream fails, or closes at once                    | Waits longer each time, machine stays online        |
 | plugin `client`  | Event cut across two network chunks                         | Parsed once, complete                               |
 | plugin `client`  | No data for 120 s; HTTP 503                                 | Reconnects; waits longer each time                  |
 | plugin `client`  | Two calls with an expired token                             | One refresh                                         |
