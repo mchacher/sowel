@@ -46,7 +46,10 @@ export function ElectricalMeteringPanel({
   const powerBinding = pickLivePowerBinding(bindings);
   const liveReading = resolvePowerReading(equipment, powerBinding);
   const liveW = liveReading.watts;
+  // #1575: offline means every device of the equipment is, so nothing here is live.
+  const offline = equipment.status === "offline";
   const outdated = liveReading.verdict === "stale";
+  const powerAged = !!powerBinding && (offline || outdated);
   const power = liveW !== null ? formatWatts(liveW) : null;
 
   // Freshness is a property of the reading GROUP, not of the wattage alone.
@@ -58,7 +61,9 @@ export function ElectricalMeteringPanel({
   // binding's own device, so a meter fed by two devices only blanks the half
   // that actually went quiet.
   const agedWith = (b: DataBindingWithValue | undefined): boolean =>
-    outdated && !!powerBinding && !!b && b.deviceId === powerBinding.deviceId;
+    !!b && (offline || (outdated && b.deviceId === powerBinding?.deviceId));
+  // The status beside the title already says « offline »: one date is enough.
+  const agedLabel = offline ? null : t("reading.outdated");
 
   const byCategory = (category: string) => bindings.find((b) => b.category === category);
   const pfBinding = bindings.find((b) => b.alias === "power_factor" || b.alias === "pf");
@@ -76,11 +81,13 @@ export function ElectricalMeteringPanel({
       key: "power",
       labelKey: "category.power",
       icon: <Zap size={16} strokeWidth={1.5} />,
-      value: outdated ? "–" : (power?.value ?? null),
-      unit: outdated ? "" : (power?.unit ?? "W"),
-      sublabel: outdated
-        ? `${t("reading.outdated")}, ${t("reading.ago", { age: formatRelative(liveReading.since, t) })}`
-        : null,
+      value: powerAged ? "–" : (power?.value ?? null),
+      unit: powerAged ? "" : (power?.unit ?? "W"),
+      sublabel: !powerAged
+        ? null
+        : offline
+          ? t("reading.last", { age: formatRelative(powerBinding.lastUpdated, t) })
+          : `${t("reading.outdated")}, ${t("reading.ago", { age: formatRelative(liveReading.since, t) })}`,
     },
     {
       key: "voltage",
@@ -92,7 +99,7 @@ export function ElectricalMeteringPanel({
           ? formatNumber(voltageV, { maxDecimals: unitDecimals("V", voltageV) })
           : null,
       unit: voltageAged ? "" : "V",
-      sublabel: voltageAged ? t("reading.outdated") : null,
+      sublabel: voltageAged ? agedLabel : null,
     },
     {
       key: "current",
@@ -104,7 +111,7 @@ export function ElectricalMeteringPanel({
           ? formatNumber(currentA, { maxDecimals: unitDecimals("A", currentA) })
           : null,
       unit: currentAged ? "" : "A",
-      sublabel: currentAged ? t("reading.outdated") : null,
+      sublabel: currentAged ? agedLabel : null,
     },
     {
       key: "powerFactor",
@@ -116,7 +123,7 @@ export function ElectricalMeteringPanel({
           ? formatNumber(powerFactor, { decimals: 2 })
           : null,
       unit: "",
-      sublabel: pfAged ? t("reading.outdated") : null,
+      sublabel: pfAged ? agedLabel : null,
     },
   ];
 
@@ -152,16 +159,14 @@ export function ElectricalMeteringPanel({
                 <div className="flex items-baseline gap-1">
                   <span
                     className={`text-title font-semibold tabular-nums leading-none ${
-                      m.sublabel ? "text-text-tertiary" : "text-text"
+                      m.value === "–" ? "text-text-tertiary" : "text-text"
                     }`}
                   >
                     {m.value}
                   </span>
                   {m.unit && <span className="text-caption text-text-tertiary">{m.unit}</span>}
                 </div>
-                {m.sublabel && (
-                  <div className="text-micro text-text-tertiary truncate">{m.sublabel}</div>
-                )}
+                {m.sublabel && <div className="text-micro text-text-tertiary">{m.sublabel}</div>}
               </div>
             </div>
           );

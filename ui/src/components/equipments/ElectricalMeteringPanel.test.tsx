@@ -86,3 +86,31 @@ describe("ElectricalMeteringPanel — stale readings (#839)", () => {
     expect(screen.queryByText("5.4")).toBeNull();
   });
 });
+
+describe("ElectricalMeteringPanel, offline equipment (#1575)", () => {
+  it("blanks every measure and dates the last reading once", () => {
+    render(<ElectricalMeteringPanel equipment={meter(7200, { status: "offline" })} />);
+
+    expect(screen.queryByText("231")).toBeNull();
+    expect(screen.queryByText("5.4")).toBeNull();
+    expect(screen.getAllByText("–").length).toBe(3);
+    expect(screen.getAllByText(/ ago/).map((e) => e.textContent)).toEqual(["last reading 2 h ago"]);
+    expect(screen.queryByText(/reading outdated/)).toBeNull();
+  });
+
+  it("blanks a reading that was still recent when the device dropped off", () => {
+    render(<ElectricalMeteringPanel equipment={meter(10, { status: "offline" })} />);
+
+    expect(screen.queryByText("231")).toBeNull();
+    expect(screen.getAllByText("–").length).toBe(3);
+  });
+
+  it("draws no power that is not bound", () => {
+    const eq = meter(10, { status: "offline" });
+    eq.dataBindings = eq.dataBindings.filter((b) => b.alias !== "power");
+    render(<ElectricalMeteringPanel equipment={eq} />);
+
+    expect(screen.queryByText("Power")).toBeNull();
+    expect(screen.getAllByText("–").length).toBe(2);
+  });
+});
