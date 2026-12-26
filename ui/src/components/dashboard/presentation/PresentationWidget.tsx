@@ -18,6 +18,8 @@ interface PresentationWidgetProps {
   onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
   /** Dashboard in edit mode — the tile is then a drag/rename target, not a control. */
   editMode?: boolean;
+  /** The tile opens its panel instead of switching (spec 255); its button still switches. */
+  onOpenDetail?: () => void;
 }
 
 export function PresentationWidget({
@@ -27,6 +29,7 @@ export function PresentationWidget({
   presentation,
   onExecuteOrder,
   editMode,
+  onOpenDetail,
 }: PresentationWidgetProps) {
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
@@ -50,7 +53,8 @@ export function PresentationWidget({
     <WidgetCard
       label={label}
       sublabel={sublabel}
-      onClick={canToggle && !editMode ? () => void handleToggle() : undefined}
+      onClick={onOpenDetail ?? (canToggle && !editMode ? () => void handleToggle() : undefined)}
+      className={onOpenDetail ? "transition-colors hover:bg-primary-light/30" : ""}
     >
       {/* Zone 2: icon + state */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
@@ -72,7 +76,7 @@ export function PresentationWidget({
         </div>
       </div>
 
-      {/* Zone 3: toggle button — the whole tile fires it too (see WidgetCard) */}
+      {/* Zone 3: toggle button — the whole tile fires it too, unless it opens a panel */}
       {canToggle && (
         <div className="flex justify-center gap-3 mt-auto pt-1">
           <button

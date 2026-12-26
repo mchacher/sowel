@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { EquipmentWithDetails } from "../types";
-import { isMeteringSwitch, isSubmeterEquipment } from "./metering";
+import { isMeteringPlug, isMeteringSwitch, isSubmeterEquipment } from "./metering";
 
 function eq(
   type: EquipmentWithDetails["type"],
@@ -48,6 +48,14 @@ describe("metering (UI) — spec 129 / #523", () => {
     expect(isMeteringSwitch(eq("light_onoff", power))).toBe(false);
     expect(isMeteringSwitch(eq("water_heater", power))).toBe(true); // #521
     expect(isMeteringSwitch(eq("water_heater", relayState))).toBe(false);
+  });
+
+  it("isMeteringPlug: a switch that measures, nothing else (spec 255)", () => {
+    expect(isMeteringPlug(eq("switch", power))).toBe(true);
+    expect(isMeteringPlug(eq("switch", relayState))).toBe(false);
+    expect(isMeteringPlug(eq("switch", booleanPower))).toBe(false);
+    expect(isMeteringPlug(eq("water_heater", power))).toBe(false);
+    expect(isMeteringPlug(eq("ev_charger", power))).toBe(false);
   });
 
   it("isSubmeterEquipment: ANY numeric-metered load except house/production (#523)", () => {

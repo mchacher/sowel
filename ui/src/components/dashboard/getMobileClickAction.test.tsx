@@ -400,6 +400,23 @@ describe("mobile tap table (spec 196)", () => {
     expect(onExecuteOrder).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("a metering plug (enabled: %s) opens its sheet (spec 255)", (enabled) => {
+    const onExecuteOrder = vi.fn();
+    const onOpenDetail = vi.fn();
+    const plug = makeSwitch({ enabled });
+    plug.dataBindings.push({
+      alias: "power",
+      category: "power",
+      type: "number",
+      value: 38,
+    } as EquipmentWithDetails["dataBindings"][number]);
+    const action = getMobileClickAction(widget, plug, t, onExecuteOrder, onOpenDetail);
+    expect(tapGlyphOf(action!.kind)).toBe("chevron");
+    action!.run();
+    expect(onOpenDetail).toHaveBeenCalledTimes(1);
+    expect(onExecuteOrder).not.toHaveBeenCalled();
+  });
+
   it("does not advertise a sheet when no sheet is wired", () => {
     expect(getMobileClickAction(widget, eq({ type: "shutter" }), t, vi.fn())).toBeUndefined();
   });

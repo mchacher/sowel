@@ -25,6 +25,7 @@ import type {
 } from "../../types";
 import { executeZoneOrder } from "../../api";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { isMeteringPlug } from "../../lib/metering";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
@@ -68,6 +69,8 @@ import {
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
 import { summarizeZoneSensors } from "./zone-sensors";
 import { BottomSheet } from "./BottomSheet";
+import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
+import { btnSecondary } from "../ui/buttons";
 import { ThermostatCard } from "../equipments/ThermostatCard";
 import { CardModePills } from "./CardModePills";
 import {
@@ -98,6 +101,18 @@ const SensorDataRows = lazy(() =>
 const ApplianceDetails = lazy(() =>
   importWithReload(() => import("../equipments/AppliancePanel")).then((m) => ({
     default: m.ApplianceDetails,
+  })),
+);
+
+// Spec 255: fetched when a metering plug opens.
+const ElectricalMeteringPanel = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricalMeteringPanel")).then((m) => ({
+    default: m.ElectricalMeteringPanel,
+  })),
+);
+const EnergyDataPanel = lazy(() =>
+  importWithReload(() => import("../equipments/EnergyDataPanel")).then((m) => ({
+    default: m.EnergyDataPanel,
   })),
 );
 
@@ -434,6 +449,29 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (isMeteringPlug(equipment)) {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        aside={
+          <>
+            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
+            {modePills}
+          </>
+        }
+      >
+        <MeteringPlugDetailContent
+          widget={widget}
+          equipment={equipment}
+          onExecuteOrder={execOrder}
+        />
       </BottomSheet>
     );
   }
@@ -1760,6 +1798,89 @@ function HeaterDetailContent({
           {isComfort ? t("controls.heater.switchEco") : t("controls.heater.switchComfort")}
         </button>
       )}
+    </div>
+  );
+}
+
+// ============================================================
+// Metering plug detail content (spec 255)
+// ============================================================
+
+function MeteringPlugDetailContent({
+  widget,
+  equipment,
+  onExecuteOrder,
+}: {
+  widget: DashboardWidget;
+  equipment: EquipmentWithDetails;
+  onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [executing, setExecuting] = useState(false);
+  const annexOrders = useAnnexOrders(equipment, onExecuteOrder);
+  // The tile's own descriptor, so the two cannot disagree (spec 149).
+  const presentation = resolveWidgetPresentation(widget, equipment, t);
+  if (!presentation) return null;
+  const toggle = presentation.controls.find((c) => c.kind === "toggle");
+
+  const handleToggle = async () => {
+    if (executing || !toggle) return;
+    setExecuting(true);
+    try {
+      await annexOrders.exec(toggle.alias, toggle.on ? toggle.offValue : toggle.onValue);
+    } finally {
+      setExecuting(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-16 flex items-center justify-center">
+          <div className="scale-[0.6]">{presentation.icon({ surface: "detail" })}</div>
+        </div>
+        <span
+          className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${
+            presentation.isActive
+              ? "bg-active-bg text-active-ink"
+              : "bg-border-light text-text-tertiary"
+          }`}
+        >
+          {presentation.state.primary}
+        </span>
+      </div>
+
+      {toggle && equipment.enabled && (
+        <button
+          type="button"
+          onClick={() => void handleToggle()}
+          disabled={executing}
+          className={`${btnSecondary} w-full h-12`}
+        >
+          {executing ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Power size={18} strokeWidth={1.5} />
+          )}
+          {toggle.on ? t("controls.turnOff") : t("controls.turnOn")}
+        </button>
+      )}
+
+      {annexOrders.note && (
+        <p role="status" className="text-caption text-warning-ink">
+          {annexOrders.note}
+        </p>
+      )}
+
+      {/* The power first: the sheet stops at 60 % of the screen. */}
+      <Suspense
+        fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+      >
+        <ElectricalMeteringPanel section equipment={equipment} />
+        {equipment.computedData && (
+          <EnergyDataPanel section computedData={equipment.computedData} />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -36,6 +36,7 @@ import { useEquipmentState, formatValue } from "../equipments/useEquipmentState"
 import { Link } from "react-router-dom";
 import { Switch } from "../ui/Switch";
 import { equipmentLinkState } from "../../lib/equipment-origin";
+import { isMeteringPlug } from "../../lib/metering";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
@@ -187,6 +188,7 @@ function EquipmentWidgetBody({
         presentation={presentation}
         onExecuteOrder={execOrder}
         editMode={editMode}
+        onOpenDetail={isMeteringPlug(equipment) ? onOpenDetail : undefined}
       />
     );
 

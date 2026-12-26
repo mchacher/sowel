@@ -53,6 +53,11 @@ export function isMeteringSwitch(eq: EquipmentWithDetails): boolean {
   return METERING_RELAY_TYPES.has(eq.type) && hasMeteringBinding(eq);
 }
 
+/** Spec 255: a plug that measures what it feeds. Its tile opens a panel instead of switching it. */
+export function isMeteringPlug(eq: EquipmentWithDetails): boolean {
+  return eq.type === "switch" && isMeteringSwitch(eq);
+}
+
 export function isSubmeterEquipment(eq: EquipmentWithDetails): boolean {
   if (NON_SUBMETER_TYPES.has(eq.type)) return false;
   // A declared energy_meter qualifies on type alone (card renders at 0, #527).

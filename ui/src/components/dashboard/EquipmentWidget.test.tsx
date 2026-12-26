@@ -436,6 +436,62 @@ describe("EquipmentWidget", () => {
     expect(onExecuteOrder).not.toHaveBeenCalled();
   });
 
+  describe("metering plug (spec 255)", () => {
+    function setup(over: { metering?: boolean; editMode?: boolean } = {}) {
+      const { metering = true, editMode } = over;
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const onOpenDetail = vi.fn();
+      const plug = makeEquipment();
+      if (metering) {
+        plug.dataBindings.push({
+          alias: "power",
+          category: "power",
+          type: "number",
+          value: 38,
+        } as EquipmentWithDetails["dataBindings"][number]);
+      }
+      render(
+        <EquipmentWidget
+          widget={makeWidget()}
+          equipment={plug}
+          onExecuteOrder={onExecuteOrder}
+          // As the grid does: no panel while the dashboard is edited.
+          onOpenDetail={editMode ? undefined : onOpenDetail}
+          editMode={editMode}
+        />,
+      );
+      return { onExecuteOrder, onOpenDetail };
+    }
+
+    it("opens its panel on a click on the tile, and sends nothing", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.click(screen.getByText("Plug"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it("switches from its button without opening the panel", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.click(screen.getByRole("button"));
+      expect(onExecuteOrder).toHaveBeenCalledTimes(1);
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
+
+    it("does nothing on a click on the tile in edit mode", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup({ editMode: true });
+      await userEvent.click(screen.getByText("Plug"));
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
+
+    it("leaves a plain plug switching on a click on the tile", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup({ metering: false });
+      await userEvent.click(screen.getByText("Plug"));
+      expect(onExecuteOrder).toHaveBeenCalledTimes(1);
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
+  });
+
   // A brightness drag released off the slider track lands its click on the card
   // (their common ancestor). Without the pointerdown bookkeeping in WidgetCard,
   // adjusting a dimmable light would switch it off.

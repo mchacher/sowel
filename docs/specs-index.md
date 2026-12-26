@@ -399,6 +399,7 @@ Specs are grouped by theme and annotated with status:
 | 252 | Camera tiles on the dashboard                            | 🟡     | The tile of a camera shows its picture on a phone too, blurred when monitoring is off; a tap opens a sheet (picture, live, switch); on a computer the switch is on the tile. UI only. Shipped in v1.106.0.                                                      |
 | 253 | Faster camera pictures                                   | 🟡     | A picture already seen shows at once; the server keeps the last one a minute, in memory, and makes light thumbnails (`sharp`, new dependency). Erased when monitoring is turned off. Shipped in v1.106.0.                                                       |
 | 254 | One settings form for recipes                            | 🟡     | The same form activates a recipe and changes its settings: one setting per line, lists on their own page, advanced settings folded, « Restore », 44 px fields. Slots gain `unit` and `advanced`. Settings open from the recipe's page too. Shipped in v1.107.0. |
+| 255 | A metering plug's tile opens a panel                     | 🟡     | On the dashboard, a tap on a plug that measures power (`isMeteringSwitch`) opens a panel (state, on/off, live measures, energy) instead of switching it; on a computer the tile's button still switches. Amends specs 034 and 201 (#1550). Unreleased.          |
 
 ---
 

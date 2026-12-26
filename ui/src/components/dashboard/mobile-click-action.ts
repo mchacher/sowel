@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "../equipments/bindingUtils";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
+import { isMeteringPlug } from "../../lib/metering";
 import { gateNeedsConfirm } from "./gate-confirm";
 import { needsDetailSheet } from "./widget-utils";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
@@ -54,6 +55,8 @@ export function getMobileClickAction(
 
   // Complex widgets → open detail sheet
   if (needsDetailSheet(type)) return sheet(onOpenDetail);
+  // Spec 255: what a metering plug feeds must not be cut by a tap meant to look.
+  if (isMeteringPlug(equipment)) return sheet(onOpenDetail);
 
   // Spec 149 — migrated types: the direct-tap toggle comes from the
   // presentation descriptor, the same source the desktop button uses, so the

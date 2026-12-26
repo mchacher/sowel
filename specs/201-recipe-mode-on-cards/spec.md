@@ -90,7 +90,7 @@ A click on the pill moves to the next mode, the zone page's cycle (`resolveCycle
 - A widget whose body starts at its top-left corner: the pill overlays it; acceptable, as for the order outcome line (no such widget among the equipment types a cycle recipe targets today).
 - Edit mode: the drag handle sits in the top-left corner above the title, the pill under it; the pill stays.
 - Recipes and instances not loaded yet: no pill until they are.
-- Phone, on an equipment whose tap acts directly (a `switch`, so the sockets of smart-socket-heating): the tap toggles the socket and opens no panel, so the mode is changed from the recipe's own tile or the zone page there. Opening a panel instead would change what a tap on a socket does; not done.
+- Phone, on an equipment whose tap acts directly (a `switch`, so the sockets of smart-socket-heating): the tap toggles the socket and opens no panel, so the mode is changed from the recipe's own tile or the zone page there. Opening a panel instead would change what a tap on a socket does; not done. _Amended by spec 255: a socket that measures its power opens a panel, and its mode is changed there._
 - Edit mode on a computer: the pill stays clickable, like the other controls nested in a card (setpoint stepper, power button); only the card's own click action stops.
 - The clickable pill sits over the top-left of the card body; on the targeted types (thermostat, heater, switch) that area is empty.
 

@@ -159,6 +159,8 @@ Mobile mode is detected via viewport width (`< 640px`), matching the existing Ta
 
 #### "Tap = action" widgets (no bottom sheet)
 
+_Amended by spec 255: a `switch` that measures its power opens a panel instead._
+
 These widgets perform their action directly on tap, same as desktop:
 
 | Widget        | Tap action            |

@@ -27,20 +27,21 @@
 
 Each widget has a distinct **SVG illustration** + a specific footer layout. The illustration is **line-art at 80–120 px** (much larger than the 16–24 px Lucide icons used elsewhere).
 
-| Type                              | Illustration                                 | Footer content                                         |
-| --------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
-| Gate / Garage                     | gate or garage door drawing                  | state chip ("Ouvert" / "Fermé")                        |
-| Shutter                           | shutter at current position                  | chip + 3-button `shutter-grp`                          |
-| Pool cover                        | horizontal slide drawing                     | chip + **horizontal** `shutter-grp` (left/stop/right)  |
-| Thermostat                        | thermometer SVG (amber fill if heating)      | value + power-btn + target ±                           |
-| Pool heat pump                    | thermometer SVG with red fill = "heating ON" | value + target ±                                       |
-| Weather station                   | sun/cloud SVG                                | inline multi-value (temp / humidity / wind / pressure) |
-| Weather forecast                  | weather glyph (cloud + sun + lightning)      | current° / forecast° + status + humidity + wind        |
-| Light                             | bulb SVG (amber fill when on)                | chip + power-btn                                       |
-| Appliance (washing machine, etc.) | machine drawing                              | state chip + power-btn                                 |
-| Pool pump                         | pump drawing                                 | chip ("ON"/"OFF") + runtime + power-btn                |
-| Energy meter                      | meter drawing                                | current kWh value                                      |
-| Camera                            | its picture, blurred when monitoring is off  | monitoring state + switch (none on a phone)            |
+| Type                              | Illustration                                 | Footer content                                             |
+| --------------------------------- | -------------------------------------------- | ---------------------------------------------------------- |
+| Gate / Garage                     | gate or garage door drawing                  | state chip ("Ouvert" / "Fermé")                            |
+| Shutter                           | shutter at current position                  | chip + 3-button `shutter-grp`                              |
+| Pool cover                        | horizontal slide drawing                     | chip + **horizontal** `shutter-grp` (left/stop/right)      |
+| Thermostat                        | thermometer SVG (amber fill if heating)      | value + power-btn + target ±                               |
+| Pool heat pump                    | thermometer SVG with red fill = "heating ON" | value + target ±                                           |
+| Weather station                   | sun/cloud SVG                                | inline multi-value (temp / humidity / wind / pressure)     |
+| Weather forecast                  | weather glyph (cloud + sun + lightning)      | current° / forecast° + status + humidity + wind            |
+| Light                             | bulb SVG (amber fill when on)                | chip + power-btn                                           |
+| Appliance (washing machine, etc.) | machine drawing                              | state chip + power-btn                                     |
+| Pool pump                         | pump drawing                                 | chip ("ON"/"OFF") + runtime + power-btn                    |
+| Energy meter                      | meter drawing                                | current kWh value                                          |
+| Camera                            | its picture, blurred when monitoring is off  | monitoring state + switch (none on a phone)                |
+| Plug that measures its power      | plug drawing                                 | chip + power-btn (none on a phone); the tile opens a panel |
 
 ---
 
