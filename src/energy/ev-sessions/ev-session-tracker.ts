@@ -43,8 +43,8 @@ import type {
   EvVehicleMonthSummary,
   TariffPrices,
 } from "../../shared/types.js";
+import { BATTERY_CLOSE_DELAY_S } from "../home-battery-integrator.js";
 import { findHomeBattery } from "../household-inputs.js";
-import { BATTERY_CLOSE_DELAY_S } from "../self-consumption-writer.js";
 import type { TariffClassifier } from "../tariff-classifier.js";
 import {
   type AttributionResult,

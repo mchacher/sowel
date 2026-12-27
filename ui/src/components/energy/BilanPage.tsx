@@ -538,7 +538,7 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
     ? "avoided"
     : data.hasProduction
       ? "avoidedSolarBattery"
-      : "avoidedBattery";
+      : "batteryAvoided";
   return (
     <section className="card p-4 sm:p-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

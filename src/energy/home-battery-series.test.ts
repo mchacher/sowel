@@ -10,7 +10,12 @@ import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import { HistoryWriter } from "../history/history-writer.js";
 import { GRID_BATTERY_SERIES } from "../shared/home-battery-contract.js";
-import { HomeBatteryIntegrator } from "./home-battery-integrator.js";
+import {
+  BATTERY_CLOSE_DELAY_S,
+  HomeBatteryIntegrator,
+  TICK_MS,
+  WAIT_FOR_READING_MS,
+} from "./home-battery-integrator.js";
 import { ownsGridSeries } from "./household-inputs.js";
 import { SelfConsumptionWriter } from "./self-consumption-writer.js";
 
@@ -187,6 +192,20 @@ describe("ownsGridSeries", () => {
 
 describe("HomeBatteryIntegrator", () => {
   const home = () => new Home({ grid: "main_energy_meter", battery: "home_battery" }).start();
+
+  it("gives its delta before the minute closes", () => {
+    expect(WAIT_FOR_READING_MS + TICK_MS).toBeLessThan(BATTERY_CLOSE_DELAY_S * 1000);
+    // As late as it comes: a battery that says nothing more.
+    const h = home();
+    h.power(1200);
+    let atS = 0;
+    h.bus.on((e) => {
+      if ("alias" in e && e.alias === "charged") atS ||= Date.now() / 1000 - T0;
+    });
+    go(120);
+    expect(atS).toBeGreaterThan(60);
+    expect(atS).toBeLessThan(60 + BATTERY_CLOSE_DELAY_S);
+  });
 
   it("integrates a constant charge exactly, one point a minute", () => {
     const h = home();

@@ -23,11 +23,13 @@ import {
   pricesAt,
   priceSeries,
   priceTotals,
+  type UnpricedPoint,
 } from "../../energy/pricing.js";
 import { TariffVersionError, type TariffVersionStore } from "../../energy/tariff-version-store.js";
 import { PriceFileError } from "../../energy/price-file/price-file.js";
 import type { PriceFileSync } from "../../energy/price-file/price-file-sync.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../../shared/home-battery-contract.js";
+import type { StoredBatteryFigures } from "../../shared/grid-side.js";
 import { isSubmeterEquipment, NON_SUBMETER_TYPES } from "../../equipments/metering.js";
 import { childrenByParent, subtractChildren } from "../../energy/metering-nesting.js";
 import type { InfluxClient } from "../../core/influx-client.js";
@@ -1412,7 +1414,7 @@ async function loadEnergyPoints(
   // grid-side hp/hc (autoconso-subtracted) to match the summary
   // card "grid consumption" semantics.
   const consoByTime = new Map(consumptionPoints.map((p) => [p.time, p]));
-  const points: Parameters<typeof pricePoints>[0] = [];
+  const points: UnpricedPoint[] = [];
   for (const time of expectedBucketTimes(from, to, resolution)) {
     const conso = consoByTime.get(time);
     const hp = conso?.hp ?? 0;
@@ -1755,35 +1757,15 @@ function computeRange(
   }
 }
 
-/** Spec 258: the figures the household writer adds to a bucket with a battery. */
-type BatteryFigures = Required<
-  Pick<
-    EnergyPoint,
-    | "grid_hp"
-    | "grid_hc"
-    | "battery_to_house_hp"
-    | "battery_to_house_hc"
-    | "battery_from_grid_hp"
-    | "battery_from_grid_hc"
-  >
->;
-
 interface ConsumptionPoint {
   time: string;
   hp: number;
   hc: number;
   /** Absent for a bucket written without a home battery. */
-  battery?: BatteryFigures;
+  battery?: StoredBatteryFigures;
 }
 
-const BATTERY_FIGURE_BY_ALIAS: Record<string, keyof BatteryFigures> = {
-  [GRID_BATTERY_SERIES.importHp]: "grid_hp",
-  [GRID_BATTERY_SERIES.importHc]: "grid_hc",
-  [GRID_BATTERY_SERIES.batteryToHouseHp]: "battery_to_house_hp",
-  [GRID_BATTERY_SERIES.batteryToHouseHc]: "battery_to_house_hc",
-  [GRID_BATTERY_SERIES.batteryFromGridHp]: "battery_from_grid_hp",
-  [GRID_BATTERY_SERIES.batteryFromGridHc]: "battery_from_grid_hc",
-};
+const GRID_BATTERY_ALIASES = Object.values(GRID_BATTERY_SERIES);
 
 /**
  * Query energy_hp and energy_hc points from InfluxDB, merge by timestamp.
@@ -1808,9 +1790,7 @@ async function queryEnergyHpHcPoints(
   const every = EVERY_BY_RESOLUTION[resolution];
 
   // Query both energy_hp and energy_hc in a single Flux query using alias filter
-  const batteryFilter = Object.keys(BATTERY_FIGURE_BY_ALIAS)
-    .map((alias) => ` or r.alias == "${alias}"`)
-    .join("");
+  const batteryFilter = GRID_BATTERY_ALIASES.map((alias) => ` or r.alias == "${alias}"`).join("");
   const aliasFilter = `r.alias == "energy_hp" or r.alias == "energy_hc"${batteryFilter}`;
   const flux = `import "timezone"
 from(bucket: "${bucket}")
@@ -1832,7 +1812,7 @@ from(bucket: "${bucket}")
   // Collect HP and HC values indexed by timestamp
   const hpMap = new Map<string, number>();
   const hcMap = new Map<string, number>();
-  const batteryMap = new Map<string, BatteryFigures>();
+  const batteryMap = new Map<string, StoredBatteryFigures>();
 
   const rows = queryApi.iterateRows(flux);
   for await (const { values, tableMeta } of rows) {
@@ -1847,7 +1827,7 @@ from(bucket: "${bucket}")
     } else if (row.alias === "energy_hc") {
       hcMap.set(time, (hcMap.get(time) ?? 0) + row._value);
     } else {
-      const figure = BATTERY_FIGURE_BY_ALIAS[row.alias];
+      const figure = GRID_BATTERY_ALIASES.find((alias) => alias === row.alias);
       if (!figure) continue;
       const figures = batteryMap.get(time) ?? {
         grid_hp: 0,
@@ -2197,8 +2177,7 @@ function computeTotals(
   let totalInjection = 0;
   // Spec 258: undefined until a point carries a battery's figures.
   let battery:
-    | { toHouse: number; charged: number; fromGrid: number; fromGridHp: number; fromGridHc: number }
-    | undefined;
+    { toHouse: number; fromGrid: number; fromGridHp: number; fromGridHc: number } | undefined;
   for (const p of points) {
     // hp and hc include autoconsumption (total household consumption split by tariff).
     // Subtract autoconso per-point to get grid-only HP/HC, distributing proportionally
@@ -2210,12 +2189,11 @@ function computeTotals(
     totalAutoconso += p.autoconso;
     totalInjection += p.injection;
     if (hasBatteryFigures(p)) {
-      battery ??= { toHouse: 0, charged: 0, fromGrid: 0, fromGridHp: 0, fromGridHc: 0 };
-      battery.toHouse += p.battery_to_house ?? 0;
-      battery.charged += p.battery_charged ?? 0;
-      battery.fromGrid += p.battery_from_grid ?? 0;
-      battery.fromGridHp += p.battery_from_grid_hp ?? 0;
-      battery.fromGridHc += p.battery_from_grid_hc ?? 0;
+      battery ??= { toHouse: 0, fromGrid: 0, fromGridHp: 0, fromGridHc: 0 };
+      battery.toHouse += p.battery_to_house;
+      battery.fromGrid += p.battery_from_grid;
+      battery.fromGridHp += p.battery_from_grid_hp;
+      battery.fromGridHc += p.battery_from_grid_hc;
     }
   }
   // Spec 123 — totals cost reflects the grid-side hp/hc (post autoconso
@@ -2232,7 +2210,6 @@ function computeTotals(
     ...(battery
       ? {
           total_battery_to_house: battery.toHouse,
-          total_battery_charged: battery.charged,
           total_battery_from_grid: battery.fromGrid,
           total_battery_from_grid_hp: battery.fromGridHp,
           total_battery_from_grid_hc: battery.fromGridHc,

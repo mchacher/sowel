@@ -206,7 +206,6 @@ describe("BilanPage with a home battery (spec 258)", () => {
     bill: { total: 2, hp: 0.8, hc: 1.2 },
     avoided: 0.4,
     batteryAvoided: 0.3,
-    batteryToHouseWh: 6000,
     energy,
     usage,
   };

@@ -7,6 +7,7 @@ import { Point } from "../core/influx-client.js";
 import { countsLocalProduction } from "../equipments/metering.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { splitHomeFlows } from "../shared/home-flows.js";
+import { BATTERY_CLOSE_DELAY_S } from "./home-battery-integrator.js";
 import { findHomeBattery, ownsGridSeries } from "./household-inputs.js";
 
 /** How often a bucket left open by a silent stream is swept out (ms). */
@@ -17,12 +18,6 @@ const LIVE_WINDOW_S = 60;
 
 /** Tariff window of a plugin-supplied aligned historical window (s). */
 const ALIGNED_WINDOW_S = 1800;
-
-/**
- * Spec 258: with a battery, a minute closes this long after its end. The
- * battery's delta lands up to 40 s late, and must count in its own minute.
- */
-export const BATTERY_CLOSE_DELAY_S = 60;
 
 /**
  * Spec 258: how far back a minute takes the sun and the battery of the minutes

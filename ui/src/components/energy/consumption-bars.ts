@@ -70,9 +70,9 @@ export function addPoint(bar: BarTotals, p: EnergyPoint): void {
   bar.costHc += p.cost_hc ?? 0;
   if (hasBatteryFigures(p)) {
     bar.battery ??= { toHouse: 0, fromGridHp: 0, fromGridHc: 0 };
-    bar.battery.toHouse += p.battery_to_house ?? 0;
-    bar.battery.fromGridHp += p.battery_from_grid_hp ?? 0;
-    bar.battery.fromGridHc += p.battery_from_grid_hc ?? 0;
+    bar.battery.toHouse += p.battery_to_house;
+    bar.battery.fromGridHp += p.battery_from_grid_hp;
+    bar.battery.fromGridHc += p.battery_from_grid_hc;
   }
 }
 

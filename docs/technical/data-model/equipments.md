@@ -431,9 +431,9 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
 - A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
 
-`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares energy between the sun, the battery, the grid and the house, on energy or on power.
+`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
 
-The creation form does not offer the type yet: the energy pages and the surplus arbiter take the battery into account slice by slice (`specs/258-home-battery/plan.md`).
+The creation form does not offer the type yet: it waits for a trial with a real battery (`specs/258-home-battery/plan.md`).
 
 ### 3 Per-binding category override
 

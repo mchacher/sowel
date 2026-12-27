@@ -78,6 +78,15 @@ function pathYs(d: string): number[] {
   return ys;
 }
 
+const NO_BATTERY_FLOW = {
+  battery_to_house: 0,
+  battery_to_house_hp: 0,
+  battery_to_house_hc: 0,
+  battery_charged: 0,
+  battery_from_grid: 0,
+  battery_from_grid_hp: 0,
+  battery_from_grid_hc: 0,
+};
 function point(hour: number, over: Partial<EnergyPoint>): EnergyPoint {
   const d = new Date();
   d.setHours(hour, 0, 0, 0);
@@ -91,6 +100,8 @@ function point(hour: number, over: Partial<EnergyPoint>): EnergyPoint {
     cost_hp: 0,
     cost_hc: 0,
     cost_total: 0,
+    // As the server sends them: all the battery's figures, or none.
+    ...(over.grid_hp === undefined ? {} : NO_BATTERY_FLOW),
     ...over,
   };
 }
@@ -158,7 +169,6 @@ const TOTALS: EnergyTotals = {
   total_autoconso: 2000,
   total_injection: 0,
   total_battery_to_house: 6000,
-  total_battery_charged: 7000,
   total_battery_from_grid: 7000,
   total_battery_from_grid_hp: 0,
   total_battery_from_grid_hc: 7000,
@@ -513,7 +523,7 @@ describe("Costs chart", () => {
     const { rerender } = render(chart(cost(20, { paidHp: 1, avoided: 1 })));
     expect(marks(VIOLET)).toHaveLength(0);
     expect(screen.queryByText("Évité grâce à la batterie")).toBeNull();
-    rerender(chart(cost(20, { paidHp: 1, avoided: 1, avoidedBattery: 2 })));
+    rerender(chart(cost(20, { paidHp: 1, avoided: 1, batteryAvoided: 2 })));
     const [paid] = marks(HP);
     const [battery] = marks(VIOLET);
     const [sun] = marks(SUN);
@@ -525,8 +535,8 @@ describe("Costs chart", () => {
   it("says the saving of an hour in the tooltip, a loss included", async () => {
     render(
       chart(
-        cost(3, { paidHc: 1, avoidedBattery: -0.8 }),
-        cost(20, { paidHp: 1, avoided: 0.5, avoidedBattery: 2 }),
+        cost(3, { paidHc: 1, batteryAvoided: -0.8 }),
+        cost(20, { paidHp: 1, avoided: 0.5, batteryAvoided: 2 }),
       ),
     );
     expect((await hover(20)).join()).toContain("batterie 2,00 €");
@@ -536,8 +546,8 @@ describe("Costs chart", () => {
   it("hangs a night charge below zero, and hides nothing of what was paid", () => {
     render(
       chart(
-        cost(3, { paidHc: 1, avoided: 0.5, avoidedBattery: -0.8 }),
-        cost(20, { avoidedBattery: 1 }),
+        cost(3, { paidHc: 1, avoided: 0.5, batteryAvoided: -0.8 }),
+        cost(20, { batteryAvoided: 1 }),
       ),
     );
     const [paid] = marks(HC);

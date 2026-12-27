@@ -340,7 +340,7 @@ Two consequences worth knowing:
 
 `HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. 0 W is no exception, and a power beyond 100 kW is no reading (`isHomeBatteryReadingFresh`): it is ignored, with one warning, and the last good reading stands. When the clock jumps by more than 30 minutes, the integration starts again from the next reading.
 
-`SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares energy between sources.
+`SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares measured energy or power between sources: the EV sessions and the Live page call the same function.
 
 | Equipment  | Alias                     | Meaning with a battery                                          |
 | ---------- | ------------------------- | --------------------------------------------------------------- |
@@ -357,6 +357,14 @@ The shares are on the grid meter so that deleting the battery changes no past fi
 - A live grid delta that covers several minutes (a cloud meter polled every 5 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back.
 - An aligned 30-minute window takes the battery's minutes of that window, kept in memory for 48 hours. A restart loses them: the windows of the hours before it are then counted without the battery.
 - The repair scripts of `scripts/energy/` that rewrite the household series refuse to run in a home with a battery.
+
+**Reading the figures.** The stored shares are priced as they are, nothing is shared again.
+
+- `gridSide` (`src/shared/grid-side.ts`) gives what a point bought: `grid_hp` and `grid_hc` when it has them, the consumption less the sun otherwise. A day or a month can hold minutes from before the battery was declared: their import is what the energy balance leaves over the measured one, shared by tariff in proportion of the consumption.
+- `pricePoints` (`src/energy/pricing.ts`) keeps `cost_hp` and `cost_hc` as the price of what the house used, and adds the price of the import (`cost_grid_*`), of what the battery gave (`cost_battery_to_house`) and of its charge from the grid (`cost_battery_from_grid`).
+- `splitBatteryPoint` (`src/energy/bilan.ts`) splits a point in three: **paid** is the price of the import, **the battery** saved what it gave less its charge from the grid, and **the sun** is the remainder of what the house used. The three add up to it.
+
+Example, an hour at 0.25 €/kWh: the house uses 3 kWh, 1 from the sun, 1.5 from the battery, 0.5 bought. It is worth €0.75: €0.125 paid, €0.375 saved by the battery, and the remainder, €0.25, by the sun. The night before, at 0.16 €/kWh, the house used 0.3 kWh and the battery took 2 kWh from the grid: €0.048 used, €0.368 paid, so the battery saved −€0.32, and the sun nothing. The battery's saving is therefore read over a day or more.
 
 ---
 
@@ -466,7 +474,7 @@ Full design, review log and rationale: `specs/140-energy-capacity-arbiter/`.
 - It accumulates in memory per local day and load, is flushed to `arbiter_daily_gain` every 15 minutes in one transaction and on shutdown, and a read adds the part not flushed yet. A crash loses at most 15 minutes.
 - The first day it ran with the arbiter enabled is stored once in `energy.arbiterGain.since`; a period before it reads "not measured yet".
 
-`GET /api/v1/energy/bilan` builds the rest of the page from the same loaders as `/energy/history` and `/energy/by-usage` (`loadEnergyPoints`, `loadUsagePartition` in `src/api/routes/energy.ts`), so its bill is the Consumption page's € total. A history point prices its whole consumption, solar included, while the totals price the grid side only: one point therefore splits exactly into what was paid (its cost times the grid share) and what solar avoided (its cost times the self-consumed share). The arithmetic is pure, in `src/energy/bilan.ts`.
+`GET /api/v1/energy/bilan` builds the rest of the page from the same loaders as `/energy/history` and `/energy/by-usage` (`loadEnergyPoints`, `loadUsagePartition` in `src/api/routes/energy.ts`), so its bill is the Consumption page's € total. A history point prices its whole consumption, solar included, while the totals price the grid side only: without a battery, one point therefore splits exactly into what was paid (its cost times the grid share) and what solar avoided (its cost times the self-consumed share); with one, the import and the battery are measured and the sun is the remainder ([Reading the figures](#with-a-home-battery-spec-258)). The arithmetic is pure, in `src/energy/bilan.ts`.
 
 ### Pricing by tariff version (spec 202)
 

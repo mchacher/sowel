@@ -122,10 +122,10 @@ export class HistoryWriter {
    * main_energy_meter ids whose `energy` / `energy_hp` / `energy_hc` series
    * are owned by the SelfConsumptionWriter. One authority per series: when an
    * energy_production_meter or a home battery (spec 258) is configured, the
-   * SelfConsumptionWriter writes the grid meter's household-semantic energy and this writer must not
-   * touch those three aliases — two writers upserting the same points on
-   * different flush triggers is a last-write-wins race. Refreshed with the
-   * equipment cache, so adding/removing the production meter at runtime
+   * SelfConsumptionWriter writes the grid meter's household-semantic energy and
+   * this writer must not touch those three aliases — two writers upserting the
+   * same points on different flush triggers is a last-write-wins race.
+   * Refreshed with the equipment cache, so adding/removing either at runtime
    * hands ownership over without a restart.
    */
   private gridEnergyOwnedElsewhere: Set<string> = new Set();

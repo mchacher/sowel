@@ -15,13 +15,18 @@ import { splitTrapezoidWh } from "./power-submeter-integrator.js";
 
 const MINUTE_MS = 60_000;
 /** How often ended minutes are looked for. */
-const TICK_MS = 10_000;
+export const TICK_MS = 10_000;
 /**
  * How long a minute waits for the reading that follows it. Past that, the last
- * reading is held to its end. Shorter than the 60 s the household writer gives
- * a minute before closing it, so a delta always counts in its own minute.
+ * reading is held to its end.
  */
-const WAIT_FOR_READING_MS = 30_000;
+export const WAIT_FOR_READING_MS = 30_000;
+/**
+ * With a battery, whoever pairs a minute with its delta closes it this long
+ * after its end. More than the wait and one tick, so the delta counts in its
+ * own minute.
+ */
+export const BATTERY_CLOSE_DELAY_S = 60;
 /** No tick for this long, or time gone back as much: the clock was set or the machine slept. */
 const CLOCK_JUMP_MS = 30 * MINUTE_MS;
 

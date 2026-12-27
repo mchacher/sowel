@@ -54,6 +54,9 @@ const sim = (o: Omit<HomeEnergySimOptions, "advance"> = {}) =>
     ...o,
   });
 
+const chargedOf = (history: Pick<EnergyHistoryResponse, "points">) =>
+  history.points.reduce((sum, p) => sum + (p.battery_charged ?? 0), 0);
+
 /** The start of the local window a stamp falls in. */
 function windowStart(atS: number, every: string): string {
   const minute = new Date(atS * 1000).getMinutes();
@@ -212,12 +215,12 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
 
     const { totals } = history;
     const flows = house.truthTotal();
-    near(totals.total_battery_charged!, flows.charged, 4, 5);
+    near(chargedOf(history), flows.charged, 4, 5);
     near(totals.total_battery_to_house!, flows.batteryToHouse, 5, 5);
     // Tens of Wh a day are the battery hovering around 0 W on the grid, less
     // than what the two meters disagree on.
     near(totals.total_battery_from_grid!, flows.gridToBattery, 5, 50);
-    expect(bilan.batteryToHouseWh).toBe(Math.round(totals.total_battery_to_house!));
+    expect(bilan.energy.batteryWh).toBe(Math.round(totals.total_battery_to_house!));
 
     // The charge at each tariff is part of what was bought at that tariff.
     const [atPeak, offPeak] = [
@@ -281,7 +284,7 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
   it("leaves out a series named charged on an equipment that is not a battery", async () => {
     const house = sim({ battery: BIG }).runUntil(24);
     house.stop();
-    const { totals } = (await read(house)).history;
+    const { history } = await read(house);
     await app!.close();
     house.points.push({
       equipmentId: "solar",
@@ -289,9 +292,7 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
       value: 9999,
       at: DAY.getTime() / 1000,
     });
-    expect((await read(house)).history.totals.total_battery_charged).toBe(
-      totals.total_battery_charged,
-    );
+    expect(chargedOf((await read(house)).history)).toBe(chargedOf(history));
   });
 
   const chargedQuery = () => fluxLog.find((f) => f.includes('"charged"'))!;
@@ -345,7 +346,7 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
     emptyBuckets = ["sowel"];
     const { history } = await read(house, "day", localDateStr(date));
     expect(chargedQuery()).toContain('from(bucket: "sowel-energy-hourly")');
-    expect(history.totals.total_battery_charged).toBeGreaterThan(1000);
+    expect(chargedOf(history)).toBeGreaterThan(1000);
   });
 
   it("the year, the month and the days tell the same story", async () => {
@@ -375,7 +376,7 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
     expect(history.points.map((p) => p.battery_to_house !== undefined)).toEqual(
       history.points.map((_, i) => i === 5),
     );
-    near(history.totals.total_battery_charged!, house.stored("battery", "charged"), 0.01);
+    near(chargedOf(history), house.stored("battery", "charged"), 0.01);
   });
 
   it("by usage: the house's use is shared, the charge belongs to nobody", async () => {
