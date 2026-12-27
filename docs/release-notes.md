@@ -11,6 +11,31 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.108.x: An offline equipment says so
+
+### v1.108.0 — 2026-12-27 { #v1-108-0 }
+
+An equipment that no longer answers now looks the same everywhere on the dashboard, and a tap on it sends nothing. A plug that measures its power opens a panel instead of switching off.
+
+- Feat (ui): **the tile of a plug that measures its power opens a panel** (spec 255, #1579), with its state, its live measures and its energy totals.
+  - **What changes on a phone**: a tap no longer switches the plug, so a stray one never cuts a freezer. The on/off button is in the panel.
+  - On a computer, the button on the tile still switches at once.
+  - A plug that measures nothing keeps switching on a tap.
+- Fix (ui): **one tile for every offline equipment** (#1584): its icon in grey and « Disconnected ». Most tiles used to keep their last state, as if all was well.
+  - A tap never sends an order. Before, Sowel could keep that order and carry it out when the equipment came back within the hour. The tap now opens the panel, when there is one.
+  - A solar panel still reads « Standby », because its inverter can go offline every night. A sensor keeps its low battery sign on a computer.
+  - On the page of a light, a plug or a water heater, the on/off button stays, in grey, and says what it does: « Turn off ».
+- Fix (ui): **the panels and the water valve say it too** (#1586). « Disconnected » shows beside the title of every panel, and « Degraded » when only a part of the equipment answers. The button of an offline valve is grey, and its last flow is no longer shown.
+- Fix (ui): **the last voltage and current of an offline meter no longer read as current** (#1577). A dash replaces them, with the age of the last reading.
+- Fix (auth): **spaces around the username are ignored** when you sign in and when an account is created (#1582). A phone keyboard often adds one, and Sowel answered « Invalid credentials ». The password is never changed.
+- New community plugin: **Miele** (#1576), by @luca95b. It reads a connected Miele washing machine: state, program, time left, energy, water and detergent levels. It sends no order.
+- Plugin, to update from **Connections**: **Enphase Envoy 0.1.3** (#1561). When the gateway refuses its token, the plugin no longer asks Enphase for a new one every 15 seconds, which could lock your account.
+- Chore (core): unused code removed (#1475).
+- Docs: [Dashboard](user/dashboard.md) and [Equipments](user/equipments.md). The notes of past versions now thank their contributors (#1583).
+- Thanks to @luca95b (#1576, #1577, #1579, #1581, #1582, #1584), @ArnaudPLAT (#1561) and @computingify (#1475).
+
+---
+
 ## 1.107.x: Recipe settings that read well on a phone
 
 ### v1.107.0 — 2026-12-25 { #v1-107-0 }

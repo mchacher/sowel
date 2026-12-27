@@ -11,6 +11,31 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.108.x : Un équipement hors ligne le dit
+
+### v1.108.0 — 2026-12-27 { #v1-108-0 }
+
+Un équipement qui ne répond plus a maintenant la même tuile partout sur l'accueil, et un appui dessus n'envoie rien. Une prise qui mesure sa puissance ouvre un panneau au lieu de s'éteindre.
+
+- Feat (interface) : **la tuile d'une prise qui mesure sa puissance ouvre un panneau** (spec 255, #1579), avec son état, ses mesures en direct et ses totaux d'énergie.
+  - **Ce qui change sur téléphone** : un appui ne commute plus la prise, donc un geste malheureux ne coupe plus un congélateur. Le bouton marche/arrêt est dans le panneau.
+  - Sur ordinateur, le bouton de la tuile agit toujours tout de suite.
+  - Une prise qui ne mesure rien s'allume et s'éteint toujours d'un appui.
+- Fix (interface) : **une seule tuile pour tous les équipements hors ligne** (#1584) : l'icône en gris et « Déconnecté ». La plupart des tuiles gardaient leur dernier état, comme si tout allait bien.
+  - Un appui n'envoie jamais d'ordre. Avant, Sowel pouvait garder cet ordre et l'exécuter si l'équipement revenait dans l'heure. L'appui ouvre maintenant le panneau, quand il y en a un.
+  - Un panneau solaire affiche toujours « Veille », car son onduleur peut se déconnecter chaque nuit. Un capteur garde son signe de batterie faible sur ordinateur.
+  - Sur la fiche d'une lumière, d'une prise ou d'un chauffe-eau, le bouton marche/arrêt reste, en gris, et dit ce qu'il fait : « Éteindre ».
+- Fix (interface) : **les panneaux et la vanne d'arrosage le disent aussi** (#1586). « Déconnecté » s'affiche à côté du titre de chaque panneau, et « Dégradé » quand une partie seulement de l'équipement répond. Le bouton d'une vanne hors ligne est gris, et son dernier débit n'est plus affiché.
+- Fix (interface) : **la dernière tension et le dernier courant d'un compteur hors ligne ne passent plus pour actuels** (#1577). Un tiret les remplace, avec l'âge de la dernière mesure.
+- Fix (connexion) : **les espaces autour de l'identifiant sont ignorées** à la connexion et à la création d'un compte (#1582). Le clavier d'un téléphone en ajoute souvent une, et Sowel refusait la connexion. Le mot de passe n'est jamais modifié.
+- Nouveau plugin de la communauté : **Miele** (#1576), par @luca95b. Il lit un lave-linge Miele connecté : état, programme, temps restant, énergie, eau et niveaux de lessive. Il n'envoie aucun ordre.
+- Plugin, à mettre à jour depuis **Connexions** : **Enphase Envoy 0.1.3** (#1561). Quand la passerelle refuse son jeton, le plugin n'en redemande plus un à Enphase toutes les 15 secondes, ce qui pouvait bloquer votre compte.
+- Chore (cœur) : du code inutilisé est supprimé (#1475).
+- Docs : [Accueil](user/dashboard.md) et [Équipements](user/equipments.md). Les notes des versions passées remercient maintenant leurs contributeurs (#1583).
+- Merci à @luca95b (#1576, #1577, #1579, #1581, #1582, #1584), @ArnaudPLAT (#1561) et @computingify (#1475).
+
+---
+
 ## 1.107.x : Des réglages de recette lisibles sur téléphone
 
 ### v1.107.0 — 2026-12-25 { #v1-107-0 }
