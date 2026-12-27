@@ -74,12 +74,16 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 
 `GET /energy/history` and `/energy/bilan`, new **optional** fields, absent without a battery so that external readers see no change:
 
-| Object               | Fields                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| `EnergyPoint`        | `battery_to_house`, `battery_charged`, `battery_from_grid`, `grid_hp`, `grid_hc` (Wh) |
-| `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`          |
-| Bilan                | `batteryAvoided` (€), `batteryToHouseWh`                                              |
-| `ArbiterPublicState` | `battery: { equipmentId, rank, powerW, level, fresh } \| null`                        |
+| Object               | Fields                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `EnergyPoint`        | `battery_to_house`, `battery_charged`, `battery_from_grid`, `grid_hp`, `grid_hc` (Wh), `cost_grid_hp`, `cost_grid_hc` (€)  |
+| `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`                                               |
+| Bilan                | `batteryAvoided` (€), `batteryToHouseWh`; per point `avoidedBattery` (€); in `energy`, `batteryWh` and `batteryFromGridWh` |
+| `ArbiterPublicState` | `battery: { equipmentId, rank, powerW, level, fresh } \| null`                                                             |
+
+`cost_grid_*` is the price of the import. It cannot be derived from `cost_hp` and `cost_hc`, which price what the house used: a night charge can fall on an hour when the house reads 0, and a month can be crossed by a price change.
+
+`battery_charged` is read by alias, not by equipment id, so that a battery deleted or replaced keeps its past.
 
 `POST` and `PUT /equipments` answer 409 for a second enabled battery.
 

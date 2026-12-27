@@ -11,6 +11,7 @@ import { ARBITER_METRICS_RETENTION_DAYS } from "../../energy/arbiter-metrics-sto
 import {
   CONTRACT_SETTING_KEY,
   gridSide,
+  hasBatteryFigures,
   isPriced,
   monthlyNeedsDaily,
   monthlyPricingPoints,
@@ -26,6 +27,7 @@ import {
 import { TariffVersionError, type TariffVersionStore } from "../../energy/tariff-version-store.js";
 import { PriceFileError } from "../../energy/price-file/price-file.js";
 import type { PriceFileSync } from "../../energy/price-file/price-file-sync.js";
+import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../../shared/home-battery-contract.js";
 import { isSubmeterEquipment, NON_SUBMETER_TYPES } from "../../equipments/metering.js";
 import { childrenByParent, subtractChildren } from "../../energy/metering-nesting.js";
 import type { InfluxClient } from "../../core/influx-client.js";
@@ -1295,11 +1297,13 @@ async function loadEnergyPoints(
   to: Date,
   resolution: Resolution,
 ): Promise<EnergyPoint[]> {
-  let hpHcPoints: Array<{ time: string; hp: number; hc: number }> = [];
+  let hpHcPoints: ConsumptionPoint[] = [];
+  let hpHcBucket = buckets[0];
   let legacyPoints: Array<{ time: string; hp: number; hc: number }> = [];
 
   for (const b of buckets) {
     if (hpHcPoints.length === 0) {
+      hpHcBucket = b;
       hpHcPoints = await queryEnergyHpHcPoints(
         ctx.client,
         ctx.org,
@@ -1326,7 +1330,7 @@ async function loadEnergyPoints(
 
   // Merge: HP/HC points take priority; fill gaps with legacy
   const hpHcByTime = new Map(hpHcPoints.map((p) => [p.time, p]));
-  const consumptionPoints: Array<{ time: string; hp: number; hc: number }> = [];
+  const consumptionPoints: ConsumptionPoint[] = [];
   const allConsoTimes = new Set([
     ...hpHcPoints.map((p) => p.time),
     ...legacyPoints.map((p) => p.time),
@@ -1341,6 +1345,20 @@ async function loadEnergyPoints(
     }
   }
   consumptionPoints.sort((a, b) => a.time.localeCompare(b.time));
+
+  // Spec 258: what charged the battery, only when the period has a battery's
+  // figures. A house without one runs no extra query.
+  const chargedByTime = hpHcPoints.some((p) => p.battery)
+    ? await queryBatteryCharged(
+        ctx.client,
+        ctx.org,
+        hpHcBucket,
+        ctx.equipmentManager,
+        from,
+        to,
+        resolution,
+      )
+    : new Map<string, number>();
 
   // Query production data if production Equipment exists.
   // Same bucket-fallback logic as the consumption side: when period=day
@@ -1393,7 +1411,7 @@ async function loadEnergyPoints(
   // grid-side hp/hc (autoconso-subtracted) to match the summary
   // card "grid consumption" semantics.
   const consoByTime = new Map(consumptionPoints.map((p) => [p.time, p]));
-  const points: Array<Omit<EnergyPoint, "cost_hp" | "cost_hc" | "cost_total">> = [];
+  const points: Parameters<typeof pricePoints>[0] = [];
   for (const time of expectedBucketTimes(from, to, resolution)) {
     const conso = consoByTime.get(time);
     const hp = conso?.hp ?? 0;
@@ -1402,7 +1420,17 @@ async function loadEnergyPoints(
     const prod = prodData?.prod ?? 0;
     const autoconso = prodData?.autoconso ?? 0;
     const injection = prodData?.injection ?? 0;
-    points.push({ time, hp, hc, prod, autoconso, injection });
+    points.push({
+      time,
+      hp,
+      hc,
+      prod,
+      autoconso,
+      injection,
+      ...(conso?.battery
+        ? { ...conso.battery, battery_charged: chargedByTime.get(time) ?? 0 }
+        : {}),
+    });
   }
 
   // Spec 202 — each point at the prices in force at its start.
@@ -1704,8 +1732,29 @@ function computeRange(
   }
 }
 
+/** Spec 258: the figures the household writer adds to a bucket with a battery. */
+type BatteryFigures = Required<
+  Pick<EnergyPoint, "battery_to_house" | "battery_from_grid" | "grid_hp" | "grid_hc">
+>;
+
+interface ConsumptionPoint {
+  time: string;
+  hp: number;
+  hc: number;
+  /** Absent for a bucket written without a home battery. */
+  battery?: BatteryFigures;
+}
+
+const BATTERY_FIGURE_BY_ALIAS: Record<string, keyof BatteryFigures> = {
+  [GRID_BATTERY_SERIES.importHp]: "grid_hp",
+  [GRID_BATTERY_SERIES.importHc]: "grid_hc",
+  [GRID_BATTERY_SERIES.batteryToHouse]: "battery_to_house",
+  [GRID_BATTERY_SERIES.batteryFromGrid]: "battery_from_grid",
+};
+
 /**
  * Query energy_hp and energy_hc points from InfluxDB, merge by timestamp.
+ * Spec 258: with the home battery's series, stored on the same equipment.
  *
  * Spec 119 — always passes through `aggregateWindow(every: $resolution,
  * location: $tz)`, so bucket boundaries align with the server's local
@@ -1721,13 +1770,16 @@ async function queryEnergyHpHcPoints(
   from: Date,
   to: Date,
   resolution: Resolution,
-): Promise<Array<{ time: string; hp: number; hc: number }>> {
+): Promise<ConsumptionPoint[]> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
   const tz = getServerTz();
 
   // Query both energy_hp and energy_hc in a single Flux query using alias filter
-  const aliasFilter = `r.alias == "energy_hp" or r.alias == "energy_hc"`;
+  const batteryFilter = Object.keys(BATTERY_FIGURE_BY_ALIAS)
+    .map((alias) => ` or r.alias == "${alias}"`)
+    .join("");
+  const aliasFilter = `r.alias == "energy_hp" or r.alias == "energy_hc"${batteryFilter}`;
   const flux = `import "timezone"
 from(bucket: "${bucket}")
   |> range(start: ${from.toISOString()}, stop: ${to.toISOString()})
@@ -1748,6 +1800,7 @@ from(bucket: "${bucket}")
   // Collect HP and HC values indexed by timestamp
   const hpMap = new Map<string, number>();
   const hcMap = new Map<string, number>();
+  const batteryMap = new Map<string, BatteryFigures>();
 
   const rows = queryApi.iterateRows(flux);
   for await (const { values, tableMeta } of rows) {
@@ -1761,22 +1814,86 @@ from(bucket: "${bucket}")
       hpMap.set(time, (hpMap.get(time) ?? 0) + row._value);
     } else if (row.alias === "energy_hc") {
       hcMap.set(time, (hcMap.get(time) ?? 0) + row._value);
+    } else {
+      const figure = BATTERY_FIGURE_BY_ALIAS[row.alias];
+      if (!figure) continue;
+      const figures = batteryMap.get(time) ?? {
+        battery_to_house: 0,
+        battery_from_grid: 0,
+        grid_hp: 0,
+        grid_hc: 0,
+      };
+      figures[figure] += row._value;
+      batteryMap.set(time, figures);
     }
   }
 
   // Merge into point array
-  const allTimes = new Set([...hpMap.keys(), ...hcMap.keys()]);
-  const points: Array<{ time: string; hp: number; hc: number }> = [];
+  const allTimes = new Set([...hpMap.keys(), ...hcMap.keys(), ...batteryMap.keys()]);
+  const points: ConsumptionPoint[] = [];
   for (const time of allTimes) {
     const hp = hpMap.get(time) ?? 0;
     const hc = hcMap.get(time) ?? 0;
-    if (hp + hc > 0) {
+    const battery = batteryMap.get(time);
+    if (battery) {
+      // Kept at 0 Wh of consumption: the battery may have been charging.
+      points.push({ time, hp, hc, battery });
+    } else if (hp + hc > 0) {
       points.push({ time, hp, hc });
     }
   }
 
   points.sort((a, b) => a.time.localeCompare(b.time));
   return points;
+}
+
+/**
+ * Spec 258: the Wh that charged the home battery, per bucket. Read by alias and
+ * not by equipment id: a battery deleted or replaced keeps its past. A series
+ * of that name on an equipment of another type is left out.
+ */
+async function queryBatteryCharged(
+  client: import("@influxdata/influxdb-client").InfluxDB,
+  org: string,
+  bucket: string,
+  equipmentManager: EquipmentManager,
+  from: Date,
+  to: Date,
+  resolution: Resolution,
+): Promise<Map<string, number>> {
+  const flux = `import "timezone"
+from(bucket: "${bucket}")
+  |> range(start: ${from.toISOString()}, stop: ${to.toISOString()})
+  |> filter(fn: (r) => r._measurement == "equipment_data")
+  |> filter(fn: (r) => r.alias == "${HOME_BATTERY_SERIES.charged}")
+  |> filter(fn: (r) => r.category == "energy")
+  |> filter(fn: (r) => r._field == "value_number")
+  |> aggregateWindow(
+       every: ${EVERY_BY_RESOLUTION[resolution]},
+       fn: sum,
+       createEmpty: false,
+       timeSrc: "_start",
+       location: timezone.location(name: "${getServerTz()}"),
+     )
+  |> sort(columns: ["_time"])`;
+  const otherIds = new Set(
+    equipmentManager
+      .getAll()
+      .filter((eq) => eq.type !== "home_battery")
+      .map((eq) => eq.id),
+  );
+  const charged = new Map<string, number>();
+  for await (const { values, tableMeta } of client.getQueryApi(org).iterateRows(flux)) {
+    const row = tableMeta.toObject(values) as {
+      _time: string;
+      _value: number;
+      equipmentId?: string;
+    };
+    if (row._value == null || (row.equipmentId && otherIds.has(row.equipmentId))) continue;
+    const time = new Date(row._time).toISOString();
+    charged.set(time, (charged.get(time) ?? 0) + row._value);
+  }
+  return charged;
 }
 
 /**
@@ -2048,6 +2165,8 @@ function computeTotals(
   let totalProduction = 0;
   let totalAutoconso = 0;
   let totalInjection = 0;
+  // Spec 258: undefined until a point carries a battery's figures.
+  let battery: { toHouse: number; charged: number; fromGrid: number } | undefined;
   for (const p of points) {
     // hp and hc include autoconsumption (total household consumption split by tariff).
     // Subtract autoconso per-point to get grid-only HP/HC, distributing proportionally
@@ -2058,6 +2177,12 @@ function computeTotals(
     totalProduction += p.prod;
     totalAutoconso += p.autoconso;
     totalInjection += p.injection;
+    if (hasBatteryFigures(p)) {
+      battery ??= { toHouse: 0, charged: 0, fromGrid: 0 };
+      battery.toHouse += p.battery_to_house ?? 0;
+      battery.charged += p.battery_charged ?? 0;
+      battery.fromGrid += p.battery_from_grid ?? 0;
+    }
   }
   // Spec 123 — totals cost reflects the grid-side hp/hc (post autoconso
   // subtraction) so the summary card matches what the user actually
@@ -2070,6 +2195,13 @@ function computeTotals(
     total_production: totalProduction,
     total_autoconso: totalAutoconso,
     total_injection: totalInjection,
+    ...(battery
+      ? {
+          total_battery_to_house: battery.toHouse,
+          total_battery_charged: battery.charged,
+          total_battery_from_grid: battery.fromGrid,
+        }
+      : {}),
     cost_hp: totalsCost.cost_hp,
     cost_hc: totalsCost.cost_hc,
     cost_total: totalsCost.cost_total,

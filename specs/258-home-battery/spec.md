@@ -135,6 +135,14 @@ rest      = max(0, total − measured)     shared as today, in proportion
 
 In kWh, "consumed" is what the house used. What the grid put in the battery is stated apart ("including 7 kWh bought for the battery"), so that the purchases still add up to the bill.
 
+**By usage**: a usage pays its share of the import that went straight to the house, and avoids its share of the rest, sun and battery together. The charge bought from the grid belongs to no usage: the rows' paid adds up to the bill less that charge.
+
+Three approximations, known and left as they are:
+
+- A daily or monthly point values the sun at its average price, as before the battery. The split between sun and battery is then approximate; their sum is exact, because the bill is.
+- On a daily point, what was bought before the battery was declared is shared between peak and off-peak in proportion to the consumption. The declaration day is exact in the day view, and can be off by about ten cents in the week and month views.
+- The grid is counted by the minute, with or without a battery. A battery that holds it between -50 and +50 W buys and sells a little within the same minute, and only the difference is stored: about 0.1 kWh a day in the simulated house.
+
 ### FR5: The arbiter
 
 **Balance.** `balance = battery − grid`, both smoothed the same way. It is what the sun gives beyond the house's use, wherever it goes. Without a battery it equals today's `exportW`.

@@ -3023,9 +3023,23 @@ export interface EnergyPoint {
   prod: number; // Wh total production
   autoconso: number; // min(prod, consumption) Wh
   injection: number; // max(0, prod - consumption) Wh
+  /** Spec 258: Wh, all absent for a bucket without a home battery's figures.
+   *  What the battery gave the house. */
+  battery_to_house?: number;
+  /** What charged the battery, sun and grid. */
+  battery_charged?: number;
+  /** The part of the charge bought from the grid. */
+  battery_from_grid?: number;
+  /** The measured grid import, per tariff. */
+  grid_hp?: number;
+  grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € = cost_hp + cost_hc (spec 123)
+  /** Spec 258: € of the bucket's real import. The `cost_*` above price what the
+   *  house used, whatever fed it. Present with `grid_hp` and `grid_hc`. */
+  cost_grid_hp?: number;
+  cost_grid_hc?: number;
 }
 
 export interface EnergyTotals {
@@ -3035,6 +3049,10 @@ export interface EnergyTotals {
   total_production: number; // Wh
   total_autoconso: number; // Wh
   total_injection: number; // Wh
+  /** Spec 258: Wh, absent when no point has a home battery's figures. */
+  total_battery_to_house?: number;
+  total_battery_charged?: number;
+  total_battery_from_grid?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € = cost_hp + cost_hc (spec 123)
@@ -3115,6 +3133,9 @@ export interface BilanPoint {
   paidHp: number;
   paidHc: number;
   avoided: number;
+  /** Spec 258: € the home battery saved, net of what charged it from the grid:
+   *  negative when it was mostly charged for later. Absent without a battery. */
+  avoidedBattery?: number;
   /** Year view only: the previous year's bill for the same month, null when
    *  that month has no data. */
   previousYearBill?: number | null;
@@ -3153,7 +3174,12 @@ export interface BilanEnergy {
   gridHcWh: number;
   /** Self-consumed solar, each point clamped to its consumption. */
   solarWh: number;
-  /** Grid plus self-consumed solar. */
+  /** Spec 258: Wh the home battery gave the house. Absent without a battery. */
+  batteryWh?: number;
+  /** Spec 258: the part of the grid Wh that charged the battery, not in `consumedWh`. */
+  batteryFromGridWh?: number;
+  /** What the house used: grid plus self-consumed solar; with a battery, plus
+   *  what it gave and less what the grid put in it. */
   consumedWh: number;
 }
 
@@ -3224,6 +3250,11 @@ export interface EnergyBilanResponse {
   /** € that self-consumed solar would have cost at each point's price. */
   avoided: number;
   selfConsumedWh: number;
+  /** Spec 258: € the home battery saved, net of its charge from the grid; can be
+   *  negative. Absent without a battery. */
+  batteryAvoided?: number;
+  /** Spec 258: Wh the home battery gave the house. Absent without a battery. */
+  batteryToHouseWh?: number;
   points: BilanPoint[];
   comparison: BilanComparison | null;
   /** Empty without sub-meters. */

@@ -70,12 +70,24 @@ describe.each([
   const ids: Record<string, string> = {};
   const now = Date.now();
 
-  /** What truly happened between two dates, and what it cost. */
+  /**
+   * What truly happened between two dates, and what it cost. Sowel counts the
+   * grid by the minute: a battery that holds it between -50 and +50 W buys and
+   * sells a little within each minute, and only the difference is stored.
+   */
   function truth(from: Date, to: Date): TrueFlows & { bill: number } {
     const keep = (m: number) => m * 1000 >= from.getTime() && m * 1000 < to.getTime();
     let bill = 0;
-    for (const [m, f] of house.truth) if (keep(m)) bill += (f.imported / 1000) * priceAt(m);
-    return { ...house.truthTotal(keep), bill };
+    let imported = 0;
+    let exported = 0;
+    for (const [m, f] of house.truth) {
+      if (!keep(m)) continue;
+      const net = f.imported - f.exported;
+      imported += Math.max(0, net);
+      exported += Math.max(0, -net);
+      bill += (Math.max(0, net) / 1000) * priceAt(m);
+    }
+    return { ...house.truthTotal(keep), imported, exported, bill };
   }
 
   const near = (actual: number, expected: number, pct: number, slack = 0) => {
