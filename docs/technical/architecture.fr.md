@@ -324,16 +324,16 @@ Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en c
 
 Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage l'énergie entre les sources.
 
-| Équipement      | Alias                    | Sens avec une batterie                                                 |
-| --------------- | ------------------------ | ---------------------------------------------------------------------- |
-| Compteur réseau | `energy`, `energy_hp/hc` | Ce que la maison a utilisé, charge et décharge de la batterie retirées |
-| Compteur réseau | `grid_hp`, `grid_hc`     | Ce qui a été acheté, par tarif                                         |
-| Compteur réseau | `battery_to_house`       | Ce que la batterie a donné à la maison                                 |
-| Compteur réseau | `battery_from_grid`      | Ce qui a été acheté pour charger la batterie                           |
-| Production      | `autoconso`, `injection` | Le soleil utilisé directement par la maison ; l'export                 |
-| Batterie        | `charged`, `discharged`  | Énergie entrée et sortie                                               |
+| Équipement      | Alias                     | Sens avec une batterie                                                 |
+| --------------- | ------------------------- | ---------------------------------------------------------------------- |
+| Compteur réseau | `energy`, `energy_hp/hc`  | Ce que la maison a utilisé, charge et décharge de la batterie retirées |
+| Compteur réseau | `grid_hp`, `grid_hc`      | Ce qui a été acheté, par tarif                                         |
+| Compteur réseau | `battery_to_house_hp/hc`  | Ce que la batterie a donné à la maison, par tarif                      |
+| Compteur réseau | `battery_from_grid_hp/hc` | Ce qui a été acheté pour charger la batterie, par tarif                |
+| Production      | `autoconso`, `injection`  | Le soleil utilisé directement par la maison ; l'export                 |
+| Batterie        | `charged`, `discharged`   | Énergie entrée et sortie                                               |
 
-Les parts sont sur le compteur réseau pour que supprimer la batterie ne change aucun chiffre passé. À chaque minute, `energy - autoconso - battery_to_house + battery_from_grid` est égal à `grid_hp + grid_hc`.
+Les parts sont sur le compteur réseau pour que supprimer la batterie ne change aucun chiffre passé. À chaque minute, l'énergie de la maison, moins le soleil qu'elle a utilisé et ce que la batterie a donné, plus ce qui a été acheté pour la batterie, est égale à `grid_hp + grid_hc`. Les parts sont réparties par tarif comme l'import : un jour ou un mois lu en un seul point valorise donc exactement l'économie de la batterie, et ce que ni le réseau ni la batterie n'expliquent est le soleil.
 
 - Une minute se ferme 60 s après sa fin, pour que le delta de la batterie compte dans sa propre minute. Sans batterie, elle se ferme au premier tick de la suivante, comme avant.
 - Un delta réseau temps réel qui couvre plusieurs minutes (un compteur cloud interrogé toutes les 5 minutes) prend le soleil et la batterie des minutes qu'il a sautées, jusqu'à 30 minutes en arrière.

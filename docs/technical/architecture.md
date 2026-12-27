@@ -342,16 +342,16 @@ Two consequences worth knowing:
 
 `SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares energy between sources.
 
-| Equipment  | Alias                    | Meaning with a battery                                          |
-| ---------- | ------------------------ | --------------------------------------------------------------- |
-| Grid meter | `energy`, `energy_hp/hc` | What the house used, the battery's charge and discharge removed |
-| Grid meter | `grid_hp`, `grid_hc`     | What was bought, by tariff                                      |
-| Grid meter | `battery_to_house`       | What the battery gave the house                                 |
-| Grid meter | `battery_from_grid`      | What was bought to charge the battery                           |
-| Production | `autoconso`, `injection` | The sun used directly by the house; the export                  |
-| Battery    | `charged`, `discharged`  | Energy in and out                                               |
+| Equipment  | Alias                     | Meaning with a battery                                          |
+| ---------- | ------------------------- | --------------------------------------------------------------- |
+| Grid meter | `energy`, `energy_hp/hc`  | What the house used, the battery's charge and discharge removed |
+| Grid meter | `grid_hp`, `grid_hc`      | What was bought, by tariff                                      |
+| Grid meter | `battery_to_house_hp/hc`  | What the battery gave the house, by tariff                      |
+| Grid meter | `battery_from_grid_hp/hc` | What was bought to charge the battery, by tariff                |
+| Production | `autoconso`, `injection`  | The sun used directly by the house; the export                  |
+| Battery    | `charged`, `discharged`   | Energy in and out                                               |
 
-The shares are on the grid meter so that deleting the battery changes no past figure. In every minute, `energy - autoconso - battery_to_house + battery_from_grid` equals `grid_hp + grid_hc`.
+The shares are on the grid meter so that deleting the battery changes no past figure. In every minute, the house's energy, less the sun it used and what the battery gave, plus what was bought for the battery, equals `grid_hp + grid_hc`. The shares are split by tariff like the import, so a day or a month read as one point prices the battery's saving exactly: what neither the grid nor the battery explains is the sun.
 
 - A minute closes 60 s after its end, so the battery's delta counts in its own minute. Without a battery it closes on the first tick of the next one, as before.
 - A live grid delta that covers several minutes (a cloud meter polled every 5 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back.

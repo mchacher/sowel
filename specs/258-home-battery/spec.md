@@ -97,17 +97,17 @@ With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `s
 
 `SelfConsumptionWriter` stays the sole author of the household series. With an enabled `home_battery` it takes the battery as a third input and writes, per minute, `category = energy` so that the hourly and daily downsampling picks them up unchanged:
 
-| Equipment  | Alias                                         | Meaning                                            |
-| ---------- | --------------------------------------------- | -------------------------------------------------- |
-| Grid meter | `energy`, `energy_hp`/`_hc`                   | `house`: what the house really used (corrected)    |
-| Grid meter | `grid_hp`, `grid_hc` (new)                    | `import`, split by the tariff of the minute        |
-| Production | `autoconso`                                   | `solarToHouse`: the sun used directly by the house |
-| Production | `injection`                                   | unchanged                                          |
-| Battery    | `charged`, `discharged` (new)                 | energy in and out                                  |
-| Grid meter | `battery_to_house`, `battery_from_grid` (new) | `batteryToHouse`, `gridToBattery`                  |
+| Equipment  | Alias                                                           | Meaning                                                              |
+| ---------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Grid meter | `energy`, `energy_hp`/`_hc`                                     | `house`: what the house really used (corrected)                      |
+| Grid meter | `grid_hp`, `grid_hc` (new)                                      | `import`, split by the tariff of the minute                          |
+| Production | `autoconso`                                                     | `solarToHouse`: the sun used directly by the house                   |
+| Production | `injection`                                                     | unchanged                                                            |
+| Battery    | `charged`, `discharged` (new)                                   | energy in and out                                                    |
+| Grid meter | `battery_to_house_hp`/`_hc`, `battery_from_grid_hp`/`_hc` (new) | `batteryToHouse`, `gridToBattery`, split by the tariff of the minute |
 
 - `autoconso` stays a part of the consumption. `pricing.ts` and `bilan.ts` both rely on it. The sun stored in the battery is `charged − from_grid`, shown apart.
-- The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills.
+- The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills. They are stored by tariff, like the import: a day or a month then prices each kWh at the price it had, instead of an average. _Changed in the slice D review._
 - `HomeBatteryIntegrator` is the only author of `charged` and `discharged`; `SelfConsumptionWriter` of everything else.
 - **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. A reading of exactly 0 W is never silence while the device is online (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens). The missing minutes count no charge and no discharge.
 - The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
@@ -134,6 +134,15 @@ rest      = max(0, total − measured)     shared as today, in proportion
 **Bilan**: consumed value = paid + avoided by the sun + **saved by the battery**, where saved = value of what it gave the house, at the price of that minute, minus what was paid to charge it from the grid. It can be negative over a day: energy bought tonight for tomorrow. Counting the gross value would be wrong: 10 kWh bought at 0.16 € and 9 kWh used at 0.25 € would read 3.85 € for a consumption worth 2.25 €.
 
 In kWh, "consumed" is what the house used. What the grid put in the battery is stated apart ("including 7 kWh bought for the battery"), so that the purchases still add up to the bill.
+
+The battery's saving and its charge are priced from the two shares by tariff, and the sun avoided what remains of the consumed value. The three are the same whether the period is read by hour, by day or by month.
+
+**By usage**: a usage pays its share of the import that went straight to the house, and avoids its share of the rest, sun and battery together. The charge bought from the grid belongs to no usage: the rows' paid adds up to the bill less that charge. A day with 10 kWh bought at 0.16 € for the battery, and for the house 3 kWh at 0.25 € and 1 kWh at 0.16 €, gives its usages 0.91 €.
+
+Two approximations, known and left as they are:
+
+- On a daily point, what was bought before the battery was declared is shared between peak and off-peak in proportion to the consumption. The declaration day is exact in the day view, and can be off by about ten cents in the week and month views.
+- The grid is counted by the minute, with or without a battery. A battery that holds it between -50 and +50 W buys and sells a little within the same minute, and only the difference is stored: about 0.1 kWh a day in the simulated house.
 
 ### FR5: The arbiter
 
