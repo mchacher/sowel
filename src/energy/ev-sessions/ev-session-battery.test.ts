@@ -5,6 +5,7 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BATTERY,
   clearDay,
   HomeEnergySim,
   type HomeEnergySimOptions,
@@ -39,13 +40,7 @@ let tracker: EvSessionTracker;
 const car = (fromH: number, toH: number, watts: number) => (h: number) =>
   h >= fromH && h < toH ? watts : 0;
 
-function start(o: Omit<HomeEnergySimOptions, "advance">): HomeEnergySim {
-  const house = new HomeEnergySim({
-    advance: (ms) => vi.advanceTimersByTime(ms),
-    baseW: () => 400,
-    tariff: TARIFF,
-    ...o,
-  });
+function track(house: HomeEnergySim): void {
   tracker = new EvSessionTracker(
     house.bus,
     house.equipmentManager,
@@ -55,6 +50,16 @@ function start(o: Omit<HomeEnergySimOptions, "advance">): HomeEnergySim {
     { pricesOn: () => PRICES },
   );
   tracker.start();
+}
+
+function start(o: Omit<HomeEnergySimOptions, "advance">): HomeEnergySim {
+  const house = new HomeEnergySim({
+    advance: (ms) => vi.advanceTimersByTime(ms),
+    baseW: () => 400,
+    tariff: TARIFF,
+    ...o,
+  });
+  track(house);
   return house;
 }
 
@@ -272,6 +277,86 @@ describe("a car charged in a house with a battery", () => {
     const s = sessionAt(house, 23);
     matchesTruth(s, house);
     expect(s.batteryWh!).toBeGreaterThan(5800);
+  });
+
+  it("removed while silent: the windows not priced yet keep the rule", () => {
+    const house = start({
+      battery: {
+        soc: 1,
+        capacityWh: 20_000,
+        maxDischargeW: 4000,
+        silent: [{ fromH: 20, toH: 24 }],
+        offlineWhenSilent: true,
+      },
+      cars: { [CHARGER]: car(19.5, 20.08, 3000) },
+    });
+    house.runUntil(20.09);
+    house.removeBattery();
+    const s = sessionAt(house, 20.1);
+    // Three minutes of sun at night would be 150 Wh.
+    expect(s.solarWh).toBeLessThan(30);
+    matchesTruth(s, house);
+  });
+
+  it("restarts during the session: no sun appears around them", () => {
+    const house = start({
+      battery: { soc: 1, capacityWh: 20_000, maxDischargeW: 4000 },
+      cars: { [CHARGER]: car(20, 22, 3000) },
+    });
+    for (const at of [20.51, 21.013, 21.4]) {
+      house.runUntil(at);
+      house.batteryEnergy.stop();
+      tracker.stop();
+      house.batteryEnergy.start();
+      track(house);
+    }
+    const s = sessionAt(house, 22);
+    // A restart loses at most a window of the car's energy, never its split.
+    expect(s.energyWh).toBeGreaterThan(5200);
+    expect(s.solarWh).toBeLessThan(15);
+    expect(s.batteryWh! / s.energyWh).toBeGreaterThan(0.98);
+  });
+
+  it("a battery that keeps going silent: the half-read minutes are not sun", () => {
+    const silent = [];
+    for (let h = 20; h < 22; h += 4 / 60) silent.push({ fromH: h + 1.5 / 60, toH: h + 2.5 / 60 });
+    const house = start({
+      battery: {
+        soc: 1,
+        capacityWh: 20_000,
+        maxDischargeW: 4000,
+        silent,
+        offlineWhenSilent: true,
+      },
+      cars: { [CHARGER]: car(20, 22, 3000) },
+    });
+    const s = sessionAt(house, 22);
+    matchesTruth(s, house);
+    expect(s.solarWh).toBeLessThan(15);
+  });
+
+  it("a plugin's own `charged` / `discharged` counters are not the integrator's", () => {
+    for (const alias of ["charged", "discharged"]) {
+      vi.setSystemTime(DAY);
+      db.exec("DELETE FROM ev_charge_sessions");
+      const house = start({
+        battery: { soc: 1, capacityWh: 20_000, maxDischargeW: 4000 },
+        cars: { [CHARGER]: car(20, 22, 5000) },
+      });
+      house.runUntil(22, () => {
+        const at = Math.floor(Date.now() / 1000);
+        if (at % 60 !== 0) return;
+        house.bus.emit({
+          type: "equipment.data.changed",
+          equipmentId: BATTERY,
+          alias,
+          value: 50,
+          previous: null,
+          sourceTimestamp: at - 60,
+        });
+      });
+      matchesTruth(sessionAt(house, 22), house);
+    }
   });
 
   it("the month adds the battery's share, and its price per kWh counts it", () => {

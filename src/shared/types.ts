@@ -2104,6 +2104,8 @@ export type EngineEvent =
       private?: true;
       /** Spec 258: energy that the home battery integrator worked out, not a device's own reading. */
       derived?: true;
+      /** Spec 258: how much of the stamped minute was measured (s). The whole minute when absent. */
+      coveredS?: number;
     }
   // Spec 239 — an order is about to be sent (after validation, before any send): lets a
   // safety lock arm before the dispatch, whatever its outcome.

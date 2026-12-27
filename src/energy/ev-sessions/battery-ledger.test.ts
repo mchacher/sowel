@@ -10,11 +10,11 @@ const none = () => 0;
 /** `minutes` of constant flows (W); the battery is not read when null. */
 function house(minutes: number, w: { grid: number; solar: number; battery: number | null }) {
   const l = new BatteryLedger();
-  l.setBatterySince(0);
+  l.batteryAdded(0);
   for (let m = 0; m < minutes; m++) {
-    if (w.battery !== null) l.batteryMinute(T0 + m * MIN, w.battery / 60);
+    if (w.battery !== null) l.batteryMinute(T0 + m * MIN, w.battery / 60, MIN);
     l.gridTick(T0 + (m + 1) * MIN, w.grid / 60);
-    l.solarTick(T0 + (m + 1) * MIN, w.solar / 60);
+    l.solarTick("pv", T0 + (m + 1) * MIN, w.solar / 60);
   }
   return l;
 }
@@ -52,18 +52,46 @@ describe("BatteryLedger", () => {
   it("concerns only the time the home had a battery", () => {
     const l = new BatteryLedger();
     expect(l.concerns(T0, T0 + MIN)).toBe(false);
-    l.setBatterySince(T0 + 5 * MIN);
+    l.batteryAdded(T0 + 5 * MIN);
     expect(l.concerns(T0, T0 + 5 * MIN)).toBe(false);
     expect(l.concerns(T0, T0 + 6 * MIN)).toBe(true);
     // Before that, a minute without a reading is a home without a battery.
     l.gridTick(T0 + MIN, 0);
     expect(l.takenBetween(T0, T0 + MIN, () => 50).batteryWh).toBe(0);
     // Removed: its minutes still count, the next ones do not.
-    l.batteryMinute(T0 + 6 * MIN, -10);
-    l.setBatterySince(null);
+    l.batteryMinute(T0 + 6 * MIN, -10, MIN);
+    l.batteryRemoved(T0 + 7 * MIN);
     expect(l.concerns(T0 + 6 * MIN, T0 + 7 * MIN)).toBe(true);
     expect(l.concerns(T0 + 7 * MIN, T0 + 8 * MIN)).toBe(false);
     l.prune(T0 + 7 * MIN);
     expect(l.concerns(T0, T0 + 7 * MIN)).toBe(false);
+    expect(l.size).toBe(0);
+  });
+
+  it("reads the part of a minute the battery did not report from what the car drew", () => {
+    // 4 kW from the battery, reported for 20 s of the minute only.
+    const l = new BatteryLedger();
+    l.batteryAdded(0);
+    l.gridTick(T0 + MIN, 0);
+    l.batteryMinute(T0, -4000 / 180, MIN / 3);
+    const drawn = (a: number, b: number) => (3000 * (b - a)) / 3_600_000;
+    expect(l.takenBetween(T0, T0 + MIN, drawn).batteryWh).toBeCloseTo(50, 6);
+    // Declared 40 s into the minute: those 20 s are all there was to report.
+    const late = new BatteryLedger();
+    late.batteryAdded(T0 + (2 * MIN) / 3);
+    late.gridTick(T0 + MIN, 0);
+    late.batteryMinute(T0, -4000 / 180, MIN / 3);
+    expect(late.takenBetween(T0, T0 + MIN, drawn).batteryWh).toBeCloseTo(4000 / 180, 6);
+  });
+
+  it("spreads each solar meter over its own time", () => {
+    const l = new BatteryLedger();
+    l.batteryAdded(0);
+    l.solarTick("pv", T0, 0);
+    l.solarTick("pool", T0 + 5 * MIN - 1000, 10);
+    l.solarTick("pv", T0 + 5 * MIN, 250); // the last five minutes, not the last second
+    l.gridTick(T0 + MIN, 0);
+    // The car drew 50 Wh in the first minute, all explained by the sun.
+    expect(l.takenBetween(T0, T0 + MIN, () => 50).batteryWh).toBe(0);
   });
 });

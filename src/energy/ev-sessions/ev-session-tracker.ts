@@ -10,7 +10,8 @@
  *   ev_charger `power`/`energy` → WindowAccountant (the car per window)
  *   main meter live `energy`  → HouseGridLedger (the import over time)
  *                             → queued windows priced once covered (FR2)
- *   home battery `charged` / `discharged`, production meter `energy`
+ *   home battery `charged` / `discharged`, production meter `energy`, local
+ *   `production` of a submeter
  *                             → BatteryLedger (spec 258: the battery's share)
  *   electric_vehicle reports  → evidence per candidate → attribute() after the
  *                               grace period (FR3); driving legs (FR5)
@@ -24,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import type { EventBus } from "../../core/event-bus.js";
 import type { Logger } from "../../core/logger.js";
 import type { EquipmentManager } from "../../equipments/equipment-manager.js";
+import { countsLocalProduction } from "../../equipments/metering.js";
 import {
   EV_CHARGER_ALIASES,
   EV_VEHICLE_STATE_CATEGORY,
@@ -35,6 +37,7 @@ import { HOME_BATTERY_SERIES } from "../../shared/home-battery-contract.js";
 import { ELECTRIC_VEHICLE_ALIASES } from "../../shared/electric-vehicle-contract.js";
 import { localDateStr } from "../../shared/local-date.js";
 import type {
+  EngineEvent,
   EvChargeSession,
   EvSessionAttributionReason,
   EvVehicleMonthSummary,
@@ -99,12 +102,16 @@ const CHARGER_ALIASES: ReadonlySet<string> = new Set(Object.values(EV_CHARGER_AL
 /** Two updates this close together came in the same report. */
 const SAME_REPORT_MS = 5_000;
 
+/** Spec 195: what the integrator publishes for panels wired behind a submeter. */
+const LOCAL_PRODUCTION_ALIAS = "production";
+
 /** Every alias the tracker reads: anything else is dropped before any lookup. */
 const RELEVANT_ALIASES: ReadonlySet<string> = new Set([
   ...CHARGER_ALIASES,
   ...REPORT_ALIASES,
   ELECTRIC_VEHICLE_ALIASES.mileage,
   ELECTRIC_VEHICLE_ALIASES.chargePower,
+  LOCAL_PRODUCTION_ALIAS,
 ]);
 
 /** Spec 194 — a car's charging power under this is no charge (no sample). */
@@ -120,6 +127,8 @@ function parseTimestamp(value: unknown): number | null {
   const ms = Date.parse(value.includes("T") ? value : value.replace(" ", "T"));
   return Number.isNaN(ms) ? null : ms;
 }
+
+type EquipmentDataChanged = Extract<EngineEvent, { type: "equipment.data.changed" }>;
 
 /** A car another session claims (spec 193 FR4): sure or a guess, and why. */
 interface Claim {
@@ -240,7 +249,8 @@ export class EvSessionTracker {
     this.unsubscribe = this.eventBus.on((event) => {
       try {
         if (event.type === "equipment.data.changed") {
-          this.onData(event.equipmentId, event.alias, event.value, event.sourceTimestamp);
+          if (event.equipmentId === this.batteryId) this.onBatteryEnergy(event);
+          else this.onData(event.equipmentId, event.alias, event.value, event.sourceTimestamp);
         } else if (event.type === "equipment.removed") {
           this.refreshBattery(this.now());
           this.onRemoved(event.equipmentId);
@@ -683,10 +693,6 @@ export class EvSessionTracker {
     value: unknown,
     sourceTimestamp: number | undefined,
   ): void {
-    if (equipmentId === this.batteryId) {
-      this.onBatteryEnergy(alias, value, sourceTimestamp);
-      return;
-    }
     // Most of the house's traffic is none of this: drop it before any lookup.
     if (!RELEVANT_ALIASES.has(alias)) return;
     const eq = this.equipmentManager.getById(equipmentId);
@@ -705,7 +711,14 @@ export class EvSessionTracker {
       this.settleDue(now);
     } else if (eq.type === "energy_production_meter") {
       if (!eq.enabled || alias !== "energy" || sourceTimestamp !== undefined) return;
-      if (typeof value === "number") this.batteryLedger.solarTick(now, value);
+      if (typeof value === "number") this.batteryLedger.solarTick(equipmentId, now, value);
+    } else if (alias === LOCAL_PRODUCTION_ALIAS) {
+      // As the household writer: power-derived only. Stamped with the minute it
+      // is written in, but it measured the time since the previous one.
+      if (!eq.enabled || typeof value !== "number") return;
+      if (countsLocalProduction(eq, this.equipmentManager.getDataBindingsWithValues(equipmentId))) {
+        this.batteryLedger.solarTick(equipmentId, now, value);
+      }
     } else if (eq.type === "electric_vehicle") {
       if (
         REPORT_ALIASES.has(alias) ||
@@ -726,26 +739,26 @@ export class EvSessionTracker {
   }
 
   /** Spec 258: what `HomeBatteryIntegrator` measured of one minute. */
-  private onBatteryEnergy(alias: string, value: unknown, minuteS: number | undefined): void {
-    if (typeof value !== "number" || minuteS === undefined) return;
+  private onBatteryEnergy(event: EquipmentDataChanged): void {
+    const { alias, value, sourceTimestamp: minuteS, derived, coveredS = 60 } = event;
+    // Never a counter that a plugin happens to call the same.
+    if (!derived || typeof value !== "number" || minuteS === undefined) return;
+    // Both come together: the time they measured counts once.
     if (alias === HOME_BATTERY_SERIES.charged) {
-      this.batteryLedger.batteryMinute(minuteS * 1000, value);
+      this.batteryLedger.batteryMinute(minuteS * 1000, value, coveredS * 1000);
     } else if (alias === HOME_BATTERY_SERIES.discharged) {
-      this.batteryLedger.batteryMinute(minuteS * 1000, -value);
+      this.batteryLedger.batteryMinute(minuteS * 1000, -value, 0);
     }
   }
 
   /** Spec 258: a battery declared, removed or disabled counts from `atMs`. */
   private refreshBattery(atMs: number): void {
     const id = findHomeBattery(this.equipmentManager.getAll())?.id ?? null;
-    if (id === null) {
-      this.hasBattery = false;
-      this.batteryLedger.setBatterySince(null);
-    } else if (!this.hasBattery || id !== this.batteryId) {
-      this.hasBattery = true;
-      this.batteryId = id;
-      this.batteryLedger.setBatterySince(atMs);
-    }
+    if (id !== null) this.batteryId = id;
+    if (this.hasBattery === (id !== null)) return;
+    this.hasBattery = id !== null;
+    if (this.hasBattery) this.batteryLedger.batteryAdded(atMs);
+    else this.batteryLedger.batteryRemoved(atMs);
   }
 
   private onCharger(
