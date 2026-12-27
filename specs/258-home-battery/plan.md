@@ -49,8 +49,8 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice D: prices, Bilan, API
 
-- [ ] D.1 `gridSide` with a measured import, history points and totals
-- [ ] D.2 Bilan: every function that assumes grid = consumption − sun; saving net of the grid charge
+- [x] D.1 `gridSide` with a measured import, history points and totals
+- [x] D.2 Bilan: every function that assumes grid = consumption − sun; saving net of the grid charge
 
 ### Slice E: history screens
 
@@ -68,6 +68,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] Sign, level and power agree with the maker's application
 - [ ] Charged and discharged energy of each day within 5 % of the maker's figures, or of a separate meter
 - [ ] The bill of each day equals the import of the grid meter
+- [ ] When comparing with the maker's or the supplier's figures, allow for the net per minute: Sowel stores the difference between what is bought and sold within a minute, so its import and its export both read a little lower (about 0.1 kWh a day each in the simulated house, 0.2 at most)
 - [ ] Findings fixed before slice G starts
 
 ### Slice G: arbiter engine
@@ -167,6 +168,7 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 
 ### Level 5: the real thing
 
+- `npm run test:e2e`: three weeks of the simulated house, with and without a battery, in a built Sowel with a real InfluxDB, through the real downsampling scripts and API.
 - A local Sowel with a real InfluxDB and a test plugin publishing a battery: hourly and daily downsampling, real API, real pages, captures for the maintainer.
 - Replay of real days, once, not a merge gate: the grid and solar minutes of an existing installation, read only, with a simulated battery added. Real clouds and real loads, compared with the model.
 - Trial on a real battery before the form opens (AC12).
