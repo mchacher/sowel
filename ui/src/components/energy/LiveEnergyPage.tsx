@@ -41,10 +41,18 @@ import { useWsSubscription } from "../../hooks/useWsSubscription";
 import { ArbitrationSurface } from "./ArbitrationSurface";
 import { FlowDiagram } from "../flow/FlowDiagram";
 import { formatRelative } from "../../lib/format-relative";
-import { formatPercent, formatPower, formatPowerParts, type QuantityParts } from "../../lib/format";
+import {
+  EMPTY,
+  formatPercent,
+  formatPower,
+  formatPowerParts,
+  type QuantityParts,
+} from "../../lib/format";
 import { batteryAriaLabel, type SharePart } from "./live-battery-aria";
 import { detectLiveStaleness, type LiveSource, type LiveStalenessEntry } from "./live-staleness";
 import {
+  gridDirection,
+  litW,
   liveHeadline,
   BALANCE_THRESHOLD_W,
   BALANCE_THRESHOLD_BATTERY_W,
@@ -129,19 +137,22 @@ export function LiveEnergyPage() {
     () => (batteryEq ? readHomeBattery(batteryEq, clock) : null),
     [batteryEq, clock],
   );
+  const houseKnown = gridPower !== null || solarPower !== null;
+  // A silent or offline battery takes no part in the figures, as in the stored
+  // series: its last watts would be added to a house they no longer describe.
+  const batteryW = houseKnown && battery?.fresh ? (battery.powerW ?? 0) : 0;
   const flows = splitHomeFlows({
     grid: gridPower ?? 0,
     solar: solarPower ?? 0,
-    battery: battery?.powerW ?? 0,
+    battery: batteryW,
   });
   // Without a battery the sum stays as it was, an inverter's standby draw
   // (a production meter a few watts below zero at night) included.
-  const house =
-    gridPower === null && solarPower === null
-      ? null
-      : battery
-        ? flows.house
-        : Math.max(0, (gridPower ?? 0) + (solarPower ?? 0));
+  const house = !houseKnown
+    ? null
+    : battery
+      ? flows.house
+      : Math.max(0, (gridPower ?? 0) + (solarPower ?? 0));
   const hasSources = gridEqs.length > 0 || solarEqs.length > 0;
   const staleness = useMemo(
     () => detectLiveStaleness(gridEqs, solarEqs, clock, batteryEq),
@@ -174,6 +185,7 @@ export function LiveEnergyPage() {
               gridPower={gridPower}
               solarPower={solarPower}
               battery={battery}
+              batteryW={batteryW}
               flows={flows}
               house={house}
               staleness={staleness}
@@ -201,7 +213,7 @@ export function LiveEnergyPage() {
 
 const SOURCE_LABEL: Record<LiveSource, string> = {
   grid: "energy.live.label.grid",
-  battery: "homeBattery.name",
+  battery: "category.battery",
   solar: "energy.live.label.production",
 };
 
@@ -250,6 +262,7 @@ function LiveDiagram({
   gridPower,
   solarPower,
   battery,
+  batteryW,
   flows,
   house,
   staleness,
@@ -259,6 +272,8 @@ function LiveDiagram({
   solarPower: number | null;
   /** Null in a home without a battery: the diagram is then the three-node one. */
   battery: HomeBattery | null;
+  /** The battery's part in `flows`, 0 when its reading cannot be trusted. */
+  batteryW: number;
   flows: HomeFlows;
   /** House consumption, null without a meter. */
   house: number | null;
@@ -268,26 +283,28 @@ function LiveDiagram({
   const { t } = useTranslation();
   const grid = gridPower ?? 0;
   const solar = solarPower ?? 0;
-  // Spec 258: a battery holds the grid around zero, not at zero.
-  const gridNoise = battery ? BALANCE_THRESHOLD_BATTERY_W : BALANCE_THRESHOLD_W;
+  const direction = gridDirection(grid, flows, battery !== null);
   const exporting = grid < 0;
 
   // Each route is visible only when carrying energy. A flow under the noise
   // of its meter lights no route, so a house the headline calls « Autonome »
   // shows no grid route either.
-  const lit = (w: number, noise = BALANCE_THRESHOLD_W) => (w >= noise ? w : 0);
-  const importing = grid >= gridNoise;
-  const flowSolarToHouse = lit(flows.solarToHouse);
+  const importing = direction === "import";
+  const flowSolarToHouse = litW(flows.solarToHouse);
   // Without a battery the whole import goes to the house, as the meter reads it.
-  const flowGridToHouse = importing ? lit(battery ? flows.gridToHouse : grid) : 0;
-  const flowGridToBattery = importing ? lit(flows.gridToBattery) : 0;
-  const flowSolarToBattery = lit(flows.solarToBattery);
-  const flowBatteryToHouse = lit(flows.batteryToHouse);
+  const flowGridToHouse = importing ? (battery ? flows.gridToHouse : grid) : 0;
+  const flowGridToBattery = importing ? litW(flows.gridToBattery) : 0;
+  const flowSolarToBattery = litW(flows.solarToBattery);
+  const flowBatteryToHouse = litW(flows.batteryToHouse);
   // A battery can export too: a load that stops leaves it discharging for a
-  // few seconds, and at night there is no sun to draw the export from.
-  const exportsPower = -grid >= gridNoise;
-  const flowSolarToGrid = exportsPower ? lit(flows.solarToGrid) : 0;
-  const flowBatteryToGrid = exportsPower ? lit(flows.batteryToGrid) : 0;
+  // few seconds, and at night there is no sun to draw the export from. Hence
+  // never more from the sun than it gives: a battery whose reading is late may
+  // be the one exporting.
+  const exportsPower = direction === "export";
+  const flowSolarToGrid = exportsPower
+    ? litW(battery ? Math.min(flows.solarToGrid, Math.max(0, solar)) : flows.solarToGrid)
+    : 0;
+  const flowBatteryToGrid = exportsPower ? litW(flows.batteryToGrid) : 0;
 
   const gridColor = exporting ? GRID_OFF_COLOR : GRID_COLOR;
 
@@ -296,16 +313,21 @@ function LiveDiagram({
   // (grid, battery, solar, in route order); the panel, only while it splits
   // its production between the house, the battery and the grid. Whole
   // percentages that add up to 100, so two ends never read 29 % and 72 %.
-  const houseBar = shareBar([
-    { w: flowGridToHouse, color: gridColor, say: "energy.live.aria.battery.fromGrid" },
-    {
-      w: flowBatteryToHouse,
-      color: HOME_BATTERY_COLOR,
-      say: "energy.live.aria.battery.fromBattery",
-    },
-    { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.fromSolar" },
-  ]);
+  // None while the battery is silent: the shares would leave out a source.
+  const silent = battery !== null && !battery.fresh;
+  const houseBar = silent
+    ? undefined
+    : shareBar([
+        { w: flowGridToHouse, color: gridColor, say: "energy.live.aria.battery.fromGrid" },
+        {
+          w: flowBatteryToHouse,
+          color: HOME_BATTERY_COLOR,
+          say: "energy.live.aria.battery.fromBattery",
+        },
+        { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.fromSolar" },
+      ]);
   const solarBar =
+    !silent &&
     [flowSolarToHouse, flowSolarToBattery, flowSolarToGrid].filter((w) => w > 0).length > 1
       ? shareBar([
           { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.toHouse" },
@@ -324,31 +346,42 @@ function LiveDiagram({
 
   // Spec 197 (FR-E1) — the balance line, and the same facts for a screen
   // reader. The grid's age wins when several sources are late: it is the figure.
-  const staleEntry = staleness.find((e) => e.source === "grid") ?? staleness[0];
+  // A late battery is not behind the figure: the banner says it, on its own.
+  const staleEntry =
+    staleness.find((e) => e.source === "grid") ?? staleness.find((e) => e.source === "solar");
   const balance = liveHeadline({
     gridW: gridPower,
     solarW: solarPower,
-    batteryW: battery ? (battery.powerW ?? 0) : null,
+    batteryW: battery ? batteryW : null,
+    batterySilent: silent,
     stale: staleEntry
-      ? { source: staleEntry.source, since: staleEntry.since, mode: staleEntry.mode }
+      ? {
+          source: staleEntry.source as "grid" | "solar",
+          since: staleEntry.since,
+          mode: staleEntry.mode,
+        }
       : null,
   });
-  const gridWord =
-    gridPower === null || Math.abs(grid) < gridNoise
-      ? undefined
-      : t(exporting ? "energy.live.grid.export" : "energy.live.grid.import");
+  const gridWord = direction === "none" ? undefined : t(`energy.live.grid.${direction}`);
 
   return (
     <div className={`card p-4 sm:p-6 min-w-0 ${className ?? ""}`}>
       <SectionHeader title={t("energy.live.diagram.title")} />
       <FlowDiagram
-        headline={buildHeadline(balance, solarPower !== null, t)}
+        headline={buildHeadline(
+          balance,
+          solarPower !== null,
+          t,
+          silent,
+          house === null && battery !== null,
+        )}
         ariaLabel={
           battery
             ? batteryAriaLabel(
                 {
-                  consumptionW: flows.house,
+                  consumptionW: house,
                   gridW: gridPower,
+                  direction,
                   solarW: solarPower,
                   battery,
                   houseParts: houseBar?.parts ?? [],
@@ -445,7 +478,7 @@ function LiveDiagram({
             slot: "left",
             label: t("energy.live.label.grid"),
             color: gridColor,
-            dimmed: Math.abs(grid) < gridNoise,
+            dimmed: direction === "none",
             value: gridValue.value,
             unit: gridValue.unit,
             sub: gridWord,
@@ -470,16 +503,18 @@ function LiveDiagram({
 
 /** The fourth node (spec 258): what the battery does now, and how full it is. */
 function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
-  const power = nodePower(battery.powerW);
+  const power = battery.fresh ? nodePower(battery.powerW) : { value: EMPTY, unit: "" };
+  const age = battery.fresh || battery.powerW === null ? "" : formatRelative(battery.reportedAt, t);
   // At rest the figure says it: the line keeps the level alone.
-  const word =
-    battery.state === null || battery.state === "idle"
+  const word = !battery.fresh
+    ? age && t("reading.ago", { age })
+    : battery.state === null || battery.state === "idle"
       ? null
       : t(`homeBattery.${battery.state}`).toLocaleLowerCase();
   const level = battery.level === null ? null : formatPercent(battery.level);
   return {
     slot: "bottom",
-    label: t("homeBattery.name"),
+    label: t("category.battery"),
     color: HOME_BATTERY_COLOR,
     value: power.value,
     unit: power.unit,
@@ -532,6 +567,7 @@ const HEADLINE_DOT: Record<LiveHeadline["kind"], string> = {
   export: INJECTION_COLOR,
   self: AUTO_COLOR,
   "consumption-only": HP_COLOR,
+  unknown: GRID_OFF_COLOR,
 };
 
 /** The sentence under the figure; null when the figure says it all. */
@@ -544,7 +580,7 @@ function headlineSentence(h: LiveHeadline, hasSolar: boolean, t: Translate): str
   if (h.batteryPct !== null) {
     const batteryPct = formatPercent(h.batteryPct);
     return h.solarPct
-      ? say("coveredBattery", { pct: formatPercent(h.solarPct), batteryPct, consumption })
+      ? say("both", { pct: formatPercent(h.solarPct), batteryPct, consumption })
       : say("battery", { batteryPct, consumption });
   }
   if (h.chargeW >= BALANCE_THRESHOLD_BATTERY_W) {
@@ -553,21 +589,33 @@ function headlineSentence(h: LiveHeadline, hasSolar: boolean, t: Translate): str
       ? say("selfCharging", { charge })
       : say("gridCharging", { consumption, charge });
   }
-  if (h.kind === "export") return say("export", { consumption });
+  if (h.kind === "export" && h.solarPct !== null) return say("export", { consumption });
   if (h.solarPct !== null) return say("covered", { pct: formatPercent(h.solarPct), consumption });
   // Spec 258: a home with a battery and no panels has no production to miss.
   return hasSolar ? say("noSolar") : null;
 }
 
 /** The balance line's words, from the pure verdict (spec 197, FR-E1.1). */
-function buildHeadline(h: LiveHeadline, hasSolar: boolean, t: Translate): FlowHeadline {
-  const value = nodePower(h.valueW);
-  const sentence = headlineSentence(h, hasSolar, t);
+function buildHeadline(
+  h: LiveHeadline,
+  hasSolar: boolean,
+  t: Translate,
+  silent: boolean,
+  houseUnknown: boolean,
+): FlowHeadline {
+  const neutral = h.kind === "unknown";
+  const value = neutral ? { value: EMPTY, unit: "" } : nodePower(houseUnknown ? null : h.valueW);
+  // A silent battery: what the grid does, if anything, and why no more is said.
+  const sentence = silent
+    ? neutral
+      ? null
+      : t("homeBattery.mute")
+    : headlineSentence(h, hasSolar, t);
   const when = h.stale ? formatRelative(h.stale.since, t) : "";
   return {
     dotColor:
       h.kind === "self" && (h.batteryPct ?? 0) > 50 ? HOME_BATTERY_COLOR : HEADLINE_DOT[h.kind],
-    label: t(`energy.live.headline.${h.kind}`),
+    label: neutral ? t("homeBattery.mute") : t(`energy.live.headline.${h.kind}`),
     value: value.value,
     unit: value.unit,
     sentence:

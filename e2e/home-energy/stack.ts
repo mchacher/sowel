@@ -4,20 +4,71 @@
  * meets another Sowel of the machine.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { randomUUID } from "node:crypto";
+import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import Database from "better-sqlite3";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const ORG = "sowel";
 const TOKEN = "e2e-only-token";
 const IMAGE = "influxdb:2.7";
 
+export interface StackOptions {
+  /** A built UI to serve. None by default: `ui-dist/` is tracked, tests never read it. */
+  ui?: string;
+  /** Folders of plugins or recipes to install, each with its `manifest.json` and `dist/`. */
+  packages?: string[];
+  /** Fixed port, for a person to open. */
+  apiPort?: number;
+  env?: Record<string, string>;
+  user?: { username: string; password: string; displayName: string; language: "en" | "fr" };
+}
+
+/** How to stop each stack that was begun. */
+const running = new Set<() => Promise<void>>();
+
+/** Stop every stack, one still starting included (a hook that timed out). */
+export async function stopAllStacks(): Promise<void> {
+  await Promise.all([...running].map((stop) => stop()));
+}
+
+/**
+ * Cleans up once this process is gone, however it went: Ctrl+C, a kill, a crash.
+ * It waits for the end of its input, which closes with us. A `docker run` can
+ * outlive us by a moment, hence the three tries.
+ */
+function cleanUpAfterUs(dir: string, container: string): ChildProcess {
+  const script = `trap '' INT TERM HUP; cat > /dev/null
+    pkill -9 -f "$1/dist/index.js"
+    for i in 1 2 3; do docker rm -f -v "$2"; sleep 1; done
+    rm -rf "$1"`;
+  const guard = spawn("sh", ["-c", script, "sh", dir, container], {
+    detached: true,
+    stdio: ["pipe", "ignore", "ignore"],
+  });
+  guard.unref();
+  (guard.stdin as Socket).unref();
+  return guard;
+}
+
 export interface Stack {
+  container: string;
   api<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
   /** Same, without throwing on an HTTP error. */
   call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
+  database: string;
   /** InfluxDB line protocol, seconds. */
   write(bucket: string, lines: string[]): Promise<void>;
   /** Run a Flux script to its end. */
@@ -40,45 +91,70 @@ function freePort(): Promise<number> {
   });
 }
 
-async function until(what: string, ok: () => Promise<boolean>, timeoutMs = 60_000): Promise<void> {
-  const end = Date.now() + timeoutMs;
+async function until(what: string, ok: () => Promise<boolean>, goOn: () => void): Promise<void> {
+  const end = Date.now() + 60_000;
   while (Date.now() < end) {
+    goOn();
     if (await ok().catch(() => false)) return;
     await sleep(250);
   }
-  throw new Error(`${what} did not start within ${timeoutMs / 1000} s`);
+  throw new Error(`${what} did not start within 60 s`);
 }
 
-export async function startStack(): Promise<Stack> {
-  const entry = join(ROOT, "dist/index.js");
-  if (!existsSync(entry)) throw new Error("Build the server first: npm run build");
+export async function startStack(options: StackOptions = {}): Promise<Stack> {
+  if (!existsSync(join(ROOT, "dist/index.js"))) {
+    throw new Error("Build the server first: npm run build");
+  }
 
   const dir = mkdtempSync(join(tmpdir(), "sowel-e2e-"));
-  mkdirSync(join(dir, "data"));
-  mkdirSync(join(dir, "plugins"));
-  copyFileSync(join(ROOT, "package.json"), join(dir, "package.json"));
+  const database = join(dir, "data/sowel.db");
 
   const influxPort = await freePort();
-  const apiPort = await freePort();
-  const container = `sowel-e2e-influx-${process.pid}`;
+  const apiPort = options.apiPort ?? (await freePort());
+  const container = `sowel-e2e-influx-${randomUUID()}`;
   let server: ChildProcess | null = null;
   let output = "";
+  let stopped = false;
+  const goOn = () => {
+    if (stopped) throw new Error("stopped while starting");
+  };
 
+  const stopServer = async () => {
+    const child = server;
+    server = null;
+    if (!child || child.exitCode !== null) return;
+    const gone = new Promise((r) => child.once("exit", r));
+    child.kill("SIGTERM");
+    await Promise.race([gone, sleep(8000).then(() => child.kill("SIGKILL"))]);
+  };
+
+  const guard = cleanUpAfterUs(dir, container);
   const stop = async () => {
-    if (server && server.exitCode === null) {
-      const gone = new Promise((r) => server!.once("exit", r));
-      server.kill("SIGTERM");
-      await Promise.race([gone, sleep(8000).then(() => server!.kill("SIGKILL"))]);
-    }
+    stopped = true;
+    running.delete(stop);
+    await stopServer();
     try {
-      execFileSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+      // -v: the image declares two volumes, and each run would leave them.
+      execFileSync("docker", ["rm", "-f", "-v", container], { stdio: "ignore" });
     } catch {
       // never started
     }
     rmSync(dir, { recursive: true, force: true });
+    guard.stdin!.end();
   };
+  running.add(stop);
 
   try {
+    mkdirSync(join(dir, "data"));
+    mkdirSync(join(dir, "plugins"));
+    copyFileSync(join(ROOT, "package.json"), join(dir, "package.json"));
+    // A copy: the server finds its UI and its migrations beside `dist/`.
+    cpSync(join(ROOT, "dist"), join(dir, "dist"), { recursive: true });
+    cpSync(join(ROOT, "migrations"), join(dir, "migrations"), { recursive: true });
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+    if (options.ui) cpSync(options.ui, join(dir, "ui-dist"), { recursive: true });
+
+    goOn();
     execFileSync(
       "docker",
       [
@@ -100,36 +176,64 @@ export async function startStack(): Promise<Stack> {
         ...init,
         headers: { Authorization: `Token ${TOKEN}`, ...(init.headers as object) },
       });
-    await until("InfluxDB", async () => {
-      const r = await influx(`/api/v2/buckets?org=${ORG}`);
-      return r.ok && ((await r.json()) as { buckets: unknown[] }).buckets.length > 0;
-    });
-
-    server = spawn(process.execPath, [entry], {
-      cwd: dir,
-      env: {
-        PATH: process.env.PATH,
-        HOME: dir,
-        NODE_ENV: "production",
-        LOG_LEVEL: "warn",
-        TZ: process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-        SQLITE_PATH: join(dir, "data/sowel.db"),
-        API_PORT: String(apiPort),
-        API_HOST: "127.0.0.1",
-        INFLUX_URL: influxUrl,
-        INFLUX_TOKEN: TOKEN,
-        INFLUX_ORG: ORG,
-        INFLUX_BUCKET: "sowel",
+    await until(
+      "InfluxDB",
+      async () => {
+        const r = await influx(`/api/v2/buckets?org=${ORG}`);
+        return r.ok && ((await r.json()) as { buckets: unknown[] }).buckets.length > 0;
       },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    server.stdout!.on("data", (d) => (output += String(d)));
-    server.stderr!.on("data", (d) => (output += String(d)));
+      goOn,
+    );
 
     const url = `http://127.0.0.1:${apiPort}`;
-    await until("Sowel", async () => (await fetch(`${url}/api/v1/auth/status`)).ok).catch((err) => {
-      throw new Error(`${String(err)}\n${output.slice(-3000)}`);
-    });
+    const startServer = async () => {
+      goOn();
+      server = spawn(process.execPath, [join(dir, "dist/index.js")], {
+        cwd: dir,
+        env: {
+          PATH: process.env.PATH,
+          HOME: dir,
+          NODE_ENV: "production",
+          LOG_LEVEL: "warn",
+          TZ: process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+          SQLITE_PATH: database,
+          API_PORT: String(apiPort),
+          API_HOST: "127.0.0.1",
+          INFLUX_URL: influxUrl,
+          INFLUX_TOKEN: TOKEN,
+          INFLUX_ORG: ORG,
+          INFLUX_BUCKET: "sowel",
+          ...options.env,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      server.stdout!.on("data", (d) => (output += String(d)));
+      server.stderr!.on("data", (d) => (output += String(d)));
+      await until("Sowel", async () => (await fetch(`${url}/api/v1/auth/status`)).ok, goOn).catch(
+        (err) => {
+          throw new Error(`${String(err)}\n${output.slice(-3000)}`);
+        },
+      );
+    };
+    await startServer();
+    if (options.packages?.length) {
+      // Installed as a restore would leave them: the files and their row.
+      await stopServer();
+      const db = new Database(database);
+      for (const from of options.packages) {
+        const manifest = readFileSync(join(from, "manifest.json"), "utf8");
+        const { id, version, type } = JSON.parse(manifest) as Record<string, string>;
+        cpSync(from, join(dir, "plugins", id!), { recursive: true });
+        db.prepare("INSERT INTO plugins (id, version, manifest, type) VALUES (?, ?, ?, ?)").run(
+          id,
+          version,
+          manifest,
+          type,
+        );
+      }
+      db.close();
+      await startServer();
+    }
 
     let token = "";
     const call = async (method: string, path: string, body?: unknown) => {
@@ -151,22 +255,30 @@ export async function startStack(): Promise<Stack> {
       }
       return r.body as T;
     };
-    const session = await api<{ accessToken: string }>("POST", "/auth/setup", {
+    const user = options.user ?? {
       username: "e2e",
       password: "e2e-Password-1",
       displayName: "E2E",
       language: "en",
-    });
+    };
+    const session = await api<{ accessToken: string }>("POST", "/auth/setup", user);
     token = session.accessToken;
 
     // The energy buckets are created by the server a moment after it answers.
-    await until("the energy buckets", async () => {
-      const r = await influx(`/api/v2/buckets?org=${ORG}&name=sowel-energy-daily`);
-      return r.ok && ((await r.json()) as { buckets: unknown[] }).buckets.length === 1;
-    });
+    await until(
+      "the energy buckets",
+      async () => {
+        const r = await influx(`/api/v2/buckets?org=${ORG}&name=sowel-energy-daily`);
+        return r.ok && ((await r.json()) as { buckets: unknown[] }).buckets.length === 1;
+      },
+      goOn,
+    );
 
+    goOn();
     return {
+      container,
       url,
+      database,
       api,
       call,
       log: () => output,

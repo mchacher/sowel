@@ -65,8 +65,11 @@ describe("detectLiveStaleness with a home battery", () => {
       ]);
   });
 
-  it("says nothing of a battery that never reported", () => {
+  it("says nothing of a battery that never reported, unless its device is offline", () => {
     expect(judge(battery(null, 60 * MIN))).toEqual([]);
+    expect(judge(battery(null, 60 * MIN, { offlineSince: ago(20 * MIN) }))).toEqual([
+      { source: "battery", mode: "offline", since: ago(20 * MIN) },
+    ]);
   });
 
   it("keeps the order of the pages: grid, battery, sun", () => {

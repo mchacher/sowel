@@ -124,8 +124,7 @@ function judgeMeter(
  */
 function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry | null {
   const { powerW, fresh, reportedAt } = readHomeBattery(eq, now);
-  // Without a reading, or without its date, there is no age to state.
-  if (powerW === null || fresh) return null;
+  if (fresh) return null;
   if (eq.status === "offline") {
     return {
       source: "battery",
@@ -133,7 +132,10 @@ function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry
       since: eq.statusReason?.offlineSince ?? reportedAt,
     };
   }
-  return reportedAt === null ? null : { source: "battery", mode: "stale", since: reportedAt };
+  // Without a reading, or without its date, there is no age to state.
+  return powerW === null || reportedAt === null
+    ? null
+    : { source: "battery", mode: "stale", since: reportedAt };
 }
 
 /**

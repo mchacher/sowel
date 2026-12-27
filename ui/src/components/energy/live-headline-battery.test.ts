@@ -51,6 +51,45 @@ describe("liveHeadline with a battery", () => {
     expect(liveHeadline({ gridW: -6, solarW: 900 }).kind).toBe("export");
   });
 
+  it("shows the grid whatever its size when it is what the house runs on", () => {
+    expect(liveHeadline({ gridW: 30, solarW: 0, batteryW: 0 })).toMatchObject({
+      kind: "import",
+      valueW: 30,
+      solarPct: null,
+    });
+    // Dusk: 45 W bought beside 6 W of sun is not a house the sun covers.
+    expect(liveHeadline({ gridW: 45, solarW: 6, batteryW: 0 })).toMatchObject({
+      kind: "import",
+      solarPct: 12,
+    });
+    expect(liveHeadline({ gridW: -30, solarW: 0, batteryW: 0 })).toMatchObject({
+      kind: "export",
+      valueW: 30,
+      solarPct: null,
+    });
+  });
+
+  it("claims no share while the battery is silent, and only states the grid", () => {
+    const silent = { batteryW: 0, batterySilent: true };
+    const none = { solarPct: null, batteryPct: null };
+    expect(liveHeadline({ gridW: 12, solarW: 185, ...silent })).toMatchObject({
+      kind: "unknown",
+      ...none,
+    });
+    expect(liveHeadline({ gridW: 900, solarW: 300, ...silent })).toMatchObject({
+      kind: "import",
+      valueW: 900,
+      ...none,
+    });
+    expect(liveHeadline({ gridW: -900, solarW: 2000, ...silent })).toMatchObject({
+      kind: "export",
+      valueW: 900,
+      ...none,
+    });
+    // No main meter: a consumption without the battery is not one.
+    expect(liveHeadline({ gridW: null, solarW: 600, ...silent }).kind).toBe("unknown");
+  });
+
   it("never credits the sun with an export the battery makes at night", () => {
     const h = liveHeadline({ gridW: -1200, solarW: 0, batteryW: -2000 });
     expect(h).toMatchObject({ kind: "export", consumptionW: 800, solarPct: 0, batteryPct: 100 });

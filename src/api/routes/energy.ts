@@ -1428,7 +1428,13 @@ async function loadEnergyPoints(
       autoconso,
       injection,
       ...(conso?.battery
-        ? { ...conso.battery, battery_charged: chargedByTime.get(time) ?? 0 }
+        ? {
+            battery_to_house: conso.battery.battery_to_house_hp + conso.battery.battery_to_house_hc,
+            battery_charged: chargedByTime.get(time) ?? 0,
+            battery_from_grid:
+              conso.battery.battery_from_grid_hp + conso.battery.battery_from_grid_hc,
+            ...conso.battery,
+          }
         : {}),
     });
   }
@@ -1734,7 +1740,15 @@ function computeRange(
 
 /** Spec 258: the figures the household writer adds to a bucket with a battery. */
 type BatteryFigures = Required<
-  Pick<EnergyPoint, "battery_to_house" | "battery_from_grid" | "grid_hp" | "grid_hc">
+  Pick<
+    EnergyPoint,
+    | "grid_hp"
+    | "grid_hc"
+    | "battery_to_house_hp"
+    | "battery_to_house_hc"
+    | "battery_from_grid_hp"
+    | "battery_from_grid_hc"
+  >
 >;
 
 interface ConsumptionPoint {
@@ -1748,8 +1762,10 @@ interface ConsumptionPoint {
 const BATTERY_FIGURE_BY_ALIAS: Record<string, keyof BatteryFigures> = {
   [GRID_BATTERY_SERIES.importHp]: "grid_hp",
   [GRID_BATTERY_SERIES.importHc]: "grid_hc",
-  [GRID_BATTERY_SERIES.batteryToHouse]: "battery_to_house",
-  [GRID_BATTERY_SERIES.batteryFromGrid]: "battery_from_grid",
+  [GRID_BATTERY_SERIES.batteryToHouseHp]: "battery_to_house_hp",
+  [GRID_BATTERY_SERIES.batteryToHouseHc]: "battery_to_house_hc",
+  [GRID_BATTERY_SERIES.batteryFromGridHp]: "battery_from_grid_hp",
+  [GRID_BATTERY_SERIES.batteryFromGridHc]: "battery_from_grid_hc",
 };
 
 /**
@@ -1818,10 +1834,12 @@ from(bucket: "${bucket}")
       const figure = BATTERY_FIGURE_BY_ALIAS[row.alias];
       if (!figure) continue;
       const figures = batteryMap.get(time) ?? {
-        battery_to_house: 0,
-        battery_from_grid: 0,
         grid_hp: 0,
         grid_hc: 0,
+        battery_to_house_hp: 0,
+        battery_to_house_hc: 0,
+        battery_from_grid_hp: 0,
+        battery_from_grid_hc: 0,
       };
       figures[figure] += row._value;
       batteryMap.set(time, figures);

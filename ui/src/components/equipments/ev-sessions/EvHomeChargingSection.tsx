@@ -15,7 +15,14 @@ import { formatEur } from "../../energy/format";
 import { EvMonthNav } from "./EvMonthNav";
 import { EvCurrentSessionCard } from "./EvCurrentSessionCard";
 import { ShareBar } from "./EvShareBar";
-import { dayLabel, endLabel, energyLabel, monthOf, timeLabel } from "./evSessionsDisplay";
+import {
+  dayLabel,
+  endLabel,
+  energyLabel,
+  monthOf,
+  shareBarLabel,
+  timeLabel,
+} from "./evSessionsDisplay";
 import { formatCurrency, formatEnergy } from "../../../lib/format";
 
 const VISIBLE_SESSIONS = 4;
@@ -133,33 +140,38 @@ export function EvHomeChargingSection({
               </div>
 
               <div className="flex flex-col gap-2.5">
-                <ShareBar
-                  e={summary}
-                  height="h-3.5"
-                  label={t("equipments.evSessions.barLabel", {
-                    hc: energyLabel(summary.gridHcWh, locale),
-                    hp: energyLabel(summary.gridHpWh, locale),
-                    solar: energyLabel(summary.solarWh, locale),
-                  })}
-                />
+                <ShareBar e={summary} height="h-3.5" label={shareBarLabel(t, summary, locale)} />
                 <div className="flex flex-col gap-1.5 text-small">
                   {(
                     [
-                      ["bg-energy-hc", "gridHc", summary.gridHcWh, eur(summary.costHcEur)],
-                      ["bg-energy-hp", "gridHp", summary.gridHpWh, eur(summary.costHpEur)],
-                      ["bg-solar-auto", "solar", summary.solarWh, null],
+                      [
+                        "bg-energy-hc",
+                        "equipments.evSessions.gridHc",
+                        summary.gridHcWh,
+                        summary.costHcEur,
+                      ],
+                      [
+                        "bg-energy-hp",
+                        "equipments.evSessions.gridHp",
+                        summary.gridHpWh,
+                        summary.costHpEur,
+                      ],
+                      ...(summary.batteryWh
+                        ? ([["bg-energy-battery", "homeBattery.name", summary.batteryWh]] as const)
+                        : []),
+                      ["bg-solar-auto", "equipments.evSessions.solar", summary.solarWh],
                     ] as const
                   ).map(([swatch, key, wh, cost]) => (
                     <div key={key} className="flex items-center gap-2">
                       <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${swatch}`} />
-                      <span className="flex-1 text-text">{t(`equipments.evSessions.${key}`)}</span>
+                      <span className="flex-1 text-text">{t(key)}</span>
                       <span className="text-text-secondary tabular-nums">
                         {energyLabel(wh, locale)}
                       </span>
                       <span
-                        className={`w-16 text-right ${cost === null ? "text-success" : "text-text tabular-nums"}`}
+                        className={`w-16 text-right ${cost === undefined ? "text-success" : "text-text tabular-nums"}`}
                       >
-                        {cost ?? t("equipments.evSessions.free")}
+                        {cost === undefined ? t("equipments.evSessions.free") : eur(cost)}
                       </span>
                     </div>
                   ))}

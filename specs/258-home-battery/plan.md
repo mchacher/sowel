@@ -39,7 +39,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [x] B.1 Mockup from the real page, approved by the maintainer on 2026-12-27
 - [x] B.2 Colour token, series palette without violet in a home with a battery
 - [x] B.3 `FlowDiagram` fourth slot, Live page, headline, staleness, breakdown
-- [x] B.4 Tile, compact card, detail sheet, equipment page
+- [x] B.4 Tile, compact card, equipment page (no detail sheet: a tap on the phone tile does nothing, as for the UPS)
 
 ### Slice C: stored series
 
@@ -59,8 +59,8 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice F: EV sessions
 
-- [ ] F.1 Battery share in the ledger, the session and its table (migration)
-- [ ] F.2 Session view and monthly summary
+- [x] F.1 Battery share in the ledger, the session and its table (migration)
+- [x] F.2 Session view and monthly summary
 
 ### Checkpoint: the figures on a real battery
 
@@ -68,6 +68,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] Sign, level and power agree with the maker's application
 - [ ] Charged and discharged energy of each day within 5 % of the maker's figures, or of a separate meter
 - [ ] The bill of each day equals the import of the grid meter
+- [ ] When comparing with the maker's or the supplier's figures, allow for the net per minute: Sowel stores the difference between what is bought and sold within a minute, so its import and its export both read a little lower (about 0.1 kWh a day each in the simulated house, 0.2 at most)
 - [ ] Findings fixed before slice G starts
 
 ### Slice G: arbiter engine

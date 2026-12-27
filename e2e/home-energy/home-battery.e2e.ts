@@ -11,7 +11,7 @@
  * it the next morning.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { buildEnergySumDailyFlux, buildEnergySumHourlyFlux } from "../../src/core/influx-client.js";
+import { splitHomeFlows } from "../../src/shared/home-flows.js";
 import type { TariffConfig } from "../../src/shared/types.js";
 import {
   BATTERY,
@@ -22,7 +22,8 @@ import {
   clouds,
   type TrueFlows,
 } from "../../src/test-helpers/home-energy-sim.js";
-import { startStack, type Stack } from "./stack.js";
+import { midnight, writeEnergyHistory } from "./history.js";
+import { startStack, stopAllStacks, type Stack } from "./stack.js";
 
 const DAYS = 21;
 const DECLARED_H = (DAYS - 10) * 24 + 12;
@@ -48,12 +49,6 @@ interface Points {
   totals: Record<string, number>;
 }
 
-const midnight = (daysAgo: number) => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - daysAgo);
-  return d;
-};
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const priceAt = (minuteS: number) => {
@@ -75,19 +70,43 @@ describe.each([
    * grid by the minute: a battery that holds it between -50 and +50 W buys and
    * sells a little within each minute, and only the difference is stored.
    */
-  function truth(from: Date, to: Date): TrueFlows & { bill: number } {
+  function truth(from: Date, to: Date): TrueFlows & { bill: number; gross: number; saved: number } {
     const keep = (m: number) => m * 1000 >= from.getTime() && m * 1000 < to.getTime();
     let bill = 0;
     let imported = 0;
     let exported = 0;
+    let saved = 0;
     for (const [m, f] of house.truth) {
       if (!keep(m)) continue;
+      saved += ((f.batteryToHouse - f.gridToBattery) / 1000) * priceAt(m);
       const net = f.imported - f.exported;
       imported += Math.max(0, net);
       exported += Math.max(0, -net);
       bill += (Math.max(0, net) / 1000) * priceAt(m);
     }
-    return { ...house.truthTotal(keep), imported, exported, bill };
+    const total = house.truthTotal(keep);
+    return { ...total, imported, exported, bill, gross: total.imported, saved };
+  }
+
+  /**
+   * The battery's shares as this house's meters read them: sun 2 % high, battery
+   * 3 % low, minute by minute. What the whole chain must give back.
+   */
+  function metered(from: Date, to: Date) {
+    const out = { toHouse: 0, fromGrid: 0, saved: 0, value: 0 };
+    for (const [m, f] of house.truth) {
+      if (m * 1000 < from.getTime() || m * 1000 >= to.getTime()) continue;
+      const flows = splitHomeFlows({
+        grid: f.imported - f.exported,
+        solar: 1.02 * f.solar,
+        battery: 0.97 * (f.charged - f.discharged),
+      });
+      out.toHouse += flows.batteryToHouse;
+      out.fromGrid += flows.gridToBattery;
+      out.saved += ((flows.batteryToHouse - flows.gridToBattery) / 1000) * priceAt(m);
+      out.value += (flows.house / 1000) * priceAt(m);
+    }
+    return out;
   }
 
   const near = (actual: number, expected: number, pct: number, slack = 0) => {
@@ -152,60 +171,32 @@ describe.each([
       ids[SECOND] = (await create("Second", "home_battery")).id;
     }
 
-    // 3. What the writers wrote. Raw points live 7 days: older ones are written
-    // hour by hour, as the hourly task left them.
-    const rawFrom = midnight(5).getTime() / 1000;
-    const line = (p: { equipmentId: string; alias: string }, value: number, at: number) =>
-      `equipment_data,equipmentId=${ids[p.equipmentId]},alias=${p.alias},category=energy,zoneId=${zone.id},type=number value_number=${value} ${at}`;
-    const last = new Map<string, (typeof house.points)[number]>();
-    for (const p of house.points) last.set(`${p.equipmentId}|${p.alias}|${p.at}`, p);
-    const raw: string[] = [];
-    const hourly = new Map<string, number>();
-    for (const p of last.values()) {
-      if (p.at >= rawFrom) raw.push(line(p, p.value, p.at));
-      else {
-        const key = `${p.equipmentId}|${p.alias}|${Math.floor(p.at / 3600) * 3600}`;
-        hourly.set(key, (hourly.get(key) ?? 0) + p.value);
-      }
-    }
-    await stack.write("sowel", raw);
-    await stack.write(
-      "sowel-energy-hourly",
-      [...hourly].map(([key, v]) => {
-        const [equipmentId, alias, at] = key.split("|") as [string, string, string];
-        return line({ equipmentId, alias }, v, Number(at));
-      }),
-    );
-    // The real scripts, over the whole period instead of the last hours.
-    const once = (script: string, range: string) =>
-      script.replace(/^option task = .*\n/, "").replace(/range\(start: -\w+\)/, range);
-    await stack.flux(
-      once(
-        buildEnergySumHourlyFlux("sowel", "sowel-energy-hourly", "sowel"),
-        `range(start: ${rawFrom})`,
-      ),
-    );
-    await stack.flux(
-      once(
-        buildEnergySumDailyFlux("sowel-energy-hourly", "sowel-energy-daily", "sowel"),
-        `range(start: -${DAYS + 2}d)`,
-      ),
-    );
+    // 3. What the writers wrote.
+    await writeEnergyHistory(stack, house.points, ids, zone.id, DAYS);
   });
 
   afterAll(async () => {
     vi.useRealTimers();
-    await stack?.stop();
+    // Not `stack.stop()`: a start that timed out never gave a stack.
+    await stopAllStacks();
   });
 
   const history = (period: string, day: Date) =>
     stack.api<Points>("GET", `/energy/history?period=${period}&date=${iso(day)}`);
 
+  const bilanOf = (period: string, day: Date) =>
+    stack.api<{ bill: { total: number }; avoided: number; batteryAvoided?: number }>(
+      "GET",
+      `/energy/bilan?period=${period}&date=${iso(day)}`,
+    );
+
   /** Every day of the story, with what it is there for. */
   const STORY: [string, number][] = [
     ["before the battery", 12],
     ["the day it is declared, at midday", 10],
+    ["a night charge, from the hourly bucket", 9],
     ["with the battery, from the hourly bucket", 8],
+    ["another night charge", 6],
     ["the day it is deleted", 4],
     ["the day another one replaces it", 3],
     ["with the second one", 1],
@@ -214,18 +205,23 @@ describe.each([
   describe("in a real Sowel", () => {
     it.each(STORY)("%s (%i days ago)", async (_what, daysAgo) => {
       const from = midnight(daysAgo);
-      const real = truth(from, midnight(daysAgo - 1));
+      const to = midnight(daysAgo - 1);
+      const real = truth(from, to);
       const { totals, points } = await history("day", from);
-      expect(points).toHaveLength(24);
-      // The sun and battery meters are off by 2 and 3 %.
-      const meters = 0.02 * real.solar + 0.03 * (real.charged + real.discharged) + 10;
+      // 23 or 25 on the days the clock changes.
+      expect(points).toHaveLength((to.getTime() - from.getTime()) / 3_600_000);
 
-      // Points carry the whole consumption of the house, totals what was bought.
-      const house = points.reduce((sum, p) => sum + Number(p.hp) + Number(p.hc), 0);
-      near(house, real.house, 1, meters);
-      near(totals.total_hp! + totals.total_hc!, real.imported, 1, 10);
-      near(totals.total_injection, real.exported, 1, 10);
-      near(totals.cost_total, real.bill, 1, 0.01);
+      // Points carry the whole consumption of the house, as its meters read it.
+      const used = points.reduce((sum, p) => sum + Number(p.hp) + Number(p.hc), 0);
+      const inDay = (m: number) => m * 1000 >= from.getTime() && m * 1000 < to.getTime();
+      near(used, house.asMetered(inDay).house, 0.5, 5);
+      // Totals carry what was bought: the grid meter is exact.
+      near(totals.total_hp! + totals.total_hc!, real.imported, 0.5, 15);
+      near(totals.total_injection, real.exported, 0.5, 15);
+      near(totals.cost_total, real.bill, 0.5, 0.005);
+      // What counting by the minute hides, one way.
+      expect(real.gross - real.imported).toBeGreaterThanOrEqual(-1e-6);
+      expect(real.gross - real.imported).toBeLessThan(200);
       if (!withBattery) {
         expect(Object.keys({ ...totals, ...points[12] }).filter((k) => /batter/i.test(k))).toEqual(
           [],
@@ -233,42 +229,78 @@ describe.each([
       } else if (real.charged === 0) {
         expect(totals.total_battery_to_house ?? 0).toBe(0);
       } else {
-        near(totals.total_battery_to_house!, real.batteryToHouse, 1, meters);
-        near(totals.total_battery_charged!, real.charged, 4, 10);
-        near(totals.total_battery_from_grid!, real.gridToBattery, 1, meters);
+        near(totals.total_battery_charged!, 0.97 * real.charged, 0.5, 5);
+        const shares = metered(from, to);
+        near(totals.total_battery_to_house!, shares.toHouse, 0.5, 15);
+        near(totals.total_battery_from_grid!, shares.fromGrid, 0.5, 15);
+        // And what truly happened, less what hovers around 0 W in each minute.
+        near(totals.total_battery_to_house!, real.batteryToHouse, 3, 60);
+        near(totals.total_battery_from_grid!, real.gridToBattery, 3, 90);
       }
     });
+
+    it.runIf(withBattery).each([9, 6])(
+      "the night charge of %i days ago is bought off-peak, and taken off the saving",
+      async (daysAgo) => {
+        const from = midnight(daysAgo);
+        const real = truth(from, midnight(daysAgo - 1));
+        // Two hours at 1500 W.
+        expect(real.gridToBattery).toBeGreaterThan(2900);
+        const { points } = await history("day", from);
+        const fromGrid = (t: string) =>
+          points.reduce((sum, p) => sum + Number(p[`battery_from_grid_${t}`] ?? 0), 0);
+        near(fromGrid("hc"), 0.97 * 3000, 0.5, 15);
+        expect(fromGrid("hp")).toBeLessThan(60);
+        const bilan = await bilanOf("day", from);
+        near(bilan.batteryAvoided!, metered(from, midnight(daysAgo - 1)).saved, 0.5, 0.005);
+        near(bilan.batteryAvoided!, real.saved, 3, 0.04);
+      },
+    );
 
     it.each(["week", "month"])(
       "the bill of the %s is the sum of what was bought",
       async (period) => {
-        const day = midnight(1);
-        const { totals, points } = await history(period, day);
-        const from = new Date(points[0]!.time as string);
-        const to = midnight(-1);
-        // A daily point shares the sun between peak and off-peak in proportion of
-        // the consumption, though the sun only shines in peak hours: up to 6 % too
-        // much, battery or not. Days measured with a battery do not have that error.
-        near(totals.cost_total!, truth(from, to).bill, 6, 0.05);
+        const { totals, points } = await history(period, midnight(1));
+        // A point of the daily bucket is a UTC day, a known approximation; the
+        // week is summed from hours, by local day.
+        const start = (d: Date) =>
+          period === "week" ? d : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        const first = new Date(points[0]!.time as string);
+        const end = new Date(first);
+        if (period === "week") end.setDate(end.getDate() + 7);
+        else end.setMonth(end.getMonth() + 1);
+
+        // A daily point without a battery shares the sun between peak and
+        // off-peak in proportion to the consumption, though it only shines in
+        // peak hours: up to 6 % too much. Measured with a battery, no error.
+        let measured = 0;
+        let shared = 0;
+        for (const p of points) {
+          const day = new Date(p.time as string);
+          const next = new Date(day);
+          next.setDate(next.getDate() + 1);
+          const { bill } = truth(start(day), start(next));
+          const ago = Math.round((midnight(0).getTime() - day.getTime()) / 86_400_000);
+          const whole = withBattery && ((ago < 10 && ago > 4) || ago < 3);
+          if (whole && bill > 0) {
+            near(Number(p.cost_grid_hp) + Number(p.cost_grid_hc), bill, 0.5, 0.005);
+          }
+          if (whole) measured += bill;
+          else shared += bill;
+        }
+        near(measured + shared, truth(start(first), start(end)).bill, 0, 1e-6);
+        near(totals.cost_total!, measured + shared, 0, 0.005 * measured + 0.06 * shared + 0.02);
       },
     );
 
     it("the Bilan adds up: paid, avoided by the sun, saved by the battery", async () => {
       const day = midnight(8);
       const real = truth(day, midnight(7));
-      const bilan = await stack.api<{
-        bill: { total: number };
-        avoided: number;
-        batteryAvoided?: number;
-      }>("GET", `/energy/bilan?period=day&date=${iso(day)}`);
-      near(bilan.bill.total, real.bill, 1, 0.01);
-      let value = 0;
-      for (const [m, f] of house.truth) {
-        if (m * 1000 >= day.getTime() && m * 1000 < midnight(7).getTime()) {
-          value += (f.house / 1000) * priceAt(m);
-        }
-      }
-      near(bilan.bill.total + bilan.avoided + (bilan.batteryAvoided ?? 0), value, 3, 0.02);
+      const bilan = await bilanOf("day", day);
+      near(bilan.bill.total, real.bill, 0.5, 0.005);
+      const { value, saved } = metered(day, midnight(7));
+      near(bilan.bill.total + bilan.avoided + (bilan.batteryAvoided ?? 0), value, 0.5, 0.01);
+      if (withBattery) near(bilan.batteryAvoided!, saved, 0.5, 0.005);
     });
 
     it("logs no error", () => {

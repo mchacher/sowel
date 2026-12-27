@@ -34,8 +34,8 @@ export function pickSubmeterColor(sortedIndex: number, hasBattery = false): stri
 }
 
 /** A by-usage series' colour: its themed palette entry when the server sent
- *  `colorIndex`, its hex otherwise (an older server). `hasBattery` as above,
- *  so a meter keeps one colour on Live and in By usage. */
+ *  `colorIndex`, its hex otherwise (an older server). `hasBattery` as above:
+ *  By usage must pass it to paint a meter as Live does (spec 258, slice E). */
 export function byUsageSeriesColor(
   s: { color: string; colorIndex?: number },
   hasBattery = false,

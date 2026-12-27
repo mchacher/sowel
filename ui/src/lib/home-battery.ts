@@ -1,4 +1,4 @@
-import type { TFunction } from "i18next";
+import type { Translate } from "../i18n/translate";
 import { BUDGET_LEARNING_MS, parseReadingTime } from "../../../src/shared/reading-freshness";
 import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
 import { EMPTY, formatPercent, formatPower } from "./format";
@@ -77,7 +77,7 @@ export function homeBatteryExtras(
 /** The battery in words, the same on every surface. */
 export function homeBatteryWords(
   b: HomeBattery,
-  t: TFunction,
+  t: Translate,
 ): {
   /** « En charge », « En décharge », « Au repos », or the empty marker. */
   state: string;

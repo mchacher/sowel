@@ -17,6 +17,7 @@ import {
   powerLabel,
   energyLabel,
   liveState,
+  shareBarLabel,
   type LiveInputs,
   timeLabel,
   endLabel,
@@ -233,15 +234,7 @@ export function EvCurrentSessionCard({
           </span>
         </div>
       </div>
-      <ShareBar
-        e={session}
-        height="h-2"
-        label={t("equipments.evSessions.barLabel", {
-          hc: energyLabel(session.gridHcWh, locale),
-          hp: energyLabel(session.gridHpWh, locale),
-          solar: energyLabel(session.solarWh, locale),
-        })}
-      />
+      <ShareBar e={session} height="h-2" label={shareBarLabel(t, session, locale)} />
       <span
         className={`text-caption text-text-tertiary border-t pt-2.5 ${
           charging ? "border-primary/15" : "border-border-light"

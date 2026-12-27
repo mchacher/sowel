@@ -26,9 +26,9 @@ import { gridSide, hasBatteryFigures } from "./pricing.js";
 // avoided (its cost times the self-consumed share): bill + avoided is the sum
 // of the points' costs, by construction.
 //
-// Spec 258: with a home battery, a point is paid at its measured import, and
-// what neither the grid nor the sun explains is the battery's saving, net of
-// its charge from the grid. The three still add up to the point's cost.
+// Spec 258: with a home battery, a point is paid at its measured import, the
+// battery saves the value of what it gave less the price of its charge from the
+// grid, and the sun avoided the rest. The three add up to the point's cost.
 
 const DAY_MS = 86_400_000;
 /** A month compares only with this many days at most without data, in both
@@ -79,29 +79,30 @@ export function splitPoint(p: EnergyPoint): PointSplit {
   };
 }
 
-/** Spec 258: the split of a point that carries a home battery's figures. */
+/**
+ * Spec 258: the split of a point that carries a home battery's figures. The
+ * battery's part is measured at each tariff, so the sun's is what remains: the
+ * three are the same from hours, days or months.
+ */
 function splitBatteryPoint(p: EnergyPoint): PointSplit {
   const conso = consumptionOf(p);
-  const share = conso > 0 ? Math.min(1, Math.max(0, p.autoconso / conso)) : 0;
   const paidHp = p.cost_grid_hp ?? 0;
   const paidHc = p.cost_grid_hc ?? 0;
   const paid = paidHp + paidHc;
-  const avoided = p.cost_total * share;
-  // What charged the battery is no meter's consumption: a usage pays its part
-  // of the import that went straight to the house.
-  const grid = gridSide(p);
-  const importWh = grid.hp + grid.hc;
-  const toHouse =
-    importWh > 0 ? Math.max(0, 1 - Math.max(0, p.battery_from_grid ?? 0) / importWh) : 0;
+  const charge = p.cost_battery_from_grid ?? 0;
+  const saved = (p.cost_battery_to_house ?? 0) - charge;
   return {
     paidHp,
     paidHc,
-    avoided,
-    share,
+    // Without sun, only the rounding of the four costs would be left.
+    avoided: p.autoconso > 0 ? Math.max(0, p.cost_total - paid - saved) : 0,
+    share: conso > 0 ? Math.min(1, Math.max(0, p.autoconso / conso)) : 0,
     rate: conso > 0 ? (p.cost_total * 1000) / conso : 0,
     battery: {
-      avoided: p.cost_total - paid - avoided,
-      paidShare: p.cost_total > 0 ? Math.min(1, (paid * toHouse) / p.cost_total) : 0,
+      avoided: saved,
+      // What charged the battery is no meter's consumption: a usage pays its
+      // part of the import that went straight to the house.
+      paidShare: p.cost_total > 0 ? Math.min(1, Math.max(0, (paid - charge) / p.cost_total)) : 0,
     },
   };
 }

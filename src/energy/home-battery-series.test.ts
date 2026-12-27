@@ -358,7 +358,7 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.at("grid.energy", 0)).toBe(5);
     expect(h.at("sun.autoconso", 0)).toBe(5);
     expect(h.at("sun.injection", 0)).toBe(5);
-    expect(h.at("grid.battery_from_grid", 0)).toBe(0);
+    expect(h.at("grid.battery_from_grid_hp", 0)).toBe(0);
     go(30);
     h.energy("grid", 0);
     expect(h.at("grid.energy", 60)).toBe(10);
@@ -375,10 +375,10 @@ describe("SelfConsumptionWriter with a battery", () => {
     go(200);
     expect(h.at("grid.energy", 0)).toBe(5);
     expect(h.at("grid.grid_hp", 0)).toBe(45);
-    expect(h.at("grid.battery_from_grid", 0)).toBe(40);
+    expect(h.at("grid.battery_from_grid_hp", 0)).toBe(40);
     expect(h.at("grid.energy", 60)).toBe(10);
     expect(h.at("grid.grid_hp", 60)).toBe(2);
-    expect(h.at("grid.battery_to_house", 60)).toBe(8);
+    expect(h.at("grid.battery_to_house_hp", 60)).toBe(8);
   });
 
   it("goes back to today's series at the minute after a removal", () => {
@@ -435,7 +435,7 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.at("sun.autoconso", 0)).toBe(500);
     expect(h.at("sun.injection", 0)).toBe(100);
     expect(h.at("grid.energy", 1800)).toBe(40);
-    expect(h.at("grid.battery_from_grid", 1800)).toBe(10);
+    expect(h.at("grid.battery_from_grid_hp", 1800)).toBe(10);
   });
 
   it("gives a grid delta the sun and the battery of the minutes it covers", () => {
@@ -475,7 +475,7 @@ describe("SelfConsumptionWriter with a battery", () => {
     }
     go(120);
     expect(h.at("grid.energy", 60)).toBeCloseTo(10, 6);
-    expect(h.at("grid.battery_from_grid", 60)).toBeCloseTo(10, 6);
+    expect(h.at("grid.battery_from_grid_hp", 60)).toBeCloseTo(10, 6);
     expect(h.at("battery.charged", 60)).toBeCloseTo(10, 6);
     expect(new Set(h.writes).size).toBe(h.writes.length);
   });
@@ -488,7 +488,7 @@ describe("SelfConsumptionWriter with a battery", () => {
       go(minutes * 60);
       h.energy("grid", 45);
       go(200);
-      return h.at("grid.battery_from_grid", minutes * 60);
+      return h.at("grid.battery_from_grid_hp", minutes * 60);
     };
     expect(from(29)).toBe(40);
     expect(from(31)).toBe(0);

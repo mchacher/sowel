@@ -22,7 +22,7 @@ const ALIGNED_WINDOW_S = 1800;
  * Spec 258: with a battery, a minute closes this long after its end. The
  * battery's delta lands up to 40 s late, and must count in its own minute.
  */
-const BATTERY_CLOSE_DELAY_S = 60;
+export const BATTERY_CLOSE_DELAY_S = 60;
 
 /**
  * Spec 258: how far back a minute takes the sun and the battery of the minutes
@@ -138,7 +138,7 @@ interface MinuteBucket {
  * With a home battery (spec 258) the battery is a third input, the shares come
  * from `splitHomeFlows`, and the writer also runs without a production meter.
  * It then adds, on the grid meter, `grid_hp` / `grid_hc` (what was bought) and
- * `battery_to_house` / `battery_from_grid`. A minute closes 60 s after its end.
+ * the battery's two shares, by tariff as well. A minute closes 60 s after its end.
  */
 export class SelfConsumptionWriter {
   private readonly logger: Logger;
@@ -503,12 +503,18 @@ export class SelfConsumptionWriter {
         ["energy_hc", split.hc],
       ];
       if (withBattery) {
-        const bought = this.tariffClassifier.classify(withBattery.bought, sourceTimestamp, windowS);
+        const byTariff = (wh: number) =>
+          this.tariffClassifier.classify(wh, sourceTimestamp, windowS);
+        const bought = byTariff(withBattery.bought);
+        const toHouse = byTariff(withBattery.toHouse);
+        const fromGrid = byTariff(withBattery.fromGrid);
         series.push(
           [GRID_BATTERY_SERIES.importHp, bought.hp],
           [GRID_BATTERY_SERIES.importHc, bought.hc],
-          [GRID_BATTERY_SERIES.batteryToHouse, withBattery.toHouse],
-          [GRID_BATTERY_SERIES.batteryFromGrid, withBattery.fromGrid],
+          [GRID_BATTERY_SERIES.batteryToHouseHp, toHouse.hp],
+          [GRID_BATTERY_SERIES.batteryToHouseHc, toHouse.hc],
+          [GRID_BATTERY_SERIES.batteryFromGridHp, fromGrid.hp],
+          [GRID_BATTERY_SERIES.batteryFromGridHc, fromGrid.hc],
         );
       }
       for (const [alias, value] of series) {
