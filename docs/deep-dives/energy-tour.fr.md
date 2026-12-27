@@ -12,6 +12,8 @@ La page Live est l'instantané. Trois chiffres et deux flux : ce que la maison t
 
 ![Les flux d'énergie en direct : consommation, échange réseau, production](../screenshots/energy-tour-live-fr.png)
 
+Avec une batterie domestique, un quatrième chiffre les rejoint : la batterie, avec sa puissance, son niveau, ce qui la charge ou ce qu'elle alimente. Ce qui entre dans la batterie ne compte pas comme de la consommation : le chiffre de la maison reste celui de la maison.
+
 En dessous, la décomposition de la consommation dit où partent les watts, en direct, par charge mesurée. Une pompe de piscine qui filtre à 525 W représente 63 % de la maison à cet instant ; le reste, c'est le frigo, la box, la vie de la maison, regroupés sous Autre.
 
 ![La décomposition de la consommation en direct, par charge](../screenshots/energy-tour-breakdown-fr.png)

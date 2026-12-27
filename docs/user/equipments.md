@@ -50,14 +50,14 @@ Sowel ships a closed catalogue of equipment types. Every equipment in your home 
 
 Every type belongs to a **family**: what the equipment acts on or measures. The room view groups equipments by family, one section each, named after it, and the family colours the section title and the equipment's icon square.
 
-| Family (colour)       | Types                                                         |
-| --------------------- | ------------------------------------------------------------- |
-| **Lights** (amber)    | on/off, dimmable and colour lights                            |
-| **Openings** (indigo) | shutter, awning, door, window, gate, pool cover               |
-| **Climate** (brick)   | thermostat, radiator, VMC                                     |
-| **Water** (teal)      | water valve, pool pump, pool heat pump, water heater          |
-| **Energy** (green)    | energy meters, solar panel, UPS, EV charger, electric vehicle |
-| **Sensors** (violet)  | sensor, weather station, weather forecast, camera             |
+| Family (colour)       | Types                                                                       |
+| --------------------- | --------------------------------------------------------------------------- |
+| **Lights** (amber)    | on/off, dimmable and colour lights                                          |
+| **Openings** (indigo) | shutter, awning, door, window, gate, pool cover                             |
+| **Climate** (brick)   | thermostat, radiator, VMC                                                   |
+| **Water** (teal)      | water valve, pool pump, pool heat pump, water heater                        |
+| **Energy** (green)    | energy meters, solar panel, UPS, home battery, EV charger, electric vehicle |
+| **Sensors** (violet)  | sensor, weather station, weather forecast, camera                           |
 
 Media players, appliances, plugs and relays, buttons and remotes, and displays have no family: they sit in sections of their own (**Media**, **Appliances**, **Plugs**, **Controls**, **Displays**), without a colour.
 
@@ -159,6 +159,16 @@ Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mod
 | **Main Energy Meter**       | Same + drives the [Energy monitoring](energy.md) page              | power, energy (with HP/HC tariff classification) | One allowed per system.                                                                                                |
 | **Energy Production Meter** | Production display + autoconsumption calculation                   | production power, cumulative production          | One allowed per system.                                                                                                |
 | **EV Charger**              | Start/stop, vehicle state, power, session energy, charging current | see below                                        | A controllable load and a submeter. Deferrable by default for the [energy arbiter](energy.md).                         |
+
+#### Home battery { #home-battery }
+
+A **home battery** stores electricity for the whole house: it charges on the sun or the grid, and gives the energy back later. Its tile, its row and its page say the same three things: what it does (**Charging**, **Discharging** or **At rest**, under 5 W), the power without a sign, and the level. The bolt on its icon shows only while it charges. The equipment's page adds what the maker reports beyond that, such as the temperature or the number of cycles, and the [Live view](energy.md#live-battery) gives the battery a box of its own.
+
+- **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
+- **Check the direction once**, on the equipment's page: if the maker's app says the opposite, the plugin sends the wrong sign, and the house's consumption is wrong with it.
+- **A battery that goes silent** shows « – » and the age of its last reading instead of a power, and keeps its last level. A battery at rest may stay silent at 0 W: it still reads **At rest**.
+
+Sowel shows the battery and does not control it. The type is not offered in the creation form yet.
 
 #### Electric vehicle
 
@@ -306,7 +316,7 @@ In the list, an equipment whose devices are all unreachable is marked « Disconn
 
 Click on any equipment to see its detail page. It puts what you use first and what you set up last:
 
-- **Use** -- the header names the type and the room (« Thermostat · Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
+- **Use** -- the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
 - **Energy** -- on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
 - **Configuration** (administrators) -- one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 
