@@ -30,6 +30,7 @@ interface Eq {
   zoneId: string;
   status: string;
   localProduction?: boolean;
+  invertDirection?: boolean;
 }
 interface Binding {
   id: string;
@@ -350,14 +351,14 @@ describe("HomeBatteryIntegrator", () => {
     expect(Math.max(...h.seconds("battery.charged"))).toBeLessThanOrEqual(Math.max(65, at + 40));
   });
 
-  it("counts nothing while the battery is offline", () => {
+  it("holds an offline battery for two minutes, then counts nothing", () => {
     const h = home();
     h.power(1200);
     go(60);
     h.power(1200);
     h.eqs[1].status = "offline";
     go(5 * 60);
-    expect(h.seconds("battery.charged")).toEqual([0]);
+    expect(h.seconds("battery.charged")).toEqual([0, 60, 120]);
   });
 
   it("finds the power by its category, whatever the alias", () => {
@@ -368,6 +369,19 @@ describe("HomeBatteryIntegrator", () => {
     go(60);
     h.power(1200);
     expect(h.at("battery.charged", 0)).toBeCloseTo(20, 6);
+  });
+
+  it("turns what it holds when the owner turns the direction", () => {
+    const h = home();
+    h.power(-1200); // a clamp mounted backwards, on a battery that charges
+    go(30);
+    h.eqs[1].invertDirection = true;
+    h.bindings.get("battery")![0].value = 1200;
+    h.emit({ type: "equipment.updated", equipment: h.eqs[1] });
+    go(30);
+    h.power(1200);
+    expect(h.at("battery.charged", 0)).toBeCloseTo(20, 6);
+    expect(h.at("battery.discharged", 0)).toBe(0);
   });
 
   it("starts from the value already known, and gives the open minute at stop", () => {
@@ -612,7 +626,7 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.at("grid.energy", 0)).toBe(10);
   });
 
-  it.each([true, false])("never stores a meter's own `grid_hp` (battery: %s)", (withBattery) => {
+  it.each([true, false])("a meter's own `grid_hp` (battery: %s)", (withBattery) => {
     const h = new Home({
       grid: "main_energy_meter",
       ...(withBattery ? { battery: "home_battery" } : {}),
@@ -626,8 +640,12 @@ describe("SelfConsumptionWriter with a battery", () => {
     for (const alias of names) h.energy("grid", 123_456, T0, alias);
     go(600);
     h.history.destroy();
-    // A live point has no timestamp of its own.
-    expect(h.writes).toEqual(["grid.own_counter@NaN"]);
+    // A live point has no timestamp of its own. Without a battery, a counter of
+    // that name is stored as it always was; with one, the writer owns the name.
+    const live = h.writes.filter((w) => w.endsWith("@NaN"));
+    expect(live).toContain("grid.own_counter@NaN");
+    expect(live.length).toBe(withBattery ? 1 : names.length + 1);
+    if (withBattery) expect(h.writes).toEqual(live);
   });
 
   it("does not let the meter's own self-consumption compete with the split", () => {

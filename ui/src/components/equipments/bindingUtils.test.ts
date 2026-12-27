@@ -232,7 +232,7 @@ describe("order aliases the surfaces read (issue #932)", () => {
   // here rather than on a freshly bound device.
   it.each([
     // [equipment type, device key, order category, alias read by the surfaces]
-    ["media_player", "switch", "toggle_power", "power"], // MediaPlayerPanel, widget
+    ["media_player", "switch", "toggle_power", "state"], // MediaPlayerPanel, widget
     ["thermostat", "onoff", "toggle_power", "power"], // ThermostatCard, EquipmentWidget, detail sheet
     ["gate", "relay_1", "toggle_power", "command"], // GateControl
     ["gate", "relay_1", "light_toggle", "command"],
@@ -306,6 +306,49 @@ describe("camera equipment type relevance (spec 133 default auto-binding split)"
 // ============================================================
 // Issue #707 — binding plan and missing bindings
 // ============================================================
+
+describe("computeBindingPlan: home battery (spec 258)", () => {
+  const device = (id: string, ...points: [key: string, category: string][]) =>
+    ({
+      id,
+      name: id,
+      data: points.map(([key, category]) => ({
+        id: `${id}.${key}`,
+        key,
+        category,
+        type: "number",
+      })),
+      orders: [{ id: `${id}.o`, key: "limit", type: "number" }],
+    }) as unknown as DeviceWithDetails;
+  const plan = (...devices: DeviceWithDetails[]) =>
+    computeBindingPlan(devices, "home_battery", { candidateByDevice: { clamp: "power_b" } }).map(
+      (p) => [p.sourceId, p.alias],
+    );
+  const clamp = device("clamp", ["power_a", "power"], ["power_b", "power"], ["energy", "energy"]);
+
+  it("reads the chosen channel of the meter, and the level of the maker's device", () => {
+    const maker = device("maker", ["soc", "home_battery_level"], ["cycles", "generic"]);
+    expect(plan(maker, clamp)).toEqual([
+      ["maker.soc", "battery_level"],
+      ["maker.cycles", "cycles"],
+      ["clamp.power_b", "battery_power"],
+    ]);
+  });
+
+  it("reads one power when both give one: the meter's", () => {
+    const maker = device("maker", ["p", "battery_power"], ["soc", "home_battery_level"]);
+    expect(plan(maker, clamp)).toEqual([
+      ["maker.soc", "battery_level"],
+      ["clamp.power_b", "battery_power"],
+    ]);
+    expect(plan(maker)).toContainEqual(["maker.p", "battery_power"]);
+  });
+
+  it("binds the contract first, over a maker's key named like it", () => {
+    const maker = device("m", ["battery_power", "generic"], ["p", "battery_power"]);
+    expect(plan(maker)[0]).toEqual(["m.p", "battery_power"]);
+  });
+});
 
 describe("computeBindingPlan — door (spec 190)", () => {
   it("binds the door's end-state word under `state`, whatever its key", () => {
@@ -1114,7 +1157,7 @@ describe("computeBindingPlan — media player (spec 256)", () => {
   const tv = device(
     "tv",
     [
-      ["power", "power", "boolean"],
+      ["onoff", "on_off_state", "boolean"],
       ["source", "media_input", "enum"],
       ["level", "media_volume", "number"],
       ["muted", "media_mute", "boolean"],
@@ -1142,13 +1185,13 @@ describe("computeBindingPlan — media player (spec 256)", () => {
 
   it("binds every point by category", () => {
     expect(plan(tv)).toEqual([
-      "data:power=on",
+      "data:onoff=state",
       "data:source=input_source",
       "data:level=volume",
       "data:muted=mute",
       "data:tuner=channel",
       "data:model=model",
-      "order:switch=power",
+      "order:switch=state",
       "order:launch=input_source",
       "order:setLevel=volume",
       "order:muting=mute",
@@ -1156,11 +1199,12 @@ describe("computeBindingPlan — media player (spec 256)", () => {
     ]);
   });
 
-  it("binds a plug beside it like any device: its command may take `power`", () => {
-    expect(plan(plug, tv).filter((p) => /=power(_2)?$/.test(p))).toEqual([
+  it("binds a plug beside it like any device: its command may take `state`", () => {
+    expect(plan(plug, tv).filter((p) => /=(power|state(_2)?)$/.test(p))).toEqual([
       "data:watts=power",
-      "order:relay=power",
-      "order:switch=power_2",
+      "order:relay=state",
+      "data:onoff=state",
+      "order:switch=state_2",
     ]);
   });
 
@@ -1170,7 +1214,7 @@ describe("computeBindingPlan — media player (spec 256)", () => {
     const missing = computeMissingBindings(
       [tv],
       "media_player",
-      bound(["boolean:power", "enum:source"], "deviceDataId", ["power", "input_source"]),
+      bound(["boolean:onoff", "enum:source"], "deviceDataId", ["power", "input_source"]),
       bound(["boolean:switch", "enum:launch"], "deviceOrderId", ["power", "input_source"]),
     );
     expect(missing.map((p) => `${p.kind}:${p.alias}`)).toEqual([

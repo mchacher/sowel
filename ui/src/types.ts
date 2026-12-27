@@ -55,6 +55,10 @@ export type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  // Spec 256 — on or off, a boolean, on any equipment: the reading of the
+  // `toggle_power` order. Media players are the first to use it; relays still
+  // report `light_state`.
+  | "on_off_state"
   // Spec 256 — the channel as a text ready to show, empty when not on live TV.
   | "media_channel"
   | "appliance_state"
@@ -628,6 +632,9 @@ export interface ArbiterBatteryInfo {
   powerW: number | null;
   level: number | null;
   fresh: boolean;
+  /** Not fresh because the other meters contradict it: a repeated old power, or
+   *  a reversed sign. */
+  contradicted: boolean;
 }
 
 export interface ArbiterPublicState {

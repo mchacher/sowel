@@ -140,6 +140,7 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   water_leak: "boolean",
   smoke: "boolean",
   light_state: "boolean",
+  on_off_state: "boolean",
   camera_monitoring: "boolean",
   media_mute: "boolean",
   temperature: "number",

@@ -45,21 +45,26 @@ export type MediaKey = (typeof MEDIA_KEYS)[number];
 
 /** Category → contract alias, for data and orders (their names never overlap). */
 export const MEDIA_PLAYER_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
+  on_off_state: "state",
   power: "power",
   energy: "energy",
   media_input: "input_source",
   media_volume: "volume",
   media_mute: "mute",
   media_channel: "channel",
-  toggle_power: "power",
+  toggle_power: "state",
   set_input: "input_source",
   set_volume: "volume",
   toggle_mute: "mute",
   media_key: "key",
 };
 
-/** The data categories bound on a media player from the UI. */
+/**
+ * What gets bound on a media player, from the UI and from the API alike. Not a
+ * plug's relay reading: `state` is the player's own.
+ */
 export const MEDIA_PLAYER_DATA_CATEGORIES: readonly DataCategory[] = [
+  "on_off_state",
   "power",
   "energy",
   "media_input",
@@ -77,22 +82,23 @@ const PANEL_ORDER_CATEGORIES: readonly OrderCategory[] = [
   "media_key",
 ];
 
-/** The order categories bound on a media player from the UI. */
+/** The orders bound on a media player, from the UI and from the API alike. */
 export const MEDIA_PLAYER_ORDER_CATEGORIES: readonly OrderCategory[] = [
   "toggle_power",
   ...PANEL_ORDER_CATEGORIES,
 ];
 
-/**
- * Alias of the on/off reading a device files as `power`. `power` is watts, from
- * the player or from a plug: the boolean must not take that alias, or metering
- * reads it (the clash of specs 176 and 246).
- */
-export const MEDIA_PLAYER_ON_ALIAS = "on";
+/** Alias of on/off, reading and order, as on any equipment. */
+export const MEDIA_PLAYER_STATE_ALIAS = "state";
 
-/** The contract alias of a point, `undefined` for one the contract does not name. */
+/**
+ * The contract alias of a point, `undefined` for one the contract does not name.
+ *
+ * `power` is watts. A plugin older than `on_off_state` files on/off there as a
+ * boolean (a SmartThings TV): it is bound as the state it is.
+ */
 export function mediaPlayerAlias(category: string, valueType?: string): string | undefined {
-  if (category === "power" && valueType === "boolean") return MEDIA_PLAYER_ON_ALIAS;
+  if (category === "power" && valueType === "boolean") return MEDIA_PLAYER_STATE_ALIAS;
   return MEDIA_PLAYER_CATEGORY_ALIASES[category];
 }
 
@@ -114,14 +120,15 @@ export function mediaPlayerHasPanel(
 }
 
 /**
- * The binding that says whether the player is on: `on`, else the `power` of a
- * player bound before spec 256. Never a wattage.
+ * The binding that says whether the player is on: its `on_off_state`, else the
+ * boolean `power` of a player bound before spec 256. Never a wattage, nor a
+ * `state` that means something else (« playing »).
  */
 export function mediaPlayerOnBinding<
-  T extends { alias: string; type?: string | null; value?: unknown },
+  T extends { alias: string; category?: string | null; type?: string | null; value?: unknown },
 >(bindings: readonly T[]): T | undefined {
   return (
-    bindings.find((b) => b.alias === MEDIA_PLAYER_ON_ALIAS) ??
+    bindings.find((b) => b.category === "on_off_state") ??
     bindings.find((b) => b.alias === "power" && b.type !== "number" && typeof b.value !== "number")
   );
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
+  homeBatteryPowerDevice,
+  homeBatteryValue,
   isHomeBatteryDevice,
   HOME_BATTERY_MAX_W,
   homeBatteryActivity,
@@ -10,9 +12,10 @@ import {
 import { resolveHistorize } from "./history-defaults.js";
 
 describe("home battery contract (spec 258)", () => {
-  it("maps its two categories to their aliases", () => {
+  it("maps its two categories, and a meter's power, to their aliases", () => {
     expect(HOME_BATTERY_CATEGORY_ALIASES).toEqual({
       battery_power: "battery_power",
+      power: "battery_power",
       home_battery_level: "battery_level",
     });
   });
@@ -21,6 +24,29 @@ describe("home battery contract (spec 258)", () => {
     expect(isHomeBatteryDevice([{ category: "battery_power" }])).toBe(true);
     expect(isHomeBatteryDevice([{ category: "home_battery_level" }])).toBe(false);
     expect(isHomeBatteryDevice([{ category: "battery" }, { category: "power" }])).toBe(false);
+  });
+
+  it("reads the power of the meter the user added, else the battery's own", () => {
+    const own = { data: [{ category: "battery_power", type: "number" }] };
+    const meter = { data: [{ category: "power", type: "number" }] };
+    const level = { data: [{ category: "home_battery_level", type: "number" }] };
+    const plug = { data: [{ category: "power", type: "boolean" }] };
+    expect(homeBatteryPowerDevice([level, own, meter])).toBe(meter);
+    expect(homeBatteryPowerDevice([level, own])).toBe(own);
+    expect(homeBatteryPowerDevice([level, plug])).toBeNull();
+  });
+
+  it("turns the power of a reversed battery, and nothing else", () => {
+    const battery = { type: "home_battery", invertDirection: true };
+    expect(homeBatteryValue(battery, "battery_power", 1900)).toBe(-1900);
+    expect(homeBatteryValue(battery, "battery_power", 0)).toBe(0);
+    expect(homeBatteryValue(battery, "battery_power", null)).toBeNull();
+    expect(homeBatteryValue(battery, "home_battery_level", 60)).toBe(60);
+    expect(homeBatteryValue({ ...battery, invertDirection: false }, "battery_power", 1900)).toBe(
+      1900,
+    );
+    // The same column turns a shutter's orders: its readings stay as they are.
+    expect(homeBatteryValue({ ...battery, type: "shutter" }, "battery_power", 1900)).toBe(1900);
   });
 
   it("records both by default", () => {
@@ -63,9 +89,27 @@ describe("home battery contract (spec 258)", () => {
         level: 42,
         reportedAt: Date.parse(at),
         changedAt: Date.parse(at) - 3_600_000,
+        offline: false,
         fresh: true,
       });
-      expect(read(-800, 42, "offline").fresh).toBe(false);
+      expect(read(-800, 42, "offline")).toMatchObject({ offline: true, fresh: false });
+    });
+
+    it("lends an offline battery its last power, to a caller that asks", () => {
+      const at = Date.parse("2026-06-18T10:00:00Z");
+      const fresh = (ageS: number, budgetMs: number, offlineGraceMs?: number) =>
+        isHomeBatteryReadingFresh({
+          value: 900,
+          reportedAt: at,
+          budgetMs,
+          now: at + ageS * 1000,
+          offline: true,
+          offlineGraceMs,
+        });
+      expect(fresh(0, 600_000)).toBe(false);
+      expect(fresh(120, 600_000, 120_000)).toBe(true);
+      expect(fresh(121, 600_000, 120_000)).toBe(false);
+      expect(fresh(61, 60_000, 120_000)).toBe(false);
     });
 
     it("holds the level to 0..100, and leaves out what is not a number", () => {

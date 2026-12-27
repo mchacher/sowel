@@ -90,6 +90,17 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] I.2 `sowel-energy-display` firmware
 - [x] I.3 The form offers the type, in beta (maintainer's decision of 2026-12-27, before I.1); docs, EN and FR; release notes
 
+### Slice J: a separate meter for the power (FR10)
+
+Added on 2026-12-27, for the beta.
+
+- [x] J.1 Candidates and binding: a meter's power as `battery_power`, one power for all the devices, shared by the form and the API
+- [x] J.2 `invertDirection` on a battery: turned once in the equipment manager, followed by the integrator and the arbiter
+- [x] J.3 Creation form and Connections: what measures the battery, the direction question, nothing without a power, the second battery said
+- [x] J.4 Equipment page: which device is read, **Reverse the direction**; arbiter: a battery that never reported
+- [x] J.5 Walked in a built Sowel with a test plugin, phone and desktop, French and English
+- [ ] J.6 Later: meters with two counters, direction found from the other meters
+
 ## Test plan
 
 Sowel already has strong tests here: 215 on the arbiter, 23 on the household writer, 36 on Bilan, 36 on prices, and one integration test on the two writers. They are kept unchanged and are the first net. What is missing is a house that behaves like one, with a battery that reacts. Hence five levels.
@@ -131,6 +142,8 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S23 | Frozen charge through the next day's sun, then back                      | No start and stop loop, one restart once the value moves             |
 | S24 | Charge limit reached for hours, meters 5 % apart                         | Never refused                                                        |
 | S25 | Broken clouds, production meter read every five minutes                  | Never refused                                                        |
+| S26 | Ten seconds offline every hour                                           | One pump start in the day                                            |
+| S27 | Battery read with the wrong sign                                         | Load stopped in the evening, and the card says why                   |
 
 Slice A builds the bench; slices C and D run S6, S13 to S16 and the figures of every day; slice G runs the grant and release scenarios.
 
@@ -149,6 +162,12 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 | ----------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | home-battery-contract         | Device with the two categories, any key                        | Bound to the contract's aliases                                        |
 | equipment-manager             | Second enabled battery, created or enabled                     | 409, first one untouched                                               |
+| equipment-manager             | Clamp, clamp and level, both powers, hybrid inverter           | One `battery_power`, the meter's first, never the grid's               |
+| equipment-manager             | No power, or a meter another equipment reads                   | 400, 409, nothing created                                              |
+| equipment-manager             | `invertDirection` on a battery                                 | Sign turned once, in the reading and in the event                      |
+| home-battery-integrator       | Direction turned between two readings                          | The minute counts on the right side, whole                             |
+| capacity-arbiter              | Direction turned on a contradicted battery                     | Trusted again at the next reading                                      |
+| HomeBatteryDevices (UI)       | Meter positive or negative, each answer, at rest, silent       | The right direction, or no question                                    |
 | annex-mirror                  | Annex box with a `home_battery`                                | Mirrored as `sensor`, not a submeter                                   |
 | metering                      | `home_battery` with a stray `power` binding                    | Not a submeter                                                         |
 | battery-monitor               | `home_battery_level` at 5 %, power source unknown              | No alarm                                                               |

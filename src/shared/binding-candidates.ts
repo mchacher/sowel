@@ -23,10 +23,17 @@
  */
 
 import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
-import { MEDIA_PLAYER_ON_ALIAS } from "./media-player-contract.js";
+import { MEDIA_PLAYER_STATE_ALIAS } from "./media-player-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
 import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
+import {
+  HOME_BATTERY_ALIASES,
+  HOME_BATTERY_LEVEL_CATEGORY,
+  HOME_BATTERY_POWER_CATEGORY,
+  isHomeBatteryDevice,
+  isHomeBatteryPower,
+} from "./home-battery-contract.js";
 import { METERING_CATEGORIES } from "./constants.js";
 
 /** Structural subset of a device_data row this module needs. */
@@ -108,6 +115,16 @@ export const CANDIDATE_BASED_TYPES: ReadonlySet<EquipmentType> = new Set<Equipme
   // Spec 153 — a VMC groups up to two on/off relay channels (low + optional
   // high) into a single ventilation equipment.
   "vmc",
+  // Spec 258: the battery's own readings, or one power of a meter.
+  "home_battery",
+]);
+
+/** What a battery's own device gives it: the contract, then the maker's extras. */
+const HOME_BATTERY_DATA: ReadonlySet<string> = new Set([
+  HOME_BATTERY_POWER_CATEGORY,
+  HOME_BATTERY_LEVEL_CATEGORY,
+  "temperature_device",
+  "generic",
 ]);
 
 /** ON/OFF-like enum values. Matches common vendor conventions. */
@@ -424,6 +441,27 @@ export function computeBindingCandidates(
         }));
     }
 
+    case "home_battery": {
+      // A device that knows the battery's power never offers another one: a
+      // hybrid inverter has the grid's and the panels' too. A meter gives one
+      // power, chosen when it has several.
+      const level = deviceData.filter((d) => d.category === HOME_BATTERY_LEVEL_CATEGORY);
+      if (!isHomeBatteryDevice(deviceData)) {
+        const powers = deviceData.filter(isHomeBatteryPower);
+        if (powers.length > 0) {
+          return powers.map(({ key }) => ({
+            id: key,
+            label: key,
+            dataKeys: [key, ...level.map((d) => d.key)],
+            orderKeys: [],
+          }));
+        }
+        if (level.length === 0) return [];
+      }
+      const own = deviceData.filter((d) => HOME_BATTERY_DATA.has(d.category));
+      return [{ id: "all", label: "All", dataKeys: own.map((d) => d.key), orderKeys: [] }];
+    }
+
     case "sensor":
     case "weather":
     case "weather_forecast":
@@ -728,13 +766,23 @@ export function inferDataBindingCategory(
   ) {
     return "generic";
   }
-  // Spec 256 — and on a media player.
+  // Spec 256 — a media player that files its on/off as a boolean `power`: the
+  // binding gets the category of any on/off state.
   if (
-    alias === MEDIA_PLAYER_ON_ALIAS &&
-    deviceCategory === "power" &&
-    equipmentType === "media_player"
+    equipmentType === "media_player" &&
+    alias === MEDIA_PLAYER_STATE_ALIAS &&
+    deviceCategory === "power"
   ) {
-    return "generic";
+    return "on_off_state";
+  }
+  // Spec 258: a meter on the battery's cable gives the battery's power. Kept as
+  // `power`, it would make the battery a consumption submeter.
+  if (
+    equipmentType === "home_battery" &&
+    alias === HOME_BATTERY_ALIASES.power &&
+    deviceCategory === "power"
+  ) {
+    return HOME_BATTERY_POWER_CATEGORY;
   }
   if (deviceCategory === "temperature") {
     if (alias === "setpoint") return "setpoint";

@@ -178,7 +178,7 @@ const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
       : dataBindings.some((d) => d.alias === "power" && d.value === true);
   });
 
-/** Its own on/off reading (spec 256), never a `state` that means something else. */
+/** Its own on/off reading (spec 256), whatever the aliases. */
 const mediaPlayerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
   onOff(one(findOrderByCategory(orderBindings, ["toggle_power"], ["power"])), applianceValues, () =>
     isOn(mediaPlayerOnBinding(dataBindings)?.value),

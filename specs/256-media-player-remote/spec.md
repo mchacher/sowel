@@ -29,17 +29,17 @@ A TV created from the UI is not even bound in full: automatic binding keeps only
 
 `src/shared/media-player-contract.ts` says what a media player is, as `cycle-machine-contract.ts` does for a machine. Every point is found by its **category**, never by a maker's key. All are optional.
 
-| Alias          | Data category    | Order category | Values                                                          |
-| -------------- | ---------------- | -------------- | --------------------------------------------------------------- |
-| `on`           | `power`, boolean | none           | on or off, bound as `generic` (FR11)                            |
-| `power`        | `power`, number  | `toggle_power` | the order takes a boolean; the reading is watts (FR11)          |
-| `input_source` | `media_input`    | `set_input`    | names to show, inputs and apps in one list (`enumValues`)       |
-| `volume`       | `media_volume`   | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`        |
-| `mute`         | `media_mute`     | `toggle_mute`  | boolean                                                         |
-| `channel`      | `media_channel`  | none           | text ready to show (« 5 Channel 5 »), empty when not on live TV |
-| `key`          | none             | `media_key`    | one of the keys below                                           |
+| Alias          | Data category   | Order category | Values                                                          |
+| -------------- | --------------- | -------------- | --------------------------------------------------------------- |
+| `state`        | `on_off_state`  | `toggle_power` | on or off, a boolean, as on any equipment (FR11)                |
+| `power`        | `power`         | none           | watts, from the player or from a plug (FR11)                    |
+| `input_source` | `media_input`   | `set_input`    | names to show, inputs and apps in one list (`enumValues`)       |
+| `volume`       | `media_volume`  | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`        |
+| `mute`         | `media_mute`    | `toggle_mute`  | boolean                                                         |
+| `channel`      | `media_channel` | none           | text ready to show (« 5 Channel 5 »), empty when not on live TV |
+| `key`          | none            | `media_key`    | one of the keys below                                           |
 
-New: the data category `media_channel` and the order categories `set_volume` and `media_key`.
+New: the data categories `on_off_state` and `media_channel`, and the order categories `set_volume` and `media_key`. `on_off_state` is not a media player's: it says on or off on any equipment, and this type is the first to use it.
 
 **Keys**, a closed list: `up`, `down`, `left`, `right`, `ok`, `back`, `home`, `play`, `pause`, `rewind`, `fast_forward`, `channel_up`, `channel_down`, `volume_up`, `volume_down`, `digit_0` to `digit_9`. The device declares in `enumValues` those it supports. A key outside the list is never shown. The list grows when a plugin needs one more.
 
@@ -123,20 +123,20 @@ Only power and source act. The others are shown disabled, so that the panel does
 
 ### FR9 — Binding
 
-A new `media_player` binds every point of the model by category, from the UI and from `POST /equipments` alike, under the aliases above. `generic` readings are still bound. Existing equipments are left as they are: their owner adds what is missing from the equipment's page.
+A new `media_player` binds every point of the model by category, from the UI and from `POST /equipments` alike, under the aliases above, and the `generic` readings. Nothing else of its devices is bound, by either path: not the relay reading or the voltage of a plug, nor an order the model does not name. Existing equipments are left as they are: their owner adds what is missing from the equipment's page.
 
 ### FR10 — Disabled, edit mode, rights
 
 A disabled media player opens its panel without controls. In edit mode the tile opens nothing. Rights do not change: whoever can switch the TV can use the panel.
 
-### FR11 — On/off is not a wattage
+### FR11 — On/off is the one of any equipment, and is not a wattage
 
-The category `power` means watts everywhere else. A TV that also reports its wattage, or that is bound with a metering plug, would have two claims on the alias `power`, and metering could read the boolean. The answer is the one of spec 246:
+A TV is on or off as a plug or a water heater is: one alias, `state`, for the reading and for the order. Its category is `on_off_state`, a boolean. `light_state`, which relays use for it today, is named after lamps and is not extended to one more type; moving the other types to `on_off_state` is a separate issue. `power` means watts, here as everywhere else:
 
-- a boolean reading of category `power` is bound as `on`, category `generic`; a numeric one keeps `power`. The type decides, so a plugin changes nothing;
-- the order keeps the alias `power`, and is confirmed by the on/off state the device itself reports, whatever the keys of the order and of the reading, also when the order was held while the integration was away. A number never confirms a boolean order, even when the watts come from that same device;
-- a metering plug bound beside the player follows the rule of every equipment: its command is bound too, and the first of the two takes the alias `power`. The player's button may then cut its mains, so the user docs say how to remove the plug's command and keep its measures. An automatic exception for one type was ruled out by the maintainer; a generic option on a plug would be a separate issue;
-- every reader of a TV's on/off state (tile, panel, equipment page, zone page, intents) goes through one helper: `on` first, then a boolean `power` for a TV bound before this spec, never a number.
+- a plugin that files its on/off as a boolean `power` (SmartThings) keeps working: that reading is bound as `state`, category `on_off_state`; a numeric one keeps `power`. The type decides;
+- the order and the reading have the same alias, so the order is confirmed as on any equipment, whatever their keys, also when it was held while the integration was away. A number never confirms a boolean order, even when the watts come from that same device;
+- a metering plug bound beside the player follows the rule of every equipment: its command is bound too, and the first of the two takes the alias `state`. The player's button may then cut its mains, so the user docs say how to remove the plug's command and keep its measures. An automatic exception for one type was ruled out by the maintainer; a generic option on a plug would be a separate issue;
+- every reader of a TV's on/off state (tile, panel, equipment page, zone page, intents) goes through one helper: the category `on_off_state` first, then a boolean `power` for a TV bound before this spec, never a number.
 
 ## Acceptance Criteria
 
@@ -146,8 +146,8 @@ The category `power` means watts everywhere else. A TV that also reports its wat
 - [ ] Five quick taps on + send one `set_volume` order; with keys only, five `volume_up`.
 - [ ] A failed key is sent once, raises no confirmation alarm and leaves no line in the activity feed.
 - [ ] A key or a volume ordered while the integration or the device is away is not sent when it comes back; a power order still is.
-- [ ] A TV bound with a metering plug: `on` is the boolean, `power` the watts; the tile follows the first, metering reads the second, and a power order is confirmed, also when the TV itself reports the watts.
-- [ ] A new TV binds all its points, from the UI and from the API.
+- [ ] A TV bound with a metering plug: `state` is the TV's on/off, `power` the watts; the tile follows the first, metering reads the second, and an on/off order is confirmed, also when the TV itself reports the watts.
+- [ ] A new TV binds the points of the model and only those, the same from the UI and from the API.
 - [ ] A Samsung TV bound before this spec keeps its power, its five sources and its mute.
 - [ ] No brand in the contract, the categories, the keys or the panel.
 - [ ] Keyboard and screen reader: every key has a spoken name; the tile's two actions are two separate buttons, on a phone and on a computer.
@@ -162,7 +162,7 @@ The category `power` means watts everywhere else. A TV that also reports its wat
 - **An app removed since**: the plugin refuses the order; Sowel does not check a value against `enumValues`.
 - **`set_volume` without bounds**: 0 to 100, by steps of 1.
 - **Volume changed with the real remote while tapping**: the last value ordered wins, then the reported one is shown.
-- **A metering plug added to a TV bound before this spec**: its boolean already holds the alias `power`, and nothing is renamed, as in spec 176, because recipes may use it. The TV keeps working; for its consumption to be read, the owner removes that reading and adds it again, which binds it as `on`.
+- **A metering plug added to a TV bound before this spec**: its boolean already holds the alias `power`, and nothing is renamed, as in spec 176, because recipes may use it. The TV keeps working; for its consumption to be read, the owner removes that reading and adds it again, which binds it as `state`.
 - **Annex equipment** (spec 230): orders go to its box; the panel gives the reason of a failure.
 - **Panel taller than the screen**: it scrolls, the header and the foot stay in view.
 
@@ -172,7 +172,7 @@ The category `power` means watts everywhere else. A TV that also reports its wat
 | --------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `docs/user/dashboard.md` + `.fr.md`                 | Media players leave the « click anywhere » list; the panel; the tile's own button |
 | `docs/user/equipments.md` + `.fr.md`                | The controls on the page of a media player                                        |
-| `docs/technical/data-model/devices.md` (EN only)    | The three new categories                                                          |
+| `docs/technical/data-model/devices.md` (EN only)    | The four new categories                                                           |
 | `docs/technical/data-model/equipments.md` (EN only) | The media player contract                                                         |
 | `docs/technical/architecture.md` + `.fr.md`         | Orders never sent again                                                           |
 | `docs/technical/api-reference.md` + `.fr.md`        | The same, for an intent                                                           |
@@ -188,5 +188,5 @@ Screenshots to retake: to be checked when the pages are written.
 2. **`media_channel`** was not in the issue. Without it the channel would travel as `generic`, which nothing may rely on. Agreed.
 3. **Activity feed**: keys leave no line at all (FR8). Agreed.
 4. **Late orders**: keys and volume are never sent again late (FR8). Asked by the maintainer.
-5. **`power` as a boolean**: bound as `on` (FR11). Asked by the maintainer.
+5. **On/off**: one generic category for any equipment, `on_off_state`, under the alias `state` (FR11). Decided by the maintainer, who first asked for the answer of spec 246.
 6. **A metering plug's command**: no automatic rule, a sentence in the user docs (FR11). Asked by the maintainer.

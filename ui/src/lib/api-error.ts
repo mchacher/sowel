@@ -86,6 +86,15 @@ export function apiErrorMessage(err: unknown, t: TFunction): ApiErrorText {
       retryable: false,
     };
   }
+  // Spec 258: one battery per house.
+  const battery = /^A home battery already exists: (.+)$/.exec(raw);
+  if (battery) {
+    return {
+      title: t("common.error"),
+      message: t("homeBattery.exists", { name: battery[1] }),
+      retryable: false,
+    };
+  }
   return { title: t("common.error"), message: raw, retryable: false };
 }
 

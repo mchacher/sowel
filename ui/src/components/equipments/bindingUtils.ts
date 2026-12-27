@@ -23,7 +23,11 @@ import {
 } from "../../lib/binding-candidates";
 import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-contract";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
-import { HOME_BATTERY_CATEGORY_ALIASES } from "../../lib/home-battery-contract";
+import {
+  HOME_BATTERY_CATEGORY_ALIASES,
+  homeBatteryPowerDevice,
+  isHomeBatteryPower,
+} from "../../lib/home-battery-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
 import {
   CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -244,8 +248,6 @@ const RELEVANT_DATA: Record<string, string[]> = {
     "ev_charge_power",
     "generic",
   ],
-  // Spec 258 — the home battery contract, and `generic` for the maker's extras.
-  home_battery: ["battery_power", "home_battery_level", "temperature_device", "generic"],
   energy_meter: ["energy", "power"],
   main_energy_meter: ["energy", "power"],
   energy_production_meter: ["energy", "power"],
@@ -314,7 +316,8 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   main_energy_meter: [],
   energy_production_meter: [],
   solar_panel: [],
-  media_player: ["power", "input_source"],
+  // Spec 256 — by category only, as from the API.
+  media_player: [],
   appliance: [],
   washing_machine: [],
   water_valve: [
@@ -460,6 +463,7 @@ export const ORDER_CATEGORY_ALIASES: Record<string, string> = {
 
 const DATA_CATEGORY_ALIASES: Record<string, string> = {
   light_state: "state",
+  on_off_state: "state",
   shutter_position: "position",
   light_brightness: "brightness",
   light_color_temp: "color_temp",
@@ -556,7 +560,7 @@ export function resolveAlias(
   if (category && isCycleMachine(equipmentType)) {
     return cycleMachineAlias(category, valueType) ?? key;
   }
-  // Spec 256 — and on a media player, whose power order keeps `power` (#932).
+  // Spec 256 — and on a media player.
   if (category && equipmentType === "media_player") {
     const alias = mediaPlayerAlias(category, valueType);
     if (alias) return alias;
@@ -646,6 +650,20 @@ export function computeBindingPlan(
   const plan: PlannedBinding[] = [];
 
   const skip = options.skipSourceIds;
+  // Spec 258: a battery reads one power, whatever its devices give.
+  const powerDevice = equipmentType === "home_battery" ? homeBatteryPowerDevice(devices) : null;
+
+  // Specs 182, 183, 258 — on a type with a contract the contract points go
+  // first, so a vendor key that happens to equal a contract alias cannot take
+  // it from them.
+  const contractMap = CONTRACT_FIRST_TYPES[equipmentType];
+  const contractFirst = <T extends { category?: string }>(items: readonly T[]): T[] =>
+    contractMap
+      ? [
+          ...items.filter((i) => i.category && contractMap[i.category]),
+          ...items.filter((i) => !(i.category && contractMap[i.category])),
+        ]
+      : [...items];
 
   const pushData = (device: DeviceWithDetails, data: DeviceData, base: string) => {
     if (skip?.has(data.id)) return;
@@ -725,8 +743,9 @@ export function computeBindingPlan(
             )
           : null;
 
-      for (const data of device.data) {
+      for (const data of contractFirst(device.data)) {
         if (!allowedData.has(data.key)) continue;
+        if (powerDevice && device !== powerDevice && isHomeBatteryPower(data)) continue;
         // Spec 190 — a door's end-state word is read under `state`, whatever
         // the device calls it (`door`, `status`…).
         const doorWord =
@@ -761,17 +780,6 @@ export function computeBindingPlan(
 
     // Legacy path for all other equipment types — bind everything that
     // matches the RELEVANT_DATA / RELEVANT_ORDERS whitelists.
-    // Specs 182, 183 — on a type with a contract the contract points go
-    // first, so a vendor key that happens to equal a contract alias cannot
-    // take it from them.
-    const contractMap = CONTRACT_FIRST_TYPES[equipmentType];
-    const contractFirst = <T extends { category?: string }>(items: readonly T[]): T[] =>
-      contractMap
-        ? [
-            ...items.filter((i) => i.category && contractMap[i.category]),
-            ...items.filter((i) => !(i.category && contractMap[i.category])),
-          ]
-        : [...items];
     // Spec 217 — a pilot-wire heater binds its mode and metering only.
     const pilot =
       equipmentType === "heater" ? pilotWireBindingKeys(device.data, device.orders) : null;

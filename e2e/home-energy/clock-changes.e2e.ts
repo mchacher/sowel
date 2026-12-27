@@ -37,6 +37,11 @@ it.each([
       line("energy_hc", 100 + n),
       line("grid_hc", 1100 + 2 * n),
       line("battery_from_grid_hc", 1000 + n),
+      // Stored with them, as the household writer does: read only as a full set.
+      line("grid_hp", 0),
+      line("battery_from_grid_hp", 0),
+      line("battery_to_house_hp", 0),
+      line("battery_to_house_hc", 0),
     ];
   }).flat();
   await stack.write("sowel-energy-hourly", lines);

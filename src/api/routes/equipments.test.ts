@@ -1422,3 +1422,33 @@ describe("private values (#1528)", () => {
     expect(camera.dataBindings[0].value).toBe(ADDRESS);
   });
 });
+
+describe("POST /equipments with a direction (spec 258)", () => {
+  it.each([undefined, ["clamp"]])("passes it on (devices %j)", async (deviceIds) => {
+    const seen: unknown[] = [];
+    const make = (input: unknown) => {
+      seen.push(input);
+      return { id: "b", dataBindings: [] };
+    };
+    const app = Fastify({ logger: false, ajv: validationAjvOptions });
+    registerEquipmentRoutes(app, {
+      equipmentManager: { create: make, createWithAutoBindings: make },
+      logger: createLogger("silent").logger,
+    } as unknown as Parameters<typeof registerEquipmentRoutes>[1]);
+    await app.ready();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/equipments",
+      payload: {
+        name: "B",
+        type: "home_battery",
+        zoneId: "z",
+        invertDirection: true,
+        ...(deviceIds && { deviceIds }),
+      },
+    });
+    await app.close();
+    expect(res.statusCode).toBe(201);
+    expect(seen).toEqual([expect.objectContaining({ invertDirection: true })]);
+  });
+});

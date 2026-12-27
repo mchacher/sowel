@@ -68,7 +68,7 @@ describe("metering helpers (spec 129 / #523)", () => {
     expect(isSubmeterEquipment("switch", state)).toBe(false);
     expect(isSubmeterEquipment("media_player", booleanPower)).toBe(false);
     // Spec 256 — the same TV on a metering plug: its watts enrol it.
-    const onOff = { alias: "on", category: "generic", type: "boolean" };
+    const onOff = { alias: "state", category: "on_off_state", type: "boolean" };
     expect(isSubmeterEquipment("media_player", [onOff])).toBe(false);
     expect(isSubmeterEquipment("media_player", [onOff, ...power])).toBe(true);
     // The real old-vs-new regression guard: under the OLD code a metering

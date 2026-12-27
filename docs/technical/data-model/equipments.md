@@ -426,6 +426,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 | `battery_level` | `home_battery_level` | %    | State of charge, optional           |
 
 - It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
+- A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.
 - `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
@@ -441,17 +442,17 @@ The type is in beta until it has run on a real battery (`specs/258-home-battery/
 
 | Alias            | Data category      | Order category | Values                                                            |
 | ---------------- | ------------------ | -------------- | ----------------------------------------------------------------- |
-| `on`             | `power`, a boolean | none           | on or off, bound as `generic`                                     |
-| `power`/`energy` | `power` / `energy` | `toggle_power` | the readings are watts and energy; the order (`power`) a boolean  |
+| `state`          | `on_off_state`     | `toggle_power` | on or off, a boolean                                              |
+| `power`/`energy` | `power` / `energy` | none           | watts and energy, of the player or of a plug                      |
 | `input_source`   | `media_input`      | `set_input`    | a name to show, inputs and apps in one list (`enumValues`)        |
 | `volume`         | `media_volume`     | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`          |
 | `mute`           | `media_mute`       | `toggle_mute`  | boolean                                                           |
 | `channel`        | `media_channel`    | none           | text ready to show, empty when not on live TV                     |
 | `key`            | none               | `media_key`    | `MEDIA_KEYS`: arrows, `ok`, `back`, `home`, playback, digits, ... |
 
-- **On/off is not a wattage.** Every reader of the on/off state goes through `mediaPlayerOnBinding`: `on`, else a boolean `power` for a player bound before the contract, never a number.
-- **On/off is confirmed by that same reading**, on the ordered device, whatever the keys of the order and of the reading (`resolveMirror`). A number never confirms it.
-- **A metering plug beside the player** is bound like any device, its command included: the first `toggle_power` takes `power`, the next `power_2`. The owner removes the plug's by hand.
+- **On/off is `state`, as on any equipment**, and `power` is watts. A plugin that files on/off as a boolean `power` has it bound as `state`, category `on_off_state`. Every reader goes through `mediaPlayerOnBinding`: the category, else a boolean `power` for a player bound before the contract, never a number.
+- **Only the points above and `generic` readings are bound**, from the UI and from the API: not the relay reading or the voltage of a plug.
+- **A metering plug beside the player** has its command bound like any device: the first `toggle_power` takes `state`, the next `state_2`. The owner removes the plug's by hand.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 
 ### 3 Per-binding category override

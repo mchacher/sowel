@@ -351,7 +351,7 @@ Two consequences worth knowing:
 | Production | `autoconso`, `injection`  | The sun used directly by the house; the export                  |
 | Battery    | `charged`, `discharged`   | Energy in and out                                               |
 
-The shares are on the grid meter so that deleting the battery changes no past figure. In every minute, the house's energy, less the sun it used and what the battery gave, plus what was bought for the battery, equals `grid_hp + grid_hc`. The shares are split by tariff like the import, so a day or a month read as one point prices the battery's saving exactly: what neither the grid nor the battery explains is the sun.
+The shares are on the grid meter so that deleting the battery changes no past figure. The six series are always stored together, zeros included, and read only as a full set: without a battery, a meter's own counter named `grid_hp` is stored as any other and never touches the bill. In every minute, the house's energy, less the sun it used and what the battery gave, plus what was bought for the battery, equals `grid_hp + grid_hc`. The shares are split by tariff like the import, so a day or a month read as one point prices the battery's saving exactly: what neither the grid nor the battery explains is the sun.
 
 - A minute closes 60 s after its end, so the battery's delta counts in its own minute. Without a battery it closes on the first tick of the next one, as before.
 - A live grid delta that covers several minutes (a cloud meter polled every 5 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back.

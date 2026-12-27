@@ -27,19 +27,21 @@ describe("media player contract (spec 256)", () => {
     expect(dataAliases).not.toContain("key");
   });
 
-  it("keeps `power` for the watts and for the order", () => {
-    expect(mediaPlayerAlias("power", "boolean")).toBe("on");
+  it("names on/off `state`, reading and order, and keeps `power` for the watts", () => {
+    expect(mediaPlayerAlias("on_off_state", "boolean")).toBe("state");
+    expect(mediaPlayerAlias("power", "boolean")).toBe("state");
     expect(mediaPlayerAlias("power", "number")).toBe("power");
-    expect(mediaPlayerAlias("toggle_power", "boolean")).toBe("power");
+    expect(mediaPlayerAlias("toggle_power", "boolean")).toBe("state");
     expect(mediaPlayerAlias("generic", "text")).toBeUndefined();
   });
 
-  it("reads on/off from `on`, then from an older boolean `power`, never from watts", () => {
-    const on = { alias: "on", type: "boolean", value: true };
+  it("reads on/off by category, then from an older boolean `power`, never from watts", () => {
+    const on = { alias: "state", category: "on_off_state", type: "boolean", value: true };
+    const playing = { alias: "state", category: "generic", type: "text", value: "playing" };
     const watts = { alias: "power", type: "number", value: 80 };
     const older = { alias: "power", type: "boolean", value: false };
     expect(mediaPlayerOnBinding([watts, on])).toBe(on);
-    expect(mediaPlayerOnBinding([older])).toBe(older);
+    expect(mediaPlayerOnBinding([playing, older])).toBe(older);
     expect(mediaPlayerOnBinding([watts])).toBeUndefined();
     expect(mediaPlayerOnBinding([{ alias: "power", value: 0 }])).toBeUndefined();
   });

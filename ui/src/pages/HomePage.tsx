@@ -289,6 +289,7 @@ export function HomePage() {
               name: data.name,
               type: data.type,
               zoneId: data.zoneId,
+              invertDirection: data.invertDirection,
             });
             if (data.selectedDeviceIds.length > 0) {
               await autoCreateBindings(

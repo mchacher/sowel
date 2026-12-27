@@ -199,7 +199,7 @@ describe("resolveWidgetPresentation", () => {
       });
     });
 
-    it("reads `on` when `power` is the watts of its plug (spec 256)", () => {
+    it("reads `state` when `power` is the watts of its plug (spec 256)", () => {
       const watts = dataBinding({
         id: "db-w",
         alias: "power",
@@ -207,7 +207,13 @@ describe("resolveWidgetPresentation", () => {
         type: "number",
         value: 80,
       });
-      const on = dataBinding({ id: "db-o", alias: "on", key: "power", value: false });
+      const on = dataBinding({
+        id: "db-o",
+        alias: "state",
+        key: "onoff",
+        category: "on_off_state",
+        value: false,
+      });
       const metered = makeTv({ dataBindings: [watts, on] });
       expect(resolveWidgetPresentation(makeWidget(), metered, t)!.isActive).toBe(false);
       on.value = true;

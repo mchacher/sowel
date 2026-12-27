@@ -71,7 +71,7 @@ Pure: `findHomeBattery`, `rankedLoads` and `parseArbiterPriority`, which every r
 - **Budgets** (spec 185): each modulating claim reads the headroom of its side.
 - **Watchdogs**: `exportAtRevoke` and `exportAtDecrease` hold `balanceW`.
 - **Priority list**: `rosterIds()`, the roster and the timeline lanes skip the battery id; the rank lookup keeps it. An id that is no longer a battery is ignored, as an unknown id is today.
-- **Stale battery**: `runState()` returns `degraded`, grants are withdrawn. The recipes receive the existing reason `meter-stale` (external packages type on that union); the journal says which reading is missing (`battery-stale`).
+- **Stale battery**: `runState()` returns `degraded`, grants are withdrawn. The recipes receive the existing reason `meter-stale` (external packages type on that union); the journal says which reading is missing (`battery-stale`), or that the meters contradict it (`battery-contradicted`).
 
 ## Data
 

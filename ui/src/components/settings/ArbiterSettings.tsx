@@ -115,15 +115,19 @@ export function ArbiterSettings() {
   // profiled loads appear appended, and the arbiter honors ONLY the stored
   // list (anything absent ties at the bottom). Without this, the numbered list
   // shown to the user is not the order the arbiter actually uses.
+  // Spec 258: a battery nobody has moved is left out. Saved, its default place
+  // would become the user's choice, and the next load declared would land below it.
   useEffect(() => {
     if (settings === null || profiled.length === 0) return;
     const stored = (parseArbiterPriority(settings[PREFIX + "priority"]) ?? []).filter((id) =>
       ranked.some((e) => e.id === id),
     );
-    if (JSON.stringify(stored) !== JSON.stringify(priority)) {
-      void put({ [PREFIX + "priority"]: JSON.stringify(priority) });
+    const batteryId = findHomeBattery(equipments)?.id;
+    const kept = priority.filter((id) => id !== batteryId || stored.includes(id));
+    if (JSON.stringify(stored) !== JSON.stringify(kept)) {
+      void put({ [PREFIX + "priority"]: JSON.stringify(kept) });
     }
-  }, [settings, profiled, ranked, priority]);
+  }, [settings, equipments, profiled, ranked, priority]);
 
   const move = async (index: number, dir: -1 | 1) => {
     if (saving) return;

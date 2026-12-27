@@ -437,14 +437,42 @@ describe("the battery's readings", () => {
     expect(heater.status()).toBe("granted");
   });
 
-  it("does the same at once for an offline battery, 0 W included", () => {
+  it("does the same for an offline battery once its last power is two minutes old", () => {
     const h = makeHouse();
     const heater = h.claim("heater");
     h.hold(-2500, 0, HOLD_S);
     expect(heater.status()).toBe("granted");
     h.equipments.get("battery")!.status = "offline";
+    h.hold(-2500, null, 110);
+    expect(heater.status()).toBe("granted");
+    expect(h.arbiter.getPublicState().state).toBe("active");
     h.hold(-2500, null, 20);
     expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+  });
+
+  it("starts nothing and raises nothing on an offline battery, but still lowers", () => {
+    const h = makeHouse({ priority: ["car", "heater", "battery"] });
+    const car = h.claim("car", { modulation: CAR_RANGE });
+    h.hold(0, 2000, HOLD_S);
+    const budget = car.budgetW!()!;
+    expect(budget).toBeLessThan(2000);
+    h.publish("car", "power", budget);
+    h.hold(0, 0, 100); // settled at what it takes
+    h.publish("car", "power", budget);
+    const heater = h.claim("heater");
+    h.battery(0);
+    h.equipments.get("battery")!.status = "offline";
+    h.hold(-4000, null, 100);
+    h.publish("car", "power", budget);
+    expect(car.budgetW!()).toBe(budget);
+    expect(heater.status()).toBe("pending");
+    const waiting = h.arbiter.getPublicState().loads.find((l) => l.equipmentId === "heater");
+    expect(waiting?.engageAtIso).toBeUndefined();
+    h.hold(400, null, 10);
+    expect(car.budgetW!()).toBeLessThan(budget);
+    h.equipments.get("battery")!.status = "online";
+    h.hold(-4000, 0, HOLD_S + 20); // the engage hold starts over
+    expect(heater.status()).toBe("granted");
   });
 
   it("believes a battery that repeats 0 W, not one that said it once", () => {
@@ -496,7 +524,7 @@ describe("the battery's readings", () => {
     h.hold(0, 2500, 3600);
     expect(heater.status()).toBe("granted");
     h.hold(0, 2500, 180);
-    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-contradicted"]);
     h.hold(0, 2510, 100); // it moves: two minutes, then the engage hold
     expect(heater.status()).toBe("pending");
     h.hold(0, 2510, 40 + HOLD_S);
@@ -516,7 +544,20 @@ describe("the battery's readings", () => {
     run(1500, 1300);
     expect(heater.status()).toBe("granted");
     run(1500, 0);
-    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-contradicted"]);
+  });
+
+  it("forgets its doubt once the owner turns the direction", () => {
+    const h = makeHouse({ solarMeters: 1 });
+    for (let s = 0; s < 300; s += 10) {
+      h.publish("solar0", "power", 0);
+      h.hold(0, 2500, 10);
+    }
+    expect(h.arbiter.getPublicState().battery?.contradicted).toBe(true);
+    h.equipments.get("battery")!.invertDirection = true;
+    h.announce("equipment.updated");
+    h.battery(-2500);
+    expect(h.arbiter.getPublicState().battery).toMatchObject({ contradicted: false, fresh: true });
   });
 
   it("counts the panels wired behind a submeter", () => {
@@ -532,7 +573,7 @@ describe("the battery's readings", () => {
     run(-2300);
     expect(heater.status()).toBe("granted");
     run(2300); // a draw is no sun
-    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-contradicted"]);
   });
 
   it("waits for the first reading of a battery that never reported", () => {
@@ -647,6 +688,7 @@ describe("what the arbiter publishes", () => {
       powerW: 1200,
       level: 55,
       fresh: true,
+      contradicted: false,
     });
     expect(state.loads.map((l) => l.equipmentId)).toEqual(["heater", "pump"]);
     expect(state.idle.map((l) => l.equipmentId)).toEqual(["pump"]);
@@ -908,7 +950,7 @@ describe("the smoothed battery power", () => {
     const h = makeHouse({ settings });
     h.hold(0, 2500, 60);
     h.equipments.get("battery")!.status = "offline";
-    h.hold(0, null, 20);
+    h.hold(0, null, 130);
     h.equipments.get("battery")!.status = "online";
     h.battery(-1000);
     expect(h.arbiter.getPublicState().availableSurplusW).toBe(-1000);

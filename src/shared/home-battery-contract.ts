@@ -24,15 +24,66 @@ export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
 export const HOME_BATTERY_LEVEL_CATEGORY = "home_battery_level";
 
-/** Category → contract alias. */
+/** Category → contract alias. A `power` is that of a meter on the battery's cable. */
 export const HOME_BATTERY_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   [HOME_BATTERY_POWER_CATEGORY]: HOME_BATTERY_ALIASES.power,
+  power: HOME_BATTERY_ALIASES.power,
   [HOME_BATTERY_LEVEL_CATEGORY]: HOME_BATTERY_ALIASES.level,
 };
 
 /** Identity: a device is a home battery when it reports a battery power. */
 export function isHomeBatteryDevice(data: readonly { category?: string | null }[]): boolean {
   return data.some((d) => d.category === HOME_BATTERY_POWER_CATEGORY);
+}
+
+/** A reading a battery can take its power from: its own, or a meter's. */
+export function isHomeBatteryPower(data: { category?: string | null; type?: string }): boolean {
+  return (
+    data.category === HOME_BATTERY_POWER_CATEGORY ||
+    (data.category === "power" && data.type === "number")
+  );
+}
+
+/**
+ * What a meter says of the cable `power` is read on: that power, and the
+ * device's energy counters when it has no other power. On a clamp with several
+ * channels nothing tells whose counter it is, and it is left out.
+ */
+export function meterReadings<D extends { category?: string | null; type?: string }>(
+  data: readonly D[],
+  power: D,
+): D[] {
+  const powers = data.filter((d) => d.category === "power" && d.type === "number");
+  return powers.length > 1 ? [power] : [power, ...data.filter((d) => d.category === "energy")];
+}
+
+/**
+ * Among the devices of one battery, the one its power is read from, null when
+ * none gives any. A meter the user added wins over the battery's own figure.
+ */
+export function homeBatteryPowerDevice<
+  D extends { data: readonly { category?: string | null; type?: string }[] },
+>(devices: readonly D[]): D | null {
+  const giving = devices.filter((d) => d.data.some(isHomeBatteryPower));
+  return giving.find((d) => !isHomeBatteryDevice(d.data)) ?? giving[0] ?? null;
+}
+
+/**
+ * The sign of a meter depends on how it was mounted, and a plugin may read its
+ * maker's the wrong way: `invertDirection` turns the power once, where the
+ * equipment manager gives it out. Everything after reads + for charging.
+ */
+export function homeBatteryValue(
+  equipment: { type: string; invertDirection?: boolean } | null,
+  category: string | null | undefined,
+  value: unknown,
+): unknown {
+  const turned =
+    equipment?.type === "home_battery" &&
+    equipment.invertDirection === true &&
+    category === HOME_BATTERY_POWER_CATEGORY &&
+    typeof value === "number";
+  return turned ? 0 - value : value;
 }
 
 /** No home battery moves more (W). Beyond, a reading is a fault, not a power. */
@@ -44,6 +95,13 @@ export function homeBatteryWatts(value: unknown): number | null {
   return Math.abs(value) <= HOME_BATTERY_MAX_W ? value : null;
 }
 
+/**
+ * How old the last power of an offline battery may be and still count in the
+ * decisions and the stored energy. A radio or a cloud that drops for ten seconds
+ * would otherwise stop every load at once. The screens say "offline" right away.
+ */
+export const HOME_BATTERY_OFFLINE_GRACE_MS = 120_000;
+
 /** A report dated further ahead than this comes from a clock that was set back. */
 const FUTURE_SLACK_MS = 60_000;
 
@@ -53,7 +111,8 @@ const FUTURE_SLACK_MS = 60_000;
  * Past its budget (spec 175) a reading is silence, 0 W included: a plugin that
  * stops while the battery rests would otherwise read "at rest" for ever, and a
  * load started on the sun would empty the battery all night. A battery plugin
- * therefore repeats its power at rest too. An offline battery is never fresh.
+ * therefore repeats its power at rest too. An offline battery is never fresh,
+ * except to a caller that gives it a grace.
  */
 export function isHomeBatteryReadingFresh(reading: {
   value: unknown;
@@ -62,11 +121,17 @@ export function isHomeBatteryReadingFresh(reading: {
   budgetMs: number;
   now: number;
   offline?: boolean;
+  /** Tolerated age while offline, none by default. */
+  offlineGraceMs?: number;
 }): boolean {
-  if (reading.offline || reading.reportedAt === null) return false;
+  if (reading.reportedAt === null) return false;
+  if (reading.offline && !reading.offlineGraceMs) return false;
   if (homeBatteryWatts(reading.value) === null) return false;
   const ageMs = reading.now - reading.reportedAt;
-  return ageMs >= -FUTURE_SLACK_MS && ageMs <= reading.budgetMs;
+  const budgetMs = reading.offline
+    ? Math.min(reading.budgetMs, reading.offlineGraceMs ?? 0)
+    : reading.budgetMs;
+  return ageMs >= -FUTURE_SLACK_MS && ageMs <= budgetMs;
 }
 
 /** Under this the battery is at rest: its electronics alone draw a few watts. */
@@ -92,6 +157,7 @@ export interface HomeBatteryReading {
   reportedAt: number | null;
   /** Epoch ms of the last power report that differed from the one before. */
   changedAt: number | null;
+  offline: boolean;
   /** False once `powerW` no longer stands for now (silent or offline). */
   fresh: boolean;
 }
@@ -110,12 +176,14 @@ export function readHomeBattery(
     }[];
   } | null,
   now: number,
+  offlineGraceMs = 0,
 ): HomeBatteryReading {
   const of = (category: string) => equipment?.dataBindings.find((b) => b.category === category);
   const power = of(HOME_BATTERY_POWER_CATEGORY);
   const level = of(HOME_BATTERY_LEVEL_CATEGORY)?.value;
   const powerW = homeBatteryWatts(power?.value);
   const reportedAt = parseReadingTime(power?.lastUpdated);
+  const offline = equipment?.status === "offline";
   return {
     alias: power?.alias ?? null,
     powerW,
@@ -125,12 +193,14 @@ export function readHomeBattery(
         : null,
     reportedAt,
     changedAt: parseReadingTime(power?.lastChanged),
+    offline,
     fresh: isHomeBatteryReadingFresh({
       value: powerW,
       reportedAt,
       budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
       now,
-      offline: equipment?.status === "offline",
+      offline,
+      offlineGraceMs,
     }),
   };
 }

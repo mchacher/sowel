@@ -43,7 +43,11 @@ import { buildLoadTimelines, sustainedAfter } from "./arbiter-timeline.js";
 import { RETRY_CHANNEL } from "../equipments/order-confirmation-tracker.js";
 import { BatteryPlausibility, isImpossibleBatteryPower } from "./battery-plausibility.js";
 import { countsLocalProduction } from "../equipments/metering.js";
-import { readHomeBattery, type HomeBatteryReading } from "../shared/home-battery-contract.js";
+import {
+  HOME_BATTERY_OFFLINE_GRACE_MS,
+  readHomeBattery,
+  type HomeBatteryReading,
+} from "../shared/home-battery-contract.js";
 import {
   arbiterOrder,
   findHomeBattery,
@@ -181,6 +185,8 @@ interface ModulationState {
 /** Spec 258: the house's battery, as the arbiter reads it. */
 interface BatteryState {
   equipmentId: string;
+  /** Whether the owner turned its direction. */
+  inverted: boolean;
   /** As of the last sample: at each report and each evaluation. */
   reading: HomeBatteryReading;
   plausibility: BatteryPlausibility;
@@ -559,18 +565,24 @@ export class CapacityArbiter {
    */
   private resolveBattery(): void {
     const all = this.equipments.getAll();
-    const id = findHomeBattery(all)?.id ?? null;
+    const found = findHomeBattery(all);
+    const id = found?.id ?? null;
+    const inverted = found?.invertDirection === true;
     // Without a battery the order is the user's list, as it always was: a load
     // it does not hold has no rank of its own.
     this.order =
       id === null ? this.config.priority : arbiterOrder(this.config.priority, rankedLoads(all), id);
     this.solarMeters = id === null ? [] : this.findSolarMeters(all);
-    if (id !== (this.battery?.equipmentId ?? null)) {
+    if (
+      id !== (this.battery?.equipmentId ?? null) ||
+      inverted !== (this.battery?.inverted ?? false)
+    ) {
       this.battery =
         id === null
           ? null
           : {
               equipmentId: id,
+              inverted,
               reading: readHomeBattery(null, Date.now()),
               plausibility: new BatteryPlausibility(),
               emaW: null,
@@ -604,12 +616,18 @@ export class CapacityArbiter {
   /** Read the battery's last reported values, without advancing the average. */
   private readBattery(now: number): void {
     const b = this.battery;
-    if (b) b.reading = readHomeBattery(this.equipments.getByIdWithDetails(b.equipmentId), now);
+    if (!b) return;
+    const equipment = this.equipments.getByIdWithDetails(b.equipmentId);
+    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS);
   }
 
   /** Recent enough, and not contradicted by the other meters. */
   private isBatteryFresh(b: BatteryState): boolean {
     return b.reading.fresh && !b.plausibility.refused;
+  }
+
+  private isBatteryContradicted(b: BatteryState): boolean {
+    return b.reading.fresh && b.plausibility.refused;
   }
 
   /**
@@ -1595,6 +1613,7 @@ export class CapacityArbiter {
       powerW: reading.powerW === null ? null : Math.round(reading.powerW),
       level: reading.level,
       fresh: this.isBatteryFresh(b),
+      contradicted: this.isBatteryContradicted(b),
     };
   }
 
@@ -1858,9 +1877,16 @@ export class CapacityArbiter {
     // ── Grant pass (top-down, slack "none" first), then preemption. ──
     const headroom: Headroom = { aboveW: balance.aboveW, belowW: balance.belowW };
     const pendingOrdered = this.pendingOrdered();
+    // Spec 258: an offline battery is lent its last power for a moment. Enough to
+    // keep what runs, not to start or raise anything on it.
+    const batteryOffline = this.battery?.reading.offline ?? false;
     for (const claim of pendingOrdered) {
       if (claim.status !== "pending") continue; // a callback released/denied it mid-loop
       const eq = claim.equipmentId;
+      if (batteryOffline) {
+        claim.engageSince = null;
+        continue;
+      }
       if (this.isSuspended(eq) || this.unresponsiveUntil.has(eq)) {
         claim.engageSince = null;
         continue;
@@ -2419,7 +2445,7 @@ export class CapacityArbiter {
         // The hold only counts once the previous change has settled: counted
         // during it, the meter EMA still shows part of the last step as
         // surplus, and the raise overshot and came back (review).
-        if (settling) mod.raiseSince = null;
+        if (settling || this.battery?.reading.offline) mod.raiseSince = null;
         else {
           mod.raiseSince ??= now;
           if (now - mod.raiseSince >= holdMs) next = budgetOnGrid(mod.range, ideal);
@@ -2918,10 +2944,12 @@ export class CapacityArbiter {
   }
 
   /** The reading the balance misses, as the journal names it, or null. */
-  private staleReading(now: number): "meter-stale" | "battery-stale" | null {
+  private staleReading(
+    now: number,
+  ): "meter-stale" | "battery-stale" | "battery-contradicted" | null {
     if (this.isMeterStale(now)) return "meter-stale";
-    if (this.battery && !this.isBatteryFresh(this.battery)) return "battery-stale";
-    return null;
+    if (!this.battery || this.isBatteryFresh(this.battery)) return null;
+    return this.isBatteryContradicted(this.battery) ? "battery-contradicted" : "battery-stale";
   }
 
   private isMeterStale(now: number): boolean {

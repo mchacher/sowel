@@ -5,6 +5,7 @@ import {
   hasFreeCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
+  type CandidateData,
 } from "./binding-candidates.js";
 import type { DeviceData, DeviceOrder } from "./types.js";
 
@@ -788,10 +789,11 @@ describe("solar command channel inference (spec 152)", () => {
     expect(inferBindingCategory("light_onoff", { type: "boolean" }, "solar")).toBe(null);
   });
 
-  it("inferDataBindingCategory hides a media player's on/off from metering (spec 256)", () => {
-    expect(inferDataBindingCategory("media_player", "on", "power")).toBe("generic");
+  it("inferDataBindingCategory files a media player's boolean `power` as its on/off state (spec 256)", () => {
+    expect(inferDataBindingCategory("media_player", "state", "power")).toBe("on_off_state");
     expect(inferDataBindingCategory("media_player", "power", "power")).toBeNull();
-    expect(inferDataBindingCategory("switch", "on", "power")).toBeNull();
+    expect(inferDataBindingCategory("media_player", "state", "generic")).toBeNull();
+    expect(inferDataBindingCategory("switch", "state", "power")).toBeNull();
   });
 
   it("inferDataBindingCategory tags alias `solar_state` as solar_state on solar-capable types", () => {
@@ -844,5 +846,52 @@ describe("heater candidates (spec 217)", () => {
       [{ key: "state", type: "boolean", category: "light_toggle" }],
     );
     expect(result[0]).toMatchObject({ id: "all", dataKeys: ["state"], orderKeys: ["state"] });
+  });
+});
+
+describe("home battery candidates (spec 258)", () => {
+  const n = (key: string, category: string) => ({ key, category, type: "number" }) as CandidateData;
+  const of = (...data: CandidateData[]) => computeBindingCandidates("home_battery", data, []);
+
+  it("takes the battery's readings from a hybrid inverter, never the grid's or the panels'", () => {
+    const result = of(
+      n("grid", "power"),
+      n("pv", "power"),
+      n("bat", "battery_power"),
+      n("soc", "home_battery_level"),
+      n("energy_in", "energy"),
+      n("cycles", "generic"),
+    );
+    expect(result.map((c) => c.dataKeys)).toEqual([["bat", "soc", "cycles"]]);
+  });
+
+  it("offers each power of a meter, without its counters", () => {
+    expect(
+      of(n("power_a", "power"), n("power_b", "power"), n("energy", "energy"), {
+        key: "power",
+        category: "power",
+        type: "boolean",
+      }).map((c) => c.dataKeys),
+    ).toEqual([["power_a"], ["power_b"]]);
+    expect(of(n("power", "power"), n("soc", "home_battery_level"))[0].dataKeys).toEqual([
+      "power",
+      "soc",
+    ]);
+  });
+
+  it("takes a level beside a meter, and nothing from a device that knows no battery", () => {
+    expect(of(n("soc", "home_battery_level"), n("t", "temperature_device"))[0].dataKeys).toEqual([
+      "soc",
+      "t",
+    ]);
+    expect(of(n("cycles", "generic"), n("energy", "energy"))).toEqual([]);
+  });
+
+  it("makes a meter's power the battery's, and leaves an energy meter's alone", () => {
+    expect(inferDataBindingCategory("home_battery", "battery_power", "power")).toBe(
+      "battery_power",
+    );
+    expect(inferDataBindingCategory("home_battery", "battery_power", "battery_power")).toBeNull();
+    expect(inferDataBindingCategory("energy_meter", "power", "power")).toBeNull();
   });
 });

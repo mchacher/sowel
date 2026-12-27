@@ -202,14 +202,14 @@ function BatteryRow({
 }: {
   battery: ArbiterBatteryInfo;
   rank: number;
-  /** It is charging on a surplus: it takes what the loads above it leave. */
+  /** It is charging on a surplus, and takes what the loads above it leave. */
   taking: boolean;
 }) {
   const { t } = useTranslation();
   const watts = battery.fresh ? battery.powerW : null;
   const word =
     watts === null
-      ? t("homeBattery.silent")
+      ? t(battery.contradicted ? "arbiter.batteryIgnored" : "homeBattery.silent")
       : homeBatteryStateWord(homeBatteryActivity(watts), battery.level, t);
   return (
     <tr className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150">
@@ -284,7 +284,13 @@ export function ArbitrationSurface() {
     ? [...rows.slice(0, battery.rank - 1), battery, ...rows.slice(battery.rank - 1)]
     : rows;
   const degradedReason = t(
-    battery && !battery.fresh ? "arbiter.degradedReasonBattery" : "arbiter.degradedReason",
+    !battery || battery.fresh
+      ? "arbiter.degradedReason"
+      : battery.contradicted
+        ? "arbiter.degradedReasonContradicted"
+        : battery.powerW === null
+          ? "arbiter.degradedReasonBatteryNever"
+          : "arbiter.degradedReasonBattery",
   );
 
   // Deficit context (FR-10a): when the meter is importing, no waiting load can
@@ -443,7 +449,7 @@ export function ArbitrationSurface() {
                             key={r.equipmentId}
                             battery={r}
                             rank={i + 1}
-                            taking={batteryTakesW !== null}
+                            taking={batteryTakesW !== null && r.rank > 1}
                           />
                         );
                       }

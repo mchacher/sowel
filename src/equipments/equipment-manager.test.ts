@@ -1601,7 +1601,8 @@ describe("EquipmentManager", () => {
         // A maker's names, in an order that would let its own keys win.
         dataKeys: [
           { key: "volume", type: "text", category: "generic" },
-          { key: "power", type: "boolean", category: "power" },
+          { key: "rssi", type: "number", category: "rssi" },
+          { key: "onoff", type: "boolean", category: "on_off_state" },
           { key: "source", type: "enum", category: "media_input" },
           { key: "level", type: "number", category: "media_volume" },
           { key: "muted", type: "boolean", category: "media_mute" },
@@ -1613,6 +1614,7 @@ describe("EquipmentManager", () => {
           { key: "setLevel", type: "number", category: "set_volume" },
           { key: "muting", type: "boolean", category: "toggle_mute" },
           { key: "button", type: "enum", category: "media_key" },
+          { key: "reboot", type: "boolean", category: "generic" },
         ],
       };
       // Its relay is filed like the TV's own on/off.
@@ -1622,6 +1624,7 @@ describe("EquipmentManager", () => {
           { key: "state", type: "boolean", category: "light_state" },
           { key: "power", type: "number", category: "power" },
           { key: "energy", type: "number", category: "energy" },
+          { key: "voltage", type: "number", category: "voltage" },
         ],
         orderKeys: [{ key: "relay", type: "boolean", category: "toggle_power" }],
       };
@@ -1637,10 +1640,10 @@ describe("EquipmentManager", () => {
       const aliases = (list: { key: string; alias: string }[]) =>
         Object.fromEntries(list.map((b) => [b.key, b.alias]));
 
-      it("binds every point under the contract aliases", () => {
+      it("binds the points of the contract, and only those", () => {
         const eq = create(TV);
         expect(aliases(eq.dataBindings)).toEqual({
-          power: "on",
+          onoff: "state",
           source: "input_source",
           level: "volume",
           muted: "mute",
@@ -1648,7 +1651,7 @@ describe("EquipmentManager", () => {
           volume: "volume_2",
         });
         expect(aliases(eq.orderBindings)).toEqual({
-          switch: "power",
+          switch: "state",
           launch: "input_source",
           setLevel: "volume",
           muting: "mute",
@@ -1662,13 +1665,25 @@ describe("EquipmentManager", () => {
       ])("binds a plug beside it like any device: %s", (_, devices, first) => {
         const eq = create(...devices);
         const byAlias = Object.fromEntries(eq.dataBindings.map((b) => [b.alias, b]));
-        expect(byAlias.on).toMatchObject({ type: "boolean", category: "generic" });
+        // `state` is the TV's own, never the relay of the plug.
+        expect(byAlias.state).toMatchObject({ key: "onoff", category: "on_off_state" });
+        expect(Object.keys(byAlias).filter((a) => /^(state_|voltage)/.test(a))).toEqual([]);
         expect(byAlias.power).toMatchObject({ type: "number", category: "power" });
         expect(byAlias.energy).toMatchObject({ type: "number", category: "energy" });
-        // The first of the two commands takes `power`, the other `power_2`.
+        // The first of the two commands takes `state`, the other `state_2`.
         const orders = aliases(eq.orderBindings);
-        expect(orders[first]).toBe("power");
-        expect([orders.switch, orders.relay].sort()).toEqual(["power", "power_2"]);
+        expect(orders[first]).toBe("state");
+        expect([orders.switch, orders.relay].sort()).toEqual(["state", "state_2"]);
+      });
+
+      it("binds a TV that files its on/off as a boolean `power` the same way", () => {
+        const eq = create({
+          name: "Samsung",
+          dataKeys: [{ key: "power", type: "boolean", category: "power" }],
+          orderKeys: [{ key: "power", type: "boolean", category: "toggle_power" }],
+        });
+        expect(eq.dataBindings).toMatchObject([{ alias: "state", category: "on_off_state" }]);
+        expect(eq.orderBindings).toMatchObject([{ alias: "state", category: "toggle_power" }]);
       });
 
       it("tries a key once, and power twice", async () => {
@@ -1682,7 +1697,7 @@ describe("EquipmentManager", () => {
           expect((await key).success).toBe(false);
 
           failOnceOrderKeys.add("switch");
-          const power = manager.executeOrder(eq.id, "power", true);
+          const power = manager.executeOrder(eq.id, "state", true);
           await vi.advanceTimersByTimeAsync(5000);
           expect((await power).success).toBe(true);
         } finally {
@@ -1785,6 +1800,155 @@ describe("EquipmentManager", () => {
         cycles: "cycles",
       });
       expect(eq.orderBindings).toEqual([]);
+    });
+
+    describe("a meter on the home battery's cable (spec 258)", () => {
+      const n = (key: string, category: string, value = "1900") => ({
+        key,
+        type: "number",
+        category,
+        value,
+      });
+      const clamp = () => seedDevice(db, { name: "Pince", dataKeys: [n("power", "power")] });
+      const create = (type: EquipmentType, deviceIds: string[], invertDirection?: boolean) =>
+        manager.createWithAutoBindings({
+          name: `Un ${type}`,
+          type,
+          zoneId: zoneManager.create({ name: `Z ${Math.random()}` }).id,
+          deviceIds,
+          invertDirection,
+        });
+      const bound = (eq: { dataBindings: { key: string; alias: string; category: string }[] }) =>
+        eq.dataBindings.map((b) => [b.key, b.alias, b.category]).sort();
+
+      it("gives the battery its power, and the maker's device its level", () => {
+        const maker = seedDevice(db, {
+          name: "Pack",
+          dataKeys: [n("p", "battery_power"), n("soc", "home_battery_level")],
+        });
+        // The meter wins, whatever the order.
+        expect(bound(create("home_battery", [maker.deviceId, clamp().deviceId]))).toEqual([
+          ["power", "battery_power", "battery_power"],
+          ["soc", "battery_level", "home_battery_level"],
+        ]);
+      });
+
+      it("leaves a hybrid inverter its grid and its panels", () => {
+        const { deviceId, dataIds } = seedDevice(db, {
+          name: "Hybride",
+          dataKeys: [n("grid", "power"), n("pv", "power"), n("bat", "battery_power")],
+        });
+        const grid = create("sensor", []);
+        manager.addDataBinding(grid.id, dataIds[0], "power");
+        expect(bound(create("home_battery", [deviceId]))).toEqual([
+          ["bat", "battery_power", "battery_power"],
+        ]);
+      });
+
+      it("creates nothing without a power", () => {
+        const { deviceId } = seedDevice(db, { dataKeys: [n("soc", "home_battery_level")] });
+        expect(() => create("home_battery", [deviceId])).toThrow(
+          "None of these devices measures a battery's power",
+        );
+        expect(manager.getAll()).toEqual([]);
+      });
+
+      it("turns the sign once, in what is read and in what is announced", () => {
+        const { deviceId, dataIds } = clamp();
+        const eq = create("home_battery", [deviceId], true);
+        expect(eq.dataBindings[0].value).toBe(-1900);
+        events = [];
+        eventBus.emit({
+          type: "device.data.updated",
+          deviceId,
+          deviceName: "Pince",
+          dataId: dataIds[0],
+          key: "power",
+          value: 800,
+          previous: 1900,
+          timestamp: new Date().toISOString(),
+        });
+        expect(events.find((e) => e.type === "equipment.data.changed")).toMatchObject({
+          alias: "battery_power",
+          value: -800,
+          previous: -1900,
+        });
+        manager.update(eq.id, { invertDirection: false });
+        expect(manager.getDataBindingsWithValues(eq.id)[0].value).toBe(1900);
+      });
+
+      it("never feeds a submeter too, whichever came first", () => {
+        const first = clamp();
+        const meter = create("energy_meter", [first.deviceId]);
+        expect(() => create("home_battery", [first.deviceId])).toThrow(
+          "This meter already feeds an equipment: Un energy_meter",
+        );
+        expect(manager.getAll()).toHaveLength(1);
+        manager.delete(meter.id);
+        create("home_battery", [first.deviceId]);
+        const other = manager.create({
+          name: "Compteur",
+          type: "energy_meter",
+          zoneId: zoneManager.create({ name: "Cave" }).id,
+        });
+        expect(() => manager.addDataBinding(other.id, first.dataIds[0], "power")).toThrow(
+          "This meter already feeds an equipment: Un home_battery",
+        );
+      });
+    });
+
+    it.each(["energy_meter", "switch"] as const)(
+      "keeps the energy counter of the battery's meter from a %s (spec 258)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Garage" });
+        const plug = seedDevice(db, {
+          name: "Prise",
+          dataKeys: [
+            { key: "energy", type: "number", category: "energy" },
+            { key: "power", type: "number", category: "power" },
+          ],
+        });
+        const make = (t: EquipmentType) =>
+          manager.createWithAutoBindings({
+            name: `Un ${t}`,
+            type: t,
+            zoneId: zone.id,
+            deviceIds: [plug.deviceId],
+          });
+        const battery = make("home_battery");
+        // Nothing of the cable is read twice, the counter included.
+        expect(make(type).dataBindings).toEqual([]);
+        manager.delete(battery.id);
+
+        // The other way round: an equipment that holds the counter alone.
+        const holder = manager.create({ name: "Compteur", type, zoneId: zone.id });
+        manager.addDataBinding(holder.id, plug.dataIds[0], "energy");
+        expect(() => make("home_battery")).toThrow(
+          "This meter already feeds an equipment: Compteur",
+        );
+      },
+    );
+
+    it("takes the free channel of a clamp whose other one is the grid's (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const clamp = seedDevice(db, {
+        name: "Pince",
+        dataKeys: [
+          { key: "energy_a", type: "number", category: "energy" },
+          { key: "power_a", type: "number", category: "power" },
+          { key: "power_b", type: "number", category: "power" },
+        ],
+      });
+      const grid = manager.create({ name: "Réseau", type: "main_energy_meter", zoneId: zone.id });
+      manager.addDataBinding(grid.id, clamp.dataIds[0], "energy");
+      manager.addDataBinding(grid.id, clamp.dataIds[1], "power");
+      const battery = manager.createWithAutoBindings({
+        name: "Batterie",
+        type: "home_battery",
+        zoneId: zone.id,
+        deviceIds: [clamp.deviceId],
+      });
+      expect(battery.dataBindings.map((b) => b.key)).toEqual(["power_b"]);
     });
 
     it("accepts one enabled home battery, whatever the way in (spec 258)", () => {

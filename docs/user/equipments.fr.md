@@ -254,10 +254,17 @@ Panneau solaire ou autre source de production. Un seul autorisé par système.
 Une **batterie domestique** stocke l'électricité de toute la maison : elle se charge sur le soleil ou sur le réseau, et rend l'énergie plus tard. Sa tuile, sa ligne et sa fiche disent les trois mêmes choses : ce qu'elle fait (**En charge**, **En décharge**, **Au repos** sous 5 W, ou **Pleine** au repos à partir de 99,5 %), la puissance sans signe, et le niveau. L'éclair de son icône n'apparaît que pendant la charge. Sa fiche ajoute ce que le fabricant remonte en plus, comme la température ou le nombre de cycles, et la [vue En direct](energy.md#live-battery) donne à la batterie sa propre case. Un lien mène à ce qu'elle fait économiser, sur la [page Bilan](energy.md#costs-battery).
 
 - **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
-- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, le plugin lit le sens à l'envers, et la consommation de la maison est fausse avec lui. Signalez-le à l'auteur du plugin ; la carte Configuration le rappelle.
+- **Deux façons de la mesurer.** Son intégration (la batterie elle-même, ou son onduleur hybride), ou un **compteur à part** posé sur son câble, comme une pince. Vous pouvez prendre les deux pour une même batterie : le compteur donne alors la puissance, la batterie son niveau, et la fiche dit sur quel appareil la puissance est lue.
+- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, la consommation de la maison est fausse aussi. Appuyez sur **Inverser le sens** dans la carte Configuration. Ce qui est enregistré ensuite est juste ; ce qui l'était déjà reste tel quel. L'arbitre de surplus se met aussi en pause quand les compteurs contredisent la batterie, le plus souvent le soir, et dit que le sens est peut-être inversé.
 - **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
 
-Sowel affiche la batterie et ne la commande pas. Une maison a une seule batterie au plus.
+**Avec un compteur à part.** Choisissez le compteur dans la liste des appareils en créant la batterie. Sowel montre ce qu'il indique et demande ce que fait la batterie : une pince lit une valeur positive ou négative selon la façon dont elle est posée. Si la batterie est au repos, ou si vous ne savez pas, créez-la quand même et vérifiez le sens plus tard. Trois choses à savoir :
+
+- Le compteur doit passer en **négatif** quand le courant change de sens, et envoyer une mesure au moins une fois par minute environ, même quand rien ne change. Une prise qui n'affiche que des valeurs positives ne convient pas, ni pour l'instant un compteur qui ne donne que deux index, un à l'entrée et un à la sortie.
+- Le compteur mesure la batterie et rien d'autre sur ce câble.
+- Un compteur déjà utilisé par un autre équipement est refusé, sinon la charge de la batterie compterait comme une consommation. Si vous l'aviez déclaré comme compteur d'énergie, supprimez d'abord ce compteur.
+
+Sowel affiche la batterie et ne la commande pas. Une maison a une seule batterie au plus, et aucune n'est créée sans puissance.
 
 La batterie domestique est en **bêta** : elle a été testée sur une maison simulée, et les premières vraies installations l'essaient. Comparez les chiffres avec l'application de votre batterie les premiers jours, et [signalez](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
 
@@ -320,7 +327,7 @@ TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
 
 1. Ouvrez la page de la TV et dépliez **Liaisons**.
 2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
-3. Si la prise avait pris l'alias `power`, la commande de la TV est là sous le nom `power_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `power`.
+3. Si la prise avait pris l'alias `state`, la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 
