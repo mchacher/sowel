@@ -63,7 +63,7 @@ Contract module `src/shared/home-battery-contract.ts`, on the model of `electric
 
 One pure function, `splitHomeFlows`, is the only place that shares energy between sources and uses. The history, the EV sessions and the Live page all call it, with energy or with power. It lives in `src/shared/`, so the UI bundles the same code.
 
-Inputs: `grid` (signed), `solar` (≥ 0), `battery` (signed, positive charging).
+Inputs: `grid` (signed), `solar` (clamped at 0: an inverter on standby draws a few watts), `battery` (signed, positive charging).
 
 ```
 import     = max(0, grid)
@@ -209,19 +209,19 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 
 ## Edge cases
 
-| Case                                         | Behaviour                                                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                |
-| Battery discharging to the grid              | Counted as injection; the house still reads its own use                                                 |
-| Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                           |
-| Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it         |
-| Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                  |
-| Battery added, removed or disabled           | Taken into account at runtime, no restart                                                               |
-| No production meter                          | Consumption, bill and battery series still written                                                      |
-| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window                                                        |
-| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it              |
-| Battery without a level                      | Power only; no level shown, nothing else changes                                                        |
-| Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, it never enters the main house's model |
+| Case                                         | Behaviour                                                                                                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                                                                          |
+| Battery discharging to the grid              | Counted as injection; the house still reads its own use                                                                                                           |
+| Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                                                                                     |
+| Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it                                                                   |
+| Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                            |
+| Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                         |
+| No production meter                          | Consumption, bill and battery series still written                                                                                                                |
+| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window                                                                                                                  |
+| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                        |
+| Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                  |
+| Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model |
 
 ## Docs delta
 

@@ -210,6 +210,26 @@ describe("EquipmentManager", () => {
       expect(powerBudget(equipmentId)).toBe(BUDGET_FLOOR_MS);
     });
 
+    it("budgets a home battery's power like any other power (spec 258)", () => {
+      const { dataIds } = seedDevice(db, {
+        name: "Battery",
+        dataKeys: [
+          { key: "battery_power", type: "number", category: "battery_power", value: "-800" },
+          { key: "battery_level", type: "number", category: "home_battery_level", value: "60" },
+        ],
+      });
+      const zone = zoneManager.create({ name: "Cellar" });
+      const eq = manager.create({ name: "Battery", type: "home_battery", zoneId: zone.id });
+      for (const id of dataIds) manager.addDataBinding(eq.id, id, id);
+      const base = Date.now() - 10_000;
+      for (let i = 0; i <= 5; i++) deviceManager.cadence.record(dataIds[0]!, base + i * 1000);
+
+      const bindings = manager.getDataBindingsWithValues(eq.id);
+      const budgetOf = (c: string) => bindings.find((b) => b.category === c)?.freshnessBudgetMs;
+      expect(budgetOf("battery_power")).toBe(BUDGET_FLOOR_MS);
+      expect(budgetOf("home_battery_level")).toBeUndefined();
+    });
+
     it("budgets power bindings only", () => {
       const { equipmentId } = seedMeter();
       const other = manager

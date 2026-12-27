@@ -102,13 +102,17 @@ const GUESSES: [
   [["energy_meter"], (_, has) => has("energy", "power")],
 ];
 
+/** Spec 258: known, not offered until the costs and the arbiter handle it. */
+const NOT_OFFERED: EquipmentType[] = ["home_battery"];
+
 /** The types to offer for a device that has just arrived, the likeliest first. */
 export function suggestedTypes(device: Described): EquipmentType[] {
   const has = (...categories: DataCategory[]) =>
     device.data.some((d) => categories.includes(d.category));
   const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : []));
   const rest = (Object.keys(TYPE_LABELS) as EquipmentType[]).filter(
-    (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
+    (type) =>
+      !NOT_OFFERED.includes(type) && !guessed.includes(type) && isCompatibleDevice(type, device),
   );
   return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
 }

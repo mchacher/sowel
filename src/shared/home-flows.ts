@@ -15,12 +15,15 @@ export interface HomeFlows {
   solarToHouse: number;
   solarToBattery: number;
   solarToGrid: number;
+  batteryToGrid: number;
   gridToHouse: number;
   gridToBattery: number;
   batteryToHouse: number;
 }
 
-export function splitHomeFlows({ grid, solar, battery }: HomeFlowsInput): HomeFlows {
+export function splitHomeFlows({ grid, solar: read, battery }: HomeFlowsInput): HomeFlows {
+  // An inverter on standby draws a few watts: that is not production.
+  const solar = Math.max(0, read);
   const injection = Math.max(0, -grid);
   const charge = Math.max(0, battery);
   const discharge = Math.max(0, -battery);
@@ -30,11 +33,13 @@ export function splitHomeFlows({ grid, solar, battery }: HomeFlowsInput): HomeFl
   const solarToBattery = Math.min(charge, solarUsable - solarToHouse);
   const batteryToHouse = Math.min(discharge, house - solarToHouse);
   const gridToHouse = house - solarToHouse - batteryToHouse;
+  const batteryToGrid = Math.min(discharge - batteryToHouse, Math.max(0, injection - solar));
   return {
     house,
     solarToHouse,
     solarToBattery,
-    solarToGrid: injection,
+    solarToGrid: injection - batteryToGrid,
+    batteryToGrid,
     gridToHouse,
     // Never more than what was bought: two meters that disagree must not bill energy twice.
     gridToBattery: Math.min(charge - solarToBattery, Math.max(0, Math.max(0, grid) - gridToHouse)),

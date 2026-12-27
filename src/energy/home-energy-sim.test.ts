@@ -53,11 +53,9 @@ const sim = (o: Omit<HomeEnergySimOptions, "advance">) =>
     ...o,
   });
 
-/** Within `pct` %, plus what the meters themselves get wrong (`slackWh`). */
-const within = (actual: number, expected: number, pct: number, slackWh = 0) => {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(
-    (Math.abs(expected) * pct) / 100 + slackWh + 1,
-  );
+/** Within `pct` %, and 1 Wh. */
+const within = (actual: number, expected: number, pct: number) => {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual((Math.abs(expected) * pct) / 100 + 1);
 };
 
 /** The days of the plan that make sense without a battery. */
@@ -86,15 +84,15 @@ describe("the simulated house without a battery", () => {
     house.runUntil(24).stop();
 
     const truth = house.truthTotal();
-    const slack = house.meterErrorWh();
-    within(house.stored(GRID, "energy"), truth.house, 1, slack);
+    const metered = house.asMetered();
+    within(house.stored(GRID, "energy"), metered.house, 0.2);
     within(
       house.stored(GRID, "energy_hp") + house.stored(GRID, "energy_hc"),
       house.stored(GRID, "energy"),
       0.01,
     );
     if (options.solarW) {
-      within(house.stored(SOLAR, "autoconso"), truth.solarToHouse, 1, slack);
+      within(house.stored(SOLAR, "autoconso"), metered.solarToHouse, 0.2);
       within(house.stored(SOLAR, "injection"), truth.exported, 1);
       // What was consumed and not produced is what was bought.
       within(house.stored(GRID, "energy") - house.stored(SOLAR, "autoconso"), truth.imported, 1);
@@ -154,16 +152,26 @@ describe("the simulated house with a battery", () => {
     );
   });
 
-  it.fails("stores the house's consumption (slice C)", () => {
-    const house = withBattery({ loads: [] });
-    house.runUntil(24).stop();
-    within(house.stored(GRID, "energy"), house.truthTotal().house, 2, house.meterErrorWh());
-  });
+  describe("known defects", () => {
+    // Run outside `it.fails`, which would take a crash of the bench for the defect.
+    let quiet: HomeEnergySim;
+    let pumping: HomeEnergySim;
+    beforeEach(() => {
+      quiet = withBattery({ loads: [] }).runUntil(24);
+      quiet.stop();
+      vi.setSystemTime(DAY);
+      pumping = withBattery().runUntil(24);
+      pumping.stop();
+      expect(pumping.runs("pump").length).toBeGreaterThan(0);
+    });
 
-  it.fails("never runs a load on the battery after sunset (slice G)", () => {
-    const house = withBattery();
-    house.runUntil(24).stop();
-    expect(house.batteryWhWhileRunning.get("pump") ?? 0).toBeLessThan(600);
+    it.fails("stores the house's consumption (slice C)", () => {
+      within(quiet.stored(GRID, "energy"), quiet.asMetered().house, 2);
+    });
+
+    it.fails("never runs a load on the battery after sunset (slice G)", () => {
+      expect(pumping.batteryWhWhileRunning.get("pump") ?? 0).toBeLessThan(600);
+    });
   });
 
   it("is declared and removed while running", () => {

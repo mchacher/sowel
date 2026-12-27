@@ -128,7 +128,7 @@ Slice A builds the bench; slices C and D run S6, S13 to S16 and the figures of e
 
 An ideal battery hides mistakes: the independent review of 2026-12-27 found four that S1 to S14 would have let through. The model therefore always has losses, meters that disagree by up to 5 %, and a grid held at −50 to +50 W instead of zero.
 
-Checked in every scenario: stored consumption within 2 % of the truth, bill equal to the import, nothing negative, never two authors for a series.
+Checked in every scenario: stored consumption within 2 % of what the meters read (`asMetered()`, their own errors included), bill equal to the import, nothing negative, never two authors for a series.
 
 ### Level 3: a house without a battery does not move
 

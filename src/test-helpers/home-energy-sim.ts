@@ -149,7 +149,7 @@ interface SimBinding {
   unit?: string;
   value: unknown;
   lastUpdated: string | null;
-  freshnessBudgetMs: number;
+  freshnessBudgetMs: number | undefined;
   historize: null;
 }
 
@@ -361,7 +361,8 @@ export class HomeEnergySim {
         type: t ?? "number",
         value: null,
         lastUpdated: null,
-        freshnessBudgetMs: 10 * 60_000,
+        // As the engine does: only the power readings carry one.
+        freshnessBudgetMs: ["power", "battery_power"].includes(category) ? 10 * 60_000 : undefined,
         historize: null,
       })),
     );
@@ -663,14 +664,22 @@ export class HomeEnergySim {
     return total;
   }
 
-  /** Wh the meters themselves get wrong: what no bookkeeping can recover. */
-  meterErrorWh(): number {
+  /**
+   * The same flows as this house's meters read them, each with its own error:
+   * what a right bookkeeping stores, to the Wh.
+   */
+  asMetered(keep: (minuteS: number) => boolean = () => true): {
+    house: number;
+    solarToHouse: number;
+  } {
     const m = this.opts.meters ?? {};
-    const t = this.truthTotal();
-    return (
-      Math.abs((m.solar?.gain ?? SOLAR_GAIN) - 1) * t.solar +
-      Math.abs((m.battery?.gain ?? BATTERY_GAIN) - 1) * (t.charged + t.discharged)
-    );
+    const t = this.truthTotal(keep);
+    const solar = (m.solar?.gain ?? SOLAR_GAIN) * t.solar;
+    const battery = (m.battery?.gain ?? BATTERY_GAIN) * (t.charged - t.discharged);
+    return {
+      house: t.imported - t.exported + solar - battery,
+      solarToHouse: solar - t.exported,
+    };
   }
 
   /** Stored Wh of a series. The last write of a minute wins, as in InfluxDB. */

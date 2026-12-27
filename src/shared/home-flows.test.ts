@@ -32,7 +32,8 @@ function firstFailure(
 /** Any three readings, consistent or not. */
 const anyReadings = (r: () => number): HomeFlowsInput => ({
   grid: r() * 12_000 - 6000,
-  solar: r() < 0.3 ? 0 : r() * 6000,
+  // Below zero: an inverter on standby at night.
+  solar: r() < 0.3 ? -r() * 30 : r() * 6000,
   battery: r() < 0.2 ? 0 : r() * 6000 - 3000,
 });
 
@@ -69,7 +70,12 @@ describe("splitHomeFlows (spec 258, FR2)", () => {
     [
       "battery discharging to the grid",
       { grid: -700, solar: 0, battery: -1000 },
-      { house: 300, batteryToHouse: 300, solarToGrid: 700, gridToHouse: 0 },
+      { house: 300, batteryToHouse: 300, solarToGrid: 0, batteryToGrid: 700, gridToHouse: 0 },
+    ],
+    [
+      "an inverter on standby at night is not production",
+      { grid: 300, solar: -20, battery: 0 },
+      { house: 300, solarToHouse: 0, gridToHouse: 300 },
     ],
   ])("%s", (_name, input, expected) => {
     expect(splitHomeFlows(input)).toMatchObject(expected);
@@ -85,9 +91,7 @@ describe("splitHomeFlows (spec 258, FR2)", () => {
     expect(
       firstFailure(
         anyReadings,
-        (i, f) =>
-          // What the readings give the house beyond the import is a clamp, not a purchase.
-          f.gridToBattery <= Math.max(0, Math.max(0, i.grid) - f.gridToHouse) + EPS,
+        (i, f) => f.gridToHouse + f.gridToBattery <= Math.max(0, i.grid) + EPS,
       ),
     ).toBeNull();
   });
@@ -105,11 +109,10 @@ describe("splitHomeFlows (spec 258, FR2)", () => {
     expect(
       firstFailure(consistent, (i, f) => {
         const importOk = Math.abs(f.gridToHouse + f.gridToBattery - Math.max(0, i.grid)) < EPS;
-        const discharging = i.battery < 0;
-        const solarOk =
-          discharging ||
-          Math.abs(f.solarToHouse + f.solarToBattery + f.solarToGrid - i.solar) < EPS;
-        return importOk && solarOk;
+        const solarOk = Math.abs(f.solarToHouse + f.solarToBattery + f.solarToGrid - i.solar) < EPS;
+        const batteryOk =
+          Math.abs(f.batteryToHouse + f.batteryToGrid - Math.max(0, -i.battery)) < EPS;
+        return importOk && solarOk && batteryOk;
       }),
     ).toBeNull();
   });
@@ -125,6 +128,8 @@ describe("splitHomeFlows (spec 258, FR2)", () => {
             Math.abs(f.house - (Math.max(0, i.grid) + autoconso)) < EPS &&
             Math.abs(f.solarToHouse - autoconso) < EPS &&
             f.gridToBattery < EPS &&
+            f.solarToGrid === injection &&
+            f.batteryToGrid === 0 &&
             f.batteryToHouse === 0
           );
         },

@@ -1194,8 +1194,9 @@ export class EquipmentManager {
       // And the freshness budget this reading answers to (spec 175). Power
       // only: it is the reading the four live surfaces judge, and annotating
       // the rest would invite wiring it into the spec 116 windows, which spec
-      // 175 deliberately leaves alone.
-      if (binding.category === "power") {
+      // 175 deliberately leaves alone. A home battery's power answers to the
+      // same budget (spec 258).
+      if (binding.category === "power" || binding.category === "battery_power") {
         binding.freshnessBudgetMs = this.resolvePowerBudget(
           binding,
           integrationByBindingId.get(binding.id),

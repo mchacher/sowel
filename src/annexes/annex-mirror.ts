@@ -312,6 +312,15 @@ function flattenZones(raw: unknown[], out: BoxZone[] = []): BoxZone[] {
   return out;
 }
 
+/** Spec 258: what is left of an annex battery once it can no longer pass for a submeter. */
+function withoutMetering(bindings: BoxBinding[], devices: Map<string, BoxDevice>): BoxBinding[] {
+  const metering = ["power", "energy"];
+  return bindings.filter((b) => {
+    const declared = devices.get(b.deviceId)?.data.find((d) => d.key === b.key)?.category;
+    return ![b.alias, b.userCategory ?? declared ?? ""].some((v) => metering.includes(v));
+  });
+}
+
 function parseBindings(raw: unknown): BoxBinding[] {
   const out: BoxBinding[] = [];
   for (const b of Array.isArray(raw) ? raw : []) {
@@ -833,7 +842,12 @@ export class AnnexMirror {
         family: e.family,
         invertDirection: e.invertDirection,
         plugInHybrid: e.plugInHybrid,
-        dataBindings: this.resolveBindings(annexId, e.dataBindings, boxDevices, "data"),
+        dataBindings: this.resolveBindings(
+          annexId,
+          e.type === "home_battery" ? withoutMetering(e.dataBindings, boxDevices) : e.dataBindings,
+          boxDevices,
+          "data",
+        ),
         orderBindings: this.resolveBindings(annexId, e.orderBindings, boxDevices, "order").map(
           (b) => ({ deviceOrderId: b.deviceDataId, alias: b.alias }),
         ),
