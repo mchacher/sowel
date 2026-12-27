@@ -202,6 +202,74 @@ describe("A device that is paired (spec 243, FR9)", () => {
     expect((screen.getByLabelText("Room") as HTMLSelectElement).value).toBe("kitchen");
   });
 
+  describe("that is, or measures, the home battery (spec 258)", () => {
+    const found = async (...points: [category: string, value: number][]) => {
+      const data = points.map(([category, value]) => ({
+        id: `clamp-${category}`,
+        deviceId: "clamp",
+        key: category,
+        category,
+        type: "number",
+        value,
+      })) as unknown as DeviceData[];
+      vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);
+      vi.mocked(api.getDevice).mockImplementation(async (id) => ({
+        ...devices.find((d) => d.id === id)!,
+        data,
+        orders: [],
+      }));
+      vi.mocked(api.getDevices).mockImplementation(async () =>
+        devices.map((d) => ({ ...d, data })),
+      );
+      arrives(deviceOf("clamp", "zigbee2mqtt"));
+      show(zigbee());
+      await click("Set up");
+      await screen.findByLabelText("Name");
+    };
+    const create = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Create the eq/ });
+
+    it("asks a meter's direction before it makes the battery", async () => {
+      await found(["power", -1900]);
+      await user().selectOptions(await screen.findByLabelText("Used as"), "home_battery");
+      await screen.findByText(/^This meter reads -1\.9.kW right now/);
+      expect(create().disabled).toBe(true);
+      await click("Charging");
+      await user().click(create());
+      expect(api.createEquipment).toHaveBeenCalledWith({
+        name: "clamp",
+        type: "home_battery",
+        zoneId: "den",
+        invertDirection: true,
+      });
+      expect(api.addDataBinding).toHaveBeenCalledWith("e-clamp", {
+        deviceDataId: "clamp-power",
+        alias: "battery_power",
+      });
+    });
+
+    it("sends a level alone to the form, where a meter goes with it", async () => {
+      await found(["home_battery_level", 60]);
+      await screen.findByText(/^This device only gives a battery's level/);
+      expect(create().disabled).toBe(true);
+    });
+
+    it("says that the house has its battery already", async () => {
+      equipments = [
+        {
+          id: "first",
+          name: "Garage battery",
+          type: "home_battery",
+          enabled: true,
+          dataBindings: [],
+          orderBindings: [],
+        } as unknown as EquipmentWithDetails,
+      ];
+      await found(["battery_power", 1900]);
+      await screen.findByText(/^This home already has a battery: Garage battery/);
+      expect(create().disabled).toBe(true);
+    });
+  });
+
   it("sets up one that came while no panel was open", async () => {
     arrives(deviceOf("old", "zigbee2mqtt"));
     vi.mocked(api.getZones).mockResolvedValue([zone("den", "Den")]);

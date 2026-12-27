@@ -407,6 +407,7 @@ describe("the reconcile", () => {
     const battery = box.snapshot.equipments.find((e) => e.id === RECORDED_IDS.lamp)!;
     const binding = (battery.dataBindings as Record<string, unknown>[])[0]!;
     battery.type = "home_battery";
+    battery.invertDirection = true;
     battery.dataBindings = ["battery_power", "power", "energy"].map((key) => ({
       ...binding,
       key,
@@ -427,6 +428,8 @@ describe("the reconcile", () => {
     // Whatever else its device reports, it never joins the house's submeters.
     const bindings = equipments.getDataBindingsWithValues(mirrored.id);
     expect(bindings.map((b) => b.category)).toEqual(["battery_power"]);
+    // The device's own figure: only a battery of this house has its sign turned.
+    expect(bindings[0].value).toBe(100);
     expect(isSubmeterEquipment(mirrored.type, bindings)).toBe(false);
     expect(() =>
       equipments.create({ name: "Batterie", type: "home_battery", zoneId: ROOT_ZONE_ID }),

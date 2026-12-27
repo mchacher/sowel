@@ -11,6 +11,7 @@ import {
 import { freeCandidates } from "../../lib/binding-utils";
 import { isCompatibleDevice, looksLikeWaterValve } from "./device-types";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
+import { homeBatteryPowerDevice, isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { formatPower, formatRawValue } from "../../lib/format";
 
 // Spec 150 — CANDIDATE_BASED_TYPES now lives in the shared binding-candidates
@@ -83,7 +84,11 @@ export function DeviceSelector({
       const all = computeBindingCandidates(equipmentType, d.data, d.orders ?? []);
       map.set(
         d.id,
-        freeCandidates(all, boundOrderKeysByDevice?.[d.id], boundDataKeysByDevice?.[d.id]),
+        // Spec 258: a meter in use stays in the list of a battery's form, which
+        // says who uses it: hidden, the user would look for it in vain.
+        equipmentType === "home_battery"
+          ? all
+          : freeCandidates(all, boundOrderKeysByDevice?.[d.id], boundDataKeysByDevice?.[d.id]),
       );
     }
     return map;
@@ -109,6 +114,17 @@ export function DeviceSelector({
   if (equipmentType === "ev_charger") {
     const own = compatible.filter((d) => isEvChargerDevice(d.data, d.orders ?? []));
     compatible = [...own, ...compatible.filter((d) => !own.includes(d))];
+  }
+
+  // Spec 258: what knows the battery, then the free meters, then those in use.
+  if (equipmentType === "home_battery") {
+    const rank = (d: DeviceWithData) =>
+      isHomeBatteryDevice(d.data) || !homeBatteryPowerDevice([d])
+        ? 0
+        : boundDataKeysByDevice?.[d.id]
+          ? 2
+          : 1;
+    compatible = [...compatible].sort((a, b) => rank(a) - rank(b));
   }
 
   const baseDevices = showAll ? availableDevices : compatible;

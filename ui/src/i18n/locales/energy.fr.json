@@ -51,6 +51,7 @@
   "arbiter.aside.nextHintBattery": "Passe après la batterie. Démarre dès qu'elle laisse {{need}}.",
   "arbiter.deficitContextBattery": "Pas de surplus : la maison tourne sur la batterie ou le réseau.",
   "arbiter.degradedReasonBattery": "La batterie ne donne plus de mesure : l'arbitre est en pause.",
+  "arbiter.degradedReasonBatteryNever": "La batterie n'a pas encore donné de mesure : l'arbitre est en pause.",
   "arbiter.degradedReasonContradicted": "Les compteurs contredisent la batterie, dont le sens est peut-être inversé : l'arbitre est en pause.",
   "energy.live.headline.unknown": "Batterie sans mesure",
   "energy.live.headline.sentence.batterySilent": "La batterie ne donne plus de mesure : la consommation affichée n'est pas sûre.",

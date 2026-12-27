@@ -30,6 +30,7 @@ interface Eq {
   zoneId: string;
   status: string;
   localProduction?: boolean;
+  invertDirection?: boolean;
 }
 interface Binding {
   id: string;
@@ -368,6 +369,19 @@ describe("HomeBatteryIntegrator", () => {
     go(60);
     h.power(1200);
     expect(h.at("battery.charged", 0)).toBeCloseTo(20, 6);
+  });
+
+  it("turns what it holds when the owner turns the direction", () => {
+    const h = home();
+    h.power(-1200); // a clamp mounted backwards, on a battery that charges
+    go(30);
+    h.eqs[1].invertDirection = true;
+    h.bindings.get("battery")![0].value = 1200;
+    h.emit({ type: "equipment.updated", equipment: h.eqs[1] });
+    go(30);
+    h.power(1200);
+    expect(h.at("battery.charged", 0)).toBeCloseTo(20, 6);
+    expect(h.at("battery.discharged", 0)).toBe(0);
   });
 
   it("starts from the value already known, and gives the open minute at stop", () => {

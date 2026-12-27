@@ -118,6 +118,11 @@ describe("a silent battery", () => {
     expect(screen.getByText("No reading from the battery: the arbiter is paused.")).toBeTruthy();
   });
 
+  it("is said to have given nothing yet when it never reported", () => {
+    show({ ...BATTERY, fresh: false, powerW: null }, { state: "degraded" });
+    screen.getByText("The battery has given no reading yet: the arbiter is paused.");
+  });
+
   it("announces no next load while it pauses the arbiter", () => {
     const loads = [load("heater", { state: "pending", shortfallW: 0, reasonWaiting: "x" })];
     const view = show({ ...BATTERY, fresh: false }, { state: "degraded", loads });

@@ -342,6 +342,7 @@
   "homeBattery.full": "Pleine",
   "homeBattery.silent": "Sans mesure",
   "homeBattery.never": "Pas encore de mesure",
+  "homeBattery.exists": "Cette maison a déjà une batterie : {{name}}. Sowel n'en gère qu'une.",
   "homeBattery.level": "Niveau",
   "homeBattery.extras.temperature": "Température",
   "homeBattery.extras.voltage": "Tension",

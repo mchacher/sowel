@@ -547,6 +547,19 @@ describe("the battery's readings", () => {
     expect(h.reasons("revoked", "heater")).toEqual(["battery-contradicted"]);
   });
 
+  it("forgets its doubt once the owner turns the direction", () => {
+    const h = makeHouse({ solarMeters: 1 });
+    for (let s = 0; s < 300; s += 10) {
+      h.publish("solar0", "power", 0);
+      h.hold(0, 2500, 10);
+    }
+    expect(h.arbiter.getPublicState().battery?.contradicted).toBe(true);
+    h.equipments.get("battery")!.invertDirection = true;
+    h.announce("equipment.updated");
+    h.battery(-2500);
+    expect(h.arbiter.getPublicState().battery).toMatchObject({ contradicted: false, fresh: true });
+  });
+
   it("counts the panels wired behind a submeter", () => {
     const h = makeHouse({ solarMeters: 1, gardenPanels: true });
     const heater = h.claim("heater");

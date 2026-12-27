@@ -165,10 +165,17 @@ Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mod
 A **home battery** stores electricity for the whole house: it charges on the sun or the grid, and gives the energy back later. Its tile, its row and its page say the same three things: what it does (**Charging**, **Discharging**, **At rest** under 5 W, or **Full** at rest from 99.5%), the power without a sign, and the level. The bolt on its icon shows only while it charges. The equipment's page adds what the maker reports beyond that, such as the temperature or the number of cycles, and the [Live view](energy.md#live-battery) gives the battery a box of its own. A link leads to what it saves, on the [Costs page](energy.md#costs-battery).
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
-- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the plugin reads it backwards, and the house's consumption is wrong with it. The surplus arbiter pauses too when the meters contradict the battery, usually in the evening, and says that the direction may be reversed. Tell the plugin's author; the Configuration card carries the reminder.
+- **Two ways to measure it.** Its own integration (the battery, or its hybrid inverter), or a **separate meter** on its cable, such as a clamp. You can take both on one battery: the meter then gives the power, the battery its level, and the page says which device the power is read from.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. The surplus arbiter pauses too when the meters contradict the battery, usually in the evening, and says that the direction may be reversed.
 - **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
 
-Sowel shows the battery and does not control it. A house has one battery at most.
+**With a separate meter.** Pick the meter in the list of devices when you create the battery. Sowel shows what it reads now and asks what the battery is doing: a clamp reads positive or negative depending on how it was mounted. If the battery is at rest, or if you do not know, create it all the same and check the direction later. Three things to know:
+
+- The meter must go **negative** when the current changes direction, and report at least once a minute or so, even when nothing changes. A plug that only shows positive values does not work, nor yet does a meter that only gives two counters, one in and one out.
+- The meter measures the battery and nothing else on that cable.
+- A meter that another equipment already uses is refused, or the battery's charge would count as consumption. If you had declared it as an energy meter, delete that meter first.
+
+Sowel shows the battery and does not control it. A house has one battery at most, and none is created without a power.
 
 The home battery is in **beta**: it was tested on a simulated house, and the first real installations are trying it. Compare the figures with your battery's app during the first days, and [report](https://github.com/mchacher/sowel/issues/1593) what does not match.
 

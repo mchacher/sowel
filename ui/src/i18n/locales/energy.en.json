@@ -51,6 +51,7 @@
   "arbiter.aside.nextHintBattery": "Comes after the battery. Starts once it leaves {{need}}.",
   "arbiter.deficitContextBattery": "No surplus: the house is running on the battery or the grid.",
   "arbiter.degradedReasonBattery": "No reading from the battery: the arbiter is paused.",
+  "arbiter.degradedReasonBatteryNever": "The battery has given no reading yet: the arbiter is paused.",
   "arbiter.degradedReasonContradicted": "The meters contradict the battery, whose direction may be reversed: the arbiter is paused.",
   "energy.live.headline.unknown": "No battery reading",
   "energy.live.headline.sentence.batterySilent": "No reading from the battery: the consumption shown may be wrong.",

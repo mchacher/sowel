@@ -1691,6 +1691,101 @@ describe("EquipmentManager", () => {
       expect(eq.orderBindings).toEqual([]);
     });
 
+    describe("a meter on the home battery's cable (spec 258)", () => {
+      const n = (key: string, category: string, value = "1900") => ({
+        key,
+        type: "number",
+        category,
+        value,
+      });
+      const clamp = () => seedDevice(db, { name: "Pince", dataKeys: [n("power", "power")] });
+      const create = (type: EquipmentType, deviceIds: string[], invertDirection?: boolean) =>
+        manager.createWithAutoBindings({
+          name: `Un ${type}`,
+          type,
+          zoneId: zoneManager.create({ name: `Z ${Math.random()}` }).id,
+          deviceIds,
+          invertDirection,
+        });
+      const bound = (eq: { dataBindings: { key: string; alias: string; category: string }[] }) =>
+        eq.dataBindings.map((b) => [b.key, b.alias, b.category]).sort();
+
+      it("gives the battery its power, and the maker's device its level", () => {
+        const maker = seedDevice(db, {
+          name: "Pack",
+          dataKeys: [n("p", "battery_power"), n("soc", "home_battery_level")],
+        });
+        // The meter wins, whatever the order.
+        expect(bound(create("home_battery", [maker.deviceId, clamp().deviceId]))).toEqual([
+          ["power", "battery_power", "battery_power"],
+          ["soc", "battery_level", "home_battery_level"],
+        ]);
+      });
+
+      it("leaves a hybrid inverter its grid and its panels", () => {
+        const { deviceId, dataIds } = seedDevice(db, {
+          name: "Hybride",
+          dataKeys: [n("grid", "power"), n("pv", "power"), n("bat", "battery_power")],
+        });
+        const grid = create("sensor", []);
+        manager.addDataBinding(grid.id, dataIds[0], "power");
+        expect(bound(create("home_battery", [deviceId]))).toEqual([
+          ["bat", "battery_power", "battery_power"],
+        ]);
+      });
+
+      it("creates nothing without a power", () => {
+        const { deviceId } = seedDevice(db, { dataKeys: [n("soc", "home_battery_level")] });
+        expect(() => create("home_battery", [deviceId])).toThrow(
+          "None of these devices measures a battery's power",
+        );
+        expect(manager.getAll()).toEqual([]);
+      });
+
+      it("turns the sign once, in what is read and in what is announced", () => {
+        const { deviceId, dataIds } = clamp();
+        const eq = create("home_battery", [deviceId], true);
+        expect(eq.dataBindings[0].value).toBe(-1900);
+        events = [];
+        eventBus.emit({
+          type: "device.data.updated",
+          deviceId,
+          deviceName: "Pince",
+          dataId: dataIds[0],
+          key: "power",
+          value: 800,
+          previous: 1900,
+          timestamp: new Date().toISOString(),
+        });
+        expect(events.find((e) => e.type === "equipment.data.changed")).toMatchObject({
+          alias: "battery_power",
+          value: -800,
+          previous: -1900,
+        });
+        manager.update(eq.id, { invertDirection: false });
+        expect(manager.getDataBindingsWithValues(eq.id)[0].value).toBe(1900);
+      });
+
+      it("never feeds a submeter too, whichever came first", () => {
+        const first = clamp();
+        const meter = create("energy_meter", [first.deviceId]);
+        expect(() => create("home_battery", [first.deviceId])).toThrow(
+          "This meter already feeds an equipment: Un energy_meter",
+        );
+        expect(manager.getAll()).toHaveLength(1);
+        manager.delete(meter.id);
+        create("home_battery", [first.deviceId]);
+        const other = manager.create({
+          name: "Compteur",
+          type: "energy_meter",
+          zoneId: zoneManager.create({ name: "Cave" }).id,
+        });
+        expect(() => manager.addDataBinding(other.id, first.dataIds[0], "power")).toThrow(
+          "This meter already feeds an equipment: Un home_battery",
+        );
+      });
+    });
+
     it("accepts one enabled home battery, whatever the way in (spec 258)", () => {
       const zone = zoneManager.create({ name: "Garage" });
       const first = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
