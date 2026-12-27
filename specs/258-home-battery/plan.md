@@ -125,6 +125,12 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S17 | Battery at its maximum power, one load on each side                      | No double grant                                                      |
 | S18 | Report on change only, smoothing of 60 s, charge to 0 W                  | No load granted on a charge that has stopped                         |
 | S19 | Two loads below the battery, the first one waiting                       | No start and stop loop                                               |
+| S20 | Charge frozen by the maker's cloud at noon                               | Load stopped at sunset, none started at night                        |
+| S21 | Rest frozen at 0 W, battery full                                         | Load stopped at nightfall                                            |
+| S22 | Battery and panels frozen together                                       | Load stopped within the hour                                         |
+| S23 | Frozen charge through the next day's sun, then back                      | No start and stop loop, one restart once the value moves             |
+| S24 | Charge limit reached for hours, meters 5 % apart                         | Never refused                                                        |
+| S25 | Broken clouds, production meter read every five minutes                  | Never refused                                                        |
 
 Slice A builds the bench; slices C and D run S6, S13 to S16 and the figures of every day; slice G runs the grant and release scenarios.
 

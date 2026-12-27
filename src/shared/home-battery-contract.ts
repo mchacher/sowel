@@ -10,6 +10,8 @@
  * TypeScript, bundled by the UI.
  */
 
+import { BUDGET_LEARNING_MS, parseReadingTime } from "./reading-freshness.js";
+
 export const HOME_BATTERY_ALIASES = {
   /** Signed watts, POSITIVE WHILE CHARGING. A plugin converts its maker's sign. */
   power: "battery_power",
@@ -65,6 +67,72 @@ export function isHomeBatteryReadingFresh(reading: {
   if (homeBatteryWatts(reading.value) === null) return false;
   const ageMs = reading.now - reading.reportedAt;
   return ageMs >= -FUTURE_SLACK_MS && ageMs <= reading.budgetMs;
+}
+
+/** Under this the battery is at rest: its electronics alone draw a few watts. */
+const REST_W = 5;
+
+export type HomeBatteryActivity = "charging" | "discharging" | "idle";
+
+/** What a battery power says. */
+export function homeBatteryActivity(watts: number): HomeBatteryActivity {
+  if (Math.abs(watts) < REST_W) return "idle";
+  return watts > 0 ? "charging" : "discharging";
+}
+
+/** What an equipment says of its battery now. */
+export interface HomeBatteryReading {
+  /** Alias of the power binding, null until the battery has one. */
+  alias: string | null;
+  /** Last reported power, signed watts, + charging. */
+  powerW: number | null;
+  /** Percent held to 0..100, null when the battery does not report it. */
+  level: number | null;
+  /** Epoch ms of the last power report. */
+  reportedAt: number | null;
+  /** Epoch ms of the last power report that differed from the one before. */
+  changedAt: number | null;
+  /** False once `powerW` no longer stands for now (silent or offline). */
+  fresh: boolean;
+}
+
+/** Read a home battery from its bindings: one reading for the engine and the screens. */
+export function readHomeBattery(
+  equipment: {
+    status?: string;
+    dataBindings: readonly {
+      alias: string;
+      category: string;
+      value: unknown;
+      lastUpdated: string | null;
+      lastChanged?: string | null;
+      freshnessBudgetMs?: number;
+    }[];
+  } | null,
+  now: number,
+): HomeBatteryReading {
+  const of = (category: string) => equipment?.dataBindings.find((b) => b.category === category);
+  const power = of(HOME_BATTERY_POWER_CATEGORY);
+  const level = of(HOME_BATTERY_LEVEL_CATEGORY)?.value;
+  const powerW = homeBatteryWatts(power?.value);
+  const reportedAt = parseReadingTime(power?.lastUpdated);
+  return {
+    alias: power?.alias ?? null,
+    powerW,
+    level:
+      typeof level === "number" && Number.isFinite(level)
+        ? Math.max(0, Math.min(100, level))
+        : null,
+    reportedAt,
+    changedAt: parseReadingTime(power?.lastChanged),
+    fresh: isHomeBatteryReadingFresh({
+      value: powerW,
+      reportedAt,
+      budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
+      now,
+      offline: equipment?.status === "offline",
+    }),
+  };
 }
 
 /** Stored on the battery, per minute: energy in and out (Wh, both positive). */

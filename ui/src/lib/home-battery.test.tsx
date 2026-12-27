@@ -78,7 +78,7 @@ describe("readHomeBattery", () => {
   });
 
   it("finds the enabled battery only", () => {
-    expect(findHomeBattery([{ ...battery(0), enabled: false }])).toBeUndefined();
+    expect(findHomeBattery([{ ...battery(0), enabled: false }])).toBeNull();
     expect(findHomeBattery([battery(0)])?.id).toBe("bat");
   });
 });

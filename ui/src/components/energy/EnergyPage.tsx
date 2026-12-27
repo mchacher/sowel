@@ -68,7 +68,7 @@ export function EnergyPage() {
         if (cancelled) return;
         // Submeters = energy_meter + metering relays (switch/water_heater, #521).
         setHasSubmeters(list.some((e) => isSubmeterEquipment(e) && e.enabled));
-        setHasBattery(findHomeBattery(list) !== undefined);
+        setHasBattery(findHomeBattery(list) !== null);
         setSubmeterLookup(list.map((e) => ({ id: e.id, name: e.name, zoneId: e.zoneId })));
       })
       .catch(() => {});

@@ -13,7 +13,12 @@ import { getSettings, updateSettings } from "../../api";
 import { useEquipments } from "../../store/useEquipments";
 import { InfoTooltip } from "../InfoTooltip";
 import { formatPower } from "../../lib/format";
-import { arbiterOrder } from "../../../../src/shared/home-battery-rank";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../../../../src/shared/home-battery-rank";
 
 /**
  * Spec 140 — arbiter card in Settings → Administration. Enable switch, the
@@ -38,15 +43,6 @@ const ADVANCED: Array<{ key: string; fallback: number; min: number }> = [
   { key: "staleAfterS", fallback: 300, min: 30 },
   { key: "divergenceConfirmS", fallback: 60, min: 5 },
 ];
-
-function parsePriority(raw: string | undefined): string[] {
-  try {
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
 
 export function ArbiterSettings() {
   const { t } = useTranslation();
@@ -83,12 +79,10 @@ export function ArbiterSettings() {
   // persisted takes the place the arbiter gives it (spec 258), so that saving
   // this order changes no decision.
   const priority: string[] = useMemo(() => {
-    const ids = parsePriority(settings?.[PREFIX + "priority"]);
+    const ids = parseArbiterPriority(settings?.[PREFIX + "priority"]) ?? [];
     const kept = ids.filter((id) => ranked.some((e) => e.id === id));
-    const loads = profiled.map((e) => ({ id: e.id, isEvCharger: e.type === "ev_charger" }));
-    const battery = ranked.find((e) => e.type === "home_battery" && e.enabled);
-    return arbiterOrder(kept, loads, battery?.id ?? null);
-  }, [settings, profiled, ranked]);
+    return arbiterOrder(kept, rankedLoads(equipments), findHomeBattery(equipments)?.id ?? null);
+  }, [settings, equipments, ranked]);
 
   const put = async (patch: Record<string, string>) => {
     setSaving(true);
@@ -109,7 +103,7 @@ export function ArbiterSettings() {
   // shown to the user is not the order the arbiter actually uses.
   useEffect(() => {
     if (settings === null || profiled.length === 0) return;
-    const stored = parsePriority(settings[PREFIX + "priority"]).filter((id) =>
+    const stored = (parseArbiterPriority(settings[PREFIX + "priority"]) ?? []).filter((id) =>
       ranked.some((e) => e.id === id),
     );
     if (JSON.stringify(stored) !== JSON.stringify(priority)) {

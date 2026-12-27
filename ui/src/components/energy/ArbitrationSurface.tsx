@@ -17,6 +17,7 @@ import { useArbiter } from "../../store/useArbiter";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
 import { ROOT_ZONE_ID } from "../../lib/constants";
 import { formatPercent, formatPower } from "../../lib/format";
+import { homeBatteryActivity } from "../../lib/home-battery-contract";
 import { formatRemaining, remainingMs } from "../../lib/timed-countdown";
 
 /**
@@ -186,9 +187,6 @@ function GapCell({
   }
 }
 
-/** Below this the battery is neither charging nor discharging: meter noise. */
-const BATTERY_REST_W = 5;
-
 /**
  * Spec 258: the battery in the roster, at its rank. It asks for nothing and is
  * never granted, so it has no state pill: its row says what it does. Its colour
@@ -198,11 +196,7 @@ function BatteryRow({ battery, rank }: { battery: ArbiterBatteryInfo; rank: numb
   const { t } = useTranslation();
   const watts = battery.fresh ? battery.powerW : null;
   const word =
-    watts === null
-      ? t("arbiter.batterySilent")
-      : t(
-          `homeBattery.${Math.abs(watts) < BATTERY_REST_W ? "idle" : watts > 0 ? "charging" : "discharging"}`,
-        );
+    watts === null ? t("arbiter.batterySilent") : t(`homeBattery.${homeBatteryActivity(watts)}`);
   return (
     <tr className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150">
       <td className="text-left py-2.5 pr-1.5 sm:pr-3 lg:pr-2.5">

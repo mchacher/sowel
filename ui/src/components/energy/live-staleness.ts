@@ -118,9 +118,8 @@ function judgeMeter(
 }
 
 /**
- * The battery's own rule (spec 258), shared with the figures and the arbiter:
- * 0 W held for hours is a battery at rest, not silence. No `frozen` verdict
- * either: a battery charging at its limit repeats one value for hours.
+ * The battery's own rule (spec 258), shared with the figures and the arbiter.
+ * No `frozen` verdict: a battery charging at its limit repeats one value for hours.
  */
 function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry | null {
   const { powerW, fresh, reportedAt } = readHomeBattery(eq, now);
@@ -173,7 +172,7 @@ export function detectLiveStaleness(
   gridEqs: EquipmentWithDetails[],
   solarEqs: EquipmentWithDetails[],
   now: number = Date.now(),
-  battery?: EquipmentWithDetails,
+  battery?: EquipmentWithDetails | null,
 ): LiveStalenessEntry[] {
   const entries: LiveStalenessEntry[] = [];
   const batteryEntry = battery ? judgeBattery(battery, now) : null;

@@ -53,9 +53,13 @@ The grid, the sun and the battery by minute, for the EV sessions (FR7). Fed by t
 
 Pure: the balance and its two sides (`balanceOf`), what is available on a side (`availableAt`), a grant's watts taken from both headrooms (`takeFrom`), the import a tolerance excuses (`excusedImportW`). The arbiter calls it; the class keeps its state machine.
 
+### `src/energy/battery-plausibility.ts`
+
+Whether the battery's power can be true next to the other meters: `isImpossibleBatteryPower` (pure) and `BatteryPlausibility`, the verdict over time (two minutes to refuse, a changed value to trust again). The arbiter feeds it at each sample of the battery, never without one.
+
 ### `src/shared/home-battery-rank.ts`
 
-Pure: `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
+Pure: `findHomeBattery`, `rankedLoads` and `parseArbiterPriority`, which every reader of the order shares, `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
 
 ## The arbiter
 

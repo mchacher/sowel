@@ -1,69 +1,36 @@
 import type { Translate } from "../i18n/translate";
-import { BUDGET_LEARNING_MS, parseReadingTime } from "../../../src/shared/reading-freshness";
 import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
 import { EMPTY, formatPercent, formatPower } from "./format";
 import { formatRelative } from "./format-relative";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
-  HOME_BATTERY_LEVEL_CATEGORY,
-  HOME_BATTERY_POWER_CATEGORY,
-  homeBatteryWatts,
-  isHomeBatteryReadingFresh,
+  homeBatteryActivity,
+  readHomeBattery as readBindings,
+  type HomeBatteryActivity,
+  type HomeBatteryReading,
 } from "./home-battery-contract";
+
+export { findHomeBattery } from "../../../src/shared/home-battery-rank";
 
 /** The colour of the home battery's marks: icon, bar, route. Never of a word. */
 export const HOME_BATTERY_COLOR = "var(--color-energy-battery)";
 
 /** Spec 258: what the screens read from a `home_battery` equipment. */
-export interface HomeBattery {
-  /** Last reported power, signed watts, + charging / − discharging. */
-  powerW: number | null;
-  /** Percent held to 0..100, or null when the battery does not report it. */
-  level: number | null;
-  /** What `powerW` says; null without a reading. */
-  state: "charging" | "discharging" | "idle" | null;
+export interface HomeBattery extends Omit<HomeBatteryReading, "reportedAt"> {
   /** When the power was last reported. */
   reportedAt: string | null;
-  /** False once `powerW` no longer stands for now (silent or offline). */
-  fresh: boolean;
+  /** What `powerW` says; null without a reading. */
+  state: HomeBatteryActivity | null;
 }
-
-/** Under this the battery is at rest: its electronics alone draw a few watts. */
-const REST_W = 5;
 
 export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now()): HomeBattery {
-  const of = (category: string) => eq.dataBindings.find((b) => b.category === category);
-  const numeric = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const power = of(HOME_BATTERY_POWER_CATEGORY);
-  const powerW = homeBatteryWatts(power?.value);
-  const level = numeric(of(HOME_BATTERY_LEVEL_CATEGORY)?.value);
+  const reading = readBindings(eq, now);
+  const { powerW, reportedAt } = reading;
   return {
-    powerW,
-    level: level === null ? null : Math.max(0, Math.min(100, level)),
-    state:
-      powerW === null
-        ? null
-        : Math.abs(powerW) < REST_W
-          ? "idle"
-          : powerW > 0
-            ? "charging"
-            : "discharging",
-    reportedAt: power?.lastUpdated ?? null,
-    fresh: isHomeBatteryReadingFresh({
-      value: powerW,
-      reportedAt: parseReadingTime(power?.lastUpdated),
-      budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
-      now,
-      offline: eq.status === "offline",
-    }),
+    ...reading,
+    reportedAt: reportedAt === null ? null : new Date(reportedAt).toISOString(),
+    state: powerW === null ? null : homeBatteryActivity(powerW),
   };
-}
-
-/** The house's battery: one enabled equipment at most (spec 258). */
-export function findHomeBattery(
-  equipments: readonly EquipmentWithDetails[],
-): EquipmentWithDetails | undefined {
-  return equipments.find((e) => e.type === "home_battery" && e.enabled);
 }
 
 /** What the maker's plugin publishes beyond the contract, by name. */

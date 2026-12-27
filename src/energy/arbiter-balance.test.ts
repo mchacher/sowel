@@ -6,7 +6,13 @@ import {
   excusedImportW,
   takeFrom,
 } from "./arbiter-balance.js";
-import { arbiterOrder, isBelowHomeBattery } from "../shared/home-battery-rank.js";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  isBelowHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../shared/home-battery-rank.js";
 
 describe("arbiter balance (spec 258)", () => {
   it("is the export without a battery, on both sides", () => {
@@ -46,6 +52,30 @@ describe("arbiter balance (spec 258)", () => {
 });
 
 describe("the shared order (spec 258)", () => {
+  it("is built from the equipments, the same way for everybody", () => {
+    const equipments = [
+      { id: "old", type: "home_battery", enabled: false },
+      { id: "bat", type: "home_battery", enabled: true },
+      { id: "car", type: "ev_charger", enabled: true, energyProfile: {} },
+      { id: "lamp", type: "light_onoff", enabled: true },
+      { id: "heater", type: "water_heater", enabled: true, energyProfile: {} },
+    ];
+    expect(findHomeBattery(equipments)?.id).toBe("bat");
+    expect(findHomeBattery(equipments.slice(2))).toBeNull();
+    expect(rankedLoads(equipments)).toEqual([
+      { id: "car", isEvCharger: true },
+      { id: "heater", isEvCharger: false },
+    ]);
+  });
+
+  it("reads the priority setting, and says when it is not JSON", () => {
+    expect(parseArbiterPriority('["a",1,"b"]')).toEqual(["a", "b"]);
+    expect(parseArbiterPriority('{"a":1}')).toEqual([]);
+    expect(parseArbiterPriority(undefined)).toEqual([]);
+    expect(parseArbiterPriority("")).toEqual([]);
+    expect(parseArbiterPriority("[oops")).toBeNull();
+  });
+
   const load = (id: string) => ({ id, isEvCharger: id.startsWith("car") });
   const order = (priority: string[], loads: string[], battery: string | null = "bat") =>
     arbiterOrder(priority, loads.map(load), battery);

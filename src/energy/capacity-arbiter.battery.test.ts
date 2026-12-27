@@ -40,6 +40,7 @@ interface Binding {
   category: string;
   value: unknown;
   lastUpdated: string | null;
+  lastChanged: string | null;
   freshnessBudgetMs?: number;
 }
 
@@ -48,6 +49,10 @@ interface HouseOptions {
   settings?: Record<string, string>;
   battery?: boolean;
   daylight?: boolean;
+  /** Production meters, "solar0", "solar1"… */
+  solarMeters?: number;
+  /** A submeter with panels behind it, "garden" (spec 195). */
+  gardenPanels?: boolean;
 }
 
 function makeHouse(o: HouseOptions = {}) {
@@ -68,6 +73,7 @@ function makeHouse(o: HouseOptions = {}) {
     category,
     value: null,
     lastUpdated: null,
+    lastChanged: null,
     freshnessBudgetMs: budgetMs,
   });
   const add = (id: string, type: EquipmentType, b: Binding[], watts?: number) => {
@@ -83,6 +89,13 @@ function makeHouse(o: HouseOptions = {}) {
   add("pump", "pool_pump", [binding("power", "power")], 1000);
   add("pump2", "pool_pump", [binding("power", "power")], 1500);
   add("car", "ev_charger", [binding("power", "power")], 3680);
+  for (let i = 0; i < (o.solarMeters ?? 0); i++) {
+    add(`solar${i}`, "energy_production_meter", [binding("power", "power")]);
+  }
+  if (o.gardenPanels) {
+    add("garden", "energy_meter", [binding("power", "power")]);
+    equipments.get("garden")!.localProduction = true;
+  }
   // Not the contract's aliases: the points are found by category.
   const addBattery = () =>
     add("battery", "home_battery", [
@@ -98,6 +111,7 @@ function makeHouse(o: HouseOptions = {}) {
   });
   const journal: ArbiterDecision[] = [];
   const samples: SurplusSample[] = [];
+  const reads: string[] = [];
   const arbiter = new CapacityArbiter(
     bus,
     { get: (k: string) => settings.get(k), set: () => {} } as never,
@@ -106,6 +120,7 @@ function makeHouse(o: HouseOptions = {}) {
       getAll: () => [...equipments.values()],
       getDataBindingsWithValues: (id: string) => bindings.get(id) ?? [],
       getByIdWithDetails: (id: string) => {
+        reads.push(id);
         const eq = equipments.get(id);
         return eq ? { ...eq, dataBindings: bindings.get(id) ?? [], orderBindings: [] } : null;
       },
@@ -136,8 +151,9 @@ function makeHouse(o: HouseOptions = {}) {
 
   const publish = (equipmentId: string, alias: string, value: number) => {
     const b = bindings.get(equipmentId)!.find((x) => x.alias === alias)!;
-    b.value = value;
     b.lastUpdated = new Date().toISOString();
+    if (b.value !== value) b.lastChanged = b.lastUpdated;
+    b.value = value;
     bus.emit({ type: "equipment.data.changed", equipmentId, alias, value, previous: null });
   };
   const announce = (type: "equipment.created" | "equipment.updated") =>
@@ -150,6 +166,8 @@ function makeHouse(o: HouseOptions = {}) {
     equipments,
     events,
     samples,
+    /** Equipments read whole, in order. */
+    reads,
     addBattery,
     announce,
     publish,
@@ -429,21 +447,92 @@ describe("the battery's readings", () => {
     expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
   });
 
-  it("does not take a battery resting at 0 W for a silent one", () => {
+  it("believes a battery that repeats 0 W, not one that said it once", () => {
     const h = makeHouse();
     const heater = h.claim("heater");
-    h.hold(-2500, 0, 10);
-    h.hold(-2500, null, 3600);
+    h.hold(-2500, 0, 3600);
     expect(heater.status()).toBe("granted");
-    expect(h.arbiter.getPublicState()).toMatchObject({ state: "active", availableSurplusW: 2500 });
+    h.hold(-2500, null, 330);
+    expect(heater.status()).toBe("pending");
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
   });
 
   it("forgets a charge that has stopped, with one report only", () => {
     const h = makeHouse({ settings: { "energy.arbiter.smoothingS": "60" } });
     h.hold(0, 2500, 600);
     h.battery(0); // and nothing more
-    h.hold(0, null, 600);
-    expect(h.arbiter.getPublicState().availableSurplusW).toBeLessThan(5);
+    h.hold(0, null, 290);
+    expect(h.arbiter.getPublicState().availableSurplusW).toBeLessThanOrEqual(25);
+  });
+
+  it("ignores a power no battery can have, and the average keeps nothing of it", () => {
+    const h = makeHouse({ settings: { "energy.arbiter.smoothingS": "60" } });
+    const heater = h.claim("heater");
+    h.hold(300, 0, 60);
+    h.battery(1e9);
+    expect(h.arbiter.getPublicState()).toMatchObject({
+      state: "degraded",
+      availableSurplusW: null,
+    });
+    h.hold(300, 0, 20);
+    expect(h.arbiter.getPublicState().availableSurplusW).toBe(-300);
+    h.hold(300, 0, 900);
+    expect(h.reasons("granted")).toEqual([]);
+    expect(heater.status()).toBe("pending");
+  });
+
+  it.each([
+    [250, 100],
+    [-5, 0],
+  ])("holds a level of %s %% to %s", (level, shown) => {
+    const h = makeHouse();
+    h.publish("battery", "soc", level);
+    expect(h.arbiter.getPublicState().battery?.level).toBe(shown);
+  });
+
+  it("without a production meter, doubts a power that has not moved for an hour", () => {
+    const h = makeHouse();
+    const heater = h.claim("heater");
+    h.hold(0, 2500, 3600);
+    expect(heater.status()).toBe("granted");
+    h.hold(0, 2500, 180);
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+    h.hold(0, 2510, 100); // it moves: two minutes, then the engage hold
+    expect(heater.status()).toBe("pending");
+    h.hold(0, 2510, 40 + HOLD_S);
+    expect(heater.status()).toBe("granted");
+  });
+
+  it("adds the production meters up before it doubts a charge", () => {
+    const h = makeHouse({ solarMeters: 2 });
+    const heater = h.claim("heater");
+    const run = (roofW: number, garageW: number) => {
+      for (let s = 0; s < 300; s += 10) {
+        h.publish("solar0", "power", roofW);
+        h.publish("solar1", "power", garageW);
+        h.hold(0, 2500, 10);
+      }
+    };
+    run(1500, 1300);
+    expect(heater.status()).toBe("granted");
+    run(1500, 0);
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
+  });
+
+  it("counts the panels wired behind a submeter", () => {
+    const h = makeHouse({ solarMeters: 1, gardenPanels: true });
+    const heater = h.claim("heater");
+    const run = (gardenW: number) => {
+      for (let s = 0; s < 300; s += 10) {
+        h.publish("solar0", "power", 500);
+        h.publish("garden", "power", gardenW);
+        h.hold(0, 2500, 10);
+      }
+    };
+    run(-2300);
+    expect(heater.status()).toBe("granted");
+    run(2300); // a draw is no sun
+    expect(h.reasons("revoked", "heater")).toEqual(["battery-stale"]);
   });
 
   it("waits for the first reading of a battery that never reported", () => {
@@ -505,6 +594,42 @@ describe("the battery comes and goes at runtime", () => {
     expect(pump.status()).toBe("pending");
     h.hold(-1200, 0, HOLD_S);
     expect(pump.status()).toBe("granted");
+  });
+});
+
+describe("a disabled arbiter", () => {
+  const enable = (h: ReturnType<typeof makeHouse>, on: boolean) => {
+    h.settings.set("energy.arbiter.enabled", String(on));
+    h.bus.emit({ type: "settings.changed", keys: ["energy.arbiter.enabled"] });
+  };
+
+  it("does not reread the battery at each report, and still shows it right", () => {
+    const h = makeHouse({ settings: { "energy.arbiter.enabled": "false" } });
+    h.reads.length = 0;
+    h.hold(0, 1200, 300);
+    expect(h.reads).toEqual([]);
+    h.battery(1800);
+    expect(h.arbiter.getPublicState()).toMatchObject({
+      state: "disabled",
+      battery: { powerW: 1800, level: 55, fresh: true },
+    });
+  });
+
+  it("starts from the battery's last power when it is enabled, without a past verdict", () => {
+    const h = makeHouse({ solarMeters: 1, settings: { "energy.arbiter.smoothingS": "60" } });
+    for (let s = 0; s < 200; s += 10) {
+      h.publish("solar0", "power", 0);
+      h.hold(0, 2500, 10); // a charge from nowhere
+    }
+    expect(h.arbiter.getPublicState()).toMatchObject({
+      state: "degraded",
+      battery: { fresh: false },
+    });
+    enable(h, false);
+    h.hold(0, -900, 20);
+    expect(h.arbiter.getPublicState().battery).toMatchObject({ powerW: -900, fresh: true });
+    enable(h, true);
+    expect(h.arbiter.getPublicState()).toMatchObject({ state: "active", availableSurplusW: -900 });
   });
 });
 

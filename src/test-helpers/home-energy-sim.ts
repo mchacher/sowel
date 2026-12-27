@@ -80,6 +80,8 @@ export interface SimMeterOptions {
   gain?: number;
   /** Reports only when the value moved. */
   onChange?: boolean;
+  /** Windows in which it repeats its last power: the maker's cloud is down. */
+  frozen?: { fromH: number; toH: number }[];
 }
 
 export interface HomeEnergySimOptions {
@@ -156,6 +158,7 @@ interface SimBinding {
   unit?: string;
   value: unknown;
   lastUpdated: string | null;
+  lastChanged: string | null;
   freshnessBudgetMs: number | undefined;
   historize: null;
 }
@@ -382,6 +385,7 @@ export class HomeEnergySim {
         type: t ?? "number",
         value: null,
         lastUpdated: null,
+        lastChanged: null,
         // As the engine does: only the power readings carry one.
         freshnessBudgetMs: ["power", "battery_power"].includes(category) ? 10 * 60_000 : undefined,
         historize: null,
@@ -656,11 +660,15 @@ export class HomeEnergySim {
     eq.status = silent && b.offlineWhenSilent ? "offline" : "online";
     const meter = { gain: BATTERY_GAIN, ...m.battery };
     if (silent || !this.due(meter)) return;
-    const w = Math.round(batteryW * meter.gain);
     const last = this.bindings.get(b.id as string)![0].value;
+    const w = this.isFrozen(meter) ? last : Math.round(batteryW * meter.gain);
     if (meter.onChange && last === w) return;
     this.publish(b.id as string, "battery_power", w);
     this.publish(b.id as string, "battery_level", Math.round(this.levelPct));
+  }
+
+  private isFrozen(m: SimMeterOptions): boolean {
+    return (m.frozen ?? []).some((f) => this.hour >= f.fromH && this.hour < f.toH);
   }
 
   private due(m: SimMeterOptions): boolean {
@@ -673,7 +681,8 @@ export class HomeEnergySim {
     acc.wh += (watts * (m.gain ?? 1) * dt) / 3600;
     this.acc.set(id, acc);
     if (!this.due(m)) return;
-    this.publish(id, "power", watts * (m.gain ?? 1));
+    const last = this.bindings.get(id)![0].value;
+    this.publish(id, "power", this.isFrozen(m) ? last : watts * (m.gain ?? 1));
     this.publish(id, "energy", acc.wh);
     acc.wh = 0;
   }
@@ -684,6 +693,7 @@ export class HomeEnergySim {
     const previous = binding.value;
     binding.value = value;
     binding.lastUpdated = new Date().toISOString();
+    if (previous !== value) binding.lastChanged = binding.lastUpdated;
     this.bus.emit({
       type: "equipment.data.changed",
       equipmentId,

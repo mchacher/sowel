@@ -12,6 +12,33 @@ export interface RankedLoad {
   isEvCharger: boolean;
 }
 
+/** The enabled home battery, the only one a house can have. */
+export function findHomeBattery<T extends { type: string; enabled: boolean }>(
+  equipments: readonly T[],
+): T | null {
+  return equipments.find((eq) => eq.type === "home_battery" && eq.enabled) ?? null;
+}
+
+/** The loads the surplus is shared between: the equipments declared flexible. */
+export function rankedLoads(
+  equipments: readonly { id: string; type: string; energyProfile?: unknown }[],
+): RankedLoad[] {
+  return equipments
+    .filter((eq) => eq.energyProfile)
+    .map((eq) => ({ id: eq.id, isEvCharger: eq.type === "ev_charger" }));
+}
+
+/** The ids of `energy.arbiter.priority`, null when the setting is not JSON. */
+export function parseArbiterPriority(raw: string | null | undefined): string[] | null {
+  if (!raw) return [];
+  try {
+    const ids: unknown = JSON.parse(raw);
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The effective order, from `energy.arbiter.priority` and the declared flexible
  * loads. The listed ids keep their order; the loads the list does not hold are

@@ -35,6 +35,10 @@ const BATTERY_FIRST = ["battery", "pump"];
 /** Hours: the engage hold and the release hold, with the average's own delay. */
 const ENGAGE_H = 4 / 60;
 const RELEASE_H = 14 / 60;
+/** A silent battery: the freshness budget, then the next evaluation. */
+const SILENT_H = 10.5 / 60;
+/** A false reading: two minutes, then a report of every meter. */
+const REFUSED_H = 3 / 60;
 /** What the battery may give while the release hold runs. */
 const HOLD_WH = 400;
 
@@ -206,21 +210,17 @@ describe("the battery's readings", () => {
     expect(reasons(house, "revoked")).toEqual(["battery-stale", "surplus-deficit"]);
   });
 
-  it("S9: a battery that reports on change only and rests at 0 W is not silent", () => {
-    const house = sim({
-      solarW: undefined,
+  it("S9: a plugin that stops while the battery rests leaves no load on it", () => {
+    const house = day({
       loads: [PUMP],
       priority: PUMP_FIRST,
-      battery: { ...BATTERY, soc: 0.1 },
-      meters: { battery: { onChange: true } },
+      battery: { ...BATTERY, soc: 1, silent: [{ fromH: 13, toH: 24 }] }, // full, at 0 W
     });
-    house.runUntil(8);
-    expect(house.arbiter.getPublicState()).toMatchObject({
-      state: "active",
-      battery: { powerW: 0, fresh: true },
-    });
-    house.stop();
-    expect(house.runs("pump")).toEqual([]);
+    const last = house.runs("pump").at(-1)!;
+    expect(last.fromH).toBeLessThan(13);
+    expect(last.toH).toBeLessThan(13 + SILENT_H);
+    expect(reasons(house, "revoked")).toEqual(["battery-stale"]);
+    expect(fromBattery(house, "pump")).toBeLessThan(20);
   });
 
   it("S18: a charge that stopped, reported once, starts nothing", () => {
@@ -234,9 +234,9 @@ describe("the battery's readings", () => {
     });
     house.runUntil(12);
     expect(house.batteryW).toBeGreaterThan(1800);
-    house.runUntil(14);
+    house.runUntil(12.15); // within the freshness budget of that one report
     expect(house.arbiter.getPublicState().availableSurplusW).toBeCloseTo(-BASE_W, -1);
-    house.stop();
+    house.runUntil(14).stop();
     expect(house.runs("pump")).toEqual([]);
   });
 
@@ -265,6 +265,93 @@ describe("the battery's readings", () => {
       expect(Math.abs(runs[0].toH! - days[0][0].toH!)).toBeLessThan(RELEASE_H);
       expect(Math.abs(runs[1].fromH - days[0][1].fromH)).toBeLessThan(ENGAGE_H);
     }
+  });
+});
+
+describe("a battery whose plugin repeats an old power", () => {
+  const LARGE = { capacityWh: 30_000, soc: 0.3 };
+  const NIGHT = 20.5;
+  const frozenFrom = (fromH: number, toH = 48) => ({ frozen: [{ fromH, toH }] });
+
+  it("S20: a frozen charge starts nothing after sunset, and stops what runs", () => {
+    const late: SimLoadOptions = { ...HEATER, needWh: undefined, wants: (h) => h >= NIGHT };
+    const house = day({
+      loads: [PUMP, late],
+      priority: ["pump", "heater", "battery"],
+      battery: LARGE,
+      meters: { battery: frozenFrom(12) },
+    });
+    expect(reasons(house, "revoked")).toContain("battery-stale");
+    expect(house.runs("pump").at(-1)!.toH).toBeLessThan(NIGHT);
+    expect(house.runs("heater")).toEqual([]);
+    expect(house.arbiter.getPublicState()).toMatchObject({
+      state: "degraded",
+      battery: { fresh: false },
+    });
+  });
+
+  it("S21: a frozen rest at 0 W does not keep a load on the battery all night", () => {
+    const house = day({
+      loads: [PUMP],
+      priority: PUMP_FIRST,
+      battery: { ...LARGE, soc: 1 },
+      meters: { battery: frozenFrom(13) },
+    });
+    // The sun goes under the pump at about 18:00, and is gone at 20:45.
+    expect(house.runs("pump").at(-1)!.toH).toBeLessThan(21);
+    expect(reasons(house, "revoked").at(-1)).toBe("battery-stale");
+  });
+
+  it("S22: panels frozen by the same cloud vouch for nothing", () => {
+    const house = day({
+      loads: [PUMP],
+      priority: PUMP_FIRST,
+      battery: LARGE,
+      meters: { battery: frozenFrom(17), solar: frozenFrom(17) },
+    });
+    expect(house.runs("pump").at(-1)!.toH).toBeGreaterThan(17.9);
+    expect(house.runs("pump").at(-1)!.toH).toBeLessThan(18 + REFUSED_H);
+  });
+
+  it("S23: once refused, it is not trusted again before it moves", () => {
+    const house = sim({
+      loads: [PUMP],
+      priority: PUMP_FIRST,
+      battery: LARGE,
+      meters: { battery: frozenFrom(17, 38) }, // until 14:00 the next day
+    });
+    house.runUntil(24);
+    const evening = house.runs("pump").length;
+    house.runUntil(38); // hours of sun, under which the frozen charge is possible
+    expect(house.runs("pump")).toHaveLength(evening);
+    house.runUntil(39).stop();
+    expect(house.runs("pump")).toHaveLength(evening + 1);
+    expect(house.runs("pump").at(-1)!.fromH).toBeLessThan(38 + REFUSED_H + ENGAGE_H);
+  });
+
+  it("S24: a battery at its charge limit repeats one value for hours, and is believed", () => {
+    const house = day({
+      solarW: clearDay(9000),
+      loads: [PUMP],
+      priority: PUMP_FIRST,
+      battery: { capacityWh: 40_000, soc: 0.1, maxChargeW: 2000 },
+      // The worst the meters can disagree.
+      meters: { battery: { gain: 1.05 }, solar: { gain: 0.95 } },
+    });
+    expect(reasons(house, "revoked")).toEqual(["surplus-deficit"]);
+  });
+
+  it("S25: broken clouds under a production meter read every five minutes accuse nobody", () => {
+    const sun = clearDay(5000);
+    const house = day({
+      solarW: (h) => sun(h) * (Math.floor(h * 15) % 2 === 0 ? 1 : 0.2), // 4 minutes each
+      loads: [PUMP],
+      priority: PUMP_FIRST,
+      battery: LARGE,
+      meters: { solar: { cadenceS: 300 }, battery: { cadenceS: 30, offsetS: 10 } },
+    });
+    expect(house.runs("pump").length).toBeGreaterThan(0);
+    expect(reasons(house, "revoked")).not.toContain("battery-stale");
   });
 });
 

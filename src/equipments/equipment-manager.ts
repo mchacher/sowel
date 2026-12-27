@@ -67,6 +67,7 @@ import {
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import { HOME_BATTERY_CATEGORY_ALIASES } from "../shared/home-battery-contract.js";
+import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
 import {
@@ -973,9 +974,7 @@ export class EquipmentManager {
 
   /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
   private refuseSecondHomeBattery(exceptId?: string): void {
-    const other = this.getAll().find(
-      (eq) => eq.type === "home_battery" && eq.enabled && eq.id !== exceptId,
-    );
+    const other = findHomeBattery(this.getAll().filter((eq) => eq.id !== exceptId));
     if (other) throw new EquipmentError(`A home battery already exists: ${other.name}`, 409);
   }
 

@@ -10,10 +10,7 @@ interface EquipmentLike {
   enabled: boolean;
 }
 
-/** The enabled home battery, the only one a house can have. */
-export function findHomeBattery<T extends EquipmentLike>(equipments: readonly T[]): T | null {
-  return equipments.find((eq) => eq.type === "home_battery" && eq.enabled) ?? null;
-}
+export { findHomeBattery } from "../shared/home-battery-rank.js";
 
 /**
  * True when the household writer owns the grid series: the house's consumption
