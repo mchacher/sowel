@@ -612,7 +612,7 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.at("grid.energy", 0)).toBe(10);
   });
 
-  it.each([true, false])("never stores a meter's own `grid_hp` (battery: %s)", (withBattery) => {
+  it.each([true, false])("a meter's own `grid_hp` (battery: %s)", (withBattery) => {
     const h = new Home({
       grid: "main_energy_meter",
       ...(withBattery ? { battery: "home_battery" } : {}),
@@ -626,8 +626,12 @@ describe("SelfConsumptionWriter with a battery", () => {
     for (const alias of names) h.energy("grid", 123_456, T0, alias);
     go(600);
     h.history.destroy();
-    // A live point has no timestamp of its own.
-    expect(h.writes).toEqual(["grid.own_counter@NaN"]);
+    // A live point has no timestamp of its own. Without a battery, a counter of
+    // that name is stored as it always was; with one, the writer owns the name.
+    const live = h.writes.filter((w) => w.endsWith("@NaN"));
+    expect(live).toContain("grid.own_counter@NaN");
+    expect(live.length).toBe(withBattery ? 1 : names.length + 1);
+    if (withBattery) expect(h.writes).toEqual(live);
   });
 
   it("does not let the meter's own self-consumption compete with the split", () => {

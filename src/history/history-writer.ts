@@ -67,8 +67,8 @@ const ENERGY_FLUSH_INTERVAL_MS = 60_000;
 
 /**
  * Spec 258: what the household writer stores on the grid meter with a battery.
- * A meter's own counter of the same name stays visible live and is never
- * stored: a home without a battery would then look like one with a battery.
+ * A meter's own counter of the same name stays visible live, and is no longer
+ * stored once the home has a battery: the two would add up.
  */
 const RESERVED_ON_GRID_METER: ReadonlySet<string> = new Set(Object.values(GRID_BATTERY_SERIES));
 
@@ -290,7 +290,11 @@ export class HistoryWriter {
         const effectiveOn =
           recipeOutput ||
           (HistoryWriter.resolveHistorize(b.historize ?? null, b.alias, b.category) &&
-            !(eq.type === "main_energy_meter" && RESERVED_ON_GRID_METER.has(b.alias)));
+            !(
+              this.homeBatteryId !== null &&
+              eq.type === "main_energy_meter" &&
+              RESERVED_ON_GRID_METER.has(b.alias)
+            ));
         if (effectiveOn) {
           this.historizedBindings.add(b.id);
         }

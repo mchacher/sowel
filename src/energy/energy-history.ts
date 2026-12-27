@@ -573,9 +573,17 @@ interface ConsumptionPoint {
 
 const GRID_BATTERY_ALIASES = Object.values(GRID_BATTERY_SERIES);
 
+function isComplete(figures: Partial<StoredBatteryFigures>): figures is StoredBatteryFigures {
+  return GRID_BATTERY_ALIASES.every((alias) => figures[alias] !== undefined);
+}
+
 /**
  * Consumption per window, HP and HC, with the home battery's figures (spec 258),
  * stored on the same equipment.
+ *
+ * The household writer stores its six series together, zeros included. A window
+ * with only some of them never had a battery: the meter has a counter of its
+ * own under one of these names, and it must not touch the bill.
  */
 async function queryEnergyHpHcPoints(
   windows: EnergyWindows,
@@ -589,22 +597,15 @@ async function queryEnergyHpHcPoints(
 
   const hpMap = new Map<string, number>();
   const hcMap = new Map<string, number>();
-  const batteryMap = new Map<string, StoredBatteryFigures>();
+  const batteryMap = new Map<string, Partial<StoredBatteryFigures>>();
   for (const { time, alias, wh } of sums) {
     if (alias === "energy_hp") addTo(hpMap, time, wh);
     else if (alias === "energy_hc") addTo(hcMap, time, wh);
     else {
       const figure = GRID_BATTERY_ALIASES.find((name) => name === alias);
       if (!figure) continue;
-      const figures = batteryMap.get(time) ?? {
-        grid_hp: 0,
-        grid_hc: 0,
-        battery_to_house_hp: 0,
-        battery_to_house_hc: 0,
-        battery_from_grid_hp: 0,
-        battery_from_grid_hc: 0,
-      };
-      figures[figure] += wh;
+      const figures = batteryMap.get(time) ?? {};
+      figures[figure] = (figures[figure] ?? 0) + wh;
       batteryMap.set(time, figures);
     }
   }
@@ -614,7 +615,7 @@ async function queryEnergyHpHcPoints(
     const hp = hpMap.get(time) ?? 0;
     const hc = hcMap.get(time) ?? 0;
     const battery = batteryMap.get(time);
-    if (battery) {
+    if (battery && isComplete(battery)) {
       // Kept at 0 Wh of consumption: the battery may have been charging.
       points.push({ time, hp, hc, battery });
     } else if (hp + hc > 0) {

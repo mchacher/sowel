@@ -108,6 +108,7 @@ With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `s
 
 - `autoconso` stays a part of the consumption. `pricing.ts` and `bilan.ts` both rely on it. The sun stored in the battery is `charged − from_grid`, shown apart.
 - The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills. They are stored by tariff, like the import: a day or a month then prices each kWh at the price it had, instead of an average. _Changed in the slice D review._
+- The six series of the grid meter are stored together, zeros included, and read only as a full set. Without a battery, a meter's own counter under one of these names is stored as before and changes no figure. _Added after the no-battery review._
 - `HomeBatteryIntegrator` is the only author of `charged` and `discharged`; `SelfConsumptionWriter` of everything else.
 - **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. 0 W is no exception (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens): the final review showed that a plugin that dies while the battery rests would otherwise leave a load on all night, on the battery. A battery plugin therefore repeats its power at rest too. The missing minutes count no charge and no discharge.
 - The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
