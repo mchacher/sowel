@@ -112,6 +112,18 @@ Sur un écran large (à partir de 1024 px), le flux et la décomposition de la c
 
 Les cases sont masquées quand l'équipement correspondant n'est pas configuré : sans compteur de production, seules Réseau et Consommation sont affichées.
 
+#### Avec une batterie domestique { #live-battery }
+
+Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a une quatrième case, **Batterie**, entre le réseau et la production, et ses propres trajets en violet. Les panneaux la chargent, puis le réseau ; elle alimente la maison, et le réseau quand elle exporte. Sous sa puissance viennent un mot (**en charge** ou **en décharge**) et son niveau, avec une petite barre. Au repos, elle n'affiche que son niveau.
+
+- **La consommation de la maison ne compte pas la charge.** 4,2 kW de soleil, dont 1,9 kW vers la batterie et 780 W exportés, donnent une maison qui consomme 1,5 kW. La décomposition utilise le même total.
+- **La ligne du haut dit ce que fait la batterie** : « La maison consomme 1,5 kW et la batterie se charge à 1,9 kW », ou « Le soleil couvre 30 % des 2,4 kW consommés, la batterie 33 % ». Une nuit sur la batterie s'affiche **Autonome**.
+- **Le réseau est à l'équilibre sous 50 W**, au lieu de 5 W : une batterie suit la maison avec un léger retard, et ces quelques watts ne sont ni un import ni un export. Quand la maison tourne surtout sur le réseau, batterie au repos et sans soleil, l'import s'affiche quelle que soit sa taille.
+- **Les barres ont jusqu'à trois parts** : réseau, batterie et soleil sous la consommation ; maison, batterie et réseau sous la production.
+- **Une batterie muette ou hors ligne sort des chiffres** : la maison vaut alors réseau plus soleil, la case de la batterie affiche « – » avec l'âge de son dernier relevé et son niveau, et le bandeau le signale. La ligne du haut dit alors **Aucune mesure de la batterie**, avec l'import ou l'export du réseau s'il y en a un, et aucune part n'est affichée, puisqu'il manque une source.
+- **Sans compteur de production**, la case Production reste, grisée.
+- **Les charges de la décomposition laissent le violet à la batterie** : à partir de la quatrième charge, leurs couleurs changent le jour où une batterie est ajoutée.
+
 Un bandeau apparaît au-dessus du diagramme quand une mesure ne peut plus être crue, une ligne par
 source et chacune avec son propre âge. Il dit l'une de ces trois choses :
 
@@ -128,6 +140,10 @@ source et chacune avec son propre âge. Il dit l'une de ces trois choses :
   moins d'une heure, pour qu'un onduleur assis sur son plateau d'écrêtage un midi clair ne dise
   rien.
 - **« plus de connexion depuis 20 min »** : l'appareil du compteur a quitté le réseau.
+
+Une batterie domestique est surveillée comme les compteurs, à une différence près : au repos, elle peut
+rester à 0 W pendant des heures sans rien envoyer, et cela ne déclenche rien. Elle n'est jamais dite
+figée non plus, car une batterie qui charge à sa limite garde longtemps la même valeur.
 
 Seules les mesures de puissance dessinées par le diagramme sont surveillées : un compteur simplement
 en retard sur une tension ou un index d'énergie ne déclenche rien ici.
@@ -268,6 +284,8 @@ Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arb
 
 Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
 
+Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _se règle seule, non pilotée par Sowel_. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [l'arbitre de surplus](../deep-dives/surplus-arbiter.md#avec-une-batterie-domestique).
+
 ### La lire sur la page En direct
 
 La page **Énergie > En direct** gagne un panneau d'arbitrage du surplus en trois parties :
@@ -288,11 +306,13 @@ Le tableau répond aux deux questions que vous vous posez vraiment devant lui : 
 
 Le numéro devant chaque nom est son rang dans votre liste de priorité, comme le dit l'infobulle de l'en-tête _Équipement_. Sur un écran étroit, le tableau garde l'équipement, son état et ce qu'il lui manque, et laisse tomber le reste. _Prochaine bascule_ nomme la première charge en attente et le surplus dès lequel elle démarrera (_Démarrera dès 600 W de surplus_), ou, quand son surplus est déjà là, _Besoin couvert, temporisation en cours_ : le temps restant est dans le tableau, pas répété ici.
 
+Avec une **batterie domestique**, la batterie a sa propre ligne, à sa place dans votre liste. Elle ne porte pas d'état : elle ne demande rien et ne reçoit jamais d'octroi. La ligne dit si elle est en charge, en décharge ou au repos, son niveau et sa puissance. Le surplus de la pastille compte alors ce qui charge la batterie : une charge placée au-dessous peut donc attendre pendant que la pastille affiche _Surplus 1,8 kW_, et la ligne sous _Prochaine bascule_ dit _Démarrera quand la batterie laissera 1 100 W_. L'import toléré disparaît du tableau, car il n'abaisse plus le surplus dont une charge a besoin. Si la batterie ne donne plus de mesure, sa ligne affiche _Sans mesure_, l'arbitre est en pause jusqu'à son retour, et _Prochaine bascule_ disparaît en attendant.
+
 La nuit, l'arbitre se met en veille : il n'y a pas de surplus à distribuer, chaque charge est _au repos_, et le panneau indique la reprise.
 
 #### L'historique
 
-La courbe est à l'échelle : le zéro se place là où le mettent les pics de la fenêtre, un watt a la même hauteur au-dessus et au-dessous de la ligne, et chaque moitié porte ce que vaut son bord (_+0,3 kW_ en haut, _4,8 kW import_ en bas). Sur la fenêtre en direct, la courbe va jusqu'à maintenant et finit sur un point qui porte le chiffre actuel, celui de la pastille.
+La courbe est à l'échelle : le zéro se place là où le mettent les pics de la fenêtre, un watt a la même hauteur au-dessus et au-dessous de la ligne, et chaque moitié porte ce que vaut son bord (_+0,3 kW_ en haut, _4,8 kW import_ en bas). Sur la fenêtre en direct, la courbe va jusqu'à maintenant et finit sur un point qui porte le chiffre actuel, celui de la pastille. Avec une batterie domestique, la courbe suit le même surplus que la pastille, charge de la batterie comprise ; sous zéro, elle affiche _déficit_ au lieu d'_import_, car il peut s'agir de la batterie qui se décharge. La batterie n'a pas de couloir.
 
 Chaque couloir dessine une suite de quarts d'heure dans le même état comme une seule barre : une nuit au repos se lit comme une longue barre pâle plutôt que quarante cases. La légende ne liste que les états présents dans la fenêtre, plus _Au repos_. Une charge en attente de surplus pendant que l'arbitre était en veille (soleil couché, rien d'exporté) se lit _au repos_ sur ces quarts d'heure aussi, comme le tableau la montrait à ce moment-là : elle n'attendait rien qui pouvait venir avant le lever du soleil.
 

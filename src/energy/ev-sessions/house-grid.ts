@@ -13,7 +13,7 @@
  * delta at or after its end has arrived (`coveredUntilMs`).
  */
 
-const BUCKET_MS = 60_000;
+export const BUCKET_MS = 60_000;
 /** A first delta, or one after a long silence, covers this much. */
 const DEFAULT_SPAN_MS = 60_000;
 /**
@@ -22,21 +22,21 @@ const DEFAULT_SPAN_MS = 60_000;
  */
 const MAX_SPAN_MS = 10 * 60_000;
 
-export class HouseGridLedger {
+/** The deltas of one meter, each spread over the time it measured. */
+export class DeltaLedger {
   private readonly buckets = new Map<number, number>();
   /** How much of each bucket the deltas covered (ms): a silence leaves holes. */
   private readonly coveredMs = new Map<number, number>();
   private lastAtMs: number | null = null;
 
-  /** A live main-meter delta (Wh, positive = imported) received at `atMs`. */
-  tick(atMs: number, signedWh: number): void {
-    if (!Number.isFinite(signedWh)) return;
+  /** A live delta (Wh) received at `atMs`. */
+  tick(atMs: number, wh: number): void {
+    if (!Number.isFinite(wh)) return;
     const span =
       this.lastAtMs !== null && atMs > this.lastAtMs && atMs - this.lastAtMs <= MAX_SPAN_MS
         ? atMs - this.lastAtMs
         : DEFAULT_SPAN_MS;
     if (this.lastAtMs === null || atMs > this.lastAtMs) this.lastAtMs = atMs;
-    const wh = Math.max(0, signedWh);
     const fromMs = atMs - span;
     for (let b = Math.floor(fromMs / BUCKET_MS) * BUCKET_MS; b < atMs; b += BUCKET_MS) {
       const overlap = Math.min(atMs, b + BUCKET_MS) - Math.max(fromMs, b);
@@ -46,21 +46,17 @@ export class HouseGridLedger {
     }
   }
 
-  /**
-   * The import over [fromMs, toMs) (Wh); null unless the deltas covered all of
-   * it (a meter silence inside it must not read as solar).
-   */
-  importBetween(fromMs: number, toMs: number): number | null {
+  /** The energy known over [fromMs, toMs) (Wh), and how much of it was covered (ms). */
+  sumBetween(fromMs: number, toMs: number): { wh: number; coveredMs: number } {
     let wh = 0;
-    let covered = 0;
+    let coveredMs = 0;
     for (let b = Math.floor(fromMs / BUCKET_MS) * BUCKET_MS; b < toMs; b += BUCKET_MS) {
       const overlap = Math.min(toMs, b + BUCKET_MS) - Math.max(fromMs, b);
       if (overlap <= 0) continue;
       wh += ((this.buckets.get(b) ?? 0) * overlap) / BUCKET_MS;
-      covered += (overlap * (this.coveredMs.get(b) ?? 0)) / BUCKET_MS;
+      coveredMs += (overlap * (this.coveredMs.get(b) ?? 0)) / BUCKET_MS;
     }
-    // A few seconds of jitter between deltas are no silence.
-    return toMs > fromMs && covered >= (toMs - fromMs) * 0.97 ? wh : null;
+    return { wh, coveredMs };
   }
 
   /** The time up to which the deltas received cover the house. */
@@ -68,7 +64,7 @@ export class HouseGridLedger {
     return this.lastAtMs;
   }
 
-  /** Forget the import before `beforeMs`. */
+  /** Forget the energy before `beforeMs`. */
   prune(beforeMs: number): void {
     for (const key of this.buckets.keys()) {
       if (key + BUCKET_MS > beforeMs) continue;
@@ -80,5 +76,22 @@ export class HouseGridLedger {
   /** Buckets held (tests: the ledger must not grow without sessions). */
   get size(): number {
     return this.buckets.size;
+  }
+}
+
+export class HouseGridLedger extends DeltaLedger {
+  /** A live main-meter delta (Wh, positive = imported) received at `atMs`. */
+  override tick(atMs: number, signedWh: number): void {
+    if (Number.isFinite(signedWh)) super.tick(atMs, Math.max(0, signedWh));
+  }
+
+  /**
+   * The import over [fromMs, toMs) (Wh); null unless the deltas covered all of
+   * it (a meter silence inside it must not read as solar).
+   */
+  importBetween(fromMs: number, toMs: number): number | null {
+    const { wh, coveredMs } = this.sumBetween(fromMs, toMs);
+    // A few seconds of jitter between deltas are no silence.
+    return toMs > fromMs && coveredMs >= (toMs - fromMs) * 0.97 ? wh : null;
   }
 }

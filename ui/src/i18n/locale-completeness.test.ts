@@ -130,6 +130,8 @@ const ALL_DATA_CATEGORIES: Record<DataCategory, true> = {
   ev_mileage: true,
   ev_charge_limit: true,
   ev_charge_power: true,
+  battery_power: true,
+  home_battery_level: true,
   temperature_water: true,
   temperature_soil: true,
   temperature_other: true,

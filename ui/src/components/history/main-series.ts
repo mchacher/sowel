@@ -35,6 +35,7 @@ const PREFERENCES: Partial<Record<EquipmentType, { aliases?: string[]; categorie
   window: { categories: ["shutter_position"] },
   pool_cover: { categories: ["shutter_position"] },
   electric_vehicle: { categories: ["battery"] },
+  home_battery: { categories: ["battery_power"] },
   pool_heat_pump: {
     aliases: ["effective_water_temperature", "water_temperature"],
     categories: ["pool_water_temperature", "temperature_water"],

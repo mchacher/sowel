@@ -242,6 +242,7 @@ describe("the panel says what its tile says (#1585)", () => {
     "pool_pump",
     "display",
     "ups",
+    "home_battery",
   ];
 
   it.each(TYPES)("%s: the badge when offline or degraded, nothing when online", (type) => {

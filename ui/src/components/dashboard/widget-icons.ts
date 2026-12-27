@@ -408,6 +408,7 @@ const EQUIPMENT_DEFAULT_ICONS: Partial<Record<EquipmentType, string>> = {
   display: "Monitor",
   vmc: "Fan",
   ups: "BatteryCharging",
+  home_battery: "BatteryCharging",
   ev_charger: "EvCharger",
   electric_vehicle: "Car",
 };

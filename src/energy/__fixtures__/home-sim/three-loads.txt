@@ -1,0 +1,47 @@
+# arbiter journal
+00:00:00 waiting heater 2000 -
+00:00:00 waiting pump 700 -
+00:00:00 waiting car 1380 -
+08:07:10 granted pump 700 -
+08:07:10 watts-divergence pump 0 declared 700 W
+08:36:40 revoked pump 700 priority-preempted
+08:36:40 waiting pump 700 -
+08:39:50 granted car 1840 -
+08:43:40 granted pump 700 -
+08:43:40 watts-divergence pump 0 declared 700 W
+08:48:40 revoked car 1380 priority-preempted
+08:48:40 waiting car 1380 -
+08:48:40 revoked pump 700 priority-preempted
+08:48:40 waiting pump 700 -
+08:53:10 granted heater 2000 -
+08:53:10 watts-divergence heater 0 declared 2000 W
+09:15:05 granted pump 700 -
+09:15:05 watts-divergence pump 0 declared 700 W
+10:33:05 granted car 1380 -
+10:54:55 budget-changed car 1610 -
+11:11:40 budget-changed car 1840 -
+11:23:15 released heater - -
+11:24:20 budget-changed car 3220 -
+11:39:20 budget-changed car 3680 -
+16:19:05 budget-changed car 3450 -
+16:34:05 budget-changed car 3220 -
+16:49:05 budget-changed car 2990 -
+17:04:05 budget-changed car 2760 -
+17:19:05 budget-changed car 2530 -
+17:34:05 budget-changed car 2300 -
+17:49:05 budget-changed car 2070 -
+18:04:05 budget-changed car 1610 -
+18:19:05 budget-changed car 1380 -
+18:36:35 revoked car 1380 surplus-deficit
+18:36:35 waiting car 1380 -
+19:01:40 revoked pump 700 surplus-deficit
+19:01:40 waiting pump 700 -
+# stored Wh by hour
+grid.energy: 279.611 280 280 280 280 280 285.545 1001.361 1564.918 2871.296 3703.069 4727.371 4776.038 4779.693 4776.068 4765.511 4447.815 3403.277 2392.083 1235.475 1185.6 1180 281.25 280 0.389
+grid.energy_hc: 279.611 280 280 280 280 280 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 281.25 280 0.389
+grid.energy_hp: 0 0 0 0 0 0 285.545 1001.361 1564.918 2871.296 3703.069 4727.371 4776.038 4779.693 4776.068 4765.511 4447.815 3403.277 2392.083 1235.475 1185.6 1180 0 0 0
+solar.autoconso: 0 0 0 0 0 0 197.51 950.66 1564.918 2871.296 3703.069 4727.371 4776.038 4779.693 4776.068 4765.511 4446.313 3401.67 2260.737 1092.627 285.598 0 0 0 0
+solar.energy: 0 0 0 0 0 0 282.77 1188.59 2317.81 3480.255 4537.572 5378.147 5917.932 6104.358 5919.467 5381.068 4541.593 3484.965 2322.691 1192.999 285.598 0 0 0 0
+solar.energy_hc: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+solar.energy_hp: 0 0 0 0 0 0 282.77 1188.59 2317.81 3480.255 4537.572 5378.147 5917.932 6104.358 5919.467 5381.068 4541.593 3484.965 2322.691 1192.999 285.598 0 0 0 0
+solar.injection: 0 0 0 0 0 0 85.26 237.93 752.892 608.959 834.503 650.776 1141.894 1324.665 1143.399 615.557 95.28 83.296 61.953 100.373 0 0 0 0 0

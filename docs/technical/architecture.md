@@ -327,13 +327,36 @@ The two writers close their per-minute buckets on different triggers -- `History
 
 - **With an `energy_production_meter` configured**, `SelfConsumptionWriter` is their sole writer (household semantic), and `HistoryWriter` skips exactly those three aliases on the `main_energy_meter`. It keeps writing everything else: power, voltage, `energy_forward` / `energy_reverse`, every sub-meter, and the solar meter's own energy.
 - **Solo grid (no production meter)**, `SelfConsumptionWriter` is inert and `HistoryWriter` writes the raw accumulated grid energy as usual.
+- **With a home battery** (spec 258), `SelfConsumptionWriter` owns them too, production meter or not. It also takes over the production meter's `autoconso` / `injection` when the meter reports them itself.
 
-Ownership follows the equipment cache, so adding or removing the production meter at runtime hands the series over without a restart.
+Ownership follows the equipment cache, so adding or removing the production meter or the battery at runtime hands the series over without a restart. Both writers read the same predicate, `ownsGridSeries` (`src/energy/household-inputs.ts`).
 
 Two consequences worth knowing:
 
 - Every minute that saw a grid tick is written. A minute with no solar tick is not a hole: it is a pure grid import (`autoconso = 0`). Only a solar-only minute is dropped -- injection is undefined without the grid side.
 - Ticks carrying an explicit `sourceTimestamp` (plugins that post aligned historical windows, e.g. 30-min Netatmo/Legrand windows) are already aggregated, so `HistoryWriter` writes them through unchanged and the HP/HC split is classified over 30 minutes rather than the 60 s of a live bucket.
+
+#### With a home battery (spec 258)
+
+`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. A reading of exactly 0 W is never silence.
+
+`SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares energy between sources.
+
+| Equipment  | Alias                     | Meaning with a battery                                          |
+| ---------- | ------------------------- | --------------------------------------------------------------- |
+| Grid meter | `energy`, `energy_hp/hc`  | What the house used, the battery's charge and discharge removed |
+| Grid meter | `grid_hp`, `grid_hc`      | What was bought, by tariff                                      |
+| Grid meter | `battery_to_house_hp/hc`  | What the battery gave the house, by tariff                      |
+| Grid meter | `battery_from_grid_hp/hc` | What was bought to charge the battery, by tariff                |
+| Production | `autoconso`, `injection`  | The sun used directly by the house; the export                  |
+| Battery    | `charged`, `discharged`   | Energy in and out                                               |
+
+The shares are on the grid meter so that deleting the battery changes no past figure. In every minute, the house's energy, less the sun it used and what the battery gave, plus what was bought for the battery, equals `grid_hp + grid_hc`. The shares are split by tariff like the import, so a day or a month read as one point prices the battery's saving exactly: what neither the grid nor the battery explains is the sun.
+
+- A minute closes 60 s after its end, so the battery's delta counts in its own minute. Without a battery it closes on the first tick of the next one, as before.
+- A live grid delta that covers several minutes (a cloud meter polled every 5 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back.
+- An aligned 30-minute window takes the battery's minutes of that window, kept in memory for 48 hours. A restart loses them: the windows of the hours before it are then counted without the battery.
+- The repair scripts of `scripts/energy/` that rewrite the household series refuse to run in a home with a battery.
 
 ---
 
@@ -348,6 +371,14 @@ between declared flexible loads. Key invariants:
   never a deficit; an import is. Effective watts are three-tiered: fresh live
   draw (the load's own power binding), else a learned nominal (trimmed median
   of past runs, sub-threshold samples excluded), else the declared profile.
+- **Home battery** (spec 258): with an enabled `home_battery`, the meter alone
+  hides both surplus and deficit, so every decision reads
+  `balance = battery − grid` instead of the export
+  (`src/energy/arbiter-balance.ts`). The battery's id sits in the priority list
+  for its rank only: a load above it counts the whole balance, a load below it
+  only what the battery leaves, and a discharge is a deficit for both. A silent
+  battery degrades the arbiter like a silent meter. Without a battery the three
+  figures are the export, and nothing changes.
 - **User-owned priority**: one ordered list (settings) read top-down to grant,
   bottom-up to revoke. Claims may self-demote (`slack`) but can never step up.
 - **Modulating claims** (spec 185): a claim may declare a range
@@ -391,7 +422,7 @@ completes it; recomputing yesterday every tick is what makes a restart across a
 day boundary a non-event.
 
 - **It never touches the arbiter.** Everything it needs is elsewhere: the two
-  persisted stores, the equipments' energy profiles, and two settings values.
+  persisted stores, the equipments' energy profiles, and a few settings values.
   `capacity-arbiter.ts` is not modified, so arbitration cannot be destabilised
   by a change to the metrics.
 - **One definition of state**: spans are derived with `sustainedAfter()`, the
@@ -410,6 +441,11 @@ day boundary a non-event.
   number the figure read 75 % "missed" and made a healthy arbiter look broken.
   Both are **estimates** (5-minute sampling, profiles read at rollup time) and
   the API flags them in `estimates`.
+- With a home battery (spec 258), each surplus sample also stores the battery's
+  power (`arbiter_surplus_log.battery_w`, NULL without one). What was charging
+  the battery is not counted as missed by a load ranked below it, and the
+  samples read the balance: `exportWh` holds what was stored as well as what was
+  exported.
 - Reads are capped at 20 000 decision rows per day and a truncation is logged,
   never silent. A whole tick is written in one transaction: one commit and one
   fsync per hour rather than fourteen, which is what keeps the write wear
@@ -425,7 +461,7 @@ Full design, review log and rationale: `specs/140-energy-capacity-arbiter/`.
 
 `ArbiterGainMeter` (`src/energy/arbiter-gain-meter.ts`) measures what the arbiter earns, for the Energy Costs page. Every 60 s it reads the arbiter's **public state**, as the UI does, and never writes to it: like the daily metrics, the measure cannot disturb arbitration.
 
-- With the arbiter enabled and its meter fresh, it takes the loads in state `granted` and their effective watts (live draw when fresh), their sum `D` (a load without its own meter is counted at its learned or declared watts while granted, which overstates one that stops by itself), and the import `I = max(0, −availableSurplusW)`. The solar power they use is `max(0, D − I)`, split pro rata of their watts: the managed loads are **served last by the sun**, as EV sessions are, so the figure never claims solar the house itself used.
+- With the arbiter enabled and its meter fresh, it takes the loads in state `granted` and their effective watts (live draw when fresh), their sum `D` (a load without its own meter is counted at its learned or declared watts while granted, which overstates one that stops by itself), and the import `I = max(0, −availableSurplusW)`. The solar power they use is `max(0, D − I)`, split pro rata of their watts: the managed loads are **served last by the sun**, as EV sessions are, so the figure never claims solar the house itself used. With a home battery (spec 258), `availableSurplusW` is the balance `battery − grid`: a discharge counts in `I` like an import, and no battery energy is booked as sun.
 - The energy is that power over the elapsed time, capped at 120 s so a stalled process never books a gap. It is booked in Wh, peak and off-peak, by the schedule of that minute (the `TariffClassifier` gives the HP/HC proportions of the window), and priced when it is read, with the prices in force on its day (spec 202). What was booked in euros before migration 044 stays in `avoided_eur` and is added as booked.
 - It accumulates in memory per local day and load, is flushed to `arbiter_daily_gain` every 15 minutes in one transaction and on shutdown, and a read adds the part not flushed yet. A crash loses at most 15 minutes.
 - The first day it ran with the arbiter enabled is stored once in `energy.arbiterGain.since`; a period before it reads "not measured yet".
@@ -462,6 +498,7 @@ A version that exists is never modified or deleted by a read, and a read that fa
 `EvSessionTracker` (`src/energy/ev-sessions/`) turns every plug-in on an `ev_charger` into a persisted session, from the charger's `vehicle` leaving `disconnected` to its return. A **metered charger** (spec 193: an `ev_charger` with no `vehicle` point, bound to an energy meter) has its session follow its `power`: it opens at the first reading of 500 W or more, and the tick closes it after 30 minutes under 500 W, dated at the last active reading. The car reports received during those 30 minutes are held and folded at close against that end, or into the session if it resumes. It listens to live `equipment.data.changed` only, never to InfluxDB, so a session works without InfluxDB and outlives the raw bucket's retention.
 
 - **Accounting by 5-minute windows.** The car's draw is the charger's `power`, held between readings (15 minutes at most after the charger's last report), or its `energy` deltas for a charger without power. The grid side is the main meter's **live signed delta** (the same input as `SelfConsumptionWriter`). A delta measures the time since the previous one and arrives about a minute after it, so `HouseGridLedger` (`house-grid.ts`) spreads it over that time in one-minute buckets. A closed window waits for a delta covering its end (3 minutes at most) and is then priced: the car is charged `min(draw, import during its own part of the window)`, served last by the sun, and sessions sharing a window share its import pro rata of their draw (`poolImport`). A window the meter did not cover entirely (a silence inside it, or no delta after its end), or a home without a main meter, counts all grid (never invented solar); a car that cannot take its share of the import hands it to the others. The grid part is split by the `TariffClassifier` and priced at that moment, so the cost is frozen. The session's energy is the charger's meter; the windows give the shares, scaled on read. A session whose meter moved without any measured window is priced all grid over its span.
+- **With a home battery (spec 258).** `BatteryLedger` (`battery-ledger.ts`) keeps the grid, the production meter and the battery minute by minute and puts each minute through `splitHomeFlows`. The car then takes from what the grid gave the **house** (the import that charges the battery is left out), then from what the battery gave it, then from the sun. The battery's minutes come from `HomeBatteryIntegrator`, which stops once the reading is no longer fresh, and a window waits 60 s after its end for them. A minute the battery did not fully report (`coveredS` on the integrator's event) counts as the battery's only what the car drew and neither the grid nor the production explains. A window with no battery at any moment is priced exactly as above.
 - **Attribution.** Every vehicle report (`plugged`, `charging_state`, `battery_level`, `at_home`) folds into one evidence record per vehicle, by the car's `reported_at` (never for `at_home`, which comes from its own poll). It counts when made during the session, and also:
   - a `plugged`, `charging` or battery level made up to 15 minutes before the start (issue #1105: the car dates its report from the real start, the session may open later). This slack is fixed per car when the session opens and cut by any session that holds that car just before: this charger's previous one always, another charger's when it was given that car by hand or saw it charging before the slack. A car first seen on another charger within the slack may be the one that just plugged in here (a metered charger opens on its first 500 W, minutes after the plug-in), so its report counts for both sessions and they stay to attribute rather than guess. The latest level before the start is the session's starting level;
   - a battery level up to 15 minutes after the end raises the highest level.

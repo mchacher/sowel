@@ -149,6 +149,8 @@ export function EvReassignSheet({
                   <span className="tabular-nums">{formatEur(session.costEur, locale)}</span>
                 </>
               )}
+              {session.batteryWh !== undefined &&
+                `\u00a0– ${t("equipments.evSessions.sheet.batteryPart", { energy: energyLabel(session.batteryWh, locale) })}`}
               {session.solarWh > 0 &&
                 `\u00a0– ${t("equipments.evSessions.sheet.solarPart", { energy: energyLabel(session.solarWh, locale) })}`}
             </span>

@@ -41,7 +41,8 @@ type EquipmentType =
   | "vmc" // Spec 153 — 2-speed mechanical ventilation (OFF / V1 / V2)
   | "ups" // Spec 156 — uninterruptible power supply, read-only
   | "ev_charger" // Spec 182 — EV charger (contract: src/shared/ev-charger-contract.ts)
-  | "electric_vehicle"; // Spec 183 — electric or plug-in hybrid car (contract: src/shared/electric-vehicle-contract.ts)
+  | "electric_vehicle" // Spec 183 — electric or plug-in hybrid car (contract: src/shared/electric-vehicle-contract.ts)
+  | "home_battery"; // Spec 258 — home battery, read-only (contract: src/shared/home-battery-contract.ts)
 
 // Spec 208 — what an equipment acts on or measures. Every type has a fixed family
 // in the UI (or none); only a switch stores one.
@@ -69,15 +70,15 @@ interface Equipment {
 
 The UI groups equipments by **family**, the family of what the equipment acts on or measures, and colours the tile and the section title with it. The type-to-family table and the rule live in `ui/src/lib/equipment-family.ts`; the backend only stores the one exception, a switch's `family`:
 
-| Family     | Types                                                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `lighting` | `light_onoff`, `light_dimmable`, `light_color`                                                                         |
-| `openings` | `shutter`, `awning`, `door`, `window`, `gate`, `pool_cover`                                                            |
-| `climate`  | `thermostat`, `heater`, `vmc`                                                                                          |
-| `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                           |
-| `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle` |
-| `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                      |
-| none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`             |
+| Family     | Types                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `lighting` | `light_onoff`, `light_dimmable`, `light_color`                                                                                         |
+| `openings` | `shutter`, `awning`, `door`, `window`, `gate`, `pool_cover`                                                                            |
+| `climate`  | `thermostat`, `heater`, `vmc`                                                                                                          |
+| `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                                           |
+| `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle`, `home_battery` |
+| `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                                      |
+| none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`                             |
 
 ### 2 Equipment vs Device
 
@@ -414,6 +415,25 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 | `power`/`energy` | `power` / `energy`     | as everywhere                                                                                                         |
 
 No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; an on/off reading a device files under `power` is bound as `on`, category `generic`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
+
+### 2j Home battery contract (spec 258)
+
+`src/shared/home-battery-contract.ts` says what a `home_battery` reports. Both points are bound by category, whatever their key:
+
+| Alias           | Category             | Unit | Meaning                             |
+| --------------- | -------------------- | ---- | ----------------------------------- |
+| `battery_power` | `battery_power`      | W    | Signed, **positive while charging** |
+| `battery_level` | `home_battery_level` | %    | State of charge, optional           |
+
+- It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
+- `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
+- One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
+- An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
+- A reading older than its freshness budget is silence, except exactly 0 W while the device is online: a battery that reports on change only rests all night (`isHomeBatteryReadingFresh`).
+
+`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares energy between the sun, the battery, the grid and the house, on energy or on power.
+
+The creation form does not offer the type yet: the energy pages and the surplus arbiter take the battery into account slice by slice (`specs/258-home-battery/plan.md`).
 
 ### 3 Per-binding category override
 
