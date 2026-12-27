@@ -23,6 +23,7 @@ interface Eq {
   enabled: boolean;
   zoneId: string;
   status: string;
+  localProduction?: boolean;
 }
 interface Binding {
   id: string;
@@ -131,7 +132,13 @@ class Home {
     });
   }
 
-  energy(equipmentId: string, value: number, sourceTimestamp?: number, alias = "energy"): void {
+  energy(
+    equipmentId: string,
+    value: number,
+    sourceTimestamp?: number,
+    alias = "energy",
+    derived = false,
+  ): void {
     this.emit({
       type: "equipment.data.changed",
       equipmentId,
@@ -139,6 +146,7 @@ class Home {
       value,
       previous: null,
       ...(sourceTimestamp !== undefined && { sourceTimestamp }),
+      ...(derived && { derived }),
     });
   }
 
@@ -280,6 +288,19 @@ describe("HomeBatteryIntegrator", () => {
     expect(h.at("battery.charged", 0)).toBeCloseTo(10, 6);
   });
 
+  it("does not start from an old value, nor from an offline battery", () => {
+    for (const offline of [false, true]) {
+      vi.setSystemTime(T0 * 1000);
+      const h = new Home({ grid: "main_energy_meter", battery: "home_battery" });
+      h.power(1200);
+      if (offline) h.eqs[1]!.status = "offline";
+      else go(3600);
+      h.start();
+      go(120);
+      expect(h.points.size).toBe(0);
+    }
+  });
+
   it("follows the battery that replaces another", () => {
     const h = home();
     h.power(1200);
@@ -304,7 +325,17 @@ describe("SelfConsumptionWriter with a battery", () => {
   };
   /** A battery delta as the integrator stamps it, without running it. */
   const battery = (h: Home, wh: number, minute: number) =>
-    h.energy("battery", Math.abs(wh), T0 + minute, wh > 0 ? "charged" : "discharged");
+    h.energy("battery", Math.abs(wh), T0 + minute, wh > 0 ? "charged" : "discharged", true);
+  const home258 = (types: Record<string, string>) => {
+    const h = new Home(types);
+    h.bindings.get("battery")!.push({
+      ...h.bindings.get("battery")![0]!,
+      id: "battery:charged",
+      alias: "charged",
+      category: "energy",
+    });
+    return h.start();
+  };
   const writersOnly = (types: Record<string, string>) => {
     const h = new Home(types);
     h.history.init();
@@ -420,6 +451,60 @@ describe("SelfConsumptionWriter with a battery", () => {
     go(200);
     expect(h.at("grid.energy", 300)).toBe(60);
     expect(h.at("sun.autoconso", 300)).toBe(60);
+  });
+
+  it.each(["grid", "sun"])("without a battery, a disabled %s meter writes nothing early", (id) => {
+    const h = writersOnly({ grid: "main_energy_meter", sun: "energy_production_meter" });
+    h.energy("grid", -40);
+    h.energy("sun", 50);
+    go(59);
+    vi.setSystemTime((T0 + 61) * 1000);
+    const meter = h.eqs.find((e) => e.id === id)!;
+    meter.enabled = false;
+    h.emit({ type: "equipment.updated", equipment: meter });
+    expect(h.writes).toEqual([]);
+  });
+
+  it("ignores a counter that a plugin calls `charged`", () => {
+    const h = home258(all);
+    for (let i = 0; i < 24; i++) {
+      h.power(600);
+      h.energy("grid", 20 / 6);
+      h.energy("battery", 123_456 + i, undefined, "charged");
+      go(10);
+    }
+    go(120);
+    expect(h.at("grid.energy", 60)).toBeCloseTo(10, 6);
+    expect(h.at("grid.battery_from_grid", 60)).toBeCloseTo(10, 6);
+    expect(h.at("battery.charged", 60)).toBeCloseTo(10, 6);
+    expect(new Set(h.writes).size).toBe(h.writes.length);
+  });
+
+  it("takes the skipped minutes over half an hour, no further", () => {
+    const from = (minutes: number) => {
+      vi.setSystemTime(T0 * 1000);
+      const h = writersOnly(all);
+      battery(h, 40, 0);
+      go(minutes * 60);
+      h.energy("grid", 45);
+      go(200);
+      return h.at("grid.battery_from_grid", minutes * 60);
+    };
+    expect(from(29)).toBe(40);
+    expect(from(31)).toBe(0);
+  });
+
+  it("keeps a submeter's own production out without a production meter", () => {
+    const h = writersOnly({ grid: "main_energy_meter", battery: "home_battery" });
+    h.add("clamp", "energy_meter");
+    h.eqs.at(-1)!.localProduction = true;
+    h.bindings.set("clamp", [
+      { ...h.bindings.get("clamp")![0]!, alias: "power", category: "power" },
+    ]);
+    h.energy("clamp", 30, undefined, "production");
+    h.energy("grid", 10);
+    go(200);
+    expect(h.at("grid.energy", 0)).toBe(10);
   });
 
   it("does not let the meter's own self-consumption compete with the split", () => {

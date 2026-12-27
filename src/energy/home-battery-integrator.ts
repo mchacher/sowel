@@ -267,6 +267,7 @@ export class HomeBatteryIntegrator {
       value: wh,
       previous: null,
       sourceTimestamp: minuteS,
+      derived: true,
     });
   }
 }

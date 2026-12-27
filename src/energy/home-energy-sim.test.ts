@@ -275,6 +275,26 @@ describe("the stored series with a battery", () => {
     within(at("battery_from_grid"), 3 * 2300 * BATTERY_GAIN, 1);
   });
 
+  it("prices what is bought at the tariff of its minute, across both changes", () => {
+    // Off-peak from 22:00 to 06:00.
+    const evening = sim({ battery: { ...BIG, gridCharge: { fromH: 21, toH: 23, watts: 2300 } } });
+    evening.runUntil(24).stop();
+    vi.setSystemTime(DAY);
+    const dawn = sim({ battery: { ...BIG, gridCharge: { fromH: 5, toH: 7, watts: 2300 } } });
+    dawn.runUntil(8).stop();
+    const cases: [HomeEnergySim, number, string, string][] = [
+      [evening, 21, "grid_hp", "grid_hc"],
+      [evening, 22, "grid_hc", "grid_hp"],
+      [dawn, 5, "grid_hc", "grid_hp"],
+      [dawn, 6, "grid_hp", "grid_hc"],
+    ];
+    for (const [house, hour, paid, other] of cases) {
+      const during = hours(hour, hour + 1);
+      expect(sum(house.series(GRID, paid), during)).toBeGreaterThan(2300);
+      expect(sum(house.series(GRID, other), during)).toBe(0);
+    }
+  });
+
   it("S14: declared at midday, the series start with it and the day stays right", () => {
     const house = sim({ solarW: clearDay(5000) });
     house.runUntil(12.5);
