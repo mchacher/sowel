@@ -4,6 +4,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "scripts/tariffs/**/*.ts", "scripts/services/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*.ts", "scripts/tariffs/**/*.ts", "scripts/services/**/*.ts", "e2e/**/*.ts"],
+  "exclude": ["node_modules", "dist", "e2e/home-energy/demo/*/dist"]
 }

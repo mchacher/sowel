@@ -68,6 +68,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] Sign, level and power agree with the maker's application
 - [ ] Charged and discharged energy of each day within 5 % of the maker's figures, or of a separate meter
 - [ ] The bill of each day equals the import of the grid meter
+- [ ] When comparing with the maker's or the supplier's figures, allow for the net per minute: Sowel stores the difference between what is bought and sold within a minute, so its import and its export both read a little lower (about 0.1 kWh a day each in the simulated house, 0.2 at most)
 - [ ] Findings fixed before slice G starts
 
 ### Slice G: arbiter engine

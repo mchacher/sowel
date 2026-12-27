@@ -29,25 +29,35 @@ const wh = (time: Date, o: Partial<Wh>): Wh => ({
   injection: 0,
   ...o,
 });
-const battery = (o: Partial<Wh>): Partial<Wh> => ({
-  battery_to_house: 0,
-  battery_charged: 0,
-  battery_from_grid: 0,
-  grid_hp: 0,
-  grid_hc: 0,
-  ...o,
-});
+/** A battery's figures as the route gives them: the sums from the tariffs. */
+const battery = (o: Partial<Wh>): Partial<Wh> => {
+  const all = {
+    battery_charged: 0,
+    grid_hp: 0,
+    grid_hc: 0,
+    battery_to_house_hp: 0,
+    battery_to_house_hc: 0,
+    battery_from_grid_hp: 0,
+    battery_from_grid_hc: 0,
+    ...o,
+  };
+  return {
+    ...all,
+    battery_to_house: all.battery_to_house_hp + all.battery_to_house_hc,
+    battery_from_grid: all.battery_from_grid_hp + all.battery_from_grid_hc,
+  };
+};
 const at = (d: number, h = 0) => new Date(2026, 5, d, h);
 
 /** An evening on the battery: 3 kWh used, 1 bought. */
 const EVENING = wh(at(10, 20), {
   hp: 3000,
-  ...battery({ battery_to_house: 2000, grid_hp: 1000 }),
+  ...battery({ battery_to_house_hp: 2000, grid_hp: 1000 }),
 });
 /** A night: 0.5 kWh used, 4 put in the battery. */
 const NIGHT = wh(at(11, 2), {
   hc: 500,
-  ...battery({ battery_charged: 4000, battery_from_grid: 4000, grid_hc: 4500 }),
+  ...battery({ battery_charged: 4000, battery_from_grid_hc: 4000, grid_hc: 4500 }),
 });
 /** The whole day: sun, evening and night in one point. */
 const WHOLE_DAY = wh(at(10), {
@@ -57,8 +67,9 @@ const WHOLE_DAY = wh(at(10), {
   autoconso: 4000,
   ...battery({
     battery_charged: 7000,
-    battery_from_grid: 4000,
-    battery_to_house: 5000,
+    battery_from_grid_hc: 4000,
+    battery_to_house_hp: 4500,
+    battery_to_house_hc: 500,
     grid_hp: 500,
     grid_hc: 4500,
   }),
@@ -68,7 +79,7 @@ const DECLARATION = wh(at(9), {
   hp: 6000,
   hc: 2000,
   autoconso: 3000,
-  ...battery({ battery_to_house: 1000, grid_hp: 1500, grid_hc: 500 }),
+  ...battery({ battery_to_house_hp: 1000, grid_hp: 1500, grid_hc: 500 }),
 });
 
 describe("the bill with a home battery", () => {
@@ -93,7 +104,7 @@ describe("the bill with a home battery", () => {
   it("never lowers a measured import, whatever the meters say", () => {
     const skewed = wh(at(10), { hp: 100, autoconso: 400, ...battery({ grid_hp: 50 }) });
     expect(gridSide(skewed)).toEqual({ hp: 50, hc: 0 });
-    expect(gridSide(wh(at(10), battery({ grid_hc: 70, battery_from_grid: 90 })))).toEqual({
+    expect(gridSide(wh(at(10), battery({ grid_hc: 70, battery_from_grid_hc: 90 })))).toEqual({
       hp: 0,
       hc: 70,
     });
@@ -104,11 +115,21 @@ describe("the bill with a home battery", () => {
     const month = wh(at(1), {
       hp: 3000,
       hc: 500,
-      ...battery({ battery_to_house: 2000, battery_from_grid: 4000, grid_hp: 1000, grid_hc: 4500 }),
+      ...battery({
+        battery_to_house_hp: 2000,
+        battery_from_grid_hc: 4000,
+        grid_hp: 1000,
+        grid_hc: 4500,
+      }),
     });
     const days = [EVENING, NIGHT];
     const [p] = pricePoints([month], versions, { monthly: true, daily: days });
-    expect(p).toMatchObject({ cost_grid_hp: 0.2, cost_grid_hc: 1.35 });
+    expect(p).toMatchObject({
+      cost_grid_hp: 0.2,
+      cost_grid_hc: 1.35,
+      cost_battery_to_house: 0.4,
+      cost_battery_from_grid: 1.2,
+    });
     expect(priceTotals(monthlyPricingPoints([month], versions, days), versions).cost_total).toBe(
       1.55,
     );
@@ -197,7 +218,7 @@ describe("the Bilan with a home battery", () => {
 
   it("a charge while the house reads 0 is still paid", () => {
     const [p] = pricePoints(
-      [wh(at(11, 3), battery({ battery_from_grid: 900, grid_hc: 900 }))],
+      [wh(at(11, 3), battery({ battery_from_grid_hc: 900, grid_hc: 900 }))],
       FLAT,
     );
     const sp = splitPoint(p!);
@@ -216,12 +237,81 @@ describe("the Bilan with a home battery", () => {
     const rows = usageRows([row("a", 0.75), row("b", 0.25)], priced);
     const paid = rows.reduce((s, r) => s + r.paid, 0);
     const avoided = rows.reduce((s, r) => s + r.avoided, 0);
-    // The bill is 0.55 € for 5 kWh, 4 of them in the battery.
-    expect(paid).toBeCloseTo(0.11, 3);
-    expect(avoided).toBeCloseTo(1.79, 3);
+    // The bill is 0.55 €, 0.40 € of it for the 4 kWh put in the battery.
+    expect(paid).toBeCloseTo(0.15, 3);
+    expect(avoided).toBeCloseTo(1.75, 3);
     expect(paid + avoided).toBeCloseTo(
       priced.reduce((s, p) => s + p.cost_total, 0),
       3,
     );
+  });
+
+  it("the usages of a day pay the bill less the charge, both prices apart", () => {
+    // 10 kWh bought at night for the battery; for the house 3 in peak hours, 1 off-peak.
+    const day = wh(at(10), {
+      hp: 3000,
+      hc: 1000,
+      ...battery({
+        battery_charged: 10_000,
+        battery_from_grid_hc: 10_000,
+        grid_hp: 3000,
+        grid_hc: 11_000,
+      }),
+    });
+    const priced = pricePoints([day], [version("v", null, 0.25, 0.16)]);
+    const all = { id: "a", name: "a", colorIndex: 0, points: [{ time: day.time, wh: 4000 }] };
+    expect(usageRows([all], priced)[0]).toMatchObject({ paid: 0.91, avoided: 0 });
+  });
+
+  it("a usage never pays more than its own cost, nor less than nothing", () => {
+    const paidShare = (o: Partial<Wh>) =>
+      splitPoint(pricePoints([wh(at(10), o)], FLAT)[0]!).battery!.paidShare;
+    // The grid meter reads more than the house used: a skew, or a lag.
+    expect(paidShare({ hp: 100, ...battery({ grid_hp: 900 }) })).toBe(1);
+    const charge = battery({ grid_hp: 50, battery_from_grid_hp: 90, battery_to_house_hp: 50 });
+    expect(paidShare({ hp: 100, autoconso: 100, ...charge })).toBe(0);
+    expect(paidShare(battery({ grid_hp: 900 }))).toBe(0);
+  });
+
+  it("gives the same split from hours, days and a month", () => {
+    const hours = Array.from({ length: 48 }, (_, h) => {
+      const peak = h % 24 >= 6 && h % 24 < 22;
+      const noon = h % 24 >= 10 && h % 24 < 16;
+      const t = peak ? "hp" : "hc";
+      if (noon) return wh(at(10, h), { hp: 700, prod: 900, autoconso: 700, ...battery({}) });
+      const night = h % 24 < 3;
+      return wh(at(10, h), {
+        [t]: 600,
+        ...battery(
+          night
+            ? { [`grid_${t}`]: 2600, [`battery_from_grid_${t}`]: 2000 }
+            : { [`grid_${t}`]: 200, [`battery_to_house_${t}`]: 400 },
+        ),
+      });
+    });
+    const merge = (points: Wh[]): Wh => {
+      const out = { ...points[0]! } as Record<string, number | string>;
+      for (const p of points.slice(1)) {
+        for (const [k, v] of Object.entries(p)) {
+          if (typeof v === "number") out[k] = (out[k] as number) + v;
+        }
+      }
+      return out as unknown as Wh;
+    };
+    const split = (points: Wh[]) => {
+      const all = pricePoints(points, FLAT).map(splitPoint);
+      const sum = (of: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + of(s), 0);
+      return [
+        sum((s) => s.paidHp + s.paidHc),
+        sum((s) => s.avoided),
+        sum((s) => s.battery!.avoided),
+      ];
+    };
+    const byHour = split(hours);
+    // 6 hours a day of sun at 0.20.
+    expect(byHour[1]).toBeCloseTo(2 * 6 * 0.7 * 0.2, 3);
+    for (const points of [[hours.slice(0, 24), hours.slice(24)].map(merge), [merge(hours)]]) {
+      split(points).forEach((v, i) => expect(v).toBeCloseTo(byHour[i]!, 3));
+    }
   });
 });

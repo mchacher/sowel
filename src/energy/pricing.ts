@@ -214,7 +214,13 @@ function monthCrossesChange(versions: TariffVersion[], time: string): boolean {
 
 type UnpricedPoint = Omit<
   EnergyPoint,
-  "cost_hp" | "cost_hc" | "cost_total" | "cost_grid_hp" | "cost_grid_hc"
+  | "cost_hp"
+  | "cost_hc"
+  | "cost_total"
+  | "cost_grid_hp"
+  | "cost_grid_hc"
+  | "cost_battery_to_house"
+  | "cost_battery_from_grid"
 >;
 
 /** Does this point carry a home battery's figures (spec 258)? */
@@ -254,8 +260,29 @@ export function pricePoints(
     if (!hasBatteryFigures(p)) return { ...p, ...cost };
     // Spec 258: the import has its own price, it no longer follows from the
     // consumption's (a night charge, a house fed by the battery).
-    const paid = priceTotals(perVersion ?? [p], sorted);
-    return { ...p, ...cost, cost_grid_hp: paid.cost_hp, cost_grid_hc: paid.cost_hc };
+    const priced = perVersion ?? [p];
+    const paid = priceTotals(priced, sorted);
+    const costOf = (wh: (d: UnpricedPoint) => { hp?: number; hc?: number }) =>
+      costOfGroups(
+        groupByVersion(
+          priced.map((d) => ({ time: d.time, hp: wh(d).hp ?? 0, hc: wh(d).hc ?? 0 })),
+          sorted,
+        ),
+      ).cost_total;
+    return {
+      ...p,
+      ...cost,
+      cost_grid_hp: paid.cost_hp,
+      cost_grid_hc: paid.cost_hc,
+      cost_battery_to_house: costOf((d) => ({
+        hp: d.battery_to_house_hp,
+        hc: d.battery_to_house_hc,
+      })),
+      cost_battery_from_grid: costOf((d) => ({
+        hp: d.battery_from_grid_hp,
+        hc: d.battery_from_grid_hc,
+      })),
+    };
   });
 }
 

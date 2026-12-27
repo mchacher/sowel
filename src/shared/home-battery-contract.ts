@@ -66,6 +66,8 @@ export const HOME_BATTERY_SERIES = { charged: "charged", discharged: "discharged
 export const GRID_BATTERY_SERIES = {
   importHp: "grid_hp",
   importHc: "grid_hc",
-  batteryToHouse: "battery_to_house",
-  batteryFromGrid: "battery_from_grid",
+  batteryToHouseHp: "battery_to_house_hp",
+  batteryToHouseHc: "battery_to_house_hc",
+  batteryFromGridHp: "battery_from_grid_hp",
+  batteryFromGridHc: "battery_from_grid_hc",
 } as const;

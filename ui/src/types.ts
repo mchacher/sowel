@@ -2182,6 +2182,11 @@ export interface EnergyPoint {
   /** The measured grid import, per tariff. */
   grid_hp?: number;
   grid_hc?: number;
+  /** The two shares above, per tariff: each is the sum of its two. */
+  battery_to_house_hp?: number;
+  battery_to_house_hc?: number;
+  battery_from_grid_hp?: number;
+  battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € (spec 123)
@@ -2189,6 +2194,10 @@ export interface EnergyPoint {
    *  house used, whatever fed it. Present with `grid_hp` and `grid_hc`. */
   cost_grid_hp?: number;
   cost_grid_hc?: number;
+  /** Spec 258: € that what the battery gave the house would have cost, and € paid
+   *  to charge it from the grid. */
+  cost_battery_to_house?: number;
+  cost_battery_from_grid?: number;
 }
 
 export interface EnergyTotals {

@@ -14,9 +14,11 @@ import {
   HomeEnergySim,
   type HomeEnergySimOptions,
 } from "../../test-helpers/home-energy-sim.js";
+import { localDateStr } from "../../shared/local-date.js";
 import { createMigratedTestDb } from "../../test-helpers/migrations.js";
 import type {
   EnergyBilanResponse,
+  EnergyByUsageResponse,
   EnergyHistoryResponse,
   TariffConfig,
 } from "../../shared/types.js";
@@ -89,11 +91,14 @@ function queryStored(house: HomeEnergySim, flux: string) {
 describe("the bill of a simulated house, through the routes", () => {
   let app: FastifyInstance | null = null;
   let fluxLog: string[] = [];
+  /** Buckets with nothing in them. */
+  let emptyBuckets: string[] = [];
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(DAY);
     fluxLog = [];
+    emptyBuckets = [];
   });
   afterEach(async () => {
     vi.useRealTimers();
@@ -114,6 +119,7 @@ describe("the bill of a simulated house, through the routes", () => {
           getQueryApi: () => ({
             iterateRows: async function* (flux: string) {
               fluxLog.push(flux);
+              if (emptyBuckets.some((b) => flux.includes(`from(bucket: "${b}")`))) return;
               for (const row of queryStored(house, flux)) {
                 yield { values: row, tableMeta: { toObject: () => row } };
               }
@@ -140,7 +146,8 @@ describe("the bill of a simulated house, through the routes", () => {
     };
     return {
       history: await get<EnergyHistoryResponse>("history"),
-      bilan: await get<EnergyBilanResponse>("bilan"),
+      bilan: period === "week" ? null! : await get<EnergyBilanResponse>("bilan"),
+      byUsage: await get<EnergyByUsageResponse>("by-usage"),
     };
   }
 
@@ -247,7 +254,7 @@ describe("the bill of a simulated house, through the routes", () => {
   it("bills an hour that charged the battery while the house read 0", async () => {
     const house = sim();
     const at = DAY.getTime() / 1000 + 3 * 3600;
-    const stored = { energy_hc: 0, grid_hc: 900, battery_from_grid: 900 };
+    const stored = { energy_hc: 0, grid_hc: 900, battery_from_grid_hc: 900 };
     for (const [alias, value] of Object.entries(stored)) {
       house.points.push({ equipmentId: "grid", alias, value, at });
     }
@@ -270,5 +277,133 @@ describe("the bill of a simulated house, through the routes", () => {
     expect((await read(house)).history.totals.total_battery_charged).toBe(
       totals.total_battery_charged,
     );
+  });
+
+  const chargedQuery = () => fluxLog.find((f) => f.includes('"charged"'))!;
+
+  it.each([
+    ["day", "sowel-energy-hourly", "1h", [2026, 5, 1], [2026, 5, 2]],
+    ["week", "sowel-energy-hourly", "1d", [2026, 5, 1], [2026, 5, 8]],
+    ["month", "sowel-energy-daily", "1d", [2026, 5, 1], [2026, 6, 1]],
+    ["year", "sowel-energy-daily", "1mo", [2026, 0, 1], [2027, 0, 1]],
+  ] as [string, string, string, [number, number, number], [number, number, number]][])(
+    "reads the charge of a %s where and as its consumption is",
+    async (period, bucket, every, from, to) => {
+      const house = sim({ battery: BIG }).runUntil(24);
+      house.stop();
+      const { history } = await read(house, period);
+      const flux = chargedQuery();
+      expect(flux).toContain(`from(bucket: "${bucket}")`);
+      expect(flux).toContain(
+        `range(start: ${new Date(...from).toISOString()}, stop: ${new Date(...to).toISOString()})`,
+      );
+      expect(flux).toContain(`every: ${every},`);
+      expect(flux).toContain('timeSrc: "_start"');
+      expect(flux).toContain('r.category == "energy"');
+      // Its figures land in their own point.
+      const charged = house.stored("battery", "charged");
+      const inPoints = history.points.map((p) => p.battery_charged ?? 0);
+      near(
+        inPoints.reduce((a, b) => a + b, 0),
+        charged,
+        0.01,
+      );
+      if (period === "day") {
+        expect(inPoints[2]).toBeLessThan(50);
+        expect(inPoints[9]).toBeGreaterThan(1000);
+      } else {
+        const first = history.points.findIndex((p) => p.battery_charged);
+        expect(new Date(history.points[first]!.time)).toEqual(DAY);
+      }
+    },
+  );
+
+  it("reads the charge in the bucket that answered for the consumption", async () => {
+    // A recent day is read raw, then in the hourly bucket.
+    vi.useRealTimers();
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    vi.useFakeTimers();
+    vi.setSystemTime(date);
+    const house = sim({ battery: BIG }).runUntil(24);
+    house.stop();
+    emptyBuckets = ["sowel"];
+    const { history } = await read(house, "day", localDateStr(date));
+    expect(chargedQuery()).toContain('from(bucket: "sowel-energy-hourly")');
+    expect(history.totals.total_battery_charged).toBeGreaterThan(1000);
+  });
+
+  it("the year, the month and the days tell the same story", async () => {
+    const house = sim({
+      solarW: clearDay(2500),
+      battery: { ...BIG, gridCharge: { fromH: 25, toH: 28, watts: 2300 } },
+    });
+    house.runUntil(72).stop();
+    const month = (await read(house, "month")).bilan;
+    await app!.close();
+    const { bilan: year, history } = await read(house, "year");
+    const days = { paid: 0, sun: 0, battery: 0 };
+    for (const d of ["01", "02", "03"]) {
+      await app!.close();
+      const { bilan } = await read(house, "day", `2026-06-${d}`);
+      days.paid += bilan.bill.total;
+      days.sun += bilan.avoided;
+      days.battery += bilan.batteryAvoided!;
+    }
+    near(days.paid, real(house).bill, 1);
+    for (const bilan of [month, year]) {
+      near(bilan.bill.total, days.paid, 0, 0.006);
+      near(bilan.avoided, days.sun, 0, 0.006);
+      near(bilan.batteryAvoided!, days.battery, 0, 0.006);
+    }
+    expect(history.points).toHaveLength(12);
+    expect(history.points.map((p) => p.battery_to_house !== undefined)).toEqual(
+      history.points.map((_, i) => i === 5),
+    );
+    near(history.totals.total_battery_charged!, house.stored("battery", "charged"), 0.01);
+  });
+
+  it("by usage: the house's use is shared, the charge belongs to nobody", async () => {
+    const house = sim({
+      solarW: clearDay(1500),
+      battery: { ...BIG, gridCharge: { fromH: 1, toH: 4, watts: 2300 } },
+      loads: [{ id: "fridge", type: "energy_meter", watts: 0 }],
+    }).runUntil(24);
+    house.stop();
+    // What the submeter integrator would have stored: 100 W all day.
+    for (let m = 0; m < 24 * 60; m++) {
+      const at = DAY.getTime() / 1000 + m * 60;
+      house.points.push({ equipmentId: "fridge", alias: "energy", value: 100 / 60, at });
+    }
+    for (const period of ["day", "month"]) {
+      const { history, bilan, byUsage } = await read(house, period);
+      await app!.close();
+      const sum = (of: (p: (typeof history.points)[number]) => number | undefined) =>
+        history.points.reduce((s, p) => s + (of(p) ?? 0), 0);
+      const used = sum((p) => p.hp + p.hc);
+      // The use of the house, not its purchases, and at the price of its hours.
+      expect(byUsage.totals.total).toBeCloseTo(used, 3);
+      expect(byUsage.totals.byEquipment.fridge).toBeCloseTo(2400, 3);
+      near(
+        byUsage.totals.totalCost,
+        sum((p) => p.cost_total),
+        0,
+        0.001,
+      );
+
+      const rows = bilan.usage;
+      expect(rows.map((r) => r.id).sort()).toEqual(["fridge", null]);
+      const paid = rows.reduce((s, r) => s + r.paid, 0);
+      const avoided = rows.reduce((s, r) => s + r.avoided, 0);
+      const charge = sum((p) => p.cost_battery_from_grid);
+      expect(charge).toBeGreaterThan(1);
+      near(paid, bilan.bill.total - charge, 0, 0.005);
+      near(
+        paid + avoided,
+        sum((p) => p.cost_total),
+        0,
+        0.005,
+      );
+    }
   });
 });

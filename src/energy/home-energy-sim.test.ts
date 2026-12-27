@@ -207,15 +207,17 @@ describe("the stored series with a battery", () => {
     within(stored("energy"), house.asMetered().house, 0.5);
     within(stored("energy_hp") + stored("energy_hc"), stored("energy"), 0.01);
     within(imported, bought(house), 1);
-    // The identity the bill rests on.
-    within(
-      stored("energy") -
-        house.stored(SOLAR, "autoconso") -
-        stored("battery_to_house") +
-        stored("battery_from_grid"),
-      imported,
-      0.01,
+    // The identity the bill rests on, at each tariff: what neither the grid nor
+    // the battery gave the house is the sun.
+    const sun = ["hp", "hc"].map(
+      (t) =>
+        stored(`energy_${t}`) -
+        stored(`battery_to_house_${t}`) -
+        (stored(`grid_${t}`) - stored(`battery_from_grid_${t}`)),
     );
+    within(sun[0]! + sun[1]!, house.stored(SOLAR, "autoconso"), 0.01);
+    // The panels only shine in peak hours here.
+    within(sun[1]!, 0, 0);
     expect(house.points.every((p) => p.value >= 0)).toBe(true);
     expect(house.rewrittenPoints()).toEqual([]);
   };
@@ -247,7 +249,11 @@ describe("the stored series with a battery", () => {
     const truth = house.truthTotal();
     within(house.stored(BATTERY, "charged"), truth.charged * BATTERY_GAIN, 0.2);
     within(house.stored(BATTERY, "discharged"), truth.discharged * BATTERY_GAIN, 0.2);
-    within(house.stored(GRID, "battery_to_house"), truth.batteryToHouse, 5);
+    within(
+      house.stored(GRID, "battery_to_house_hp") + house.stored(GRID, "battery_to_house_hc"),
+      truth.batteryToHouse,
+      5,
+    );
   });
 
   it("a grid meter polled every 5 minutes: the minutes it skipped are not lost", () => {
@@ -272,7 +278,8 @@ describe("the stored series with a battery", () => {
     within(at("energy"), 3 * 280 + 3 * 2300 * (1 - BATTERY_GAIN), 1);
     within(at("grid_hc"), 3 * (2300 + 280), 1);
     expect(at("grid_hp")).toBe(0);
-    within(at("battery_from_grid"), 3 * 2300 * BATTERY_GAIN, 1);
+    within(at("battery_from_grid_hc"), 3 * 2300 * BATTERY_GAIN, 1);
+    expect(at("battery_from_grid_hp")).toBe(0);
   });
 
   it("prices what is bought at the tariff of its minute, across both changes", () => {
