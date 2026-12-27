@@ -335,6 +335,7 @@
   "equipments.type.ev_charger": "EV charger",
   "equipments.type.electric_vehicle": "Electric vehicle",
   "equipments.type.home_battery": "Home battery",
+  "homeBattery.name": "Battery",
   "homeBattery.charging": "Charging",
   "homeBattery.discharging": "Discharging",
   "homeBattery.idle": "At rest",
