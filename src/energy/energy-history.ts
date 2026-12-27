@@ -136,10 +136,53 @@ function addTo(sums: Map<string, number>, time: string, wh: number): void {
 }
 
 /**
+ * The production per window, by its start; empty without a production Equipment.
+ * Same bucket-fallback logic as the consumption side: when period=day
+ * the primary bucket is raw (7d retention), but a backfill — or simply
+ * the live downsample — may have written the data only to
+ * `-energy-hourly`. Fall back to it when the primary bucket is empty.
+ */
+async function loadProduction(
+  ctx: EnergyReadCtx,
+  buckets: string[],
+  from: Date,
+  to: Date,
+  resolution: Resolution,
+): Promise<Map<string, ProductionPoint>> {
+  const prodMap = new Map<string, ProductionPoint>();
+  if (!ctx.productionEquipmentId) return prodMap;
+  // Spec 195 — what a submeter's local production produced is production
+  // too, and already inside autoconso / injection. Read from every
+  // submeter, whatever its flag says TODAY: unticking it must not strip
+  // past production while the autoconso written at the time keeps it.
+  // `production` is the integrator's alias; a meter carrying a binding of
+  // that name is left out so a device series is never mistaken for it.
+  const localProducerIds = ctx.equipmentManager
+    .getAll()
+    .filter((eq) => !NON_SUBMETER_TYPES.has(eq.type))
+    .filter((eq) =>
+      ctx.equipmentManager.getDataBindingsWithValues(eq.id).every((b) => b.alias !== "production"),
+    )
+    .map((eq) => eq.id);
+  for (const b of buckets) {
+    const prodPoints = await queryProductionPoints(
+      { ...ctx, bucket: b, from, to, resolution },
+      ctx.productionEquipmentId,
+      localProducerIds,
+    );
+    for (const p of prodPoints) {
+      prodMap.set(p.time, p);
+    }
+    if (prodMap.size > 0) break;
+  }
+  return prodMap;
+}
+
+/**
  * The history points of [from, to) at `resolution`: consumption HP/HC,
  * production, self-consumption, injection and their € (spec 123), one per
  * expected bucket (spec 119). `buckets` are tried in order until one has data.
- * Extracted unchanged from GET /energy/history (spec 200).
+ * `charged` also reads what charged the home battery (spec 258).
  */
 export async function loadEnergyPoints(
   ctx: EnergyReadCtx,
@@ -147,6 +190,7 @@ export async function loadEnergyPoints(
   from: Date,
   to: Date,
   resolution: Resolution,
+  options: { charged?: boolean } = {},
 ): Promise<EnergyPoint[]> {
   const windows = (bucket: string) => ({ ...ctx, bucket, from, to, resolution });
   let hpHcPoints: ConsumptionPoint[] = [];
@@ -178,46 +222,14 @@ export async function loadEnergyPoints(
   }
   consumptionPoints.sort((a, b) => a.time.localeCompare(b.time));
 
-  // Spec 258: what charged the battery, only when the period has a battery's
-  // figures. A house without one runs no extra query.
-  const chargedByTime = hpHcPoints.some((p) => p.battery)
-    ? await queryBatteryCharged(windows(hpHcBucket), ctx.equipmentManager)
-    : new Map<string, number>();
-
-  // Query production data if production Equipment exists.
-  // Same bucket-fallback logic as the consumption side: when period=day
-  // the primary bucket is raw (7d retention), but a backfill — or simply
-  // the live downsample — may have written the data only to
-  // `-energy-hourly`. Fall back to it when the primary bucket is empty.
-  const prodMap = new Map<string, ProductionPoint>();
-  if (ctx.productionEquipmentId) {
-    // Spec 195 — what a submeter's local production produced is production
-    // too, and already inside autoconso / injection. Read from every
-    // submeter, whatever its flag says TODAY: unticking it must not strip
-    // past production while the autoconso written at the time keeps it.
-    // `production` is the integrator's alias; a meter carrying a binding of
-    // that name is left out so a device series is never mistaken for it.
-    const localProducerIds = ctx.equipmentManager
-      .getAll()
-      .filter((eq) => !NON_SUBMETER_TYPES.has(eq.type))
-      .filter((eq) =>
-        ctx.equipmentManager
-          .getDataBindingsWithValues(eq.id)
-          .every((b) => b.alias !== "production"),
-      )
-      .map((eq) => eq.id);
-    for (const b of buckets) {
-      const prodPoints = await queryProductionPoints(
-        windows(b),
-        ctx.productionEquipmentId,
-        localProducerIds,
-      );
-      for (const p of prodPoints) {
-        prodMap.set(p.time, p);
-      }
-      if (prodMap.size > 0) break;
-    }
-  }
+  // Spec 258: what charged the battery is read on demand, and only when the
+  // period has a battery's figures. A house without one runs no extra query.
+  const [chargedByTime, prodMap] = await Promise.all([
+    options.charged && hpHcPoints.some((p) => p.battery)
+      ? queryBatteryCharged(windows(hpHcBucket), ctx.equipmentManager)
+      : null,
+    loadProduction(ctx, buckets, from, to, resolution),
+  ]);
 
   // Spec 119 — always return N buckets for the period.  Walk the
   // expected bucket times in local TZ and zero-fill any bucket
@@ -249,7 +261,7 @@ export async function loadEnergyPoints(
       ...(conso?.battery
         ? {
             battery_to_house: conso.battery.battery_to_house_hp + conso.battery.battery_to_house_hc,
-            battery_charged: chargedByTime.get(time) ?? 0,
+            ...(chargedByTime ? { battery_charged: chargedByTime.get(time) ?? 0 } : {}),
             battery_from_grid:
               conso.battery.battery_from_grid_hp + conso.battery.battery_from_grid_hc,
             ...conso.battery,
@@ -274,8 +286,9 @@ export async function loadPricedPoints(
   from: Date,
   to: Date,
   resolution: Resolution,
+  options: { charged?: boolean } = {},
 ): Promise<{ points: EnergyPoint[]; pricingPoints: EnergyPoint[] }> {
-  const points = await loadEnergyPoints(ctx, buckets, from, to, resolution);
+  const points = await loadEnergyPoints(ctx, buckets, from, to, resolution, options);
   if (resolution !== "1mo" || !monthlyNeedsDaily(ctx.versions, from, to)) {
     return { points, pricingPoints: points };
   }

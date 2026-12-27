@@ -309,6 +309,8 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
       house.stop();
       const { history } = await read(house, period);
       const flux = chargedQuery();
+      // The history alone reads it: the Bilan and the usages show nothing of it.
+      expect(fluxLog.filter((f) => f.includes('"charged"'))).toHaveLength(1);
       expect(flux).toContain(`from(bucket: "${bucket}")`);
       expect(flux).toContain(
         `range(start: ${new Date(...from).toISOString()}, stop: ${new Date(...to).toISOString()})`,

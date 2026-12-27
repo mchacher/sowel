@@ -332,6 +332,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
         from,
         to,
         resolution,
+        { charged: true },
       );
 
       const totals = computeTotals(points, pricingPoints, versions);

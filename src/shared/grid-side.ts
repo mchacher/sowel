@@ -10,10 +10,10 @@ export type StoredBatteryFigures = Record<
   number
 >;
 
-/** The Wh a point carries with a home battery: all of them, or none. */
+/** The Wh a point carries with a home battery: all of them, or none.
+ *  `battery_charged` is apart: only `/energy/history` reads it. */
 export interface BatteryFigures extends StoredBatteryFigures {
   battery_to_house: number;
-  battery_charged: number;
   battery_from_grid: number;
 }
 

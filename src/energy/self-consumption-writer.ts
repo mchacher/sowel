@@ -28,6 +28,9 @@ const CARRY_MAX_S = 1800;
 /** Battery minutes kept for an aligned window that arrives late (s). */
 const BATTERY_KEEP_S = 48 * 3600;
 
+/** What a written point needs of its meter. */
+type Meter = { id: string; zoneId: string };
+
 type EnergyRole = "grid" | "solar" | "local" | "battery";
 
 const INPUT_ALIASES: ReadonlySet<string> = new Set([
@@ -405,14 +408,17 @@ export class SelfConsumptionWriter {
 
     const localWh = this.carriedLocalWh + bucket.localWh;
     this.carriedLocalWh = 0;
+    const equipments = this.equipmentManager.getAll();
+    const meter = (type: string) => equipments.find((e) => e.type === type && e.enabled) ?? null;
+    const productionMeter = meter("energy_production_meter");
     // Without a production meter the sun has no series to be stored in, so it
     // stays unknown, as it is without a battery.
-    const solar = this.findProductionEquipment()
-      ? bucket.solarWh + localWh + this.takeCarriedSolar(bucket)
-      : 0;
+    const solar = productionMeter ? bucket.solarWh + localWh + this.takeCarriedSolar(bucket) : 0;
     const flows = splitHomeFlows({ grid: bucket.gridWh, solar, battery: this.takeBattery(bucket) });
 
     this.writePoints({
+      productionMeter,
+      gridMeter: meter("main_energy_meter"),
       autoconso: flows.solarToHouse,
       injection: flows.solarToGrid + flows.batteryToGrid,
       household: flows.house,
@@ -456,6 +462,8 @@ export class SelfConsumptionWriter {
   }
 
   private writePoints(args: {
+    productionMeter: Meter | null;
+    gridMeter: Meter | null;
     autoconso: number;
     injection: number;
     household: number;
@@ -465,8 +473,7 @@ export class SelfConsumptionWriter {
   }): void {
     if (!this.influxClient.isConnected()) return;
 
-    const prodEquipment = this.findProductionEquipment();
-    const gridEquipment = this.findGridEquipment();
+    const { productionMeter: prodEquipment, gridMeter: gridEquipment } = args;
     if (!prodEquipment && !this.ownsGrid) return;
 
     const { autoconso, injection, household, withBattery, sourceTimestamp, windowS } = args;
@@ -545,22 +552,6 @@ export class SelfConsumptionWriter {
       .floatField("value_number", args.value)
       .timestamp(args.sourceTimestamp);
     this.influxClient.writePoint(point);
-  }
-
-  private findProductionEquipment(): { id: string; zoneId: string } | null {
-    const eq = this.equipmentManager
-      .getAll()
-      .find((e) => e.type === "energy_production_meter" && e.enabled);
-    if (!eq) return null;
-    return { id: eq.id, zoneId: eq.zoneId };
-  }
-
-  private findGridEquipment(): { id: string; zoneId: string } | null {
-    const eq = this.equipmentManager
-      .getAll()
-      .find((e) => e.type === "main_energy_meter" && e.enabled);
-    if (!eq) return null;
-    return { id: eq.id, zoneId: eq.zoneId };
   }
 }
 

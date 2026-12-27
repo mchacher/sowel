@@ -504,6 +504,16 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.seconds("grid.grid_hp")).toEqual([60]);
   });
 
+  it("lists the equipments once per written minute", () => {
+    const h = writersOnly(all);
+    h.energy("grid", 10);
+    go(119);
+    const getAll = vi.spyOn(h.manager, "getAll");
+    go(1);
+    expect(h.at("grid.energy", 0)).toBe(10);
+    expect(getAll).toHaveBeenCalledTimes(1);
+  });
+
   it("has one author for the grid series without a production meter", () => {
     const h = writersOnly({ grid: "main_energy_meter", battery: "home_battery" });
     for (let m = 0; m < 5; m++) {
