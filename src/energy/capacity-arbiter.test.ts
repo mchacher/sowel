@@ -898,6 +898,51 @@ describe("capacity arbiter", () => {
     expect(h.arbiter.getPublicState().journal.map((j) => j.kind)).toContain("unclaimed-run-ended");
   });
 
+  // Spec 264 — two readings in one of the on/off categories: whose is the load's?
+  it.each([
+    [
+      "a pool heat pump: its mode, not the filtration relay",
+      [
+        { alias: "mode", category: "appliance_state", value: "ON" },
+        { alias: "filtration_state", category: "on_off_state", value: true },
+      ],
+      "mode",
+    ],
+    [
+      "a charger: its own state, not the relay bound before it",
+      [
+        { alias: "relay", category: "on_off_state", value: true },
+        { alias: "state", category: "appliance_state", value: true },
+      ],
+      "state",
+    ],
+    [
+      "a thermostat: its on/off, not the watts of its clamp",
+      [
+        { alias: "power", category: "power", value: 900 },
+        { alias: "state", category: "on_off_state", value: true },
+      ],
+      "state",
+    ],
+  ])("reads the run state of %s", (_, bindings, own) => {
+    for (const alias of bindings.map((b) => b.alias)) {
+      const h = makeHarness({ bindings: { pac: bindings } });
+      h.feedMeter(-100);
+      h.order("pac", true, { kind: "recipe", instanceId: "i1" });
+      h.eventBus.emit({
+        type: "equipment.data.changed",
+        equipmentId: "pac",
+        alias,
+        value: false,
+        previous: null,
+      });
+      const ended = h.arbiter
+        .getPublicState()
+        .journal.some((j) => j.kind === "unclaimed-run-ended");
+      expect(ended, alias).toBe(alias === own);
+    }
+  });
+
   it("a boolean value on a non-state alias is not read as the run state", () => {
     // A load can expose other boolean aliases (window detection, child lock…);
     // only the state binding may close a run or feed the running flag.

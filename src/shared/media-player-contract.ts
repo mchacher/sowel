@@ -115,10 +115,16 @@ export function mediaPlayerHasPanel(
 
 /**
  * The binding that says whether the player is on, whatever its alias. Never a
- * `state` that means something else (« playing »).
+ * `state` that means something else (« playing »), nor the relay of a plug
+ * bound beside the player (before spec 256, the API bound it too).
  */
-export function mediaPlayerOnBinding<T extends { category?: string | null }>(
+export function mediaPlayerOnBinding<T extends { category?: string | null; deviceId?: string }>(
   bindings: readonly T[],
 ): T | undefined {
-  return bindings.find((b) => b.category === "on_off_state");
+  const onOff = bindings.filter((b) => b.category === "on_off_state");
+  if (onOff.length < 2) return onOff[0];
+  const players = new Set(
+    bindings.filter((b) => b.category?.startsWith("media_")).map((b) => b.deviceId),
+  );
+  return onOff.find((b) => players.has(b.deviceId)) ?? onOff[0];
 }

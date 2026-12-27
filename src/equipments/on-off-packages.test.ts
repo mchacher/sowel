@@ -167,6 +167,14 @@ const CASES: [string, EquipmentType, (onOff: string) => Shape[], string, string[
       "volume: media_volume",
     ],
   ],
+  // What SmartThings publishes for a dryer or a dishwasher.
+  [
+    "a machine with nothing but its on/off",
+    "appliance",
+    (n) => [{ data: [["power", n, "boolean"]], orders: [] }],
+    "power",
+    ["on: on_off_state"],
+  ],
   [
     "a washer on a metering plug",
     "washing_machine",
@@ -268,15 +276,17 @@ describe("a recipe package (spec 264)", () => {
   const dirs: string[] = [];
   afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-  /** Loads a recipe from a package on disk; the context its instance gets. */
-  async function contextOf(sowelVersion: string | undefined): Promise<RecipeContext> {
+  /** Loads a recipe from a package on disk. */
+  async function load(sowelVersion: string | undefined): Promise<RecipeManager> {
     const dir = mkdtempSync(join(tmpdir(), "sowel-recipe-"));
     dirs.push(dir);
     mkdirSync(join(dir, "dist"));
     writeFileSync(
       join(dir, "dist/index.js"),
       `export const createRecipe = () => ({
-         id: "watch", name: "Watch", description: "", slots: [],
+         id: "watch", name: "Watch", description: "",
+         slots: [{ id: "eq", name: "", description: "", type: "equipment", required: false }],
+         publishes: [{ slot: "eq", alias: "wet", type: "boolean", category: "light_state" }],
          validate() {},
          createInstance: (_params, ctx) => { globalThis.__watch = ctx; return { stop() {} }; },
        });`,
@@ -296,6 +306,12 @@ describe("a recipe package (spec 264)", () => {
       getById: () => ({ enabled: true, manifest: { sowelVersion } }),
     } as unknown as PackageManager;
     await new RecipeLoader(packages, recipes, logger).loadNewlyInstalled("watch");
+    return recipes;
+  }
+
+  /** The context an instance of that recipe gets. */
+  async function contextOf(sowelVersion: string | undefined): Promise<RecipeContext> {
+    const recipes = await load(sowelVersion);
     recipes.createInstance("watch", {});
     return (globalThis as unknown as { __watch: RecipeContext }).__watch;
   }
@@ -313,6 +329,13 @@ describe("a recipe package (spec 264)", () => {
     expect(manager.getAllWithDetails()[0].dataBindings[0].category).toBe(category);
     // The rest of Sowel never sees the former name.
     expect(readings(lamp.id)).toEqual(["state: on_off_state"]);
+  });
+
+  it("written for an older Sowel publishes under the current name", async () => {
+    const recipes = await load(undefined);
+    expect(recipes.getRecipes().find((r) => r.id === "watch")!.publishes).toMatchObject([
+      { alias: "wet", category: "on_off_state" },
+    ]);
   });
 
   it("an older one still finds a lit lamp bound under a name of its own", async () => {

@@ -31,14 +31,14 @@ A user never has to update the packages because of this change. That is what mak
 - FR1. `on_off_state` is the only category Sowel stores, reads and sends for on/off.
 - FR2. A device declared with `light_state`, or with a boolean `power`, is stored with `on_off_state`. Same for a device mirrored from a Solite box.
 - FR3. At each startup, what an older Sowel stored is corrected: the device readings, and the categories forced on the bindings of thermostats, washers and TVs. It covers the update and the restore of an older backup. Running it again changes nothing.
-- FR4. A recipe whose manifest asks for a Sowel older than 1.109.0, or asks for nothing, reads `light_state` where Sowel has `on_off_state`. Everything else it gets is the real thing.
+- FR4. A recipe whose manifest asks for a Sowel older than 1.109.0, or asks for nothing, reads `light_state` where Sowel has `on_off_state`. Everything else it gets is the real thing. What it publishes under the former name takes the current one.
 - FR5. A washer, a thermostat or a TV bound with the plug that meters it reads its own on/off, not the relay of the plug. The interface and the API follow the same rule.
 - FR6. The history of an equipment stays one line across the change.
 - FR7. The former name is written in `src/shared/legacy-on-off.ts` alone. A test checks it.
 
 ## Acceptance criteria
 
-- [x] AC1. Each kind of equipment gets the same bindings from a plugin not updated and from an updated one (nine cases: lamp, plug, valve, water heater, charger behind a relay, air conditioner, TV, TV on a plug, washer on a plug).
+- [x] AC1. Each kind of equipment gets the same bindings from a plugin not updated and from an updated one (ten cases: lamp, plug, valve, water heater, charger behind a relay, air conditioner, TV, TV on a plug, machine with nothing but its on/off, washer on a plug).
 - [x] AC2. A database written by an older Sowel reads like a new one after one start, and the second start writes nothing.
 - [x] AC3. An older recipe package, loaded from disk, reads `light_state`; one that asks for 1.109.0 reads `on_off_state`; the rest of Sowel never sees the former name.
 - [x] AC4. A room counts its lamps and not its pump, with a plugin not updated.

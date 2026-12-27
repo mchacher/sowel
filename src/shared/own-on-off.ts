@@ -20,21 +20,36 @@ interface Described {
   orders?: readonly Point[];
 }
 
+/** Whether something switches the device: a plug takes an order, a dryer's reading does not. */
+const isSwitched = ({ orders = [] }: Described): boolean =>
+  orders.some((o) => o.category === "toggle_power" || o.category === "light_toggle");
+
+const isMachine = (d: Described) => isCycleMachineDevice(d.data);
+const isPlayer = (d: Described) => isMediaPlayerDevice(d.data, d.orders ?? []);
+const isThermostat = (d: Described) => isThermostatDevice(d.data, d.orders ?? []);
+
+/** Whether a device is itself a machine, a player or a thermostat, so no plain relay. */
+export function hasOwnOnOff(device: Described): boolean {
+  return isMachine(device) || isPlayer(device) || isThermostat(device);
+}
+
 /**
  * Whether the on/off `device` reports is the equipment's. `devices` are all
- * those bound on it.
+ * those bound on it. A machine or a player that reports nothing but its on/off
+ * is accepted when no other device is one, and when it does not look like the
+ * plug: a machine takes no order, a player takes `toggle_power`.
  */
 export function bindsOnOffOf(
   type: string,
   device: Described,
   devices: readonly Described[],
 ): boolean {
-  if (isCycleMachine(type)) return isCycleMachineDevice(device.data);
-  if (type === "thermostat") return isThermostatDevice(device.data, device.orders ?? []);
+  if (isCycleMachine(type)) {
+    return isMachine(device) || (!devices.some(isMachine) && !isSwitched(device));
+  }
+  if (type === "thermostat") return isThermostat(device);
   if (type === "media_player") {
-    const isPlayer = (d: Described) => isMediaPlayerDevice(d.data, d.orders ?? []);
     if (isPlayer(device)) return true;
-    // A TV that has nothing but its on/off: it takes the order too.
     return (
       !devices.some(isPlayer) && (device.orders ?? []).some((o) => o.category === "toggle_power")
     );

@@ -43,7 +43,11 @@ import { isAnyLightOn, turnOnLights, turnOffLights, setLightsBrightness } from "
 import { createRecipeHistory } from "./recipe-history.js";
 import type { InfluxClient } from "../../core/influx-client.js";
 import { parseDuration, formatDuration } from "./duration.js";
-import { legacyEquipmentView, predatesOnOffState } from "../../shared/legacy-on-off.js";
+import {
+  currentCategory,
+  legacyEquipmentView,
+  predatesOnOffState,
+} from "../../shared/legacy-on-off.js";
 
 // ============================================================
 // Types
@@ -194,7 +198,12 @@ export class RecipeManager {
           ? { actions: definition.actions }
           : {}),
         ...(definition.publishes && definition.publishes.length > 0
-          ? { publishes: definition.publishes }
+          ? {
+              publishes: definition.publishes.map((p) => ({
+                ...p,
+                category: currentCategory(p.category, p.type),
+              })),
+            }
           : {}),
         // Spec 169 — carried verbatim, and only when declared: its absence is
         // what tells the Dashboard this recipe is not pinnable.

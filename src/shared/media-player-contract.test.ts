@@ -42,6 +42,14 @@ describe("media player contract (spec 256)", () => {
     expect(mediaPlayerOnBinding([watts, playing])).toBeUndefined();
   });
 
+  it("reads the player's on/off, not the relay of the plug bound before it", () => {
+    const relay = { alias: "state", category: "on_off_state", deviceId: "plug", value: "ON" };
+    const own = { alias: "power", category: "on_off_state", deviceId: "tv", value: false };
+    const volume = { alias: "volume", category: "media_volume", deviceId: "tv", value: 5 };
+    expect(mediaPlayerOnBinding([relay, own, volume])).toBe(own);
+    expect(mediaPlayerOnBinding([relay, own])).toBe(relay);
+  });
+
   it("tells a media player from a plug", () => {
     const relay = { category: "on_off_state", type: "boolean" };
     const watts = { category: "power", type: "number" };

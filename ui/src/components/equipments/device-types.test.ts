@@ -96,6 +96,39 @@ describe("suggestedTypes (spec 243, FR9)", () => {
   });
 });
 
+describe("whose on/off it is (spec 264)", () => {
+  const toggle: [string, string][] = [["power", "toggle_power"]];
+
+  it("a device with nothing but its on/off, and no order, may be a machine", () => {
+    const dryer = device([["power", "on_off_state"]]);
+    expect(isCompatibleDevice("appliance", dryer)).toBe(true);
+    expect(isCompatibleDevice("washing_machine", dryer)).toBe(true);
+    expect(suggestedTypes(dryer)[0]).not.toBe("switch");
+  });
+
+  it("a relay is no machine", () => {
+    const relay = device([["state", "on_off_state"]], [["state", "light_toggle"]]);
+    expect(isCompatibleDevice("appliance", relay)).toBe(false);
+  });
+
+  it.each([
+    ["thermostat", "setpoint"],
+    ["media_player", "media_volume"],
+  ] as const)("a %s is not guessed to be a relay as well", (type, own) => {
+    const types = suggestedTypes(
+      device(
+        [
+          ["power", "on_off_state"],
+          ["x", own],
+        ],
+        toggle,
+      ),
+    );
+    expect(types[0]).toBe(type);
+    expect(types[1]).not.toBe("switch");
+  });
+});
+
 describe("takenTypes", () => {
   it("keeps one battery per house, and frees its place once disabled", () => {
     const battery = (enabled: boolean) => [{ type: "home_battery" as const, enabled }];

@@ -412,7 +412,7 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 | `cycle_energy`   | `cycle_energy`         | kWh since the start of the cycle                                                                                      |
 | `cycle_water`    | `cycle_water`          | L since the start of the cycle                                                                                        |
 | `door`           | `appliance_door`       | `open`, `closed`; not counted by the zone                                                                             |
-| `on`             | `on_off_state`         | the machine's own on/off, never the relay of its plug                                                                 |
+| `on`             | `on_off_state`         | the machine's own on/off, never the relay of its plug (`src/shared/own-on-off.ts`)                                    |
 | `power`/`energy` | `power` / `energy`     | as everywhere                                                                                                         |
 
 No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; the machine's own on/off is `on`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.

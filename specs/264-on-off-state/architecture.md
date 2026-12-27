@@ -26,7 +26,9 @@ Nothing between the doors has a special case left. Removing the translation late
 
 ## Whose on/off (FR5)
 
-`light_state` used to tell a plug's relay from a TV's own on/off, by accident. With one category, the device tells: a washer's on/off comes from a device that reports a cycle category, a thermostat's from one that has a setpoint, a player's from one with a `media_*` point. A TV that has nothing but its on/off is accepted when no other device is a player and it takes `toggle_power`.
+`light_state` used to tell a plug's relay from a TV's own on/off, by accident. With one category, the device tells: a washer's on/off comes from a device that reports a cycle category, a thermostat's from one that has a setpoint, a player's from one with a `media_*` point. A machine or a player that has nothing but its on/off is accepted when no other device is one: the machine if nothing switches it (a plug takes an order), the player if it takes `toggle_power`.
+
+An equipment bound before may carry both readings. A player reads the one of the device that has a `media_*` point; the arbiter reads a charger's or a machine's `state` before a relay.
 
 ## Special cases removed
 
