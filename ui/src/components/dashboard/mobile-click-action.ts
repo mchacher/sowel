@@ -38,12 +38,29 @@ function sheet(onOpenDetail: (() => void) | undefined): MobileClickAction | unde
 }
 
 /**
+ * What a tap on an equipment's tile does. Offline (#1578), a tap never sends an
+ * order: it opens the panel when the type has one, else it does nothing.
+ */
+export function getMobileClickAction(
+  widget: DashboardWidget,
+  equipment: EquipmentWithDetails,
+  t: TFunction,
+  onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>,
+  onOpenDetail?: () => void,
+  onConfirmAction?: () => void,
+  offline = false,
+): MobileClickAction | undefined {
+  const action = clickActionOf(widget, equipment, t, onExecuteOrder, onOpenDetail, onConfirmAction);
+  return offline && action?.kind !== "sheet" ? undefined : action;
+}
+
+/**
  * Determine the click action for a mobile equipment widget card:
  * detail sheet for complex types, direct toggle for simple on/off ones,
  * confirm sheet for guarded gates (spec 146), nothing otherwise. A disabled
  * equipment never actuates on a tap (spec 196).
  */
-export function getMobileClickAction(
+function clickActionOf(
   widget: DashboardWidget,
   equipment: EquipmentWithDetails,
   t: TFunction,

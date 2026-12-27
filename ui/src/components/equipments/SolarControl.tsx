@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sun } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
+import { useShownOffline } from "./useShownOffline";
 import { findOrderByCategory, findDataByCategory } from "./bindingUtils";
 
 interface SolarControlProps {
@@ -21,6 +22,8 @@ interface SolarControlProps {
 export function SolarControl({ equipment, onExecuteOrder, compact }: SolarControlProps) {
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
+  // #1578: as LightControl.
+  const offline = useShownOffline(equipment);
 
   const toggleBinding = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
   if (!toggleBinding) return null;
@@ -62,7 +65,7 @@ export function SolarControl({ equipment, onExecuteOrder, compact }: SolarContro
         className={`
           p-2 rounded-sm transition-colors duration-150 cursor-pointer
           ${
-            isOn
+            isOn && !offline
               ? "bg-active text-on-active hover:bg-active/80"
               : "bg-border-light text-text-tertiary hover:bg-border hover:text-text-secondary"
           }
@@ -83,7 +86,7 @@ export function SolarControl({ equipment, onExecuteOrder, compact }: SolarContro
         flex items-center gap-2 px-4 py-2 rounded-sm text-small font-medium
         transition-colors duration-150
         ${
-          isOn
+          isOn && !offline
             ? "bg-active text-on-active hover:bg-active/80"
             : "bg-border-light text-text-secondary hover:bg-border hover:text-text"
         }
@@ -93,7 +96,11 @@ export function SolarControl({ equipment, onExecuteOrder, compact }: SolarContro
       <Sun size={16} strokeWidth={1.5} />
       {t("controls.solar")}
       {", "}
-      {executing ? "..." : isOn ? t("common.on") : t("common.off")}
+      {executing
+        ? "..."
+        : offline
+          ? t(isOn ? "controls.turnOff" : "controls.turnOn")
+          : t(isOn ? "common.on" : "common.off")}
     </button>
   );
 }

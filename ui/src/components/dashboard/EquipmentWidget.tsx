@@ -50,8 +50,6 @@ import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { SetpointStepper } from "../equipments/SetpointStepper";
 import { resolveSetpoint, setpointLevel } from "../equipments/setpoint";
 import { SensorValues } from "../equipments/SensorValues";
-import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
-import { shownStatus } from "../../lib/shown-status";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
@@ -94,6 +92,9 @@ import { WeatherForecastWidget } from "./WeatherForecastWidget";
 import { WidgetCard } from "./WidgetCard";
 import { TileEquipmentContext } from "../equipments/order-outcome";
 import { TimedEquipmentWidget } from "./TimedEquipmentWidget";
+import { OfflineTile } from "./OfflineTile";
+import { useTileOffline } from "./offline-tile";
+import { getMobileClickAction } from "./mobile-click-action";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
@@ -151,6 +152,7 @@ function EquipmentWidgetBody({
     isPoolCover,
     isPoolHeatPump,
   } = useEquipmentState(equipment);
+  const offline = useTileOffline(equipment);
 
   // A hand-picked label replaces the whole thing, zone line included: the user
   // named this card themselves, so we have nothing left to disambiguate.
@@ -175,6 +177,28 @@ function EquipmentWidgetBody({
       />
     );
   }
+
+  // #1578: decided once, before the types. The tap is the phone's.
+  if (offline)
+    return (
+      <OfflineTile
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+        onOpenDetail={
+          getMobileClickAction(
+            widget,
+            equipment,
+            t,
+            onExecuteOrder,
+            onOpenDetail,
+            undefined,
+            offline,
+          )?.run
+        }
+      />
+    );
 
   // Spec 149 — migrated types render their presentation descriptor through the
   // shared shell; a null descriptor falls through to the legacy per-type path.
@@ -1235,10 +1259,6 @@ function SensorEquipmentWidget({
 }) {
   const { sensorBindings, batteryBindings, batteryAlert } = useEquipmentState(equipment);
 
-  // #1496: offline, the badge replaces the last readings, as on the zone page
-  // (spec 116). Buttons share this tile but report presses, not a state.
-  const offline = equipment.type === "sensor" && shownStatus(equipment) === "offline";
-
   const sensorIcon = renderWidgetStateIcon(iconKey, <MultiSensorIcon />);
 
   // Filter and order bindings according to visibleBindings config
@@ -1275,19 +1295,13 @@ function SensorEquipmentWidget({
         <div className="min-w-[72px] [&>svg]:max-w-full [&>svg]:h-auto">{sensorIcon}</div>
         <div className="flex flex-col items-start pl-2 min-w-fit max-h-full overflow-y-auto overflow-x-hidden">
           <SensorValues
-            sensorBindings={offline ? [] : filteredBindings}
+            sensorBindings={filteredBindings}
             batteryBindings={batteryBindings}
             batteryAlert={batteryAlert}
             layout="column"
           />
         </div>
       </div>
-      {/* Under the drawing: beside it, a narrow tile would cut the badge. */}
-      {offline && (
-        <div className="flex justify-center pb-2">
-          <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />
-        </div>
-      )}
     </WidgetCard>
   );
 }
