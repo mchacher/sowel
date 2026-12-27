@@ -1,0 +1,119 @@
+# Architecture: Spec 258
+
+## Flow
+
+```
+battery plugin ── battery_power, home_battery_level
+      │
+      ▼
+home_battery equipment ── equipment.data.changed
+      │
+      ├─► HomeBatteryIntegrator   W → Wh per minute (charged, discharged)
+      │         │
+      │         ▼
+      │   SelfConsumptionWriter   grid + solar + battery ─► splitHomeFlows ─► InfluxDB
+      │         │                                                   │
+      │         │                              /energy/history, /energy/bilan ─► charts
+      │         ▼
+      │   HouseGridLedger (EV sessions)
+      │
+      ├─► CapacityArbiter         balance = battery − grid, one threshold per rank
+      │         └─► public state, surplus samples ─► gain meter, daily metrics, roster
+      │
+      └─► Live page (WebSocket)   splitHomeFlows on power
+```
+
+## New modules
+
+### `src/shared/home-battery-contract.ts`
+
+Aliases, categories, category to alias map. Pure, bundled by the UI. Same shape as `electric-vehicle-contract.ts`.
+
+### `src/shared/home-flows.ts`
+
+`splitHomeFlows({ grid, solar, battery })`, the formulas of FR2. Pure, unit-free (W or Wh), bundled by the UI. No other file shares energy between sources.
+
+### `src/energy/home-battery-integrator.ts`
+
+Integrates `battery_power` for the enabled battery. Reuses `splitTrapezoidWh` and the stale threshold of `PowerSubmeterIntegrator`; not merged into it, since that class is about consumption submeters and its filter excludes this type. Emits minute-stamped `charged` and `discharged` deltas on the bus and writes them. State kept in memory only: a restart loses under a minute.
+
+### `src/energy/household-inputs.ts`
+
+`ownsGridSeries(equipments)`: a grid meter with a production meter or a battery. The one predicate read by `SelfConsumptionWriter` and `HistoryWriter`, which must always agree on who writes the grid series.
+
+### `src/energy/arbiter-balance.ts`
+
+Pure: `balanceW(gridW, batteryW)`, `availableAt(rank, …)`, the default rank. The arbiter calls it; the class keeps its state machine.
+
+## The arbiter
+
+`accounting()` returns `{ balanceW, aboveW, belowW }` in place of the single `exportW`. Without a battery the three are equal, which is what keeps today's behaviour.
+
+- **Release pass**: loads below the battery first, on the deficit seen from below, then loads above on what remains of theirs. One hold timer per side. With a single side, today's loop.
+- **Grant pass**: two running headrooms. Every grant takes `w` from both. (`min(belowW, aboveW)` after a grant above allowed a double grant: 3 000 W of surplus, battery at its 2 000 W maximum, 1 500 W granted above; the export is gone, but the side below still read 1 000 W.)
+- **Budgets** (spec 185): each modulating claim reads the headroom of its side.
+- **Watchdogs**: `exportAtRevoke` and `exportAtDecrease` hold `balanceW`.
+- **Priority list**: `rosterIds()`, the roster and the timeline lanes skip the battery id; the rank lookup keeps it. An id that is no longer a battery is ignored, as an unknown id is today.
+- **Stale battery**: `runState()` returns `degraded`, grants are withdrawn. The recipes receive the existing reason `meter-stale` (external packages type on that union); the journal says which reading is missing.
+
+## Data
+
+| What                      | Change                                      |
+| ------------------------- | ------------------------------------------- |
+| `EquipmentType`           | `home_battery`                              |
+| `DataCategory`            | `battery_power`, `home_battery_level`       |
+| `arbiter_surplus_log`     | `battery_w REAL` nullable                   |
+| EV session table          | `battery_wh REAL NOT NULL DEFAULT 0`        |
+| InfluxDB `equipment_data` | the new aliases of FR3, `category = energy` |
+
+Migration numbers are taken when each slice is written: 058 is used, and 057 is held by #1589. No setting is added: the rank is in the existing priority list.
+
+`battery_power` is historised by default like `power` (mean when downsampled), `home_battery_level` like `ev_battery_level`.
+
+## API
+
+`GET /energy/history` and `/energy/bilan`, new **optional** fields, absent without a battery so that external readers see no change:
+
+| Object               | Fields                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `EnergyPoint`        | `battery_to_house`, `battery_charged`, `battery_from_grid`, `grid_hp`, `grid_hc` (Wh) |
+| `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`          |
+| Bilan                | `batteryAvoided` (€), `batteryToHouseWh`                                              |
+| `ArbiterPublicState` | `battery: { equipmentId, rank, powerW, level, fresh } \| null`                        |
+
+`POST` and `PUT /equipments` answer 409 for a second enabled battery.
+
+## Every reader of the grid meter
+
+Checked one by one, so that none is forgotten.
+
+| Reader                                                                    | With a battery                                                                                   | Slice |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----- |
+| `capacity-arbiter.ts`                                                     | FR5                                                                                              | G     |
+| `arbiter-gain-meter.ts`                                                   | Right through `availableSurplusW`; test added                                                    | G     |
+| `arbiter-metrics.ts`, rollup                                              | Surplus taken by a higher-ranked battery is not missed                                           | H     |
+| `arbiter-timeline.ts`                                                     | Curve on the balance; no lane for the battery                                                    | H     |
+| `self-consumption-writer.ts`                                              | FR3                                                                                              | C     |
+| `history-writer.ts`                                                       | Shared predicate                                                                                 | C     |
+| `pricing.ts`, `routes/energy.ts`                                          | FR4                                                                                              | D     |
+| `bilan.ts`: `splitPoint`, `gridWhOf`, `billOf`, `usageRows`, `consumedWh` | Each assumes grid = consumption − sun                                                            | D     |
+| `ArbiterSettings.tsx`                                                     | Drops ids without a profile when it saves: it would erase the battery's rank                     | G     |
+| `sowel-energy-display` (firmware, own repository)                         | Grid = consumption − self-consumption, wrong with a discharge                                    | I     |
+| `ev-session-tracker.ts`, `house-grid.ts`                                  | FR7                                                                                              | F     |
+| `power-submeter-integrator.ts`                                            | Battery excluded by type                                                                         | A     |
+| `battery-monitor.ts`, zone aggregator                                     | Not concerned, by category; tests added                                                          | A     |
+| `annex-mirror.ts`                                                         | A mirrored battery becomes a `sensor`, not an `energy_meter`: that type is a submeter on its own | A     |
+| `LiveEnergyPage`, `live-headline`, `live-staleness`                       | FR8                                                                                              | B     |
+| `LiveSubmeterBreakdown`                                                   | House total from `splitHomeFlows`                                                                | B     |
+| `EnergyPage`, `ProductionPage`, `BilanPage`                               | FR8                                                                                              | E     |
+| `scripts/energy/recompute-household-energy.ts` and siblings               | Refuse to run when a battery exists                                                              | C     |
+
+## Risks
+
+| Risk                                                                       | Answer                                                                    |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Regression in the arbiter of a house without a battery                     | Existing tests unchanged, plus a differential run (plan, level 3)         |
+| The battery's reaction time: the grid jumps for a few seconds at each step | Smoothing and holds absorb it; simulated with a delay of 0 to 10 s        |
+| Grid and battery read at different moments                                 | Both smoothed with the same constant; simulated with offset cadences      |
+| A minute split between two writers                                         | One predicate, one integration test on both writers                       |
+| Fork of `FlowDiagram` for the fourth node                                  | One component, an optional slot; UPS and three-node renders held by tests |
