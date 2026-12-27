@@ -109,7 +109,7 @@ describe("upsIconState (spec 260)", () => {
   it("hands a drawn battery its level and its charge", () => {
     const eq = equipmentWith([status("online"), charge(62), { alias: "charging", value: true }]);
     expect(upsIconState(eq)).toEqual({
-      level: 62,
+      chargePct: 62,
       charging: true,
       discharging: false,
       severity: "ok",
@@ -128,7 +128,7 @@ describe("upsIconState (spec 260)", () => {
 
   it("rests, with no level invented, when nothing is reported", () => {
     expect(upsIconState(equipmentWith([status("online")]))).toMatchObject({
-      level: null,
+      chargePct: null,
       charging: false,
       discharging: false,
       on: false,
@@ -136,7 +136,7 @@ describe("upsIconState (spec 260)", () => {
   });
 
   it("drops a charge that is not a number", () => {
-    expect(upsIconState(equipmentWith([status("online"), charge("abc")])).level).toBeNull();
+    expect(upsIconState(equipmentWith([status("online"), charge("abc")])).chargePct).toBeNull();
   });
 
   it("keeps the tile's severity, a low battery still discharging", () => {

@@ -101,7 +101,12 @@ import { TimedEquipmentWidget } from "./TimedEquipmentWidget";
 import { OfflineTile } from "./OfflineTile";
 import { useTileOffline } from "./offline-tile";
 import { getMobileClickAction } from "./mobile-click-action";
-import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import {
+  CUSTOM_ICON_REGISTRY,
+  renderWidgetIconWithState,
+  renderWidgetStateIcon,
+  shutterLevel,
+} from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
 import { doorWordPill } from "../equipments/door-pill";
@@ -1775,7 +1780,7 @@ function UpsEquipmentWidget({
   return (
     <WidgetCard label={label} sublabel={sublabel}>
       <div className="flex-1 flex flex-col items-center justify-center gap-3">
-        {iconKey ? (
+        {iconKey && CUSTOM_ICON_REGISTRY[iconKey] ? (
           <div className="w-20 h-20 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
             {renderWidgetIconWithState(
               iconKey,

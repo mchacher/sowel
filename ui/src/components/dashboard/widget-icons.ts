@@ -299,7 +299,13 @@ export const CUSTOM_ICON_REGISTRY: Record<string, CustomIconEntry> = {
   house_battery: {
     label: "Batterie maison",
     component: HouseBatteryIcon as ComponentType<Record<string, unknown>>,
-    previewProps: { level: 70, charging: true },
+    previewProps: { chargePct: 70, charging: true },
+    // On a type that is not a battery, the type's own on/off is all there is:
+    // the battery then charges while it is on.
+    fromState: (state) =>
+      state.charging === undefined && state.discharging === undefined
+        ? { ...state, charging: Boolean(state.on) }
+        : state,
     types: ["ups"],
   },
   inverter_charger: {

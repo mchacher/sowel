@@ -1,6 +1,6 @@
 # Spec 260 — Widget icons for audio and home energy equipment
 
-- **Status**: draft
+- **Status**: implemented, unreleased
 - **Related**: #318 (custom widget icon), #876 (air compressor and 3D printer icons), #910 (custom icons follow their equipment), spec 149 (widget presentation), spec 246 (washing machine)
 
 ## Context
@@ -51,11 +51,11 @@ A wall-mounted box with a small display, an AC sine on one side and a DC sign on
 
 ### FR5 — The UPS tile honours the picked icon
 
-On a computer, the UPS tile draws the picked drawing in place of `BatteryCharging`, at the size of the other drawn tiles, and keeps its status line and rows. On a phone it already does (`renderWidgetStateIcon`), but the drawing receives no level: both surfaces now hand the drawing the same state, read by one function from the equipment:
+On a computer, the UPS tile draws the picked drawing in place of `BatteryCharging`, 80 px wide (smaller than the 120 px of the other drawn tiles, so that the status line and its three rows still fit in the card), and keeps its status line and rows. A key no longer in the registry keeps today's icon and size. On a phone it already does (`renderWidgetStateIcon`), but the drawing receives no level: both surfaces now hand the drawing the same state, read by one function from the equipment:
 
 | Prop | Source |
 | --- | --- |
-| `level` | `battery` category, number or `null` |
+| `chargePct` | `battery` category, number or `null`; named apart from the `level` of covers and thermostats, so that no other drawing reads it as its position |
 | `charging` | `charging` alias / `CHRG` flag (`readUpsBindings`) |
 | `discharging` | `isOnBattery(status)` |
 | `severity` | `upsSeverityOf(status)` |
@@ -65,12 +65,12 @@ With no icon picked, both surfaces draw exactly what they draw today.
 
 ## Acceptance Criteria
 
-- [ ] The picker of a `media_player` widget offers « Ampli home cinéma » and « Enceinte » before the other icons.
-- [ ] The picker of a `ups` widget offers « Batterie maison » and « Onduleur / chargeur » first; a `sensor` widget offers « Onduleur / chargeur » first.
-- [ ] A media player tile with the receiver or the speaker picked lights up when the player is on, and rests when it is off, on a computer and on a phone.
-- [ ] A UPS tile with « Batterie maison » picked shows the live charge level, a lightning badge while charging, a down arrow while on battery, on a computer and on a phone.
-- [ ] A UPS tile with no icon picked is unchanged.
-- [ ] The dashboard user page (EN and FR) names the new drawings.
+- [x] The picker of a `media_player` widget offers « Ampli home cinéma » and « Enceinte » before the other icons.
+- [x] The picker of a `ups` widget offers « Batterie maison » and « Onduleur / chargeur » first; a `sensor` widget offers « Onduleur / chargeur » first.
+- [x] A media player tile with the receiver or the speaker picked lights up when the player is on, and rests when it is off, on a computer and on a phone.
+- [x] A UPS tile with « Batterie maison » picked shows the live charge level, a lightning badge while charging, a down arrow while on battery, on a computer and on a phone.
+- [x] A UPS tile with no icon picked is unchanged.
+- [x] The dashboard user page (EN and FR) names the new drawings.
 
 ## Edge Cases
 
@@ -78,7 +78,8 @@ With no icon picked, both surfaces draw exactly what they draw today.
 - Charge out of range (−5, 130): clamped to 0 and 100.
 - Charging and on battery at once (a contradictory integration): the discharge wins, since the load is on the battery.
 - Offline UPS: the offline tile (#1588) is drawn instead, as today.
-- « Batterie maison » picked for another type (it is offered under « Other icons »): it receives no level and draws empty modules; its badge follows the type's `on` flag (charging badge when on).
+- « Batterie maison » picked for another type (it is offered under « Other icons »): it receives no charge, whatever level or position that type has, and draws empty modules; it charges (badge, amber) while the type's `on` flag is true.
+- Another drawing picked for a UPS (a cover, a shutter): it receives no position from the charge.
 - « Ampli home cinéma » picked for a sensor: no state, rests in illustration ink.
 
 ## Docs Delta

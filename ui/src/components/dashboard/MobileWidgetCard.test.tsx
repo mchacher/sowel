@@ -439,3 +439,28 @@ it("says the mode of a pilot-wire heater (spec 217)", () => {
   );
   expect(screen.getByText("Frost protection")).toBeTruthy();
 });
+
+describe("MobileWidgetCard — picked house battery (spec 260)", () => {
+  const ups = () =>
+    makeEquipment({
+      type: "ups",
+      dataBindings: [
+        stateDataBinding({ alias: "ups_status", category: "ups_status", value: "on_battery" }),
+        stateDataBinding({ alias: "charge", category: "battery", type: "number", value: 55 }),
+      ] as EquipmentWithDetails["dataBindings"],
+    });
+
+  it("draws the battery with its charge, discharging while on battery", () => {
+    const { container } = render(
+      <MobileWidgetCard widget={{ ...widget, icon: "house_battery" }} equipment={ups()} />,
+    );
+    const svg = container.querySelector("svg[data-level]");
+    expect(svg?.getAttribute("data-level")).toBe("55");
+    expect(svg?.getAttribute("data-state")).toBe("discharging");
+  });
+
+  it("keeps the type icon when nothing is picked", () => {
+    const { container } = render(<MobileWidgetCard widget={widget} equipment={ups()} />);
+    expect(container.querySelector("svg.lucide-battery-charging")).toBeTruthy();
+  });
+});

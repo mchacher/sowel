@@ -2736,9 +2736,9 @@ export function SpeakerIcon({ on }: { on: boolean }) {
 }
 
 /** A charge in percent, or null when there is none to draw. */
-function batteryLevelOf(level: unknown): number | null {
-  if (typeof level !== "number" || !Number.isFinite(level)) return null;
-  return Math.min(100, Math.max(0, level));
+function batteryLevelOf(chargePct: unknown): number | null {
+  if (typeof chargePct !== "number" || !Number.isFinite(chargePct)) return null;
+  return Math.min(100, Math.max(0, chargePct));
 }
 
 const BATTERY_MODULES_TOP = [35, 22, 9]; // bottom module first: it fills first
@@ -2749,17 +2749,17 @@ const BATTERY_MODULES_TOP = [35, 22, 9]; // bottom module first: it fills first
 // The UPS severity wins over the amber, as on the tile it sits in; the badges
 // stay, so the shape still says what the battery does.
 export function HouseBatteryIcon({
-  level,
+  chargePct,
   charging = false,
   discharging = false,
   severity,
 }: {
-  level?: number | null;
+  chargePct?: number | null;
   charging?: boolean;
   discharging?: boolean;
   severity?: string;
 }) {
-  const pct = batteryLevelOf(level);
+  const pct = batteryLevelOf(chargePct);
   const state = discharging ? "discharging" : charging ? "charging" : "idle";
   const working = state !== "idle";
   const tone =

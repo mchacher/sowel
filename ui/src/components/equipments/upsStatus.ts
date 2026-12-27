@@ -196,7 +196,8 @@ export function upsMarginOf(r: UpsReadings): UpsMargin {
  * while the battery works.
  */
 export type UpsIconState = {
-  level: number | null;
+  /** Named apart from the `level` of covers and thermostats, so no other drawing reads it. */
+  chargePct: number | null;
   charging: boolean;
   discharging: boolean;
   severity: UpsSeverity;
@@ -209,7 +210,7 @@ export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
   const discharging = isOnBattery(status);
   const charging = readings.charging && !discharging;
   return {
-    level: readings.chargePct,
+    chargePct: readings.chargePct,
     charging,
     discharging,
     severity: upsSeverityOf(status),
