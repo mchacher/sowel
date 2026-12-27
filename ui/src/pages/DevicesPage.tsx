@@ -207,7 +207,7 @@ export function DevicesPage() {
         <div className="flex items-center justify-center py-20">
           <Loader2 size={24} className="animate-spin text-text-tertiary" />
         </div>
-      ) : error ? (
+      ) : error && deviceList.length === 0 ? (
         <ErrorState error={error} />
       ) : (
         <DeviceList

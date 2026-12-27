@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { act, render, screen } from "../test-utils";
+import { act, render, screen, waitFor } from "../test-utils";
 import i18n from "../i18n";
 import { DevicesPage } from "./DevicesPage";
 import { useDevices } from "../store/useDevices";
@@ -50,6 +50,21 @@ describe("DevicesPage, a device added while the app is open", () => {
     // The known list stays on screen while the new one loads.
     expect(screen.getAllByText("Old lamp").length).toBeGreaterThan(0);
     expect((await screen.findAllByText("Washing machine")).length).toBeGreaterThan(0);
+  });
+
+  it("keeps the known list when the read fails, and says so only with nothing to show", async () => {
+    const { data, ...old } = device("d1", "Old lamp");
+    useDevices.setState({ devices: { d1: old }, deviceData: { d1: data } });
+    vi.mocked(api.getDevices).mockRejectedValue(new Error("busy"));
+    const { unmount } = renderPage();
+    await waitFor(() => expect(useDevices.getState().error).toBeTruthy());
+    expect(screen.getAllByText("Old lamp").length).toBeGreaterThan(0);
+    expect(screen.queryByText(i18n.t("devices.error.title"))).toBeNull();
+    unmount();
+
+    useDevices.setState({ devices: {}, deviceData: {}, error: null });
+    renderPage();
+    expect(await screen.findByText(i18n.t("devices.error.title"))).toBeTruthy();
   });
 
   it("reads the data of discovered devices, once for a burst", async () => {
