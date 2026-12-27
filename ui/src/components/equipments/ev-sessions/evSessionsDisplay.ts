@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { METERED_CHARGER_THRESHOLD_W, type EvVehicleState } from "../../../lib/ev-charger-contract";
 import type { EvChargeSession } from "../../../types";
 import { formatEnergy, formatPower } from "../../../lib/format";
@@ -27,19 +28,43 @@ export function monthLabel(month: string, locale: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** Shares of a bar, in percent, off-peak / peak / solar; zeros when there is no energy. */
-export function energyShares(e: { gridHcWh: number; gridHpWh: number; solarWh: number }): {
+/** Where the energy of a session or of a month came from. */
+export type EnergySplit = Pick<EvChargeSession, "gridHcWh" | "gridHpWh" | "batteryWh" | "solarWh">;
+
+/**
+ * Shares of a bar, in percent, off-peak / peak / battery / solar; zeros when
+ * there is no energy. No battery when it gave nothing (spec 258).
+ */
+export function energyShares(e: EnergySplit): {
   hc: number;
   hp: number;
+  battery?: number;
   solar: number;
 } {
-  const total = e.gridHcWh + e.gridHpWh + e.solarWh;
+  const battery = e.batteryWh ?? 0;
+  const total = e.gridHcWh + e.gridHpWh + battery + e.solarWh;
   if (!(total > 0)) return { hc: 0, hp: 0, solar: 0 };
   return {
     hc: (e.gridHcWh / total) * 100,
     hp: (e.gridHpWh / total) * 100,
+    ...(battery > 0 && { battery: (battery / total) * 100 }),
     solar: (e.solarWh / total) * 100,
   };
+}
+
+/** The bar, read aloud. */
+export function shareBarLabel(t: TFunction, e: EnergySplit, locale: string): string {
+  const values = {
+    hc: energyLabel(e.gridHcWh, locale),
+    hp: energyLabel(e.gridHpWh, locale),
+    solar: energyLabel(e.solarWh, locale),
+  };
+  return e.batteryWh
+    ? t("equipments.evSessions.barLabelBattery", {
+        ...values,
+        battery: energyLabel(e.batteryWh, locale),
+      })
+    : t("equipments.evSessions.barLabel", values);
 }
 
 /** How a session reads on the charger list. */

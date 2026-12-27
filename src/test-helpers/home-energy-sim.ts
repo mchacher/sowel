@@ -88,6 +88,8 @@ export interface HomeEnergySimOptions {
   solarW?: (hour: number) => number;
   baseW?: (hour: number) => number;
   loads?: SimLoadOptions[];
+  /** W a car draws at a local hour, by metered charger. The arbiter ignores them. */
+  cars?: Record<string, (hour: number) => number>;
   battery?: SimBatteryOptions;
   /** Arbiter priority; the loads in order by default. */
   priority?: string[];
@@ -109,6 +111,10 @@ export interface TrueFlows {
   solarToHouse: number;
   batteryToHouse: number;
   gridToBattery: number;
+  /** The cars, served last: from the grid, then the battery, then the sun. */
+  carFromGrid: number;
+  carFromBattery: number;
+  carFromSun: number;
 }
 
 interface StoredPoint {
@@ -168,6 +174,9 @@ const FLOW_KEYS = [
   "solarToHouse",
   "batteryToHouse",
   "gridToBattery",
+  "carFromGrid",
+  "carFromBattery",
+  "carFromSun",
 ] as const;
 
 const noFlows = (): TrueFlows =>
@@ -294,6 +303,9 @@ export class HomeEnergySim {
       ]);
     }
     for (const load of opts.loads ?? []) this.addLoad(load);
+    for (const id of Object.keys(opts.cars ?? {})) {
+      this.addEquipment(id, "ev_charger", [["power", "power"]]);
+    }
     if (opts.battery) this.addBattery(opts.battery);
 
     const settingsManager = {
@@ -489,16 +501,20 @@ export class HomeEnergySim {
       this.updateLoad(load, dt);
       houseW += load.drawW;
     }
+    const cars = Object.entries(this.opts.cars ?? {}).map(([id, watts]) => ({ id, w: watts(h) }));
+    const carW = cars.reduce((sum, c) => sum + c.w, 0);
+    houseW += carW;
     const solarW = Math.max(0, this.opts.solarW?.(h) ?? 0);
     const batteryW = this.batteryPower(solarW - houseW, h);
     const gridW = houseW + batteryW - solarW;
     this.lastBatteryW = batteryW;
 
-    this.recordTruth(houseW, solarW, batteryW, gridW, dt);
+    this.recordTruth(houseW, solarW, batteryW, gridW, carW, dt);
 
     this.nowS += dt;
     this.opts.advance(dt * 1000);
     this.report(gridW, solarW, batteryW, dt);
+    if (this.due({ cadenceS: 10 })) for (const c of cars) this.publish(c.id, "power", c.w);
   }
 
   private updateClaims(h: number): void {
@@ -574,7 +590,14 @@ export class HomeEnergySim {
     return w;
   }
 
-  private recordTruth(house: number, solar: number, battery: number, grid: number, dt: number) {
+  private recordTruth(
+    house: number,
+    solar: number,
+    battery: number,
+    grid: number,
+    car: number,
+    dt: number,
+  ) {
     const minute = Math.floor((this.startS + this.nowS) / 60) * 60;
     const f = this.truth.get(minute) ?? noFlows();
     const k = dt / 3600;
@@ -589,8 +612,14 @@ export class HomeEnergySim {
     f.charged += charged * k;
     f.discharged += discharged * k;
     f.solarToHouse += solarToHouse * k;
-    f.batteryToHouse += Math.min(discharged, house - solarToHouse) * k;
     f.gridToBattery += Math.max(0, charged - Math.max(0, solar - solarToHouse - exported)) * k;
+    const batteryToHouse = Math.min(discharged, house - solarToHouse);
+    const carFromGrid = Math.min(car, house - solarToHouse - batteryToHouse);
+    const carFromBattery = Math.min(car - carFromGrid, batteryToHouse);
+    f.batteryToHouse += batteryToHouse * k;
+    f.carFromGrid += carFromGrid * k;
+    f.carFromBattery += carFromBattery * k;
+    f.carFromSun += (car - carFromGrid - carFromBattery) * k;
     this.truth.set(minute, f);
 
     if (discharged > this.batteryIdleW()) {

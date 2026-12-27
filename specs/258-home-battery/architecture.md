@@ -15,7 +15,7 @@ home_battery equipment ── equipment.data.changed
       │         │                                                   │
       │         │                              /energy/history, /energy/bilan ─► charts
       │         ▼
-      │   HouseGridLedger (EV sessions)
+      │   BatteryLedger (EV sessions), fed by the same three inputs, calls splitHomeFlows
       │
       ├─► CapacityArbiter         balance = battery − grid, one threshold per rank
       │         └─► public state, surplus samples ─► gain meter, daily metrics, roster
@@ -40,6 +40,10 @@ Integrates `battery_power` for the enabled battery. Reuses `splitTrapezoidWh` an
 ### `src/energy/household-inputs.ts`
 
 `ownsGridSeries(equipments)`: a grid meter with a production meter or a battery. The one predicate read by `SelfConsumptionWriter` and `HistoryWriter`, which must always agree on who writes the grid series.
+
+### `src/energy/ev-sessions/battery-ledger.ts`
+
+The grid, the sun and the battery by minute, for the EV sessions (FR7). Fed by the live deltas of the two meters and by the integrator's minutes; calls `splitHomeFlows`. Used only for a window in which the home had a battery: any other window keeps the code of spec 191.
 
 ### `src/energy/arbiter-balance.ts`
 
@@ -78,6 +82,7 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 | -------------------- | ------------------------------------------------------------------------------------- |
 | `EnergyPoint`        | `battery_to_house`, `battery_charged`, `battery_from_grid`, `grid_hp`, `grid_hc` (Wh) |
 | `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`          |
+| EV session, month    | `batteryWh`                                                                           |
 | Bilan                | `batteryAvoided` (€), `batteryToHouseWh`                                              |
 | `ArbiterPublicState` | `battery: { equipmentId, rank, powerW, level, fresh } \| null`                        |
 
