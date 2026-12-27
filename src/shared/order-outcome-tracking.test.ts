@@ -12,6 +12,11 @@ describe("isOrderOutcomeTracked (spec 188 O10)", () => {
     expect(isOrderOutcomeTracked({ type: "awning", trackOrderOutcome: null })).toBe(false);
   });
 
+  it("can follow a window, off by default (spec 257)", () => {
+    expect(isOrderOutcomeTracked({ type: "window" })).toBe(false);
+    expect(isOrderOutcomeTracked({ type: "window", trackOrderOutcome: true })).toBe(true);
+  });
+
   it("follows the admin's explicit choice", () => {
     expect(isOrderOutcomeTracked({ type: "shutter", trackOrderOutcome: true })).toBe(true);
     expect(isOrderOutcomeTracked({ type: "gate", trackOrderOutcome: false })).toBe(false);

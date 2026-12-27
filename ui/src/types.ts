@@ -304,6 +304,9 @@ export interface ZoneAggregatedData {
   /** Spec 190 — `door` equipments not proven closed, and their total. */
   doorsOpen: number;
   doorsTotal: number;
+  // Spec 257 — motorised windows, counted apart from contact sensors (openWindows).
+  windowsOpen: number;
+  windowsTotal: number;
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowTotal: number | null;
@@ -338,6 +341,8 @@ export type EquipmentType =
   | "awning"
   // Spec 190 — a motorised door driven by OPEN / CLOSE / STOP (sibling of shutter).
   | "door"
+  // Spec 257 — a motorised window, driven like a door, counted on its own.
+  | "window"
   | "switch"
   | "sensor"
   | "button"
@@ -2112,6 +2117,8 @@ export type WidgetFamily =
   | "lights"
   | "shutters"
   | "awnings"
+  // Spec 257 — motorised windows.
+  | "windows"
   | "heating"
   | "sensors"
   | "water"

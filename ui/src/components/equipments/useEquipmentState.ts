@@ -29,10 +29,12 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const isAwning = equipment.type === "awning";
   // Spec 190 — a door is driven like a shutter; only its state and picto differ.
   const isDoor = equipment.type === "door";
+  // Spec 257 — a motorised window: a door's state rule, its own words and picto.
+  const isWindow = equipment.type === "window";
   // Shutter-family equipments share the same control surface (position +
   // open/stop/close). The vocabulary differs (extend/retract), but the wiring
   // is identical, so most existing logic gates on `isShutter || isAwning`.
-  const isShutterFamily = isShutter || isAwning || isDoor;
+  const isShutterFamily = isShutter || isAwning || isDoor || isWindow;
   const isWeatherForecast = equipment.type === "weather_forecast";
   const isSensor =
     equipment.type === "sensor" || equipment.type === "button" || equipment.type === "weather";
@@ -95,7 +97,8 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
       ["state"],
       [/^shutter\d*_state$/],
     );
-  const doorState: DoorState | null = isDoor ? resolveDoorState(equipment.dataBindings) : null;
+  const doorState: DoorState | null =
+    isDoor || isWindow ? resolveDoorState(equipment.dataBindings) : null;
   const shutterIsOpen =
     doorState !== null
       ? isDoorOpenForCount(doorState)
@@ -144,6 +147,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
     isShutter,
     isAwning,
     isDoor,
+    isWindow,
     doorState,
     isShutterFamily,
     isSensor,

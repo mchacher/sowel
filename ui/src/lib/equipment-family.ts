@@ -49,6 +49,7 @@ export const TYPE_SECTION: Record<EquipmentType, SectionId> = {
   shutter: "openings",
   awning: "openings",
   door: "openings",
+  window: "openings",
   gate: "openings",
   pool_cover: "openings",
   thermostat: "climate",

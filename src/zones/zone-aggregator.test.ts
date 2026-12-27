@@ -115,6 +115,8 @@ describe("ZoneAggregator", () => {
         averageShutterPosition: null,
         doorsOpen: 0,
         doorsTotal: 0,
+        windowsOpen: 0,
+        windowsTotal: 0,
         waterValvesOpen: 0,
         waterValvesTotal: 0,
         waterFlowTotal: null,
@@ -809,6 +811,86 @@ describe("ZoneAggregator", () => {
         aggregator.computeAll();
         expect(aggregator.getByZoneId(parent.id)?.doorsOpen).toBe(1);
         expect(aggregator.getByZoneId(parent.id)?.doorsTotal).toBe(1);
+      });
+    });
+
+    // Spec 257 — motorised windows are counted apart from shutters and contact sensors.
+    describe("windows (spec 257)", () => {
+      function seedWindow(
+        zoneId: string,
+        keys: { key: string; type: string; category: string; value: string }[],
+      ) {
+        const dev = seedDevice(db, { name: `Window-${crypto.randomUUID()}`, dataKeys: keys });
+        const eq = equipmentManager.create({ name: "Velux", type: "window", zoneId });
+        keys.forEach((k, i) => equipmentManager.addDataBinding(eq.id, dev.dataIds[i], k.key));
+        return eq;
+      }
+      const position = (v: number) => ({
+        key: "position",
+        type: "number",
+        category: "shutter_position",
+        value: String(v),
+      });
+
+      it("counts a closed window and one left ajar at 5 %", () => {
+        const zone = zoneManager.create({ name: "Combles" });
+        seedWindow(zone.id, [position(0)]);
+        seedWindow(zone.id, [position(5)]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsTotal).toBe(2);
+        expect(data?.windowsOpen).toBe(1);
+      });
+
+      it("keeps a window's position out of the shutter counts", () => {
+        const zone = zoneManager.create({ name: "Bureau" });
+        seedWindow(zone.id, [position(100)]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsOpen).toBe(1);
+        expect(data?.shuttersTotal).toBe(0);
+        expect(data?.averageShutterPosition).toBeNull();
+        expect(data?.doorsTotal).toBe(0);
+      });
+
+      it("counts a window and an open contact sensor separately", () => {
+        const zone = zoneManager.create({ name: "Chambre" });
+        seedWindow(zone.id, [position(30)]);
+        const dev = seedDevice(db, {
+          name: "Contact1",
+          dataKeys: [
+            { key: "contact", type: "boolean", category: "contact_window", value: "false" },
+          ],
+        });
+        const sensor = equipmentManager.create({
+          name: "Capteur",
+          type: "sensor",
+          zoneId: zone.id,
+        });
+        equipmentManager.addDataBinding(sensor.id, dev.dataIds[0], "contact");
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.openWindows).toBe(1);
+        expect(data?.windowsOpen).toBe(1);
+        expect(data?.windowsTotal).toBe(1);
+      });
+
+      it("counts a child zone's window in the parent", () => {
+        const parent = zoneManager.create({ name: "Etage" });
+        const child = zoneManager.create({ name: "Chambre Amy", parentId: parent.id });
+        seedWindow(child.id, [position(50)]);
+        aggregator.computeAll();
+        expect(aggregator.getByZoneId(parent.id)?.windowsOpen).toBe(1);
+        expect(aggregator.getByZoneId(parent.id)?.windowsTotal).toBe(1);
+      });
+
+      it("counts a window with no state in the total only", () => {
+        const zone = zoneManager.create({ name: "Grenier" });
+        seedWindow(zone.id, [{ key: "rssi", type: "number", category: "rssi", value: "-60" }]);
+        aggregator.computeAll();
+        const data = aggregator.getByZoneId(zone.id);
+        expect(data?.windowsTotal).toBe(1);
+        expect(data?.windowsOpen).toBe(0);
       });
     });
 

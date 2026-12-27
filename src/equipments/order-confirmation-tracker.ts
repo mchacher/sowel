@@ -130,7 +130,7 @@ export const RETRY_CHANNEL = "delivery-retry";
 
 const ALARM_SOURCE = ORDER_OUTCOME_ALARM_SOURCE;
 /** Spec 188 O1 — the types whose OPEN / CLOSE an end state can prove. */
-const COVER_TYPES: ReadonlySet<string> = new Set(["shutter", "awning", "door"]);
+const COVER_TYPES: ReadonlySet<string> = new Set(["shutter", "awning", "door", "window"]);
 
 interface PendingOrder {
   equipmentId: string;

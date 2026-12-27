@@ -243,6 +243,9 @@ describe("IntentService on the real EquipmentManager", () => {
     ["allAwningsExtend", "awning", COVER, "open"],
     ["allAwningsRetract", "awning", COVER, "close"],
     ["allAwningsStop", "awning", COVER, "stop"],
+    ["allWindowsOpen", "window", COVER, "open"],
+    ["allWindowsClose", "window", COVER, "close"],
+    ["allWindowsStop", "window", COVER, "stop"],
     [
       "allThermostatsPowerOn",
       "thermostat",

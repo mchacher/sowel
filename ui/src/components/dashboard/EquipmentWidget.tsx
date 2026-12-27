@@ -83,6 +83,7 @@ import {
   WaterHeaterIcon,
   SlidingGateIcon,
   GarageDoorIcon,
+  WindowIcon,
   EnergyMeterIcon,
   PoolCoverIcon,
   WashingMachineWidgetIcon,
@@ -98,7 +99,7 @@ import { getMobileClickAction } from "./mobile-click-action";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
-import { doorWordPill } from "../equipments/door-pill";
+import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -752,7 +753,9 @@ function ShutterEquipmentWidget({
 
   const isAwning = equipment.type === "awning";
   // Spec 190 — a door draws the garage-door picto and its own state pill.
-  const isDoor = equipment.type === "door";
+  // Spec 257 — a window follows the door's rule and words, with its own picto.
+  const isWindow = equipment.type === "window";
+  const isDoor = isDoorLike(equipment.type);
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
@@ -816,6 +819,8 @@ function ShutterEquipmentWidget({
           iconKey,
           isAwning ? (
             <AwningWidgetIcon deployed={position !== null && position > 0} />
+          ) : isWindow ? (
+            <WindowIcon open={doorOpen} />
           ) : isDoor ? (
             <GarageDoorIcon open={doorOpen} />
           ) : (

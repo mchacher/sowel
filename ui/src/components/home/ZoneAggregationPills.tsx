@@ -8,6 +8,7 @@ import {
   Lightbulb,
   DoorClosed,
   DoorOpen,
+  Grid2x2,
   SquareStack,
   Droplet,
   Flame,
@@ -215,6 +216,20 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
       ),
       label: `${data.doorsOpen}/${data.doorsTotal}`,
       // Open/closed is neutral (spec 196): the word and the icon say it.
+      variant: "default",
+      iconTint: "text-text-secondary",
+      valueTint: someOpen ? "text-text" : "text-text-tertiary",
+    });
+  }
+
+  // Spec 257 — motorised windows, apart from the shutters and from the window
+  // contact sensors (the `openWindows` alert).
+  if (data.windowsTotal > 0) {
+    const someOpen = data.windowsOpen > 0;
+    counterPills.push({
+      key: "window-equipments",
+      icon: <Grid2x2 size={14} strokeWidth={1.5} />,
+      label: `${data.windowsOpen}/${data.windowsTotal}`,
       variant: "default",
       iconTint: "text-text-secondary",
       valueTint: someOpen ? "text-text" : "text-text-tertiary",

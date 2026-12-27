@@ -31,6 +31,7 @@ import {
   LightBulbIcon,
   ShutterWidgetIcon,
   AwningWidgetIcon,
+  WindowIcon,
   ThermometerIcon,
   MultiSensorIcon,
 } from "./WidgetIcons";
@@ -45,6 +46,7 @@ import { getSensorBindings } from "../equipments/sensorUtils";
 import { EQUIPMENT_ZONE_SEPARATOR } from "../../lib/zone-path";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatPercent, formatTemperature } from "../../lib/format";
+import { windowsSummary } from "./windows-summary";
 
 interface WidgetGridProps {
   widgets: DashboardWidget[];
@@ -589,6 +591,7 @@ const ZONE_FAMILY_TYPES: Record<string, string[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
   shutters: ["shutter"],
   awnings: ["awning"],
+  windows: ["window"],
   heating: ["thermostat", "heater"],
   sensors: ["sensor"],
   water: ["water_valve"],
@@ -675,6 +678,14 @@ export function MobileZoneCard({
       return {
         icon: <AwningWidgetIcon deployed={deployed > 0} />,
         stateText: text,
+      };
+    }
+    // Spec 257 — windows open by the door's rule.
+    if (family === "windows") {
+      const { open, total, labelKey } = windowsSummary(filtered);
+      return {
+        icon: <WindowIcon open={open > 0} />,
+        stateText: total === 0 ? null : labelKey ? t(labelKey) : `${open}/${total}`,
       };
     }
     if (family === "heating") {

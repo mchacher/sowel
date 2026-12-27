@@ -21,6 +21,7 @@ import {
   WaterHeaterIcon,
   SlidingGateIcon,
   GarageDoorIcon,
+  WindowIcon,
   PoolCoverIcon,
   WaterValveWidgetIcon,
   EnergyMeterIcon,
@@ -242,6 +243,7 @@ function useMobileState(
     isShutter,
     isAwning,
     isDoor,
+    isWindow,
     shutterIsOpen,
     isThermostat,
     isGate,
@@ -329,8 +331,8 @@ function useMobileState(
     };
   }
 
-  // Spec 190 — the door's own word first, then its position.
-  if (isDoor) {
+  // Spec 190 — the door's own word first, then its position. Spec 257: a window too.
+  if (isDoor || isWindow) {
     const pill = doorWordPill(equipment);
     const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
     const position = pos && typeof pos.value === "number" ? pos.value : null;
@@ -344,7 +346,10 @@ function useMobileState(
             ? formatPercent(position)
             : null;
     return {
-      icon: renderWidgetStateIcon(widget.icon, <GarageDoorIcon open={shutterIsOpen} />),
+      icon: renderWidgetStateIcon(
+        widget.icon,
+        isWindow ? <WindowIcon open={shutterIsOpen} /> : <GarageDoorIcon open={shutterIsOpen} />,
+      ),
       stateLines: text ? [text] : [],
     };
   }
