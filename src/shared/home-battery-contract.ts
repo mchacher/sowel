@@ -44,6 +44,13 @@ export function homeBatteryWatts(value: unknown): number | null {
   return Math.abs(value) <= HOME_BATTERY_MAX_W ? value : null;
 }
 
+/**
+ * How old the last power of an offline battery may be and still count in the
+ * decisions and the stored energy. A radio or a cloud that drops for ten seconds
+ * would otherwise stop every load at once. The screens say "offline" right away.
+ */
+export const HOME_BATTERY_OFFLINE_GRACE_MS = 120_000;
+
 /** A report dated further ahead than this comes from a clock that was set back. */
 const FUTURE_SLACK_MS = 60_000;
 
@@ -53,7 +60,8 @@ const FUTURE_SLACK_MS = 60_000;
  * Past its budget (spec 175) a reading is silence, 0 W included: a plugin that
  * stops while the battery rests would otherwise read "at rest" for ever, and a
  * load started on the sun would empty the battery all night. A battery plugin
- * therefore repeats its power at rest too. An offline battery is never fresh.
+ * therefore repeats its power at rest too. An offline battery is never fresh,
+ * except to a caller that gives it a grace.
  */
 export function isHomeBatteryReadingFresh(reading: {
   value: unknown;
@@ -62,11 +70,17 @@ export function isHomeBatteryReadingFresh(reading: {
   budgetMs: number;
   now: number;
   offline?: boolean;
+  /** Tolerated age while offline, none by default. */
+  offlineGraceMs?: number;
 }): boolean {
-  if (reading.offline || reading.reportedAt === null) return false;
+  if (reading.reportedAt === null) return false;
+  if (reading.offline && !reading.offlineGraceMs) return false;
   if (homeBatteryWatts(reading.value) === null) return false;
   const ageMs = reading.now - reading.reportedAt;
-  return ageMs >= -FUTURE_SLACK_MS && ageMs <= reading.budgetMs;
+  const budgetMs = reading.offline
+    ? Math.min(reading.budgetMs, reading.offlineGraceMs ?? 0)
+    : reading.budgetMs;
+  return ageMs >= -FUTURE_SLACK_MS && ageMs <= budgetMs;
 }
 
 /** Under this the battery is at rest: its electronics alone draw a few watts. */
@@ -92,6 +106,7 @@ export interface HomeBatteryReading {
   reportedAt: number | null;
   /** Epoch ms of the last power report that differed from the one before. */
   changedAt: number | null;
+  offline: boolean;
   /** False once `powerW` no longer stands for now (silent or offline). */
   fresh: boolean;
 }
@@ -110,12 +125,14 @@ export function readHomeBattery(
     }[];
   } | null,
   now: number,
+  offlineGraceMs = 0,
 ): HomeBatteryReading {
   const of = (category: string) => equipment?.dataBindings.find((b) => b.category === category);
   const power = of(HOME_BATTERY_POWER_CATEGORY);
   const level = of(HOME_BATTERY_LEVEL_CATEGORY)?.value;
   const powerW = homeBatteryWatts(power?.value);
   const reportedAt = parseReadingTime(power?.lastUpdated);
+  const offline = equipment?.status === "offline";
   return {
     alias: power?.alias ?? null,
     powerW,
@@ -125,12 +142,14 @@ export function readHomeBattery(
         : null,
     reportedAt,
     changedAt: parseReadingTime(power?.lastChanged),
+    offline,
     fresh: isHomeBatteryReadingFresh({
       value: powerW,
       reportedAt,
       budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
       now,
-      offline: equipment?.status === "offline",
+      offline,
+      offlineGraceMs,
     }),
   };
 }

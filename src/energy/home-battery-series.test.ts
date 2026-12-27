@@ -350,14 +350,14 @@ describe("HomeBatteryIntegrator", () => {
     expect(Math.max(...h.seconds("battery.charged"))).toBeLessThanOrEqual(Math.max(65, at + 40));
   });
 
-  it("counts nothing while the battery is offline", () => {
+  it("holds an offline battery for two minutes, then counts nothing", () => {
     const h = home();
     h.power(1200);
     go(60);
     h.power(1200);
     h.eqs[1].status = "offline";
     go(5 * 60);
-    expect(h.seconds("battery.charged")).toEqual([0]);
+    expect(h.seconds("battery.charged")).toEqual([0, 60, 120]);
   });
 
   it("finds the power by its category, whatever the alias", () => {

@@ -21,6 +21,7 @@ export const REASON_SLUG: Record<string, string> = {
   "meter-stale": "meter-stale",
   // Spec 258: the recipe is told meter-stale, the journal names the battery
   "battery-stale": "battery-stale",
+  "battery-contradicted": "battery-contradicted",
   disabled: "disabled",
   // CapacityDenyReason — why the claim was refused
   "not-profiled": "not-profiled",

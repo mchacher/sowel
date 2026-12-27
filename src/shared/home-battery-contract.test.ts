@@ -63,9 +63,27 @@ describe("home battery contract (spec 258)", () => {
         level: 42,
         reportedAt: Date.parse(at),
         changedAt: Date.parse(at) - 3_600_000,
+        offline: false,
         fresh: true,
       });
-      expect(read(-800, 42, "offline").fresh).toBe(false);
+      expect(read(-800, 42, "offline")).toMatchObject({ offline: true, fresh: false });
+    });
+
+    it("lends an offline battery its last power, to a caller that asks", () => {
+      const at = Date.parse("2026-06-18T10:00:00Z");
+      const fresh = (ageS: number, budgetMs: number, offlineGraceMs?: number) =>
+        isHomeBatteryReadingFresh({
+          value: 900,
+          reportedAt: at,
+          budgetMs,
+          now: at + ageS * 1000,
+          offline: true,
+          offlineGraceMs,
+        });
+      expect(fresh(0, 600_000)).toBe(false);
+      expect(fresh(120, 600_000, 120_000)).toBe(true);
+      expect(fresh(121, 600_000, 120_000)).toBe(false);
+      expect(fresh(61, 60_000, 120_000)).toBe(false);
     });
 
     it("holds the level to 0..100, and leaves out what is not a number", () => {

@@ -131,6 +131,8 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S23 | Frozen charge through the next day's sun, then back                      | No start and stop loop, one restart once the value moves             |
 | S24 | Charge limit reached for hours, meters 5 % apart                         | Never refused                                                        |
 | S25 | Broken clouds, production meter read every five minutes                  | Never refused                                                        |
+| S26 | Ten seconds offline every hour                                           | One pump start in the day                                            |
+| S27 | Battery read with the wrong sign                                         | Load stopped in the evening, and the card says why                   |
 
 Slice A builds the bench; slices C and D run S6, S13 to S16 and the figures of every day; slice G runs the grant and release scenarios.
 

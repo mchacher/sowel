@@ -4,6 +4,7 @@ import type { InfluxClient } from "../core/influx-client.js";
 import type { Logger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import {
+  HOME_BATTERY_OFFLINE_GRACE_MS,
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SERIES,
   homeBatteryWatts,
@@ -64,7 +65,8 @@ interface Baseline {
  * has its last reading held to the end of the minute.
  *
  * A silent battery (`isHomeBatteryReadingFresh`) is held until its freshness
- * budget runs out, then nothing is invented: its minutes have no point.
+ * budget runs out, then nothing is invented: its minutes have no point. Offline,
+ * that budget is two minutes at most, as in the surplus arbiter.
  *
  * The state is in memory only: a restart loses less than a minute.
  */
@@ -154,7 +156,9 @@ export class HomeBatteryIntegrator {
       .getDataBindingsWithValues(battery.id)
       .find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
     battery.alias = binding?.alias ?? null;
-    battery.budgetMs = binding?.freshnessBudgetMs ?? BUDGET_LEARNING_MS;
+    const offline = this.isOffline(battery.id);
+    const budgetMs = binding?.freshnessBudgetMs ?? BUDGET_LEARNING_MS;
+    battery.budgetMs = offline ? Math.min(budgetMs, HOME_BATTERY_OFFLINE_GRACE_MS) : budgetMs;
     if (this.baseline || !binding) return;
     const now = Date.now();
     const reportedAt = parseReadingTime(binding.lastUpdated);
@@ -166,7 +170,7 @@ export class HomeBatteryIntegrator {
         reportedAt,
         budgetMs: battery.budgetMs,
         now,
-        offline: this.isOffline(battery.id),
+        offline,
       })
     ) {
       this.baseline = { atMs: now, watts: value, reportedAtMs: reportedAt ?? now };
@@ -212,7 +216,6 @@ export class HomeBatteryIntegrator {
     const lastEnd = Math.floor((now - WAIT_FOR_READING_MS) / MINUTE_MS) * MINUTE_MS;
     if (this.baseline && this.baseline.atMs >= lastEnd) return;
     this.refreshBinding();
-    if (this.baseline && this.isOffline(this.battery.id)) this.baseline = null;
     this.hold(lastEnd);
     this.publishEnded(lastEnd);
   }

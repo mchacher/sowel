@@ -31,6 +31,7 @@ const BATTERY: ArbiterBatteryInfo = {
   powerW: 1840,
   level: 62,
   fresh: true,
+  contradicted: false,
 };
 const LOADS = [load("heater"), load("pump"), load("car")];
 
@@ -94,6 +95,11 @@ describe("the battery's row", () => {
     expect(batteryRow()).toBe(`2Zendure${word}${takes}${figure}–`);
   });
 
+  it("takes what is left only when a load stands above it", () => {
+    show({ ...BATTERY, rank: 1 }, {});
+    expect(batteryRow()).toBe("1ZendureCharging, 62%–1,840 W–");
+  });
+
   it("has no grant pill", () => {
     show(BATTERY, {});
     expect(batteryRow()).not.toMatch(/Granted|Waiting/);
@@ -122,6 +128,17 @@ describe("a silent battery", () => {
     show(null, { state: "degraded", loads });
     expect(screen.getByText("Next to switch")).toBeTruthy();
     expect(screen.getByText("confirming")).toBeTruthy();
+  });
+
+  it("is said to be contradicted, not silent, with the likely cause", () => {
+    show({ ...BATTERY, fresh: false, contradicted: true }, { state: "degraded" });
+    expect(batteryRow()).toBe("2ZendureReading ignored–––");
+    expect(
+      screen.getByText(
+        "The meters contradict the battery, whose direction may be reversed: the arbiter is paused.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No reading/)).toBeNull();
   });
 
   it("is not blamed when the meter is the silent one", () => {

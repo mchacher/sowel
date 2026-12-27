@@ -622,6 +622,9 @@ export interface ArbiterBatteryInfo {
   powerW: number | null;
   level: number | null;
   fresh: boolean;
+  /** Not fresh because the other meters contradict it: a repeated old power, or
+   *  a reversed sign. */
+  contradicted: boolean;
 }
 
 export interface ArbiterPublicState {
