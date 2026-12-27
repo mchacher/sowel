@@ -190,8 +190,9 @@ function writeSqlitePast(path: string, ids: Record<string, string>, past: Past):
   const session = db.prepare(
     `INSERT INTO ev_charge_sessions
        (id, charger_id, charger_name, started_at, ended_at, energy_wh, est_car_wh, est_grid_hp_wh,
-        est_grid_hc_wh, battery_wh, est_cost_hp_eur, est_cost_hc_eur, attribution, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unattributed', ?)`,
+        est_grid_hc_wh, battery_wh, est_cost_hp_eur, est_cost_hc_eur, attribution, attribution_source,
+        updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'other', 'manual', ?)`,
   );
   const gain = db.prepare(
     `INSERT INTO arbiter_daily_gain
@@ -214,6 +215,29 @@ function writeSqlitePast(path: string, ids: Record<string, string>, past: Past):
     );
   })();
   db.close();
+}
+
+/** What the hourly task would have left of the battery's curve. */
+function hourlyCurve(
+  curve: SeedPoint[],
+  ids: Record<string, string>,
+  category: Record<string, string>,
+  zoneId: string,
+): string[] {
+  const hours = new Map<string, number[]>();
+  const now = Math.floor(Date.now() / 3_600_000) * 3600;
+  for (const p of curve) {
+    const hour = Math.floor(p.at / 3600) * 3600;
+    // The current hour belongs to the real task.
+    if (hour >= now) continue;
+    const key = `${p.equipmentId}|${p.alias}|${hour + 3600}`;
+    hours.set(key, [...(hours.get(key) ?? []), p.value]);
+  }
+  return [...hours].map(([key, v]) => {
+    const [equipmentId, alias, at] = key.split("|") as [string, string, string];
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    return `equipment_data,equipmentId=${ids[equipmentId]},alias=${alias},category=${category[alias]},zoneId=${zoneId},type=number mean=${mean},min=${Math.min(...v)},max=${Math.max(...v)} ${at}`;
+  });
 }
 
 async function openHouse(withBattery: boolean, port: number, other: number): Promise<Stack> {
@@ -296,7 +320,12 @@ async function openHouse(withBattery: boolean, port: number, other: number): Pro
           `equipment_data,equipmentId=${ids[p.equipmentId]},alias=${p.alias},category=${category[p.alias]},zoneId=${zone.id},type=number value_number=${p.value} ${p.at}`,
       ),
     );
+    await stack.write("sowel-hourly", hourlyCurve(curve, ids, category, zone.id));
     writeSqlitePast(stack.database, ids, past);
+    for (const key of [BATTERY, SOLAR, GRID, HEATER.id, CAR.id]) {
+      if (ids[key])
+        await stack.api("POST", "/dashboard/widgets", { type: "equipment", equipmentId: ids[key] });
+    }
     for (const load of [HEATER, PUMP, CAR]) {
       await stack.api("POST", "/recipe-instances", {
         recipeId: "demo-on-surplus",
