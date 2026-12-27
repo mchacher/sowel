@@ -1,0 +1,89 @@
+# Architecture — Spec 256
+
+No migration, no new route, no new event. Three categories, one shared contract, one panel.
+
+## Flow diagram
+
+```
+tile ── click / tap ──→ EquipmentDetailSheet ──→ MediaPlayerControls ─┐
+  └── on/off button ──────────────────────────────────────────────────┤
+equipment page ── MediaPlayerPanel ──→ MediaPlayerControls ───────────┤
+                                                                      ▼
+                         POST /equipments/:id/orders/:alias (unchanged)
+                                                                      ▼
+            EquipmentManager ─→ plugin: from the model to its protocol
+                                                                      ▼
+   device.data.updated ─→ equipment.data.changed ─→ WebSocket ─→ tile, panel
+```
+
+## Where the line is
+
+| Sowel knows                                 | The plugin knows                              |
+| ------------------------------------------- | --------------------------------------------- |
+| The categories, the closed list of keys     | The protocol, the pairing, the device's codes |
+| A source is a name in a list                | Which input or app this name opens, and how   |
+| While off, only power and source are usable | How to turn the device on, how long to wait   |
+| The channel is a text to show               | How to read it and word it                    |
+
+## Components
+
+### New: `src/shared/media-player-contract.ts`
+
+Pure TypeScript, bundled by the UI too. It holds:
+
+- `MEDIA_KEYS`, the closed list, and its type `MediaKey`;
+- `MEDIA_PLAYER_CATEGORY_ALIASES`, category → alias, for data and orders;
+- `mediaPlayerHasPanel(orderBindings)`, the rule of FR1, asked by the tap, the tile and the sheet.
+
+`ui/src/lib/media-player-contract.ts` re-exports it, as for the cycle machine contract.
+
+### Binding
+
+On the API side, `media_player` joins `CONTRACT_CATEGORY_ALIASES` of `equipment-manager.ts`. In `bindingUtils.ts` it joins `CONTRACT_FIRST_TYPES`, `RELEVANT_DATA` and `RELEVANT_ORDER_CATEGORIES`, and the contract replaces its entry in `TYPE_CATEGORY_ALIASES`; `toggle_power` still gives `power` (#932).
+
+### Keys in the engine
+
+- `dispatchWithRetry` tries again 2 s after a failure. An order of category `media_key` gets one attempt.
+- The order confirmation tracker (spec 141) follows an order through the data of the same alias. No data uses the alias `key`, so nothing should be followed or replayed. A test proves it; if it fails, `media_key` becomes exempt, as `set_motion_sensitivity` is.
+- `ActivityBuffer.onOrderExecuted` skips `media_key`. The event itself is still emitted.
+
+### New: `ui/src/components/equipments/MediaPlayerControls.tsx`
+
+The rows of FR3, found by category first, then by alias for older bindings. `MediaPlayerPanel` (equipment page) and the dashboard sheet both wrap it, so they cannot drift apart. It reuses:
+
+- the grouped taps, pending value and flush on close of `SetpointStepper`; the component itself if it suits a volume, else its commit hook;
+- `SegmentedControl` for Arrows / Digits;
+- `useAnnexOrders` for the reason of a failure.
+
+### Dashboard
+
+- `resolveMediaPlayer` adds the channel as `state.secondary`.
+- `getMobileClickAction` returns `sheet` when `mediaPlayerHasPanel`, before the toggle of the presentation.
+- `EquipmentWidget` passes `onOpenDetail` to `PresentationWidget`, which already opens a panel and keeps its button (spec 255).
+- `MobileWidgetCard` is one `<button>` today, and a button cannot hold another. For a tile with its own action, the card becomes a `<div>` with two sibling buttons: one that covers the tile, and the on/off one above it. The other tiles keep their markup.
+- `EquipmentDetailSheet` gains a branch. `BottomSheet` accepts an optional taller limit: at 60 % of a phone's screen, the arrows would be cut.
+
+## Files changed
+
+| Domain     | File                                                                         | Change                                 |
+| ---------- | ---------------------------------------------------------------------------- | -------------------------------------- |
+| Model      | `src/shared/types.ts`, `ui/src/types.ts`                                     | Three categories                       |
+| Model      | `src/shared/media-player-contract.ts`, `ui/src/lib/media-player-contract.ts` | New: the contract                      |
+| Model      | `src/shared/constants.ts`                                                    | Expected type of `media_channel`: text |
+| Equipments | `src/equipments/equipment-manager.ts`                                        | Binding by category; one try for a key |
+| Activity   | `src/activity/activity-buffer.ts`                                            | No line for a key                      |
+| UI         | `ui/src/components/equipments/bindingUtils.ts`                               | Binding by category                    |
+| UI         | `ui/src/components/equipments/MediaPlayerControls.tsx`                       | New: the controls                      |
+| UI         | `ui/src/components/equipments/MediaPlayerPanel.tsx`                          | Wraps the controls                     |
+| Dashboard  | `ui/src/components/dashboard/presentation/resolveWidgetPresentation.tsx`     | Channel                                |
+| Dashboard  | `ui/src/components/dashboard/mobile-click-action.ts`                         | Tap opens the panel                    |
+| Dashboard  | `ui/src/components/dashboard/EquipmentWidget.tsx`                            | Passes the panel to the tile           |
+| Dashboard  | `ui/src/components/dashboard/MobileWidgetCard.tsx`                           | On/off button beside the icon          |
+| Dashboard  | `ui/src/components/dashboard/WidgetDetailSheet.tsx`, `BottomSheet.tsx`       | The panel                              |
+| UI         | `ui/src/i18n/locales/en.json`, `fr.json`                                     | Rows, names of the keys                |
+
+## Existing installations
+
+- No data changes. The aliases already bound (`power`, `input_source`, `mute`) are those of the contract.
+- A Samsung TV through SmartThings with its source or mute order bound: the tile opens the panel instead of switching. It gets volume and keys when its plugin declares them.
+- SmartThings declares its sources with an empty `enumValues`: FR4 keeps the five of today.
