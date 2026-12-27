@@ -144,6 +144,7 @@
   "homeBattery.devices.used": "“{{name}}” already uses this meter. If it does measure the battery, delete “{{name}}” first: the charge would count there as consumption.",
   "homeBattery.devices.never": "This meter has given no reading yet: check the direction on the battery's page.",
   "homeBattery.devices.atRest": "The battery is at rest: check the direction on its page once it charges.",
+  "homeBattery.devices.inUse": "Already used",
   "homeBattery.devices.question": "This meter reads {{power}} right now. What is the battery doing?",
   "homeBattery.devices.doing": "What the battery is doing",
   "homeBattery.devices.charging": "Charging",

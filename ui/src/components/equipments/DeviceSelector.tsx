@@ -116,14 +116,18 @@ export function DeviceSelector({
     compatible = [...own, ...compatible.filter((d) => !own.includes(d))];
   }
 
+  // Spec 258: a meter whose powers all feed other equipments.
+  const isMeterInUse = (d: DeviceWithData) =>
+    equipmentType === "home_battery" &&
+    homeBatteryPowerDevice([d]) !== null &&
+    !isHomeBatteryDevice(d.data) &&
+    freeCandidates(candidatesByDevice.get(d.id) ?? [], undefined, boundDataKeysByDevice?.[d.id])
+      .length === 0;
+
   // Spec 258: what knows the battery, then the free meters, then those in use.
   if (equipmentType === "home_battery") {
     const rank = (d: DeviceWithData) =>
-      isHomeBatteryDevice(d.data) || !homeBatteryPowerDevice([d])
-        ? 0
-        : boundDataKeysByDevice?.[d.id]
-          ? 2
-          : 1;
+      isHomeBatteryDevice(d.data) || !homeBatteryPowerDevice([d]) ? 0 : isMeterInUse(d) ? 2 : 1;
     compatible = [...compatible].sort((a, b) => rank(a) - rank(b));
   }
 
@@ -224,7 +228,8 @@ export function DeviceSelector({
           {devices.map((device) => {
             const isSelected = selectedDeviceIds.includes(device.id);
             const isExpanded = expandedDevice === device.id;
-            const isCompatible = compatible.includes(device);
+            const inUse = isMeterInUse(device);
+            const isCompatible = compatible.includes(device) && !inUse;
 
             return (
               <div key={device.id}>
@@ -257,6 +262,11 @@ export function DeviceSelector({
                           {t("deviceSelector.meteredOnly")}
                         </span>
                       )}
+                    {inUse && (
+                      <span className="text-micro font-medium text-text-secondary bg-border-light rounded-full px-2 py-0.5 ml-2 whitespace-nowrap">
+                        {t("homeBattery.devices.inUse")}
+                      </span>
+                    )}
                     {device.manufacturer && (
                       <span className="text-micro text-text-tertiary ml-2">
                         {device.manufacturer} {device.model ?? ""}

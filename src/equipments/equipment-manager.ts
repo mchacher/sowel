@@ -983,7 +983,6 @@ export class EquipmentManager {
     return equipment;
   }
 
-  /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
   /**
    * Spec 258: the ids of what these devices give a battery, the form's own rule
    * (`computeBindingCandidates`, then one power for all). Refused without a
@@ -1020,6 +1019,7 @@ export class EquipmentManager {
     }
   }
 
+  /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
   private refuseSecondHomeBattery(exceptId?: string): void {
     const other = findHomeBattery(this.getAll().filter((eq) => eq.id !== exceptId));
     if (other) throw new EquipmentError(`A home battery already exists: ${other.name}`, 409);
@@ -2774,9 +2774,14 @@ export class EquipmentManager {
 
     for (const binding of bindings) {
       const equipment = this.getById(binding.equipment_id);
-      const category =
-        binding.category_override ?? (this.stmts.deviceDataCategory.get(dataId) as string);
-      const given = (v: unknown) => homeBatteryValue(equipment, category, v);
+      const given = (v: unknown) =>
+        equipment?.type === "home_battery"
+          ? homeBatteryValue(
+              equipment,
+              binding.category_override ?? (this.stmts.deviceDataCategory.get(dataId) as string),
+              v,
+            )
+          : v;
 
       this.logger.trace(
         {

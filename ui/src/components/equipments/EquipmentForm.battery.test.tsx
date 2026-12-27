@@ -54,6 +54,9 @@ it("takes the meter and the level, and creates only once the direction is known"
   // What knows the battery first, then the meters; the probe is not one.
   const names = (await screen.findAllByText(/^(Grid|Clamp|Pack|Probe)$/)).map((e) => e.textContent);
   expect(names).toEqual(["Pack", "Clamp", "Grid"]);
+  // Only the one in use says so.
+  expect(screen.getAllByText("Already used")).toHaveLength(1);
+  expect(screen.getByText("Already used").parentElement?.textContent).toContain("Grid");
 
   await userEvent.click(screen.getByText("Pack"));
   expect(create.disabled).toBe(true);

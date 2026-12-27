@@ -144,6 +144,7 @@
   "homeBattery.devices.used": "« {{name}} » utilise déjà ce compteur. S'il mesure bien la batterie, supprimez d'abord « {{name}} » : la charge y compterait comme une consommation.",
   "homeBattery.devices.never": "Ce compteur n'a pas encore donné de mesure : vérifiez le sens sur la page de la batterie.",
   "homeBattery.devices.atRest": "La batterie est au repos : vérifiez le sens sur sa page quand elle se chargera.",
+  "homeBattery.devices.inUse": "Déjà utilisé",
   "homeBattery.devices.question": "Ce compteur indique {{power}} en ce moment. Que fait la batterie ?",
   "homeBattery.devices.doing": "Ce que fait la batterie",
   "homeBattery.devices.charging": "Elle se charge",
