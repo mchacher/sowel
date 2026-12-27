@@ -643,6 +643,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
         enabled: false,
         state: "disabled",
         availableSurplusW: null,
+        battery: null,
         productionDetected: false,
         loads: [],
         engageMarginW: 0,

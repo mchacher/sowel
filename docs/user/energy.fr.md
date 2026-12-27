@@ -268,6 +268,8 @@ Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arb
 
 Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
 
+Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _se règle seule, non pilotée par Sowel_. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [l'arbitre de surplus](../deep-dives/surplus-arbiter.md#avec-une-batterie-domestique).
+
 ### La lire sur la page En direct
 
 La page **Énergie > En direct** gagne un panneau d'arbitrage du surplus en trois parties :

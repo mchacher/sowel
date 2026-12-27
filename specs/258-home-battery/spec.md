@@ -152,16 +152,25 @@ In kWh, "consumed" is what the house used. What the grid put in the battery is s
 - A grant takes its watts from what is available on both sides of the battery's rank.
 - Holds, minimum durations and suspensions do not change.
 
-**Default rank.** A battery not yet in the list sits just before the first `ev_charger`, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day.
+**Default rank.** A battery not yet in the list sits just before the first `ev_charger`, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day. A load absent from the list comes after every load in it, so below a battery the user has placed; while the battery has no place either, only a charger, or a load after one, is below it. One rule for the engine, the metrics and the settings card: `src/shared/home-battery-rank.ts`.
 
-**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
+**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. The journal reads `battery-stale`; the recipes receive the existing `meter-stale`. A battery declared without a reading yet, or without a bound power, is in the same case: the balance is unknown, so nothing is granted. When a battery appears, is removed or disabled at runtime, the running holds restart, since they were counted on another balance. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
 
 **Known limit.** A load below the battery, granted on a real export, keeps running while the sun drops as long as the battery is still charging, even slowly. The battery then fills later than its rank suggests. It never discharges for the load. The harness measures the loss (scenario S7); a rule is added only if it is worth it.
+
+Measured in slice G, clear day of 6 kW, 60 kWh battery at 10 % charging at 3 kW at most, so that it cannot fill:
+
+| Load below the battery | Level at sunset | Without the load | Loss    |
+| ---------------------- | --------------- | ---------------- | ------- |
+| 2 kW pump              | 55.3 %          | 61.7 %           | 3.8 kWh |
+| Car, 1.4 to 3.7 kW     | 52.6 %          | 61.7 %           | 5.5 kWh |
+
+A slower sunset gives 4.3 and 6.1 kWh, an 8 kW sun 2.9 and 6.7 kWh. A battery that fills that day (14.4 or 30 kWh) loses nothing.
 
 ### FR6: What reads the arbiter
 
 - `availableSurplusW` publishes `balance`. The page's surplus and deficit words stay true: "surplus 2 kW" with the battery taking it.
-- The public state gains `battery: { equipmentId, rank, powerW, level, fresh } | null`. The battery is **not** in `loads`: it claims nothing and is never granted.
+- The public state gains `battery: { equipmentId, name, rank, powerW, level, fresh } | null`. `rank` is its line among the loads, from 1; `powerW` and `level` are `null` when unknown. The battery is **not** in `loads`: it claims nothing and is never granted.
 - The arbiter's gain (spec 200) then counts no battery energy as sun, since a discharge is a deficit. Tested, not rewritten.
 - The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power.
 

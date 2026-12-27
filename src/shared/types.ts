@@ -692,7 +692,7 @@ export interface DataBindingWithValue extends DataBinding {
    * derived from the source's own cadence rather than from the equipment's
    * type (spec 175).
    *
-   * Present on power bindings only, and absent when the engine could not
+   * Present on power bindings and on a home battery's power, and absent when the engine could not
    * resolve it (no provider wired). Absent means "not resolved here", never
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
@@ -1447,6 +1447,8 @@ export interface ArbiterLoadInfo {
    *  figure while waiting, the rating at rest — so a granted load measured
    *  near zero reads a near-zero need, describing the row rather than a
    *  hypothetical restart.
+   *  With a home battery the tolerance does not count (spec 258):
+   *  `needW = watts + margin`.
    *  Can be negative when the tolerance exceeds the draw: such a load starts
    *  with no surplus at all, and the grant pass does not floor it either. */
   needW: number | null;
@@ -1476,11 +1478,31 @@ export interface ArbiterLoadInfo {
   budgetW?: number;
 }
 
+/** Spec 258: the home battery's place among the loads. Sowel never commands it,
+ *  so it holds no claim and is not in `loads`. */
+export interface ArbiterBatteryInfo {
+  equipmentId: string;
+  name: string;
+  /** Its place in the roster, counted from 1: `rank - 1` loads go before it. */
+  rank: number;
+  /** Last reading (W), positive while charging. Null when it never reported. */
+  powerW: number | null;
+  /** State of charge (%), null when the battery does not report it. */
+  level: number | null;
+  /** Whether the reading still stands. When it does not, the arbiter waits
+   *  (`state` is `degraded`), as it does for a silent grid meter. */
+  fresh: boolean;
+}
+
 /** Read model of the arbiter for the API route and the UI (FR-10). */
 export interface ArbiterPublicState {
   enabled: boolean;
   state: ArbiterRunState;
+  /** The signed balance: the grid export (< 0 when importing), plus what a home
+   *  battery takes in, minus what it gives (spec 258). */
   availableSurplusW: number | null;
+  /** Spec 258: null in a house without an enabled home battery. */
+  battery: ArbiterBatteryInfo | null;
   productionDetected: boolean;
   /**
    * Spec 165 — every declared flexible load, in configured priority order,

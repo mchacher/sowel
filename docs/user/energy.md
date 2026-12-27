@@ -267,6 +267,8 @@ Enabling this only _declares_ the load. Nothing acts on it until the arbiter its
 
 Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
 
+With a **home battery**, the battery is a line of this list too, marked _runs on its own, not commanded by Sowel_. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [the surplus arbiter](../deep-dives/surplus-arbiter.md#with-a-home-battery).
+
 ### Reading it on the Live page
 
 The **Energy > Live** page gains a surplus-arbitration panel with three parts:

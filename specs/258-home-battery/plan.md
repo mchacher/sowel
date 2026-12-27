@@ -72,10 +72,10 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice G: arbiter engine
 
-- [ ] G.1 `arbiter-balance.ts`, battery intake and smoothing at every evaluation, staleness
-- [ ] G.2 Release, grant, preemption, tolerance, budgets, watchdogs
-- [ ] G.3 Priority list with the battery, default rank, public state, settings card
-- [ ] G.4 Measure the known limit (S7) and report it
+- [x] G.1 `arbiter-balance.ts`, battery intake and smoothing at every evaluation, staleness
+- [x] G.2 Release, grant, preemption, tolerance, budgets, watchdogs
+- [x] G.3 Priority list with the battery, default rank, public state, settings card
+- [x] G.4 Measure the known limit (S7) and report it
 
 ### Slice H: what the arbiter shows
 

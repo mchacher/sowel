@@ -51,7 +51,7 @@ Trois points de contact, par ordre croissant de « vous n'en aurez probablement 
 
 ## Partie 2 : Comment ça marche, précisément
 
-_Cette section documente l'algorithme réel et chaque réglage, avec les décisions de conception et leurs raisons. Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette) dans l'[index des specs](../specs-index.md)._
+_Cette section documente l'algorithme réel et chaque réglage, avec les décisions de conception et leurs raisons. Historique de la fonctionnalité : specs 140 (arbitre), 148 (frise), 158 (métriques de référence), 164 (accordée mais inactive), 165 (modèle d'état unique), 166 (besoin déclaré par la recette), 258 (batterie domestique) dans l'[index des specs](../specs-index.md)._
 
 ### Architecture
 
@@ -68,6 +68,35 @@ Les décisions sont des événements sur le bus du moteur, persistées dans la f
 ### Ce que « surplus » veut dire : un seul nombre, mesuré
 
 Le surplus de l'arbitre est **l'échange réseau signé mesuré au compteur principal** : positif en export, négatif en import. Ce n'est délibérément _pas_ « production moins consommation » calculée depuis des compteurs séparés (deux compteurs dérivent ; l'écrêtage à la minute fait mentir leur différence), et le surplus affiché partout dans Sowel (la pastille, la courbe, l'API des recettes) est ce même nombre mesuré. La comptabilité interne des réservations (la part du surplus déjà promise aux charges accordées) existe mais n'est jamais affichée comme « surplus » : montrer le résidu faisait contredire la pastille par le compteur sur le mur, et c'est le compteur qui gagne.
+
+### Avec une batterie domestique
+
+Une batterie en autoconsommation charge et décharge pour garder le compteur près de zéro. Le compteur seul cache alors le surplus comme le déficit. Quand un équipement `home_battery` existe (spec 258), l'arbitre lit les deux et travaille sur leur **solde** :
+
+```
+solde = puissance batterie - puissance réseau      (batterie : + en charge ; réseau : + en import)
+```
+
+C'est ce que le soleil donne au-delà de l'usage de la maison, où que cela aille : dans la batterie ou sur le réseau. La pastille, la courbe et l'API d'état publient ce nombre. Sans batterie, c'est l'échange réseau mesuré décrit plus haut, et rien ne change dans l'arbitre.
+
+**La batterie est une ligne de votre liste de priorité, mais Sowel ne la pilote pas.** Elle ne demande rien et ne reçoit jamais d'octroi. Sa place dit quelles charges prennent le soleil avant elle :
+
+| Place de la charge       | Ce qu'elle peut utiliser  | En pratique                                                                                   |
+| ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------- |
+| Au-dessus de la batterie | Tout le solde             | Elle peut prendre le soleil qui charge la batterie. La batterie réduit sa charge d'elle-même. |
+| Au-dessous               | Ce que la batterie laisse | Elle attend un vrai export : batterie pleine, ou déjà en charge à son maximum.                |
+
+Tant que vous ne la déplacez pas, la batterie se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Un chauffe-eau a besoin de quelques kWh puis s'arrête ; une voiture peut absorber toute la journée.
+
+Les règles qui en découlent :
+
+- **Une décharge est un déficit pour toutes les charges**, quelle que soit leur place. Une charge ne démarre jamais sur la batterie, et celle qui finit par tourner dessus est retirée après la tenue avant retrait habituelle (et sa marche mini).
+- **Un import toléré ne couvre que le réseau.** Tant que la batterie peut se décharger, les watts qu'une charge tolère viendraient d'elle, toute la soirée. Avec une batterie, la tolérance n'abaisse donc plus le surplus qu'une charge attend, et n'excuse jamais une décharge.
+- **Les charges au-dessous de la batterie s'effacent les premières**, puis celles du dessus, chacune sur le déficit qui reste une fois les premières parties.
+- **Aucune charge ne cède sa place à une autre quand les deux sont au-dessous de la batterie.** Les watts libérés iraient d'abord à la batterie, et la charge qui les demandait pourrait ne pas démarrer.
+- **Une batterie muette arrête l'arbitre**, exactement comme un compteur muet : il manque une des deux mesures, le solde est inconnu. Le journal dit laquelle. Une batterie au repos qui annonce 0 W une fois puis se tait n'est pas muette, tant que son appareil est en ligne.
+
+**Limite connue.** Une charge placée au-dessous de la batterie, démarrée sur un vrai export, continue de tourner quand le soleil baisse tant que la batterie charge encore, même lentement. Elle ne fait jamais décharger la batterie au-delà de la tenue avant retrait, mais la batterie finit la journée plus bas que sa place ne le laisse penser. En simulation, un jour clair avec une batterie trop grande pour se remplir, une pompe de 2 kW lui coûte 3,8 kWh et une borne de recharge 5,5 kWh. Le coût est nul les jours où la batterie se remplit.
 
 ### La boucle de décision
 
@@ -109,7 +138,7 @@ La priorité est stricte et vôtre : la liste de la page Installation solaire, l
 
 ### Les pannes et leurs réponses
 
-- **Compteur silencieux** → _compteur muet après_ stoppe tout octroi ; les charges accordées gardent leur état plutôt que d'être révoquées à l'aveugle.
+- **Compteur silencieux** → _compteur muet après_ stoppe tout octroi et retire ceux en cours : sans mesure, l'arbitre ne distingue plus un surplus d'un import. Avec une batterie domestique, une batterie muette a le même effet. Le journal nomme la mesure manquante, et les octrois reprennent avec elle.
 - **Une main sur l'interrupteur mural** → _confirmation interrupteur_ détecte la divergence durable entre décision et réalité et suspend l'arbitrage pour cette charge ; le journal le dit. Une suspension répond à cet **événement**, pas à l'état qu'il laisse derrière lui : une charge laissée en marche hors arbitrage vaut une suspension, et le même état inchangé n'en arme jamais une seconde. Sinon le délai de reprise manuelle expirait sur une suspension identique une minute plus tard, indéfiniment, et la charge ne pouvait plus jamais être reprise — « reprendre le pilotage » compris, annulé 62 s après chaque appui. Une demande en attente sur cette charge n'y change rien : une recette qui demande pendant toute la journée solaire laisserait sinon une charge allumée par quelqu'un sans protection pour la journée, et l'arbitre la retirerait sous ses pieds au premier déficit. La protection est différée d'un délai, jamais supprimée. Une fois ce délai passé, la charge est journalisée comme tournant hors arbitrage, pour que la frise et le bilan du jour disent ce qu'elle fait vraiment au lieu de la dire au repos. Il en va de même pour toute charge rendue à l'arbitre alors qu'elle tourne encore, à l'expiration du délai ou sur « reprendre le pilotage » : la liste des charges et la frise la disent toutes deux en marche hors arbitrage, jusqu'à son arrêt.
 - **La charge qui ment sur sa puissance** → la puissance apprise remplace la déclaration après quelques marches (la carte du profil affiche « Mesuré : N W sur K marches »).
 - **La bande de flottement de 15 h**, un surplus qui oscille pile autour du besoin d'une charge, est amortie trois fois : le lissage aplatit le bruit, les tenues exigent de la persistance, marche mini et arrêt mini planchent la durée des cycles.

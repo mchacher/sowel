@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Scale, ChevronDown, ChevronUp, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
+import {
+  Scale,
+  ChevronDown,
+  ChevronUp,
+  ArrowUp,
+  ArrowDown,
+  BatteryMedium,
+  Loader2,
+} from "lucide-react";
 import { getSettings, updateSettings } from "../../api";
 import { useEquipments } from "../../store/useEquipments";
 import { InfoTooltip } from "../InfoTooltip";
 import { formatPower } from "../../lib/format";
+import { homeBatteryIndex } from "../../../../src/shared/home-battery-rank";
 
 /**
  * Spec 140 — arbiter card in Settings → Administration. Enable switch, the
@@ -13,6 +22,9 @@ import { formatPower } from "../../lib/format";
  * card gates on that — not on a production meter, which is only used for the
  * display bar. A home whose solar shows up as grid export (one bidirectional
  * clamp, no separate production meter) can and should enable it.
+ *
+ * Spec 258: a home battery is a line of the list. It claims nothing, its place
+ * says which loads may take the sun before it.
  */
 const PREFIX = "energy.arbiter.";
 /** Each threshold with a hard minimum, so clearing a field can never persist a
@@ -60,14 +72,26 @@ export function ArbiterSettings() {
 
   const enabled = settings?.[PREFIX + "enabled"] === "true";
 
-  // Displayed order = persisted ids (that are still profiled) then any profiled
-  // id not yet persisted, appended at the bottom.
+  /** Everything the list ranks: the flexible loads, and the battery. */
+  const ranked = useMemo(
+    () => equipments.filter((e) => e.energyProfile || e.type === "home_battery"),
+    [equipments],
+  );
+
+  // Displayed order = persisted ids (that are still ranked) then any profiled
+  // id not yet persisted, appended at the bottom. A battery not yet persisted
+  // takes the place the arbiter gives it (spec 258).
   const priority: string[] = useMemo(() => {
     const ids = parsePriority(settings?.[PREFIX + "priority"]);
-    const kept = ids.filter((id) => profiled.some((e) => e.id === id));
+    const kept = ids.filter((id) => ranked.some((e) => e.id === id));
     const missing = profiled.map((e) => e.id).filter((id) => !kept.includes(id));
-    return [...kept, ...missing];
-  }, [settings, profiled]);
+    const order = [...kept, ...missing];
+    const isCharger = (id: string) => ranked.find((e) => e.id === id)?.type === "ev_charger";
+    for (const { id } of ranked) {
+      if (!order.includes(id)) order.splice(homeBatteryIndex(order, id, isCharger), 0, id);
+    }
+    return order;
+  }, [settings, profiled, ranked]);
 
   const put = async (patch: Record<string, string>) => {
     setSaving(true);
@@ -89,12 +113,12 @@ export function ArbiterSettings() {
   useEffect(() => {
     if (settings === null || profiled.length === 0) return;
     const stored = parsePriority(settings[PREFIX + "priority"]).filter((id) =>
-      profiled.some((e) => e.id === id),
+      ranked.some((e) => e.id === id),
     );
     if (JSON.stringify(stored) !== JSON.stringify(priority)) {
       void put({ [PREFIX + "priority"]: JSON.stringify(priority) });
     }
-  }, [settings, profiled, priority]);
+  }, [settings, profiled, ranked, priority]);
 
   const move = (index: number, dir: -1 | 1) => {
     const next = [...priority];
@@ -154,22 +178,37 @@ export function ArbiterSettings() {
           ) : (
             <ul className="mb-3 space-y-1">
               {priority.map((id, i) => {
-                const eq = profiled.find((e) => e.id === id);
+                const eq = ranked.find((e) => e.id === id);
                 if (!eq) return null;
+                const isBattery = eq.type === "home_battery";
                 return (
                   <li
                     key={id}
                     className="flex items-center gap-2 px-3 py-1.5 border border-border-light rounded-md text-small text-text"
                   >
                     <span className="text-text-tertiary text-caption w-4">{i + 1}.</span>
+                    {isBattery && (
+                      <BatteryMedium
+                        size={16}
+                        strokeWidth={1.5}
+                        className="flex-none text-energy-battery"
+                        aria-hidden="true"
+                      />
+                    )}
                     <span className="truncate">{eq.name}</span>
-                    <span className="text-micro text-text-tertiary">
-                      {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
-                      {" – "}
-                      <span className="tabular-nums">
-                        {formatPower(eq.energyProfile?.nominalPowerW)}
+                    {isBattery ? (
+                      <span className="text-micro text-text-tertiary">
+                        {t("arbiter.batteryNotCommanded")}
                       </span>
-                    </span>
+                    ) : (
+                      <span className="text-micro text-text-tertiary">
+                        {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
+                        {" – "}
+                        <span className="tabular-nums">
+                          {formatPower(eq.energyProfile?.nominalPowerW)}
+                        </span>
+                      </span>
+                    )}
                     <span className="ml-auto flex gap-1">
                       <button
                         onClick={() => move(i, -1)}

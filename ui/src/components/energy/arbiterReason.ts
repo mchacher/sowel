@@ -19,6 +19,8 @@ export const REASON_SLUG: Record<string, string> = {
   "priority-preempted": "priority-preempted",
   "manual-override": "manual-override",
   "meter-stale": "meter-stale",
+  // Spec 258: the recipe is told meter-stale, the journal names the battery
+  "battery-stale": "battery-stale",
   disabled: "disabled",
   // CapacityDenyReason — why the claim was refused
   "not-profiled": "not-profiled",

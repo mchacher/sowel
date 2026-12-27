@@ -612,6 +612,18 @@ export interface ArbiterLoadInfo {
   budgetW?: number;
 }
 
+/** Spec 258: the home battery's place among the loads. It is never granted. */
+export interface ArbiterBatteryInfo {
+  equipmentId: string;
+  name: string;
+  /** Its place in the roster, counted from 1. */
+  rank: number;
+  /** Signed watts, positive while charging. */
+  powerW: number | null;
+  level: number | null;
+  fresh: boolean;
+}
+
 export interface ArbiterPublicState {
   enabled: boolean;
   state: ArbiterRunState;
@@ -627,6 +639,8 @@ export interface ArbiterPublicState {
   engageMarginW: number;
   /** #1262 — the configured engage hold, the length of the countdown bar. */
   engageHoldS?: number;
+  /** Spec 258: null or absent in a house without a home battery. */
+  battery?: ArbiterBatteryInfo | null;
   /** @deprecated Spec 165 — superseded by `loads`. */
   grants: Array<{
     equipmentId: string;

@@ -169,7 +169,7 @@ describe("the simulated house with a battery", () => {
       within(quiet.stored(GRID, "energy"), quiet.asMetered().house, 2);
     });
 
-    it.fails("never runs a load on the battery after sunset (slice G)", () => {
+    it("never runs a load on the battery after sunset (slice G)", () => {
       expect(pumping.batteryWhWhileRunning.get("pump") ?? 0).toBeLessThan(600);
     });
   });
