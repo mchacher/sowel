@@ -34,6 +34,7 @@
 | `TasmotaEngine`  | Other vendor; `ir_forget`                                   | Ignored, one log line; next message recognised          |
 | `TasmotaEngine`  | Two bridges with different vendors, and one relay device    | Each keeps its own state; the relay device is unchanged |
 | `TasmotaEngine`  | Order before any state                                      | Error that asks for a press on the remote               |
+| By hand          | Thermostat created from the bridge                          | On/off bound as `state`; order confirmed by the answer  |
 
 ## Validation Plan
 
