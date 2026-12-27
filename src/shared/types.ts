@@ -54,6 +54,8 @@ export type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  // Spec 256 — the channel as a text ready to show, empty when not on live TV.
+  | "media_channel"
   | "appliance_state"
   // Spec 152 — on/off state feedback for the solar command channel. An actuator
   // state (states family, spec 144, stepped Arrêt/Marche); excluded from zone
@@ -146,6 +148,10 @@ export type OrderCategory =
   | "valve_toggle"
   | "toggle_mute"
   | "set_input"
+  // Spec 256 — a level within the order's min / max, and one press of a remote
+  // key (values: MEDIA_KEYS, media-player-contract.ts).
+  | "set_volume"
+  | "media_key"
   | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"

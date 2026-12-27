@@ -211,7 +211,7 @@ La réponse est 200 dans tous les cas, et `result` dit lequel :
 | `unreachable`           | `failed`  | L'intégration ou l'appareil n'a pas pris l'ordre                                            |
 | `invalid_order`         | `failed`  | Le cœur a rejeté l'ordre : les liaisons de l'équipement sont à vérifier                     |
 
-Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais.
+Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais, ni une touche ou un volume de lecteur multimédia (spec 256).
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 

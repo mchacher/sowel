@@ -694,6 +694,7 @@
   "category.media_volume": "Volume",
   "category.media_mute": "Mute",
   "category.media_input": "Source",
+  "category.media_channel": "Channel",
   "category.solar_state": "Solar mode",
   "category.pool_water_temperature": "Water temperature",
   "category.pool_temperature_setpoint": "Water setpoint",

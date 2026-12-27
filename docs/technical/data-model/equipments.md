@@ -415,6 +415,25 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 
 No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; an on/off reading a device files under `power` is bound as `on`, category `generic`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
 
+### 2j Media player contract (spec 256)
+
+`src/shared/media-player-contract.ts` says what a `media_player` is: a TV, a soundbar, an AV receiver, whatever its maker. Points are bound by category, from the UI and from `POST /equipments`, under the alias below. All are optional.
+
+| Alias            | Data category      | Order category | Values                                                            |
+| ---------------- | ------------------ | -------------- | ----------------------------------------------------------------- |
+| `on`             | `power`, a boolean | none           | on or off, bound as `generic`                                     |
+| `power`/`energy` | `power` / `energy` | `toggle_power` | the readings are watts and energy; the order (`power`) a boolean  |
+| `input_source`   | `media_input`      | `set_input`    | a name to show, inputs and apps in one list (`enumValues`)        |
+| `volume`         | `media_volume`     | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`          |
+| `mute`           | `media_mute`       | `toggle_mute`  | boolean                                                           |
+| `channel`        | `media_channel`    | none           | text ready to show, empty when not on live TV                     |
+| `key`            | none               | `media_key`    | `MEDIA_KEYS`: arrows, `ok`, `back`, `home`, playback, digits, ... |
+
+- **On/off is not a wattage.** Every reader of the on/off state goes through `mediaPlayerOnBinding`: `on`, else a boolean `power` for a player bound before the contract, never a number.
+- **On/off is confirmed by that same reading**, on the ordered device, whatever the keys of the order and of the reading (`resolveMirror`). A number never confirms it.
+- **A metering plug beside the player** is bound like any device, its command included: the first `toggle_power` takes `power`, the next `power_2`. The owner removes the plug's by hand.
+- **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
+
 ### 3 Per-binding category override
 
 Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an Equipment of type `pool_pump` can re-tag a generic relay's `toggle_power` order as `pool_pump_toggle` without touching the device definition. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.

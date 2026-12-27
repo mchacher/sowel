@@ -14,6 +14,7 @@ import type {
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
 import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
+import { mediaPlayerOnBinding } from "../shared/media-player-contract.js";
 
 // ============================================================
 // Spec 141 — order delivery confirmation
@@ -105,6 +106,16 @@ export const LATE_OUTCOME_GRACE_MS = 300_000;
 export const WAKE_DELIVERED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
   "set_motion_sensitivity",
 ]);
+/** Spec 256 — a remote key is a press, not a state: never followed either. */
+const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set(["media_key"]);
+/**
+ * Spec 256 — order categories never sent again late, whether the integration
+ * connects or the device comes back: a late digit changes the channel, and the
+ * volume must not move by itself. A volume is still confirmed.
+ */
+const NEVER_REPLAYED_ORDER_CATEGORIES: ReadonlySet<string> = new Set(["media_key", "set_volume"]);
+/** Spec 256 — the on/off order of a media player. */
+const ON_OFF_ORDER_CATEGORIES: ReadonlySet<string> = new Set(["toggle_power"]);
 /** The device key a fault reason is read from (spec 188 O3). */
 const FAULT_REASON_KEY = "why";
 /** Fault reasons the UI words itself (spec 188 O6); others are shown raw. */
@@ -489,21 +500,24 @@ export class OrderConfirmationTracker {
     // Spec 234 — a battery sensor's setting reaches it at its next wake-up,
     // minutes or hours later, and the plugin keeps it until then: there is no
     // outcome to wait for here, and one alarm per sensor would be noise.
-    const wakeSetting = this.equipmentManager
-      .getOrderBindingsWithDetails(equipmentId)
-      .some(
-        (b) =>
-          b.alias === alias &&
-          b.category !== undefined &&
-          WAKE_DELIVERED_ORDER_CATEGORIES.has(b.category),
-      );
-    if (wakeSetting) {
+    // Nor is there one for a remote key (spec 256).
+    if (
+      this.orderIsOneOf(equipmentId, alias, WAKE_DELIVERED_ORDER_CATEGORIES) ||
+      this.orderIsOneOf(equipmentId, alias, PRESS_ORDER_CATEGORIES)
+    ) {
       retirePrevious();
       if (previous?.alarmRaised) this.resolveAlarm(previous, "superseded by an exempt order");
       return;
     }
 
-    const { mirror, deviceMirror } = this.resolveMirror(bindings, alias, value, deviceIds, targets);
+    const { mirror, deviceMirror } = this.resolveMirror(
+      equipmentId,
+      bindings,
+      alias,
+      value,
+      deviceIds,
+      targets,
+    );
     // No observable effect (scenes, stateless orders), a cross-vocabulary enum
     // (cover CLOSE vs state CLOSED), or nothing that could ever report this
     // value — exempt. A carried-over alarm has nothing left to confirm it, so
@@ -529,7 +543,8 @@ export class OrderConfirmationTracker {
       unconfirmed: false,
       alarmRaised: previous?.alarmRaised ?? false,
       ...(previous?.alarmWording !== undefined ? { alarmWording: previous.alarmWording } : {}),
-      retried: false,
+      // Counted as already sent again: it never will be (spec 256).
+      retried: this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES),
       offlineAtDispatch: this.allTargetsOffline(deviceIds),
       redispatchTtlMs: REDISPATCH_TTL_MS,
       neverDispatched: false,
@@ -654,6 +669,7 @@ export class OrderConfirmationTracker {
       (word === "OPEN" || word === "CLOSE")
     ) {
       const { mirror, deviceMirror } = this.resolveMirror(
+        equipment.id,
         bindings,
         alias,
         value,
@@ -997,13 +1013,17 @@ export class OrderConfirmationTracker {
    * `646` on every order and alarmed 15 times out of 15 (issue #901).
    *
    * Order of preference:
-   *   1. a binding on the very device the order was sent to;
-   *   2. the established cross-device binding, when it could report the value;
-   *   3. the ordered device's own data under the order key, which is where a
+   *   1. a binding on the very device the order was sent to, unless it is a
+   *      number and the order a boolean: a TV may report its own watts;
+   *   2. the on/off reading of an ordered media player, which has another alias
+   *      than its order, and maybe another key (spec 256);
+   *   3. the established cross-device binding, when it could report the value;
+   *   4. the ordered device's own data under the order key, which is where a
    *      cloud thermostat publishes the state nobody bound;
-   *   4. nothing, and the order is tracked without an alarm.
+   *   5. nothing, and the order is tracked without an alarm.
    */
   private resolveMirror(
+    equipmentId: string,
     bindings: DataBindingWithValue[],
     alias: string,
     value: unknown,
@@ -1012,8 +1032,20 @@ export class OrderConfirmationTracker {
   ): { mirror?: DataBindingWithValue; deviceMirror?: { deviceId: string; key: string } } {
     const candidates = bindings.filter((b) => b.alias === alias);
 
-    const onTarget = candidates.find((b) => deviceIds.includes(b.deviceId));
+    const isOnOff = typeof normalizeValue(value) === "boolean";
+    const onTarget = candidates.find(
+      (b) => deviceIds.includes(b.deviceId) && !(isOnOff && b.type === "number"),
+    );
     if (onTarget) return { mirror: onTarget };
+
+    if (
+      isOnOff &&
+      this.equipmentManager.getById(equipmentId)?.type === "media_player" &&
+      this.orderIsOneOf(equipmentId, alias, ON_OFF_ORDER_CATEGORIES)
+    ) {
+      const on = mediaPlayerOnBinding(bindings.filter((b) => deviceIds.includes(b.deviceId)));
+      if (on) return { deviceMirror: { deviceId: on.deviceId, key: on.key } };
+    }
 
     const crossDevice = candidates.find((b) => mirrorCanReport(value, b.type));
     if (crossDevice) return { mirror: crossDevice };
@@ -1394,12 +1426,22 @@ export class OrderConfirmationTracker {
     // an order that could neither confirm nor move the cover (a STOP). Past its
     // window, a new OPEN / CLOSE takes over, as in spec 141: a stale entry must
     // not block every later hold.
-    const mirror = bindings.find((b) => b.alias === alias);
-    const confirmable = mirror !== undefined && isConfirmableValue(value, mirror.enumValues);
+    const { mirror, deviceMirror } = this.resolveMirror(
+      equipmentId,
+      bindings,
+      alias,
+      value,
+      deviceIds,
+      targets,
+    );
+    const confirmable =
+      (mirror !== undefined || deviceMirror !== undefined) &&
+      isConfirmableValue(value, mirror?.enumValues);
     const word = stateWord(value);
     const coverMove = word === "OPEN" || word === "CLOSE";
     if (
       this.isGatePulse(equipment, value) ||
+      this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
       (previous &&
         previous.kind !== "mirror" &&
         (previous.timer !== null || (!confirmable && !coverMove)))
@@ -1444,7 +1486,8 @@ export class OrderConfirmationTracker {
     }
 
     // Already in the ordered state: the command being lost changes nothing.
-    if (confirmable && mirror && valuesMatch(value, mirror.value)) {
+    const current = mirror ? mirror.value : this.readDeviceValue(deviceMirror);
+    if (confirmable && valuesMatch(value, current)) {
       if (previous?.alarmRaised) this.resolveAlarm(previous, "state finally confirmed");
       return;
     }
@@ -1476,6 +1519,7 @@ export class OrderConfirmationTracker {
       confirmable,
       deviceIds,
       integrationIds,
+      ...(deviceMirror !== undefined ? { deviceMirror } : {}),
       source,
       kind: "mirror",
     };
@@ -1498,6 +1542,17 @@ export class OrderConfirmationTracker {
       entry.timer = null;
       this.markUnconfirmed(entry, "integration_disconnected");
     }, DISCONNECTED_ALARM_GRACE_MS);
+  }
+
+  /** Whether an order of the equipment is of one of these categories. */
+  private orderIsOneOf(
+    equipmentId: string,
+    alias: string,
+    categories: ReadonlySet<string>,
+  ): boolean {
+    return this.equipmentManager
+      .getOrderBindingsWithDetails(equipmentId)
+      .some((b) => b.alias === alias && b.category !== undefined && categories.has(b.category));
   }
 
   /** Spec 188 O9 — hold a door order that never reached its integration. */

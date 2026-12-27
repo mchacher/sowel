@@ -788,6 +788,12 @@ describe("solar command channel inference (spec 152)", () => {
     expect(inferBindingCategory("light_onoff", { type: "boolean" }, "solar")).toBe(null);
   });
 
+  it("inferDataBindingCategory hides a media player's on/off from metering (spec 256)", () => {
+    expect(inferDataBindingCategory("media_player", "on", "power")).toBe("generic");
+    expect(inferDataBindingCategory("media_player", "power", "power")).toBeNull();
+    expect(inferDataBindingCategory("switch", "on", "power")).toBeNull();
+  });
+
   it("inferDataBindingCategory tags alias `solar_state` as solar_state on solar-capable types", () => {
     expect(inferDataBindingCategory("water_heater", "solar_state")).toBe("solar_state");
     expect(inferDataBindingCategory("switch", "solar_state")).toBe("solar_state");

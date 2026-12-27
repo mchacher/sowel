@@ -304,6 +304,12 @@ TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
 - **Données attendues :** état d'alimentation, niveau de volume, mute, source d'entrée courante, mode image
 - **Ordres :** allumer/éteindre, régler le volume, basculer mute, changer de source d'entrée
 
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, et le bouton marche/arrêt peut alors couper le courant de la TV. Retirez cette commande et gardez les mesures :
+
+1. Ouvrez la page de la TV et dépliez **Liaisons**.
+2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
+3. Si la prise avait pris l'alias `power`, la commande de la TV est là sous le nom `power_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `power`.
+
 ---
 
 ### Électroménager

@@ -46,7 +46,7 @@ On the API side, `media_player` joins `CONTRACT_CATEGORY_ALIASES` of `equipment-
 - `mediaPlayerAlias(category, valueType)` of the contract gives `on` for a boolean of category `power`, as `cycleMachineAlias` does. The API and the UI both ask it, so `CONTRACT_CATEGORY_ALIASES` alone is not enough for this point.
 - `inferDataBindingCategory` files that binding as `generic`: metering, the capacity arbiter and the submeter integrator look for the category `power` and must not find it.
 - `mediaPlayerOnBinding(bindings)`, in the contract too, is the helper of FR11. It replaces the direct reads of `power` in `resolveMediaPlayer`, `MediaPlayerPanel`, `CompactMediaPlayer` and `mediaPlayerOnOff`.
-- The order `power` has no reading of the same alias on the TV. `resolveMirror` already falls back to the device's own data under the order's key, and refuses a number for a boolean order (#901).
+- The order `power` has no reading of the same alias on the TV. For the `toggle_power` order of a media player, `resolveMirror` asks `mediaPlayerOnBinding` among the readings of the ordered device, so the order and the reading may have different keys. An order held while its integration is away goes through `resolveMirror` too, for every type: before, it was compared with any reading of the same alias, a wattage included. `resolveMirror` already refused a number for a boolean order when the reading came from another device (#901); it now refuses it from the ordered device too, for a TV that reports its own watts as `power`.
 
 ### Keys and volume in the engine
 
@@ -67,7 +67,7 @@ The rows of FR3, found by category first, then by alias for older bindings. `Med
 
 - `resolveMediaPlayer` adds the channel as `state.secondary`.
 - `getMobileClickAction` returns `sheet` when `mediaPlayerHasPanel`, before the toggle of the presentation.
-- `EquipmentWidget` passes `onOpenDetail` to `PresentationWidget`, which already opens a panel and keeps its button (spec 255).
+- `EquipmentWidget` passes `onOpenDetail` to `PresentationWidget`, which already opens a panel and keeps its button (spec 255). There the icon becomes a button that opens the panel, for a keyboard and a screen reader; a metering plug gets it too.
 - `MobileWidgetCard` is one `<button>` today, and a button cannot hold another. For a tile with its own action, the card becomes a `<div>` with two sibling buttons: one that covers the tile, and the on/off one above it. The other tiles keep their markup.
 - `EquipmentDetailSheet` gains a branch. `BottomSheet` accepts an optional taller limit: at 60 % of a phone's screen, the arrows would be cut.
 
@@ -87,10 +87,12 @@ The rows of FR3, found by category first, then by alias for older bindings. `Med
 | UI         | `ui/src/components/equipments/bindingUtils.ts`                               | Binding by category                    |
 | UI         | `ui/src/components/equipments/MediaPlayerControls.tsx`                       | New: the controls                      |
 | UI         | `ui/src/components/equipments/MediaPlayerPanel.tsx`                          | Wraps the controls                     |
+| UI         | `ui/src/components/equipments/SetpointStepper.tsx`                           | Optional `formatValue`                 |
+| Dashboard  | `ui/src/components/dashboard/widget-utils.ts`                                | `tileOpensPanel`: which tiles open one |
 | Dashboard  | `ui/src/components/dashboard/presentation/resolveWidgetPresentation.tsx`     | Channel                                |
 | Dashboard  | `ui/src/components/dashboard/mobile-click-action.ts`                         | Tap opens the panel                    |
 | Dashboard  | `ui/src/components/dashboard/EquipmentWidget.tsx`                            | Passes the panel to the tile           |
-| Dashboard  | `ui/src/components/dashboard/MobileWidgetCard.tsx`                           | On/off button beside the icon          |
+| Dashboard  | `ui/src/components/dashboard/MobileWidgetCard.tsx`, `WidgetGrid.tsx`         | On/off button beside the icon          |
 | Dashboard  | `ui/src/components/dashboard/WidgetDetailSheet.tsx`, `BottomSheet.tsx`       | The panel                              |
 | UI         | `ui/src/i18n/locales/en.json`, `fr.json`                                     | Rows, names of the keys                |
 

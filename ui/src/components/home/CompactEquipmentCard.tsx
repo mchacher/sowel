@@ -16,7 +16,7 @@ import { useEquipmentState, formatValue } from "../equipments/useEquipmentState"
 import { SensorValues } from "../equipments/SensorValues";
 import { LightControl } from "../equipments/LightControl";
 import { SolarControl } from "../equipments/SolarControl";
-import { findMainOnOffOrder } from "../equipments/bindingUtils";
+import { findDataByCategory, findMainOnOffOrder } from "../equipments/bindingUtils";
 import { ShutterControl, ShutterStatePill } from "../equipments/ShutterControl";
 import { ThermostatCard, ThermostatInsideTemp } from "../equipments/ThermostatCard";
 import { GateControl, GateStateBadge } from "../equipments/GateControl";
@@ -54,6 +54,7 @@ import {
   cycleRemaining,
 } from "../../lib/appliance";
 import { formatRelative } from "../../lib/format-relative";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import type { DataBindingWithValue } from "../../types";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
@@ -653,8 +654,12 @@ function CompactEnergyValues({ equipment }: { equipment: EquipmentWithDetails })
 
 function CompactMediaPlayer({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
-  const powerBinding = equipment.dataBindings.find((b) => b.alias === "power");
-  const sourceBinding = equipment.dataBindings.find((b) => b.alias === "input_source");
+  const powerBinding = mediaPlayerOnBinding(equipment.dataBindings);
+  const sourceBinding = findDataByCategory(
+    equipment.dataBindings,
+    ["media_input"],
+    ["input_source"],
+  );
 
   const isOn = powerBinding?.value === true;
   const source = typeof sourceBinding?.value === "string" ? sourceBinding.value : null;

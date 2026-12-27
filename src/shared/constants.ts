@@ -194,6 +194,7 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   shutter_position: "number",
   light_brightness: "number",
   media_volume: "number",
+  media_channel: "text",
   pool_water_temperature: "number",
   pool_temperature_setpoint: "number",
   runtime_daily: "number",

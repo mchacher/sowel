@@ -243,7 +243,7 @@ The answer is 200 whatever the outcome, and `result` says which:
 | `unreachable`           | `failed`  | The integration or the device did not take the order                                   |
 | `invalid_order`         | `failed`  | The core rejected the order: the equipment's bindings need a look                      |
 
-An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is.
+An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is, nor a media player's key or volume (spec 256).
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 

@@ -139,6 +139,7 @@ type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  | "media_channel" // text ready to show (spec 256)
   | "appliance_state"
   | "cycle_phase"
   | "cycle_progress"
@@ -163,6 +164,8 @@ type OrderCategory =
   | "valve_toggle"
   | "toggle_mute"
   | "set_input"
+  | "set_volume" // spec 256
+  | "media_key" // one press of a remote key (spec 256)
   | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"

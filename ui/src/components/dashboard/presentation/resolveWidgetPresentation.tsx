@@ -11,6 +11,7 @@ import {
   isOnFromStateBinding,
   toggleValues,
 } from "./resolve-helpers";
+import { mediaPlayerOnBinding } from "../../../lib/media-player-contract";
 import { findOrderByCategory } from "../../equipments/bindingUtils";
 
 // Spec 149 (issue #325) — single source of truth for a widget type's
@@ -61,7 +62,7 @@ function resolveSwitch(equipment: EquipmentWithDetails, t: TFunction): WidgetPre
 }
 
 function resolveMediaPlayer(equipment: EquipmentWithDetails, t: TFunction): WidgetPresentation {
-  const powerBinding = equipment.dataBindings.find((b) => b.alias === "power");
+  const powerBinding = mediaPlayerOnBinding(equipment.dataBindings);
   const sourceBinding = equipment.dataBindings.find((b) => b.alias === "input_source");
   const on = powerBinding?.value === true;
   const source = typeof sourceBinding?.value === "string" ? sourceBinding.value : null;

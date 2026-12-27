@@ -64,6 +64,10 @@ import {
   cycleMachineAlias,
   isCycleMachine,
 } from "../shared/cycle-machine-contract.js";
+import {
+  MEDIA_PLAYER_CATEGORY_ALIASES,
+  mediaPlayerAlias,
+} from "../shared/media-player-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -84,7 +88,7 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217, 246):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -93,6 +97,7 @@ const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string,
   heater: HEATER_CATEGORY_ALIASES,
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
   appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
+  media_player: MEDIA_PLAYER_CATEGORY_ALIASES,
 };
 
 /** A function that returns computed data entries for a given equipment. */
@@ -621,8 +626,11 @@ export class EquipmentManager {
       // and no order. A name already taken is numbered, as the UI does, so a
       // maker's point is never lost.
       const cycleMachine = isCycleMachine(input.type);
+      // Spec 256 — so does a media player: falling back to the key would give
+      // its on/off reading the alias `power`, which is watts.
+      const mediaPlayer = input.type === "media_player";
       const bindWithFallback = (bind: (alias: string) => void, alias: string, key: string) => {
-        if (cycleMachine) {
+        if (cycleMachine || mediaPlayer) {
           for (let n = 1; n <= 9; n++) {
             try {
               bind(n === 1 ? alias : `${alias}_${n}`);
@@ -660,7 +668,9 @@ export class EquipmentManager {
           vmcAlias[data.key] ??
           (cycleMachine
             ? cycleMachineAlias(data.category, data.type)
-            : contractAlias(data.category)) ??
+            : mediaPlayer
+              ? mediaPlayerAlias(data.category, data.type)
+              : contractAlias(data.category)) ??
           data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
       }
@@ -1893,6 +1903,8 @@ export class EquipmentManager {
         equipment,
         alias,
       },
+      // Spec 256 — a key pressed again 2 s late is another press.
+      binding.category === "media_key" ? 1 : 2,
     );
 
     this.updateOrderAlarms(device.integrationId, dispatched, {
@@ -2024,10 +2036,11 @@ export class EquipmentManager {
     orderKey: string,
     dispatchValue: unknown,
     ctx: { equipment: Equipment; alias: string },
+    maxAttempts: number,
   ): Promise<{ dispatched: boolean; lastError?: string }> {
     const { equipment, alias } = ctx;
     let lastError: string | undefined;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await this.integrationRegistry.dispatchOrder(
           device.integrationId,
@@ -2049,7 +2062,7 @@ export class EquipmentManager {
         return { dispatched: true, lastError };
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
-        if (attempt < 2) {
+        if (attempt < maxAttempts) {
           this.logger.warn(
             { err, equipmentId: equipment.id, alias, deviceId: device.id, attempt },
             "Order dispatch failed, retrying in 2s",

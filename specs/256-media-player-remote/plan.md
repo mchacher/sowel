@@ -11,10 +11,10 @@
 
 ### Slice A — The model
 
-- [ ] A.1 — Categories and `media-player-contract.ts`
-- [ ] A.2 — Binding by category, API and UI
-- [ ] A.3 — Keys: one attempt, no replay, no activity line; volume: no replay
-- [ ] A.4 — On/off bound as `on`, one helper to read it
+- [x] A.1 — Categories and `media-player-contract.ts`
+- [x] A.2 — Binding by category, API and UI
+- [x] A.3 — Keys: one attempt, no replay, no activity line; volume: no replay
+- [x] A.4 — On/off bound as `on`, one helper to read it
 
 ### Slice B — The controls
 
@@ -33,36 +33,41 @@
 
 ## Test Plan
 
-| Module                       | Scenario                                                     | Expected                                            |
-| ---------------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
-| `media-player-contract`      | Orders: all; power and volume; power alone; none             | Panel, panel, no panel, no panel                    |
-| `media-player-contract`      | Keys and aliases                                             | Keys unique; `key` is the alias of no data          |
-| `equipment-manager`          | Create a TV whose points have a maker's names                | Bound under the contract aliases                    |
-| `equipment-manager`          | A key fails; a power order fails                             | One attempt; two, as before                         |
-| `order-confirmation-tracker` | A key executed; a key failed, then the integration returns   | No alarm; nothing sent again                        |
-| `order-confirmation-tracker` | A volume failed, then the integration returns within 5 min   | Nothing sent again                                  |
-| `order-confirmation-tracker` | A key, a volume, a power order to an offline TV that returns | Only the power order is sent again                  |
-| `order-confirmation-tracker` | A volume the TV reports; one it never reports                | Confirmed; alarm                                    |
-| `order-confirmation-tracker` | Power order on a TV with a metering plug                     | Confirmed by the TV, not by the watts               |
-| `binding-candidates`         | Boolean `power` of a TV; its wattage                         | `on`, `generic`; `power`                            |
-| `equipment-manager`          | Create a TV with a metering plug                             | `on` and `power`, whatever the order of the devices |
-| `metering`                   | That TV; a TV with the boolean alone                         | Submeter reading the watts; not a submeter          |
-| `media-player-contract`      | On/off: `on`; an older boolean `power`; watts alone          | `on`; `power`; none                                 |
-| `intent-handlers`            | `toggle` on that TV, on and drawing 80 W                     | Turns it off                                        |
-| `activity-buffer`            | A key; a source                                              | No line; one line                                   |
-| `bindingUtils`               | Plan for a new TV; for a TV already bound                    | Every point; only the missing ones                  |
-| `resolveWidgetPresentation`  | On with a channel; without; off with a last source           | Source and channel; source; « Off »                 |
-| `getMobileClickAction`       | TV with a panel; with power alone; disabled                  | Sheet; toggle; sheet, no order                      |
-| `EquipmentWidget`            | Click on the tile, then on its button; edit mode             | Panel, no order; one order, no panel; nothing       |
-| `MobileWidgetCard`           | Tap on the tile, then on its button; another type            | Panel; one order, no panel; markup unchanged        |
-| `MediaPlayerControls`        | Every order; volume only; arrows only; digits only           | All rows; one row; no switch in the last two        |
-| `MediaPlayerControls`        | Source: a list; an empty list; current one missing           | The list; the five of today; shown                  |
-| `MediaPlayerControls`        | Five taps on + with `set_volume`; with keys only             | One order; five                                     |
-| `MediaPlayerControls`        | Volume from −80 to −15 dB by 0.5; without a unit             | « −30.5 dB », stops at −15; bare number             |
-| `MediaPlayerControls`        | TV off                                                       | Power and source act, the rest is disabled          |
-| `MediaPlayerControls`        | An unknown key in `enumValues`                               | Not shown                                           |
-| `MediaPlayerControls`        | Samsung TV bound before this spec                            | Power, five sources, mute                           |
-| By eye                       | 390 and 1280 px, light and dark, EN and FR                   | As the mockup, nothing cut                          |
+| Module                       | Scenario                                                           | Expected                                            |
+| ---------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
+| `media-player-contract`      | Orders: all; power and volume; power alone; none                   | Panel, panel, no panel, no panel                    |
+| `media-player-contract`      | Keys and aliases                                                   | Keys unique; `key` is the alias of no data          |
+| `equipment-manager`          | Create a TV whose points have a maker's names                      | Bound under the contract aliases                    |
+| `equipment-manager`          | A key fails; a power order fails                                   | One attempt; two, as before                         |
+| `order-confirmation-tracker` | A key executed; a key failed, then the integration returns         | No alarm; nothing sent again                        |
+| `order-confirmation-tracker` | A volume failed, then the integration returns within 5 min         | Nothing sent again                                  |
+| `order-confirmation-tracker` | A key, a volume, a power order to an offline TV that returns       | Only the power order is sent again                  |
+| `order-confirmation-tracker` | A volume the TV reports; one it never reports                      | Confirmed; alarm                                    |
+| `order-confirmation-tracker` | Power order on a TV with a metering plug                           | Confirmed by the TV, not by the watts               |
+| `order-confirmation-tracker` | On and off on a TV that measures its own power; one never reported | Confirmed by its on/off state; alarm                |
+| `binding-candidates`         | Boolean `power` of a TV; its wattage                               | `on`, `generic`; `power`                            |
+| `order-confirmation-tracker` | The same with an order key other than the reading's                | Same results; sent again when the TV comes back     |
+| `order-confirmation-tracker` | Power held while the integration is away, then replayed            | Confirmed by the TV; alarm if it stays away         |
+| `equipment-manager`          | Create a TV with a metering plug                                   | `on` and the watts; both commands, first is `power` |
+| `media-player-contract`      | A plug whose relay is `toggle_power`; a device with a volume       | Not a media player; a media player                  |
+| `metering`                   | That TV; a TV with the boolean alone                               | Submeter reading the watts; not a submeter          |
+| `media-player-contract`      | On/off: `on`; an older boolean `power`; watts alone                | `on`; `power`; none                                 |
+| `intent-handlers`            | `toggle` on that TV, on and drawing 80 W                           | Turns it off                                        |
+| `activity-buffer`            | A key; a source                                                    | No line; one line                                   |
+| `bindingUtils`               | Plan for a new TV; for a TV already bound                          | Every point; only the missing ones                  |
+| `resolveWidgetPresentation`  | On with a channel; without; off with a last source                 | Source and channel; source; « Off »                 |
+| `getMobileClickAction`       | TV with a panel; with power alone; disabled                        | Sheet; toggle; sheet, no order                      |
+| `EquipmentWidget`            | Click on the tile, then on its button; edit mode                   | Panel, no order; one order, no panel; nothing       |
+| `MobileWidgetCard`           | Tap on the tile, then on its button; another type                  | Panel; one order, no panel; markup unchanged        |
+| `MediaPlayerControls`        | Every order; volume only; arrows only; digits only                 | All rows; one row; no switch in the last two        |
+| `MediaPlayerControls`        | Source: a list; an empty list; current one missing                 | The list; the five of today; shown                  |
+| `MediaPlayerControls`        | Five taps on + with `set_volume`; with keys only                   | One order; five                                     |
+| `MediaPlayerControls`        | Volume from −80 to −15 dB by 0.5; without a unit                   | « −30.5 dB », stops at −15; bare number             |
+| `MediaPlayerControls`        | TV off                                                             | Power and source act, the rest is disabled          |
+| `MediaPlayerControls`        | Two digits in a row; a key waiting behind one that fails           | One after the other; dropped                        |
+| `MediaPlayerControls`        | An unknown key in `enumValues`                                     | Not shown                                           |
+| `MediaPlayerControls`        | Samsung TV bound before this spec                                  | Power, five sources, mute                           |
+| By eye                       | 390 and 1280 px, light and dark, EN and FR                         | As the mockup, nothing cut                          |
 
 ## Validation Plan
 

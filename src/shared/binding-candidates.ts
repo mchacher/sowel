@@ -23,6 +23,7 @@
  */
 
 import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
+import { MEDIA_PLAYER_ON_ALIAS } from "./media-player-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
 import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
@@ -724,6 +725,14 @@ export function inferDataBindingCategory(
     alias === CYCLE_MACHINE_ON_ALIAS &&
     deviceCategory === "power" &&
     isCycleMachine(equipmentType)
+  ) {
+    return "generic";
+  }
+  // Spec 256 — and on a media player.
+  if (
+    alias === MEDIA_PLAYER_ON_ALIAS &&
+    deviceCategory === "power" &&
+    equipmentType === "media_player"
   ) {
     return "generic";
   }

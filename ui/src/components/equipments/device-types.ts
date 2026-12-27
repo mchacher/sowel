@@ -2,6 +2,7 @@ import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../..
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
+import { isMediaPlayerDevice } from "../../lib/media-player-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
 import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
 
@@ -19,7 +20,6 @@ const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
   // a `setpoint` data category or a `set_setpoint` order category, never the
   // raw Panasonic key `targetTemperature` this used to require.
   weather_forecast: ["j1_condition"],
-  media_player: ["volume", "input_source"],
   water_valve: ["flow", "irrigation_capacity", "irrigation_duration", "irrigation_interval"],
   // Pool equipments are key-driven because vendor data categories are noisy
   // (Tasmota emits category="generic" for relays and "position" for shutters).
@@ -61,6 +61,14 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   }
   // Spec 183 — a car is identified by its traction-battery level.
   if (type === "electric_vehicle") return isElectricVehicleDevice(data, orders);
+  // Spec 256 — a media player is found by its categories. The keys are those of
+  // plugins that publish its points as `generic`.
+  if (type === "media_player") {
+    return (
+      isMediaPlayerDevice(data, orders) ||
+      data.some((d) => d.key === "volume" || d.key === "input_source")
+    );
+  }
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
   const categories = EQUIPMENT_TYPE_CATEGORIES[type];
@@ -83,6 +91,7 @@ const GUESSES: [
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
   [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
   [["ups"], (_, has) => has("ups_status")],
+  [["media_player"], (d) => isMediaPlayerDevice(d.data, d.orders ?? [])],
   [["washing_machine", "appliance"], (_, has) => has("appliance_state", "cycle_phase")],
   [["weather_forecast"], (d) => isCompatibleDevice("weather_forecast", d)],
   [["display"], (_, has) => has("display_brightness")],

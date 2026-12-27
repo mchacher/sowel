@@ -30,6 +30,12 @@ import {
   cycleMachineAlias,
   isCycleMachine,
 } from "../../lib/cycle-machine-contract";
+import {
+  MEDIA_PLAYER_CATEGORY_ALIASES,
+  MEDIA_PLAYER_DATA_CATEGORIES,
+  MEDIA_PLAYER_ORDER_CATEGORIES,
+  mediaPlayerAlias,
+} from "../../lib/media-player-contract";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
@@ -241,7 +247,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
   main_energy_meter: ["energy", "power"],
   energy_production_meter: ["energy", "power"],
   solar_panel: ["power", "energy", "voltage", "current", "temperature_device"],
-  media_player: ["generic"],
+  // Spec 256 — the media player contract, shared with the API path.
+  media_player: [...MEDIA_PLAYER_DATA_CATEGORIES],
   // Spec 246 — the cycle machine contract, shared with the API path.
   appliance: [...CYCLE_MACHINE_DATA_CATEGORIES],
   washing_machine: [...CYCLE_MACHINE_DATA_CATEGORIES],
@@ -376,6 +383,8 @@ const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>>
   sensor: ["set_motion_sensitivity"],
   // Spec 183 — wake, start a charge, set the car's charge limit.
   electric_vehicle: ["ev_wake", "ev_charge_start", "set_ev_charge_limit", "ev_refresh"],
+  // Spec 256 — the media player contract.
+  media_player: [...MEDIA_PLAYER_ORDER_CATEGORIES],
 };
 
 /**
@@ -490,11 +499,6 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
     operation_mode: "operationMode",
     set_operation_mode: "operationMode",
   },
-  // Issue #932 — MediaPlayerPanel, the widget presentation and the compact
-  // card all drive power through the `power` order alias; the global map
-  // would alias a toggle_power order `state` and leave a freshly bound TV
-  // with no power button.
-  media_player: { toggle_power: "power" },
   // Spec 182 — the EV charger contract, declared once in the shared module.
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   // Spec 183 — the electric vehicle contract.
@@ -503,7 +507,7 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   heater: HEATER_CATEGORY_ALIASES,
 };
 
-/** Types whose contract points bind first (specs 182, 183, 217, 246). */
+/** Types whose contract points bind first (specs 182, 183, 217, 246, 256). */
 const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
@@ -511,6 +515,7 @@ const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, stri
   // Spec 246 — the cycle machine contract.
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
   appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
+  media_player: MEDIA_PLAYER_CATEGORY_ALIASES,
 };
 
 /**
@@ -542,6 +547,11 @@ export function resolveAlias(
   // Spec 246 — the same clash on a machine that runs a cycle.
   if (category && isCycleMachine(equipmentType)) {
     return cycleMachineAlias(category, valueType) ?? key;
+  }
+  // Spec 256 — and on a media player, whose power order keeps `power` (#932).
+  if (category && equipmentType === "media_player") {
+    const alias = mediaPlayerAlias(category, valueType);
+    if (alias) return alias;
   }
   if (category) {
     const perType = TYPE_CATEGORY_ALIASES[equipmentType as EquipmentType]?.[category];

@@ -72,8 +72,9 @@ Spec 255 put no button on a plug's phone tile, because a stray tap could cut a f
 The same panel on a phone and on a computer, and the same controls on the equipment page. From top to bottom:
 
 ```
-Living room TV                   [⏻]
+Living room TV
 ------------------------------------
+TV – 5 Channel 5                 [⏻]
 Source    [ Netflix              v ]
 Volume    [ − ]  18  [ + ]   [mute]
 Channel   [ − ]      [ + ]
@@ -86,12 +87,12 @@ Channel   [ − ]      [ + ]
 ```
 
 - Each control shows only if the device declares it. A row with nothing to show is absent.
-- The link at the foot, common to every panel, leads to the equipment page. The name in the header is plain text, unlike in the issue: two links to one page would be one too many.
+- The link at the foot, common to every panel, leads to the equipment page. The first row, state and on/off button, is part of the controls, since the equipment page has no such header. The name in the header is plain text, unlike in the issue: two links to one page would be one too many.
 - The mode of a recipe that drives the equipment sits beside the title (spec 201).
 
 ### FR4 — Source
 
-One dropdown lists the `enumValues` of the `set_input` order, in the plugin's order. When it is empty, the five sources offered today (`TV`, `HDMI1` to `HDMI4`) are kept. A current source missing from the list is shown, but cannot be chosen again.
+One dropdown lists the `enumValues` of the `set_input` order, in the plugin's order. When it is empty, the five sources offered today (`TV`, `HDMI1` to `HDMI4`) are kept. A current source missing from the list is shown, but cannot be chosen again. The source chosen stays shown until the player reports another one, 30 s at most. While the player is off none is selected, so that its last source can be chosen too.
 
 ### FR5 — Volume
 
@@ -99,7 +100,7 @@ One dropdown lists the `enumValues` of the `set_input` order, in the plugin's or
 
 - With `set_volume`, the level moves at once and **one** order leaves after the last tap, as for a setpoint (spec 196).
 - Without it, `volume_up` and `volume_down` are sent, one per tap.
-- The level is shown with the order's `unit` when it declares one (« −30.5 dB »), and as a bare number otherwise. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.
+- The level is shown with the order's `unit` when it declares one (« −30.5 dB »), and as a bare number otherwise. It is never rounded more than its `step`: elsewhere Sowel writes whole decibels. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.
 - A maximum chosen by the user belongs to the plugin, which declares it as `max`.
 - The level shows only when it is reported. If it is not, the keys are used when the device has them.
 
@@ -113,6 +114,7 @@ Only power and source act. The others are shown disabled, so that the panel does
 
 ### FR8 — A key is a press, not a state
 
+- Keys leave one after the other, in the order pressed: « 1 » then « 2 » must not arrive as « 21 ». When one fails, those waiting behind it are dropped.
 - A key is sent once. It is never sent again: not after a failure, not when the integration connects, not when the device comes back online. A late digit changes the channel.
 - Nothing is awaited from it, so it raises no confirmation alarm.
 - The volume must not move by itself either. A `set_volume` order is still confirmed by the reported level, and an unconfirmed one still raises its alarm, but it is never sent again late: neither within 5 minutes when the integration connects, nor within an hour when the device comes back.
@@ -132,7 +134,8 @@ A disabled media player opens its panel without controls. In edit mode the tile 
 The category `power` means watts everywhere else. A TV that also reports its wattage, or that is bound with a metering plug, would have two claims on the alias `power`, and metering could read the boolean. The answer is the one of spec 246:
 
 - a boolean reading of category `power` is bound as `on`, category `generic`; a numeric one keeps `power`. The type decides, so a plugin changes nothing;
-- the order keeps the alias `power`, and is confirmed by what the device itself reports, never by the watts;
+- the order keeps the alias `power`, and is confirmed by the on/off state the device itself reports, whatever the keys of the order and of the reading, also when the order was held while the integration was away. A number never confirms a boolean order, even when the watts come from that same device;
+- a metering plug bound beside the player follows the rule of every equipment: its command is bound too, and the first of the two takes the alias `power`. The player's button may then cut its mains, so the user docs say how to remove the plug's command and keep its measures. An automatic exception for one type was ruled out by the maintainer; a generic option on a plug would be a separate issue;
 - every reader of a TV's on/off state (tile, panel, equipment page, zone page, intents) goes through one helper: `on` first, then a boolean `power` for a TV bound before this spec, never a number.
 
 ## Acceptance Criteria
@@ -143,11 +146,11 @@ The category `power` means watts everywhere else. A TV that also reports its wat
 - [ ] Five quick taps on + send one `set_volume` order; with keys only, five `volume_up`.
 - [ ] A failed key is sent once, raises no confirmation alarm and leaves no line in the activity feed.
 - [ ] A key or a volume ordered while the integration or the device is away is not sent when it comes back; a power order still is.
-- [ ] A TV bound with a metering plug: `on` is the boolean, `power` the watts; the tile follows the first, metering reads the second, and a power order is confirmed.
+- [ ] A TV bound with a metering plug: `on` is the boolean, `power` the watts; the tile follows the first, metering reads the second, and a power order is confirmed, also when the TV itself reports the watts.
 - [ ] A new TV binds all its points, from the UI and from the API.
 - [ ] A Samsung TV bound before this spec keeps its power, its five sources and its mute.
 - [ ] No brand in the contract, the categories, the keys or the panel.
-- [ ] Keyboard and screen reader: every key has a spoken name; the tile's two actions are two separate buttons.
+- [ ] Keyboard and screen reader: every key has a spoken name; the tile's two actions are two separate buttons, on a phone and on a computer.
 
 ## Edge Cases
 
@@ -165,15 +168,17 @@ The category `power` means watts everywhere else. A TV that also reports its wat
 
 ## Docs Delta
 
-| Page (EN and FR)                                     | Change                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `docs/user/dashboard.md` + `.fr.md`                  | Media players leave the « click anywhere » list; the panel; the tile's own button |
-| `docs/user/equipments.md` + `.fr.md`                 | The controls on the page of a media player                                        |
-| `docs/technical/data-model/devices.md` + `.fr.md`    | The three new categories                                                          |
-| `docs/technical/data-model/equipments.md` + `.fr.md` | The media player contract                                                         |
-| `docs/technical/plugin-development.md` + `.fr.md`    | What a media player plugin publishes                                              |
-| `design-system/components/dashboard-widget.md`       | Row for the media player                                                          |
-| `docs/specs-index.md` + `.fr.md`                     | Row 256                                                                           |
+| Page (EN and FR)                                    | Change                                                                            |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `docs/user/dashboard.md` + `.fr.md`                 | Media players leave the « click anywhere » list; the panel; the tile's own button |
+| `docs/user/equipments.md` + `.fr.md`                | The controls on the page of a media player                                        |
+| `docs/technical/data-model/devices.md` (EN only)    | The three new categories                                                          |
+| `docs/technical/data-model/equipments.md` (EN only) | The media player contract                                                         |
+| `docs/technical/architecture.md` + `.fr.md`         | Orders never sent again                                                           |
+| `docs/technical/api-reference.md` + `.fr.md`        | The same, for an intent                                                           |
+| `docs/technical/plugin-development.md` + `.fr.md`   | What a media player plugin publishes                                              |
+| `design-system/components/dashboard-widget.md`      | Row for the media player                                                          |
+| `docs/specs-index.md` + `.fr.md`                    | Row 256                                                                           |
 
 Screenshots to retake: to be checked when the pages are written.
 
@@ -184,3 +189,4 @@ Screenshots to retake: to be checked when the pages are written.
 3. **Activity feed**: keys leave no line at all (FR8). Agreed.
 4. **Late orders**: keys and volume are never sent again late (FR8). Asked by the maintainer.
 5. **`power` as a boolean**: bound as `on` (FR11). Asked by the maintainer.
+6. **A metering plug's command**: no automatic rule, a sentence in the user docs (FR11). Asked by the maintainer.
