@@ -14,6 +14,7 @@ import {
   HomeEnergySim,
   type HomeEnergySimOptions,
 } from "../../test-helpers/home-energy-sim.js";
+import { GRID_BATTERY_SERIES } from "../../shared/home-battery-contract.js";
 import { splitHomeFlows } from "../../shared/home-flows.js";
 import { localDateStr } from "../../shared/local-date.js";
 import { createMigratedTestDb } from "../../test-helpers/migrations.js";
@@ -269,10 +270,37 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
     expect(fluxLog.filter((f) => f.includes('"charged"'))).toEqual([]);
   });
 
+  it.each(Object.values(GRID_BATTERY_SERIES))(
+    "without a battery: the meter's own counter named %s changes nothing",
+    async (alias) => {
+      const house = sim().runUntil(24);
+      house.stop();
+      const before = await read(house);
+      await app!.close();
+      for (let h = 0; h < 24; h++) {
+        house.points.push({
+          equipmentId: "grid",
+          alias,
+          value: 700,
+          at: DAY.getTime() / 1000 + h * 3600,
+        });
+      }
+      expect(await read(house)).toEqual(before);
+    },
+  );
+
   it("bills an hour that charged the battery while the house read 0", async () => {
     const house = sim();
     const at = DAY.getTime() / 1000 + 3 * 3600;
-    const stored = { energy_hc: 0, grid_hc: 900, battery_from_grid_hc: 900 };
+    const stored = {
+      energy_hc: 0,
+      grid_hp: 0,
+      grid_hc: 900,
+      battery_to_house_hp: 0,
+      battery_to_house_hc: 0,
+      battery_from_grid_hp: 0,
+      battery_from_grid_hc: 900,
+    };
     for (const [alias, value] of Object.entries(stored)) {
       house.points.push({ equipmentId: "grid", alias, value, at });
     }
