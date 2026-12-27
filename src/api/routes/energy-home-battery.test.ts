@@ -14,6 +14,7 @@ import {
   HomeEnergySim,
   type HomeEnergySimOptions,
 } from "../../test-helpers/home-energy-sim.js";
+import { splitHomeFlows } from "../../shared/home-flows.js";
 import { localDateStr } from "../../shared/local-date.js";
 import { createMigratedTestDb } from "../../test-helpers/migrations.js";
 import type {
@@ -55,9 +56,9 @@ const sim = (o: Omit<HomeEnergySimOptions, "advance"> = {}) =>
 
 /** The start of the local window a stamp falls in. */
 function windowStart(atS: number, every: string): string {
-  const d = new Date(atS * 1000);
-  if (every === "5m") d.setMinutes(d.getMinutes() - (d.getMinutes() % 5), 0, 0);
-  else d.setMinutes(0, 0, 0);
+  const minute = new Date(atS * 1000).getMinutes();
+  // Not `setMinutes`: it sends the hour repeated in October back to its first pass.
+  const d = new Date((atS - (atS % 60) - (every === "5m" ? minute % 5 : minute) * 60) * 1000);
   if (every === "1d" || every === "1mo") d.setHours(0);
   if (every === "1mo") d.setDate(1);
   return d.toISOString();
@@ -88,7 +89,8 @@ function queryStored(house: HomeEnergySim, flux: string) {
   return [...rows.values()];
 }
 
-describe("the bill of a simulated house, through the routes", () => {
+// Whole days second by second: a loaded machine needs more than 5 s.
+describe("the bill of a simulated house, through the routes", { timeout: 30_000 }, () => {
   let app: FastifyInstance | null = null;
   let fluxLog: string[] = [];
   /** Buckets with nothing in them. */
@@ -405,5 +407,122 @@ describe("the bill of a simulated house, through the routes", () => {
         0.005,
       );
     }
+  });
+
+  describe("a day the clock changes, in Paris", () => {
+    const machine = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = "Europe/Paris";
+    });
+    afterEach(() => {
+      if (machine === undefined) delete process.env.TZ;
+      else process.env.TZ = machine;
+    });
+
+    it.each([
+      // From 1:00 to 4:00: four hours in October, two in March.
+      ["25 October 2026", [2026, 9, 25], 25, 4],
+      ["29 March 2026", [2026, 2, 29], 23, 2],
+    ] as [string, [number, number, number], number, number][])(
+      "%s: a night charge across the change, an evening on the battery",
+      async (_name, [y, m, d], length, chargeHours) => {
+        const eve = new Date(y, m, d - 1);
+        const day = new Date(y, m, d);
+        const end = new Date(y, m, d + 1);
+        expect((end.getTime() - day.getTime()) / HOUR).toBe(length);
+        vi.setSystemTime(eve);
+        const wall = (h: number) => new Date(eve.getTime() + h * HOUR).getHours();
+        const house = sim({
+          solarW: clearDay(1500),
+          baseW: (h) => 280 + (wall(h) >= 19 && wall(h) < 23 ? 900 : 0),
+          battery: { ...BIG, gridCharge: { fromH: 25, toH: 25 + chargeHours, watts: 2300 } },
+        });
+        house.runUntil(24 + length).stop();
+
+        /**
+         * The house's truth between two dates, priced by the clock on the wall.
+         * The flows are as its meters read them, the import is exact.
+         */
+        const truth = (from: Date, to: Date) => {
+          const out = { bought: 0, hc: 0, bill: 0, saved: 0, toHouse: 0, fromGrid: 0, used: 0 };
+          for (const [at, f] of house.truth) {
+            if (at * 1000 < from.getTime() || at * 1000 >= to.getTime()) continue;
+            const hour = new Date(at * 1000).getHours();
+            const price = hour >= 6 && hour < 22 ? PRICES.hp : PRICES.hc;
+            const bought = Math.max(0, f.imported - f.exported);
+            out.bought += bought;
+            if (price === PRICES.hc) out.hc += bought;
+            out.bill += (bought / 1000) * price;
+            const flows = splitHomeFlows({
+              grid: f.imported - f.exported,
+              solar: 1.02 * f.solar,
+              battery: 0.97 * (f.charged - f.discharged),
+            });
+            out.saved += ((flows.batteryToHouse - flows.gridToBattery) / 1000) * price;
+            out.toHouse += flows.batteryToHouse;
+            out.fromGrid += flows.gridToBattery;
+            out.used += flows.house;
+          }
+          return out;
+        };
+        const date = localDateStr(day);
+        const check = (
+          { history: { totals }, bilan }: Awaited<ReturnType<typeof read>>,
+          real: ReturnType<typeof truth>,
+        ) => {
+          near(totals.total_hp + totals.total_hc, real.bought, 1, 5);
+          near(totals.total_hc, real.hc, 1, 5);
+          near(totals.cost_total, real.bill, 1);
+          near(totals.total_battery_to_house!, real.toHouse, 0.5, 15);
+          near(totals.total_battery_from_grid!, real.fromGrid, 0.5, 15);
+          near(bilan.energy.consumedWh, real.used, 0.5, 5);
+          near(bilan.bill.total, real.bill, 1);
+          near(bilan.batteryAvoided!, real.saved, 0.5, 0.01);
+        };
+
+        const byDay = await read(house, "day", date);
+        const real = truth(day, end);
+        check(byDay, real);
+        expect(real.fromGrid).toBeGreaterThan(chargeHours * 2200);
+        expect(real.toHouse).toBeGreaterThan(3000);
+
+        // InfluxDB cut by the local calendar would merge the repeated hour: see
+        // clock-changes.e2e.ts, on a real one.
+        const hourly = fluxLog.filter((f) => f.includes("every: 1h"));
+        expect(hourly.length).toBeGreaterThan(3);
+        for (const f of hourly) {
+          expect(f).toContain("offset: 0m");
+          expect(f).not.toContain("location:");
+        }
+
+        // One point an hour, each with its own hour's figures.
+        const { points } = byDay.history;
+        expect(points).toHaveLength(length);
+        const charging = points.filter((p) => p.battery_from_grid! > 2000);
+        expect(charging.map((p) => new Date(p.time).getHours())).toEqual(
+          length === 25 ? [1, 2, 2, 3] : [1, 3],
+        );
+        for (const p of points) {
+          const at = new Date(p.time);
+          near(p.hp + p.hc, truth(at, new Date(at.getTime() + HOUR)).used, 1, 5);
+          // Peak hours from 6:00 to 22:00 on the wall, never both in one hour.
+          const peak = at.getHours() >= 6 && at.getHours() < 22;
+          expect(peak ? p.hc : p.hp, p.time).toBe(0);
+          expect(peak ? p.hp : p.hc, p.time).toBeGreaterThan(0);
+        }
+
+        await app!.close();
+        const month = await read(house, "month", date);
+        check(month, truth(eve, end));
+        expect(month.history.points).toHaveLength(31);
+        const inMonth = month.history.points[d - 1]!;
+        expect(new Date(inMonth.time)).toEqual(day);
+        near(inMonth.cost_grid_hp! + inMonth.cost_grid_hc!, real.bill, 1);
+        near(inMonth.battery_from_grid!, real.fromGrid, 0.5, 15);
+
+        await app!.close();
+        check(await read(house, "year", date), truth(eve, end));
+      },
+    );
   });
 });
