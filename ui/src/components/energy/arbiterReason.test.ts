@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { journalKindLabel, journalReasonLabel, releasedFrom, REASON_SLUG } from "./arbiterReason";
 import type { ArbiterDecision, ArbiterQuarterState } from "../../types";
-import fr from "../../i18n/locales/fr.json";
-import en from "../../i18n/locales/en.json";
+import { en, fr } from "../../i18n/all-texts";
 
 // Stub `t` that echoes the key (and options) so the mapping is asserted without
 // coupling to the actual translations.

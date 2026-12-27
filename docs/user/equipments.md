@@ -162,13 +162,15 @@ Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mod
 
 #### Home battery { #home-battery }
 
-A **home battery** stores electricity for the whole house: it charges on the sun or the grid, and gives the energy back later. Its tile, its row and its page say the same three things: what it does (**Charging**, **Discharging** or **At rest**, under 5 W), the power without a sign, and the level. The bolt on its icon shows only while it charges. The equipment's page adds what the maker reports beyond that, such as the temperature or the number of cycles, and the [Live view](energy.md#live-battery) gives the battery a box of its own.
+A **home battery** stores electricity for the whole house: it charges on the sun or the grid, and gives the energy back later. Its tile, its row and its page say the same three things: what it does (**Charging**, **Discharging**, **At rest** under 5 W, or **Full** at rest from 99.5%), the power without a sign, and the level. The bolt on its icon shows only while it charges. The equipment's page adds what the maker reports beyond that, such as the temperature or the number of cycles, and the [Live view](energy.md#live-battery) gives the battery a box of its own. A link leads to what it saves, on the [Costs page](energy.md#costs-battery).
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
-- **Check the direction once**, on the equipment's page: if the maker's app says the opposite, the plugin sends the wrong sign, and the house's consumption is wrong with it.
-- **A battery that goes silent** shows « – » and the age of its last reading instead of a power, and keeps its last level. A battery at rest may stay silent at 0 W: it still reads **At rest**.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the plugin reads it backwards, and the house's consumption is wrong with it. Tell the plugin's author; the Configuration card carries the reminder.
+- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
 
-Sowel shows the battery and does not control it. The type is not offered in the creation form yet.
+Sowel shows the battery and does not control it. A house has one battery at most.
+
+The home battery is in **beta**: it was tested on a simulated house, and the first real installations are trying it. Compare the figures with your battery's app during the first days, and [report](https://github.com/mchacher/sowel/issues/1593) what does not match.
 
 #### Electric vehicle
 

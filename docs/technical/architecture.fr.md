@@ -320,9 +320,9 @@ Deux conséquences à connaître :
 
 #### Avec une batterie domestique (spec 258)
 
-Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. Un relevé d'exactement 0 W n'est jamais un silence.
+Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. 0 W ne fait pas exception, et une puissance au-delà de 100 kW n'est pas un relevé (`isHomeBatteryReadingFresh`) : elle est ignorée, avec un seul avertissement, et le dernier bon relevé reste valable. Quand l'horloge saute de plus de 30 minutes, l'intégration repart du relevé suivant.
 
-Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage l'énergie entre les sources.
+Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage une énergie ou une puissance mesurée entre les sources : les sessions de recharge et la page En direct appellent la même fonction.
 
 | Équipement      | Alias                     | Sens avec une batterie                                                 |
 | --------------- | ------------------------- | ---------------------------------------------------------------------- |
@@ -340,6 +340,14 @@ Les parts sont sur le compteur réseau pour que supprimer la batterie ne change 
 - Une fenêtre alignée de 30 minutes prend les minutes de batterie de cette fenêtre, gardées en mémoire 48 heures. Un redémarrage les perd : les fenêtres des heures précédentes sont alors comptées sans la batterie.
 - Les scripts de réparation de `scripts/energy/` qui réécrivent les séries de la maison refusent de tourner avec une batterie.
 
+**Lire les chiffres.** Les parts stockées sont valorisées telles quelles, rien n'est partagé une seconde fois.
+
+- `gridSide` (`src/shared/grid-side.ts`) donne ce qu'un point a acheté : `grid_hp` et `grid_hc` quand il les porte, sinon la consommation moins le soleil. Un jour ou un mois peut contenir des minutes d'avant la déclaration de la batterie : leur import est ce que le bilan d'énergie laisse au-dessus de l'import mesuré, réparti par tarif au prorata de la consommation.
+- `pricePoints` (`src/energy/pricing.ts`) garde dans `cost_hp` et `cost_hc` le prix de ce que la maison a utilisé, et ajoute celui de l'import (`cost_grid_*`), de ce que la batterie a donné (`cost_battery_to_house`) et de sa charge depuis le réseau (`cost_battery_from_grid`).
+- `splitBatteryPoint` (`src/energy/bilan.ts`) coupe un point en trois : **payé** est le prix de l'import, **la batterie** a économisé ce qu'elle a donné moins sa charge depuis le réseau, et **le soleil** est le reste de ce que la maison a utilisé. Leur somme est ce total.
+
+Exemple, une heure à 0,25 €/kWh : la maison utilise 3 kWh, dont 1 du soleil, 1,5 de la batterie et 0,5 acheté. Cela vaut 0,75 € : 0,125 € payés, 0,375 € économisés par la batterie, et le reste, 0,25 €, par le soleil. La nuit d'avant, à 0,16 €/kWh, la maison a utilisé 0,3 kWh et la batterie a pris 2 kWh au réseau : 0,048 € utilisés, 0,368 € payés, donc la batterie a économisé −0,32 €, et le soleil rien. L'économie de la batterie se lit donc sur un jour ou plus.
+
 ---
 
 ## Gain de l'arbitre et Bilan (spec 200)
@@ -351,7 +359,7 @@ Les parts sont sur le compteur réseau pour que supprimer la batterie ne change 
 - Elle s'accumule en mémoire par jour local et par charge, est écrite dans `arbiter_daily_gain` toutes les 15 minutes en une transaction et à l'arrêt, et une lecture ajoute la part pas encore écrite. Un plantage perd au plus 15 minutes.
 - Le premier jour mesuré avec l'arbitre activé est enregistré une fois dans `energy.arbiterGain.since` ; une période antérieure affiche « pas encore mesuré ».
 
-`GET /api/v1/energy/bilan` construit le reste de la page avec les mêmes fonctions de lecture que `/energy/history` et `/energy/by-usage` (`loadEnergyPoints`, `loadUsagePartition` dans `src/api/routes/energy.ts`), si bien que sa facture est le total € de la page Consommation. Un point d'historique valorise toute sa consommation, solaire compris, alors que les totaux ne valorisent que le côté réseau : un point se découpe donc exactement en payé (son coût fois la part réseau) et évité par le solaire (son coût fois la part autoconsommée). Le calcul est pur, dans `src/energy/bilan.ts`.
+`GET /api/v1/energy/bilan` construit le reste de la page avec les mêmes fonctions de lecture que `/energy/history` et `/energy/by-usage` (`loadEnergyPoints`, `loadUsagePartition` dans `src/energy/energy-history.ts`), si bien que sa facture est le total € de la page Consommation. Un point d'historique valorise toute sa consommation, solaire compris, alors que les totaux ne valorisent que le côté réseau : sans batterie, un point se découpe donc exactement en payé (son coût fois la part réseau) et évité par le solaire (son coût fois la part autoconsommée) ; avec une batterie, l'import et la batterie sont mesurés et le soleil est le reste ([Lire les chiffres](#avec-une-batterie-domestique-spec-258)). Le calcul est pur, dans `src/energy/bilan.ts`.
 
 ### Valorisation par version tarifaire (spec 202)
 

@@ -51,8 +51,8 @@ describe("barFigures", () => {
       hc: 2,
       autoconso: 4,
       battery: 0,
-      gridHp: 3,
-      gridHc: 1,
+      houseFromGridHp: 3,
+      houseFromGridHc: 1,
       cost_hp: 1.2,
       cost_hc: 0.3,
     });
@@ -61,8 +61,8 @@ describe("barFigures", () => {
   it("with a battery, shows what was measured at each tariff", () => {
     const b = bar(DAY);
     // In proportion it would read 3.3 kWh at peak: 0.5 was bought.
-    expect(b.gridHp).toBeCloseTo(0.5);
-    expect(b.gridHc).toBeCloseTo(4.5);
+    expect(b.houseFromGridHp).toBeCloseTo(0.5);
+    expect(b.houseFromGridHc).toBeCloseTo(4.5);
     expect(b.autoconso).toBeCloseTo(4);
     expect(b.battery).toBeCloseTo(6);
   });
@@ -82,8 +82,8 @@ describe("barFigures", () => {
       }),
     );
     expect(b.hp + b.hc).toBeCloseTo(1);
-    expect(b.gridHc).toBeCloseTo(1);
-    expect(b.gridHp).toBeCloseTo(0);
+    expect(b.houseFromGridHc).toBeCloseTo(1);
+    expect(b.houseFromGridHp).toBeCloseTo(0);
   });
 
   it("takes the charge off the tariff it was bought at", () => {
@@ -98,17 +98,17 @@ describe("barFigures", () => {
         grid_hc: 2500,
       }),
     );
-    expect(b.gridHp).toBeCloseTo(4);
-    expect(b.gridHc).toBeCloseTo(2);
+    expect(b.houseFromGridHp).toBeCloseTo(4);
+    expect(b.houseFromGridHc).toBeCloseTo(2);
   });
 
   it("adds a month that starts before the battery and ends after it", () => {
     const b = bar(point({ hp: 6000, hc: 2000, autoconso: 4000 }), DAY);
     expect(b.hp + b.hc).toBeCloseTo(23);
     expect(b.battery).toBeCloseTo(6);
-    expect(b.gridHp + b.gridHc + b.autoconso + b.battery).toBeCloseTo(23);
-    expect(b.gridHp).toBeCloseTo(3.5);
-    expect(b.gridHc).toBeCloseTo(5.5);
+    expect(b.houseFromGridHp + b.houseFromGridHc + b.autoconso + b.battery).toBeCloseTo(23);
+    expect(b.houseFromGridHp).toBeCloseTo(3.5);
+    expect(b.houseFromGridHc).toBeCloseTo(5.5);
   });
 
   it("holds at zero and when the parts exceed the consumption", () => {
@@ -118,7 +118,7 @@ describe("barFigures", () => {
     );
     expect(skew.hp + skew.hc).toBeCloseTo(1);
     expect(skew.battery).toBeCloseTo(0.3);
-    expect(skew.gridHp + skew.gridHc).toBeCloseTo(0);
+    expect(skew.houseFromGridHp + skew.houseFromGridHc).toBeCloseTo(0);
   });
 });
 

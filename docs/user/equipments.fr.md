@@ -251,13 +251,15 @@ Panneau solaire ou autre source de production. Un seul autorisé par système.
 
 #### Batterie domestique { #home-battery }
 
-Une **batterie domestique** stocke l'électricité de toute la maison : elle se charge sur le soleil ou sur le réseau, et rend l'énergie plus tard. Sa tuile, sa ligne et sa fiche disent les trois mêmes choses : ce qu'elle fait (**En charge**, **En décharge** ou **Au repos**, sous 5 W), la puissance sans signe, et le niveau. L'éclair de son icône n'apparaît que pendant la charge. Sa fiche ajoute ce que le fabricant remonte en plus, comme la température ou le nombre de cycles, et la [vue En direct](energy.md#live-battery) donne à la batterie sa propre case.
+Une **batterie domestique** stocke l'électricité de toute la maison : elle se charge sur le soleil ou sur le réseau, et rend l'énergie plus tard. Sa tuile, sa ligne et sa fiche disent les trois mêmes choses : ce qu'elle fait (**En charge**, **En décharge**, **Au repos** sous 5 W, ou **Pleine** au repos à partir de 99,5 %), la puissance sans signe, et le niveau. L'éclair de son icône n'apparaît que pendant la charge. Sa fiche ajoute ce que le fabricant remonte en plus, comme la température ou le nombre de cycles, et la [vue En direct](energy.md#live-battery) donne à la batterie sa propre case. Un lien mène à ce qu'elle fait économiser, sur la [page Bilan](energy.md#costs-battery).
 
 - **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
-- **Vérifiez le sens une fois**, sur la fiche : si l'application du fabricant dit le contraire, le plugin envoie le mauvais signe, et la consommation de la maison est fausse avec lui.
-- **Une batterie qui ne répond plus** affiche « – » et l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. Une batterie au repos peut rester silencieuse à 0 W : elle affiche toujours **Au repos**.
+- **Vérifiez le sens une fois**, sur la fiche, pendant que la batterie se charge ou se décharge : si son application dit l'inverse, le plugin lit le sens à l'envers, et la consommation de la maison est fausse avec lui. Signalez-le à l'auteur du plugin ; la carte Configuration le rappelle.
+- **Une batterie qui ne répond plus** affiche **Sans mesure**, avec l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
 
-Sowel affiche la batterie et ne la commande pas. Le type n'est pas encore proposé dans le formulaire de création.
+Sowel affiche la batterie et ne la commande pas. Une maison a une seule batterie au plus.
+
+La batterie domestique est en **bêta** : elle a été testée sur une maison simulée, et les premières vraies installations l'essaient. Comparez les chiffres avec l'application de votre batterie les premiers jours, et [signalez](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
 
 #### Véhicule électrique
 

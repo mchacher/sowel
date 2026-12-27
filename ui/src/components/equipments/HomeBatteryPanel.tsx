@@ -1,4 +1,6 @@
+import "../../i18n/equipment";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import type { EquipmentWithDetails } from "../../types";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { EMPTY, formatPower } from "../../lib/format";
@@ -16,7 +18,8 @@ import { formatValue } from "./useEquipmentState";
 /**
  * Home battery detail panel (spec 258). Read-only: the battery regulates
  * itself. It says the direction in a word because this is the page where a
- * wrong sign is spotted, by comparing it with the maker's application.
+ * wrong sign is spotted, by comparing it with the maker's application: the
+ * Configuration card says how (`HomeBatterySignHint`).
  */
 export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
@@ -77,6 +80,27 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
         </div>
       )}
 
+      {/* The Costs page is the home's: it knows nothing of an annex's battery. */}
+      {!equipment.annexId && (
+        <Link
+          to="/energy/bilan"
+          className="self-start text-small font-medium text-primary hover:underline"
+        >
+          {t("homeBattery.savings")}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** In the Configuration card, while the battery does something to compare. */
+export function HomeBatterySignHint({ equipment }: { equipment: EquipmentWithDetails }) {
+  const { t } = useTranslation();
+  const { fresh, state } = readHomeBattery(equipment, useStalenessClock());
+  if (!fresh || state === "idle") return null;
+  return (
+    <div className="p-4">
+      <p className="text-small font-medium text-text-secondary">{t("homeBattery.wrongSign")}</p>
       <p className="text-caption text-text-tertiary">{t("homeBattery.signHint")}</p>
     </div>
   );

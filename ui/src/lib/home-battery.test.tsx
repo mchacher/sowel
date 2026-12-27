@@ -5,7 +5,7 @@ import { cleanup, render, screen } from "../test-utils";
 import { EquipmentWidget } from "../components/dashboard/EquipmentWidget";
 import { MobileWidgetCard } from "../components/dashboard/MobileWidgetCard";
 import { getWidgetIcon } from "../components/dashboard/widget-icons";
-import { HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
+import { HomeBatteryPanel, HomeBatterySignHint } from "../components/equipments/HomeBatteryPanel";
 import { mainHistoryAlias } from "../components/history/main-series";
 import { CompactEquipmentCard } from "../components/home/CompactEquipmentCard";
 import type { DashboardWidget, EquipmentWithDetails } from "../types";
@@ -78,7 +78,7 @@ describe("readHomeBattery", () => {
   });
 
   it("finds the enabled battery only", () => {
-    expect(findHomeBattery([{ ...battery(0), enabled: false }])).toBeUndefined();
+    expect(findHomeBattery([{ ...battery(0), enabled: false }])).toBeNull();
     expect(findHomeBattery([battery(0)])?.id).toBe("bat");
   });
 });
@@ -96,14 +96,28 @@ describe.each(Object.keys(SURFACES))("the home battery on the %s", (surface) => 
     expect(discharging).toContain("81%");
   });
 
-  it("says at rest, after hours at 0 W too", () => {
-    expect(text(surface, battery(0, 10, { ageMin: 600 }))).toContain("At rest");
+  it("says at rest while 0 W is reported, and no longer once it is not", () => {
+    expect(text(surface, battery(0, 10))).toContain("At rest");
+    expect(text(surface, battery(0, 10, { ageMin: 600 }))).not.toContain("At rest");
   });
 
   it("shows the age of a silent battery instead of its last power", () => {
     const silent = text(surface, battery(1900, 64, { ageMin: 25 }));
+    expect(silent).toContain("No reading");
     expect(silent).toContain("25 min");
     expect(silent).not.toMatch(/1\.9|Charging/);
+  });
+
+  it("is full at rest from 99.5 %, not while it still charges", () => {
+    expect(text(surface, battery(0, 99.5))).toMatch(/Full.*100%/);
+    expect(text(surface, battery(0, 99.4))).toContain("At rest");
+    expect(text(surface, battery(300, 100))).toContain("Charging");
+  });
+
+  it("says a battery that never reported has no reading yet", () => {
+    const e = battery(null, null);
+    for (const b of e.dataBindings) b.lastUpdated = null;
+    expect(text(surface, e)).toContain("No reading yet");
   });
 
   it("does without a level", () => {
@@ -114,7 +128,7 @@ describe.each(Object.keys(SURFACES))("the home battery on the %s", (surface) => 
 describe("the battery's icon", () => {
   const bolt = (e: EquipmentWithDetails) => {
     cleanup();
-    render(<HomeBatteryPanel equipment={e} />);
+    render(<HomeBatteryPanel equipment={e} />, { wrapper: MemoryRouter });
     return document.querySelector("svg.lucide-battery-charging") !== null;
   };
 
@@ -143,14 +157,30 @@ describe("the home battery's page", () => {
     expect(screen.getByTestId("home-battery-power").textContent).toMatch(/^1\.9.kW$/);
   });
 
-  it("says how to spot a wrong sign", () => {
-    expect(text("page", battery(1900))).toContain("Opposite direction in the maker's app?");
+  it("links to what the battery saves, a house of its own only", () => {
+    text("page", battery(1900));
+    const link = screen.getByRole("link", { name: "What it saves: see Costs" });
+    expect(link.getAttribute("href")).toBe("/energy/bilan");
+    text("page", { ...battery(1900), annexId: "annex" });
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("says in the configuration how to spot a wrong sign, while there is one to see", () => {
+    const hint = (e: EquipmentWithDetails) => {
+      cleanup();
+      return render(<HomeBatterySignHint equipment={e} />).container.textContent;
+    };
+    expect(text("page", battery(1900))).not.toMatch(/opposite/);
+    expect(hint(battery(1900))).toMatch(/^Does the battery's own app say the opposite\?/);
+    expect(hint(battery(-1900))).toMatch(/tell its author/);
+    expect(hint(battery(0))).toBe("");
+    expect(hint(battery(1900, 64, { ageMin: 25 }))).toBe("");
   });
 });
 
 describe("the type's entries in the UI tables", () => {
   it("has a widget icon of its own, not the fallback house", () => {
-    expect(getWidgetIcon(undefined, "home_battery")).toBe(getWidgetIcon("BatteryCharging", "ups"));
+    expect(getWidgetIcon(undefined, "home_battery")).toBe(getWidgetIcon("BatteryMedium", "ups"));
   });
 
   it("opens its chart on the power, else nothing", () => {

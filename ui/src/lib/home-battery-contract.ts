@@ -7,6 +7,9 @@ export {
   HOME_BATTERY_CATEGORY_ALIASES,
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
+  homeBatteryActivity,
   isHomeBatteryDevice,
-  isHomeBatteryReadingFresh,
+  readHomeBattery,
+  type HomeBatteryActivity,
+  type HomeBatteryReading,
 } from "../../../src/shared/home-battery-contract";

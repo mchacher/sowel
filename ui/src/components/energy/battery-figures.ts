@@ -8,9 +8,23 @@ import type { EnergyPoint } from "../../types";
  */
 const MIN_STATED_WH = 50;
 
+/**
+ * The 1 px edge of the parts of a bar with a battery, in the card's colour: the
+ * violet and the off-peak blue are nearly as light as each other in dark.
+ */
+export const PART_EDGE = "var(--color-surface)";
+
 /** A battery figure worth a sentence, or null (none, or no battery at all). */
 export function statedWh(wh: number | undefined): number | null {
   return wh !== undefined && wh >= MIN_STATED_WH ? wh : null;
+}
+
+/**
+ * What the house took of an import: the rest charged the battery, bought but
+ * not used yet. The two meters never agree to the watt: held above zero.
+ */
+export function houseImport(imported: number, forBattery: number | undefined): number {
+  return Math.max(0, imported - (forBattery ?? 0));
 }
 
 /**

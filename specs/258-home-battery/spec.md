@@ -109,7 +109,7 @@ With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `s
 - `autoconso` stays a part of the consumption. `pricing.ts` and `bilan.ts` both rely on it. The sun stored in the battery is `charged − from_grid`, shown apart.
 - The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills. They are stored by tariff, like the import: a day or a month then prices each kWh at the price it had, instead of an average. _Changed in the slice D review._
 - `HomeBatteryIntegrator` is the only author of `charged` and `discharged`; `SelfConsumptionWriter` of everything else.
-- **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. A reading of exactly 0 W is never silence while the device is online (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens). The missing minutes count no charge and no discharge.
+- **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. 0 W is no exception (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens): the final review showed that a plugin that dies while the battery rests would otherwise leave a load on all night, on the battery. A battery plugin therefore repeats its power at rest too. The missing minutes count no charge and no discharge.
 - The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
 - A battery delta can land after its minute has closed. With a battery, a minute closes 60 s after its end, so each delta counts in its own minute. Without a battery the closing rule does not change.
 - A live grid delta that covers several minutes (a cloud meter polled every 5 or 10 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back. Otherwise a whole poll of grid would be compared with one minute of battery. _Added in slice C._
@@ -166,7 +166,16 @@ Two approximations, known and left as they are:
 
 **Default rank.** A battery the user has not placed sits just before the first `ev_charger`, after the other devices, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day. A load the list does not hold follows the same rule: a charger comes last, below the battery, any other load goes just above it. With a battery the user has placed, a load the list does not hold comes last, below it. One function gives this order to the engine, the roster, the metrics and the settings card (`arbiterOrder` in `src/shared/home-battery-rank.ts`): what is displayed is what is decided, and saving the displayed order moves nobody. Without a battery the order is today's.
 
-**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. The journal reads `battery-stale`; the recipes receive the existing `meter-stale`. A battery declared without a reading yet, or without a bound power, is in the same case: the balance is unknown, so nothing is granted. When a battery appears, is removed or disabled at runtime, the running holds restart, since they were counted on another balance. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
+**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. The journal reads `battery-stale`; the recipes receive the existing `meter-stale`. A battery declared without a reading yet, or without a bound power, is in the same case: the balance is unknown, so nothing is granted. When a battery appears, is removed or disabled at runtime, the running holds restart, since they were counted on another balance. A battery that says nothing is silent at 0 W too. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
+
+**A false battery reading.** A plugin can go on repeating an old power while its maker's cloud is down: the reading is recent, and false. In the harness a charge frozen at noon took 18 kWh from the battery for one pump, and a rest frozen at 0 W took 22 kWh. The arbiter therefore checks the battery against the other meters (`src/energy/battery-plausibility.ts`), only in a house with a battery:
+
+- The charge cannot exceed the sun plus the import. At night (less than 50 W of sun), neither can the largest draw measured on one load, once the discharge is added. The margin is 200 W plus 5 % of the watts compared.
+- A reading that breaks this for two minutes, with a new report of every meter after those two minutes, is refused: the battery is then silent, `battery-stale`. It is trusted again when it is plausible for as long and its value has changed since. In full sun a frozen charge becomes plausible again, and would otherwise start then stop the same load all day.
+- When the sun is not known (no production meter, one that is silent, or one stuck on a value for an hour, as when panels and battery share a cloud), a power other than 0 W that has not changed for an hour is refused. That rule is not used when the sun is known: a battery at its charge limit repeats one value for hours.
+- A frozen discharge needs no check. It lowers the balance, so loads are held back or stopped, and the battery gives nothing for them. Some sun is lost until the plugin recovers.
+
+_Known limits_: a frozen 0 W is seen only at night, so a load running at dusk may take 2 to 4 kWh before that, and not at all without a production meter. Panels that no meter reads make a true charge look false: every panel must have its meter. When both the production meter and the battery repeat one value for more than an hour in full sun, the battery is refused until it moves.
 
 **Known limit.** A load below the battery, granted on a real export, keeps running while the sun drops as long as the battery is still charging, even slowly. The battery then fills later than its rank suggests. It never discharges for the load. The harness measures the loss (scenario S7); a rule is added only if it is worth it.
 
@@ -181,7 +190,7 @@ A slower sunset gives 4.3 and 6.1 kWh, an 8 kW sun 2.9 and 6.7 kWh. A battery th
 
 ### FR6: What reads the arbiter
 
-- `availableSurplusW` publishes `balance`. The page's surplus and deficit words stay true: "surplus 2 kW" with the battery taking it.
+- `availableSurplusW` publishes `balance`. The surplus stays true, "surplus 2 kW", and a line under the title says how much of it the battery takes. A deficit is not called one: under "Self-powered, the battery covers 100 %" it would contradict the page. With a battery, the sticker reads "No surplus" without a figure, and so does the gap column.
 - The public state gains `battery: { equipmentId, name, rank, powerW, level, fresh } | null`. `rank` is its line among the loads, from 1; `powerW` and `level` are `null` when unknown. The battery is **not** in `loads`: it claims nothing and is never granted.
 - The arbiter's gain (spec 200) then counts no battery energy as sun, since a discharge is a deficit. Tested, not rewritten.
 - The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power. The samples are the balance, so with a battery `exportWh` is what the sun gave beyond the house's use, stored or exported, and `importWh` what came from the grid or the battery: `waitingExportWh` then never exceeds `exportWh`. When the battery no longer exists, its past samples count every load as ranked below it.
@@ -207,18 +216,21 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 - **Live**: a fourth node with power, level and the word « en charge » / « en décharge », and the routes sun → battery, grid → battery, battery → house. **No two routes cross**, which one node in the middle allows. The battery sits in the middle, below the house: house, grid and production keep today's places (maintainer's choice, 2026-12-27; the house in the middle was the alternative). A house with a battery and no panels uses the same diagram, production greyed out. The headline's consumption and the solar share use `splitHomeFlows`. "Self-powered" also covers a house running on its battery at night, and its sentence says so. With a battery the grid counts as zero under 50 W instead of 5 W: a battery holds the grid around zero, and the headline would flip every few seconds.
 - **Two cases, with and without a battery: without one, every screen is pixel for pixel today's**, the diagram included. Checked by taking the same captures with the code before and after. `FlowDiagram` is shared with the UPS panel, which does not change either.
 - **Dashboard tile and equipment page**: power, level, charging or discharging, on the model of the UPS.
-- **Settings, Solar**: the battery is a line of the priority list, moved like the others, marked as not commanded by Sowel.
-- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill. The words that would be wrong with a battery change: a deficit is not called an import, the tolerated import leaves the table, and a load below the battery "will start once the battery leaves 1,100 W".
+- **Settings, Solar**: the battery is a line of the priority list, moved like the others. Its line says that it runs on its own, and that the loads below it wait for what it leaves.
+- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill. The words that would be wrong with a battery change: a deficit is not called an import, the tolerated import leaves the table, and a load below the battery "comes after the battery, and starts once it leaves 1,100 W". The battery "takes what is left" only while it charges on a surplus.
 - **Bilan, by usage**: the "avoided" column covers the sun and the battery; its title and the method text say so.
 - **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
-- **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. What is written under a total adds up to it; the charge from the grid is said last, on top. On the Production page the injection is `max(0, production − self-consumption − stored)`, so the total is what the panels made. The self-consumption rate counts the sun stored.
+- **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. What is written under a total adds up to it, in the order grid, battery, sun; the charge from the grid has a line of its own, from 1 % of the total. Live keeps the sun first. On the Production page the injection is `max(0, production − self-consumption − stored)`, so the total is what the panels made. The self-consumption rate counts the sun stored.
 - **Staleness banner**: the battery is a third source.
+- **A silent battery** has one word on every surface, "No reading"; one that never reported has "No reading yet". "Disconnected" stays the word of an equipment whose device is gone. At rest from 99.5 % reads "Full".
 - **Bilan** has a tile of its own for the battery's saving, apart from the sun's.
 - The mockup made from the real pages was approved on 2026-12-27.
 
 ### FR9: The type opens last
 
 The work is merged slice by slice, and each slice is inert without a battery. The type is accepted by the API from slice A, for the tests and for trial installations, but **the form offers it only in the last slice**. No release announces a battery that the arbiter or the costs handle badly.
+
+_Amended on 2026-12-27 by the maintainer:_ the form offers the type as a **beta**, before the trial on a real battery, once the final reviews are fixed. The release notes and the user guide say so. The trials of the first installations then lift the beta.
 
 The measurements come first and are checked on a real battery; the arbiter, which decides on them, comes last.
 
@@ -235,7 +247,7 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 - [ ] AC9: the battery is in no submeter, no "Other", no zone power
 - [ ] AC10: Live, Consumption, Production, Bilan and the tile show the battery with the same word, colour and order, in light, dark, French, English, phone and desktop
 - [ ] AC11: a car charged from the battery is not reported as charged by the sun
-- [ ] AC12: one real installation has run it for several days before the type is offered in the form
+- [ ] AC12: one real installation has run it for several days before the beta is lifted
 
 ## Edge cases
 

@@ -14,7 +14,13 @@
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
-import { arbiterOrder, isBelowHomeBattery } from "../shared/home-battery-rank.js";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  isBelowHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../shared/home-battery-rank.js";
 import { localDateStr } from "../shared/local-date.js";
 import {
   ARBITER_JOURNAL_RETENTION_DAYS,
@@ -194,12 +200,10 @@ export class ArbiterMetricsRollup {
   private resolveLoads(): RollupLoad[] {
     const engageMarginW = this.numSetting("energy.arbiter.engageMarginW", 100);
     const all = this.equipments.getAll();
-    const battery = all.find((e) => e.type === "home_battery" && e.enabled);
+    const battery = findHomeBattery(all);
     const order = arbiterOrder(
-      this.prioritySetting(),
-      all
-        .filter((e) => e.energyProfile)
-        .map((e) => ({ id: e.id, isEvCharger: e.type === "ev_charger" })),
+      parseArbiterPriority(this.settings.get("energy.arbiter.priority")) ?? [],
+      rankedLoads(all),
       battery?.id ?? null,
     );
     const loads: RollupLoad[] = [];
@@ -219,15 +223,6 @@ export class ArbiterMetricsRollup {
       });
     }
     return loads;
-  }
-
-  private prioritySetting(): string[] {
-    try {
-      const ids: unknown = JSON.parse(this.settings.get("energy.arbiter.priority") ?? "[]");
-      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
-    } catch {
-      return [];
-    }
   }
 
   private numSetting(key: string, fallback: number): number {

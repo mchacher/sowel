@@ -229,7 +229,8 @@ describe.each([
       } else if (real.charged === 0) {
         expect(totals.total_battery_to_house ?? 0).toBe(0);
       } else {
-        near(totals.total_battery_charged!, 0.97 * real.charged, 0.5, 5);
+        const charged = points.reduce((sum, p) => sum + Number(p.battery_charged ?? 0), 0);
+        near(charged, 0.97 * real.charged, 0.5, 5);
         const shares = metered(from, to);
         near(totals.total_battery_to_house!, shares.toHouse, 0.5, 15);
         near(totals.total_battery_from_grid!, shares.fromGrid, 0.5, 15);

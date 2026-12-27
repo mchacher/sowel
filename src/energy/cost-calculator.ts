@@ -41,6 +41,6 @@ export function computeCost(hpWh: number, hcWh: number, prices: TariffPrices): C
   return { cost_hp, cost_hc, cost_total };
 }
 
-function round4(n: number): number {
+export function round4(n: number): number {
   return Math.round(n * 10_000) / 10_000;
 }

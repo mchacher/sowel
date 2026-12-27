@@ -88,7 +88,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 - [ ] I.1 Trial of the arbiter on a real installation, several days (AC12)
 - [ ] I.2 `sowel-energy-display` firmware
-- [ ] I.3 The form offers the type; remaining docs, EN and FR; release notes
+- [x] I.3 The form offers the type, in beta (maintainer's decision of 2026-12-27, before I.1); docs, EN and FR; release notes
 
 ## Test plan
 
@@ -114,7 +114,7 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S6  | Night charge from the grid, off-peak                                     | No grant; bill at the off-peak price; not consumption                |
 | S7  | Load below the battery, sun dropping slowly                              | Loss measured in kWh, reported (known limit)                         |
 | S8  | Battery silent for 20 minutes, then back                                 | Grants withdrawn, no grant during the silence, normal recovery       |
-| S9  | Battery reporting on change only, 0 W all night                          | Not taken for silent                                                 |
+| S9  | Plugin that stops while the battery rests at 0 W, a load running         | Grant withdrawn, nothing taken from the battery                      |
 | S10 | Battery full, then empty                                                 | Real export and real import seen as such                             |
 | S11 | Inertial load that stops 20 minutes late                                 | No false "revoke not honoured"                                       |
 | S12 | Three combinations of reaction delay (0 to 10 s) and cadence (1 to 60 s) | Same grants, within one hold; no flapping                            |
@@ -125,6 +125,12 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S17 | Battery at its maximum power, one load on each side                      | No double grant                                                      |
 | S18 | Report on change only, smoothing of 60 s, charge to 0 W                  | No load granted on a charge that has stopped                         |
 | S19 | Two loads below the battery, the first one waiting                       | No start and stop loop                                               |
+| S20 | Charge frozen by the maker's cloud at noon                               | Load stopped at sunset, none started at night                        |
+| S21 | Rest frozen at 0 W, battery full                                         | Load stopped at nightfall                                            |
+| S22 | Battery and panels frozen together                                       | Load stopped within the hour                                         |
+| S23 | Frozen charge through the next day's sun, then back                      | No start and stop loop, one restart once the value moves             |
+| S24 | Charge limit reached for hours, meters 5 % apart                         | Never refused                                                        |
+| S25 | Broken clouds, production meter read every five minutes                  | Never refused                                                        |
 
 Slice A builds the bench; slices C and D run S6, S13 to S16 and the figures of every day; slice G runs the grant and release scenarios.
 
@@ -172,7 +178,7 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 - `npm run test:e2e`: three weeks of the simulated house, with and without a battery, in a built Sowel with a real InfluxDB, through the real downsampling scripts and API.
 - A local Sowel with a real InfluxDB and a test plugin publishing a battery: hourly and daily downsampling, real API, real pages, captures for the maintainer.
 - Replay of real days, once, not a merge gate: the grid and solar minutes of an existing installation, read only, with a simulated battery added. Real clouds and real loads, compared with the model.
-- Trial on a real battery before the form opens (AC12).
+- Trial on a real battery before the beta is lifted (AC12).
 
 ### A test that cannot fail proves nothing
 

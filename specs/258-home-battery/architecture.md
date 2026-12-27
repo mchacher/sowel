@@ -53,9 +53,13 @@ The grid, the sun and the battery by minute, for the EV sessions (FR7). Fed by t
 
 Pure: the balance and its two sides (`balanceOf`), what is available on a side (`availableAt`), a grant's watts taken from both headrooms (`takeFrom`), the import a tolerance excuses (`excusedImportW`). The arbiter calls it; the class keeps its state machine.
 
+### `src/energy/battery-plausibility.ts`
+
+Whether the battery's power can be true next to the other meters: `isImpossibleBatteryPower` (pure) and `BatteryPlausibility`, the verdict over time (two minutes to refuse, a changed value to trust again). The arbiter feeds it at each sample of the battery, never without one.
+
 ### `src/shared/home-battery-rank.ts`
 
-Pure: `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
+Pure: `findHomeBattery`, `rankedLoads` and `parseArbiterPriority`, which every reader of the order shares, `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
 
 ## The arbiter
 
@@ -90,9 +94,9 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 | Object               | Fields                                                                                                                                                                                                                                  |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EnergyPoint`        | `battery_to_house`, `battery_charged`, `battery_from_grid`, `grid_hp`, `grid_hc`, `battery_to_house_hp`/`_hc`, `battery_from_grid_hp`/`_hc` (Wh), `cost_grid_hp`, `cost_grid_hc`, `cost_battery_to_house`, `cost_battery_from_grid` (€) |
-| `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`                                                                                                                                                            |
+| `EnergyTotals`       | `total_battery_to_house`, `total_battery_from_grid`, `total_battery_from_grid_hp`/`_hc`                                                                                                                                                 |
 | EV session, month    | `batteryWh`                                                                                                                                                                                                                             |
-| Bilan                | `batteryAvoided` (€), `batteryToHouseWh`; per point `avoidedBattery` (€); in `energy`, `batteryWh` and `batteryFromGridWh`                                                                                                              |
+| Bilan                | `batteryAvoided` (€), for the period and per point; in `energy`, `batteryWh` and `batteryFromGridWh`                                                                                                                                    |
 | `ArbiterPublicState` | `battery: { equipmentId, name, rank, powerW, level, fresh } \| null`                                                                                                                                                                    |
 
 `battery_to_house` and `battery_from_grid` are the sums of what is stored by tariff. `cost_battery_*` prices the two. `cost_grid_*` is the price of the import. It cannot be derived from `cost_hp` and `cost_hc`, which price what the house used: a night charge can fall on an hour when the house reads 0, and a month can be crossed by a price change.
@@ -113,7 +117,7 @@ Checked one by one, so that none is forgotten.
 | `arbiter-timeline.ts`                                                     | Curve on the balance; no lane for the battery                                                    | H     |
 | `self-consumption-writer.ts`                                              | FR3                                                                                              | C     |
 | `history-writer.ts`                                                       | Shared predicate                                                                                 | C     |
-| `pricing.ts`, `routes/energy.ts`                                          | FR4                                                                                              | D     |
+| `pricing.ts`, `energy-history.ts`                                         | FR4                                                                                              | D     |
 | `bilan.ts`: `splitPoint`, `gridWhOf`, `billOf`, `usageRows`, `consumedWh` | Each assumes grid = consumption − sun                                                            | D     |
 | `ArbiterSettings.tsx`                                                     | Drops ids without a profile when it saves: it would erase the battery's rank                     | G     |
 | `sowel-energy-display` (firmware, own repository)                         | Grid = consumption − self-consumption, wrong with a discharge                                    | I     |

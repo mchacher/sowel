@@ -3,6 +3,7 @@
 
 import { gridSide, hasBatteryFigures } from "../../../../src/shared/grid-side";
 import type { EnergyPoint } from "../../types";
+import { houseImport } from "./battery-figures";
 
 /** What the points of one bar add up to, in Wh and €. */
 export interface BarTotals {
@@ -26,9 +27,10 @@ export interface BarFigures {
   /** From the base of the bar: the sun, then the battery, kWh. */
   autoconso: number;
   battery: number;
-  /** What the house took from the grid, per tariff, kWh. */
-  gridHp: number;
-  gridHc: number;
+  /** What the house took from the grid, per tariff, kWh: the import less what
+   *  charged the battery. */
+  houseFromGridHp: number;
+  houseFromGridHc: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
 }
@@ -70,9 +72,9 @@ export function addPoint(bar: BarTotals, p: EnergyPoint): void {
   bar.costHc += p.cost_hc ?? 0;
   if (hasBatteryFigures(p)) {
     bar.battery ??= { toHouse: 0, fromGridHp: 0, fromGridHc: 0 };
-    bar.battery.toHouse += p.battery_to_house ?? 0;
-    bar.battery.fromGridHp += p.battery_from_grid_hp ?? 0;
-    bar.battery.fromGridHc += p.battery_from_grid_hc ?? 0;
+    bar.battery.toHouse += p.battery_to_house;
+    bar.battery.fromGridHp += p.battery_from_grid_hp;
+    bar.battery.fromGridHc += p.battery_from_grid_hc;
   }
 }
 
@@ -86,21 +88,21 @@ export function barFigures(b: BarTotals): BarFigures {
     // The API totals' rule (computeTotals): the sun is taken from each tariff
     // in proportion, so that peak + off-peak + sun = the height of the bar.
     const share = used > 0 ? autoconso / used : 0;
-    const gridHp = Math.max(0, hp - hp * share);
-    const gridHc = Math.max(0, hc - hc * share);
-    return { hp, hc, autoconso, battery: 0, gridHp, gridHc, ...cost };
+    const houseFromGridHp = Math.max(0, hp - hp * share);
+    const houseFromGridHc = Math.max(0, hc - hc * share);
+    return { hp, hc, autoconso, battery: 0, houseFromGridHp, houseFromGridHc, ...cost };
   }
   // Spec 258: the import is measured per tariff. In proportion, an evening on
   // the battery would leave peak hours in the bar that nobody bought. The part
   // that charged the battery is not the house's: it leaves its own tariff.
   const battery = Math.min(b.battery.toHouse / 1000, used - autoconso);
   const fromGrid = used - autoconso - battery;
-  const boughtHp = Math.max(0, b.importHp - b.battery.fromGridHp);
-  const boughtHc = Math.max(0, b.importHc - b.battery.fromGridHc);
+  const boughtHp = houseImport(b.importHp, b.battery.fromGridHp);
+  const boughtHc = houseImport(b.importHc, b.battery.fromGridHc);
   const bought = boughtHp + boughtHc;
-  const gridHc = bought > 0 ? (fromGrid * boughtHc) / bought : 0;
-  const gridHp = fromGrid - gridHc;
-  return { hp, hc, autoconso, battery, gridHp, gridHc, ...cost };
+  const houseFromGridHc = bought > 0 ? (fromGrid * boughtHc) / bought : 0;
+  const houseFromGridHp = fromGrid - houseFromGridHc;
+  return { hp, hc, autoconso, battery, houseFromGridHp, houseFromGridHc, ...cost };
 }
 
 export interface StackPart {
@@ -128,8 +130,8 @@ export function stackParts(d: BarFigures, stackPx: number): StackPart[] {
     [
       ["autoconso", d.autoconso],
       ["battery", d.battery],
-      ["hc", d.gridHc],
-      ["hp", d.gridHp],
+      ["hc", d.houseFromGridHc],
+      ["hp", d.houseFromGridHp],
     ] as const
   )
     .map(([key, kwh]) => ({ key, height: (stackPx * kwh) / used }))

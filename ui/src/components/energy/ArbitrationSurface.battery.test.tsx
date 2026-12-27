@@ -90,7 +90,8 @@ describe("the battery's row", () => {
     [-3, "At rest, 62%", "3 W"],
   ])("at %i W reads %s", (powerW, word, figure) => {
     show({ ...BATTERY, powerW }, {});
-    expect(batteryRow()).toBe(`2Zendure${word}takes what is left${figure}–`);
+    const takes = powerW === 1840 ? "takes what is left" : "–";
+    expect(batteryRow()).toBe(`2Zendure${word}${takes}${figure}–`);
   });
 
   it("has no grant pill", () => {
@@ -107,8 +108,8 @@ describe("the battery's row", () => {
 describe("a silent battery", () => {
   it("shows no figure, and the card says which reading is missing", () => {
     show({ ...BATTERY, fresh: false }, { state: "degraded" });
-    expect(batteryRow()).toBe("2ZendureNo readingtakes what is left––");
-    expect(screen.getByText("Battery data is stale: the arbiter is paused.")).toBeTruthy();
+    expect(batteryRow()).toBe("2ZendureNo reading–––");
+    expect(screen.getByText("No reading from the battery: the arbiter is paused.")).toBeTruthy();
   });
 
   it("announces no next load while it pauses the arbiter", () => {
@@ -138,17 +139,52 @@ describe("the words around it", () => {
     );
   });
 
-  it("names the battery beside the grid in a deficit", () => {
-    show({ ...BATTERY, powerW: -900 }, { availableSurplusW: -900 });
+  it("calls a deficit « no surplus », without a figure: the battery covers it", () => {
+    const loads = [load("heater", { state: "pending", shortfallW: 2000, reasonWaiting: "x" })];
+    const view = show({ ...BATTERY, powerW: -900 }, { availableSurplusW: -900, loads });
     expect(
-      screen.getByText("No load can start while the house draws on the grid or the battery."),
+      screen.getByText("No surplus: the house is running on the battery or the grid."),
     ).toBeTruthy();
+    expect(screen.getByText("No surplus").textContent).toBe("No surplus");
+    expect(table()[0]).toContain("no surplus");
+    expect(view.container.textContent).not.toMatch(/deficit/i);
+    expect(screen.queryByText("takes what is left")).toBeNull();
+  });
+
+  it.each([
+    ["all of it", 1840, 1900, "1.8"],
+    ["no more than the surplus, when the grid helps", 1840, 1200, "1.2"],
+  ])("says how much of the surplus the battery takes: %s", (_name, powerW, surplus, kw) => {
+    show({ ...BATTERY, powerW }, { availableSurplusW: surplus });
+    expect(screen.getByText(/of this surplus/).textContent!.replace(/\s/g, " ")).toBe(
+      `The battery takes ${kw} kW of this surplus.`,
+    );
+  });
+
+  it.each([
+    ["at rest", { powerW: 0 }, {}],
+    ["discharging", { powerW: -500 }, {}],
+    ["silent", { fresh: false }, {}],
+    ["charging on the grid", {}, { availableSurplusW: -300 }],
+    ["at night", {}, { dormant: true }],
+  ])("a battery %s takes nothing of it", (_name, over, state) => {
+    show({ ...BATTERY, ...over }, state);
+    expect(screen.queryByText(/of this surplus/)).toBeNull();
+    expect(screen.queryByText("takes what is left")).toBeNull();
+  });
+
+  it("is full, not at rest, from 99.5 %", () => {
+    const view = show({ ...BATTERY, powerW: 0, level: 99.5 }, {});
+    expect(batteryRow()).toContain("Full, 100%");
+    view.unmount();
+    show({ ...BATTERY, powerW: 0, level: 99.4 }, {});
+    expect(batteryRow()).toContain("At rest, 99%");
   });
 
   it("says what the next load waits for, on its side of the battery", () => {
     const waiting = { state: "pending", shortfallW: 1000, reasonWaiting: "x" } as const;
     const view = show(BATTERY, { loads: [load("heater"), load("pump", waiting)] });
-    expect(screen.getByText(/^Will start once the battery leaves 1,100/)).toBeTruthy();
+    expect(screen.getByText(/^Comes after the battery. Starts once it leaves 1,100/)).toBeTruthy();
     view.unmount();
     show(BATTERY, { loads: [load("heater", waiting), load("pump")] });
     expect(screen.getByText(/^Will start from 1,100/)).toBeTruthy();
@@ -162,6 +198,7 @@ describe("a house without a battery", () => {
     expect(screen.getAllByText(/^tolerated import/)).toHaveLength(3);
     expect(screen.getByText("No load can start while the house imports.")).toBeTruthy();
     expect(screen.queryByText("takes what is left")).toBeNull();
+    expect(screen.getByText("Deficit").textContent!.replace(/\s/g, " ")).toBe("Deficit900 W");
   });
 });
 

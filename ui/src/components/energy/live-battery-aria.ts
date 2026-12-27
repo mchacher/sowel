@@ -64,14 +64,11 @@ export function batteryAriaLabel(
   // Named even when it says nothing: its level and its silence are facts too.
   const { state, power: watts, level, outdated } = homeBatteryWords(battery, t);
   const said = [
-    battery.fresh ? state.toLocaleLowerCase() : outdated,
+    state.toLocaleLowerCase(),
+    outdated,
     watts,
     level && t("energy.live.aria.battery.level", { level }),
   ].filter(Boolean);
-  sentences.push(
-    t("energy.live.aria.battery.state", {
-      state: said.join(", ") || t("common.noData").toLocaleLowerCase(),
-    }),
-  );
+  sentences.push(t("energy.live.aria.battery.state", { state: said.join(", ") }));
   return sentences.join(" ");
 }

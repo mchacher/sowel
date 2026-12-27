@@ -7,6 +7,7 @@ import { Point } from "../core/influx-client.js";
 import { countsLocalProduction } from "../equipments/metering.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { splitHomeFlows } from "../shared/home-flows.js";
+import { BATTERY_CLOSE_DELAY_S } from "./home-battery-integrator.js";
 import { findHomeBattery, ownsGridSeries } from "./household-inputs.js";
 
 /** How often a bucket left open by a silent stream is swept out (ms). */
@@ -19,12 +20,6 @@ const LIVE_WINDOW_S = 60;
 const ALIGNED_WINDOW_S = 1800;
 
 /**
- * Spec 258: with a battery, a minute closes this long after its end. The
- * battery's delta lands up to 40 s late, and must count in its own minute.
- */
-export const BATTERY_CLOSE_DELAY_S = 60;
-
-/**
  * Spec 258: how far back a minute takes the sun and the battery of the minutes
  * the grid meter skipped (a cloud meter polled every 5 or 10 minutes).
  */
@@ -32,6 +27,9 @@ const CARRY_MAX_S = 1800;
 
 /** Battery minutes kept for an aligned window that arrives late (s). */
 const BATTERY_KEEP_S = 48 * 3600;
+
+/** What a written point needs of its meter. */
+type Meter = { id: string; zoneId: string };
 
 type EnergyRole = "grid" | "solar" | "local" | "battery";
 
@@ -410,14 +408,17 @@ export class SelfConsumptionWriter {
 
     const localWh = this.carriedLocalWh + bucket.localWh;
     this.carriedLocalWh = 0;
+    const equipments = this.equipmentManager.getAll();
+    const meter = (type: string) => equipments.find((e) => e.type === type && e.enabled) ?? null;
+    const productionMeter = meter("energy_production_meter");
     // Without a production meter the sun has no series to be stored in, so it
     // stays unknown, as it is without a battery.
-    const solar = this.findProductionEquipment()
-      ? bucket.solarWh + localWh + this.takeCarriedSolar(bucket)
-      : 0;
+    const solar = productionMeter ? bucket.solarWh + localWh + this.takeCarriedSolar(bucket) : 0;
     const flows = splitHomeFlows({ grid: bucket.gridWh, solar, battery: this.takeBattery(bucket) });
 
     this.writePoints({
+      productionMeter,
+      gridMeter: meter("main_energy_meter"),
       autoconso: flows.solarToHouse,
       injection: flows.solarToGrid + flows.batteryToGrid,
       household: flows.house,
@@ -461,6 +462,8 @@ export class SelfConsumptionWriter {
   }
 
   private writePoints(args: {
+    productionMeter: Meter | null;
+    gridMeter: Meter | null;
     autoconso: number;
     injection: number;
     household: number;
@@ -470,8 +473,7 @@ export class SelfConsumptionWriter {
   }): void {
     if (!this.influxClient.isConnected()) return;
 
-    const prodEquipment = this.findProductionEquipment();
-    const gridEquipment = this.findGridEquipment();
+    const { productionMeter: prodEquipment, gridMeter: gridEquipment } = args;
     if (!prodEquipment && !this.ownsGrid) return;
 
     const { autoconso, injection, household, withBattery, sourceTimestamp, windowS } = args;
@@ -550,22 +552,6 @@ export class SelfConsumptionWriter {
       .floatField("value_number", args.value)
       .timestamp(args.sourceTimestamp);
     this.influxClient.writePoint(point);
-  }
-
-  private findProductionEquipment(): { id: string; zoneId: string } | null {
-    const eq = this.equipmentManager
-      .getAll()
-      .find((e) => e.type === "energy_production_meter" && e.enabled);
-    if (!eq) return null;
-    return { id: eq.id, zoneId: eq.zoneId };
-  }
-
-  private findGridEquipment(): { id: string; zoneId: string } | null {
-    const eq = this.equipmentManager
-      .getAll()
-      .find((e) => e.type === "main_energy_meter" && e.enabled);
-    if (!eq) return null;
-    return { id: eq.id, zoneId: eq.zoneId };
   }
 }
 

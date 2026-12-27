@@ -77,7 +77,7 @@ Une batterie en autoconsommation charge et décharge pour garder le compteur pr�
 solde = puissance batterie - puissance réseau      (batterie : + en charge ; réseau : + en import)
 ```
 
-C'est ce que le soleil donne au-delà de l'usage de la maison, où que cela aille : dans la batterie ou sur le réseau. La pastille, la courbe et l'API d'état publient ce nombre. Sans batterie, c'est l'échange réseau mesuré décrit plus haut, et rien ne change dans l'arbitre.
+C'est ce que le soleil donne au-delà de l'usage de la maison, où que cela aille : dans la batterie ou sur le réseau. La pastille, la courbe et l'API d'état publient ce nombre ; sous zéro, la pastille dit _Pas de surplus_ au lieu d'un chiffre. Sans batterie, c'est l'échange réseau mesuré décrit plus haut, et rien ne change dans l'arbitre.
 
 **La batterie est une ligne de votre liste de priorité, mais Sowel ne la pilote pas.** Elle ne demande rien et ne reçoit jamais d'octroi. Sa place dit quelles charges prennent le soleil avant elle :
 
@@ -94,7 +94,8 @@ Les règles qui en découlent :
 - **Un import toléré ne couvre que le réseau.** Tant que la batterie peut se décharger, les watts qu'une charge tolère viendraient d'elle, toute la soirée. Avec une batterie, la tolérance n'abaisse donc plus le surplus qu'une charge attend, et n'excuse jamais une décharge.
 - **Les charges au-dessous de la batterie s'effacent les premières**, puis celles du dessus, chacune sur le déficit qui reste une fois les premières parties.
 - **Aucune charge ne cède sa place à une autre quand les deux sont au-dessous de la batterie.** Les watts libérés iraient d'abord à la batterie, et la charge qui les demandait pourrait ne pas démarrer.
-- **Une batterie muette arrête l'arbitre**, exactement comme un compteur muet : il manque une des deux mesures, le solde est inconnu. Le journal dit laquelle. Une batterie au repos qui annonce 0 W une fois puis se tait n'est pas muette, tant que son appareil est en ligne.
+- **Une batterie muette arrête l'arbitre**, exactement comme un compteur muet : il manque une des deux mesures, le solde est inconnu. Le journal dit laquelle. Une batterie au repos doit continuer à annoncer ses 0 W : dès qu'elle se tait, il peut tout aussi bien s'agir d'un plugin arrêté.
+- **Une mesure de batterie que les autres compteurs contredisent vaut un silence.** Quand le cloud du fabricant est en panne, un plugin peut répéter une ancienne puissance. Une charge supérieure au soleil plus l'import, ou la nuit un appareil qui tourne sans que le réseau ni la batterie ne l'alimente, c'est impossible : au bout de deux minutes environ, l'arbitre ignore la batterie et retire les octrois. Il lui refait confiance quand sa valeur bouge et s'accorde avec les compteurs. Il faut pour cela que chaque panneau ait son compteur de production. Sans compteur de production, seule une puissance inchangée depuis une heure est ignorée.
 
 **Limite connue.** Une charge placée au-dessous de la batterie, démarrée sur un vrai export, continue de tourner quand le soleil baisse tant que la batterie charge encore, même lentement. Elle ne fait jamais décharger la batterie au-delà de la tenue avant retrait, mais la batterie finit la journée plus bas que sa place ne le laisse penser. En simulation, un jour clair avec une batterie trop grande pour se remplir, une pompe de 2 kW lui coûte 3,8 kWh et une borne de recharge 5,5 kWh. Le coût est nul les jours où la batterie se remplit.
 

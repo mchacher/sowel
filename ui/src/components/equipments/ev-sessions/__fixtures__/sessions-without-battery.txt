@@ -118,7 +118,7 @@
 <div class="flex items-center justify-between gap-2 w-full">
 <div class="flex items-center gap-2 min-w-0">
 <span class="text-caption font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap bg-border-light text-text-secondary">Identifying…</span>
-<span class="text-caption text-text-tertiary truncate">70 % solar</span>
+<span class="text-caption text-text-tertiary">70% solar</span>
 </div>
 <span class="text-caption text-text-secondary tabular-nums whitespace-nowrap">10&nbsp;kWh</span>
 </div>

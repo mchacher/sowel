@@ -162,7 +162,9 @@ describe("Live with a home battery", () => {
     // 900 + 300, not the 1840 W with a discharge nobody confirms.
     expect(node("focal").textContent).toMatch(/1\.2\s?kW/);
     expect(screen.getByRole("img", { name: /^1\.2\skW, a 50%/ })).toBeTruthy();
-    expect(headline()).toBe("Grid import900WNo reading from the battery");
+    expect(headline()).toBe(
+      "Grid import900WNo reading from the battery: the consumption shown may be wrong.",
+    );
     expect(within(node("focal")).queryByTestId("flow-share-bar")).toBeNull();
     expect(spoken()).toMatch(
       /^Consumption 1\.2.kW\. Grid: import 900.W\. Solar production 300.W\./,
@@ -170,30 +172,36 @@ describe("Live with a home battery", () => {
     expect(node("bottom").textContent).toMatch(/^Battery–.*ago, 64%$/);
     expect(within(node("bottom")).getByTestId("flow-share-bar")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(banner);
-    expect(spoken()).toMatch(/Battery: reading outdated, .*ago, level 64%\.$/);
+    expect(spoken()).toMatch(/Battery: no reading, last reading .*ago, level 64%\.$/);
     expect(spoken()).not.toMatch(/from the battery|640|discharging/);
   });
 
   it("a silent battery that exports at night does not pass for the sun", () => {
     live(grid(-1200), sun(0), battery(-2000, 64, 25 * 60_000));
     expect(lit()).toEqual([]);
-    expect(headline()).toBe("Grid export1.2kWNo reading from the battery");
+    expect(headline()).toBe(
+      "Grid export1.2kWNo reading from the battery: the consumption shown may be wrong.",
+    );
   });
 
   it("a silent battery in a balanced house: no self-powered, no share, only what is known", () => {
     live(grid(12), sun(185), battery(-1140, 81, 25 * 60_000));
-    expect(headline()).toBe("No reading from the battery–");
+    expect(headline()).toBe(
+      "No battery reading–No reading from the battery: the consumption shown may be wrong.",
+    );
     expect(screen.getByRole("img", { name: /^Consumption/ }).textContent).not.toMatch(
       /Self-powered|covers|100%/,
     );
     expect(spoken()).toMatch(
-      /^Consumption 195.W\. Grid: no import, no export\. Solar production 185.W\. Battery: reading outdated, 25 min ago, level 81%\.$/,
+      /^Consumption 195.W\. Grid: no import, no export\. Solar production 185.W\. Battery: no reading, last reading 25 min ago, level 81%\.$/,
     );
   });
 
   it("a silent battery on a sunny export: the production is not split either", () => {
     live(grid(-500), sun(2000), battery(900, 64, 25 * 60_000));
-    expect(headline()).toBe("Grid export500WNo reading from the battery");
+    expect(headline()).toBe(
+      "Grid export500WNo reading from the battery: the consumption shown may be wrong.",
+    );
     expect(within(node("right")).queryByTestId("flow-share-bar")).toBeNull();
     expect(spoken()).not.toMatch(/from solar|to the house/);
   });
@@ -236,11 +244,18 @@ describe("Live with a home battery", () => {
       return b;
     };
     const { unmount } = live(grid(500), sun(0), mute(64));
-    expect(spoken()).toMatch(/Battery: level 64%\.$/);
+    expect(spoken()).toMatch(/Battery: no reading, level 64%\.$/);
     expect(node("bottom").textContent).toBe("Battery–64%");
     unmount();
     live(grid(500), sun(0), mute(null));
-    expect(spoken()).toMatch(/Battery: no data\.$/);
+    expect(spoken()).toMatch(/Battery: no reading\.$/);
+  });
+
+  it("does not say a battery stopped reporting when it never did", () => {
+    const b = battery(0, null);
+    Object.assign(b.dataBindings[0], { value: null, lastUpdated: null });
+    live(grid(500), sun(0), b);
+    expect(headline()).toContain("No reading from the battery yet:");
   });
 
   it("without a grid nor a sun reading, the house is unknown everywhere", () => {
@@ -257,11 +272,14 @@ describe("Live with a home battery", () => {
     expect(node("bottom").textContent).toContain("640");
   });
 
-  it("names the battery in the banner when it goes silent, not when it rests", () => {
+  it("names the battery in the banner when it goes silent, at rest too", () => {
     const { unmount } = live(grid(12), sun(0), battery(-640, 64, 25 * 60_000));
     expect(screen.getByRole("status").textContent).toMatch(/^Battery: no reading received for 25/);
     unmount();
-    live(grid(400), sun(0), battery(0, 10, 9 * 3_600_000));
+    const resting = live(grid(400), sun(0), battery(0, 10, 5_000));
     expect(screen.queryByRole("status")).toBeNull();
+    resting.unmount();
+    live(grid(400), sun(0), battery(0, 10, 9 * 3_600_000));
+    expect(screen.getByRole("status").textContent).toMatch(/^Battery: no reading received/);
   });
 });

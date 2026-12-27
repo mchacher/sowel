@@ -80,8 +80,8 @@
   "equipments.evSessions.how.energy": "auto (energy)",
   "equipments.evSessions.reason.several-matches": "several cars possible",
   "equipments.evSessions.reason.no-match": "no car recognised",
-  "equipments.evSessions.solarShare": "{{pct}} % solar",
-  "equipments.evSessions.batterySolarShare": "{{battery}} % battery, {{pct}} % solar",
+  "equipments.evSessions.solarShare": "{{pct}} solar",
+  "equipments.evSessions.batteryShare": "{{pct}} battery",
   "equipments.evSessions.todoBanner_one": "{{count}} session to attribute",
   "equipments.evSessions.todoBanner_other": "{{count}} sessions to attribute",
   "equipments.evSessions.choose": "Choose the car",
@@ -131,5 +131,8 @@
   "cameras.notify.minutes_one": "{{count}} minute",
   "cameras.notify.minutes_other": "{{count}} minutes",
   "cameras.notify.noDevice": "You have not turned notifications on on any device.",
-  "cameras.notify.openAccount": "Open My account"
+  "cameras.notify.openAccount": "Open My account",
+  "homeBattery.signHint": "The plugin reads it backwards: tell its author.",
+  "homeBattery.savings": "What it saves: see Costs",
+  "homeBattery.wrongSign": "Does the battery's own app say the opposite?"
 }

@@ -2184,8 +2184,8 @@ export interface EnergyPoint {
   hp: number; // Wh attributed to Heures Pleines
   hc: number; // Wh attributed to Heures Creuses
   prod: number; // Wh total production
-  autoconso: number; // min(prod, consumption) Wh
-  injection: number; // max(0, prod - consumption) Wh
+  autoconso: number; // Wh of sun the house used directly
+  injection: number; // Wh exported to the grid
   /** Spec 258: Wh, all absent for a bucket without a home battery's figures.
    *  What the battery gave the house. */
   battery_to_house?: number;
@@ -2223,7 +2223,6 @@ export interface EnergyTotals {
   total_injection: number; // Wh
   /** Spec 258: Wh, absent when no point has a home battery's figures. */
   total_battery_to_house?: number;
-  total_battery_charged?: number;
   total_battery_from_grid?: number;
   /** The line above per tariff: the part of `total_hp` and `total_hc` the house did not use. */
   total_battery_from_grid_hp?: number;
@@ -2303,7 +2302,7 @@ export interface BilanPoint {
   avoided: number;
   /** Spec 258: € the home battery saved, net of what charged it from the grid:
    *  negative when it was mostly charged for later. Absent without a battery. */
-  avoidedBattery?: number;
+  batteryAvoided?: number;
   /** Year view only: the previous year's bill for the same month, null when
    *  that month has no data. */
   previousYearBill?: number | null;
@@ -2424,8 +2423,6 @@ export interface EnergyBilanResponse {
   /** Spec 258: € the home battery saved, net of its charge from the grid; can be
    *  negative. Absent without a battery. */
   batteryAvoided?: number;
-  /** Spec 258: Wh the home battery gave the house. Absent without a battery. */
-  batteryToHouseWh?: number;
   points: BilanPoint[];
   comparison: BilanComparison | null;
   /** Empty without sub-meters. */

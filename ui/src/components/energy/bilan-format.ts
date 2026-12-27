@@ -12,7 +12,7 @@ import type {
   TariffPrices,
 } from "../../types";
 import { formatCurrency, formatNumber, formatPercent } from "../../lib/format";
-import { statedWh } from "./battery-figures";
+import { houseImport, statedWh } from "./battery-figures";
 import { formatEur, formatWh } from "./format";
 import type { Translate } from "../../i18n/translate";
 
@@ -233,12 +233,12 @@ export function energyLines(
   const parts = [
     part(
       "hp",
-      Math.max(0, energy.gridHpWh - (energy.batteryFromGridHpWh ?? 0)),
+      houseImport(energy.gridHpWh, energy.batteryFromGridHpWh),
       t("energy.bilan.energy.peak"),
     ),
     part(
       "hc",
-      Math.max(0, energy.gridHcWh - (energy.batteryFromGridHcWh ?? 0)),
+      houseImport(energy.gridHcWh, energy.batteryFromGridHcWh),
       t("energy.bilan.energy.offPeak"),
     ),
     ...(givenBack !== null ? [part("battery", givenBack, t("energy.bilan.energy.battery"))] : []),
@@ -250,27 +250,27 @@ export function energyLines(
     // used this evening was bought all the same.
     const own = Math.max(0, energy.solarWh + (givenBack ?? 0) - (bought ?? 0));
     const share = energy.consumedWh > 0 ? (own / energy.consumedWh) * 100 : 0;
-    const said = [
+    const paid = [
       t("energy.bilan.energy.fromGrid", { grid }),
       ...(bought !== null
         ? [t("energy.bilan.energy.forBattery", { wh: formatWh(bought, locale) })]
         : []),
-      ...(hasProduction
-        ? [t("energy.bilan.energy.direct", { wh: formatWh(energy.solarWh, locale) })]
-        : []),
+    ].join(", ");
+    const said = [
       ...(givenBack !== null
         ? [t("energy.bilan.energy.givenBack", { wh: formatWh(givenBack, locale) })]
         : []),
+      ...(hasProduction
+        ? [t("energy.bilan.energy.direct", { wh: formatWh(energy.solarWh, locale) })]
+        : []),
     ].join(", ");
+    const free = hasProduction
+      ? t("energy.bilan.energy.withoutGrid", { said, share: formatPercent(share, { locale }) })
+      : said && `${said}.`;
     return {
       total: formatWh(energy.consumedWh, locale),
       parts,
-      sentence: hasProduction
-        ? t("energy.bilan.energy.withoutGrid", {
-            said,
-            share: formatPercent(share, { locale }),
-          })
-        : `${said}.`,
+      sentence: [`${paid}.`, free].filter(Boolean).join(" "),
     };
   }
   if (!hasProduction) {

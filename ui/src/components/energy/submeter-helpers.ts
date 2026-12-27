@@ -157,7 +157,7 @@ export function buildSubmeterRows(
   labels?: Map<string, string>,
   now: number = Date.now(),
 ): SubmeterRow[] {
-  const hasBattery = findHomeBattery(equipments) !== undefined;
+  const hasBattery = findHomeBattery(equipments) !== null;
   const enrolled = [...equipments]
     .filter((eq) => isSubmeterEquipment(eq))
     .sort((a, b) => a.id.localeCompare(b.id));

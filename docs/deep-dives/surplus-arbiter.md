@@ -77,7 +77,7 @@ A battery in self-consumption mode charges and discharges to hold the grid meter
 balance = battery power - grid power      (battery: + charging; grid: + importing)
 ```
 
-It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
+It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number; below zero, the pill says _No surplus_ instead of a figure. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
 
 **The battery is a line of your priority list, but Sowel does not command it.** It asks for nothing and is never granted. Its place says which loads take the sun before it:
 
@@ -94,7 +94,8 @@ The rules that follow from it:
 - **A tolerated import covers the grid only.** While the battery can discharge, the watts a load tolerates would come from the battery, all evening long. So with a battery, the tolerance no longer lowers the surplus a load waits for, and it never excuses a discharge.
 - **Loads below the battery step back first**, then those above, each on the deficit left once the loads below are gone.
 - **No load gives way to another when both are below the battery.** The watts freed would go to the battery first, and the load that asked for them might still not start.
-- **A silent battery stops the arbiter**, exactly like a silent grid meter: one of the two readings is missing, so the balance is unknown. The journal says which one. A battery at rest that reports 0 W once and then nothing is not silent, as long as its device is online.
+- **A silent battery stops the arbiter**, exactly like a silent grid meter: one of the two readings is missing, so the balance is unknown. The journal says which one. A battery at rest must keep reporting its 0 W: once it says nothing, it may just as well be a plugin that died.
+- **A battery reading the other meters contradict counts as silent.** A maker's cloud that is down can leave a plugin repeating an old power. A charge larger than the sun plus the import, or at night a load running while neither the grid nor the battery supplies it, cannot be true: after about two minutes the arbiter ignores the battery and withdraws the grants. It trusts it again once its value moves and fits the meters. This needs every panel to have its production meter. Without one, only a power that has not moved for an hour is ignored.
 
 **Known limit.** A load below the battery, started on a real export, keeps running while the sun drops for as long as the battery is still charging, even slowly. It never makes the battery discharge beyond the release hold, but the battery ends the day lower than its place suggests. In simulation, on a clear day with a battery too large to fill, a 2 kW pump costs it 3.8 kWh and an EV charger 5.5 kWh. The cost is zero on a day the battery fills.
 

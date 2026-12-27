@@ -36,9 +36,9 @@ describe("batteryRange (spec 258)", () => {
   const range = (...values: (number | undefined)[]) =>
     batteryRange(
       toData(
-        values.map((avoidedBattery, i) => ({
+        values.map((batteryAvoided, i) => ({
           ...point(`2026-07-${10 + i}T10:00:00Z`),
-          ...(avoidedBattery === undefined ? {} : { avoidedBattery }),
+          ...(batteryAvoided === undefined ? {} : { batteryAvoided }),
         })),
         "month",
         "fr-FR",
@@ -64,7 +64,7 @@ describe("changeMarkerLayout", () => {
     paidHp: 0,
     paidHc: 0,
     avoided: 0,
-    avoidedBattery: 0,
+    batteryAvoided: 0,
     previousYearBill: null,
   }));
 

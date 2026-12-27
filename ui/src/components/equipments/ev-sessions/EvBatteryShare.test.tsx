@@ -87,7 +87,7 @@ async function chargerPage(over: object = {}) {
       onUpdated={() => {}}
     />,
   );
-  await screen.findByText(/%\ssolar/);
+  await screen.findByText(/%\s(solar|battery)/);
   return view.container;
 }
 
@@ -142,9 +142,15 @@ describe("with a battery", () => {
     expect(page.querySelectorAll(".bg-energy-battery")).toHaveLength(3);
   });
 
+  it("leaves out a share of zero", async () => {
+    const view = await chargerPage({ batteryWh: 7000, solarWh: 20 });
+    expect(screen.getByText("70% battery")).toBeTruthy();
+    expect(view.textContent).not.toMatch(/solar/);
+  });
+
   it("the charger's list and the sheet name it", async () => {
     await chargerPage(battery);
-    expect(screen.getByText(/40\s%\sbattery, 30\s%\ssolar/)).toBeTruthy();
+    expect(screen.getByText(/^40% battery, 30% solar$/)).toBeTruthy();
     expect(sheet(battery).textContent).toMatch(/of which 4\skWh from the home battery/);
   });
 });
