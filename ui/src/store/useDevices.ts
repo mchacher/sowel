@@ -15,6 +15,7 @@ interface DevicesState {
 
   // Actions
   fetchDevices: () => Promise<void>;
+  /** Shows a discovered device at once, then reads its data, which the event does not carry. */
   addDevice: (device: Device) => void;
   removeDevice: (deviceId: string) => void;
   updateDeviceStatus: (deviceId: string, status: DeviceStatus) => void;
@@ -22,6 +23,9 @@ interface DevicesState {
   updateDeviceHeartbeat: (deviceId: string, timestamp: string) => void;
   updateDeviceName: (deviceId: string, name: string) => Promise<void>;
 }
+
+/** One read for a burst of discoveries. */
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useDevices = create<DevicesState>((set, get) => ({
   devices: {},
@@ -56,6 +60,11 @@ export const useDevices = create<DevicesState>((set, get) => ({
       devices: { ...state.devices, [device.id]: device },
       deviceData: { ...state.deviceData, [device.id]: state.deviceData[device.id] ?? [] },
     }));
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      void get().fetchDevices();
+    }, 400);
   },
 
   removeDevice: (deviceId) => {
