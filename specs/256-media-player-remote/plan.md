@@ -2,7 +2,10 @@
 
 ## Before the implementation
 
-- [ ] Try a first protocol (LG webOS) on a real TV: pairing, list of sources, keys, channel, turning on. It checks that the model fits a real device. What does not fit is changed in the spec, without adding anything of one brand.
+- [x] Try a first protocol (LG webOS) on a real TV: pairing, list of sources, keys, channel, turning on. It checks that the model fits a real device. What does not fit is changed in the spec, without adding anything of one brand.
+  - Tried on 2026-12-27 on a 2020 LG TV. Worked: pairing, list of inputs and apps, change of source, exact volume and mute, arrows, OK, back, home, playback, volume and channel keys, two of the ten digits, channel read back, turning on over the network, shortly after turning off and again after 30 minutes (it answered within about a second).
+  - The model did not change. Two findings went into « What a plugin must do »: the source is reported late, and a TV that is off stops answering within a minute.
+  - To confirm later: turning on after a whole night off. Not tried: a set-top box through HDMI (a non-goal).
 
 ## Slices
 

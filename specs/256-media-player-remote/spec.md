@@ -45,7 +45,8 @@ New: the data category `media_channel` and the order categories `set_volume` and
 **What a plugin must do**
 
 - Publish sources by the name a person reads (« HDMI 1 », « Netflix »), each name once, and report the current source with the same name.
-- Keep the device online while it is in standby and can still be turned on: off is not offline. Otherwise the tile says the TV is disconnected, and turning it on raises an alarm.
+- Keep the device online while it is in standby and can still be turned on: off is not offline. Otherwise the tile says the TV is disconnected, and turning it on raises an alarm. A TV may stop answering a minute after it was turned off: that silence means off, not a fault.
+- Follow the changes of source instead of reading it once after an order: a TV can still name the previous one several seconds later. Until the new one is confirmed, do not publish the old one again.
 - When a source is ordered while the device is off, turn it on, wait for it, then open the source; fail the order if it does not answer in time.
 
 ## Functional Requirements
@@ -138,6 +139,7 @@ A disabled media player opens its panel without controls. In edit mode the tile 
 - **TV offline**: the tile and the panel say it, as for any equipment.
 - **Integration disconnected**: the order fails and the panel says why.
 - **No source reported while on**: the state is « On », as today.
+- **An app opens on its own error**: the TV reports it as the current source, and Sowel shows it as such.
 - **A new app is installed**: it appears once the plugin has announced its list again and the page has reloaded the equipment.
 - **An app removed since**: the plugin refuses the order; Sowel does not check a value against `enumValues`.
 - **`set_volume` without bounds**: 0 to 100, by steps of 1.
