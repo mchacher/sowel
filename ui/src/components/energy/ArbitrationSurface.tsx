@@ -151,10 +151,13 @@ function StatePill({ state }: { state: ArbiterLoadState }) {
 function GapCell({
   row,
   deficit,
+  paused,
   holdS,
 }: {
   row: ArbiterLoadInfo;
   deficit: boolean;
+  /** Spec 258: a silent battery pauses the arbiter, so nothing is on its way. */
+  paused: boolean;
   holdS?: number;
 }) {
   const { t } = useTranslation();
@@ -168,6 +171,7 @@ function GapCell({
     case "suspended":
       return <span>–</span>;
     case "pending":
+      if (paused) return <span>–</span>;
       if ((row.shortfallW ?? 0) > 0) {
         if (deficit) return word("deficit");
         return <span className="text-warning-ink font-semibold">{fmtW(row.shortfallW)}</span>;
@@ -434,7 +438,12 @@ export function ArbitrationSurface() {
                               costs no height on a desktop, where the need cell already
                               takes two lines (#1518). */}
                           <td className="text-right py-2.5 pl-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-tertiary">
-                            <GapCell row={r} deficit={deficit} holdS={state.engageHoldS} />
+                            <GapCell
+                              row={r}
+                              deficit={deficit}
+                              paused={pausedByBattery}
+                              holdS={state.engageHoldS}
+                            />
                           </td>
                           <td className="hidden lg:table-cell text-right py-2.5 px-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
                             {fmtW(r.state === "suspended" ? null : r.watts)}

@@ -115,10 +115,12 @@ describe("a silent battery", () => {
     const loads = [load("heater", { state: "pending", shortfallW: 0, reasonWaiting: "x" })];
     const view = show({ ...BATTERY, fresh: false }, { state: "degraded", loads });
     expect(screen.queryByText("Next to switch")).toBeNull();
+    expect(screen.queryByText("confirming")).toBeNull();
     view.unmount();
     // A house without a battery keeps the block, as before.
     show(null, { state: "degraded", loads });
     expect(screen.getByText("Next to switch")).toBeTruthy();
+    expect(screen.getByText("confirming")).toBeTruthy();
   });
 
   it("is not blamed when the meter is the silent one", () => {
