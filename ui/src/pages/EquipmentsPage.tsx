@@ -8,7 +8,6 @@ import { EquipmentCard } from "../components/equipments/EquipmentCard";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { takenTypes } from "../components/equipments/device-types";
 import { Box, Loader2, Search, X } from "lucide-react";
-import type { EquipmentWithDetails } from "../types";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
 import { buildBoundOrderKeysByDevice, buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { flattenZonesWithPath, groupEquipmentsByZone, ZONE_PATH_SEPARATOR } from "../lib/zone-path";
