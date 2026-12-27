@@ -41,7 +41,7 @@ import { formatTemperature } from "../../lib/format";
 import { zoneHeaterModes } from "../../lib/heater-contract";
 import { HeaterModeMenu } from "../home/HeaterModeMenu";
 import { heaterModeKey } from "../equipments/heaterMode";
-import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
+import { windowsSummary } from "./windows-summary";
 
 const WIDGET_FAMILY_TYPES: Record<WidgetFamily, string[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
@@ -570,11 +570,11 @@ function ZoneWindowWidget({
 }) {
   const { t } = useTranslation();
 
-  const openCount = useMemo(
-    () => filteredEquipments.filter((eq) => isDoorOpenForCount(doorState(eq.dataBindings))).length,
-    [filteredEquipments],
-  );
-  const total = filteredEquipments.length;
+  const {
+    open: openCount,
+    total,
+    labelKey,
+  } = useMemo(() => windowsSummary(filteredEquipments), [filteredEquipments]);
   const hasStop = useMemo(() => allSupportStop(filteredEquipments), [filteredEquipments]);
 
   return (
@@ -583,9 +583,9 @@ function ZoneWindowWidget({
         <div />
         <WindowIcon open={openCount > 0} />
         <div className="pl-2">
-          {openCount === 0 ? (
+          {labelKey ? (
             <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
-              {t("controls.windowsAllClosed")}
+              {t(labelKey)}
             </span>
           ) : (
             <div className="flex items-baseline gap-0.5">

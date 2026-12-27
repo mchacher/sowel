@@ -70,13 +70,14 @@ Cela vaut partout où une seule tape ou un seul clic fait bouger le portail : sa
 
 Affiche les données agrégées d'une zone entière. Vous choisissez quelle **famille** de données afficher :
 
-| Famille       | Ce qui est affiché                                                                                                                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Lumières**  | Nombre de lumières allumées / total, avec une action rapide "tout éteindre"                                                                                                                                         |
-| **Volets**    | Nombre de volets ouverts / total, position moyenne                                                                                                                                                                  |
-| **Fenêtres**  | Nombre de fenêtres ouvertes / total, avec ouvrir, stop et fermer pour toutes les fenêtres de la zone et de ses sous-zones                                                                                           |
-| **Chauffage** | Température moyenne, statut de chauffage ; avec des radiateurs, leur mode commun (ou « Mixte ») et un bouton flamme pour tous les mettre dans un mode ; le bouton marche/arrêt seulement si la zone a un thermostat |
-| **Capteurs**  | Température et humidité moyennes, statut de mouvement ; ouvre un panneau avec chaque capteur                                                                                                                        |
+| Famille           | Ce qui est affiché                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Lumières**      | Nombre de lumières allumées / total, avec une action rapide "tout éteindre"                                                                                                                                         |
+| **Volets**        | Nombre de volets ouverts / total, position moyenne                                                                                                                                                                  |
+| **Stores bannes** | Nombre de stores déployés / total, avec rétracter, stop et déployer pour tous les stores de la zone et de ses sous-zones                                                                                            |
+| **Fenêtres**      | Nombre de fenêtres ouvertes / total, avec ouvrir, stop et fermer pour toutes les fenêtres de la zone et de ses sous-zones                                                                                           |
+| **Chauffage**     | Température moyenne, statut de chauffage ; avec des radiateurs, leur mode commun (ou « Mixte ») et un bouton flamme pour tous les mettre dans un mode ; le bouton marche/arrêt seulement si la zone a un thermostat |
+| **Capteurs**      | Température et humidité moyennes, statut de mouvement ; ouvre un panneau avec chaque capteur                                                                                                                        |
 
 Les widgets de zone vous donnent une vue d'ensemble rapide d'une pièce entière.
 

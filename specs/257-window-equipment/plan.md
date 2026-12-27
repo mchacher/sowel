@@ -31,30 +31,30 @@
 
 ### Scenarios
 
-| Module                 | Scenario                                                 | Expected                                         |
-| ---------------------- | -------------------------------------------------------- | ------------------------------------------------ |
-| binding-candidates     | `window` on a shutter-style device                       | same candidates as `shutter`                     |
-| binding-candidates     | `window` on a device with an end-state enum              | `state` data bound like a door's                 |
-| equipment-type-change  | shutter, awning, door, window                            | the four cover types offered                     |
-| equipment-type-change  | light_onoff, gate, pool_cover                            | only the current type                            |
-| order-outcome-tracking | `window`                                                 | trackable, off by default                        |
-| equipment-manager      | create a `window`                                        | accepted                                         |
-| equipment-manager      | update shutter → window                                  | type changed, id and bindings kept               |
-| equipment-manager      | `allWindowsClose` on a zone with a window and a shutter  | `CLOSE` to the window only                       |
-| equipment-manager      | `allWindowsOpen` on a child-zone window, from the parent | the window receives `OPEN`                       |
-| equipment-manager      | `allShuttersClose` on a zone with a window               | no order to the window                           |
-| equipment-manager      | `allWindowsStop` on a zone without windows               | `executed: 0`, no error                          |
-| equipment-manager      | `allWindowsOpen` on an inverted window (spec 154)        | `CLOSE` sent to the device                       |
-| zone-aggregator        | one closed (0 %), one open (5 %) window                  | windowsOpen 1, windowsTotal 2                    |
-| zone-aggregator        | window with a position                                   | shutter counts unchanged                         |
-| zone-aggregator        | window and an open `contact_window` sensor               | openWindows 1 and windowsOpen counted separately |
-| zone-aggregator        | window in a child zone                                   | counted in the parent                            |
-| zone-aggregator        | window with neither state nor position                   | in total, not open                               |
-| dashboard route        | create a zone widget with `family: "windows"`            | 201                                              |
-| migration 058          | rows, cascades, `windows` accepted, unknown refused      | rows kept, CHECK widened by `windows` only       |
-| bindingUtils (UI)      | `window` relevant data and orders                        | same as door                                     |
-| door-pill (UI)         | window at 0 %, 100 %, 40 %, `CLOSED` word                | Fermée, Ouverte, 40 %, Fermée                    |
-| CompactEquipmentCard   | window at 0 %, window in `FAULT`                         | Fermée, Défaut                                   |
+| Module                 | Scenario                                                 | Expected                                            |
+| ---------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| binding-candidates     | `window` on a shutter-style device                       | same candidates as `shutter`                        |
+| binding-candidates     | `window` on a device with an end-state enum              | `state` data bound like a door's                    |
+| equipment-type-change  | shutter, awning, door, window                            | the four cover types offered                        |
+| equipment-type-change  | light_onoff, gate, pool_cover                            | only the current type                               |
+| order-outcome-tracking | `window`                                                 | trackable, off by default                           |
+| equipment-manager      | create a `window`                                        | accepted                                            |
+| equipment-manager      | update shutter → window                                  | type changed, id and bindings kept                  |
+| equipment-manager      | `allWindowsClose` on a zone with a window and a shutter  | `CLOSE` to the window only                          |
+| equipment-manager      | `allWindowsOpen` on a child-zone window, from the parent | the window receives `OPEN`                          |
+| equipment-manager      | `allShuttersClose` on a zone with a window               | no order to the window                              |
+| equipment-manager      | `allWindowsStop` on a zone without windows               | `executed: 0`, no error                             |
+| equipment-manager      | `allWindowsOpen` on an inverted window (spec 154)        | `CLOSE` sent to the device                          |
+| zone-aggregator        | one closed (0 %), one open (5 %) window                  | windowsOpen 1, windowsTotal 2                       |
+| zone-aggregator        | window with a position                                   | shutter counts unchanged                            |
+| zone-aggregator        | window and an open `contact_window` sensor               | openWindows 1 and windowsOpen counted separately    |
+| zone-aggregator        | window in a child zone                                   | counted in the parent                               |
+| zone-aggregator        | window with neither state nor position                   | in total, not open                                  |
+| dashboard route        | create a zone widget, `windows` then `awnings`           | 201                                                 |
+| migration 058          | rows, cascades, both families accepted, unknown refused  | rows kept, CHECK widened by `windows` and `awnings` |
+| bindingUtils (UI)      | `window` relevant data and orders                        | same as door                                        |
+| door-pill (UI)         | window at 0 %, 100 %, 40 %, `CLOSED` word                | Fermée, Ouverte, 40 %, Fermée                       |
+| CompactEquipmentCard   | window at 0 %, window in `FAULT`                         | Fermée, Défaut                                      |
 
 Retro-compat: the existing door, awning and shutter tests pass unchanged.
 

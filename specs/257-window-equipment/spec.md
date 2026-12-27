@@ -119,9 +119,12 @@ moving and fault count as open; unknown does not (it is counted in the total). A
   `windowsOpen/windowsTotal` count and the Open / Stop / Close zone commands, and its detail sheet
   listing the zone's windows.
 - The dashboard route accepts `family: "windows"`, and migration `058` recreates
-  `dashboard_widgets` (as migration 029 did) so that its `family` CHECK lets `windows` through.
-  Only `windows` is added: the CHECK stays narrower than `WidgetFamily` for the other families
-  (reported by 029, a change of its own).
+  `dashboard_widgets` (as migration 029 did) so that its `family` CHECK lets `windows` through,
+  and `awnings` with it: the dialog offered that family (spec 115) while the route and the CHECK
+  refused it.
+  The CHECK stays narrower than `WidgetFamily` for the families the dialog does not offer.
+- With no window known to be open, the tile and the sheet say « Toutes fermées » only when each
+  window is proven closed, and « État inconnu » as soon as one says nothing.
 
 ### FR8 — Icons
 

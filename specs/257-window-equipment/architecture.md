@@ -88,5 +88,5 @@ allWindowsClose: { types: ["window"], orderCategory: "shutter_move", value: "CLO
 
 `equipments.type` is free text validated by the code: no migration for it. The widget family is
 constrained by a CHECK on `dashboard_widgets`: migration `058_dashboard_windows_widget.sql`
-recreates the table with `windows` added (the 029 pattern, tested the same way), and the
-dashboard route's `VALID_FAMILIES` gains it. 058, not 057: 057 is taken by spec 256 (PR #1589).
+recreates the table with `windows` and `awnings` added (the 029 pattern, tested the same way), and the
+dashboard route's `VALID_FAMILIES` gains both. 058, not 057: 057 is taken by spec 256 (PR #1589).

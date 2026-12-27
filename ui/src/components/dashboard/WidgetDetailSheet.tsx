@@ -88,6 +88,7 @@ import { ForecastDetailContent } from "./ForecastDetailContent";
 import { RainDetailContent } from "./RainGauge";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
+import { windowsSummary } from "./windows-summary";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
@@ -1132,16 +1133,16 @@ function ZoneWindowsDetail({
 }) {
   const { t } = useTranslation();
 
-  const openCount = useMemo(
-    () => equipments.filter((eq) => isDoorOpenForCount(doorState(eq.dataBindings))).length,
-    [equipments],
-  );
-  const total = equipments.length;
+  const {
+    open: openCount,
+    total,
+    labelKey,
+  } = useMemo(() => windowsSummary(equipments), [equipments]);
   const hasStop = useMemo(() => allSupportStop(equipments), [equipments]);
 
   if (total === 0) return null;
 
-  const stateText = openCount === 0 ? t("controls.windowsAllClosed") : `${openCount}/${total}`;
+  const stateText = labelKey ? t(labelKey) : `${openCount}/${total}`;
 
   return (
     <div className="flex flex-col gap-6">

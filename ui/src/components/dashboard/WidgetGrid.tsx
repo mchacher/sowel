@@ -46,7 +46,7 @@ import { getSensorBindings } from "../equipments/sensorUtils";
 import { EQUIPMENT_ZONE_SEPARATOR } from "../../lib/zone-path";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatPercent, formatTemperature } from "../../lib/format";
-import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
+import { windowsSummary } from "./windows-summary";
 
 interface WidgetGridProps {
   widgets: DashboardWidget[];
@@ -682,10 +682,10 @@ export function MobileZoneCard({
     }
     // Spec 257 — windows open by the door's rule.
     if (family === "windows") {
-      const open = filtered.filter((eq) => isDoorOpenForCount(doorState(eq.dataBindings))).length;
+      const { open, total, labelKey } = windowsSummary(filtered);
       return {
         icon: <WindowIcon open={open > 0} />,
-        stateText: filtered.length > 0 ? `${open}/${filtered.length}` : null,
+        stateText: total === 0 ? null : labelKey ? t(labelKey) : `${open}/${total}`,
       };
     }
     if (family === "heating") {

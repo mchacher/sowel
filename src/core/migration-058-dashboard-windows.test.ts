@@ -1,6 +1,6 @@
 /**
  * Spec 257 — migration 058 recreates `dashboard_widgets` to let the `windows`
- * family through its CHECK. Tested like 029: on a database that holds rows,
+ * and `awnings` families through its CHECK. Tested like 029: on a database that holds rows,
  * inside a transaction, with `foreign_keys = ON`.
  */
 
@@ -28,7 +28,7 @@ function applyMigration(db: Database.Database, file: string): void {
 
 let db: Database.Database;
 
-describe("migration 058 — windows widget family", () => {
+describe("migration 058 — windows and awnings widget families", () => {
   beforeEach(() => {
     db = new Database(":memory:");
     db.pragma("foreign_keys = ON");
@@ -57,13 +57,13 @@ describe("migration 058 — windows widget family", () => {
 
   afterEach(() => db.close());
 
-  it("refuses the windows family before it", () => {
+  it.each(["awnings", "windows"])("refuses the %s family before it", (family) => {
     expect(() =>
       db
         .prepare(
-          "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w4', 'zone', 'z1', 'windows', 0)",
+          "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w4', 'zone', 'z1', ?, 0)",
         )
-        .run(),
+        .run(family),
     ).toThrow(/CHECK constraint failed/);
   });
 
@@ -74,22 +74,25 @@ describe("migration 058 — windows widget family", () => {
     expect(after).toEqual(before);
   });
 
-  it("accepts the windows family, and still rejects an unknown one", () => {
-    applyMigration(db, SUBJECT);
-    db.prepare(
-      "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w4', 'zone', 'z1', 'windows', 0)",
-    ).run();
-    expect(db.prepare("SELECT family FROM dashboard_widgets WHERE id = 'w4'").get()).toEqual({
-      family: "windows",
-    });
-    expect(() =>
-      db
-        .prepare(
-          "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w5', 'zone', 'z1', 'curtains', 0)",
-        )
-        .run(),
-    ).toThrow(/CHECK constraint failed/);
-  });
+  it.each(["awnings", "windows"])(
+    "accepts the %s family, and still rejects an unknown one",
+    (family) => {
+      applyMigration(db, SUBJECT);
+      db.prepare(
+        "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w4', 'zone', 'z1', ?, 0)",
+      ).run(family);
+      expect(db.prepare("SELECT family FROM dashboard_widgets WHERE id = 'w4'").get()).toEqual({
+        family,
+      });
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO dashboard_widgets (id, type, zone_id, family, display_order) VALUES ('w5', 'zone', 'z1', 'curtains', 0)",
+          )
+          .run(),
+      ).toThrow(/CHECK constraint failed/);
+    },
+  );
 
   it("keeps the three cascades alive after the recreate", () => {
     applyMigration(db, SUBJECT);

@@ -477,7 +477,7 @@ A definition carries `icon` (a Lucide name) when its package manifest declares o
 | `DELETE` | `/api/v1/dashboard/widgets/:id`   | Delete widget (admin). Returns 204.                                                     |
 | `PUT`    | `/api/v1/dashboard/widgets/order` | Reorder widgets (admin). Body: `{ order: string[] }`.                                   |
 
-Widget bodies are schema-validated (issue #597). `type` is `"equipment"` or `"zone"`, and it decides what else is required: `equipmentId` for the first, `zoneId` plus `family` (one of `lights`, `shutters`, `windows`, `heating`, `sensors`) for the second. A malformed body answers `400 { "error": "..." }`.
+Widget bodies are schema-validated (issue #597). `type` is `"equipment"` or `"zone"`, and it decides what else is required: `equipmentId` for the first, `zoneId` plus `family` (one of `lights`, `shutters`, `awnings`, `windows`, `heating`, `sensors`) for the second. A malformed body answers `400 { "error": "..." }`.
 
 Two things worth knowing because they are not what a reader would guess:
 

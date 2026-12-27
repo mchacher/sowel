@@ -582,6 +582,7 @@
   "controls.doorMoving": "Moving",
   "controls.doorFault": "Fault",
   "controls.windowsAllClosed": "All closed",
+  "controls.windowsUnknown": "Unknown state",
   "controls.on": "On",
   "controls.off": "Off",
   "controls.gate.open": "Open",
