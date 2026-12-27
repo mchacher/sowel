@@ -162,8 +162,8 @@ export function BilanChart({
                   {battery.shown && (
                     <TooltipSeriesRow
                       color={HOME_BATTERY_COLOR}
-                      label={t("energy.bilan.chart.avoidedBattery")}
-                      value={formatEur(d.avoidedBattery, locale)}
+                      label={t("energy.bilan.chart.batteryAvoided")}
+                      value={formatEur(d.batteryAvoided, locale)}
                     />
                   )}
                   {showAvoided && (
@@ -200,7 +200,7 @@ export function BilanChart({
           />
           {/* Always mounted: a bar added later would stack above the sun's. */}
           <Bar
-            dataKey="avoidedBattery"
+            dataKey="batteryAvoided"
             stackId="cost"
             fill={HOME_BATTERY_COLOR}
             maxBarSize={40}
@@ -252,7 +252,7 @@ export function BilanChart({
         <LegendSwatch color={HP_COLOR} label={t("energy.bilan.chart.paidHp")} />
         <LegendSwatch color={HC_COLOR} label={t("energy.bilan.chart.paidHc")} />
         {battery.shown && (
-          <LegendSwatch color={HOME_BATTERY_COLOR} label={t("energy.bilan.chart.avoidedBattery")} />
+          <LegendSwatch color={HOME_BATTERY_COLOR} label={t("energy.bilan.chart.batteryAvoided")} />
         )}
         {showAvoided && (
           <LegendSwatch color={AVOIDED_COLOR} label={t("energy.bilan.chart.avoided")} />

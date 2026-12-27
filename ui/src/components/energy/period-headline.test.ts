@@ -74,7 +74,6 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     total_hc: 8000,
     total_autoconso: 2000,
     total_battery_to_house: 6000,
-    total_battery_charged: 7000,
     total_battery_from_grid: 7000,
     total_battery_from_grid_hp: 1000,
     total_battery_from_grid_hc: 6000,
@@ -126,7 +125,6 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     const h = consumptionHeadline(
       totals({
         total_battery_to_house: 10,
-        total_battery_charged: 30,
         total_battery_from_grid: 30,
       }),
       "wh",

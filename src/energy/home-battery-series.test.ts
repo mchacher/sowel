@@ -9,7 +9,13 @@ import { createLogger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import { HistoryWriter } from "../history/history-writer.js";
-import { HomeBatteryIntegrator } from "./home-battery-integrator.js";
+import { GRID_BATTERY_SERIES } from "../shared/home-battery-contract.js";
+import {
+  BATTERY_CLOSE_DELAY_S,
+  HomeBatteryIntegrator,
+  TICK_MS,
+  WAIT_FOR_READING_MS,
+} from "./home-battery-integrator.js";
 import { ownsGridSeries } from "./household-inputs.js";
 import { SelfConsumptionWriter } from "./self-consumption-writer.js";
 
@@ -187,6 +193,20 @@ describe("ownsGridSeries", () => {
 describe("HomeBatteryIntegrator", () => {
   const home = () => new Home({ grid: "main_energy_meter", battery: "home_battery" }).start();
 
+  it("gives its delta before the minute closes", () => {
+    expect(WAIT_FOR_READING_MS + TICK_MS).toBeLessThan(BATTERY_CLOSE_DELAY_S * 1000);
+    // As late as it comes: a battery that says nothing more.
+    const h = home();
+    h.power(1200);
+    let atS = 0;
+    h.bus.on((e) => {
+      if ("alias" in e && e.alias === "charged") atS ||= Date.now() / 1000 - T0;
+    });
+    go(120);
+    expect(atS).toBeGreaterThan(60);
+    expect(atS).toBeLessThan(60 + BATTERY_CLOSE_DELAY_S);
+  });
+
   it("integrates a constant charge exactly, one point a minute", () => {
     const h = home();
     for (let i = 0; i <= 18; i++) {
@@ -248,15 +268,86 @@ describe("HomeBatteryIntegrator", () => {
     expect(h.seconds("battery.charged")).toEqual([0, 60, 120, 20 * 60]);
   });
 
-  it("keeps a battery at rest all night: 0 W is not silence", () => {
+  it("stops at the budget for a battery at rest that says nothing more", () => {
     const h = home();
     h.power(0);
-    go(8 * 3600 + 40);
-    expect(h.seconds("battery.charged")).toHaveLength(8 * 60);
+    go(8 * 3600);
+    expect(h.seconds("battery.charged")).toEqual([0, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
     h.power(600);
     go(60);
     h.power(600);
-    expect(h.at("battery.charged", 8 * 3600)).toBeGreaterThan(3);
+    // From the reading on, and the silence before it is not bridged.
+    expect(h.at("battery.charged", 8 * 3600)).toBeCloseTo(10, 6);
+    expect(h.at("battery.charged", 8 * 3600 - 60)).toBeUndefined();
+  });
+
+  it("gives the house the same energy at rest, silent or not", () => {
+    const night = (repeats: boolean) => {
+      vi.setSystemTime(T0 * 1000);
+      const h = home();
+      h.power(0);
+      for (let m = 0; m < 60; m++) {
+        h.energy("grid", 7);
+        if (repeats) h.power(0);
+        go(60);
+      }
+      go(120);
+      return [...h.points].filter(([key]) => key.startsWith("grid."));
+    };
+    const silent = night(false);
+    expect(silent).toEqual(night(true));
+    expect(silent.filter(([key]) => key.startsWith("grid.energy@"))).toHaveLength(60);
+  });
+
+  it("ignores a reading no battery can have, and says so once", () => {
+    const h = new Home({ grid: "main_energy_meter", battery: "home_battery" });
+    const warn = vi.fn();
+    const quiet = () => {};
+    const spy = { warn, info: quiet, debug: quiet, error: quiet, trace: quiet };
+    const integrator = new HomeBatteryIntegrator(h.bus, h.manager, h.influx, {
+      child: () => spy,
+    } as unknown as typeof logger);
+    integrator.start();
+    const read = (...watts: number[]) =>
+      watts.forEach((w) => {
+        h.power(w);
+        go(10);
+      });
+    read(1200, 1e9, -1e9, 1e9, 1200, 1200, 1200);
+    expect(h.at("battery.charged", 0)).toBeCloseTo(20, 6);
+    expect(h.at("battery.discharged", 0)).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    read(1e9, 1200);
+    expect(warn).toHaveBeenCalledTimes(2);
+    // Faults only are a silence: they do not keep the last good reading alive.
+    for (let i = 0; i < 180; i++) read(1e9);
+    expect(h.seconds("battery.charged").at(-1)).toBe(11 * 60);
+    integrator.stop();
+  });
+
+  it.each([
+    ["a year ahead", 365 * 86_400],
+    ["31 minutes ahead", 31 * 60],
+    ["5 minutes back", -5 * 60],
+    ["6 hours back", -6 * 3600],
+  ])("invents nothing when the clock jumps %s", (_name, jumpS) => {
+    const h = home();
+    h.power(1200);
+    go(65);
+    h.power(1200);
+    const at = 65 + jumpS;
+    vi.setSystemTime((T0 + at) * 1000);
+    go(10);
+    h.power(1200);
+    go(30);
+    h.integrator.stop();
+    const total = [...h.points]
+      .filter(([key]) => key.startsWith("battery.charged@"))
+      .reduce((sum, [, wh]) => sum + wh, 0);
+    // 65 s before the jump, 30 s after: 95 s at 1200 W, and the last tick.
+    expect(total).toBeGreaterThan(30);
+    expect(total).toBeLessThan(36);
+    expect(Math.max(...h.seconds("battery.charged"))).toBeLessThanOrEqual(Math.max(65, at + 40));
   });
 
   it("counts nothing while the battery is offline", () => {
@@ -288,11 +379,15 @@ describe("HomeBatteryIntegrator", () => {
     expect(h.at("battery.charged", 0)).toBeCloseTo(10, 6);
   });
 
-  it("does not start from an old value, nor from an offline battery", () => {
-    for (const offline of [false, true]) {
+  it("does not start from an old value, 0 W or not, nor from an offline battery", () => {
+    for (const [watts, offline] of [
+      [1200, false],
+      [0, false],
+      [1200, true],
+    ] as const) {
       vi.setSystemTime(T0 * 1000);
       const h = new Home({ grid: "main_energy_meter", battery: "home_battery" });
-      h.power(1200);
+      h.power(watts);
       if (offline) h.eqs[1]!.status = "offline";
       else go(3600);
       h.start();
@@ -409,6 +504,16 @@ describe("SelfConsumptionWriter with a battery", () => {
     expect(h.seconds("grid.grid_hp")).toEqual([60]);
   });
 
+  it("lists the equipments once per written minute", () => {
+    const h = writersOnly(all);
+    h.energy("grid", 10);
+    go(119);
+    const getAll = vi.spyOn(h.manager, "getAll");
+    go(1);
+    expect(h.at("grid.energy", 0)).toBe(10);
+    expect(getAll).toHaveBeenCalledTimes(1);
+  });
+
   it("has one author for the grid series without a production meter", () => {
     const h = writersOnly({ grid: "main_energy_meter", battery: "home_battery" });
     for (let m = 0; m < 5; m++) {
@@ -505,6 +610,24 @@ describe("SelfConsumptionWriter with a battery", () => {
     h.energy("grid", 10);
     go(200);
     expect(h.at("grid.energy", 0)).toBe(10);
+  });
+
+  it.each([true, false])("never stores a meter's own `grid_hp` (battery: %s)", (withBattery) => {
+    const h = new Home({
+      grid: "main_energy_meter",
+      ...(withBattery ? { battery: "home_battery" } : {}),
+    });
+    const names = Object.values(GRID_BATTERY_SERIES);
+    for (const alias of [...names, "own_counter"]) {
+      h.bindings.get("grid")!.push({ ...h.bindings.get("grid")![0]!, id: alias, alias });
+    }
+    h.history.init();
+    for (const alias of [...names, "own_counter"]) h.energy("grid", 123_456, undefined, alias);
+    for (const alias of names) h.energy("grid", 123_456, T0, alias);
+    go(600);
+    h.history.destroy();
+    // A live point has no timestamp of its own.
+    expect(h.writes).toEqual(["grid.own_counter@NaN"]);
   });
 
   it("does not let the meter's own self-consumption compete with the split", () => {

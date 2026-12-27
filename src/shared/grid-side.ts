@@ -2,9 +2,25 @@
  * What a point of the energy history took from the grid (specs 202 and 258).
  * Pure: the backend prices it, and the UI bundles the same code for its charts.
  */
+import type { GRID_BATTERY_SERIES } from "./home-battery-contract.js";
+
+/** Spec 258: the Wh stored on the grid meter with a home battery, under their stored names. */
+export type StoredBatteryFigures = Record<
+  (typeof GRID_BATTERY_SERIES)[keyof typeof GRID_BATTERY_SERIES],
+  number
+>;
+
+/** The Wh a point carries with a home battery: all of them, or none.
+ *  `battery_charged` is apart: only `/energy/history` reads it. */
+export interface BatteryFigures extends StoredBatteryFigures {
+  battery_to_house: number;
+  battery_from_grid: number;
+}
 
 /** Does this point carry a home battery's figures (spec 258)? */
-export function hasBatteryFigures(p: { grid_hp?: number; grid_hc?: number }): boolean {
+export function hasBatteryFigures<P extends { grid_hp?: number; grid_hc?: number }>(
+  p: P,
+): p is P & BatteryFigures {
   return p.grid_hp !== undefined && p.grid_hc !== undefined;
 }
 
@@ -20,8 +36,6 @@ export function gridSide(p: {
   hp: number;
   hc: number;
   autoconso: number;
-  battery_to_house?: number;
-  battery_from_grid?: number;
   grid_hp?: number;
   grid_hc?: number;
 }): {
@@ -29,8 +43,8 @@ export function gridSide(p: {
   hc: number;
 } {
   const conso = p.hp + p.hc;
-  if (p.grid_hp !== undefined && p.grid_hc !== undefined) {
-    const total = conso - p.autoconso - (p.battery_to_house ?? 0) + (p.battery_from_grid ?? 0);
+  if (hasBatteryFigures(p)) {
+    const total = conso - p.autoconso - p.battery_to_house + p.battery_from_grid;
     const rest = Math.max(0, total - p.grid_hp - p.grid_hc);
     const hpShare = conso > 0 ? p.hp / conso : 0;
     return {

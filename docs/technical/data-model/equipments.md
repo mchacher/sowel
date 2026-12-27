@@ -429,11 +429,11 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 - `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
-- A reading older than its freshness budget is silence, except exactly 0 W while the device is online: a battery that reports on change only rests all night (`isHomeBatteryReadingFresh`).
+- A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
 
-`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares energy between the sun, the battery, the grid and the house, on energy or on power.
+`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
 
-The creation form does not offer the type yet: the energy pages and the surplus arbiter take the battery into account slice by slice (`specs/258-home-battery/plan.md`).
+The creation form does not offer the type yet: it waits for a trial with a real battery (`specs/258-home-battery/plan.md`).
 
 ### 3 Per-binding category override
 

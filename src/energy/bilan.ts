@@ -393,7 +393,7 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
       paidHc: round4(sp.paidHc),
       avoided: round4(sp.avoided),
     };
-    if (sp.battery) point.avoidedBattery = round4(sp.battery.avoided);
+    if (sp.battery) point.batteryAvoided = round4(sp.battery.avoided);
     if (yearRef) {
       const prev = yearRef[i];
       // A partial month of the previous year is no reference: no tick.
@@ -437,7 +437,6 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
           batteryAvoided: round4(
             points.reduce((s, p) => s + (splitPoint(p).battery?.avoided ?? 0), 0),
           ),
-          batteryToHouseWh: Math.round(batteryWh),
         }
       : {}),
     points: bilanPoints,

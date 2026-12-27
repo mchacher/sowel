@@ -216,7 +216,8 @@ function monthCrossesChange(versions: TariffVersion[], time: string): boolean {
   return crossesChange(versions, from, new Date(from.getFullYear(), from.getMonth() + 1, 1));
 }
 
-type UnpricedPoint = Omit<
+/** A history point before its prices. */
+export type UnpricedPoint = Omit<
   EnergyPoint,
   | "cost_hp"
   | "cost_hc"

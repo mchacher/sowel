@@ -102,7 +102,7 @@ const GUESSES: [
   [["energy_meter"], (_, has) => has("energy", "power")],
 ];
 
-/** Spec 258: known, not offered until the costs and the arbiter handle it. */
+/** Spec 258: known, not offered until it has been tried with a real battery. */
 const NOT_OFFERED: EquipmentType[] = ["home_battery"];
 
 /** The types to offer for a device that has just arrived, the likeliest first. */

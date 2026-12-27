@@ -193,7 +193,7 @@ describe("the Bilan with a home battery", () => {
     const value = points.reduce((s, p) => s + p.cost_total, 0);
     expect(bilan.bill.total + bilan.avoided + bilan.batteryAvoided!).toBeCloseTo(value, 3);
     for (const [i, p] of bilan.points.entries()) {
-      expect(p.paidHp + p.paidHc + p.avoided + p.avoidedBattery!).toBeCloseTo(
+      expect(p.paidHp + p.paidHc + p.avoided + p.batteryAvoided!).toBeCloseTo(
         points[i]!.cost_total,
         3,
       );
@@ -202,7 +202,6 @@ describe("the Bilan with a home battery", () => {
     const used = points.reduce((s, p) => s + p.hp + p.hc, 0);
     expect(bilan.energy.consumedWh).toBe(used);
     expect(bilan.energy.batteryWh).toBe(8000);
-    expect(bilan.batteryToHouseWh).toBe(8000);
     expect(bilan.energy.batteryFromGridWh).toBe(8000);
     expect(bilan.energy.gridHpWh + bilan.energy.gridHcWh).toBe(14_500);
     expect(points.map((p) => Math.round(gridWhOf([p])))).toEqual([4000, 5000, 1000, 4500]);

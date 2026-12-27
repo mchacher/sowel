@@ -15,7 +15,7 @@ export interface Datum {
   paidHc: number;
   avoided: number;
   /** Spec 258: € the home battery saved, below zero when it was charged for later. */
-  avoidedBattery: number;
+  batteryAvoided: number;
   previousYearBill: number | null;
 }
 
@@ -51,7 +51,7 @@ export function toData(points: BilanPoint[], period: BilanPeriod, locale: string
       paidHp: p.paidHp,
       paidHc: p.paidHc,
       avoided: p.avoided,
-      avoidedBattery: p.avoidedBattery ?? 0,
+      batteryAvoided: p.batteryAvoided ?? 0,
       previousYearBill: p.previousYearBill ?? null,
     };
   });
@@ -64,8 +64,8 @@ export function toData(points: BilanPoint[], period: BilanPeriod, locale: string
  */
 export function batteryRange(data: Datum[]): { shown: boolean; negative: boolean } {
   return {
-    shown: data.some((d) => Math.abs(d.avoidedBattery) >= 0.005),
-    negative: data.some((d) => d.avoidedBattery <= -0.005),
+    shown: data.some((d) => Math.abs(d.batteryAvoided) >= 0.005),
+    negative: data.some((d) => d.batteryAvoided <= -0.005),
   };
 }
 
