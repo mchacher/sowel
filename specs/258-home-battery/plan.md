@@ -39,7 +39,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [x] B.1 Mockup from the real page, approved by the maintainer on 2026-12-27
 - [x] B.2 Colour token, series palette without violet in a home with a battery
 - [x] B.3 `FlowDiagram` fourth slot, Live page, headline, staleness, breakdown
-- [x] B.4 Tile, compact card, detail sheet, equipment page
+- [x] B.4 Tile, compact card, equipment page (no detail sheet: a tap on the phone tile does nothing, as for the UPS)
 
 ### Slice C: stored series
 

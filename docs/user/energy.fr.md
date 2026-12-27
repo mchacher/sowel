@@ -118,8 +118,9 @@ Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a u
 
 - **La consommation de la maison ne compte pas la charge.** 4,2 kW de soleil, dont 1,9 kW vers la batterie et 780 W exportés, donnent une maison qui consomme 1,5 kW. La décomposition utilise le même total.
 - **La ligne du haut dit ce que fait la batterie** : « La maison consomme 1,5 kW et la batterie se charge à 1,9 kW », ou « Le soleil couvre 30 % des 2,4 kW consommés, la batterie 33 % ». Une nuit sur la batterie s'affiche **Autonome**.
-- **Le réseau est à l'équilibre sous 50 W**, au lieu de 5 W : une batterie suit la maison avec un léger retard, et ces quelques watts ne sont ni un import ni un export.
+- **Le réseau est à l'équilibre sous 50 W**, au lieu de 5 W : une batterie suit la maison avec un léger retard, et ces quelques watts ne sont ni un import ni un export. Quand la maison tourne surtout sur le réseau, batterie au repos et sans soleil, l'import s'affiche quelle que soit sa taille.
 - **Les barres ont jusqu'à trois parts** : réseau, batterie et soleil sous la consommation ; maison, batterie et réseau sous la production.
+- **Une batterie muette ou hors ligne sort des chiffres** : la maison vaut alors réseau plus soleil, la case de la batterie affiche « – » avec l'âge de son dernier relevé et son niveau, et le bandeau le signale.
 - **Sans compteur de production**, la case Production reste, grisée.
 - **Les charges de la décomposition laissent le violet à la batterie** : à partir de la quatrième charge, leurs couleurs changent le jour où une batterie est ajoutée.
 

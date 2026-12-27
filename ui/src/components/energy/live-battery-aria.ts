@@ -1,7 +1,6 @@
 import type { Translate } from "../../i18n/translate";
-import { formatPercent, formatPower } from "../../lib/format";
-import type { HomeBattery } from "../../lib/home-battery";
-import { BALANCE_THRESHOLD_BATTERY_W } from "./live-headline";
+import { formatPower } from "../../lib/format";
+import { homeBatteryWords, type HomeBattery } from "../../lib/home-battery";
 
 /** One part of a share bar in words: « 40 % depuis le réseau ». */
 export interface SharePart {
@@ -17,8 +16,11 @@ export interface SharePart {
  */
 export function batteryAriaLabel(
   input: {
-    consumptionW: number;
+    /** Null when neither the grid nor the sun reports. */
+    consumptionW: number | null;
     gridW: number | null;
+    /** The verdict the headline and the diagram use. */
+    direction: "import" | "export" | "none";
     solarW: number | null;
     battery: HomeBattery;
     /** What feeds the house, as its bar shows it. */
@@ -28,9 +30,9 @@ export function batteryAriaLabel(
   },
   t: Translate,
 ): string {
-  const power = (w: number) => formatPower(Math.abs(w), { step: 5 });
+  const power = (w: number | null) => formatPower(w === null ? null : Math.abs(w), { step: 5 });
   const list = (parts: SharePart[]) => parts.map((p) => t(p.say, { pct: p.label })).join(", ");
-  const { consumptionW, gridW, solarW, battery, houseParts, solarParts } = input;
+  const { consumptionW, gridW, direction, solarW, battery, houseParts, solarParts } = input;
 
   const sentences = [
     houseParts.length > 0
@@ -42,9 +44,9 @@ export function batteryAriaLabel(
   ];
   if (gridW !== null) {
     sentences.push(
-      Math.abs(gridW) < BALANCE_THRESHOLD_BATTERY_W
+      direction === "none"
         ? t("energy.live.aria.battery.gridNone")
-        : t(`energy.live.aria.battery.${gridW > 0 ? "gridImport" : "gridExport"}`, {
+        : t(`energy.live.aria.battery.${direction === "import" ? "gridImport" : "gridExport"}`, {
             grid: power(gridW),
           }),
     );
@@ -59,15 +61,17 @@ export function batteryAriaLabel(
         : t("energy.live.aria.battery.solar", { solar: power(solarW) }),
     );
   }
-  if (battery.powerW !== null && battery.state !== null) {
-    const state = t(`homeBattery.${battery.state}`).toLocaleLowerCase();
-    const said = [
-      battery.state === "idle" ? state : `${state}, ${power(battery.powerW)}`,
-      battery.level === null
-        ? null
-        : t("energy.live.aria.battery.level", { level: formatPercent(battery.level) }),
-    ].filter(Boolean);
-    sentences.push(t("energy.live.aria.battery.battery", { state: said.join(", ") }));
-  }
+  // Named even when it says nothing: its level and its silence are facts too.
+  const { state, power: watts, level, outdated } = homeBatteryWords(battery, t);
+  const said = [
+    battery.fresh ? state.toLocaleLowerCase() : outdated,
+    watts,
+    level && t("energy.live.aria.battery.level", { level }),
+  ].filter(Boolean);
+  sentences.push(
+    t("energy.live.aria.battery.battery", {
+      state: said.join(", ") || t("common.noData").toLocaleLowerCase(),
+    }),
+  );
   return sentences.join(" ");
 }

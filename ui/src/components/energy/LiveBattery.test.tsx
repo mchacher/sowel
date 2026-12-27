@@ -56,7 +56,7 @@ const lit = () =>
     .sort();
 const node = (slot: string) => document.querySelector(`[data-slot="${slot}"]`) as HTMLElement;
 const headline = () => screen.getByTestId("flow-headline").textContent!.replace(/\s/g, " ");
-const spoken = () => screen.getByRole("img", { name: /\./ }).getAttribute("aria-label");
+const spoken = () => screen.getByRole("img", { name: /^Consumption/ }).getAttribute("aria-label");
 
 describe("Live with a home battery", () => {
   beforeEach(() => useEquipments.setState({ equipments: [] } as never));
@@ -148,6 +148,91 @@ describe("Live with a home battery", () => {
     expect(container.innerHTML).toMatch(violet);
     unmount();
     expect(live(grid(2000), sun(0), battery(0), ...loads).container.innerHTML).not.toMatch(violet);
+  });
+
+  const offline = (b: EquipmentWithDetails) =>
+    ({ ...b, status: "offline", statusReason: { offlineSince: at(20 * 60_000) } }) as never;
+
+  it.each([
+    ["silent", (w: number) => battery(w, 64, 25 * 60_000), /^Battery: no reading/],
+    ["offline", (w: number) => offline(battery(w)), /^Battery: no connection/],
+  ])("a %s battery takes no part in the figures", (_name, make, banner) => {
+    live(grid(900), sun(300), make(-640), load("a", 600));
+    expect(lit()).toEqual(["leftToFocal", "rightToFocal"]);
+    // 900 + 300, not the 1840 W with a discharge nobody confirms.
+    expect(node("focal").textContent).toMatch(/1\.2\s?kW/);
+    expect(screen.getByRole("img", { name: /^1\.2\skW, a 50%/ })).toBeTruthy();
+    expect(headline()).toBe("Grid import900WThe sun covers 25% of the 1.2 kW consumed");
+    expect(node("bottom").textContent).toMatch(/^Battery–.*ago, 64%$/);
+    expect(within(node("bottom")).getByTestId("flow-share-bar")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(banner);
+    expect(spoken()).toMatch(/Battery: reading outdated, .*ago, level 64%\.$/);
+    expect(spoken()).not.toMatch(/from the battery|640|discharging/);
+  });
+
+  it("a silent battery that exports at night does not pass for the sun", () => {
+    live(grid(-1200), sun(0), battery(-2000, 64, 25 * 60_000));
+    expect(lit()).toEqual([]);
+    expect(headline()).toBe("Grid export1.2kWNo solar production");
+  });
+
+  it("a small import that feeds the house is shown everywhere, whatever its size", () => {
+    live(grid(30), sun(0), battery(0, 10));
+    expect(headline()).toContain("Grid import30W");
+    expect(lit()).toEqual(["leftToFocal"]);
+    expect(within(node("left")).getByText("import")).toBeTruthy();
+    expect(spoken()).toMatch(/^Consumption 30.W: 100% from the grid\. Grid: import 30.W\./);
+  });
+
+  it("under 50 W, the headline, the diagram and the spoken sentence agree", () => {
+    for (const [g, s, b, word] of [
+      [30, 900, 0, null],
+      [-30, 900, 0, null],
+      [40, 0, -640, null],
+      [45, 6, 0, "import"],
+      [-30, 0, 0, "export"],
+      [-30, 0, -33, "export"],
+    ] as const) {
+      const { unmount } = live(grid(g), sun(s), battery(b));
+      const label = `${g} ${s} ${b}`;
+      expect(headline(), label).toMatch(
+        word === null ? /^Self-powered/ : new RegExp(`^Grid ${word}${Math.abs(g)}W`),
+      );
+      const shown = ["import", "export"].find((w) => within(node("left")).queryByText(w));
+      expect(shown ?? null, label).toBe(word);
+      expect(spoken(), label).toContain(
+        word === null ? "Grid: no import, no export." : `Grid: ${word} ${Math.abs(g)}`,
+      );
+      unmount();
+    }
+  });
+
+  it("names a battery that reports no power: its level, or that it says nothing", () => {
+    const mute = (level: number | null) => {
+      const b = battery(0, level);
+      b.dataBindings[0].value = null;
+      return b;
+    };
+    const { unmount } = live(grid(500), sun(0), mute(64));
+    expect(spoken()).toMatch(/Battery: level 64%\.$/);
+    expect(node("bottom").textContent).toBe("Battery–64%");
+    unmount();
+    live(grid(500), sun(0), mute(null));
+    expect(spoken()).toMatch(/Battery: no data\.$/);
+  });
+
+  it("without a grid nor a sun reading, the house is unknown everywhere", () => {
+    const nothing = (e: EquipmentWithDetails) => {
+      e.dataBindings[0].value = null;
+      return e;
+    };
+    live(nothing(grid(0)), nothing(sun(0)), battery(-640));
+    expect(lit()).toEqual([]);
+    expect(node("focal").textContent).toContain("–");
+    expect(within(node("focal")).queryByTestId("flow-share-bar")).toBeNull();
+    expect(headline()).toMatch(/^Consumption–/);
+    expect(spoken()).toMatch(/^Consumption –\. Battery: discharging, 640.W, level 64%\.$/);
+    expect(node("bottom").textContent).toContain("640");
   });
 
   it("names the battery in the banner when it goes silent, not when it rests", () => {

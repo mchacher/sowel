@@ -51,6 +51,24 @@ describe("liveHeadline with a battery", () => {
     expect(liveHeadline({ gridW: -6, solarW: 900 }).kind).toBe("export");
   });
 
+  it("shows the grid whatever its size when it is what the house runs on", () => {
+    expect(liveHeadline({ gridW: 30, solarW: 0, batteryW: 0 })).toMatchObject({
+      kind: "import",
+      valueW: 30,
+      solarPct: null,
+    });
+    // Dusk: 45 W bought beside 6 W of sun is not a house the sun covers.
+    expect(liveHeadline({ gridW: 45, solarW: 6, batteryW: 0 })).toMatchObject({
+      kind: "import",
+      solarPct: 12,
+    });
+    expect(liveHeadline({ gridW: -30, solarW: 0, batteryW: 0 })).toMatchObject({
+      kind: "export",
+      valueW: 30,
+      solarPct: null,
+    });
+  });
+
   it("never credits the sun with an export the battery makes at night", () => {
     const h = liveHeadline({ gridW: -1200, solarW: 0, batteryW: -2000 });
     expect(h).toMatchObject({ kind: "export", consumptionW: 800, solarPct: 0, batteryPct: 100 });
