@@ -196,6 +196,8 @@ describe("BilanPage with a home battery (spec 258)", () => {
     solarWh: 2000,
     batteryWh: 6000,
     batteryFromGridWh: 7000,
+    batteryFromGridHpWh: 1000,
+    batteryFromGridHcWh: 6000,
     consumedWh: 13_000,
   };
   const usage = [{ id: "a", name: "Four", colorIndex: 0, wh: 5000, paid: 0.6, avoided: 0.4 }];
@@ -229,7 +231,9 @@ describe("BilanPage with a home battery (spec 258)", () => {
       "Sans panneaux ni batterie, la facture aurait été de 2,70 €.",
     );
     expect(screen.getByText("Évité (solaire, batterie)")).toBeTruthy();
-    expect(n(document.body.textContent)).toContain("Ce qui a été acheté pour charger la batterie");
+    const said = n(document.body.textContent);
+    expect(said).toContain("Ce qui a été acheté pour charger la batterie");
+    expect(said).toContain("Économie batterie = les kWh qu'elle a rendus à la maison");
   });
 
   it("says a loss when charging cost more than it saved", async () => {
@@ -252,5 +256,25 @@ describe("BilanPage with a home battery (spec 258)", () => {
     expect(screen.queryByText("Économie solaire")).toBeNull();
     expect(screen.getByText("Évité (batterie)")).toBeTruthy();
     expect(screen.queryByTestId("bilan-energy-solar")).toBeNull();
+    // Table and phone list: the avoided part of each bar is the battery's.
+    const bars = [...document.querySelectorAll<HTMLElement>("table div, ul div")].map(
+      (el) => el.style.backgroundColor,
+    );
+    expect(bars.filter((c) => c === "var(--color-energy-battery)")).toHaveLength(2);
+    expect(bars).not.toContain("var(--color-solar-auto)");
+  });
+
+  it("the kWh bar is what the house used, the € one is the bill", async () => {
+    await renderPage(response(house));
+    const widths = (id: string) =>
+      ["hp", "hc", "battery", "solar"].map((k) =>
+        Math.round(parseFloat(screen.queryByTestId(`${id}-${k}`)?.style.width ?? "0")),
+      );
+    // 3 + 2 + 6 + 2 of 13 kWh; 0.80 € and 1.20 € of 2 €.
+    expect(widths("bilan-energy")).toEqual([23, 15, 46, 15]);
+    expect(widths("bilan-bill")).toEqual([40, 60, 0, 0]);
+    expect(n(document.body.textContent)).toContain(
+      "12 kWh achetés au réseau, dont 7 kWh pour charger la batterie",
+    );
   });
 });

@@ -3066,6 +3066,9 @@ export interface EnergyTotals {
   total_battery_to_house?: number;
   total_battery_charged?: number;
   total_battery_from_grid?: number;
+  /** The line above per tariff: the part of `total_hp` and `total_hc` the house did not use. */
+  total_battery_from_grid_hp?: number;
+  total_battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € = cost_hp + cost_hc (spec 123)
@@ -3191,6 +3194,9 @@ export interface BilanEnergy {
   batteryWh?: number;
   /** Spec 258: the part of the grid Wh that charged the battery, not in `consumedWh`. */
   batteryFromGridWh?: number;
+  /** The same per tariff: `gridHpWh` less its own is what the house took at peak. */
+  batteryFromGridHpWh?: number;
+  batteryFromGridHcWh?: number;
   /** What the house used: grid plus self-consumed solar; with a battery, plus
    *  what it gave and less what the grid put in it. */
   consumedWh: number;

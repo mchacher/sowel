@@ -1,8 +1,12 @@
 import { describe, it, expect } from "vitest";
+import i18n from "../../i18n";
+import "../../i18n/energy";
 import type { EnergyTotals, PvForecastResponse } from "../../types";
 import { localDateStr } from "../../lib/local-date";
+import { exact, seeded, stated } from "./adds-up.testing";
 import {
   consumptionHeadline,
+  consumptionSentence,
   periodContextLabel,
   productionYTicks,
   todayForecast,
@@ -72,7 +76,16 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     total_battery_to_house: 6000,
     total_battery_charged: 7000,
     total_battery_from_grid: 7000,
+    total_battery_from_grid_hp: 1000,
+    total_battery_from_grid_hc: 6000,
   });
+  const say = (t: EnergyTotals, unit: "wh" | "eur" = "wh", sun = true, lang = "fr") =>
+    consumptionSentence(
+      consumptionHeadline(t, unit, sun),
+      unit,
+      lang === "fr" ? "fr-FR" : "en-GB",
+      i18n.getFixedT(lang),
+    ).replace(/[\u00a0\u202f]/g, " ");
 
   it("totals what the house used: the battery's part in, the grid charge out", () => {
     const h = consumptionHeadline(winter, "wh", true);
@@ -80,13 +93,15 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     expect(h.selfPct).toBeCloseTo((2 / 13) * 100);
     expect(h.batteryPct).toBeCloseTo((6 / 13) * 100);
     expect(h.boughtForBatteryWh).toBe(7000);
-    // The tariff split stays the bill's: 12 kWh bought, the charge included.
-    expect(h.peak! + h.offPeak!).toBe(12_000);
+    // Each tariff less what it put in the battery: with 2 and 6 kWh, 13 in all.
+    expect([h.peak, h.offPeak]).toEqual([3000, 2000]);
   });
 
   it("in €, the total stays the bill", () => {
     const h = consumptionHeadline(winter, "eur", true);
     expect(h.total).toBe(1.78);
+    // The bill and its split hold the charge.
+    expect([h.peak, h.offPeak]).toEqual([1.47, 0.31]);
     expect(h.boughtForBatteryWh).toBe(7000);
   });
 
@@ -119,6 +134,62 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     );
     expect(h.batteryPct).toBeNull();
     expect(h.boughtForBatteryWh).toBeNull();
+  });
+
+  it("says what the house used, then what was bought to charge the battery", () => {
+    expect(say(winter)).toBe(
+      "3 kWh en heures pleines – 2 kWh en heures creuses – 15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie",
+    );
+    expect(say(winter, "wh", true, "en")).toBe(
+      "3 kWh at peak hours – 2 kWh at off-peak hours – 15% self-consumed – 46% from the battery, and 7 kWh bought to charge the battery",
+    );
+  });
+
+  it("says the charge in the same words with a single price", () => {
+    const flat = { ...winter, total_hp: 12_000, total_hc: 0 };
+    expect(say(flat)).toBe(
+      "15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie",
+    );
+    // A night that only charged.
+    expect(say({ ...flat, total_autoconso: 0, total_battery_to_house: 0 })).toBe(
+      "7 kWh achetés pour charger la batterie",
+    );
+  });
+
+  it("in €, says that the bill holds it", () => {
+    expect(say(winter, "eur")).toBe(
+      "1,47 € en heures pleines – 0,31 € en heures creuses – 15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie, compris dans la facture",
+    );
+  });
+
+  it("whatever the period, the figures under the total add up to it", () => {
+    const rnd = seeded(258);
+    for (let i = 0; i < 400; i++) {
+      const [hp, hc, sun, given, charge] = Array.from(
+        { length: 5 },
+        () => rnd() * 10 ** (2 + rnd() * 4),
+      );
+      const chargeHp = charge * rnd();
+      const t = totals({
+        total_hp: hp + chargeHp,
+        total_hc: hc + charge - chargeHp,
+        total_consumption: hp + hc + charge,
+        total_autoconso: sun,
+        total_battery_to_house: given,
+        total_battery_from_grid: charge,
+        total_battery_from_grid_hp: chargeHp,
+        total_battery_from_grid_hc: charge - chargeHp,
+      });
+      const h = consumptionHeadline(t, "wh", true);
+      const used = say(t).split(", et ")[0].split(" – ").map(stated);
+      const total = exact(h.total);
+      const sum = used.map((v) =>
+        v.unit === "%" ? exact((v.value * h.total) / 100, (v.error * h.total) / 100) : v,
+      );
+      const missing = h.batteryPct === null ? 0.005 * h.total : 0;
+      const gap = Math.abs(sum.reduce((s, v) => s + v.value, 0) - total.value);
+      expect(gap, say(t)).toBeLessThanOrEqual(sum.reduce((s, v) => s + v.error, missing + 1e-6));
+    }
   });
 
   it("works without panels", () => {

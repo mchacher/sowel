@@ -133,7 +133,7 @@ rest      = max(0, total − measured)     shared as today, in proportion
 
 **Bilan**: consumed value = paid + avoided by the sun + **saved by the battery**, where saved = value of what it gave the house, at the price of that minute, minus what was paid to charge it from the grid. It can be negative over a day: energy bought tonight for tomorrow. Counting the gross value would be wrong: 10 kWh bought at 0.16 € and 9 kWh used at 0.25 € would read 3.85 € for a consumption worth 2.25 €.
 
-In kWh, "consumed" is what the house used. What the grid put in the battery is stated apart ("including 7 kWh bought for the battery"), so that the purchases still add up to the bill.
+In kWh, "consumed" is what the house used. The parts under that total add up to it: peak and off-peak are the import of each tariff less what it put in the battery. What was bought in all, and how much of it for the battery, is a sentence ("39.4 kWh bought from the grid, including 7 kWh to charge the battery"). The bill keeps every purchase. _Changed in the slice E review: the charge was counted when bought and again when given back._
 
 The battery's saving and its charge are priced from the two shares by tariff, and the sun avoided what remains of the consumed value. The three are the same whether the period is read by hour, by day or by month.
 
@@ -202,7 +202,7 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 - **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill.
 - **Bilan, by usage**: the "avoided" column covers the sun and the battery; its title and the method text say so.
 - **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
-- **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. The self-consumption rate counts the sun stored.
+- **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. What is written under a total adds up to it; the charge from the grid is said last, on top. On the Production page the injection is `max(0, production − self-consumption − stored)`, so the total is what the panels made. The self-consumption rate counts the sun stored.
 - **Staleness banner**: the battery is a third source.
 - **Bilan** has a tile of its own for the battery's saving, apart from the sun's.
 - The mockup made from the real pages was approved on 2026-12-27.
@@ -233,7 +233,7 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 | Case                                         | Behaviour                                                                                                                                                         |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                                                                          |
-| Battery discharging to the grid              | Counted as injection; the house still reads its own use                                                                                                           |
+| Battery discharging to the grid              | Counted as injection; the house still reads its own use. The Production page leaves it out: that sun was counted when it was stored                               |
 | Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                                                                                     |
 | Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it                                                                   |
 | Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                            |

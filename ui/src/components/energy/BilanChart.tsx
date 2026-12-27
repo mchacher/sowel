@@ -129,7 +129,7 @@ export function BilanChart({
             axisLine={false}
             tickFormatter={(eur: number) => formatEur(eur, locale)}
             width={70}
-            domain={battery.negative ? ["auto", "auto"] : [0, "auto"]}
+            domain={[0, "auto"]}
           />
           {battery.negative && <ReferenceLine y={0} stroke="var(--color-border)" />}
           <Tooltip

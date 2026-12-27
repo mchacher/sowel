@@ -1,3 +1,4 @@
+import { hasBatteryFigures } from "../../../../src/shared/grid-side";
 import type { EnergyPoint } from "../../types";
 
 /**
@@ -22,4 +23,16 @@ export function solarToBatteryWh(
 ): number {
   const stored = (p.battery_charged ?? 0) - (p.battery_from_grid ?? 0);
   return Math.max(0, Math.min(stored, p.prod - p.autoconso));
+}
+
+/**
+ * The sun sent to the grid over a point. A battery can export too, and what it
+ * puts on the grid was produced earlier: with its figures, the export of the
+ * panels is what is left of the sun once the house and the battery are served.
+ */
+export function solarToGridWh(p: EnergyPoint): number {
+  if (!hasBatteryFigures(p)) return p.injection;
+  const left = p.prod - p.autoconso - solarToBatteryWh(p);
+  // Under 1 Wh it is the residue of the subtraction.
+  return left >= 1 ? left : 0;
 }

@@ -11,7 +11,8 @@ import { formatKwhTick, formatKwhTooltip } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
 import { productionYTicks } from "./period-headline";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
-import { solarToBatteryWh } from "./battery-figures";
+import { solarToBatteryWh, solarToGridWh } from "./battery-figures";
+import { MIN_PART_PX } from "./consumption-bars";
 
 interface ProductionBarChartProps {
   points: EnergyPoint[];
@@ -68,7 +69,7 @@ function bucketize<K>(points: EnergyPoint[], keyOf: (d: Date) => K): Map<K, Tota
     const acc = buckets.get(key) ?? { ...EMPTY };
     acc.autoconso += p.autoconso;
     acc.battery += solarToBatteryWh(p);
-    acc.injection += p.injection;
+    acc.injection += solarToGridWh(p);
     acc.prod += p.prod;
     buckets.set(key, acc);
   }
@@ -192,8 +193,16 @@ function buildChartData(
   }
 }
 
-/** One part of the stack, its top corners rounded when nothing is above it. */
-function stackedBar(props: unknown, above: (d: ChartDatum) => number) {
+/**
+ * One part of the stack, its top corners rounded when nothing is above it.
+ * With a battery, a part under `minPx` does not count and is not drawn.
+ */
+function stackedBar(
+  props: unknown,
+  key: "autoconso" | "battery" | "injection",
+  above: (d: ChartDatum) => number,
+  minPx = 0,
+) {
   const { x, y, width, height, fill, payload } = props as {
     x: number;
     y: number;
@@ -202,8 +211,11 @@ function stackedBar(props: unknown, above: (d: ChartDatum) => number) {
     fill: string;
     payload: ChartDatum;
   };
-  if (!height || height <= 0) return null;
-  const r = above(payload) > 0 ? 0 : 4;
+  if (!height || height <= 0 || height < minPx) return null;
+  const abovePx = (above(payload) * height) / payload[key];
+  // Without a battery the radius stays 4 px, whatever the height of the bar.
+  const radius = minPx > 0 ? Math.min(4, height) : 4;
+  const r = abovePx > 0 && abovePx >= minPx ? 0 : radius;
   return (
     <path
       d={`M${x},${y + height}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ""}H${x + width - r}${r ? `Q${x + width},${y} ${x + width},${y + r}` : ""}V${y + height}Z`}
@@ -232,6 +244,7 @@ export function ProductionBarChart({
   // pretending there is no production at all.
   const hasSplit = data.some((d) => d.autoconso > 0 || d.battery > 0 || d.injection > 0);
   const hasBattery = data.some((d) => d.battery > 0);
+  const minPx = hasBattery ? MIN_PART_PX : 0;
   const barTotal = (d: ChartDatum): number =>
     hasSplit ? d.autoconso + d.battery + d.injection : d.prod;
 
@@ -344,7 +357,9 @@ export function ProductionBarChart({
           maxBarSize={period === "day" ? 20 : 40}
           name="autoconso"
           hide={!hasSplit}
-          shape={(props: unknown) => stackedBar(props, (d) => d.battery + d.injection)}
+          shape={(props: unknown) =>
+            stackedBar(props, "autoconso", (d) => d.battery + d.injection, minPx)
+          }
         />
         {/* Always mounted: a bar added later would stack above the injection. */}
         <Bar
@@ -354,7 +369,7 @@ export function ProductionBarChart({
           maxBarSize={period === "day" ? 20 : 40}
           name="battery"
           hide={!hasBattery}
-          shape={(props: unknown) => stackedBar(props, (d) => d.injection)}
+          shape={(props: unknown) => stackedBar(props, "battery", (d) => d.injection, minPx)}
         />
         <Bar
           dataKey="injection"
@@ -364,6 +379,9 @@ export function ProductionBarChart({
           maxBarSize={period === "day" ? 20 : 40}
           name="injection"
           hide={!hasSplit}
+          {...(hasBattery && {
+            shape: (props: unknown) => stackedBar(props, "injection", () => 0, minPx),
+          })}
         />
       </BarChart>
     </ResponsiveContainer>

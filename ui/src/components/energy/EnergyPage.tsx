@@ -10,10 +10,9 @@ import { EnergyByUsageChart } from "./EnergyByUsageChart";
 import { EnergyMobileNav } from "./EnergyMobileNav";
 import { UnitToggle } from "./UnitToggle";
 import { formatEur, formatWh } from "./format";
-import { formatPercent } from "../../lib/format";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { PeriodHeadline } from "./PeriodHeadline";
-import { consumptionHeadline, periodContextLabel } from "./period-headline";
+import { consumptionHeadline, consumptionSentence, periodContextLabel } from "./period-headline";
 import { dateLocale } from "../../lib/locale";
 import { getEnergyByUsage, getEquipments } from "../../api";
 import type { EnergyByUsageResponse, SubmeterSeries } from "../../types";
@@ -138,31 +137,7 @@ export function EnergyPage() {
         ? consumptionHeadline(history.totals, effectiveUnit, hasProduction)
         : null;
   const fmt = (v: number) => (effectiveUnit === "eur" ? formatEur(v, locale) : formatWh(v, locale));
-  const headlineSentence = headline
-    ? [
-        headline.peak !== null && t("energy.headline.peak", { value: fmt(headline.peak) }),
-        headline.offPeak !== null && t("energy.headline.offPeak", { value: fmt(headline.offPeak) }),
-        // Beside the purchases, which it is part of. Without a tariff split the
-        // Wh view states no purchase: it then comes on top of the total.
-        headline.boughtForBatteryWh !== null &&
-          t(
-            effectiveUnit === "wh" && headline.peak === null
-              ? "energy.headline.boughtForBatteryMore"
-              : "energy.headline.boughtForBattery",
-            { value: formatWh(headline.boughtForBatteryWh, locale) },
-          ),
-        headline.selfPct !== null &&
-          t("energy.headline.selfConsumed", {
-            pct: formatPercent(headline.selfPct, { locale }),
-          }),
-        headline.batteryPct !== null &&
-          t("energy.headline.fromBattery", {
-            pct: formatPercent(headline.batteryPct, { locale }),
-          }),
-      ]
-        .filter(Boolean)
-        .join("\u00a0– ")
-    : "";
+  const headlineSentence = headline ? consumptionSentence(headline, effectiveUnit, locale, t) : "";
 
   // Spec 197 (FR-E6.4) — the shared segmented control, beside the headline.
   const viewModeControl = hasSubmeters ? (

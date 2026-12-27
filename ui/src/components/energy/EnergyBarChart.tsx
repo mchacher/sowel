@@ -16,8 +16,10 @@ import {
   barFigures,
   emptyBar,
   pricedPoints,
+  stackParts,
   type BarFigures,
   type BarTotals,
+  type StackPart,
 } from "./consumption-bars";
 
 interface EnergyBarChartProps {
@@ -39,6 +41,13 @@ interface ChartDatum extends BarFigures {
 const HP_COLOR = "var(--color-energy-hp)";
 const HC_COLOR = "var(--color-energy-hc)";
 const AUTOCONSO_COLOR = "var(--color-solar-auto)";
+
+const PART_COLOR: Record<StackPart["key"], string> = {
+  autoconso: AUTOCONSO_COLOR,
+  battery: HOME_BATTERY_COLOR,
+  hc: HC_COLOR,
+  hp: HP_COLOR,
+};
 
 // ============================================================
 // Aggregation: collapse raw points into period-appropriate bars
@@ -211,11 +220,9 @@ export function EnergyBarChart({
   // of hp / hc kWh. Autoconso has no billed cost so its overlay is
   // hidden in € mode to keep the bar height = "what you pay".
   const isEur = unit === "eur";
-  const hasBattery = useMemo(() => data.some((d) => d.battery > 0), [data]);
-  const hasOwnEnergy = useMemo(
-    () => !isEur && (hasBattery || data.some((d) => d.autoconso > 0)),
-    [data, isEur, hasBattery],
-  );
+  const hasAutoconso = useMemo(() => !isEur && data.some((d) => d.autoconso > 0), [data, isEur]);
+  // Spec 258: the bars of a period with a battery are drawn part by part.
+  const byPart = useMemo(() => !isEur && data.some((d) => d.battery > 0), [data, isEur]);
 
   // Fixed gridline intervals per period — only meaningful in kWh mode.
   // In € mode let recharts auto-pick (cost distributions vary too much
@@ -359,7 +366,7 @@ export function EnergyBarChart({
             const { x = 0, y = 0, width: w = 0, height: h = 0, index = 0, payload } = props;
             // Record baseline for autoconso overlay
             hcBaselines[index] = { x, width: w, baseline: y + h };
-            if (!h || h <= 0) return null;
+            if (byPart || !h || h <= 0) return null;
             const topValue = payload ? (isEur ? payload.cost_hp : payload.hp) : 0;
             const rounded = topValue <= 0;
             if (!rounded) return <rect x={x} y={y} width={w} height={h} fill={HC_COLOR} />;
@@ -386,48 +393,59 @@ export function EnergyBarChart({
             const hpRect =
               h > 0 ? <path d={roundedTopRect(x, y, w, h, 4)} fill={HP_COLOR} /> : null;
 
-            // What the house did not buy, from the baseline upward: the sun,
-            // then the battery (spec 258). `y` is the top of the whole stack,
-            // also when HP is 0: recharts positions it there.
-            const overlay: { color: string; y: number; h: number }[] = [];
-            const geo = hcBaselines[index];
-            const total = payload ? payload.hp + payload.hc : 0;
-            const stackH = geo ? geo.baseline - y : 0;
-            if (hasOwnEnergy && payload && total > 0 && stackH > 0) {
-              let bottom = geo.baseline;
-              for (const [kwh, color] of [
-                [payload.autoconso, AUTOCONSO_COLOR],
-                [payload.battery, HOME_BATTERY_COLOR],
-              ] as const) {
-                if (kwh <= 0) continue;
-                const partH = stackH * (kwh / total);
-                bottom -= partH;
-                overlay.push({ color, y: bottom, h: partH });
+            // Spec 258: `y` is the top of the whole stack, also when HP is 0:
+            // recharts positions it there.
+            if (byPart) {
+              const geo = hcBaselines[index];
+              if (!geo || !payload) return <g />;
+              return (
+                <g>
+                  {stackParts(payload, geo.baseline - y).map((p) => (
+                    <path
+                      key={p.key}
+                      d={roundedTopRect(
+                        geo.x,
+                        geo.baseline - p.top,
+                        geo.width,
+                        p.height,
+                        p.last ? 4 : 0,
+                      )}
+                      fill={PART_COLOR[p.key]}
+                    />
+                  ))}
+                </g>
+              );
+            }
+
+            // Draw autoconso overlay from baseline upward
+            let autoRect = null;
+            if (hasAutoconso && payload && payload.autoconso > 0) {
+              const total = payload.hp + payload.hc;
+              const geo = hcBaselines[index];
+              if (total > 0 && geo) {
+                // Full stack pixel height: from top of HP (or top of HC if HP=0) to baseline
+                // y = top of HP segment (or top of stack when HP=0, since recharts positions it there)
+                const fullStackH = geo.baseline - y;
+                if (fullStackH > 0) {
+                  const ratio = payload.autoconso / total;
+                  const autoH = fullStackH * ratio;
+                  autoRect = (
+                    <rect
+                      x={geo.x}
+                      y={geo.baseline - autoH}
+                      width={geo.width}
+                      height={autoH}
+                      fill={AUTOCONSO_COLOR}
+                    />
+                  );
+                }
               }
             }
 
             return (
               <g>
                 {hpRect}
-                {overlay.map((o) =>
-                  // With a battery, a part that reaches the top takes the round corners.
-                  hasBattery && o.y - y < 0.5 ? (
-                    <path
-                      key={o.color}
-                      d={roundedTopRect(geo.x, o.y, geo.width, o.h, 4)}
-                      fill={o.color}
-                    />
-                  ) : (
-                    <rect
-                      key={o.color}
-                      x={geo.x}
-                      y={o.y}
-                      width={geo.width}
-                      height={o.h}
-                      fill={o.color}
-                    />
-                  ),
-                )}
+                {autoRect}
               </g>
             );
           }}

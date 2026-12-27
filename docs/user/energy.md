@@ -163,7 +163,7 @@ The Costs page answers in euros, with the kilowatt-hours beside them, for a **Da
 A house with a [home battery](equipments.md#home-battery) sees its share in violet, between what was paid and what the sun avoided.
 
 - **The bill is what the grid delivered**, at the price of that moment. Energy from the battery costs nothing when it is used; what charged it from the grid is paid when it is bought.
-- **Electricity used** gains a **Battery** part. The total is what the house used. What was bought to charge the battery is in the purchases and not in that total, so the sentence says how much it was: "12 kWh bought from the grid, including 7 kWh for the battery, 2 kWh straight from the sun, 6 kWh given back by the battery (8% without the grid)." The percentage is net of that charge.
+- **Electricity used** gains a **Battery** part. The total is what the house used, and the parts under it add up to it: peak and off-peak count only what the house took from the grid. The sentence says what was bought in all, and how much of it to charge the battery: "12 kWh bought from the grid, including 7 kWh to charge the battery, 2 kWh straight from the sun, 6 kWh given back by the battery (8% without the grid)." The percentage is net of that charge. The bill counts every purchase.
 - **Battery savings** has a tile of its own: what the kilowatt-hours given back would have cost, less the price of the charge from the grid. A night of charging makes the day negative until the battery gives the energy back; the tile then says that charging cost more than it saved.
 - **In the chart**, an hour or a day that charged more than it saved hangs below zero.
 - **By usage**, the avoided column covers the sun and the battery together. What charged the battery is in the bill and in no usage.
@@ -194,8 +194,8 @@ The total counts everything the house used, grid and sun; the self-consumed shar
 A violet part shows what the battery gave the house, between the sun at the base of the bar and the grid at its top. The headline adds its share: `46% from the battery`.
 
 - **The total is what the house used**, whatever fed it. Charging the battery is not consumption: it counts when the battery gives the energy back.
-- **Charging from the grid is still bought.** The peak and off-peak figures contain it, and the sentence says how much: `including 7 kWh bought for the battery`. With a single price there is no such split, and it reads `7 kWh more bought for the battery`.
-- **In €**, the bars add up to the bill: a night of charging shows in the hours it was bought, and an evening on the battery costs nothing.
+- **The sentence breaks that total down**: peak hours, off-peak hours, sun and battery explain all of it. The charge from the grid comes last, on top: `and 7 kWh bought to charge the battery`.
+- **In €**, the bars add up to the bill: a night of charging shows in the hours it was bought, and an evening on the battery costs nothing. The peak and off-peak amounts then contain the charge, and the sentence says so: `included in the bill`.
 - **The past stays.** A period that starts before the battery shows it from the day it was added, and a battery deleted since keeps its past.
 - **By usage** leaves violet to the battery, so a meter has the same color there and on the Live page.
 
@@ -261,7 +261,7 @@ Switching to **Month** or **Year** keeps the same colors and totals, but each ba
 
 The Production page is the home of everything about your panels. Its card opens on the energy produced over the period; on today's Day view it reads against the forecast, `0.39 kWh of 7.93 kWh expected today`, and the sentence under it splits it between autoconsumption (produced and consumed locally) and grid injection. The chart below keeps its axes. On today's Day view its scale reaches at least the forecast's busiest hour, so a morning's first bars sit in the frame of the day to come rather than filling a half-kilowatt-hour one.
 
-With a [home battery](equipments.md#home-battery), a violet part shows the sun it stored, between what the house used directly and what went to the grid, and the sentence says how much: `10.2 kWh self-consumed – 11 kWh to the battery – 0.49 kWh exported`. What the grid put in the battery is not production and does not show here.
+With a [home battery](equipments.md#home-battery), a violet part shows the sun it stored, between what the house used directly and what went to the grid, and the sentence says how much: `10.2 kWh self-consumed – 11 kWh to the battery – 0.49 kWh exported`. The total is what the panels made. What the grid put in the battery does not show here, nor what the battery sends to the grid: that sun was counted the day it was stored.
 
 Since v1.57.0 it also carries two panels, both driven by your own installation rather than by a generic model:
 

@@ -2,7 +2,10 @@ import type { EnergyTotals, PvForecastResponse } from "../../types";
 import type { EnergyUnit } from "../../store/useUiState";
 import { canGoForward } from "../../store/useEnergy";
 import { formatDateLabel, type SelectorPeriod } from "../../lib/period-label";
+import { formatPercent } from "../../lib/format";
+import type { Translate } from "../../i18n/translate";
 import { statedWh } from "./battery-figures";
+import { formatEur, formatWh } from "./format";
 
 /**
  * The figures the Consumption and Production cards open on (spec 197,
@@ -13,7 +16,8 @@ import { statedWh } from "./battery-figures";
 export interface ConsumptionHeadline {
   /** Wh, or € in the € view. */
   total: number;
-  /** Peak / off-peak split, in the same unit; null without an HP/HC tariff. */
+  /** Peak / off-peak split, in the same unit; null without an HP/HC tariff.
+   *  With the shares below it adds up to the Wh total. */
   peak: number | null;
   offPeak: number | null;
   /** Share of the consumption the sun covered, percent; null without any. */
@@ -32,7 +36,7 @@ export interface ConsumptionHeadline {
  *
  * Spec 258: with a home battery the house also uses what the battery gives
  * back, and what the grid put in it is bought but not used yet. That part is
- * in the tariff split and in the bill, not in the Wh total.
+ * in the bill, not in the Wh total nor in its tariff split.
  */
 export function consumptionHeadline(
   totals: EnergyTotals,
@@ -49,15 +53,48 @@ export function consumptionHeadline(
   const batteryPct = used > 0 ? (battery / used) * 100 : 0;
   const hasHpHc = totals.total_hc > 0;
   const eur = unit === "eur";
+  const peak = Math.max(0, totals.total_hp - (totals.total_battery_from_grid_hp ?? 0));
+  const offPeak = Math.max(0, totals.total_hc - (totals.total_battery_from_grid_hc ?? 0));
   return {
     total: eur ? totals.cost_total : used,
-    peak: hasHpHc ? (eur ? totals.cost_hp : totals.total_hp) : null,
-    offPeak: hasHpHc ? (eur ? totals.cost_hc : totals.total_hc) : null,
+    peak: hasHpHc ? (eur ? totals.cost_hp : peak) : null,
+    offPeak: hasHpHc ? (eur ? totals.cost_hc : offPeak) : null,
     selfPct: hasProduction && consumed && autoconso > 0 ? (autoconso / used) * 100 : null,
     // Under half a percent it would read "0% from the battery".
     batteryPct: batteryPct >= 0.5 ? batteryPct : null,
     boughtForBatteryWh: statedWh(forBattery),
   };
+}
+
+/**
+ * The words under the Consumption total: what it is made of, then, as an
+ * addition, what was bought to charge the battery (spec 258).
+ */
+export function consumptionSentence(
+  h: ConsumptionHeadline,
+  unit: EnergyUnit,
+  locale: string,
+  t: Translate,
+): string {
+  const eur = unit === "eur";
+  const fmt = (v: number) => (eur ? formatEur(v, locale) : formatWh(v, locale));
+  const parts = [
+    h.peak !== null && t("energy.headline.peak", { value: fmt(h.peak) }),
+    h.offPeak !== null && t("energy.headline.offPeak", { value: fmt(h.offPeak) }),
+    h.selfPct !== null &&
+      t("energy.headline.selfConsumed", { pct: formatPercent(h.selfPct, { locale }) }),
+    h.batteryPct !== null &&
+      t("energy.headline.fromBattery", { pct: formatPercent(h.batteryPct, { locale }) }),
+  ]
+    .filter(Boolean)
+    .join("\u00a0– ");
+  if (h.boughtForBatteryWh === null) return parts;
+  const bought = t("energy.headline.boughtForBattery", {
+    value: formatWh(h.boughtForBatteryWh, locale),
+  });
+  const said = parts ? t("energy.headline.andBought", { parts, bought }) : bought;
+  // The bill holds that purchase, the Wh total does not.
+  return eur ? t("energy.headline.inBill", { said }) : said;
 }
 
 /** What today's forecast says, summed over every declared array. */

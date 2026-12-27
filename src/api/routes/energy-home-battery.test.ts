@@ -216,6 +216,19 @@ describe("the bill of a simulated house, through the routes", () => {
     // than what the two meters disagree on.
     near(totals.total_battery_from_grid!, flows.gridToBattery, 5, 50);
     expect(bilan.batteryToHouseWh).toBe(Math.round(totals.total_battery_to_house!));
+
+    // The charge at each tariff is part of what was bought at that tariff.
+    const [atPeak, offPeak] = [
+      totals.total_battery_from_grid_hp!,
+      totals.total_battery_from_grid_hc!,
+    ];
+    expect(atPeak + offPeak).toBeCloseTo(totals.total_battery_from_grid!, 6);
+    expect(atPeak).toBeLessThanOrEqual(totals.total_hp + 1e-6);
+    expect(offPeak).toBeLessThanOrEqual(totals.total_hc + 1e-6);
+    expect(bilan.energy).toMatchObject({
+      batteryFromGridHpWh: Math.round(atPeak),
+      batteryFromGridHcWh: Math.round(offPeak),
+    });
   });
 
   it("a month containing the declaration day", async () => {

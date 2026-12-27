@@ -206,11 +206,12 @@ export interface EnergyPart {
 /**
  * The kWh column (FR3): the total, the parts of the bar (peak and off-peak
  * from the grid, then the solar used on site), and the sentence under them.
+ * The parts add up to the total.
  * Without production the solar part and its half of the sentence are left out.
  *
  * Spec 258: with a home battery, the part it gave back comes before the sun.
- * What charged it from the grid is in the purchases and not in the total (the
- * house has not used it yet), so the sentence says how much that was.
+ * What charged it from the grid is bought, but the house has not used it yet: it
+ * is in neither the total nor its parts, and the sentence says how much it was.
  */
 export function energyLines(
   energy: BilanEnergy,
@@ -219,7 +220,8 @@ export function energyLines(
   t: Translate,
 ): { total: string; parts: EnergyPart[]; sentence: string } {
   const gridWh = energy.gridHpWh + energy.gridHcWh;
-  const givenBack = statedWh(energy.batteryWh);
+  // Every Wh given back is a part, or the others would not reach the total.
+  const givenBack = (energy.batteryWh ?? 0) > 0 ? energy.batteryWh! : null;
   const bought = statedWh(energy.batteryFromGridWh);
   const part = (key: EnergyPart["key"], wh: number, label: string): EnergyPart => ({
     key,
@@ -229,8 +231,16 @@ export function energyLines(
   });
   // Short labels: three columns fit a 390 px phone, four do with a battery.
   const parts = [
-    part("hp", energy.gridHpWh, t("energy.bilan.energy.peak")),
-    part("hc", energy.gridHcWh, t("energy.bilan.energy.offPeak")),
+    part(
+      "hp",
+      Math.max(0, energy.gridHpWh - (energy.batteryFromGridHpWh ?? 0)),
+      t("energy.bilan.energy.peak"),
+    ),
+    part(
+      "hc",
+      Math.max(0, energy.gridHcWh - (energy.batteryFromGridHcWh ?? 0)),
+      t("energy.bilan.energy.offPeak"),
+    ),
     ...(givenBack !== null ? [part("battery", givenBack, t("energy.bilan.energy.battery"))] : []),
     ...(hasProduction ? [part("solar", energy.solarWh, t("energy.bilan.energy.solar"))] : []),
   ];
@@ -239,7 +249,7 @@ export function energyLines(
     // "Without the grid" is net of the charge: energy bought last night and
     // used this evening was bought all the same.
     const own = Math.max(0, energy.solarWh + (givenBack ?? 0) - (bought ?? 0));
-    const share = energy.consumedWh > 0 ? Math.min(1, own / energy.consumedWh) * 100 : 0;
+    const share = energy.consumedWh > 0 ? (own / energy.consumedWh) * 100 : 0;
     const said = [
       t("energy.bilan.energy.fromGrid", { grid }),
       ...(bought !== null

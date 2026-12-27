@@ -14,15 +14,16 @@ export interface BarTotals {
   /** Spec 258: bought from the grid, per tariff. */
   importHp: number;
   importHc: number;
-  /** Spec 258: null as long as no point has a home battery's figures. */
-  battery: { toHouse: number; fromGrid: number } | null;
+  /** Spec 258: what the battery gave, and what was bought to charge it, per
+   *  tariff. Null as long as no point has a home battery's figures. */
+  battery: { toHouse: number; fromGridHp: number; fromGridHc: number } | null;
 }
 
 export interface BarFigures {
-  /** The two stacked parts of the bar, kWh: their sum is what the house used. */
+  /** What the house used, per tariff, kWh: their sum is the height of the bar. */
   hp: number;
   hc: number;
-  /** Drawn over the stack from its base: the sun, then the battery, kWh. */
+  /** From the base of the bar: the sun, then the battery, kWh. */
   autoconso: number;
   battery: number;
   /** What the house took from the grid, per tariff, kWh. */
@@ -68,9 +69,10 @@ export function addPoint(bar: BarTotals, p: EnergyPoint): void {
   bar.costHp += p.cost_hp ?? 0;
   bar.costHc += p.cost_hc ?? 0;
   if (hasBatteryFigures(p)) {
-    bar.battery ??= { toHouse: 0, fromGrid: 0 };
+    bar.battery ??= { toHouse: 0, fromGridHp: 0, fromGridHc: 0 };
     bar.battery.toHouse += p.battery_to_house ?? 0;
-    bar.battery.fromGrid += p.battery_from_grid ?? 0;
+    bar.battery.fromGridHp += p.battery_from_grid_hp ?? 0;
+    bar.battery.fromGridHc += p.battery_from_grid_hc ?? 0;
   }
 }
 
@@ -90,18 +92,54 @@ export function barFigures(b: BarTotals): BarFigures {
   }
   // Spec 258: the import is measured per tariff. In proportion, an evening on
   // the battery would leave peak hours in the bar that nobody bought. The part
-  // that charged the battery is not the house's; its tariff is not stored, and
-  // a battery is charged from the grid at off-peak hours, so it is taken there
-  // first.
+  // that charged the battery is not the house's: it leaves its own tariff.
   const battery = Math.min(b.battery.toHouse / 1000, used - autoconso);
   const fromGrid = used - autoconso - battery;
-  const boughtHc = Math.max(0, b.importHc - b.battery.fromGrid);
-  const boughtHp = Math.max(0, b.importHp - Math.max(0, b.battery.fromGrid - b.importHc));
+  const boughtHp = Math.max(0, b.importHp - b.battery.fromGridHp);
+  const boughtHc = Math.max(0, b.importHc - b.battery.fromGridHc);
   const bought = boughtHp + boughtHc;
-  const hcShare = bought > 0 ? boughtHc / bought : used > 0 ? hc / used : 0;
-  const gridHc = fromGrid * hcShare;
+  const gridHc = bought > 0 ? (fromGrid * boughtHc) / bought : 0;
   const gridHp = fromGrid - gridHc;
-  // The stack is redrawn around it: sun and battery cover its base, so they
-  // belong to the lower part, and what shows above them is what was bought.
-  return { hp: gridHp, hc: used - gridHp, autoconso, battery, gridHp, gridHc, ...cost };
+  return { hp, hc, autoconso, battery, gridHp, gridHc, ...cost };
+}
+
+export interface StackPart {
+  /** Which source it is: also its colour. */
+  key: "autoconso" | "battery" | "hc" | "hp";
+  /** Height, and distance from the base to its top, px. */
+  height: number;
+  top: number;
+  /** Nothing drawn is above it: it takes the round corners. */
+  last: boolean;
+}
+
+/** Under this a part is not drawn, and what is below it reaches the top. */
+export const MIN_PART_PX = 0.5;
+
+/**
+ * Spec 258: the bar of a house with a battery, base first, `stackPx` tall. Each
+ * part has its own place, none is drawn over another: the colour of a covered
+ * one would show around the round corners.
+ */
+export function stackParts(d: BarFigures, stackPx: number): StackPart[] {
+  const used = d.hp + d.hc;
+  if (used <= 0 || stackPx <= 0) return [];
+  const drawn = (
+    [
+      ["autoconso", d.autoconso],
+      ["battery", d.battery],
+      ["hc", d.gridHc],
+      ["hp", d.gridHp],
+    ] as const
+  )
+    .map(([key, kwh]) => ({ key, height: (stackPx * kwh) / used }))
+    .filter((p) => p.height >= MIN_PART_PX);
+  let base = 0;
+  return drawn.map((p, i) => {
+    const last = i === drawn.length - 1;
+    // The last one closes the bar, whatever was too thin to draw.
+    const height = last ? stackPx - base : p.height;
+    base += height;
+    return { key: p.key, height, top: base, last };
+  });
 }
