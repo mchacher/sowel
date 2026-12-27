@@ -10,6 +10,8 @@ import type { EnergyPoint } from "../../types";
 import { formatKwhTick, formatKwhTooltip } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
 import { productionYTicks } from "./period-headline";
+import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
+import { solarToBatteryWh } from "./battery-figures";
 
 interface ProductionBarChartProps {
   points: EnergyPoint[];
@@ -28,6 +30,7 @@ interface ChartDatum {
   label: string;
   tooltipLabel?: string;
   autoconso: number; // kWh
+  battery: number; // kWh of sun stored in the home battery (spec 258)
   injection: number; // kWh
   prod: number; // kWh — raw production, used when the split is unavailable
 }
@@ -50,19 +53,21 @@ function capitalizeFirst(s: string): string {
 /** Wh totals for one chart bucket. */
 interface Totals {
   autoconso: number;
+  battery: number;
   injection: number;
   prod: number;
 }
 
-const EMPTY: Totals = { autoconso: 0, injection: 0, prod: 0 };
+const EMPTY: Totals = { autoconso: 0, battery: 0, injection: 0, prod: 0 };
 
-/** Sum the three production series per bucket, keyed by `keyOf(point date)`. */
+/** Sum the production series per bucket, keyed by `keyOf(point date)`. */
 function bucketize<K>(points: EnergyPoint[], keyOf: (d: Date) => K): Map<K, Totals> {
   const buckets = new Map<K, Totals>();
   for (const p of points) {
     const key = keyOf(new Date(p.time));
     const acc = buckets.get(key) ?? { ...EMPTY };
     acc.autoconso += p.autoconso;
+    acc.battery += solarToBatteryWh(p);
     acc.injection += p.injection;
     acc.prod += p.prod;
     buckets.set(key, acc);
@@ -70,9 +75,14 @@ function bucketize<K>(points: EnergyPoint[], keyOf: (d: Date) => K): Map<K, Tota
   return buckets;
 }
 
-/** Wh → kWh on the three series at once. */
+/** Wh → kWh on the series at once. */
 function toKWh(t: Totals): Totals {
-  return { autoconso: t.autoconso / 1000, injection: t.injection / 1000, prod: t.prod / 1000 };
+  return {
+    autoconso: t.autoconso / 1000,
+    battery: t.battery / 1000,
+    injection: t.injection / 1000,
+    prod: t.prod / 1000,
+  };
 }
 
 function aggregateDay(points: EnergyPoint[], locale: string): ChartDatum[] {
@@ -182,6 +192,26 @@ function buildChartData(
   }
 }
 
+/** One part of the stack, its top corners rounded when nothing is above it. */
+function stackedBar(props: unknown, above: (d: ChartDatum) => number) {
+  const { x, y, width, height, fill, payload } = props as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fill: string;
+    payload: ChartDatum;
+  };
+  if (!height || height <= 0) return null;
+  const r = above(payload) > 0 ? 0 : 4;
+  return (
+    <path
+      d={`M${x},${y + height}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ""}H${x + width - r}${r ? `Q${x + width},${y} ${x + width},${y + r}` : ""}V${y + height}Z`}
+      fill={fill}
+    />
+  );
+}
+
 export function ProductionBarChart({
   points,
   period,
@@ -200,8 +230,10 @@ export function ProductionBarChart({
   // With only a production meter — or while the grid side is silent — the raw
   // `prod` series is all we have; plot it as a single bar rather than
   // pretending there is no production at all.
-  const hasSplit = data.some((d) => d.autoconso > 0 || d.injection > 0);
-  const barTotal = (d: ChartDatum): number => (hasSplit ? d.autoconso + d.injection : d.prod);
+  const hasSplit = data.some((d) => d.autoconso > 0 || d.battery > 0 || d.injection > 0);
+  const hasBattery = data.some((d) => d.battery > 0);
+  const barTotal = (d: ChartDatum): number =>
+    hasSplit ? d.autoconso + d.battery + d.injection : d.prod;
 
   const yTicks = useMemo(
     () => productionYTicks(Math.max(0, ...data.map(barTotal)), period, floorKwh),
@@ -276,6 +308,13 @@ export function ProductionBarChart({
                       label={t("energy.autoconsumption")}
                       value={formatKwhTooltip(datum.autoconso, locale)}
                     />
+                    {datum.battery > 0 && (
+                      <TooltipSeriesRow
+                        color={HOME_BATTERY_COLOR}
+                        label={t("energy.toBattery")}
+                        value={formatKwhTooltip(datum.battery, locale)}
+                      />
+                    )}
                     {datum.injection > 0 && (
                       <TooltipSeriesRow
                         color={INJECTION_COLOR}
@@ -305,23 +344,17 @@ export function ProductionBarChart({
           maxBarSize={period === "day" ? 20 : 40}
           name="autoconso"
           hide={!hasSplit}
-          shape={(props: unknown) => {
-            const p = props as Record<string, unknown>;
-            const x = p.x as number,
-              y = p.y as number,
-              width = p.width as number,
-              height = p.height as number;
-            const f = p.fill as string,
-              injVal = p.injection as number;
-            if (!height || height <= 0) return null;
-            const r = injVal > 0 ? 0 : 4;
-            return (
-              <path
-                d={`M${x},${y + height}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ""}H${x + width - r}${r ? `Q${x + width},${y} ${x + width},${y + r}` : ""}V${y + height}Z`}
-                fill={f}
-              />
-            );
-          }}
+          shape={(props: unknown) => stackedBar(props, (d) => d.battery + d.injection)}
+        />
+        {/* Always mounted: a bar added later would stack above the injection. */}
+        <Bar
+          dataKey="battery"
+          stackId="production"
+          fill={HOME_BATTERY_COLOR}
+          maxBarSize={period === "day" ? 20 : 40}
+          name="battery"
+          hide={!hasBattery}
+          shape={(props: unknown) => stackedBar(props, (d) => d.injection)}
         />
         <Bar
           dataKey="injection"

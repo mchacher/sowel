@@ -19,8 +19,12 @@ import type {
   TariffPrices,
   TariffVersion,
 } from "../shared/types.js";
+import { gridSide, hasBatteryFigures } from "../shared/grid-side.js";
 import { localDateStr } from "../shared/local-date.js";
 import { computeCost, type CostBreakdown } from "./cost-calculator.js";
+
+// The UI bundles these too: they live in src/shared (spec 258).
+export { gridSide, hasBatteryFigures };
 
 const NO_PRICES: TariffPrices = { hp: 0, hc: 0 };
 /** Group key of the energy that no version covers (no tariff at all). */
@@ -217,11 +221,6 @@ type UnpricedPoint = Omit<
   "cost_hp" | "cost_hc" | "cost_total" | "cost_grid_hp" | "cost_grid_hc"
 >;
 
-/** Does this point carry a home battery's figures (spec 258)? */
-export function hasBatteryFigures(p: { grid_hp?: number; grid_hc?: number }): boolean {
-  return p.grid_hp !== undefined && p.grid_hc !== undefined;
-}
-
 /**
  * Price each point with the version in force at its start.
  *
@@ -281,45 +280,6 @@ export function monthlyPricingPoints<P extends UnpricedPoint>(
     const days = dailyByMonth.get(monthKey(p.time));
     return days && days.length > 0 && monthCrossesChange(sorted, p.time) ? days : [p];
   });
-}
-
-/**
- * The grid-side Wh of a point: its consumption less what solar covered,
- * taken from HP and HC in proportion (a point can straddle a tariff boundary).
- *
- * Spec 258: with a home battery the import is measured, per tariff. The point
- * can still hold minutes from before the battery was declared: their import is
- * what the energy balance leaves over the measured one, shared in proportion.
- */
-export function gridSide(p: {
-  hp: number;
-  hc: number;
-  autoconso: number;
-  battery_to_house?: number;
-  battery_from_grid?: number;
-  grid_hp?: number;
-  grid_hc?: number;
-}): {
-  hp: number;
-  hc: number;
-} {
-  const conso = p.hp + p.hc;
-  if (p.grid_hp !== undefined && p.grid_hc !== undefined) {
-    const total = conso - p.autoconso - (p.battery_to_house ?? 0) + (p.battery_from_grid ?? 0);
-    const rest = Math.max(0, total - p.grid_hp - p.grid_hc);
-    const hpShare = conso > 0 ? p.hp / conso : 0;
-    return {
-      hp: p.grid_hp + rest * hpShare,
-      hc: p.grid_hc + (conso > 0 ? rest * (1 - hpShare) : 0),
-    };
-  }
-  if (conso > 0 && p.autoconso > 0) {
-    return {
-      hp: Math.max(0, p.hp - p.autoconso * (p.hp / conso)),
-      hc: Math.max(0, p.hc - p.autoconso * (p.hc / conso)),
-    };
-  }
-  return { hp: p.hp, hc: p.hc };
 }
 
 /**

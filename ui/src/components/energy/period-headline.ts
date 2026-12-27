@@ -2,6 +2,7 @@ import type { EnergyTotals, PvForecastResponse } from "../../types";
 import type { EnergyUnit } from "../../store/useUiState";
 import { canGoForward } from "../../store/useEnergy";
 import { formatDateLabel, type SelectorPeriod } from "../../lib/period-label";
+import { statedWh } from "./battery-figures";
 
 /**
  * The figures the Consumption and Production cards open on (spec 197,
@@ -17,6 +18,10 @@ export interface ConsumptionHeadline {
   offPeak: number | null;
   /** Share of the consumption the sun covered, percent; null without any. */
   selfPct: number | null;
+  /** Spec 258: share the home battery gave, percent; null without any. */
+  batteryPct: number | null;
+  /** Spec 258: bought from the grid to charge the battery, Wh; null without any. */
+  boughtForBatteryWh: number | null;
 }
 
 /**
@@ -24,6 +29,10 @@ export interface ConsumptionHeadline {
  * solar self-consumption. In € it is the bill, which self-consumption is not
  * on (spec 123), so the € total stays `cost_total`. The self-consumed share is
  * a share of energy in both views.
+ *
+ * Spec 258: with a home battery the house also uses what the battery gives
+ * back, and what the grid put in it is bought but not used yet. That part is
+ * in the tariff split and in the bill, not in the Wh total.
  */
 export function consumptionHeadline(
   totals: EnergyTotals,
@@ -31,17 +40,23 @@ export function consumptionHeadline(
   hasProduction: boolean,
 ): ConsumptionHeadline {
   const autoconso = totals.total_autoconso ?? 0;
-  const used = totals.total_consumption + autoconso;
+  const battery = totals.total_battery_to_house ?? 0;
+  const forBattery = totals.total_battery_from_grid ?? 0;
+  const used = Math.max(0, totals.total_consumption - forBattery + autoconso + battery);
+  // A house on its sun and its battery can buy nothing at all.
+  const consumed =
+    totals.total_battery_to_house === undefined ? totals.total_consumption > 0 : used > 0;
+  const batteryPct = used > 0 ? (battery / used) * 100 : 0;
   const hasHpHc = totals.total_hc > 0;
   const eur = unit === "eur";
   return {
     total: eur ? totals.cost_total : used,
     peak: hasHpHc ? (eur ? totals.cost_hp : totals.total_hp) : null,
     offPeak: hasHpHc ? (eur ? totals.cost_hc : totals.total_hc) : null,
-    selfPct:
-      hasProduction && totals.total_consumption > 0 && autoconso > 0
-        ? (autoconso / used) * 100
-        : null,
+    selfPct: hasProduction && consumed && autoconso > 0 ? (autoconso / used) * 100 : null,
+    // Under half a percent it would read "0% from the battery".
+    batteryPct: batteryPct >= 0.5 ? batteryPct : null,
+    boughtForBatteryWh: statedWh(forBattery),
   };
 }
 

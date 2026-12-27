@@ -54,8 +54,8 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice E: history screens
 
-- [ ] E.1 Consumption and Production: charts, headlines, tooltips
-- [ ] E.2 Bilan: bar, tile, chart, by usage, method text
+- [x] E.1 Consumption and Production: charts, headlines, tooltips
+- [x] E.2 Bilan: bar, tile, chart, by usage, method text
 
 ### Slice F: EV sessions
 

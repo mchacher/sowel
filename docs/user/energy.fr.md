@@ -159,6 +159,17 @@ La page Bilan répond en euros, avec les kilowattheures à côté, pour un **Jou
 - **Par usage.** Une ligne par sous-compteur, plus **Autres** : ses kilowattheures, ce qu'il a coûté, ce que le solaire a évité pour lui, triés par montant payé. Chaque heure (vue Jour), chaque jour (vue Mois) ou chaque mois (vue Année), la part solaire de la maison est appliquée à chaque sous-compteur : ces montants sont donc un peu plus précis que les € par usage de la page Consommation, qui valorisent les kilowattheures de chaque sous-compteur en entier, solaire compris.
 - **Comment ces montants sont calculés.** La dernière carte (repliée sur un téléphone) donne les prix utilisés et ces règles. Quand les prix ont changé pendant la période, elle le dit et liste chaque partie avec ses prix et son abonnement (« Du 1er février au 31 juillet : heures pleines 0,2065 €/kWh, heures creuses 0,1578 €/kWh, abonnement 235,92 € par an. »). Quand un abonnement est affiché, elle explique comment il est compté.
 
+#### Avec une batterie domestique { #costs-battery }
+
+Dans une maison avec une [batterie domestique](equipments.md#home-battery), sa part est en violet, entre ce qui a été payé et ce que le soleil a évité.
+
+- **La facture est ce que le réseau a livré**, au prix du moment. L'énergie de la batterie ne coûte rien quand elle est utilisée ; ce qui l'a chargée au réseau est payé quand il est acheté.
+- **Électricité consommée** gagne une part **Batterie**. Le total est ce que la maison a consommé. Ce qui a été acheté pour charger la batterie est dans les achats et pas dans ce total, la phrase dit donc combien : « 12 kWh achetés au réseau, dont 7 kWh pour la batterie, 2 kWh du soleil en direct, 6 kWh rendus par la batterie (8 % sans le réseau). » Le pourcentage tient compte de cette charge.
+- **Économie batterie** a sa propre tuile : ce que les kilowattheures rendus auraient coûté, moins le prix de la charge au réseau. Une nuit de charge rend la journée négative jusqu'à ce que la batterie rende l'énergie ; la tuile dit alors que la charge a coûté plus que ce qu'elle a évité.
+- **Dans le graphique**, une heure ou un jour qui a plus chargé qu'économisé descend sous zéro.
+- **Par usage**, la colonne « évité » couvre le soleil et la batterie ensemble. Ce qui a chargé la batterie est dans la facture et dans aucun usage.
+- **Sans panneaux**, la page montre la batterie seule.
+
 ### Vue Consommation
 
 Choisissez une période (Jour, Sem, Mois, Année) et naviguez avec les flèches. Sur un téléphone, les commandes s'empilent en une colonne alignée à gauche, les onglets de période sur toute la largeur.
@@ -178,6 +189,16 @@ Code couleur sur le graphique **Total** :
 La légende sous le graphique a une pastille par couleur, heures pleines et heures creuses comprises, avec les noms seuls : les chiffres sont dans l'en-tête au-dessus. Le thème sombre garde les mêmes significations avec ses propres nuances : les heures pleines restent le bleu vif et les heures creuses le bleu pâle, assez éloignés pour distinguer deux barres empilées. Le survol d'une barre ouvre une infobulle avec les mêmes pastilles ; ses libellés et ses valeurs sont dans la couleur du texte, ce que le bleu pâle ne permettrait pas de lire.
 
 Le total compte tout ce que la maison a consommé, réseau et soleil ; la part autoconsommée est celle du soleil.
+
+#### Avec une batterie domestique { #consumption-battery }
+
+Une part violette montre ce que la batterie a donné à la maison, entre le soleil à la base de la barre et le réseau en haut. L'en-tête ajoute sa part : `46 % depuis la batterie`.
+
+- **Le total est ce que la maison a consommé**, quelle qu'en soit la source. Charger la batterie n'est pas une consommation : elle compte quand la batterie rend l'énergie.
+- **La charge au réseau reste achetée.** Les chiffres en heures pleines et en heures creuses la contiennent, et la phrase dit combien : `dont 7 kWh achetés pour la batterie`. Avec un prix unique, cette répartition n'existe pas et la phrase devient `7 kWh de plus achetés pour la batterie`.
+- **En €**, les barres font le total de la facture : une nuit de charge apparaît aux heures où elle a été achetée, et une soirée sur la batterie ne coûte rien.
+- **Le passé reste.** Une période qui commence avant la batterie la montre à partir du jour où elle a été ajoutée, et une batterie supprimée depuis garde son passé.
+- **Par usage** laisse le violet à la batterie : un compteur a la même couleur sur cette vue et sur la page En direct.
 
 #### Bascule Wh / €
 
@@ -240,6 +261,8 @@ Passer en **Mois** ou **Année** garde les mêmes couleurs et totaux, mais chaqu
 ### Vue Production
 
 La page Production regroupe tout ce qui concerne vos panneaux. Sa carte s'ouvre sur l'énergie produite sur la période ; sur la vue Jour d'aujourd'hui, elle se lit face à la prévision, `0,39 kWh sur 7,93 kWh attendus aujourd'hui`, et la phrase en dessous la répartit entre autoconsommation (produite et consommée sur place) et injection réseau. Le graphique en dessous garde ses axes. Sur la vue Jour d'aujourd'hui, son échelle monte au moins jusqu'à l'heure la plus productive de la prévision : les premières barres du matin s'inscrivent dans le cadre de la journée annoncée au lieu de remplir un cadre d'un demi-kilowattheure.
+
+Avec une [batterie domestique](equipments.md#home-battery), une part violette montre le soleil qu'elle a stocké, entre ce que la maison a consommé directement et ce qui est parti au réseau, et la phrase dit combien : `10,2 kWh autoconsommés – 11 kWh vers la batterie – 0,49 kWh injectés`. Ce que le réseau a mis dans la batterie n'est pas de la production et n'apparaît pas ici.
 
 Depuis la v1.57.0 elle porte aussi deux panneaux, tous deux nourris par votre propre installation plutôt que par un modèle générique :
 

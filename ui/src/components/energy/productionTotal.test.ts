@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EnergyTotals } from "../../types";
-import { displayedProductionTotalWh, hasProductionSplit } from "./productionTotal";
+import type { EnergyPoint, EnergyTotals } from "../../types";
+import { displayedProductionTotalWh, hasProductionSplit, storedSunWh } from "./productionTotal";
 
 function totals(partial: Partial<EnergyTotals>): EnergyTotals {
   return {
@@ -53,5 +53,22 @@ describe("hasProductionSplit", () => {
 
   it("is false when production is measured but never split", () => {
     expect(hasProductionSplit(totals({ total_production: 5_120 }))).toBe(false);
+  });
+});
+
+describe("the sun stored in a home battery (spec 258)", () => {
+  const p = (over: Partial<EnergyPoint>) => ({ prod: 0, autoconso: 0, ...over }) as EnergyPoint;
+
+  it("adds up hour by hour, a night charge left out", () => {
+    const night = p({ battery_charged: 2400, battery_from_grid: 2300 });
+    const noon = p({ prod: 3000, autoconso: 800, battery_charged: 1900, battery_from_grid: 0 });
+    expect(storedSunWh([night, noon])).toBe(1900);
+    expect(storedSunWh([p({ prod: 3000, autoconso: 800 })])).toBe(0);
+  });
+
+  it("counts in the total, and is a split of its own", () => {
+    const t = totals({ total_production: 5000, total_autoconso: 2000, total_injection: 500 });
+    expect(displayedProductionTotalWh(t, 1900)).toBe(4400);
+    expect(hasProductionSplit(totals({ total_production: 1900 }), 1900)).toBe(true);
   });
 });

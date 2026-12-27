@@ -179,3 +179,78 @@ describe("BilanPage kWh column (spec 207)", () => {
     expect(screen.queryByText(/produits et consommés sur place$/)).toBeNull();
   });
 });
+
+describe("BilanPage with a home battery (spec 258)", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("fr");
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useEnergy.setState({ period: "month", date: "2026-10-15" });
+  });
+
+  const energy = {
+    gridHpWh: 4000,
+    gridHcWh: 8000,
+    solarWh: 2000,
+    batteryWh: 6000,
+    batteryFromGridWh: 7000,
+    consumedWh: 13_000,
+  };
+  const usage = [{ id: "a", name: "Four", colorIndex: 0, wh: 5000, paid: 0.6, avoided: 0.4 }];
+  const house = {
+    hasProduction: true,
+    bill: { total: 2, hp: 0.8, hc: 1.2 },
+    avoided: 0.4,
+    batteryAvoided: 0.3,
+    batteryToHouseWh: 6000,
+    energy,
+    usage,
+  };
+  const tile = () => n(screen.getByTestId("bilan-battery").textContent);
+
+  it("shows nothing of it without its figures", async () => {
+    await renderPage(response({ hasProduction: true, usage }));
+    expect(screen.queryByTestId("bilan-battery")).toBeNull();
+    expect(screen.queryByTestId("bilan-energy-battery")).toBeNull();
+    expect(screen.getByText("Évité (solaire)")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/batterie/i);
+  });
+
+  it("gives the saving a tile, with what the battery gave and what charged it", async () => {
+    await renderPage(response(house));
+    expect(tile()).toBe(
+      "Économie batterie0,30 €6 kWh rendus à la maison7 kWh achetés pour la charger",
+    );
+    expect(screen.getByTestId("bilan-energy-battery")).toBeTruthy();
+    // 2 € paid, 0,40 € from the sun, 0,30 € from the battery.
+    expect(n(document.body.textContent)).toContain(
+      "Sans panneaux ni batterie, la facture aurait été de 2,70 €.",
+    );
+    expect(screen.getByText("Évité (solaire, batterie)")).toBeTruthy();
+    expect(n(document.body.textContent)).toContain("Ce qui a été acheté pour charger la batterie");
+  });
+
+  it("says a loss when charging cost more than it saved", async () => {
+    await renderPage(response({ ...house, batteryAvoided: -1.05 }));
+    expect(tile()).toContain("−1,05 €");
+    expect(tile()).toContain("Sa charge a coûté plus que ce qu'elle a évité.");
+    expect(n(document.body.textContent)).toContain("la facture aurait été de 1,35 €.");
+  });
+
+  it("without panels, the tile and the avoided column are the battery's", async () => {
+    await renderPage(
+      response({
+        ...house,
+        hasProduction: false,
+        avoided: 0,
+        energy: { ...energy, solarWh: 0, consumedWh: 11_000 },
+      }),
+    );
+    expect(tile()).toContain("0,30 €");
+    expect(screen.queryByText("Économie solaire")).toBeNull();
+    expect(screen.getByText("Évité (batterie)")).toBeTruthy();
+    expect(screen.queryByTestId("bilan-energy-solar")).toBeNull();
+  });
+});

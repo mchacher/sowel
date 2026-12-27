@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import i18n from "../../i18n";
+import "../../i18n/energy";
 import type { BilanArbiter, BilanComparison, BilanFee, BilanPriceSpan } from "../../types";
 import {
   arbiterTileText,
@@ -362,6 +363,82 @@ describe("energyLines", () => {
       t,
     );
     expect(n(e.total)).toBe("18,6 kWh");
+  });
+});
+
+describe("energyLines with a home battery (spec 258)", () => {
+  const winter = {
+    gridHpWh: 4000,
+    gridHcWh: 8000,
+    solarWh: 2000,
+    batteryWh: 6000,
+    batteryFromGridWh: 7000,
+    consumedWh: 13_000,
+  };
+
+  it("puts the battery before the sun, and says what was bought to charge it", () => {
+    const e = energyLines(winter, true, FR, t);
+    expect(n(e.total)).toBe("13 kWh");
+    expect(e.parts.map((p) => [p.key, p.label, n(p.value)])).toEqual([
+      ["hp", "H. pleines", "4 kWh"],
+      ["hc", "H. creuses", "8 kWh"],
+      ["battery", "Batterie", "6 kWh"],
+      ["solar", "Solaire", "2 kWh"],
+    ]);
+    // 13 used, 12 bought: 8 % did without the grid, whatever the battery gave.
+    expect(n(e.sentence)).toBe(
+      "12 kWh achetés au réseau, dont 7 kWh pour la batterie, 2 kWh du soleil en direct, 6 kWh rendus par la batterie (8 % sans le réseau).",
+    );
+    expect(n(energyLines(winter, true, EN, tEn).sentence)).toBe(
+      "12 kWh bought from the grid, including 7 kWh for the battery, 2 kWh straight from the sun, 6 kWh given back by the battery (8% without the grid).",
+    );
+  });
+
+  it("leaves the grid charge out of a summer day", () => {
+    const e = energyLines(
+      { ...winter, gridHpWh: 1000, gridHcWh: 1000, batteryFromGridWh: 20, consumedWh: 10_000 },
+      true,
+      FR,
+      t,
+    );
+    expect(n(e.sentence)).toBe(
+      "2 kWh achetés au réseau, 2 kWh du soleil en direct, 6 kWh rendus par la batterie (80 % sans le réseau).",
+    );
+  });
+
+  it("tonight, charged and not used yet: the total leaves the charge out", () => {
+    const e = energyLines(
+      { ...winter, gridHpWh: 0, gridHcWh: 8000, solarWh: 0, batteryWh: 0, consumedWh: 1000 },
+      true,
+      FR,
+      t,
+    );
+    expect(n(e.total)).toBe("1 kWh");
+    expect(e.parts.map((p) => p.key)).toEqual(["hp", "hc", "solar"]);
+    expect(n(e.sentence)).toBe(
+      "8 kWh achetés au réseau, dont 7 kWh pour la batterie, 0 kWh du soleil en direct (0 % sans le réseau).",
+    );
+  });
+
+  it("without panels, says nothing of the sun", () => {
+    const e = energyLines({ ...winter, solarWh: 0, consumedWh: 11_000 }, false, FR, t);
+    expect(n(e.total)).toBe("11 kWh");
+    expect(e.parts.map((p) => p.key)).toEqual(["hp", "hc", "battery"]);
+    expect(n(e.sentence)).toBe(
+      "12 kWh achetés au réseau, dont 7 kWh pour la batterie, 6 kWh rendus par la batterie.",
+    );
+  });
+
+  it("reads as before for a battery that did nothing", () => {
+    const e = energyLines(
+      { ...winter, batteryWh: 0, batteryFromGridWh: 0, consumedWh: 14_000 },
+      true,
+      FR,
+      t,
+    );
+    expect(n(e.sentence)).toBe(
+      "12 kWh achetés au réseau, 2 kWh produits et consommés sur place (14 %).",
+    );
   });
 });
 

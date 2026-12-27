@@ -33,6 +33,10 @@ Aliases, categories, category to alias map. Pure, bundled by the UI. Same shape 
 
 `splitHomeFlows({ grid, solar, battery })`, the formulas of FR2. Pure, unit-free (W or Wh), bundled by the UI. No other file shares energy between sources.
 
+### `src/shared/grid-side.ts`
+
+`gridSide` and `hasBatteryFigures`, moved out of `pricing.ts` in slice E: the Consumption chart shares its bars with the same code as the bill.
+
 ### `src/energy/home-battery-integrator.ts`
 
 Integrates `battery_power` for the enabled battery. Reuses `splitTrapezoidWh` and the stale threshold of `PowerSubmeterIntegrator`; not merged into it, since that class is about consumption submeters and its filter excludes this type. Emits minute-stamped `charged` and `discharged` deltas on the bus and writes them. State kept in memory only: a restart loses under a minute.

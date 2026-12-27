@@ -55,6 +55,78 @@ describe("consumptionHeadline", () => {
 
     expect(consumptionHeadline(totals(), "wh", false).selfPct).toBeNull();
   });
+
+  it("says nothing of a battery in a house without one", () => {
+    const h = consumptionHeadline(totals(), "wh", true);
+    expect(h.batteryPct).toBeNull();
+    expect(h.boughtForBatteryWh).toBeNull();
+  });
+});
+
+describe("consumptionHeadline with a home battery (spec 258)", () => {
+  const winter = totals({
+    total_consumption: 12_000,
+    total_hp: 4000,
+    total_hc: 8000,
+    total_autoconso: 2000,
+    total_battery_to_house: 6000,
+    total_battery_charged: 7000,
+    total_battery_from_grid: 7000,
+  });
+
+  it("totals what the house used: the battery's part in, the grid charge out", () => {
+    const h = consumptionHeadline(winter, "wh", true);
+    expect(h.total).toBe(13_000);
+    expect(h.selfPct).toBeCloseTo((2 / 13) * 100);
+    expect(h.batteryPct).toBeCloseTo((6 / 13) * 100);
+    expect(h.boughtForBatteryWh).toBe(7000);
+    // The tariff split stays the bill's: 12 kWh bought, the charge included.
+    expect(h.peak! + h.offPeak!).toBe(12_000);
+  });
+
+  it("in €, the total stays the bill", () => {
+    const h = consumptionHeadline(winter, "eur", true);
+    expect(h.total).toBe(1.78);
+    expect(h.boughtForBatteryWh).toBe(7000);
+  });
+
+  it("keeps the sun's share on a day when nothing was bought", () => {
+    const h = consumptionHeadline(
+      totals({
+        total_consumption: 0,
+        total_hp: 0,
+        total_hc: 0,
+        total_autoconso: 6000,
+        total_battery_to_house: 4000,
+      }),
+      "wh",
+      true,
+    );
+    expect(h.total).toBe(10_000);
+    expect(h.selfPct).toBe(60);
+    expect(h.batteryPct).toBe(40);
+  });
+
+  it("states neither a zero share nor the few Wh of the regulation", () => {
+    const h = consumptionHeadline(
+      totals({
+        total_battery_to_house: 10,
+        total_battery_charged: 30,
+        total_battery_from_grid: 30,
+      }),
+      "wh",
+      true,
+    );
+    expect(h.batteryPct).toBeNull();
+    expect(h.boughtForBatteryWh).toBeNull();
+  });
+
+  it("works without panels", () => {
+    const h = consumptionHeadline({ ...winter, total_autoconso: 0 }, "wh", false);
+    expect(h.total).toBe(11_000);
+    expect(h.selfPct).toBeNull();
+    expect(h.batteryPct).toBeCloseTo((6 / 11) * 100);
+  });
 });
 
 function forecast(curve: { at: string; watts: number }[], active = true): PvForecastResponse {
