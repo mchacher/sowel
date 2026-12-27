@@ -18,6 +18,7 @@ type EquipmentType =
   | "shutter"
   | "awning"
   | "door" // spec 190 — binds like a shutter, counted apart
+  | "window" // spec 257 — binds like a door, counted apart
   | "switch"
   | "sensor"
   | "button"
@@ -71,7 +72,7 @@ The UI groups equipments by **family**, the family of what the equipment acts on
 | Family     | Types                                                                                                                  |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `lighting` | `light_onoff`, `light_dimmable`, `light_color`                                                                         |
-| `openings` | `shutter`, `awning`, `door`, `gate`, `pool_cover`                                                                      |
+| `openings` | `shutter`, `awning`, `door`, `window`, `gate`, `pool_cover`                                                            |
 | `climate`  | `thermostat`, `heater`, `vmc`                                                                                          |
 | `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                           |
 | `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle` |

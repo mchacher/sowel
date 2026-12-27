@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Square } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
-import { doorWordPill } from "./door-pill";
+import { doorWordPill, isDoorLike } from "./door-pill";
 import { formatPercent } from "../../lib/format";
 
 interface ShutterControlProps {
@@ -41,7 +41,7 @@ export function ShutterStatePill({
         ? binding.value
         : null;
   const isAwning = equipment.type === "awning";
-  const isDoor = equipment.type === "door";
+  const isDoor = isDoorLike(equipment.type);
   const doorPill = doorWordPill(equipment);
   const pillAtZeroKey = isAwning
     ? "controls.retracted"
@@ -136,7 +136,7 @@ export function ShutterControl({
   // Pool covers slide horizontally → ←/→ arrows. Window shutters and awnings keep ↑/↓.
   const isHorizontal = equipment.type === "pool_cover";
   const isAwning = equipment.type === "awning";
-  const isDoor = equipment.type === "door";
+  const isDoor = isDoorLike(equipment.type);
   const doorPill = doorWordPill(equipment);
   const OpenIcon = isHorizontal ? ChevronLeft : ChevronUp;
   const CloseIcon = isHorizontal ? ChevronRight : ChevronDown;

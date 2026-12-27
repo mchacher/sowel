@@ -66,6 +66,7 @@ const SAME_AS_EN = new Set<string>([
   "zones.childCount_other",
   "zones.commands.allShuttersStop",
   "zones.commands.allAwningsStop",
+  "zones.commands.allWindowsStop",
   "equipments.configuration",
   "settings.notifications.title",
   "equipments.form.type",

@@ -381,6 +381,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 254 | Un seul formulaire de réglages pour les recettes                  | 🟡     | Le même formulaire active une recette et la règle : un réglage par ligne, listes sur leur page, réglages avancés repliés, « Rétablir ». Les slots gagnent `unit` et `advanced`. Ouvert aussi depuis la page de la recette. Livrée en v1.107.0.              |
 | 255 | La tuile d'une prise avec mesure ouvre un panneau                 | 🟡     | Sur l'accueil, toucher une prise qui mesure sa puissance (`isMeteringSwitch`) ouvre un panneau (état, marche/arrêt, mesures, énergie) au lieu de la commuter ; sur ordinateur, le bouton agit toujours. Amende 034 et 201 (#1550). Livrée en v1.108.0.      |
 | 256 | Une télécommande pour les lecteurs multimédias                    | 🟡     | La tuile ouvre un panneau : source, volume, chaîne, flèches ou chiffres, lecture ; son bouton commute toujours. Contrat générique par catégorie (`set_volume`, `media_key`, `media_channel`), sans marque. Amende 149 (#1552). Unreleased.                  |
+| 257 | Type d'équipement Fenêtre motorisée                               | 🟡     | Nouveau type `window` pour les fenêtres motorisées (Velux), frère de `shutter` comme la porte de la spec 190, avec `windowsOpen`/`windowsTotal`, commandes de zone `allWindowsOpen/Stop/Close` et famille de widget `windows`. Unreleased.                  |
 
 ---
 

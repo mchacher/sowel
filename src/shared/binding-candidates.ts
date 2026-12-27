@@ -97,6 +97,8 @@ export const CANDIDATE_BASED_TYPES: ReadonlySet<EquipmentType> = new Set<Equipme
   "awning",
   // Spec 190 — a door binds like a shutter.
   "door",
+  // Spec 257 — a motorised window binds like a door.
+  "window",
   "solar_panel",
   // Spec 150 — gate joins the candidate-based types so an on/off relay
   // (Zigbee dry-contact like the SONOFF MINI-ZBD) is offered as a gate
@@ -286,6 +288,7 @@ export function computeBindingCandidates(
     case "pool_cover":
     case "awning":
     case "door":
+    case "window":
     case "shutter": {
       // Group orders by shutter index (e.g. shutter_state + shutter_position).
       // This key-name convention (Tasmota-style: shutter_state/shutterN_state)
@@ -333,7 +336,8 @@ export function computeBindingCandidates(
       // Spec 190 — a door also binds its end-state word, which no shutter key
       // convention names. Only on a single-channel device: with several
       // channels nothing says which one the word belongs to.
-      if (equipmentType === "door" && byGroup.size === 1) {
+      // Spec 257 — a window follows the same rule.
+      if ((equipmentType === "door" || equipmentType === "window") && byGroup.size === 1) {
         const entry = [...byGroup.values()][0];
         for (const d of deviceData) {
           if (!entry.dataKeys.includes(d.key) && isDoorEndStateData(d, entry.orderKeys)) {

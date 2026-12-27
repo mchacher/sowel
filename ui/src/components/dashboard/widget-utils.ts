@@ -7,6 +7,8 @@ export function needsDetailSheet(equipmentType: string): boolean {
     "awning",
     // Spec 190 — a door has the shutter sheet (state, buttons, optional slider).
     "door",
+    // Spec 257 — and a window.
+    "window",
     "pool_cover",
     "thermostat",
     "pool_heat_pump",

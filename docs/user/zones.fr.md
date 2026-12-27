@@ -53,22 +53,23 @@ C'est l'une des fonctionnalités les plus puissantes de Sowel. Chaque zone calcu
 
 ### Ce qui est agrégé
 
-| Donnée                          | Logique                                          | Exemple                                    |
-| ------------------------------- | ------------------------------------------------ | ------------------------------------------ |
-| **Température**                 | Moyenne de tous les capteurs de température      | 21,5 °C (moyenne de 2 capteurs Aqara)      |
-| **Humidité**                    | Moyenne de tous les capteurs d'humidité          | 45 %                                       |
-| **Luminosité**                  | Moyenne de tous les capteurs de lumière          | 320 lx                                     |
-| **Mouvement**                   | OU sur tous les capteurs de mouvement            | "Mouvement" si un PIR détecte une présence |
-| **Durée de mouvement**          | Temps écoulé depuis le dernier changement d'état | "Calme depuis 15 min"                      |
-| **Lumières allumées**           | Nombre de lumières actives                       | 2 / 5 lumières allumées                    |
-| **Volets ouverts**              | Nombre de volets ouverts                         | 1 / 3 volets ouverts                       |
-| **Portes motorisées ouvertes**  | Nombre de portes motorisées non fermées          | 1 / 2 portes ouvertes                      |
-| **Position moyenne des volets** | Position moyenne sur tous les volets             | 65 %                                       |
-| **Portes ouvertes**             | Nombre de contacts de porte ouverts              | 1 porte ouverte                            |
-| **Fenêtres ouvertes**           | Nombre de contacts de fenêtre ouverts            | 2 fenêtres ouvertes                        |
-| **Fuite d'eau**                 | OU sur tous les capteurs de fuite                | Alerte si un capteur détecte de l'eau      |
-| **Fumée**                       | OU sur tous les capteurs de fumée                | Alerte si un capteur détecte de la fumée   |
-| **Puissance**                   | Somme des sous-compteurs de consommation         | 48 W (arrivée d'un gîte + sa plaque)       |
+| Donnée                           | Logique                                          | Exemple                                    |
+| -------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| **Température**                  | Moyenne de tous les capteurs de température      | 21,5 °C (moyenne de 2 capteurs Aqara)      |
+| **Humidité**                     | Moyenne de tous les capteurs d'humidité          | 45 %                                       |
+| **Luminosité**                   | Moyenne de tous les capteurs de lumière          | 320 lx                                     |
+| **Mouvement**                    | OU sur tous les capteurs de mouvement            | "Mouvement" si un PIR détecte une présence |
+| **Durée de mouvement**           | Temps écoulé depuis le dernier changement d'état | "Calme depuis 15 min"                      |
+| **Lumières allumées**            | Nombre de lumières actives                       | 2 / 5 lumières allumées                    |
+| **Volets ouverts**               | Nombre de volets ouverts                         | 1 / 3 volets ouverts                       |
+| **Portes motorisées ouvertes**   | Nombre de portes motorisées non fermées          | 1 / 2 portes ouvertes                      |
+| **Fenêtres motorisées ouvertes** | Nombre de fenêtres motorisées non fermées        | 1 / 5 fenêtres ouvertes                    |
+| **Position moyenne des volets**  | Position moyenne sur tous les volets             | 65 %                                       |
+| **Portes ouvertes**              | Nombre de contacts de porte ouverts              | 1 porte ouverte                            |
+| **Fenêtres ouvertes**            | Nombre de contacts de fenêtre ouverts            | 2 fenêtres ouvertes                        |
+| **Fuite d'eau**                  | OU sur tous les capteurs de fuite                | Alerte si un capteur détecte de l'eau      |
+| **Fumée**                        | OU sur tous les capteurs de fumée                | Alerte si un capteur détecte de la fumée   |
+| **Puissance**                    | Somme des sous-compteurs de consommation         | 48 W (arrivée d'un gîte + sa plaque)       |
 
 ### Ce qui compte comme température de la pièce
 
@@ -94,6 +95,7 @@ Dans la vue **Maison**, chaque zone affiche un **bandeau d'état** avec les donn
 - Pastille de comptage **Lumières** (par ex. "2/5") ; une lumière à plusieurs canaux compte une seule fois, allumée dès qu'un de ses canaux l'est
 - Pastille de comptage **Volets** (par ex. "1/3")
 - Pastille de comptage **Portes** pour les portes motorisées (par ex. "1/2"), distincte de l'alerte des capteurs d'ouverture
+- Pastille de comptage **Fenêtres** pour les fenêtres motorisées (par ex. "1/5"), distincte de l'alerte des capteurs d'ouverture de fenêtre
 - Pastilles **Alerte** pour portes/fenêtres ouvertes, fuites d'eau, fumée
 - Pastille **Puissance** (par ex. « 47 W », ou « 2.4 kW » au-dessus du kilowatt) dès que la zone possède au moins un compteur
 
@@ -118,7 +120,7 @@ Quand un équipement est hors ligne, il est retiré des pastilles qu'il alimente
 
 Sous le bandeau, les équipements sont regroupés par [famille](equipments.md#families) (Éclairages, Ouvrants, Climat, Eau, Énergie, Capteurs, puis Multimédia, Électroménager, Prises, Commandes et Afficheurs) avec des contrôles intégrés. Chaque panneau (Équipements, Comportements, Activité) porte son titre sur un bloc à part, avec le nombre d'éléments qu'il contient ; chaque famille forme un bloc en dessous, son titre et son icône à la couleur de la famille. Le carré de l'icône d'un équipement prend la teinte pâle de sa famille, et sa couleur pleine quand l'équipement est en marche (une lumière allumée, un radiateur qui chauffe, une vanne ouverte).
 
-Touchez ou cliquez n'importe où sur la ligne d'un équipement pour ouvrir sa page, sauf sur l'une de ses commandes (interrupteur, boutons d'un volet, variateur, consigne, minuterie), qui agit sur l'équipement sans quitter la vue. Les volets, stores bannes, volets de piscine, portes et portails montrent leur état dans l'icône de la ligne : les lames du volet descendent à mesure qu'il se ferme, l'icône d'un portail ou d'une porte est dessinée ouverte ou fermée, et l'icône nomme l'état pour les lecteurs d'écran (« Ouvert à 40 % »). Sur téléphone, leur pastille d'état est retirée de toutes les lignes du type, et l'état se lit sur l'icône ; à partir de 640 px de large, la pastille revient. Une porte en défaut ou en mouvement, et un portail dont l'état est inconnu, gardent leur pastille partout. Pour tout le reste, sur un écran étroit, les relevés cèdent la place en premier : la ligne montre moins de jours de prévision et laisse tomber ses valeurs secondaires, et une ligne sans commande garde toujours sa première valeur. Les commandes ne sont jamais masquées ; quand elles ne tiennent pas à côté du nom, le nom passe sur une deuxième ligne au lieu d'être coupé. Un nom encore trop long pour deux lignes passe sur une seule ligne : sur téléphone ou tablette, il défile lentement en boucle, en s'arrêtant un instant sur ses premiers mots à chaque tour, et seulement quand il est à l'écran ; avec une souris, il se termine par « … » et défile quand vous pointez la ligne ou l'atteignez au clavier. Si les animations sont réduites dans les réglages de votre système, il ne bouge jamais et se termine par « … ». Le nom d'une recette dans le panneau Comportements fait de même sur son unique ligne.
+Touchez ou cliquez n'importe où sur la ligne d'un équipement pour ouvrir sa page, sauf sur l'une de ses commandes (interrupteur, boutons d'un volet, variateur, consigne, minuterie), qui agit sur l'équipement sans quitter la vue. Les volets, stores bannes, volets de piscine, portes et portails montrent leur état dans l'icône de la ligne : les lames du volet descendent à mesure qu'il se ferme, l'icône d'un portail ou d'une porte est dessinée ouverte ou fermée, et l'icône nomme l'état pour les lecteurs d'écran (« Ouvert à 40 % »). Sur téléphone, leur pastille d'état est retirée de toutes les lignes du type, et l'état se lit sur l'icône ; à partir de 640 px de large, la pastille revient. Une porte en défaut ou en mouvement, et un portail dont l'état est inconnu, gardent leur pastille partout. Une fenêtre motorisée ne dessine pas son état dans l'icône : sa pastille reste sur tous les écrans. Pour tout le reste, sur un écran étroit, les relevés cèdent la place en premier : la ligne montre moins de jours de prévision et laisse tomber ses valeurs secondaires, et une ligne sans commande garde toujours sa première valeur. Les commandes ne sont jamais masquées ; quand elles ne tiennent pas à côté du nom, le nom passe sur une deuxième ligne au lieu d'être coupé. Un nom encore trop long pour deux lignes passe sur une seule ligne : sur téléphone ou tablette, il défile lentement en boucle, en s'arrêtant un instant sur ses premiers mots à chaque tour, et seulement quand il est à l'écran ; avec une souris, il se termine par « … » et défile quand vous pointez la ligne ou l'atteignez au clavier. Si les animations sont réduites dans les réglages de votre système, il ne bouge jamais et se termine par « … ». Le nom d'une recette dans le panneau Comportements fait de même sur son unique ligne.
 
 ### Agrégation de puissance
 

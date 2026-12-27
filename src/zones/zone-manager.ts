@@ -233,7 +233,12 @@ export class ZoneManager {
     this.refuseMirrored(existing);
 
     // If changing parentId, validate
-    const newParentId = input.parentId !== undefined ? input.parentId : existing.parent_id;
+    // A null/empty parent means "top level", which is under the root zone ("Maison"),
+    // as on create. Only the root itself has no parent.
+    const newParentId =
+      input.parentId !== undefined
+        ? input.parentId || (id === ROOT_ZONE_ID ? null : ROOT_ZONE_ID)
+        : existing.parent_id;
     if (newParentId) {
       // Parent must exist
       const parent = this.stmts.getZoneById.get(newParentId) as ZoneRow | undefined;
@@ -255,7 +260,7 @@ export class ZoneManager {
     this.stmts.updateZone.run({
       id,
       name: input.name ?? existing.name,
-      parentId: input.parentId !== undefined ? input.parentId : existing.parent_id,
+      parentId: newParentId,
       icon: input.icon !== undefined ? input.icon : existing.icon,
       description: input.description !== undefined ? input.description : existing.description,
       displayOrder: input.displayOrder ?? existing.display_order,

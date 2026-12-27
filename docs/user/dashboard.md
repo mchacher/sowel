@@ -74,6 +74,8 @@ Displays aggregated data for an entire zone. You choose which **family** of data
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Lights**   | Number of lights on / total, with a quick "all off" action                                                                                                                              |
 | **Shutters** | Number of shutters open / total, average position                                                                                                                                       |
+| **Awnings**  | Number of awnings extended / total, with retract, stop and extend for all the awnings of the zone and its sub-zones                                                                     |
+| **Windows**  | Number of windows open / total, with open, stop and close for all the windows of the zone and its sub-zones                                                                             |
 | **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when the zone has a thermostat |
 | **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                         |
 

@@ -18,6 +18,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "shutter", labelKey: "equipments.type.shutter" },
   { value: "awning", labelKey: "equipments.type.awning" },
   { value: "door", labelKey: "equipments.type.door" },
+  { value: "window", labelKey: "equipments.type.window" },
   { value: "switch", labelKey: "equipments.type.switch" },
   { value: "sensor", labelKey: "equipments.type.sensor" },
   { value: "button", labelKey: "equipments.type.button" },

@@ -32,6 +32,7 @@ const PREFERENCES: Partial<Record<EquipmentType, { aliases?: string[]; categorie
   ev_charger: { aliases: ["power"], categories: ["power"] },
   shutter: { categories: ["shutter_position"] },
   awning: { categories: ["shutter_position"] },
+  window: { categories: ["shutter_position"] },
   pool_cover: { categories: ["shutter_position"] },
   electric_vehicle: { categories: ["battery"] },
   pool_heat_pump: {

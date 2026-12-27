@@ -220,6 +220,7 @@ export const WIDGET_FAMILY_TYPES: Record<WidgetFamily, EquipmentType[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
   shutters: ["shutter"],
   awnings: ["awning"],
+  windows: ["window"],
   heating: ["thermostat", "heater"],
   sensors: ["sensor"],
   water: ["water_valve"],

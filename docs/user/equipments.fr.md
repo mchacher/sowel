@@ -20,7 +20,7 @@ Allez dans **Administration > Équipements** et cliquez sur **Ajouter un équipe
 | Description | Non         | Une note pour vous-même                                                                 |
 
 !!! info "Le type ne peut pas être modifié après création"
-Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne et une porte peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
+Choisissez le type avec soin, il détermine quels devices sont compatibles et comment l'équipement est affiché. Seule exception : un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement, car ils se lient de la même façon (voir [Porte](#acces)).
 
 ### Étape 2 : Sélectionner les devices
 
@@ -51,7 +51,7 @@ Chaque type appartient à une **famille** : ce sur quoi l'équipement agit ou ce
 | Famille (couleur)      | Types                                                                                         |
 | ---------------------- | --------------------------------------------------------------------------------------------- |
 | **Éclairages** (ambre) | lumières marche/arrêt, à variateur et couleur                                                 |
-| **Ouvrants** (indigo)  | volet, store banne, porte, portail, volet de piscine                                          |
+| **Ouvrants** (indigo)  | volet, store banne, porte, fenêtre, portail, volet de piscine                                 |
 | **Climat** (brique)    | thermostat, radiateur, VMC                                                                    |
 | **Eau** (turquoise)    | vanne d'eau, pompe de piscine, pompe à chaleur de piscine, chauffe-eau                        |
 | **Énergie** (vert)     | compteurs d'énergie, panneau photovoltaïque, onduleur, borne de recharge, véhicule électrique |
@@ -105,6 +105,15 @@ Store banne extérieur motorisé.
 - **Données attendues :** position (0 % = rétracté, 100 % = déployé)
 
 Le store banne partage la surface de contrôle du volet (même binding `shutter_position`, mêmes boutons OPEN/STOP/CLOSE) mais affiche un vocabulaire dédié dans toute l'UI : pastilles _Déployé / Rétracté_, boutons _Déployer / Rétracter_, groupe "Stores bannes" séparé dans la vue zone. Mapping : RF-up = rétracter = position 0, RF-down = déployer = position 100. Le plugin [somfy-rts](https://github.com/mchacher/sowel-plugin-somfy-rts) couvre les deux familles (volets + stores) sur le même matériel Somfy RTS.
+
+#### Fenêtre
+
+Fenêtre motorisée, par exemple une fenêtre de toit Velux pilotée par une box Somfy TaHoma.
+
+- **Contrôles :** Boutons Ouvrir / Stop / Fermer, pastille d'état, curseur si un ordre de position est lié
+- **Données attendues :** position (0 % = fermée) et/ou état de fin de course
+
+Elle se lie et se pilote comme une porte, avec la même pastille (Ouverte, Fermée, En mouvement, Défaut ; la position quand aucun mot n'est envoyé). Elle est rangée avec les autres ouvrants dans la vue zone, mais comptée à part : la zone affiche une pastille fenêtres (« 1/5 »), distincte des volets et des capteurs d'ouverture de fenêtre, et aucune commande « fermer tous les volets » ne l'atteint. Les commandes de zone **Ouvrir les fenêtres**, **Stop** et **Fermer les fenêtres** n'agissent que sur les fenêtres de la zone et de ses sous-zones. Une fenêtre ouverte à 5 % compte comme ouverte.
 
 ---
 
@@ -171,8 +180,8 @@ Elle se lie comme un volet sans en être un : elle a son propre groupe « Portes
 
 La pastille lit d'abord le mot de la porte (Ouverte, Fermée, En mouvement, Défaut), et sa position quand elle n'envoie pas de mot. Dans le comptage de zone, une porte est ouverte tant qu'elle n'est pas prouvée fermée : en mouvement ou en défaut, elle compte comme ouverte ; un état inconnu ne compte pas.
 
-!!! tip "Passer un volet en porte"
-Un volet, un store banne et une porte peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces trois-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
+!!! tip "Passer un volet en porte ou en fenêtre"
+Un volet, un store banne, une porte et une fenêtre peuvent être changés l'un en l'autre depuis le formulaire **Modifier** de l'équipement : le sélecteur de type propose ces quatre-là. L'équipement garde ses liaisons, son historique, ses recettes et ses tuiles. Pour tout autre type, le sélecteur reste verrouillé. Une recette dont l'emplacement n'accepte que des volets continue de tourner, mais son sélecteur ne propose plus l'équipement la prochaine fois que vous la modifiez.
 
 ---
 
@@ -475,7 +484,7 @@ Le contact d'un portail prouve en général qu'il est fermé et ne fait que sugg
 Pour deux sortes d'ordres, Sowel lit ce que l'appareil rapporte ensuite pour savoir si l'ordre a
 fait bouger quelque chose, et l'écrit en une ligne sous le nom de la tuile (bureau, téléphone et
 tuile temporisée) et sur la page de l'équipement. C'est actif par défaut sur un **portail** et une
-**porte**, inactif sur un volet ou un store ; un admin le règle équipement par équipement sur la
+**porte**, inactif sur un volet, une fenêtre ou un store ; un admin le règle équipement par équipement sur la
 page de l'équipement (« Suivre le résultat des ordres »).
 
 - **Une impulsion de portail** — un ordre de valeur `pulse` sur un portail — quand l'état du

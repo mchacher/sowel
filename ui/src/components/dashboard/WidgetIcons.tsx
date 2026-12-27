@@ -1461,6 +1461,95 @@ export function SlidingGateIcon({ open }: { open: boolean }) {
 }
 
 // ============================================================
+// Window icon — fenêtre motorisée (spec 257)
+// ============================================================
+
+/** A window frame; open, its sash swings out from the top hinge. */
+export function WindowIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="120" height="120" viewBox="0 0 56 56" fill="none" className="text-illu">
+      {/* Frame */}
+      <rect
+        x="10"
+        y="8"
+        width="36"
+        height="40"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        fill="currentColor"
+        fillOpacity="0.03"
+      />
+      {open ? (
+        <>
+          {/* Sash tilted out, hinged at the top */}
+          <path
+            d="M14 12 L42 12 L46 40 L10 40 Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            fill="currentColor"
+            fillOpacity="0.1"
+          />
+          <line
+            x1="28"
+            y1="12"
+            x2="28"
+            y2="40"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeOpacity="0.3"
+          />
+          <line
+            x1="12"
+            y1="26"
+            x2="44"
+            y2="26"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeOpacity="0.3"
+          />
+        </>
+      ) : (
+        <>
+          {/* Sash shut in the frame: four panes */}
+          <rect
+            x="14"
+            y="12"
+            width="28"
+            height="32"
+            rx="1"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            fill="currentColor"
+            fillOpacity="0.08"
+          />
+          <line
+            x1="28"
+            y1="12"
+            x2="28"
+            y2="44"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeOpacity="0.5"
+          />
+          <line
+            x1="14"
+            y1="28"
+            x2="42"
+            y2="28"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeOpacity="0.5"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// ============================================================
 // Garage door icon — porte de garage sectionnelle
 // ============================================================
 

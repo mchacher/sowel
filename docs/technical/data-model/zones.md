@@ -72,6 +72,8 @@ interface ZoneAggregatedData {
   // commands on zones that contain only awnings or pool covers.
   doorsOpen: number; // spec 190 — COUNT(type=door not proven closed: open, moving, fault)
   doorsTotal: number; // spec 190 — COUNT(type=door), independent from openDoors (contacts)
+  windowsOpen: number; // spec 257 — COUNT(type=window not proven closed: open, moving, fault)
+  windowsTotal: number; // spec 257 — COUNT(type=window), independent from openWindows (contacts)
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowTotal: number | null; // SUM of current water flow (when supported)
@@ -116,6 +118,9 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 | `allAwningsRetract`      | awning                                   | `shutter_move`           | `"OPEN"`                 |
 | `allAwningsStop`         | awning                                   | `shutter_move`           | `"STOP"`                 |
 | `allAwningsExtend`       | awning                                   | `shutter_move`           | `"CLOSE"`                |
+| `allWindowsOpen`         | window                                   | `shutter_move`           | `"OPEN"`                 |
+| `allWindowsStop`         | window                                   | `shutter_move`           | `"STOP"`                 |
+| `allWindowsClose`        | window                                   | `shutter_move`           | `"CLOSE"`                |
 | `allThermostatsPowerOn`  | thermostat                               | `toggle_power`           | `true`                   |
 | `allThermostatsPowerOff` | thermostat                               | `toggle_power`           | `false`                  |
 | `allThermostatsSetpoint` | thermostat                               | `set_setpoint`           | from request body (°C)   |

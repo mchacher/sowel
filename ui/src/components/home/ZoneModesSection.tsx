@@ -361,7 +361,7 @@ function formatOrderLabel(
   const name = eq?.name ?? action.equipmentId;
   const detail = orderDetail(action, eq, t);
 
-  const opens = eq?.type === "shutter" || eq?.type === "door";
+  const opens = eq?.type === "shutter" || eq?.type === "door" || eq?.type === "window";
   if (opens && action.orderAlias === "state") {
     const Chevron =
       action.value === "OPEN" ? ChevronUp : action.value === "CLOSE" ? ChevronDown : null;
@@ -643,7 +643,9 @@ function SmartOrderPicker({
 
   const orders = equipment.orderBindings;
   // Spec 190 — a door takes the same Open / Close / position orders as a shutter.
-  const isShutter = equipment.type === "shutter" || equipment.type === "door";
+  // Spec 257 — a window too.
+  const isShutter =
+    equipment.type === "shutter" || equipment.type === "door" || equipment.type === "window";
   const isLight = equipment.type.startsWith("light_");
 
   const stateOrder = orders.find((o) => o.alias === "state");

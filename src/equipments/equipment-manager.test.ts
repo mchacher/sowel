@@ -509,6 +509,25 @@ describe("EquipmentManager", () => {
       ]);
     });
 
+    it("switches a shutter to a window, keeping its id and bindings (spec 257)", () => {
+      const zone = zoneManager.create({ name: "Grenier" });
+      const eq = manager.create({ name: "Velux", type: "shutter", zoneId: zone.id });
+      const { orderIds } = seedDevice(db, {
+        name: "RoofWindow",
+        orderKeys: [
+          { key: "state", category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] },
+        ],
+      });
+      manager.addOrderBinding(eq.id, orderIds[0], "state");
+
+      const updated = manager.update(eq.id, { type: "window" });
+      expect(updated?.id).toBe(eq.id);
+      expect(updated?.type).toBe("window");
+      expect(manager.getByIdWithDetails(eq.id)?.orderBindings.map((b) => b.alias)).toEqual([
+        "state",
+      ]);
+    });
+
     it("accepts the current type, as the edit form always sends it", () => {
       const zone = zoneManager.create({ name: "Cuisine" });
       const eq = manager.create({ name: "Lampe", type: "light_onoff", zoneId: zone.id });
@@ -2250,6 +2269,77 @@ describe("EquipmentManager", () => {
       expect(result.executed).toBe(1);
       expect(mockPublished).toHaveLength(1);
       expect(mockPublished[0].topic).toContain("ZShutterD");
+    });
+
+    // Spec 257 — motorised windows have their own zone commands.
+    describe("windows (spec 257)", () => {
+      function seedCover(type: "shutter" | "window", name: string, zoneId: string) {
+        const eq = manager.create({ name, type, zoneId });
+        const { orderIds } = seedDevice(db, {
+          name: `Z${name}`,
+          orderKeys: [
+            { key: "state", category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] },
+          ],
+        });
+        manager.addOrderBinding(eq.id, orderIds[0], "state");
+        return eq;
+      }
+
+      it("allWindowsClose closes the windows of the zone and nothing else", async () => {
+        const zone = zoneManager.create({ name: "Combles" });
+        seedCover("shutter", "VoletW1", zone.id);
+        seedCover("window", "VeluxW1", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allWindowsClose");
+        expect(result).toEqual({ executed: 1, errors: 0 });
+        expect(mockPublished).toHaveLength(1);
+        expect(mockPublished[0].topic).toContain("ZVeluxW1");
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "CLOSE" });
+      });
+
+      it("allShuttersClose leaves the windows of the zone alone", async () => {
+        const zone = zoneManager.create({ name: "Combles2" });
+        seedCover("shutter", "VoletW2", zone.id);
+        seedCover("window", "VeluxW2", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allShuttersClose");
+        expect(result.executed).toBe(1);
+        expect(mockPublished[0].topic).toContain("ZVoletW2");
+      });
+
+      it("allWindowsOpen reaches a window in a child zone", async () => {
+        const parent = zoneManager.create({ name: "Etage" });
+        const child = zoneManager.create({ name: "Chambre", parentId: parent.id });
+        seedCover("window", "VeluxW3", child.id);
+
+        mockPublished.length = 0;
+        // The route passes the zone and its descendants.
+        const result = await manager.executeZoneOrder([parent.id, child.id], "allWindowsOpen");
+        expect(result.executed).toBe(1);
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "OPEN" });
+      });
+
+      it("allWindowsStop on a zone without windows does nothing", async () => {
+        const zone = zoneManager.create({ name: "Garage" });
+        seedCover("shutter", "VoletW4", zone.id);
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], "allWindowsStop");
+        expect(result).toEqual({ executed: 0, errors: 0 });
+        expect(mockPublished).toHaveLength(0);
+      });
+
+      it("allWindowsOpen sends CLOSE to an inverted window (spec 154)", async () => {
+        const zone = zoneManager.create({ name: "Combles5" });
+        const eq = seedCover("window", "VeluxW5", zone.id);
+        manager.update(eq.id, { invertDirection: true });
+
+        mockPublished.length = 0;
+        await manager.executeZoneOrder([zone.id], "allWindowsOpen");
+        expect(JSON.parse(mockPublished[0].payload)).toEqual({ state: "CLOSE" });
+      });
     });
 
     it("allAwningsRetract maps to RF OPEN, allAwningsExtend to CLOSE", async () => {

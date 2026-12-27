@@ -117,6 +117,35 @@ describe("computeBindingCandidates", () => {
     expect(computeBindingCandidates("door", datas, orders)).toHaveLength(1);
   });
 
+  it("window binds like a shutter (spec 257)", () => {
+    const orders = [
+      order("shutter_state", "enum", { enumValues: ["OPEN", "CLOSE", "STOP"] }),
+      order("shutter_position", "number", { min: 0, max: 100 }),
+    ];
+    const datas = [data("shutter_state", "enum"), data("shutter_position", "number")];
+    expect(computeBindingCandidates("window", datas, orders)).toEqual(
+      computeBindingCandidates("shutter", datas, orders),
+    );
+  });
+
+  it("window binds its end-state word like a door (spec 257)", () => {
+    const orders = [
+      order("cmd", "enum", { category: "shutter_move", enumValues: ["OPEN", "CLOSE", "STOP"] }),
+      order("set_position", "number", { category: "set_shutter_position", min: 0, max: 100 }),
+    ];
+    const datas = [
+      data("position", "number", { category: "shutter_position" }),
+      {
+        ...data("status", "enum", { category: "generic" }),
+        enumValues: ["OPEN", "CLOSED", "OPENING", "CLOSING", "FAULT"],
+      },
+    ];
+    const result = computeBindingCandidates("window", datas, orders);
+    expect(result).toHaveLength(1);
+    expect(result[0].dataKeys.sort()).toEqual(["position", "status"]);
+    expect(result[0].orderKeys.sort()).toEqual(["cmd", "set_position"]);
+  });
+
   // Regression test for the bug found while setting up Bubendorff shutters
   // (sowel-plugin-legrand-control): that integration's device data/orders
   // are named current_position/target_position/state — NOT shutter_state/

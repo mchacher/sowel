@@ -28,6 +28,7 @@ import {
   LightBulbIcon,
   ShutterWidgetIcon,
   AwningWidgetIcon,
+  WindowIcon,
   ThermometerIcon,
   MultiSensorIcon,
 } from "./WidgetIcons";
@@ -40,11 +41,13 @@ import { formatTemperature } from "../../lib/format";
 import { zoneHeaterModes } from "../../lib/heater-contract";
 import { HeaterModeMenu } from "../home/HeaterModeMenu";
 import { heaterModeKey } from "../equipments/heaterMode";
+import { windowsSummary } from "./windows-summary";
 
 const WIDGET_FAMILY_TYPES: Record<WidgetFamily, string[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
   shutters: ["shutter"],
   awnings: ["awning"],
+  windows: ["window"],
   heating: ["thermostat", "heater"],
   sensors: ["sensor"],
   water: ["water_valve", "water_heater"],
@@ -122,6 +125,17 @@ export function ZoneWidget({ widget, zone, zoneLabel, equipments, onOpenDetail }
   if (family === "awnings") {
     return (
       <ZoneAwningWidget
+        label={label}
+        filteredEquipments={filteredEquipments}
+        commandLoading={commandLoading}
+        onCommand={handleZoneCommand}
+      />
+    );
+  }
+
+  if (family === "windows") {
+    return (
+      <ZoneWindowWidget
         label={label}
         filteredEquipments={filteredEquipments}
         commandLoading={commandLoading}
@@ -529,6 +543,95 @@ function ZoneAwningWidget({
           title={t("zones.commands.allAwningsExtend")}
         >
           {commandLoading === "allAwningsExtend" ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <ChevronDown size={16} strokeWidth={2} />
+          )}
+        </button>
+      </div>
+    </ZoneWidgetCard>
+  );
+}
+
+// ============================================================
+// Spec 257 — zone windows: count open by the door's rule, open / stop / close all
+// ============================================================
+
+function ZoneWindowWidget({
+  label,
+  filteredEquipments,
+  commandLoading,
+  onCommand,
+}: {
+  label: string;
+  filteredEquipments: EquipmentWithDetails[];
+  commandLoading: string | null;
+  onCommand: (orderKey: string, value?: unknown) => void;
+}) {
+  const { t } = useTranslation();
+
+  const {
+    open: openCount,
+    total,
+    labelKey,
+  } = useMemo(() => windowsSummary(filteredEquipments), [filteredEquipments]);
+  const hasStop = useMemo(() => allSupportStop(filteredEquipments), [filteredEquipments]);
+
+  return (
+    <ZoneWidgetCard label={label} empty={total === 0}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
+        <div />
+        <WindowIcon open={openCount > 0} />
+        <div className="pl-2">
+          {labelKey ? (
+            <span className="text-small font-medium text-text-secondary px-2 py-0.5 rounded-sm bg-border-light">
+              {t(labelKey)}
+            </span>
+          ) : (
+            <div className="flex items-baseline gap-0.5">
+              <span className="text-lead font-semibold text-text tabular-nums leading-none">
+                {openCount}
+              </span>
+              <span className="text-caption font-medium text-text-tertiary">/{total}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex justify-center gap-3 mt-auto pt-1">
+        <button
+          onClick={() => onCommand("allWindowsOpen")}
+          disabled={commandLoading !== null}
+          className="w-10 h-10 flex items-center justify-center rounded-sm transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+          title={t("zones.commands.allWindowsOpen")}
+        >
+          {commandLoading === "allWindowsOpen" ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <ChevronUp size={16} strokeWidth={2} />
+          )}
+        </button>
+        {hasStop && (
+          <button
+            onClick={() => onCommand("allWindowsStop")}
+            disabled={commandLoading !== null}
+            className="w-10 h-10 flex items-center justify-center rounded-sm transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-text-tertiary hover:text-text hover:bg-border-light active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+            title={t("zones.commands.allWindowsStop")}
+          >
+            {commandLoading === "allWindowsStop" ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Square size={11} strokeWidth={2.5} />
+            )}
+          </button>
+        )}
+        <button
+          onClick={() => onCommand("allWindowsClose")}
+          disabled={commandLoading !== null}
+          className="w-10 h-10 flex items-center justify-center rounded-sm transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+          title={t("zones.commands.allWindowsClose")}
+        >
+          {commandLoading === "allWindowsClose" ? (
             <Loader2 size={16} className="animate-spin" />
           ) : (
             <ChevronDown size={16} strokeWidth={2} />

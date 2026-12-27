@@ -15,6 +15,10 @@ function makeEquipmentManager(snapshots: EquipmentWithDetails[][]): {
   let cursor = 0;
   const manager = {
     getAllWithDetails: () => snapshots[Math.min(cursor, snapshots.length - 1)],
+    // Device-scoped passes: every device is bound to every equipment here.
+    getEquipmentsForDeviceId: () => snapshots[Math.min(cursor, snapshots.length - 1)],
+    getByIdWithDetails: (id: string) =>
+      snapshots[Math.min(cursor, snapshots.length - 1)].find((e) => e.id === id) ?? null,
   } as unknown as EquipmentManager;
   return {
     manager,
@@ -123,6 +127,51 @@ describe("EquipmentStatusTracker", () => {
 
     expect(emitted).toHaveLength(1);
     expect(emitted[0]).toMatchObject({ oldStatus: "online", newStatus: "degraded" });
+    tracker.destroy();
+  });
+
+  it("recomputes only the equipments bound to the reporting device", () => {
+    const eqA = makeEquipment("eq-a", "online");
+    const eqB = makeEquipment("eq-b", "online");
+    const getByIdWithDetails = vi.fn((id: string) =>
+      id === "eq-a" ? { ...eqA, status: "offline" as const } : eqB,
+    );
+    const getAllWithDetails = vi.fn(() => [eqA, eqB]);
+    const manager = {
+      getAllWithDetails,
+      getByIdWithDetails,
+      getEquipmentsForDeviceId: (deviceId: string) => (deviceId === "d-a" ? [eqA] : [eqB]),
+    } as unknown as EquipmentManager;
+    const tracker = new EquipmentStatusTracker(manager, bus, testLogger);
+    tracker.start();
+    getAllWithDetails.mockClear();
+
+    bus.emit({
+      type: "device.status_changed",
+      deviceId: "d-a",
+      deviceName: "a",
+      status: "offline",
+    });
+    vi.advanceTimersByTime(250);
+
+    expect(getAllWithDetails).not.toHaveBeenCalled();
+    expect(getByIdWithDetails.mock.calls.map((c) => c[0])).toEqual(["eq-a"]);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ equipmentId: "eq-a", newStatus: "offline" });
+    tracker.destroy();
+  });
+
+  it("keeps a full pass for equipment.updated", () => {
+    const initial = [makeEquipment("eq-1", "online"), makeEquipment("eq-2", "online")];
+    const next = [makeEquipment("eq-1", "online"), makeEquipment("eq-2", "offline")];
+    const { manager, advance } = makeEquipmentManager([initial, next]);
+    const tracker = new EquipmentStatusTracker(manager, bus, testLogger);
+    tracker.start();
+    advance();
+    bus.emit({ type: "equipment.updated", equipment: initial[0] });
+    vi.advanceTimersByTime(250);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ equipmentId: "eq-2" });
     tracker.destroy();
   });
 

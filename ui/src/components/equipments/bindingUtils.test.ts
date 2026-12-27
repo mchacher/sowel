@@ -339,6 +339,39 @@ describe("computeBindingPlan — door (spec 190)", () => {
   });
 });
 
+describe("computeBindingPlan — window (spec 257)", () => {
+  it("binds a window like a door: position, move, position order and its word", () => {
+    const velux = {
+      id: "velux",
+      name: "Velux",
+      data: [
+        { id: "d1", key: "position", category: "shutter_position", type: "number" },
+        {
+          id: "d2",
+          key: "status",
+          category: "generic",
+          type: "enum",
+          enumValues: ["OPEN", "CLOSED", "OPENING", "CLOSING", "FAULT"],
+        },
+      ],
+      orders: [
+        {
+          id: "o1",
+          key: "move",
+          category: "shutter_move",
+          type: "enum",
+          enumValues: ["OPEN", "CLOSE", "STOP"],
+        },
+        { id: "o2", key: "set_position", category: "set_shutter_position", type: "number" },
+      ],
+    } as unknown as DeviceWithDetails;
+    const asWindow = computeBindingPlan([velux], "window").map((p) => [p.kind, p.key, p.alias]);
+    const asDoor = computeBindingPlan([velux], "door").map((p) => [p.kind, p.key, p.alias]);
+    expect(asWindow).toEqual(asDoor);
+    expect(asWindow).toContainEqual(["data", "status", "state"]);
+  });
+});
+
 describe("computeBindingPlan", () => {
   const weatherDevice = {
     id: "dev-1",

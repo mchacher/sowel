@@ -28,6 +28,8 @@ export const ZONE_AGG_KEYS = [
   "awningsTotal",
   "doorsOpen",
   "doorsTotal",
+  "windowsOpen",
+  "windowsTotal",
   "isDaylight",
 ];
 
