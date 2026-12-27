@@ -205,7 +205,7 @@ export class SelfConsumptionWriter {
         if (!INPUT_ALIASES.has(event.alias)) return;
         if (typeof event.value !== "number") return;
 
-        const role = this.resolveEquipmentRole(event.equipmentId, event.alias);
+        const role = this.resolveEquipmentRole(event.equipmentId, event.alias, event.derived);
         if (!role) return;
         if (role === "battery") {
           this.addBattery(
@@ -282,7 +282,8 @@ export class SelfConsumptionWriter {
     const owns = ownsGridSeries(equipments);
     if (this.ownsGrid && !owns) {
       const currentMinuteS = Math.floor(Date.now() / 60_000) * 60;
-      this.closeWhere((b) => b.minuteS < currentMinuteS);
+      // Without a battery nothing is closed early: a late tick may still come.
+      this.closeWhere((b) => b.battery && b.minuteS < currentMinuteS);
     }
     this.ownsGrid = owns;
     this.batteryId = findHomeBattery(equipments)?.id ?? null;
@@ -293,11 +294,16 @@ export class SelfConsumptionWriter {
    * fresh each time. Cheaper than maintaining a cache that has to track
    * `equipment.created/updated/removed` and the type-change edge case.
    */
-  private resolveEquipmentRole(equipmentId: string, alias: string): EnergyRole | null {
-    // Spec 258: written by the integrator alone. The cached id, not a lookup:
-    // a battery just removed or disabled still gives its last minute.
+  private resolveEquipmentRole(
+    equipmentId: string,
+    alias: string,
+    derived: boolean | undefined,
+  ): EnergyRole | null {
+    // Spec 258: the integrator's alone, never a counter that a plugin happens to
+    // call the same. The cached id, not a lookup: a battery just removed or
+    // disabled still gives its last minute.
     if (alias === HOME_BATTERY_SERIES.charged || alias === HOME_BATTERY_SERIES.discharged) {
-      return equipmentId === this.batteryId ? "battery" : null;
+      return derived && equipmentId === this.batteryId ? "battery" : null;
     }
     const eq = this.equipmentManager.getById(equipmentId);
     if (!eq?.enabled) return null;
