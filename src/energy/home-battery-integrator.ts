@@ -6,6 +6,7 @@ import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import {
   HOME_BATTERY_POWER_CATEGORY,
   HOME_BATTERY_SERIES,
+  homeBatteryWatts,
   isHomeBatteryReadingFresh,
 } from "../shared/home-battery-contract.js";
 import { BUDGET_LEARNING_MS, parseReadingTime } from "../shared/reading-freshness.js";
@@ -21,6 +22,8 @@ const TICK_MS = 10_000;
  * a minute before closing it, so a delta always counts in its own minute.
  */
 const WAIT_FOR_READING_MS = 30_000;
+/** No tick for this long, or time gone back as much: the clock was set or the machine slept. */
+const CLOCK_JUMP_MS = 30 * MINUTE_MS;
 
 /** The battery being integrated, and what its power binding says of itself. */
 interface TrackedBattery {
@@ -28,6 +31,8 @@ interface TrackedBattery {
   zoneId: string;
   alias: string | null;
   budgetMs: number;
+  /** Its last reading was refused: said once, until a good one comes. */
+  refused: boolean;
 }
 
 /** One minute: energy in and out (Wh), and how much of it was measured. */
@@ -62,6 +67,8 @@ export class HomeBatteryIntegrator {
   private readonly logger: Logger;
   private battery: TrackedBattery | null = null;
   private baseline: Baseline | null = null;
+  /** When the clock was last read, to notice that it jumped. */
+  private lastClockMs = 0;
   /** Minutes not published yet, by start (epoch ms). */
   private readonly minutes = new Map<number, MinuteEnergy>();
   private unsubscribe: (() => void) | null = null;
@@ -77,6 +84,7 @@ export class HomeBatteryIntegrator {
   }
 
   start(): void {
+    this.lastClockMs = Date.now();
     this.refreshBattery();
     this.unsubscribe = this.eventBus.on((event) => {
       try {
@@ -125,6 +133,7 @@ export class HomeBatteryIntegrator {
         zoneId: found.zoneId,
         alias: null,
         budgetMs: BUDGET_LEARNING_MS,
+        refused: false,
       };
     } else if (found && this.battery) {
       this.battery.zoneId = found.zoneId;
@@ -166,18 +175,35 @@ export class HomeBatteryIntegrator {
   // ── Integration ─────────────────────────────────────────────
 
   private onReading(value: unknown): void {
-    if (typeof value !== "number" || !Number.isFinite(value)) return;
-    const now = Date.now();
+    const watts = homeBatteryWatts(value);
+    if (watts === null) return this.refuse(value);
+    if (this.battery) this.battery.refused = false;
+    const now = this.readClock();
     const from = this.baseline;
-    if (from && this.isFresh(from, now)) this.integrate(from, now, value);
+    if (from && this.isFresh(from, now)) this.integrate(from, now, watts);
     else this.hold(now);
-    this.baseline = { atMs: now, watts: value, reportedAtMs: now };
+    this.baseline = { atMs: now, watts, reportedAtMs: now };
     this.publishEnded(now);
   }
 
-  private tick(): void {
-    if (!this.battery) return;
+  /** As if it had not arrived: the last good reading is held, within its budget. */
+  private refuse(value: unknown): void {
+    if (typeof value !== "number" || !this.battery || this.battery.refused) return;
+    this.battery.refused = true;
+    this.logger.warn({ batteryId: this.battery.id, value }, "Home battery power refused");
+  }
+
+  /** The time now. After a jump, nobody knows what the battery did: start again. */
+  private readClock(): number {
     const now = Date.now();
+    if (Math.abs(now - this.lastClockMs) > CLOCK_JUMP_MS) this.baseline = null;
+    this.lastClockMs = now;
+    return now;
+  }
+
+  private tick(): void {
+    const now = this.readClock();
+    if (!this.battery) return;
     const lastEnd = Math.floor((now - WAIT_FOR_READING_MS) / MINUTE_MS) * MINUTE_MS;
     if (this.baseline && this.baseline.atMs >= lastEnd) return;
     this.refreshBinding();
@@ -198,15 +224,15 @@ export class HomeBatteryIntegrator {
   /** Carry the last reading on to `toMs`, or to the end of its budget. */
   private hold(toMs: number): void {
     const from = this.baseline;
-    if (!from) return;
+    if (!from || toMs <= from.atMs) return;
     const fresh = this.isFresh(from, toMs);
     const until = fresh ? toMs : from.reportedAtMs + (this.battery?.budgetMs ?? BUDGET_LEARNING_MS);
     if (until > from.atMs) this.integrate(from, until, from.watts);
-    if (!fresh) {
+    if (fresh) {
+      this.baseline = { ...from, atMs: toMs };
+    } else {
       this.baseline = null;
       this.logger.debug({ batteryId: this.battery?.id }, "Home battery silent, nothing counted");
-    } else if (toMs > from.atMs) {
-      this.baseline = { ...from, atMs: toMs };
     }
   }
 
@@ -235,7 +261,7 @@ export class HomeBatteryIntegrator {
   /** Close the current battery: hold it to now and publish everything. */
   private finish(): void {
     if (!this.battery) return;
-    this.hold(Date.now());
+    this.hold(this.readClock());
     this.publishEnded(Number.MAX_SAFE_INTEGER);
     this.baseline = null;
   }

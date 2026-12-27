@@ -432,6 +432,12 @@ describe("the bill of a simulated house, through the routes", { timeout: 30_000 
       else process.env.TZ = machine;
     });
 
+    it("asks for whole minutes in 1900, when Paris was 9 min 21 s off", async () => {
+      await read(sim({ battery: BIG }), "day", "1900-01-01");
+      expect(fluxLog.length).toBeGreaterThan(0);
+      for (const f of fluxLog) expect(f).toMatch(/(offset: -?\d+m|location:)/);
+    });
+
     it.each([
       // From 1:00 to 4:00: four hours in October, two in March.
       ["25 October 2026", [2026, 9, 25], 25, 4],

@@ -8,7 +8,7 @@ import type { InfluxClient } from "../core/influx-client.js";
 import { DEFAULT_RETENTION, Point } from "../core/influx-client.js";
 import { findHomeBattery, ownsGridSeries } from "../energy/household-inputs.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
-import { HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
+import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 
 // ============================================================
@@ -64,6 +64,13 @@ const DEFAULT_MAX_WRITE_INTERVAL = 5 * 60_000;
 
 /** How often stale energy minute buckets are swept out (ms). */
 const ENERGY_FLUSH_INTERVAL_MS = 60_000;
+
+/**
+ * Spec 258: what the household writer stores on the grid meter with a battery.
+ * A meter's own counter of the same name stays visible live and is never
+ * stored: a home without a battery would then look like one with a battery.
+ */
+const RESERVED_ON_GRID_METER: ReadonlySet<string> = new Set(Object.values(GRID_BATTERY_SERIES));
 
 /** Duration an energy bucket covers (s) — the window HP/HC is classified over. */
 const ENERGY_BUCKET_WINDOW_S = 60;
@@ -281,7 +288,9 @@ export class HistoryWriter {
         const recipeOutput = b.id.startsWith(RECIPE_OUTPUT_BINDING_PREFIX);
         if (b.id.startsWith("virtual:") && !recipeOutput) continue;
         const effectiveOn =
-          recipeOutput || HistoryWriter.resolveHistorize(b.historize ?? null, b.alias, b.category);
+          recipeOutput ||
+          (HistoryWriter.resolveHistorize(b.historize ?? null, b.alias, b.category) &&
+            !(eq.type === "main_energy_meter" && RESERVED_ON_GRID_METER.has(b.alias)));
         if (effectiveOn) {
           this.historizedBindings.add(b.id);
         }

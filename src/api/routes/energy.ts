@@ -1663,7 +1663,8 @@ function windowCut(resolution: Resolution, from: Date): string {
     return `location: timezone.location(name: "${getServerTz()}")`;
   }
   // Not 0 only where the local time is off the UTC hour (India, Adelaide).
-  return `offset: ${(from.getTime() / 60_000) % 60}m`;
+  // Whole minutes: before 1911 the local time was also off by some seconds.
+  return `offset: ${Math.trunc(from.getTime() / 60_000) % 60}m`;
 }
 
 /**
