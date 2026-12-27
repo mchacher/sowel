@@ -48,6 +48,7 @@
 | `MediaPlayerControls`        | Every order; volume only; arrows only; digits only         | All rows; one row; no switch in the last two  |
 | `MediaPlayerControls`        | Source: a list; an empty list; current one missing         | The list; the five of today; shown            |
 | `MediaPlayerControls`        | Five taps on + with `set_volume`; with keys only           | One order; five                               |
+| `MediaPlayerControls`        | Volume from −80 to −15 dB by 0.5; without a unit           | « −30.5 dB », stops at −15; bare number       |
 | `MediaPlayerControls`        | TV off                                                     | Power and source act, the rest is disabled    |
 | `MediaPlayerControls`        | An unknown key in `enumValues`                             | Not shown                                     |
 | `MediaPlayerControls`        | Samsung TV bound before this spec                          | Power, five sources, mute                     |

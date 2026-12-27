@@ -33,7 +33,7 @@ A TV created from the UI is not even bound in full: automatic binding keeps only
 | -------------- | --------------- | -------------- | --------------------------------------------------------------- |
 | `power`        | `power`         | `toggle_power` | boolean                                                         |
 | `input_source` | `media_input`   | `set_input`    | names to show, inputs and apps in one list (`enumValues`)       |
-| `volume`       | `media_volume`  | `set_volume`   | number, with the order's `min`, `max` and `step`                |
+| `volume`       | `media_volume`  | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`        |
 | `mute`         | `media_mute`    | `toggle_mute`  | boolean                                                         |
 | `channel`      | `media_channel` | none           | text ready to show (« 5 Channel 5 »), empty when not on live TV |
 | `key`          | none            | `media_key`    | one of the keys below                                           |
@@ -98,6 +98,8 @@ One dropdown lists the `enumValues` of the `set_input` order, in the plugin's or
 
 - With `set_volume`, the level moves at once and **one** order leaves after the last tap, as for a setpoint (spec 196).
 - Without it, `volume_up` and `volume_down` are sent, one per tap.
+- The level is shown with the order's `unit` when it declares one (« −30.5 dB »), and as a bare number otherwise. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.
+- A maximum chosen by the user belongs to the plugin, which declares it as `max`.
 - The level shows only when it is reported. If it is not, the keys are used when the device has them.
 
 ### FR6 — Arrows and digits
