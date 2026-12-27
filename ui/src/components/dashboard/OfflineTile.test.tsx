@@ -11,6 +11,8 @@ import { EquipmentDetailSheet } from "./WidgetDetailSheet";
 import { OFFLINE_EXCEPTIONS } from "./offline-tile";
 import type { DashboardWidget, EquipmentType, EquipmentWithDetails } from "../../types";
 
+// The curves of a sensor's panel load late, and need an IntersectionObserver jsdom lacks.
+vi.mock("../history/Sparkline", () => ({ Sparkline: () => null }));
 vi.mock("../../hooks/useIsMobile", () => ({ useIsMobile: vi.fn() }));
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
