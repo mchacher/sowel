@@ -338,7 +338,7 @@ Two consequences worth knowing:
 
 #### With a home battery (spec 258)
 
-`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. A reading of exactly 0 W is never silence.
+`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. 0 W is no exception, and a power beyond 100 kW is no reading (`isHomeBatteryReadingFresh`).
 
 `SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares energy between sources.
 

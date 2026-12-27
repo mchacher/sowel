@@ -257,11 +257,14 @@ describe("Live with a home battery", () => {
     expect(node("bottom").textContent).toContain("640");
   });
 
-  it("names the battery in the banner when it goes silent, not when it rests", () => {
+  it("names the battery in the banner when it goes silent, at rest too", () => {
     const { unmount } = live(grid(12), sun(0), battery(-640, 64, 25 * 60_000));
     expect(screen.getByRole("status").textContent).toMatch(/^Battery: no reading received for 25/);
     unmount();
-    live(grid(400), sun(0), battery(0, 10, 9 * 3_600_000));
+    const resting = live(grid(400), sun(0), battery(0, 10, 5_000));
     expect(screen.queryByRole("status")).toBeNull();
+    resting.unmount();
+    live(grid(400), sun(0), battery(0, 10, 9 * 3_600_000));
+    expect(screen.getByRole("status").textContent).toMatch(/^Battery: no reading received/);
   });
 });

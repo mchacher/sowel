@@ -255,7 +255,7 @@ Une **batterie domestique** stocke l'électricité de toute la maison : elle se 
 
 - **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
 - **Vérifiez le sens une fois**, sur la fiche : si l'application du fabricant dit le contraire, le plugin envoie le mauvais signe, et la consommation de la maison est fausse avec lui.
-- **Une batterie qui ne répond plus** affiche « – » et l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. Une batterie au repos peut rester silencieuse à 0 W : elle affiche toujours **Au repos**.
+- **Une batterie qui ne répond plus** affiche « – » et l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. C'est vrai au repos aussi : un 0 W qui n'est plus publié peut venir d'un plugin arrêté.
 
 Sowel affiche la batterie et ne la commande pas. Le type n'est pas encore proposé dans le formulaire de création.
 

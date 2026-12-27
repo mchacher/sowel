@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
   isHomeBatteryDevice,
+  HOME_BATTERY_MAX_W,
   isHomeBatteryReadingFresh,
 } from "./home-battery-contract.js";
 import { resolveHistorize } from "./history-defaults.js";
@@ -42,8 +43,21 @@ describe("home battery contract (spec 258)", () => {
       expect(at(-800, null)).toBe(false);
     });
 
-    it("does not take a night at 0 W for silence", () => {
-      expect(at(0, 8 * 3_600_000)).toBe(true);
+    it("takes a night at 0 W without a report for silence: the plugin may be dead", () => {
+      expect(at(0, 119_000)).toBe(true);
+      expect(at(0, 8 * 3_600_000)).toBe(false);
+      expect(at(0, null)).toBe(false);
+    });
+
+    it("refuses a power no home battery has", () => {
+      expect(at(-HOME_BATTERY_MAX_W, 1000)).toBe(true);
+      expect(at(1e9, 1000)).toBe(false);
+      expect(at(-1e9, 1000)).toBe(false);
+    });
+
+    it("refuses a report from the future, left by a clock set back", () => {
+      expect(at(3000, -5_000)).toBe(true);
+      expect(at(3000, -6 * 3_600_000)).toBe(false);
     });
 
     it("never trusts an offline battery, nor a missing value", () => {

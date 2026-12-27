@@ -7,6 +7,7 @@ import {
   HOME_BATTERY_CATEGORY_ALIASES,
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
+  homeBatteryWatts,
   isHomeBatteryReadingFresh,
 } from "./home-battery-contract";
 
@@ -34,7 +35,7 @@ export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now
   const of = (category: string) => eq.dataBindings.find((b) => b.category === category);
   const numeric = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const power = of(HOME_BATTERY_POWER_CATEGORY);
-  const powerW = numeric(power?.value);
+  const powerW = homeBatteryWatts(power?.value);
   const level = numeric(of(HOME_BATTERY_LEVEL_CATEGORY)?.value);
   return {
     powerW,

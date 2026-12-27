@@ -33,14 +33,25 @@ export function isHomeBatteryDevice(data: readonly { category?: string | null }[
   return data.some((d) => d.category === HOME_BATTERY_POWER_CATEGORY);
 }
 
+/** No home battery moves more (W). Beyond, a reading is a fault, not a power. */
+export const HOME_BATTERY_MAX_W = 100_000;
+
+/** The watts of a power reading, null when it cannot be one. */
+export function homeBatteryWatts(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.abs(value) <= HOME_BATTERY_MAX_W ? value : null;
+}
+
+/** A report dated further ahead than this comes from a clock that was set back. */
+const FUTURE_SLACK_MS = 60_000;
+
 /**
  * Whether the battery's last power reading still stands for now.
  *
- * Past its budget (spec 175) a reading is silence, except exactly 0 W: a
- * battery that reports on change only and rests all night says nothing for
- * hours and is not silent. Zero is the one value a healthy meter holds, the
- * same exemption as the frozen check of `reading-freshness.ts`. An offline
- * battery is never fresh.
+ * Past its budget (spec 175) a reading is silence, 0 W included: a plugin that
+ * stops while the battery rests would otherwise read "at rest" for ever, and a
+ * load started on the sun would empty the battery all night. A battery plugin
+ * therefore repeats its power at rest too. An offline battery is never fresh.
  */
 export function isHomeBatteryReadingFresh(reading: {
   value: unknown;
@@ -50,10 +61,10 @@ export function isHomeBatteryReadingFresh(reading: {
   now: number;
   offline?: boolean;
 }): boolean {
-  if (reading.offline) return false;
-  if (typeof reading.value !== "number" || !Number.isFinite(reading.value)) return false;
-  if (reading.value === 0) return true;
-  return reading.reportedAt !== null && reading.now - reading.reportedAt <= reading.budgetMs;
+  if (reading.offline || reading.reportedAt === null) return false;
+  if (homeBatteryWatts(reading.value) === null) return false;
+  const ageMs = reading.now - reading.reportedAt;
+  return ageMs >= -FUTURE_SLACK_MS && ageMs <= reading.budgetMs;
 }
 
 /** Stored on the battery, per minute: energy in and out (Wh, both positive). */

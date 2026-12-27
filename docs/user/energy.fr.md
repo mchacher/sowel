@@ -141,9 +141,8 @@ source et chacune avec son propre âge. Il dit l'une de ces trois choses :
   rien.
 - **« plus de connexion depuis 20 min »** : l'appareil du compteur a quitté le réseau.
 
-Une batterie domestique est surveillée comme les compteurs, à une différence près : au repos, elle peut
-rester à 0 W pendant des heures sans rien envoyer, et cela ne déclenche rien. Elle n'est jamais dite
-figée non plus, car une batterie qui charge à sa limite garde longtemps la même valeur.
+Une batterie domestique est surveillée comme les compteurs, à une différence près : elle n'est jamais dite
+figée, car une batterie qui charge à sa limite garde longtemps la même valeur.
 
 Seules les mesures de puissance dessinées par le diagramme sont surveillées : un compteur simplement
 en retard sur une tension ou un index d'énergie ne déclenche rien ici.

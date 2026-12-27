@@ -96,8 +96,9 @@ describe.each(Object.keys(SURFACES))("the home battery on the %s", (surface) => 
     expect(discharging).toContain("81%");
   });
 
-  it("says at rest, after hours at 0 W too", () => {
-    expect(text(surface, battery(0, 10, { ageMin: 600 }))).toContain("At rest");
+  it("says at rest while 0 W is reported, and no longer once it is not", () => {
+    expect(text(surface, battery(0, 10))).toContain("At rest");
+    expect(text(surface, battery(0, 10, { ageMin: 600 }))).not.toContain("At rest");
   });
 
   it("shows the age of a silent battery instead of its last power", () => {

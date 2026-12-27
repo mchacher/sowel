@@ -139,9 +139,8 @@ each with its own age. It says one of three things:
   through a clear noon says nothing.
 - **"no connection for 20 min"**: the meter's device has dropped off the network altogether.
 
-A home battery is watched like the meters, with one difference: at rest it may hold 0 W for hours
-without sending anything, and that raises nothing. It is never called stuck either, since a battery
-charging at its limit holds one value for a long time.
+A home battery is watched like the meters, with one difference: it is never called stuck, since a
+battery charging at its limit holds one value for a long time.
 
 Only the power readings the diagram draws are watched, so a meter that is merely late on a voltage
 or energy reading raises nothing here.

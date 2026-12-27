@@ -320,7 +320,7 @@ Deux conséquences à connaître :
 
 #### Avec une batterie domestique (spec 258)
 
-Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. Un relevé d'exactement 0 W n'est jamais un silence.
+Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. 0 W ne fait pas exception, et une puissance au-delà de 100 kW n'est pas un relevé (`isHomeBatteryReadingFresh`).
 
 Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage l'énergie entre les sources.
 

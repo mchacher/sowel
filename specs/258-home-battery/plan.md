@@ -114,7 +114,7 @@ It drives the **real** event bus, arbiter, integrator, household writer and hist
 | S6  | Night charge from the grid, off-peak                                     | No grant; bill at the off-peak price; not consumption                |
 | S7  | Load below the battery, sun dropping slowly                              | Loss measured in kWh, reported (known limit)                         |
 | S8  | Battery silent for 20 minutes, then back                                 | Grants withdrawn, no grant during the silence, normal recovery       |
-| S9  | Battery reporting on change only, 0 W all night                          | Not taken for silent                                                 |
+| S9  | Plugin that stops while the battery rests at 0 W, a load running         | Grant withdrawn, nothing taken from the battery                      |
 | S10 | Battery full, then empty                                                 | Real export and real import seen as such                             |
 | S11 | Inertial load that stops 20 minutes late                                 | No false "revoke not honoured"                                       |
 | S12 | Three combinations of reaction delay (0 to 10 s) and cadence (1 to 60 s) | Same grants, within one hold; no flapping                            |

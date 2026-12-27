@@ -166,7 +166,7 @@ A **home battery** stores electricity for the whole house: it charges on the sun
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
 - **Check the direction once**, on the equipment's page: if the maker's app says the opposite, the plugin sends the wrong sign, and the house's consumption is wrong with it.
-- **A battery that goes silent** shows « – » and the age of its last reading instead of a power, and keeps its last level. A battery at rest may stay silent at 0 W: it still reads **At rest**.
+- **A battery that goes silent** shows « – » and the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
 
 Sowel shows the battery and does not control it. The type is not offered in the creation form yet.
 

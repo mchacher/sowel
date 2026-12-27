@@ -48,8 +48,11 @@ describe("detectLiveStaleness with a home battery", () => {
     expect(judge(battery(1900, 3 * MIN, { budgetMs: 2 * MIN }))).toHaveLength(1);
   });
 
-  it("does not take 0 W held all night for silence", () => {
-    expect(judge(battery(0, 9 * 60 * MIN))).toEqual([]);
+  it("takes 0 W no longer reported for silence", () => {
+    expect(judge(battery(0, 5_000))).toEqual([]);
+    expect(judge(battery(0, 9 * 60 * MIN))).toEqual([
+      { source: "battery", mode: "stale", since: ago(9 * 60 * MIN) },
+    ]);
   });
 
   it("does not call a battery charging at its limit frozen", () => {
