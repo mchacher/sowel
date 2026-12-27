@@ -145,6 +145,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
   awning: ["shutter_position"],
   // Spec 190 — a door's end-state word (OPEN / CLOSED / …) arrives as a generic enum.
   door: ["shutter_position", "generic"],
+  // Spec 257 — a window binds like a door.
+  window: ["shutter_position", "generic"],
   switch: ["light_state"],
   sensor: [
     "temperature",
@@ -288,6 +290,7 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   shutter: ["position", "state", "target_position"],
   awning: ["position", "state", "target_position"],
   door: ["position", "state", "target_position"],
+  window: ["position", "state", "target_position"],
   switch: ["state", "on", "R1", "R2", "R3", "R4"],
   button: [],
   // thermostat: no entry on purpose — see BIND_ALL_ORDER_TYPES (spec 177).
@@ -708,7 +711,9 @@ export function computeBindingPlan(
         if (!allowedData.has(data.key)) continue;
         // Spec 190 — a door's end-state word is read under `state`, whatever
         // the device calls it (`door`, `status`…).
-        const doorWord = equipmentType === "door" && isDoorEndStateData(data, chosen.orderKeys);
+        const doorWord =
+          (equipmentType === "door" || equipmentType === "window") &&
+          isDoorEndStateData(data, chosen.orderKeys);
         pushData(
           device,
           data,

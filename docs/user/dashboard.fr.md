@@ -74,6 +74,7 @@ Affiche les données agrégées d'une zone entière. Vous choisissez quelle **fa
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Lumières**  | Nombre de lumières allumées / total, avec une action rapide "tout éteindre"                                                                                                                                         |
 | **Volets**    | Nombre de volets ouverts / total, position moyenne                                                                                                                                                                  |
+| **Fenêtres**  | Nombre de fenêtres ouvertes / total, avec ouvrir, stop et fermer pour toutes les fenêtres de la zone et de ses sous-zones                                                                                           |
 | **Chauffage** | Température moyenne, statut de chauffage ; avec des radiateurs, leur mode commun (ou « Mixte ») et un bouton flamme pour tous les mettre dans un mode ; le bouton marche/arrêt seulement si la zone a un thermostat |
 | **Capteurs**  | Température et humidité moyennes, statut de mouvement ; ouvre un panneau avec chaque capteur                                                                                                                        |
 

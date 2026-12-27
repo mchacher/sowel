@@ -12,6 +12,11 @@ const DOOR_STATE_PILL: Record<Exclude<DoorState, "unknown">, DoorPill> = {
   fault: { key: "controls.doorFault", className: "text-error bg-error/10" },
 };
 
+/** Spec 257 — a door and a motorised window share the state rule and its words. */
+export function isDoorLike(type: string): boolean {
+  return type === "door" || type === "window";
+}
+
 export interface DoorPill {
   /** i18n key of the label. */
   key: string;
@@ -19,9 +24,13 @@ export interface DoorPill {
   className: string;
 }
 
-/** The word pill of a door, or null when it is not a door or says nothing known. */
+/**
+ * The word pill of a door or a window (spec 257: same rule, and « fenêtre » is
+ * feminine like « porte », so the words are shared), or null when the equipment
+ * is neither or says nothing known.
+ */
 export function doorWordPill(equipment: EquipmentWithDetails): DoorPill | null {
-  if (equipment.type !== "door") return null;
+  if (!isDoorLike(equipment.type)) return null;
   const word = doorState(equipment.dataBindings.filter((db) => db.alias === "state"));
   return word === "unknown" ? null : DOOR_STATE_PILL[word];
 }

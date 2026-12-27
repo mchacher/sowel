@@ -555,6 +555,27 @@ describe("CompactEquipmentCard — state in the row icon (#1163)", () => {
   });
 });
 
+describe("CompactEquipmentCard — window (spec 257)", () => {
+  const velux = (bindings: EquipmentWithDetails["dataBindings"]) =>
+    makeEquipment("window", [], {
+      name: "Velux",
+      dataBindings: bindings,
+      orderBindings: [
+        orderBinding("state", { category: "shutter_move", enumValues: ["OPEN", "STOP", "CLOSE"] }),
+      ],
+    });
+
+  it("names a closed window in the feminine word", () => {
+    renderCard(velux([dataBinding("position", 0, { category: "shutter_position" })]));
+    expect(screen.getAllByText(/^(Fermée|Closed)$/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a window's fault word", () => {
+    renderCard(velux([dataBinding("state", "FAULT")]));
+    expect(screen.getAllByText(/^(Défaut|Fault)$/).length).toBeGreaterThan(0);
+  });
+});
+
 describe("CompactEquipmentCard — door, awning and pool cover state icons (#1163)", () => {
   const door = (bindings: EquipmentWithDetails["dataBindings"]) =>
     makeEquipment("door", [], {

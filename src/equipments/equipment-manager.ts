@@ -112,6 +112,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "shutter",
   "awning",
   "door",
+  "window",
   "switch",
   "sensor",
   "button",
@@ -2285,6 +2286,10 @@ export class EquipmentManager {
     allAwningsRetract: { types: ["awning"], orderCategory: "shutter_move", value: "OPEN" },
     allAwningsStop: { types: ["awning"], orderCategory: "shutter_move", value: "STOP" },
     allAwningsExtend: { types: ["awning"], orderCategory: "shutter_move", value: "CLOSE" },
+    // Spec 257 — motorised windows, apart from the shutters and awnings.
+    allWindowsOpen: { types: ["window"], orderCategory: "shutter_move", value: "OPEN" },
+    allWindowsStop: { types: ["window"], orderCategory: "shutter_move", value: "STOP" },
+    allWindowsClose: { types: ["window"], orderCategory: "shutter_move", value: "CLOSE" },
     allThermostatsPowerOn: { types: ["thermostat"], orderCategory: "toggle_power", value: true },
     allThermostatsPowerOff: { types: ["thermostat"], orderCategory: "toggle_power", value: false },
     allThermostatsSetpoint: {

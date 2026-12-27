@@ -45,6 +45,8 @@ interface Accumulator {
   shuttersTotal: number;
   doorsOpen: number;
   doorsTotal: number;
+  windowsOpen: number;
+  windowsTotal: number;
   waterValvesOpen: number;
   waterValvesTotal: number;
   waterFlowSum: number;
@@ -85,6 +87,8 @@ function emptyAccumulator(): Accumulator {
     shuttersTotal: 0,
     doorsOpen: 0,
     doorsTotal: 0,
+    windowsOpen: 0,
+    windowsTotal: 0,
     waterValvesOpen: 0,
     waterValvesTotal: 0,
     waterFlowSum: 0,
@@ -130,6 +134,8 @@ function mergeAccumulators(a: Accumulator, b: Accumulator): Accumulator {
     shuttersTotal: a.shuttersTotal + b.shuttersTotal,
     doorsOpen: a.doorsOpen + b.doorsOpen,
     doorsTotal: a.doorsTotal + b.doorsTotal,
+    windowsOpen: a.windowsOpen + b.windowsOpen,
+    windowsTotal: a.windowsTotal + b.windowsTotal,
     waterValvesOpen: a.waterValvesOpen + b.waterValvesOpen,
     waterValvesTotal: a.waterValvesTotal + b.waterValvesTotal,
     waterFlowSum: a.waterFlowSum + b.waterFlowSum,
@@ -169,6 +175,8 @@ function accumulatorToPublic(acc: Accumulator): ZoneAggregatedData {
         : null,
     doorsOpen: acc.doorsOpen,
     doorsTotal: acc.doorsTotal,
+    windowsOpen: acc.windowsOpen,
+    windowsTotal: acc.windowsTotal,
     waterValvesOpen: acc.waterValvesOpen,
     waterValvesTotal: acc.waterValvesTotal,
     waterFlowTotal: acc.waterFlowHasData ? Math.round(acc.waterFlowSum * 100) / 100 : null,
@@ -217,6 +225,8 @@ function aggregatedDataEqual(a: ZoneAggregatedData, b: ZoneAggregatedData): bool
     a.averageShutterPosition === b.averageShutterPosition &&
     a.doorsOpen === b.doorsOpen &&
     a.doorsTotal === b.doorsTotal &&
+    a.windowsOpen === b.windowsOpen &&
+    a.windowsTotal === b.windowsTotal &&
     a.waterValvesOpen === b.waterValvesOpen &&
     a.waterValvesTotal === b.waterValvesTotal &&
     a.waterFlowTotal === b.waterFlowTotal &&
@@ -623,6 +633,7 @@ export class ZoneAggregator {
         this.accumulateWaterValve(acc, bindings);
       } else {
         if (equipment.type === "door") this.accumulateDoor(acc, bindings);
+        if (equipment.type === "window") this.accumulateWindow(acc, bindings);
         this.accumulateBindings(acc, bindings, equipment.type);
       }
     }
@@ -734,6 +745,15 @@ export class ZoneAggregator {
   private accumulateDoor(acc: Accumulator, bindings: DataBindingWithValue[]): void {
     acc.doorsTotal += 1;
     if (isDoorOpenForCount(doorState(bindings))) acc.doorsOpen += 1;
+  }
+
+  /**
+   * Spec 257 — count a motorised window by the door's rule, on its own counters:
+   * never in the shutter counts, never in `openWindows` (contact sensors).
+   */
+  private accumulateWindow(acc: Accumulator, bindings: DataBindingWithValue[]): void {
+    acc.windowsTotal += 1;
+    if (isDoorOpenForCount(doorState(bindings))) acc.windowsOpen += 1;
   }
 
   /**

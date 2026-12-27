@@ -428,6 +428,7 @@ const RESOLVERS: Readonly<Record<EquipmentType, readonly Resolver[]>> = {
   vmc: [vmcSpeed],
   shutter: [opening],
   door: [opening],
+  window: [opening],
   pool_cover: [opening],
   awning: [awning],
   gate: [gate],

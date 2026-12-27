@@ -34,6 +34,8 @@ const data: ZoneAggregatedData = {
   averageShutterPosition: null,
   doorsOpen: 0,
   doorsTotal: 0,
+  windowsOpen: 0,
+  windowsTotal: 0,
   waterValvesOpen: 0,
   waterValvesTotal: 0,
   waterFlowTotal: null,

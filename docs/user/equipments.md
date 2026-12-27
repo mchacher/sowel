@@ -20,7 +20,7 @@ Go to **Administration > Equipments** and click **Add Equipment**.
 | Description | No       | A note for yourself                                                    |
 
 !!! info "Type cannot be changed after creation"
-Choose the type carefully -- it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning and a door can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
+Choose the type carefully -- it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
 
 ### Step 2: Select devices
 
@@ -53,7 +53,7 @@ Every type belongs to a **family**: what the equipment acts on or measures. The 
 | Family (colour)       | Types                                                         |
 | --------------------- | ------------------------------------------------------------- |
 | **Lights** (amber)    | on/off, dimmable and colour lights                            |
-| **Openings** (indigo) | shutter, awning, door, gate, pool cover                       |
+| **Openings** (indigo) | shutter, awning, door, window, gate, pool cover               |
 | **Climate** (brick)   | thermostat, radiator, VMC                                     |
 | **Water** (teal)      | water valve, pool pump, pool heat pump, water heater          |
 | **Energy** (green)    | energy meters, solar panel, UPS, EV charger, electric vehicle |
@@ -79,8 +79,11 @@ A **plug or relay** can be given a family, because the same plug drives a radiat
 | ----------- | ------------------------------------------ | ------------------------------------------ |
 | **Shutter** | Open / Stop / Close + position display     | position (0% = closed, 100% = open)        |
 | **Awning**  | Retract / Stop / Extend + position display | position (0% = retracted, 100% = deployed) |
+| **Window**  | Open / Stop / Close + state pill           | position (0% = closed) and/or end state    |
 
 Awnings share the shutter control surface (same position binding, same OPEN/STOP/CLOSE buttons) but speak the awning vocabulary throughout the UI: _Déployé / Rétracté_ state pills, _Déployer / Rétracter_ button labels, dedicated "Stores bannes" group in the zone view. Mapping: RF-up = retract = position 0, RF-down = deploy = position 100. See the [somfy-rts plugin](https://github.com/mchacher/sowel-plugin-somfy-rts) for an integration example that handles both shutter and awning families against the same Somfy RTS hardware.
+
+A **window** is a motorised window, such as a Velux roof window driven through a Somfy TaHoma box. It binds and is driven like a door: Open / Stop / Close, a slider when a position order is bound, and the door's state pill (Open, Closed, Moving, Fault; the position when no word is reported). It is listed with the other openings in the zone view, but it is counted on its own: the zone shows a windows pill (« 1/5 »), apart from the shutters and from the window contact sensors, and no « close all shutters » command ever reaches it. The zone commands **Open all windows**, **Stop** and **Close all windows** act on the windows of the zone and its sub-zones only. A window open by even 5 % counts as open.
 
 ### Climate
 
@@ -128,8 +131,8 @@ A **door** is a motorised door that takes explicit Open / Close / Stop orders an
 
 The pill reads the door's own word first (Open, Closed, Moving, Fault), and its position when it reports no word. In a zone count, a door is open unless it is proven closed: moving or in fault counts as open, an unknown state does not.
 
-!!! tip "Turning a shutter into a door"
-A shutter, an awning and a door can be switched into one another from the equipment's **Edit** form: the type selector offers those three. The equipment keeps its bindings, history, recipes and dashboard tiles. For every other type the selector stays locked. A recipe whose slot only accepts shutters keeps running, but its picker no longer offers the equipment the next time you edit it.
+!!! tip "Turning a shutter into a door or a window"
+A shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form: the type selector offers those four. The equipment keeps its bindings, history, recipes and dashboard tiles. For every other type the selector stays locked. A recipe whose slot only accepts shutters keeps running, but its picker no longer offers the equipment the next time you edit it.
 
 ### Sensors
 
@@ -388,7 +391,7 @@ A gate's contact usually proves it is closed and only suggests it is open. If yo
 
 For two kinds of order, Sowel reads what the device reports afterwards to tell whether the order
 moved something, and says so in one line under the tile's name (desktop, phone and timed tile) and
-on the equipment page. It is on by default for a **gate** and a **door**, off for a shutter or an
+on the equipment page. It is on by default for a **gate** and a **door**, off for a shutter, a window or an
 awning; an admin switches it per equipment on the equipment page (« Follow order outcomes »).
 
 - **A gate impulse** — an order whose value is `pulse` on a gate — when the gate's state is known
