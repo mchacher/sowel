@@ -12,6 +12,8 @@ npx tsx scripts/energy/<script>.ts [args]
 la consommation refusent de tourner : `backfill-range`, `backfill-production`, `backfill-from-legrand`,
 `backfill-shelly-archive`, `recompute-household-energy`, `aggregate-today`, `rebuild-daily`. Ils ne
 connaissent que le compteur réseau et le compteur solaire, et remplaceraient des chiffres justes.
+Une batterie supprimée ne laisse pas de trace en base : ne pas les lancer sur une période où la maison
+en avait une.
 
 ## Architecture InfluxDB
 
