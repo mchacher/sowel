@@ -402,6 +402,16 @@ describe("the reconcile", () => {
     expect(lamp.type).toBe("sensor");
   });
 
+  it("mirrors the box's home battery as a sensor, the house's slot stays free (spec 258)", async () => {
+    box.snapshot.equipments.find((e) => e.id === RECORDED_IDS.lamp)!.type = "home_battery";
+    await attach();
+    const mirrored = equipments.getById(byRemote("equipments", RECORDED_IDS.lamp)!)!;
+    expect(mirrored.type).toBe("sensor");
+    expect(() =>
+      equipments.create({ name: "Batterie", type: "home_battery", zoneId: ROOT_ZONE_ID }),
+    ).not.toThrow();
+  });
+
   it("mirrors the box's main energy meter as an energy meter, Sowel's or not", async () => {
     await attach();
     const meter = equipments.getById(byRemote("equipments", RECORDED_IDS.meter)!)!;

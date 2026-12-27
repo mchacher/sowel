@@ -871,6 +871,9 @@ export class AnnexMirror {
   private mirroredType(boxType: string): EquipmentType {
     if (!isKnownEquipmentType(boxType)) return UNKNOWN_TYPE_FALLBACK;
     if (SINGLE_METER_TYPES.has(boxType)) return "energy_meter";
+    // Spec 258 — the annex's battery is not the house's. A `sensor` and not an
+    // `energy_meter`: that type counts as a submeter on its own.
+    if (boxType === "home_battery") return "sensor";
     return boxType;
   }
 

@@ -27,12 +27,12 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice A: contract and test bench
 
-- [ ] A.1 Contract module, type, categories, history defaults, validation of values
-- [ ] A.2 Binding candidates, non-submeter type, energy family, annex battery mirrored as a `sensor`
-- [ ] A.3 One enabled battery per house (409)
-- [ ] A.4 `splitHomeFlows` and its tests
-- [ ] A.5 The test bench: `home-energy-sim.ts` (below), first run on the current code
-- [ ] A.6 Reference recordings of the current code, without a battery
+- [x] A.1 Contract module, type, categories, history defaults, validation of values
+- [x] A.2 Binding candidates, non-submeter type, energy family, annex battery mirrored as a `sensor`
+- [x] A.3 One enabled battery per house (409)
+- [x] A.4 `splitHomeFlows` and its tests
+- [x] A.5 The test bench: `home-energy-sim.ts` (below), first run on the current code
+- [x] A.6 Reference recordings of the current code, without a battery
 
 ### Slice B: Live
 

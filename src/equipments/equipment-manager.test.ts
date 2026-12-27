@@ -1646,6 +1646,67 @@ describe("EquipmentManager", () => {
       expect(manager.getById(eq.id)?.energyProfile ?? null).toBeNull();
     });
 
+    it("binds a home battery by category, without its orders (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const { deviceId } = seedDevice(db, {
+        name: "Pack",
+        dataKeys: [
+          { key: "power", type: "number", category: "battery_power" },
+          { key: "electricLevel", type: "number", category: "home_battery_level" },
+          { key: "cycles", type: "number", category: "generic" },
+        ],
+        orderKeys: [{ key: "outputLimit", type: "number" }],
+      });
+      const eq = manager.createWithAutoBindings({
+        name: "Batterie",
+        type: "home_battery",
+        zoneId: zone.id,
+        deviceIds: [deviceId],
+      });
+      expect(Object.fromEntries(eq.dataBindings.map((b) => [b.key, b.alias]))).toEqual({
+        power: "battery_power",
+        electricLevel: "battery_level",
+        cycles: "cycles",
+      });
+      expect(eq.orderBindings).toEqual([]);
+    });
+
+    it("accepts one enabled home battery, whatever the way in (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const first = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
+      const second = () => manager.create({ name: "Autre", type: "home_battery", zoneId: zone.id });
+      expect(second).toThrow("A home battery already exists: Batterie");
+      try {
+        second();
+      } catch (err) {
+        expect((err as EquipmentError).status).toBe(409);
+      }
+
+      // Its own update is not a second one.
+      expect(manager.update(first.id, { name: "Batterie 2" })!.name).toBe("Batterie 2");
+
+      // Replaced: the old one is disabled, then cannot be enabled again.
+      manager.update(first.id, { enabled: false });
+      const other = second();
+      expect(() => manager.update(first.id, { enabled: true })).toThrow(EquipmentError);
+      expect(manager.getById(first.id)!.enabled).toBe(false);
+
+      // Nor by a type change.
+      const sensor = manager.create({ name: "Capteur", type: "sensor", zoneId: zone.id });
+      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(EquipmentError);
+      manager.delete(other.id);
+      expect(manager.update(sensor.id, { type: "home_battery" })!.type).toBe("home_battery");
+    });
+
+    it("never keeps an energy profile on a home battery (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const eq = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
+      manager.update(eq.id, {
+        energyProfile: { class: "deferrable", nominalPowerW: 1800, minOnS: 600, minOffS: 300 },
+      });
+      expect(manager.getById(eq.id)?.energyProfile ?? null).toBeNull();
+    });
+
     it("VMC speed order decomposes to break-before-make relay orders (spec 153)", async () => {
       const zone = zoneManager.create({ name: "Buanderie" });
       const eq = manager.create({ name: "VMC", type: "vmc", zoneId: zone.id });

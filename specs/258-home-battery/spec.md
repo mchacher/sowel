@@ -109,7 +109,7 @@ With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `s
 - `autoconso` stays a part of the consumption. `pricing.ts` and `bilan.ts` both rely on it. The sun stored in the battery is `charged − from_grid`, shown apart.
 - The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills.
 - `HomeBatteryIntegrator` is the only author of `charged` and `discharged`; `SelfConsumptionWriter` of everything else.
-- **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. The missing minutes count no charge and no discharge.
+- **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. A reading of exactly 0 W is never silence while the device is online (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens). The missing minutes count no charge and no discharge.
 - The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
 - A battery delta can land after its minute has closed. With a battery, a minute closes 60 s after its end, so each delta counts in its own minute. Without a battery the closing rule does not change.
 - The writer runs with a grid meter and **a production meter or a battery**. Today it needs a production meter; a battery charged at off-peak hours without panels is a valid home. `HistoryWriter` gives up the grid series under the same condition, from one shared predicate.
