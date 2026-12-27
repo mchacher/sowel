@@ -55,3 +55,17 @@ export function isHomeBatteryReadingFresh(reading: {
   if (reading.value === 0) return true;
   return reading.reportedAt !== null && reading.now - reading.reportedAt <= reading.budgetMs;
 }
+
+/** Stored on the battery, per minute: energy in and out (Wh, both positive). */
+export const HOME_BATTERY_SERIES = { charged: "charged", discharged: "discharged" } as const;
+
+/**
+ * Stored on the grid meter in a home with a battery, per minute (Wh). They live
+ * there and not on the battery so that deleting it never changes a past bill.
+ */
+export const GRID_BATTERY_SERIES = {
+  importHp: "grid_hp",
+  importHc: "grid_hc",
+  batteryToHouse: "battery_to_house",
+  batteryFromGrid: "battery_from_grid",
+} as const;

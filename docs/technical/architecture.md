@@ -327,13 +327,36 @@ The two writers close their per-minute buckets on different triggers -- `History
 
 - **With an `energy_production_meter` configured**, `SelfConsumptionWriter` is their sole writer (household semantic), and `HistoryWriter` skips exactly those three aliases on the `main_energy_meter`. It keeps writing everything else: power, voltage, `energy_forward` / `energy_reverse`, every sub-meter, and the solar meter's own energy.
 - **Solo grid (no production meter)**, `SelfConsumptionWriter` is inert and `HistoryWriter` writes the raw accumulated grid energy as usual.
+- **With a home battery** (spec 258), `SelfConsumptionWriter` owns them too, production meter or not. It also takes over the production meter's `autoconso` / `injection` when the meter reports them itself.
 
-Ownership follows the equipment cache, so adding or removing the production meter at runtime hands the series over without a restart.
+Ownership follows the equipment cache, so adding or removing the production meter or the battery at runtime hands the series over without a restart. Both writers read the same predicate, `ownsGridSeries` (`src/energy/household-inputs.ts`).
 
 Two consequences worth knowing:
 
 - Every minute that saw a grid tick is written. A minute with no solar tick is not a hole: it is a pure grid import (`autoconso = 0`). Only a solar-only minute is dropped -- injection is undefined without the grid side.
 - Ticks carrying an explicit `sourceTimestamp` (plugins that post aligned historical windows, e.g. 30-min Netatmo/Legrand windows) are already aggregated, so `HistoryWriter` writes them through unchanged and the HP/HC split is classified over 30 minutes rather than the 60 s of a live bucket.
+
+#### With a home battery (spec 258)
+
+`HomeBatteryIntegrator` turns the battery's power (positive while charging) into `charged` and `discharged`, one point of each a minute on the battery. The power is linear between two readings, cut at each minute and at each change of sign. The last reading is held while it is within its freshness budget; past it, or when the device is offline, the minutes have no point. A reading of exactly 0 W is never silence.
+
+`SelfConsumptionWriter` then reads three inputs, and `splitHomeFlows` (`src/shared/home-flows.ts`) shares the minute: the house takes the sun first, then the battery, then the grid; the battery takes the sun left over, then the grid. No other code shares energy between sources.
+
+| Equipment  | Alias                    | Meaning with a battery                                          |
+| ---------- | ------------------------ | --------------------------------------------------------------- |
+| Grid meter | `energy`, `energy_hp/hc` | What the house used, the battery's charge and discharge removed |
+| Grid meter | `grid_hp`, `grid_hc`     | What was bought, by tariff                                      |
+| Grid meter | `battery_to_house`       | What the battery gave the house                                 |
+| Grid meter | `battery_from_grid`      | What was bought to charge the battery                           |
+| Production | `autoconso`, `injection` | The sun used directly by the house; the export                  |
+| Battery    | `charged`, `discharged`  | Energy in and out                                               |
+
+The shares are on the grid meter so that deleting the battery changes no past figure. In every minute, `energy - autoconso - battery_to_house + battery_from_grid` equals `grid_hp + grid_hc`.
+
+- A minute closes 60 s after its end, so the battery's delta counts in its own minute. Without a battery it closes on the first tick of the next one, as before.
+- A live grid delta that covers several minutes (a cloud meter polled every 5 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back.
+- An aligned 30-minute window takes the battery's minutes of that window, kept in memory for 48 hours. A restart loses them: the windows of the hours before it are then counted without the battery.
+- The repair scripts of `scripts/energy/` that rewrite the household series refuse to run in a home with a battery.
 
 ---
 
