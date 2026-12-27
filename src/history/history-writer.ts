@@ -6,7 +6,9 @@ import type { DataCategory } from "../shared/types.js";
 import { TariffClassifier } from "../energy/tariff-classifier.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import { DEFAULT_RETENTION, Point } from "../core/influx-client.js";
+import { findHomeBattery, ownsGridSeries } from "../energy/household-inputs.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
+import { HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 
 // ============================================================
@@ -112,14 +114,24 @@ export class HistoryWriter {
   /**
    * main_energy_meter ids whose `energy` / `energy_hp` / `energy_hc` series
    * are owned by the SelfConsumptionWriter. One authority per series: when an
-   * energy_production_meter is configured, the SelfConsumptionWriter writes
-   * the grid meter's household-semantic energy and this writer must not
+   * energy_production_meter or a home battery (spec 258) is configured, the
+   * SelfConsumptionWriter writes the grid meter's household-semantic energy and this writer must not
    * touch those three aliases — two writers upserting the same points on
    * different flush triggers is a last-write-wins race. Refreshed with the
    * equipment cache, so adding/removing the production meter at runtime
    * hands ownership over without a restart.
    */
   private gridEnergyOwnedElsewhere: Set<string> = new Set();
+
+  /**
+   * Spec 258: energy_production_meter ids whose `autoconso` / `injection` are
+   * left to the SelfConsumptionWriter. A meter that reports them itself counts
+   * the sun stored in the battery as used by the house.
+   */
+  private solarSplitOwnedElsewhere: Set<string> = new Set();
+
+  /** Spec 258: the home battery, whose `charged` / `discharged` come from its integrator. */
+  private homeBatteryId: string | null = null;
 
   /** Sweeper for energy buckets whose minute has elapsed without new ticks. */
   private energyFlushTimer: ReturnType<typeof setInterval> | null = null;
@@ -244,16 +256,18 @@ export class HistoryWriter {
     this.historizedBindings.clear();
     this.bindingMeta.clear();
     this.gridEnergyOwnedElsewhere.clear();
+    this.solarSplitOwnedElsewhere.clear();
 
     const equipments = this.equipmentManager.getAll();
 
-    const hasProductionMeter = equipments.some(
-      (eq) => eq.type === "energy_production_meter" && eq.enabled,
-    );
-    if (hasProductionMeter) {
+    this.homeBatteryId = findHomeBattery(equipments)?.id ?? null;
+    if (ownsGridSeries(equipments)) {
+      const hasBattery = this.homeBatteryId !== null;
       for (const eq of equipments) {
-        if (eq.type === "main_energy_meter" && eq.enabled) {
-          this.gridEnergyOwnedElsewhere.add(eq.id);
+        if (!eq.enabled) continue;
+        if (eq.type === "main_energy_meter") this.gridEnergyOwnedElsewhere.add(eq.id);
+        if (hasBattery && eq.type === "energy_production_meter") {
+          this.solarSplitOwnedElsewhere.add(eq.id);
         }
       }
     }
@@ -311,6 +325,18 @@ export class HistoryWriter {
     if (
       this.gridEnergyOwnedElsewhere.has(equipmentId) &&
       (alias === "energy" || alias === "energy_hp" || alias === "energy_hc")
+    ) {
+      return;
+    }
+    if (
+      this.solarSplitOwnedElsewhere.has(equipmentId) &&
+      (alias === "autoconso" || alias === "injection")
+    ) {
+      return;
+    }
+    if (
+      equipmentId === this.homeBatteryId &&
+      (alias === HOME_BATTERY_SERIES.charged || alias === HOME_BATTERY_SERIES.discharged)
     ) {
       return;
     }

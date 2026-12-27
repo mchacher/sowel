@@ -5,6 +5,9 @@ import type { InfluxClient } from "../core/influx-client.js";
 import type { TariffClassifier } from "./tariff-classifier.js";
 import { Point } from "../core/influx-client.js";
 import { countsLocalProduction } from "../equipments/metering.js";
+import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
+import { splitHomeFlows } from "../shared/home-flows.js";
+import { findHomeBattery, ownsGridSeries } from "./household-inputs.js";
 
 /** How often a bucket left open by a silent stream is swept out (ms). */
 const FLUSH_INTERVAL_MS = 60_000;
@@ -14,6 +17,30 @@ const LIVE_WINDOW_S = 60;
 
 /** Tariff window of a plugin-supplied aligned historical window (s). */
 const ALIGNED_WINDOW_S = 1800;
+
+/**
+ * Spec 258: with a battery, a minute closes this long after its end. The
+ * battery's delta lands up to 40 s late, and must count in its own minute.
+ */
+const BATTERY_CLOSE_DELAY_S = 60;
+
+/**
+ * Spec 258: how far back a minute takes the sun and the battery of the minutes
+ * the grid meter skipped (a cloud meter polled every 5 or 10 minutes).
+ */
+const CARRY_MAX_S = 1800;
+
+/** Battery minutes kept for an aligned window that arrives late (s). */
+const BATTERY_KEEP_S = 48 * 3600;
+
+type EnergyRole = "grid" | "solar" | "local" | "battery";
+
+const INPUT_ALIASES: ReadonlySet<string> = new Set([
+  "energy",
+  "production",
+  HOME_BATTERY_SERIES.charged,
+  HOME_BATTERY_SERIES.discharged,
+]);
 
 /**
  * One minute of paired Grid + Solar energy, accumulated.
@@ -41,6 +68,12 @@ interface MinuteBucket {
    * classifying it as one minute would mis-prorate a tariff transition.
    */
   windowS: number;
+  /** The grid side is a plugin's aligned window, not a live minute. */
+  aligned: boolean;
+  /** Spec 258: a tick landed here while the home had a battery. */
+  battery: boolean;
+  /** When the last tick landed (epoch s): windows of one poll come together. */
+  lastTickS: number;
 }
 
 /**
@@ -101,6 +134,11 @@ interface MinuteBucket {
  * Solo Grid (no production_meter): the writer is inert and the
  * HistoryWriter writes the grid `energy` / hp / hc as before — that's the
  * right answer when there's no solar to overlay.
+ *
+ * With a home battery (spec 258) the battery is a third input, the shares come
+ * from `splitHomeFlows`, and the writer also runs without a production meter.
+ * It then adds, on the grid meter, `grid_hp` / `grid_hc` (what was bought) and
+ * `battery_to_house` / `battery_from_grid`. A minute closes 60 s after its end.
  */
 export class SelfConsumptionWriter {
   private readonly logger: Logger;
@@ -109,8 +147,21 @@ export class SelfConsumptionWriter {
   private readonly influxClient: InfluxClient;
   private readonly tariffClassifier: TariffClassifier;
 
-  /** The minute currently being accumulated, or null before the first tick. */
-  private bucket: MinuteBucket | null = null;
+  /**
+   * The minutes being accumulated, by start. One at most without a battery;
+   * with one, the minutes waiting for the battery's delta are here too.
+   */
+  private readonly open = new Map<number, MinuteBucket>();
+
+  /** Spec 258: the enabled home battery, and whether the grid series are ours. */
+  private batteryId: string | null = null;
+  private ownsGrid = false;
+
+  /** Spec 258: signed battery energy (Wh, positive charging) by minute. */
+  private readonly batteryWh = new Map<number, number>();
+
+  /** Spec 258: sun of the minutes closed without a grid tick, with a battery. */
+  private carriedSolar: { minuteS: number; wh: number }[] = [];
 
   /**
    * Spec 195 — local production of minutes that closed without a grid tick.
@@ -139,14 +190,30 @@ export class SelfConsumptionWriter {
   }
 
   init(): void {
+    this.refreshHome();
     this.unsubscribe = this.eventBus.on((event) => {
       try {
+        if (
+          event.type === "equipment.created" ||
+          event.type === "equipment.updated" ||
+          event.type === "equipment.removed"
+        ) {
+          this.refreshHome();
+          return;
+        }
         if (event.type !== "equipment.data.changed") return;
-        if (event.alias !== "energy" && event.alias !== "production") return;
+        if (!INPUT_ALIASES.has(event.alias)) return;
         if (typeof event.value !== "number") return;
 
-        const role = this.resolveEquipmentRole(event.equipmentId, event.alias);
+        const role = this.resolveEquipmentRole(event.equipmentId, event.alias, event.derived);
         if (!role) return;
+        if (role === "battery") {
+          this.addBattery(
+            event.alias === HOME_BATTERY_SERIES.charged ? event.value : -event.value,
+            event.sourceTimestamp ?? Math.floor(Date.now() / 1000),
+          );
+          return;
+        }
 
         this.accumulate(
           role,
@@ -190,12 +257,36 @@ export class SelfConsumptionWriter {
    * Also the shutdown / test hook: `force` flushes the still-open minute.
    */
   flushPending(force = false): void {
-    if (!this.bucket) return;
-    const currentMinuteS = Math.floor(Date.now() / 60_000) * 60;
-    if (!force && this.bucket.minuteS >= currentMinuteS) return;
-    const bucket = this.bucket;
-    this.bucket = null;
-    this.writeBucket(bucket);
+    const nowS = Math.floor(Date.now() / 1000);
+    const currentMinuteS = Math.floor(nowS / 60) * 60;
+    this.closeWhere(
+      (b) => force || (this.batteryId ? isSettled(b, nowS) : b.minuteS < currentMinuteS),
+    );
+  }
+
+  /** Write and forget the open minutes that `closes` picks, oldest first. */
+  private closeWhere(closes: (bucket: MinuteBucket) => boolean): void {
+    const closed = [...this.open.values()].filter(closes).sort((a, b) => a.minuteS - b.minuteS);
+    for (const bucket of closed) {
+      this.open.delete(bucket.minuteS);
+      this.writeBucket(bucket);
+    }
+  }
+
+  /**
+   * Spec 258: look for the battery again. When the grid series go back to the
+   * HistoryWriter, it writes the current minute: ours are the ones before.
+   */
+  private refreshHome(): void {
+    const equipments = this.equipmentManager.getAll();
+    const owns = ownsGridSeries(equipments);
+    if (this.ownsGrid && !owns) {
+      const currentMinuteS = Math.floor(Date.now() / 60_000) * 60;
+      // Without a battery nothing is closed early: a late tick may still come.
+      this.closeWhere((b) => b.battery && b.minuteS < currentMinuteS);
+    }
+    this.ownsGrid = owns;
+    this.batteryId = findHomeBattery(equipments)?.id ?? null;
   }
 
   /**
@@ -205,8 +296,15 @@ export class SelfConsumptionWriter {
    */
   private resolveEquipmentRole(
     equipmentId: string,
-    alias: "energy" | "production",
-  ): "grid" | "solar" | "local" | null {
+    alias: string,
+    derived: boolean | undefined,
+  ): EnergyRole | null {
+    // Spec 258: the integrator's alone, never a counter that a plugin happens to
+    // call the same. The cached id, not a lookup: a battery just removed or
+    // disabled still gives its last minute.
+    if (alias === HOME_BATTERY_SERIES.charged || alias === HOME_BATTERY_SERIES.discharged) {
+      return derived && equipmentId === this.batteryId ? "battery" : null;
+    }
     const eq = this.equipmentManager.getById(equipmentId);
     if (!eq?.enabled) return null;
     // Spec 195 — a submeter's local production is solar the production meter
@@ -223,7 +321,16 @@ export class SelfConsumptionWriter {
     return null;
   }
 
-  /** Fold one tick into the open minute, closing the previous one first. */
+  /** Spec 258: note a battery delta in the minute it is stamped with. */
+  private addBattery(signedWh: number, t: number): void {
+    const minuteS = Math.floor(t / 60) * 60;
+    this.batteryWh.set(minuteS, (this.batteryWh.get(minuteS) ?? 0) + signedWh);
+    for (const key of this.batteryWh.keys()) {
+      if (key < minuteS - BATTERY_KEEP_S) this.batteryWh.delete(key);
+    }
+  }
+
+  /** Fold one tick into its minute, closing the ones it ends first. */
   private accumulate(
     role: "grid" | "solar" | "local",
     value: number,
@@ -232,39 +339,50 @@ export class SelfConsumptionWriter {
   ): void {
     const minuteS = Math.floor(t / 60) * 60;
     const windowS = aligned ? ALIGNED_WINDOW_S : LIVE_WINDOW_S;
+    const nowS = Math.floor(Date.now() / 1000);
 
-    if (this.bucket && minuteS > this.bucket.minuteS) {
-      const closed = this.bucket;
-      this.bucket = null;
-      this.writeBucket(closed);
+    let bucket: MinuteBucket | undefined;
+    if (this.batteryId) {
+      this.closeWhere((b) => isSettled(b, nowS));
+      bucket = this.open.get(minuteS);
+    } else {
+      this.closeWhere((b) => b.minuteS < minuteS);
+      // A tick for an already-closed minute (out-of-order source timestamps)
+      // folds into the open one: misattributing a few Wh across a minute
+      // boundary beats dropping them.
+      bucket = [...this.open.values()].at(-1);
     }
-    // A tick for an already-closed minute (out-of-order source timestamps)
-    // folds into the open one: misattributing a few Wh across a minute
-    // boundary beats dropping them.
-    if (!this.bucket) {
-      this.bucket = {
+    if (!bucket) {
+      bucket = {
         minuteS,
         gridWh: 0,
         solarWh: 0,
-        localWh: this.carriedLocalWh,
+        localWh: 0,
         hasGrid: false,
         hasSolar: false,
         windowS,
+        aligned: false,
+        battery: false,
+        lastTickS: nowS,
       };
-      this.carriedLocalWh = 0;
+      this.open.set(minuteS, bucket);
     }
+    if (this.batteryId) bucket.battery = true;
+    bucket.lastTickS = nowS;
 
     if (role === "local") {
-      this.bucket.localWh += value;
+      bucket.localWh += value;
     } else if (role === "grid") {
-      this.bucket.gridWh += value;
-      this.bucket.hasGrid = true;
+      bucket.gridWh += value;
+      bucket.hasGrid = true;
       // HP/HC is classified on the household total, whose window is the grid
       // side's: it is the meter that says how much time this bucket covers.
-      this.bucket.windowS = windowS;
+      bucket.windowS = windowS;
+      bucket.aligned = aligned;
     } else {
-      this.bucket.solarWh += value;
-      this.bucket.hasSolar = true;
+      bucket.solarWh += value;
+      bucket.hasSolar = true;
+      if (!bucket.hasGrid) bucket.aligned = aligned;
     }
   }
 
@@ -276,6 +394,13 @@ export class SelfConsumptionWriter {
     // so it is dropped rather than guessed.
     if (!bucket.hasGrid) {
       this.carriedLocalWh += bucket.localWh;
+      // Spec 258: the next grid delta covers this minute, and the battery's
+      // energy is carried to it. The sun must follow, or they no longer match.
+      if (bucket.battery && !bucket.aligned && bucket.solarWh !== 0) {
+        const { minuteS, solarWh: wh } = bucket;
+        const recent = this.carriedSolar.filter((c) => c.minuteS >= minuteS - CARRY_MAX_S);
+        this.carriedSolar = [...recent, { minuteS, wh }];
+      }
       this.logger.debug(
         { minuteS: bucket.minuteS, hasSolar: bucket.hasSolar },
         "Energy minute without grid tick — no self-consumption split written",
@@ -283,23 +408,63 @@ export class SelfConsumptionWriter {
       return;
     }
 
-    const injection = Math.max(0, -bucket.gridWh);
-    const autoconso = Math.max(0, bucket.solarWh + bucket.localWh - injection);
-    const household = Math.max(0, bucket.gridWh) + autoconso;
+    const localWh = this.carriedLocalWh + bucket.localWh;
+    this.carriedLocalWh = 0;
+    // Without a production meter the sun has no series to be stored in, so it
+    // stays unknown, as it is without a battery.
+    const solar = this.findProductionEquipment()
+      ? bucket.solarWh + localWh + this.takeCarriedSolar(bucket)
+      : 0;
+    const flows = splitHomeFlows({ grid: bucket.gridWh, solar, battery: this.takeBattery(bucket) });
 
     this.writePoints({
-      autoconso,
-      injection,
-      household,
+      autoconso: flows.solarToHouse,
+      injection: flows.solarToGrid + flows.batteryToGrid,
+      household: flows.house,
+      withBattery: bucket.battery
+        ? {
+            bought: Math.max(0, bucket.gridWh),
+            toHouse: flows.batteryToHouse,
+            fromGrid: flows.gridToBattery,
+          }
+        : null,
       sourceTimestamp: bucket.minuteS,
       windowS: bucket.windowS,
     });
+  }
+
+  /** Spec 258: the sun of the skipped minutes this live minute's delta covers. */
+  private takeCarriedSolar(bucket: MinuteBucket): number {
+    if (bucket.aligned || this.carriedSolar.length === 0) return 0;
+    const carried = this.carriedSolar.filter((c) => c.minuteS >= bucket.minuteS - CARRY_MAX_S);
+    this.carriedSolar = [];
+    return carried.reduce((sum, c) => sum + c.wh, 0);
+  }
+
+  /**
+   * Spec 258: the battery's energy over what this bucket covers. An aligned
+   * window sums its own minutes. A live minute also takes the ones the grid
+   * meter skipped, and each is taken once.
+   */
+  private takeBattery(bucket: MinuteBucket): number {
+    if (!bucket.battery) return 0;
+    const { minuteS, aligned } = bucket;
+    const fromS = aligned ? minuteS : minuteS - CARRY_MAX_S;
+    const lastS = aligned ? minuteS + ALIGNED_WINDOW_S - 60 : minuteS;
+    let sum = 0;
+    for (const [at, wh] of this.batteryWh) {
+      if (at > lastS) continue;
+      if (at >= fromS) sum += wh;
+      if (!aligned) this.batteryWh.delete(at);
+    }
+    return sum;
   }
 
   private writePoints(args: {
     autoconso: number;
     injection: number;
     household: number;
+    withBattery: { bought: number; toHouse: number; fromGrid: number } | null;
     sourceTimestamp: number;
     windowS: number;
   }): void {
@@ -307,34 +472,46 @@ export class SelfConsumptionWriter {
 
     const prodEquipment = this.findProductionEquipment();
     const gridEquipment = this.findGridEquipment();
-    if (!prodEquipment) return;
+    if (!prodEquipment && !this.ownsGrid) return;
 
-    const { autoconso, injection, household, sourceTimestamp, windowS } = args;
+    const { autoconso, injection, household, withBattery, sourceTimestamp, windowS } = args;
 
     // Production-side aliases (autoconso, injection) — new points.
-    for (const [alias, value] of [
-      ["autoconso", autoconso],
-      ["injection", injection],
-    ] as const) {
-      this.writeEquipmentDataPoint({
-        equipmentId: prodEquipment.id,
-        zoneId: prodEquipment.zoneId,
-        alias,
-        value,
-        sourceTimestamp,
-      });
+    if (prodEquipment) {
+      for (const [alias, value] of [
+        ["autoconso", autoconso],
+        ["injection", injection],
+      ] as const) {
+        this.writeEquipmentDataPoint({
+          equipmentId: prodEquipment.id,
+          zoneId: prodEquipment.zoneId,
+          alias,
+          value,
+          sourceTimestamp,
+        });
+      }
     }
 
     // Grid-side series — this writer is their sole author when a production
-    // meter is configured (energy = total house, hp/hc =
+    // meter or a battery is configured (energy = total house, hp/hc =
     // TariffClassifier(household) over the bucket's real duration).
     if (gridEquipment) {
       const split = this.tariffClassifier.classify(household, sourceTimestamp, windowS);
-      for (const [alias, value] of [
+      const series: [alias: string, value: number][] = [
         ["energy", household],
         ["energy_hp", split.hp],
         ["energy_hc", split.hc],
-      ] as const) {
+      ];
+      if (withBattery) {
+        const bought = this.tariffClassifier.classify(withBattery.bought, sourceTimestamp, windowS);
+        series.push(
+          [GRID_BATTERY_SERIES.importHp, bought.hp],
+          [GRID_BATTERY_SERIES.importHc, bought.hc],
+          [GRID_BATTERY_SERIES.batteryToHouse, withBattery.toHouse],
+          [GRID_BATTERY_SERIES.batteryFromGrid, withBattery.fromGrid],
+        );
+      }
+      for (const [alias, value] of series) {
         this.writeEquipmentDataPoint({
           equipmentId: gridEquipment.id,
           zoneId: gridEquipment.zoneId,
@@ -384,4 +561,15 @@ export class SelfConsumptionWriter {
     if (!eq) return null;
     return { id: eq.id, zoneId: eq.zoneId };
   }
+}
+
+/**
+ * Spec 258: whether a minute can no longer receive anything, in a home with a
+ * battery. An aligned window comes long after its end, its grid and its solar
+ * side in one poll: it waits for a minute without a tick as well.
+ */
+function isSettled(bucket: MinuteBucket, nowS: number): boolean {
+  const endS = bucket.minuteS + (bucket.aligned ? ALIGNED_WINDOW_S : LIVE_WINDOW_S);
+  if (nowS < endS + BATTERY_CLOSE_DELAY_S) return false;
+  return !bucket.aligned || nowS - bucket.lastTickS >= BATTERY_CLOSE_DELAY_S;
 }

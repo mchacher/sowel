@@ -112,6 +112,9 @@ With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `s
 - **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. A reading of exactly 0 W is never silence while the device is online (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens). The missing minutes count no charge and no discharge.
 - The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
 - A battery delta can land after its minute has closed. With a battery, a minute closes 60 s after its end, so each delta counts in its own minute. Without a battery the closing rule does not change.
+- A live grid delta that covers several minutes (a cloud meter polled every 5 or 10 minutes) takes the sun and the battery of the minutes it skipped, up to 30 minutes back. Otherwise a whole poll of grid would be compared with one minute of battery. _Added in slice C._
+- With a battery, `autoconso` and `injection` that a production meter reports itself are not stored: it counts the sun put in the battery as used by the house. _Added in slice C._
+- Without a production meter, the sun a submeter reports (`localProduction`) is ignored, as it is without a battery: it has no series to be stored in, and the bill would count it as bought.
 - The writer runs with a grid meter and **a production meter or a battery**. Today it needs a production meter; a battery charged at off-peak hours without panels is a valid home. `HistoryWriter` gives up the grid series under the same condition, from one shared predicate.
 
 ### FR4: Costs
@@ -218,7 +221,7 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 | Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                            |
 | Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                         |
 | No production meter                          | Consumption, bill and battery series still written                                                                                                                |
-| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window                                                                                                                  |
+| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window; they are kept 48 h in memory, so a restart loses those of the windows not received yet                          |
 | Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                        |
 | Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                  |
 | Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model |
