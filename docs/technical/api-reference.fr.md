@@ -416,7 +416,7 @@ Une définition porte `icon` (un nom Lucide) quand le manifeste de son paquet en
 | `DELETE` | `/api/v1/dashboard/widgets/:id`   | Supprime un widget (admin). Retourne 204.                                                           |
 | `PUT`    | `/api/v1/dashboard/widgets/order` | Réordonne les widgets (admin). Body : `{ order: string[] }`.                                        |
 
-Les bodies des widgets sont validés par schéma (issue #597). `type` vaut `"equipment"` ou `"zone"`, et détermine le reste : `equipmentId` pour le premier, `zoneId` plus `family` (parmi `lights`, `shutters`, `heating`, `sensors`) pour le second. Un body malformé répond `400 { "error": "..." }`.
+Les bodies des widgets sont validés par schéma (issue #597). `type` vaut `"equipment"` ou `"zone"`, et détermine le reste : `equipmentId` pour le premier, `zoneId` plus `family` (parmi `lights`, `shutters`, `windows`, `heating`, `sensors`) pour le second. Un body malformé répond `400 { "error": "..." }`.
 
 Deux points qui ne vont pas de soi :
 

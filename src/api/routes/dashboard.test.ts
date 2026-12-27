@@ -123,6 +123,17 @@ describe("dashboard widget routes", () => {
       expect((res.json() as { family: string }).family).toBe("lights");
     });
 
+    it("creates a windows zone widget (spec 257)", async () => {
+      app = await buildApp();
+      const res = await app.inject({
+        method: "POST",
+        url: WIDGETS,
+        payload: { type: "zone", zoneId: "z1", family: "windows" },
+      });
+      expect(res.statusCode).toBe(201);
+      expect((res.json() as { family: string }).family).toBe("windows");
+    });
+
     it("assigns display_order incrementally", async () => {
       app = await buildApp();
       for (let i = 0; i < 3; i++) {

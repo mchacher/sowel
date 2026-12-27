@@ -118,6 +118,10 @@ moving and fault count as open; unknown does not (it is counted in the total). A
 - It is offered in « Add widget » like `shutters` and `awnings`: a per-zone tile with the
   `windowsOpen/windowsTotal` count and the Open / Stop / Close zone commands, and its detail sheet
   listing the zone's windows.
+- The dashboard route accepts `family: "windows"`, and migration `058` recreates
+  `dashboard_widgets` (as migration 029 did) so that its `family` CHECK lets `windows` through.
+  Only `windows` is added: the CHECK stays narrower than `WidgetFamily` for the other families
+  (reported by 029, a change of its own).
 
 ### FR8 — Icons
 
@@ -161,12 +165,12 @@ moving and fault count as open; unknown does not (it is counted in the total). A
 
 ## Docs delta
 
-| Page (EN and FR)                                                   | Change                                                                |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `docs/user/equipments.md` + `.fr.md`                               | Window row and paragraph under Openings; type change lists four types |
-| `docs/user/zones.md` + `.fr.md`                                    | Windows open/total in the aggregation table and the pill list         |
-| `docs/user/dashboard.md` + `.fr.md`                                | The `windows` family widget                                           |
-| `docs/technical/data-model/{equipments,zones}.md` (EN only, no FR) | `window` type; `windowsOpen` / `windowsTotal`; the zone commands      |
-| `docs/technical/api-reference.md` + `.fr.md`                       | `window` in the action table; the three zone order keys               |
+| Page (EN and FR)                                                   | Change                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `docs/user/equipments.md` + `.fr.md`                               | Window row and paragraph under Openings; type change lists four types     |
+| `docs/user/zones.md` + `.fr.md`                                    | Windows open/total in the aggregation table and the pill list             |
+| `docs/user/dashboard.md` + `.fr.md`                                | The `windows` family widget                                               |
+| `docs/technical/data-model/{equipments,zones}.md` (EN only, no FR) | `window` type; `windowsOpen` / `windowsTotal`; the zone commands          |
+| `docs/technical/api-reference.md` + `.fr.md`                       | `window` in the action table; the three zone order keys; `windows` family |
 
 Screenshots to retake: none required (no existing screenshot shows the changed surfaces).

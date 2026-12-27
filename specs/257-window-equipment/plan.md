@@ -8,7 +8,7 @@
       shutter candidate branch (door end-state rule), cover family, order outcome types
 - [x] A.2 — zone aggregation `windowsOpen` / `windowsTotal`
 - [x] A.3 — zone orders `allWindowsOpen` / `allWindowsStop` / `allWindowsClose`
-- [x] A.4 — widget family `windows`
+- [x] A.4 — widget family `windows` (route `VALID_FAMILIES`, migration 058)
 
 ### Slice B — UI
 
@@ -26,7 +26,8 @@
 ### Modules to test
 
 `binding-candidates`, `equipment-type-change`, `order-outcome-tracking`, `equipment-manager`,
-`zone-aggregator`, UI `bindingUtils`, `door-pill`, `ButtonActionsSection` (picker options).
+`zone-aggregator`, `intents`, dashboard route, migration 058, UI `bindingUtils`, `door-pill`,
+`CompactEquipmentCard`, `equipment-family`.
 
 ### Scenarios
 
@@ -49,9 +50,11 @@
 | zone-aggregator        | window and an open `contact_window` sensor               | openWindows 1 and windowsOpen counted separately |
 | zone-aggregator        | window in a child zone                                   | counted in the parent                            |
 | zone-aggregator        | window with neither state nor position                   | in total, not open                               |
+| dashboard route        | create a zone widget with `family: "windows"`            | 201                                              |
+| migration 058          | rows, cascades, `windows` accepted, unknown refused      | rows kept, CHECK widened by `windows` only       |
 | bindingUtils (UI)      | `window` relevant data and orders                        | same as door                                     |
 | door-pill (UI)         | window at 0 %, 100 %, 40 %, `CLOSED` word                | Fermée, Ouverte, 40 %, Fermée                    |
-| ButtonActionsSection   | picker options                                           | the three window keys in a « windows » group     |
+| CompactEquipmentCard   | window at 0 %, window in `FAULT`                         | Fermée, Défaut                                   |
 
 Retro-compat: the existing door, awning and shutter tests pass unchanged.
 

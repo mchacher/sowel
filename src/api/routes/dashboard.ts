@@ -53,7 +53,8 @@ function rowToWidget(row: WidgetRow): DashboardWidget {
   return widget;
 }
 
-const VALID_FAMILIES = ["lights", "shutters", "heating", "sensors"] as const;
+// Spec 257 — `windows` added with the windows zone widget.
+const VALID_FAMILIES = ["lights", "shutters", "windows", "heating", "sensors"] as const;
 
 // ── Body schemas (#597, #482 Lot C) ─────────────────────────────────────
 //
