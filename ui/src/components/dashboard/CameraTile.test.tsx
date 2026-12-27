@@ -120,4 +120,28 @@ describe("camera tile (spec 252)", () => {
     rerender(sheet(camera(true, { enabled: false })));
     expect(screen.queryByRole("switch")).toBeNull();
   });
+
+  it("its sheet holds the arrows and the alerts switch, never the spot light (spec 261)", async () => {
+    const eq = camera(true, {
+      orderBindings: [
+        { alias: "monitoring", category: "set_camera_monitoring", type: "boolean" },
+        { alias: "ptz", category: "move_camera", type: "enum", enumValues: ["left", "right"] },
+        { alias: "alerts", category: "set_camera_alerts", type: "boolean" },
+        { alias: "spot", category: "set_camera_light_mode", type: "enum" },
+      ] as never,
+    });
+    render(
+      <MemoryRouter>
+        <EquipmentDetailSheet
+          widget={widget}
+          equipment={eq}
+          onExecuteOrder={async () => {}}
+          onClose={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: /left|gauche/i })).not.toBeNull();
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
 });

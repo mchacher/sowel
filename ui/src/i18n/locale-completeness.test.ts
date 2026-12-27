@@ -114,6 +114,8 @@ const ALL_DATA_CATEGORIES: Record<DataCategory, true> = {
   camera_monitoring: true,
   camera_light_mode: true,
   camera_detection: true,
+  camera_presets: true,
+  camera_alerts: true,
   ups_status: true,
   battery_runtime: true,
   ups_load: true,

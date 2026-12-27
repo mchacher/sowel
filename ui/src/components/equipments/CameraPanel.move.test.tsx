@@ -165,6 +165,25 @@ describe("CameraPanel — zoom (spec 261)", () => {
     const img = document.querySelector("img") as HTMLImageElement;
     expect(img.style.transform).toContain("scale(2)");
   });
+
+  it("goes back to x1 when the camera is turned off", () => {
+    const orders = [order("move_camera", "ptz", ["left", "right"])];
+    const panel = (on: boolean) => (
+      <CameraPanel
+        dataBindings={[snapshotBinding, data("camera_monitoring", on)]}
+        orderBindings={orders}
+        equipmentId="eq-1"
+        onExecuteOrder={async () => {}}
+      />
+    );
+    const view = render(panel(true));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByTestId("camera-zoom-level").textContent).toBe("×2");
+    view.rerender(panel(false));
+    view.rerender(panel(true));
+    expect(screen.queryByTestId("camera-zoom-level")).toBeNull();
+    expect((document.querySelector("img") as HTMLImageElement).style.transform).toBe("");
+  });
 });
 
 describe("CameraPanel — saved positions (spec 261)", () => {
@@ -266,6 +285,29 @@ describe("CameraPanel — detection and alerts switch (spec 261)", () => {
     });
     expect(alerts.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("status").textContent).toBe("An error occurred");
+  });
+
+  it("keeps the value asked after a success, until the camera reports it", async () => {
+    const exec = vi.fn(async () => {});
+    const view = renderPanel(
+      [data("camera_alerts", false)],
+      [order("set_camera_alerts", "alerts")],
+      exec,
+    );
+    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
+    await act(async () => {
+      fireEvent.click(alerts);
+    });
+    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    view.rerender(
+      <CameraPanel
+        dataBindings={[snapshotBinding, data("camera_alerts", true)]}
+        orderBindings={[order("set_camera_alerts", "alerts")]}
+        equipmentId="eq-1"
+        onExecuteOrder={exec}
+      />,
+    );
+    expect(alerts.getAttribute("aria-checked")).toBe("true");
   });
 
   it("keeps the picture when the alerts are off", () => {

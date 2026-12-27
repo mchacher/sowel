@@ -125,6 +125,15 @@ const CameraPanel = lazy(() =>
   })),
 );
 
+/**
+ * What a tap in passing must not reach: siren and spot light. Spec 261: the
+ * arrows, zoom, saved positions and alerts switch stay, as on the page.
+ */
+const PASSING_TAP_EXCLUDED: ReadonlySet<string> = new Set([
+  "trigger_camera_siren",
+  "set_camera_light_mode",
+]);
+
 /** The camera's page without what a tap in passing must not reach: siren and spot light. */
 function CameraDetailContent({
   equipment,
@@ -141,7 +150,9 @@ function CameraDetailContent({
         dataBindings={equipment.dataBindings}
         orderBindings={
           equipment.enabled
-            ? equipment.orderBindings.filter((o) => o.category === "set_camera_monitoring")
+            ? equipment.orderBindings.filter(
+                (o) => o.category !== undefined && !PASSING_TAP_EXCLUDED.has(o.category),
+              )
             : []
         }
         equipmentId={equipment.id}

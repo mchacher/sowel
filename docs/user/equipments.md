@@ -254,7 +254,8 @@ never talks to the camera directly, and never learns its network address.
 
 When the camera turns its own detection and alerts on and off, its page has a **Detection and
 alerts** switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture:
-the camera still films, it just stops detecting and sending alerts.
+the camera still films, it just stops detecting and sending alerts. Like the monitoring switch, it is
+bound when the camera is created, and it moves at once, then waits for the camera to confirm.
 
 #### Move, zoom and saved positions
 

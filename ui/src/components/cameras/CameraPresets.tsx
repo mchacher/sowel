@@ -61,7 +61,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
                 type="button"
                 disabled={busy}
                 onClick={() => onGo(p.id)}
-                className={`${btnSecondarySm} min-h-10 sm:min-h-8 disabled:opacity-50`}
+                className={`${btnSecondarySm} min-h-11 sm:min-h-8 disabled:opacity-50`}
               >
                 {label(p)}
               </button>
@@ -75,7 +75,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
                     }
                   }}
                   aria-label={t("cameras.presets.delete", { name: label(p) })}
-                  className="ml-1 flex items-center justify-center w-8 h-8 rounded-full text-error hover:bg-error/10 disabled:opacity-50"
+                  className="ml-1 flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-full text-error hover:bg-error/10 disabled:opacity-50"
                 >
                   <X size={16} strokeWidth={2} />
                 </button>

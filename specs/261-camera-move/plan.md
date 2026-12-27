@@ -45,6 +45,9 @@
 | CameraPanel | monitoring false | no arrow, no zoom, no positions |
 | CameraPanel | alerts bound, off, switched on | `onExecuteOrder(alertsAlias, true)`; switch on while it runs |
 | CameraPanel | alerts order fails | reason shown, switch back to off |
+| CameraPanel | alerts order succeeds, camera reports later | switch stays on the value asked |
+| CameraPanel | digital zoom, camera off then on | back to x1 |
+| CameraTile (sheet) | arrows and alerts bound, spot light too | arrows and both switches shown, no spot light |
 | CameraPanel | alerts off, monitoring on | the picture still shows |
 | bindingUtils | camera + `set_camera_alerts`, data `camera_alerts` | relevant |
 

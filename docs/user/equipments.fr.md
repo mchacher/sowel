@@ -349,7 +349,7 @@ L'aperçu et le flux en direct passent par le backend de Sowel — votre navigat
 
 ##### Détection et alertes
 
-Quand la caméra active et coupe elle-même sa détection et ses alertes, sa page a un interrupteur **Détection et alertes** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de détecter et d'envoyer des alertes.
+Quand la caméra active et coupe elle-même sa détection et ses alertes, sa page a un interrupteur **Détection et alertes** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de détecter et d'envoyer des alertes. Comme l'interrupteur de surveillance, il est lié à la création de la caméra, et il bouge tout de suite, puis attend que la caméra confirme.
 
 ##### Orienter, zoomer, positions mémorisées
 

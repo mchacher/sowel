@@ -86,7 +86,7 @@ between them when it is not ×1.
 ### FR6 — Saved positions under the picture
 
 When `go_to_camera_preset` and `camera_presets` are bound, a "Positions" row lists one button per
-position, by name (a position with an empty name shows "Position <id>"). A press sends
+position, by name (a position with an empty name shows "Saved position <id>"). A press sends
 `go_to_camera_preset` with its id.
 
 - When `save_camera_preset` is bound, a "Save this view" button opens a name field (32 characters
@@ -105,9 +105,10 @@ camera is off, and the page hides the picture (spec 248). Two new categories car
 - order `set_camera_alerts` (`boolean`).
 
 When `set_camera_alerts` is bound, the panel shows a second switch, "Detection and alerts", next to
-the monitoring one. It shows the bound `camera_alerts` value; while its order runs it shows the
-value asked, then the camera's. A failure shows its reason in the message line and the switch goes
-back. It never hides the picture, and it stays shown when monitoring is off. Both are bound when
+the monitoring one. It behaves as the monitoring switch does (spec 248, `useCameraMonitoring`): it
+moves at once and shows the value asked until the camera reports it, which a polled camera does
+at its next poll; without a report within 70 s it goes back to the reported value and says so. A
+failure shows its reason in the message line and the switch goes back. It never hides the picture, and it stays shown when monitoring is off. Both are bound when
 the camera is created, like the monitoring switch.
 
 ### FR7 — While an order runs, and after it
@@ -122,8 +123,9 @@ disabled, so that presses do not pile up behind a slow cloud. When it succeeds:
 When it fails, the panel's existing message line says why (the same wording as a failed monitoring
 switch), and the controls come back.
 
-All of it is hidden when monitoring is off (the picture is hidden too) and while the picture area
-shows an error. The positions row is in every place that shows the camera's panel: the equipment's
+All of it is hidden when monitoring is off (the picture is hidden too). The arrows and the zoom are
+also hidden while the picture area shows an error; the positions row stays, since going to a
+position can be what brings the view back. The positions row is in every place that shows the camera's panel: the equipment's
 page and the sheet of its dashboard tile (spec 252), like the arrows and the zoom.
 
 ## Acceptance Criteria

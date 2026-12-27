@@ -154,21 +154,19 @@ export function CameraPanel({
   const cameraOff = monitoringBinding?.value === false;
 
   // Spec 261 (FR6b) — detection and alerts: its own switch, which never hides
-  // the picture. While its order runs it shows the value asked.
-  const [alertsAsked, setAlertsAsked] = useState<boolean | null>(null);
-  const alertsOn = alertsAsked ?? alertsBinding?.value === true;
-  const toggleAlerts = async (on: boolean) => {
-    if (!alertsOrder || alertsAsked !== null) return;
-    setAlertsAsked(on);
+  // the picture. Like monitoring, it shows the value asked until the camera
+  // reports it (a polled camera answers with its next poll).
+  const alerts = useCameraMonitoring(alertsBinding?.value, async (on) => {
+    if (!alertsOrder) return;
     setFailure(null);
     try {
       await onExecuteOrder(alertsOrder.alias, on);
     } catch (err) {
       if (!annexId) setFailure(apiErrorText(err, t));
-    } finally {
-      setAlertsAsked(null);
+      throw err;
     }
-  };
+  });
+  const shownNote = note ?? (alerts.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
   const move: CameraMoveControls | undefined = moveOrder
     ? {
         directions: cameraMoveDirections(moveOrder.enumValues),
@@ -263,9 +261,8 @@ export function CameraPanel({
           {alertsOrder && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small text-text-secondary">
               <Switch
-                checked={alertsOn}
-                onChange={(on) => void toggleAlerts(on)}
-                disabled={alertsAsked !== null}
+                checked={alerts.on}
+                onChange={alerts.toggle}
                 label={t("cameras.alerts.label")}
               />
               <span aria-hidden="true">{t("cameras.alerts.label")}</span>
@@ -299,9 +296,9 @@ export function CameraPanel({
         </div>
       )}
 
-      {note && (
+      {shownNote && (
         <p role="status" className="text-caption text-warning-ink">
-          {note}
+          {shownNote}
         </p>
       )}
 
