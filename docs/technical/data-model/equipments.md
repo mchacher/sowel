@@ -432,6 +432,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 - **On/off is not a wattage.** Every reader of the on/off state goes through `mediaPlayerOnBinding`: `on`, else a boolean `power` for a player bound before the contract, never a number.
 - **On/off is confirmed by that same reading**, on the ordered device, whatever the keys of the order and of the reading (`resolveMirror`). A number never confirms it.
 - **A metering plug beside the player** is bound like any device, its command included: the first `toggle_power` takes `power`, the next `power_2`. The owner removes the plug's by hand.
+- **A panel** opens from the tile when `mediaPlayerHasPanel` finds one of `set_input`, `set_volume`, `toggle_mute` or `media_key`.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 
 ### 3 Per-binding category override

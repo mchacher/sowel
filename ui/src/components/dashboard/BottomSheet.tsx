@@ -12,6 +12,8 @@ interface BottomSheetProps {
   footer?: ReactNode;
   /** Beside the title (spec 201: the mode of the recipe driving the equipment). */
   aside?: ReactNode;
+  /** Up to 90 % of the screen instead of 60 %, for a panel made of controls (spec 256). */
+  tall?: boolean;
 }
 
 export function BottomSheet({
@@ -22,6 +24,7 @@ export function BottomSheet({
   children,
   footer,
   aside,
+  tall = false,
 }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragStartY = useRef<number | null>(null);
@@ -81,7 +84,9 @@ export function BottomSheet({
       {/* Sheet */}
       <div
         ref={sheetRef}
-        className="absolute bottom-0 left-0 right-0 bg-surface rounded-t-lg shadow-lg max-h-[60vh] flex flex-col animate-slide-up"
+        className={`absolute bottom-0 left-0 right-0 bg-surface rounded-t-lg shadow-lg flex flex-col animate-slide-up ${
+          tall ? "max-h-[90dvh]" : "max-h-[60vh]"
+        }`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}

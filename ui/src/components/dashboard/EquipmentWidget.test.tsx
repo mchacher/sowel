@@ -472,7 +472,7 @@ describe("EquipmentWidget", () => {
 
     it("switches from its button without opening the panel", async () => {
       const { onExecuteOrder, onOpenDetail } = setup();
-      await userEvent.click(screen.getByRole("button"));
+      await userEvent.click(screen.getByRole("button", { name: /Turn o/ }));
       expect(onExecuteOrder).toHaveBeenCalledTimes(1);
       expect(onOpenDetail).not.toHaveBeenCalled();
     });
@@ -1071,5 +1071,58 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
     await userEvent.click(screen.getByText("PAC"));
     await userEvent.click(screen.getAllByText(/°/)[0]);
     expect(onOpenDetail).not.toHaveBeenCalled();
+  });
+
+  describe("media player (spec 256)", () => {
+    function setup(editMode = false) {
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const onOpenDetail = vi.fn();
+      const tv = {
+        ...makeEquipment(),
+        name: "TV",
+        type: "media_player",
+        dataBindings: [{ alias: "on", category: "generic", type: "boolean", value: false }],
+        orderBindings: [
+          { alias: "power", category: "toggle_power", type: "boolean" },
+          { alias: "input_source", category: "set_input", type: "enum" },
+        ],
+      } as unknown as EquipmentWithDetails;
+      render(
+        <EquipmentWidget
+          widget={makeWidget()}
+          equipment={tv}
+          onExecuteOrder={onExecuteOrder}
+          onOpenDetail={editMode ? undefined : onOpenDetail}
+          editMode={editMode}
+        />,
+      );
+      return { onExecuteOrder, onOpenDetail };
+    }
+
+    it("opens the panel on a click, switches from its button, never both", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.click(screen.getByText("TV"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+      expect(onExecuteOrder.mock.calls.map((c) => c.slice(1))).toEqual([["power", true]]);
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the panel from the keyboard, with a button of its own", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.tab();
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Open the panel of TV");
+      await userEvent.keyboard("{Enter}");
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it("does nothing on a click in edit mode", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup(true);
+      await userEvent.click(screen.getByText("TV"));
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
   });
 });

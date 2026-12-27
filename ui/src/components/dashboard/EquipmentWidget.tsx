@@ -36,7 +36,6 @@ import { useEquipmentState, formatValue } from "../equipments/useEquipmentState"
 import { Link } from "react-router-dom";
 import { Switch } from "../ui/Switch";
 import { equipmentLinkState } from "../../lib/equipment-origin";
-import { isMeteringPlug } from "../../lib/metering";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
@@ -99,6 +98,7 @@ import { getMobileClickAction } from "./mobile-click-action";
 import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
+import { tileOpensPanel } from "./widget-utils";
 import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
@@ -213,7 +213,7 @@ function EquipmentWidgetBody({
         presentation={presentation}
         onExecuteOrder={execOrder}
         editMode={editMode}
-        onOpenDetail={isMeteringPlug(equipment) ? onOpenDetail : undefined}
+        onOpenDetail={tileOpensPanel(equipment) ? onOpenDetail : undefined}
       />
     );
 

@@ -582,6 +582,7 @@ function MobileEquipmentTile({
       onClick={click?.run}
       tapKind={click?.kind}
       editMode={editMode}
+      onExecuteOrder={(alias, value) => onExecuteOrder(equipment.id, alias, value)}
     />
   );
 }

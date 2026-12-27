@@ -34,6 +34,8 @@ import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
+import { MediaPlayerControls } from "../equipments/MediaPlayerControls";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
 import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
@@ -237,7 +239,9 @@ export function EquipmentDetailSheet({
                 ? shutterIsOpen
                 : isAppliance
                   ? applianceShownState(equipment.dataBindings) === "running"
-                  : isOn,
+                  : equipment.type === "media_player"
+                    ? mediaPlayerOnBinding(equipment.dataBindings)?.value === true
+                    : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -458,6 +462,22 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "media_player") {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+        tall
+      >
+        <MediaPlayerDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
     );
   }
@@ -1969,6 +1989,34 @@ function MeteringPlugDetailContent({
           <EnergyDataPanel section computedData={equipment.computedData} />
         )}
       </Suspense>
+    </div>
+  );
+}
+
+// ============================================================
+// Media player detail content (spec 256)
+// ============================================================
+
+function MediaPlayerDetailContent({
+  equipment,
+  onExecuteOrder,
+}: {
+  equipment: EquipmentWithDetails;
+  onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const annexOrders = useAnnexOrders(equipment, onExecuteOrder);
+  if (!equipment.enabled) {
+    return <p className="text-small text-text-secondary">{t("common.disabled")}</p>;
+  }
+  return (
+    <div className="flex flex-col gap-3 mx-auto w-full max-w-md">
+      <MediaPlayerControls equipment={equipment} onExecuteOrder={annexOrders.exec} />
+      {annexOrders.note && (
+        <p role="status" className="text-caption text-warning-ink">
+          {annexOrders.note}
+        </p>
+      )}
     </div>
   );
 }

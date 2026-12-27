@@ -237,7 +237,6 @@ describe("the panel says what its tile says (#1585)", () => {
     "main_energy_meter",
     "energy_production_meter",
     "solar_panel",
-    "media_player",
     "water_valve",
     "pool_pump",
     "display",

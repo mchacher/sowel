@@ -18,18 +18,18 @@
 
 ### Slice B — The controls
 
-- [ ] B.1 — `MediaPlayerControls`, on the equipment page
-- [ ] B.2 — Texts EN and FR
+- [x] B.1 — `MediaPlayerControls`, on the equipment page
+- [x] B.2 — Texts EN and FR
 
 ### Slice C — The dashboard
 
-- [ ] C.1 — Tap, click, channel
-- [ ] C.2 — The panel
-- [ ] C.3 — On/off button on the phone tile
+- [x] C.1 — Tap, click, channel
+- [x] C.2 — The panel
+- [x] C.3 — On/off button on the phone tile
 
 ### Slice D — Docs
 
-- [ ] D.1 — Docs delta EN and FR, design system
+- [x] D.1 — Docs delta EN and FR, design system
 
 ## Test Plan
 

@@ -447,3 +447,28 @@ it("opens the sheet of a pilot-wire heater", () => {
   );
   expect(action).toEqual({ kind: "sheet", run: onOpenDetail });
 });
+
+describe("media player (spec 256)", () => {
+  const tv = (orders: string[], over: Partial<EquipmentWithDetails> = {}) =>
+    ({
+      ...makeSwitch(),
+      type: "media_player",
+      dataBindings: [{ alias: "on", category: "generic", type: "boolean", value: true }],
+      orderBindings: orders.map((category) => ({ alias: category, category, type: "boolean" })),
+      ...over,
+    }) as unknown as EquipmentWithDetails;
+
+  it.each([
+    ["with a panel", tv(["toggle_power", "media_key"]), "sheet"],
+    ["with power alone", tv(["toggle_power"]), "toggle"],
+    ["disabled, with a panel", tv(["toggle_power", "set_input"], { enabled: false }), "sheet"],
+  ])("%s", (_name, equipment, kind) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const open = vi.fn();
+    const action = getMobileClickAction(widget, equipment, t, send, open);
+    expect(action?.kind).toBe(kind);
+    action!.run();
+    expect(open).toHaveBeenCalledTimes(kind === "sheet" ? 1 : 0);
+    expect(send).toHaveBeenCalledTimes(kind === "sheet" ? 0 : 1);
+  });
+});
