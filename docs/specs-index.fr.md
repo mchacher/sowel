@@ -382,6 +382,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 255 | La tuile d'une prise avec mesure ouvre un panneau                 | 🟡     | Sur l'accueil, toucher une prise qui mesure sa puissance (`isMeteringSwitch`) ouvre un panneau (état, marche/arrêt, mesures, énergie) au lieu de la commuter ; sur ordinateur, le bouton agit toujours. Amende 034 et 201 (#1550). Livrée en v1.108.0.      |
 | 257 | Type d'équipement Fenêtre motorisée                               | 🟡     | Nouveau type `window` pour les fenêtres motorisées (Velux), frère de `shutter` comme la porte de la spec 190, avec `windowsOpen`/`windowsTotal`, commandes de zone `allWindowsOpen/Stop/Close` et famille de widget `windows`. Unreleased.                  |
 | 258 | Batterie domestique                                               | 🚧     | Nouveau type `home_battery` (`battery_power`, `home_battery_level`), classé dans l'arbitre de surplus, compté à part en consommation, coûts, Bilan, recharges et En direct (`splitHomeFlows`), avec une maison simulée en test (#1593). Unreleased.         |
+| 262 | Climatiseurs par passerelle IR Tasmota                            | 🚧     | `sowel-plugin-tasmota` fait d'une passerelle `IRHVAC` un thermostat, quelle que soit la marque gérée par Tasmota : suit la télécommande, envoie tout le dernier état, sans relais fantôme (#1606). Unreleased.                                              |
 
 ---
 

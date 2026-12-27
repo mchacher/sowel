@@ -403,6 +403,7 @@ Specs are grouped by theme and annotated with status:
 | 255 | A metering plug's tile opens a panel                     | 🟡     | On the dashboard, a tap on a plug that measures power (`isMeteringSwitch`) opens a panel (state, on/off, live measures, energy) instead of switching it; on a computer the tile's button still switches. Amends specs 034 and 201 (#1550). Shipped in v1.108.0. |
 | 257 | Motorised window equipment type                          | 🟡     | New `window` EquipmentType for motorised windows (Velux), sibling of `shutter` like spec 190's door, with `windowsOpen`/`windowsTotal`, zone commands `allWindowsOpen/Stop/Close` and a `windows` widget family. Unreleased.                                    |
 | 258 | Home battery                                             | 🚧     | New `home_battery` type (`battery_power`, `home_battery_level`), ranked in the surplus arbiter, counted apart in consumption, costs, Bilan, EV sessions and Live (`splitHomeFlows`), with a simulated house as test bench (#1593). Unreleased.                  |
+| 262 | Air conditioners through Tasmota IR bridges              | 🚧     | `sowel-plugin-tasmota` turns an `IRHVAC` bridge into a thermostat for any brand Tasmota supports: follows the remote, sends the full last state, no phantom relay (#1606). Core unchanged. Unreleased.                                                          |
 
 ---
 
