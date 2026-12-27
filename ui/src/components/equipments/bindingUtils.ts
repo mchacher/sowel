@@ -260,12 +260,13 @@ const RELEVANT_DATA: Record<string, string[]> = {
   // hostname / ip_address informational fields surfaced by the
   // plugin alongside the canonical 5.
   display: ["firmware_version", "uptime", "rssi", "language", "display_brightness", "generic"],
-  // Spec 133 — cameras. Deliberately a SUBSET of the 5 camera categories:
+  // Spec 133 — cameras. Deliberately a SUBSET of the camera categories:
   // snapshot/stream/monitoring are auto-bound (the "just show me the
   // camera" default), but camera_light_mode and camera_detection are
   // opt-in only — the admin adds them later via AddBindingModal. See
   // "Per-equipment feature enablement" in spec 133.
-  camera: ["camera_snapshot_url", "camera_stream_url", "camera_monitoring"],
+  // Spec 261 — the saved positions are bound too, like the orders that use them.
+  camera: ["camera_snapshot_url", "camera_stream_url", "camera_monitoring", "camera_presets"],
   // Spec 156 — a UPS binds whatever its plugin reports. `generic` is in the
   // list on purpose: the secondary flags a UPS exposes (charging, self-test
   // result, model) have no category of their own and are worth seeing.
@@ -360,11 +361,20 @@ const BIND_ALL_ORDER_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(
  * Maps equipment types to relevant order *categories* for auto-binding —
  * used instead of `RELEVANT_ORDERS` (raw key names) when the order key is
  * vendor/plugin-specific and only the typed `OrderCategory` is stable
- * across plugins. Spec 133: only `set_camera_monitoring` auto-binds;
- * `set_camera_light_mode` / `trigger_camera_siren` are opt-in only.
+ * across plugins. Spec 133: `set_camera_monitoring` auto-binds (and the
+ * spec 261 moves and positions); `set_camera_light_mode` /
+ * `trigger_camera_siren` are opt-in only.
  */
 const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>> = {
-  camera: ["set_camera_monitoring"],
+  // Spec 261 — moving, zooming and the saved positions change what the camera
+  // sees, not what it records or sends: bound at creation, no opt-in.
+  camera: [
+    "set_camera_monitoring",
+    "move_camera",
+    "go_to_camera_preset",
+    "save_camera_preset",
+    "delete_camera_preset",
+  ],
   // Spec 182 — start/stop and the charging current, whatever the plugin's keys.
   ev_charger: ["toggle_power", "light_toggle", "set_ev_charge_current"],
   // Spec 217 — the pilot-wire mode, whatever the plugin's key.

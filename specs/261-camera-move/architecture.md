@@ -1,0 +1,68 @@
+# Architecture — Spec 261
+
+## Flow
+
+```
+press on an arrow, optical +/-, or a position (CameraPanel)
+  → onExecuteOrder(alias of the bound order, value)
+    → POST /api/v1/equipments/:id/orders/:alias {value}               (existing route)
+      → EquipmentManager.executeOrder: binding, shape check, plugin    (unchanged)
+        → plugin.executeOrder(device, orderKey, value)                 (moves, zooms, recalls, saves, deletes)
+          → plugin publishes camera_presets after a save or a delete   (existing data path)
+  ← success: snapshot shown → refresh after 1 s (3 s for a position); live → nothing
+  ← failure: CameraPanel's message line
+
+digital +/-  → CameraView state only (scale, offset): CSS transform on the <img>/<video>
+```
+
+No new route, event, table or migration. The backend only learns category names.
+
+## Components
+
+### New: `ui/src/lib/camera-move.ts`
+
+Pure, unit-tested:
+
+- `cameraMoveDirections(enumValues?)`: the arrows to draw, in the order up, down, left, right;
+  the four when the list is missing or empty; unknown words ignored.
+- `cameraHasOpticalZoom(enumValues?)`: true when both `zoom_in` and `zoom_out` are listed.
+- `cameraPresets(value)`: the `camera_presets` value read safely, `[{ id, name }]`.
+- `DIGITAL_ZOOM_LEVELS = [1, 2, 4]`, `nextZoom(level, ±1)`, `clampPan(offset, scale)`: the drag
+  offset (in fractions of the box) kept so the picture never leaves the box.
+- `PRESET_NAME_MAX = 32`, `presetNameValid(name)`.
+
+### New: `ui/src/components/cameras/CameraMoveArrows.tsx`
+
+The arrows over the picture box (absolute positioning inside CameraView's `relative` box).
+Props: `directions`, `busy`, `onMove(direction)`. Lucide `ChevronUp/Down/Left/Right`.
+
+### New: `ui/src/components/cameras/CameraZoom.tsx`
+
+The `−` / level / `+` group in the bottom-right corner. Props: `level` (null for optical),
+`canOut`, `canIn`, `busy`, `onZoom(±1)`.
+
+### New: `ui/src/components/cameras/CameraPresets.tsx`
+
+The positions row: buttons, "Save this view" with its field, "Edit" with the × and the
+confirmation. Props: `presets`, `busy`, `onGo(id)`, `onSave?(name)`, `onDelete?(id)`.
+
+### Changed: `ui/src/components/equipments/CameraPanel.tsx`
+
+Finds the new bindings; one `busy` state and one `send(alias, value, refreshAfterMs)` helper used by
+arrows, optical zoom and positions (failure → `setFailure`). `CameraView` gets `move` props, draws
+the arrows and the zoom over the picture, applies the digital zoom as a CSS transform on the
+`<img>` and `<video>` (pointer drag to pan), and exposes a delayed snapshot refresh. The positions
+row sits under the picture.
+
+## Files changed
+
+| Domain | File | Change |
+| --- | --- | --- |
+| Types | `src/shared/types.ts` | 4 order categories, 1 data category, commented spec 261 |
+| UI types | `ui/src/types.ts` | Same |
+| Bindings | `ui/src/components/equipments/bindingUtils.ts` | The 4 orders in `RELEVANT_ORDER_CATEGORIES.camera`, `camera_presets` in the camera data list |
+| Type meta | `ui/src/components/equipments/equipment-type-meta.tsx` | `camera_presets` among the camera signals |
+| UI | `CameraPanel.tsx`, `cameras/CameraMoveArrows.tsx`, `cameras/CameraZoom.tsx`, `cameras/CameraPresets.tsx`, `lib/camera-move.ts` | As above |
+| i18n | `ui/src/i18n/locales/{en,fr}.json` | `cameras.move.*`, `cameras.zoom.*`, `cameras.presets.*`, `category.camera_presets` |
+| Docs | user equipments EN/FR, plugin development EN/FR | Docs delta |
+| Index | `docs/specs-index.md` + `.fr.md` | Row 261 |

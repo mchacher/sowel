@@ -95,7 +95,7 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
   // ships a passive single-screen display reporting only uptime, the
   // user can still pick it via "Show all" toggle.
   display: ["display_brightness", "language", "rssi"],
-  // Spec 133 — cameras. Any of the 5 categories signals a camera-capable
+  // Spec 133 — cameras. Any of these categories signals a camera-capable
   // device; which ones a given device actually exposes is vendor-specific
   // (see spec 133 "Vendor neutrality").
   camera: [
@@ -104,6 +104,7 @@ export const EQUIPMENT_TYPE_CATEGORIES: Partial<Record<EquipmentType, DataCatego
     "camera_monitoring",
     "camera_light_mode",
     "camera_detection",
+    "camera_presets",
   ],
   // Spec 156 — UPS. Only the three UPS-specific categories discriminate:
   // `battery` and `voltage` would match every Zigbee sensor in the house.

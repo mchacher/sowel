@@ -339,13 +339,23 @@ Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SO
 
 Type générique, indépendant du fabricant : tout plugin caméra qui remonte les bonnes données peut s'y lier.
 
-- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, spot lumineux, sirène
-- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, mode du spot, dernière détection
+- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, spot lumineux, sirène, orientation, zoom, positions mémorisées
+- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, mode du spot, dernière détection, positions mémorisées
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
 Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
+
+##### Orienter, zoomer, positions mémorisées
+
+Une caméra qui pivote affiche des flèches sur les bords de son image, en direct ou non : chaque appui la fait tourner d'un petit pas dans ce sens, et l'image est relue une seconde après. Seules les directions que la caméra accepte ont une flèche. Pendant un mouvement, les flèches attendent, pour que les appuis ne s'empilent pas.
+
+Les boutons `−` et `+` dans le coin zooment. Quand la caméra zoome elle-même, ils le lui demandent. Sinon, Sowel agrandit l'image sur votre écran, ×2 puis ×4 : faites-la glisser pour regarder une autre partie. Ce zoom n'envoie rien à la caméra et revient à ×1 quand la caméra est éteinte.
+
+Quand la caméra mémorise des positions, elles sont listées sous l'image : un appui et la caméra s'y rend. **Mémoriser cette vue** garde la vue actuelle sous un nom (32 caractères au plus) ; **Modifier** affiche une × pour supprimer une position, après confirmation. Ce sont les positions de la caméra elle-même, celles que montre aussi l'application de son fabricant.
+
+Créer une caméra à partir d'un appareil qui le permet lie les mouvements et les positions avec l'image ; pour une caméra créée avant, ajoutez-les depuis sa page (« Ajouter une liaison »). Flèches, zoom et positions sont masqués quand la surveillance est coupée.
 
 ##### La page Caméras
 

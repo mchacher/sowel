@@ -401,6 +401,7 @@ Specs are grouped by theme and annotated with status:
 | 253 | Faster camera pictures                                   | 🟡     | A picture already seen shows at once; the server keeps the last one a minute, in memory, and makes light thumbnails (`sharp`, new dependency). Erased when monitoring is turned off. Shipped in v1.106.0.                                                       |
 | 254 | One settings form for recipes                            | 🟡     | The same form activates a recipe and changes its settings: one setting per line, lists on their own page, advanced settings folded, « Restore », 44 px fields. Slots gain `unit` and `advanced`. Settings open from the recipe's page too. Shipped in v1.107.0. |
 | 255 | A metering plug's tile opens a panel                     | 🟡     | On the dashboard, a tap on a plug that measures power (`isMeteringSwitch`) opens a panel (state, on/off, live measures, energy) instead of switching it; on a computer the tile's button still switches. Amends specs 034 and 201 (#1550). Shipped in v1.108.0. |
+| 261 | Move, zoom and saved positions on a camera | 🟡 | Order `move_camera` (arrows on the picture, optical zoom), digital zoom otherwise, `camera_presets` with go/save/delete orders under the picture; bound at creation. Amends 133. Unreleased. |
 
 ---
 

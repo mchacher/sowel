@@ -238,7 +238,7 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 | Type       | Controls                                                          | Expected data                                                            |
 | ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Camera** | Live view, snapshot refresh, monitoring on/off, spot light, siren | snapshot, live stream, monitoring state, spot light mode, last detection |
+| **Camera** | Live view, snapshot refresh, monitoring on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, spot light mode, last detection, saved positions |
 
 The **Camera** type is vendor-agnostic — any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
@@ -249,6 +249,25 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
+
+#### Move, zoom and saved positions
+
+A camera that turns shows arrows on the edges of its picture, live or not: each press turns it one
+small step that way, and the picture is read again a second later. Only the directions the camera
+accepts have an arrow. While a move runs, the arrows wait, so that presses do not pile up.
+
+The `−` and `+` buttons in the corner zoom. When the camera zooms by itself, they ask it to. Otherwise
+Sowel enlarges the picture on your screen, ×2 then ×4: drag it to look at another part. This zoom
+sends nothing to the camera and goes back to ×1 when the camera is turned off.
+
+When the camera remembers positions, they are listed under the picture: press one and the camera goes
+there. **Save this view** keeps the current view under a name (32 characters at most); **Edit** shows
+a × to delete a position, after a confirmation. These are the camera's own positions, the ones its
+maker's app shows too.
+
+Creating a camera from a device that can do this binds the moves and the positions with the picture;
+for a camera created before, add them from its page ("Add binding"). Arrows, zoom and positions are
+hidden while monitoring is off.
 
 #### The Cameras page
 
