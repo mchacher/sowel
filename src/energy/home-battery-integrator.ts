@@ -30,6 +30,13 @@ interface TrackedBattery {
   budgetMs: number;
 }
 
+/** One minute: energy in and out (Wh), and how much of it was measured. */
+interface MinuteEnergy {
+  charged: number;
+  discharged: number;
+  coveredMs: number;
+}
+
 /** Up to where the power is integrated, and the watts at that moment. */
 interface Baseline {
   atMs: number;
@@ -56,7 +63,7 @@ export class HomeBatteryIntegrator {
   private battery: TrackedBattery | null = null;
   private baseline: Baseline | null = null;
   /** Minutes not published yet, by start (epoch ms). */
-  private readonly minutes = new Map<number, { charged: number; discharged: number }>();
+  private readonly minutes = new Map<number, MinuteEnergy>();
   private unsubscribe: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -213,9 +220,10 @@ export class HomeBatteryIntegrator {
       const endMs = Math.min(toMs, minute + MINUTE_MS);
       const endW = from.watts + ((toW - from.watts) * (endMs - from.atMs)) / span;
       const { consumedWh, producedWh } = splitTrapezoidWh(watts, endW, (endMs - atMs) / 1000);
-      const acc = this.minutes.get(minute) ?? { charged: 0, discharged: 0 };
+      const acc = this.minutes.get(minute) ?? { charged: 0, discharged: 0, coveredMs: 0 };
       acc.charged += consumedWh;
       acc.discharged += producedWh;
+      acc.coveredMs += endMs - atMs;
       this.minutes.set(minute, acc);
       atMs = endMs;
       watts = endW;
@@ -242,12 +250,19 @@ export class HomeBatteryIntegrator {
     for (const [minute, energy] of this.minutes) {
       if (minute + MINUTE_MS > untilMs) continue;
       this.minutes.delete(minute);
-      this.publish(battery, HOME_BATTERY_SERIES.charged, energy.charged, minute / 1000);
-      this.publish(battery, HOME_BATTERY_SERIES.discharged, energy.discharged, minute / 1000);
+      for (const alias of [HOME_BATTERY_SERIES.charged, HOME_BATTERY_SERIES.discharged]) {
+        this.publish(battery, alias, energy[alias], minute / 1000, energy.coveredMs / 1000);
+      }
     }
   }
 
-  private publish(battery: TrackedBattery, alias: string, wh: number, minuteS: number): void {
+  private publish(
+    battery: TrackedBattery,
+    alias: string,
+    wh: number,
+    minuteS: number,
+    coveredS: number,
+  ): void {
     if (this.influxClient.isConnected()) {
       this.influxClient.writePoint(
         new Point("equipment_data")
@@ -268,6 +283,7 @@ export class HomeBatteryIntegrator {
       previous: null,
       sourceTimestamp: minuteS,
       derived: true,
+      coveredS,
     });
   }
 }

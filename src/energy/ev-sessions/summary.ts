@@ -18,12 +18,18 @@ export interface SessionSums {
   estCarWh: number;
   estGridHpWh: number;
   estGridHcWh: number;
+  /** Spec 258: from the home battery, an estimate too. */
+  batteryWh?: number;
 }
+
+/** Spec 258: a smaller battery share is rounding and regulation, not a share. */
+const MIN_BATTERY_WH = 1;
 
 export interface DerivedEnergy {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  batteryWh: number;
   solarWh: number;
   costHpEur: number | null;
   costHcEur: number | null;
@@ -46,6 +52,7 @@ export function deriveEnergy(s: SessionSums, prices: TariffPrices | null): Deriv
       energyWh: energy,
       gridHpWh: energy,
       gridHcWh: 0,
+      batteryWh: 0,
       solarWh: 0,
       costHpEur: null,
       costHcEur: null,
@@ -55,6 +62,8 @@ export function deriveEnergy(s: SessionSums, prices: TariffPrices | null): Deriv
   const k = energy / s.estCarWh;
   const gridHpWh = s.estGridHpWh * k;
   const gridHcWh = s.estGridHcWh * k;
+  const fromBattery = (s.batteryWh ?? 0) * k;
+  const batteryWh = fromBattery >= MIN_BATTERY_WH ? fromBattery : 0;
   const costHpEur = prices ? (gridHpWh / 1000) * prices.hp : null;
   const costHcEur = prices ? (gridHcWh / 1000) * prices.hc : null;
   const costEur = costHpEur === null || costHcEur === null ? null : costHpEur + costHcEur;
@@ -62,7 +71,8 @@ export function deriveEnergy(s: SessionSums, prices: TariffPrices | null): Deriv
     energyWh: energy,
     gridHpWh,
     gridHcWh,
-    solarWh: Math.max(0, energy - gridHpWh - gridHcWh),
+    batteryWh,
+    solarWh: Math.max(0, energy - gridHpWh - gridHcWh - batteryWh),
     costHpEur,
     costHcEur,
     costEur,
@@ -113,6 +123,7 @@ export function monthSummary(input: {
   };
 
   const energyWh = sum((s) => s.energyWh);
+  const batteryWh = sum((s) => s.batteryWh ?? 0);
   const costHpEur = sumNullable((s) => s.costHpEur);
   const costHcEur = sumNullable((s) => s.costHcEur);
   const costEur =
@@ -142,6 +153,7 @@ export function monthSummary(input: {
     energyWh,
     gridHpWh: sum((s) => s.gridHpWh),
     gridHcWh: sum((s) => s.gridHcWh),
+    ...(batteryWh > 0 && { batteryWh }),
     solarWh: sum((s) => s.solarWh),
     costHpEur,
     costHcEur,

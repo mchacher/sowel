@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
 import i18n from "../../i18n";
-import { formatBooleanSensor, isBooleanActive } from "./sensorUtils";
+import {
+  formatBooleanSensor,
+  formatSensorValue,
+  getAllBatteryBindings,
+  getSensorBindings,
+  getSensorCategoryLabel,
+  isBooleanActive,
+} from "./sensorUtils";
+import type { DataBindingWithValue } from "../../types";
 
 // Issue #325 — boolean-category sensor values arrive from integrations as
 // booleans, ON/OFF strings (any case), 1/0, or OPEN/CLOSED for contacts.
@@ -50,5 +58,28 @@ describe("formatBooleanSensor", () => {
     // Unrecognized values keep the historical "closed" fallback — an odd
     // string must never invert the label.
     expect(formatBooleanSensor("contact_door", "weird", t)).toBe(closed);
+  });
+});
+
+// Spec 258: an annex's home battery is mirrored as a sensor.
+describe("a mirrored home battery", () => {
+  const bindings = [
+    { id: "p", alias: "battery_power", category: "battery_power", value: -1140, unit: "W" },
+    { id: "l", alias: "battery_level", category: "home_battery_level", value: 8, unit: "%" },
+  ] as unknown as DataBindingWithValue[];
+
+  it("shows its power and its level, with their names", () => {
+    expect(getSensorBindings(bindings).map((b) => b.alias)).toEqual([
+      "battery_power",
+      "battery_level",
+    ]);
+    for (const b of bindings) {
+      expect(getSensorCategoryLabel(b.category, t)).not.toBe(b.category);
+      expect(formatSensorValue(b.value, b.unit, t)).toMatch(/\d/);
+    }
+  });
+
+  it("never takes its level for a cell to replace", () => {
+    expect(getAllBatteryBindings(bindings)).toEqual([]);
   });
 });
