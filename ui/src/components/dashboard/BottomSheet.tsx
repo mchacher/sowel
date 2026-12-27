@@ -98,7 +98,8 @@ export function BottomSheet({
               <div className="w-8 h-8 shrink-0 flex items-center justify-center">{icon}</div>
             )}
             <h2 className="text-lead font-semibold text-text">{title}</h2>
-            {aside}
+            {/* A badge and a mode stack when they do not fit side by side (#1585). */}
+            {aside && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{aside}</div>}
           </div>
           <button
             onClick={onClose}

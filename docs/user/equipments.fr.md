@@ -382,7 +382,7 @@ Un onduleur (via le plugin NUT) a une page de détail en lecture seule, construi
 
 ## Gérer les équipements
 
-Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Le bouton marche/arrêt d'une lumière, d'une prise ou d'un chauffe-eau reste, en gris : son dernier état n'est peut-être plus le bon. Sur la fiche de l'équipement, il dit alors ce qu'il fait (« Éteindre ») au lieu d'un état. Un petit signe d'avertissement indique qu'une partie de ses appareils ne répond plus, ou que des mesures ne sont plus à jour.
+Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déconnecté ». Un capteur n'affiche alors plus ses dernières mesures, seulement sa batterie si elle est faible. Le bouton marche/arrêt d'une lumière, d'une prise, d'un chauffe-eau ou d'une vanne d'arrosage reste, en gris : son dernier état n'est peut-être plus le bon. Sur la fiche de l'équipement, il dit alors ce qu'il fait (« Éteindre », « Fermer ») au lieu d'un état. Le dernier débit d'une vanne n'est plus affiché. Un petit signe d'avertissement indique qu'une partie de ses appareils ne répond plus, ou que des mesures ne sont plus à jour.
 
 ### Page de détail
 

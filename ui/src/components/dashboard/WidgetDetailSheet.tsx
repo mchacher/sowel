@@ -202,8 +202,18 @@ export function EquipmentDetailSheet({
   const execOrder = (alias: string, value: unknown) => onExecuteOrder(equipment.id, alias, value);
   // Spec 196 (pr9-dashboard) — the sheet's way to the equipment page (history, settings).
   const pageLink = <EquipmentPageLink equipmentId={equipment.id} />;
-  // Spec 201 — the phone card only shows the mode; its sheet changes it.
-  const modePills = <CardModePills equipmentId={equipment.id} placement="inline" interactive />;
+  const offline = useShownOffline(equipment);
+  const aside = (
+    <>
+      {/* #1585: on the panel of every type, offline like its tile, or degraded. */}
+      <EquipmentStatusBadge
+        status={offline ? "offline" : shownStatus(equipment)}
+        reason={equipment.statusReason}
+      />
+      {/* Spec 201 — the phone card only shows the mode; its sheet changes it. */}
+      <CardModePills equipmentId={equipment.id} placement="inline" interactive />
+    </>
+  );
 
   // Sheet header icon — the hand-picked drawing only, rendered from the
   // equipment's live state like the tile it was opened from. Reading
@@ -241,7 +251,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <LightDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
@@ -259,7 +269,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <ForecastDetailContent equipment={equipment} />
       </BottomSheet>
@@ -274,7 +284,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <ShutterDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
@@ -291,7 +301,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         {/* Like its equipment page: a disabled thermostat offers no control. */}
         {equipment.enabled && <ThermostatCard equipment={equipment} onExecuteOrder={execOrder} />}
@@ -307,7 +317,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <PoolHeatPumpDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
@@ -322,7 +332,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <HeaterDetailContent equipment={equipment} onExecuteOrder={execOrder} />
       </BottomSheet>
@@ -337,7 +347,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <GateDetailContent
           equipment={equipment}
@@ -357,7 +367,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         {isRainOnlyWeather(equipment) ? (
           <RainDetailContent equipment={equipment} />
@@ -370,7 +380,7 @@ export function EquipmentDetailSheet({
 
   if (equipment.type === "camera") {
     return (
-      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={modePills}>
+      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={aside}>
         <div className="p-4">
           <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
             <CameraDetailContent equipment={equipment} onExecuteOrder={execOrder} />
@@ -388,7 +398,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <div className="p-4">
           <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
@@ -405,7 +415,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <div className="p-4">
           <EvChargerControl equipment={equipment} onExecuteOrder={execOrder} />
@@ -422,7 +432,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={modePills}
+        aside={aside}
       >
         <div className="p-4">
           <VmcControl equipment={equipment} onExecuteOrder={execOrder} />
@@ -439,12 +449,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={
-          <>
-            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
-            {modePills}
-          </>
-        }
+        aside={aside}
       >
         <div className="p-4">
           <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
@@ -457,18 +462,7 @@ export function EquipmentDetailSheet({
 
   if (isMeteringPlug(equipment)) {
     return (
-      <BottomSheet
-        open
-        onClose={onClose}
-        title={label}
-        footer={pageLink}
-        aside={
-          <>
-            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
-            {modePills}
-          </>
-        }
-      >
+      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={aside}>
         <MeteringPlugDetailContent
           widget={widget}
           equipment={equipment}
@@ -486,12 +480,7 @@ export function EquipmentDetailSheet({
         title={label}
         footer={pageLink}
         icon={customIcon}
-        aside={
-          <>
-            <EquipmentStatusBadge status={shownStatus(equipment)} reason={equipment.statusReason} />
-            {modePills}
-          </>
-        }
+        aside={aside}
       >
         <SensorDetailContent equipment={equipment} />
       </BottomSheet>

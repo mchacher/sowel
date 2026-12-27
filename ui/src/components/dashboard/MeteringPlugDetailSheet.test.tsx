@@ -97,7 +97,9 @@ describe("metering plug sheet (spec 255)", () => {
       annexes: [{ id: "a", status: "unreachable" }] as never,
     });
     await open(all, { annexId: "a" } as Partial<EquipmentWithDetails>);
-    expect(screen.getByRole("status").textContent).not.toBe("");
+    // The badge beside the title, as on the tile (#1585), and the note under the button.
+    expect(screen.getByText("Disconnected")).toBeTruthy();
+    expect(screen.getByText("Solite unreachable")).toBeTruthy();
     useAnnexes.setState({ loaded: false, annexes: [] });
   });
 

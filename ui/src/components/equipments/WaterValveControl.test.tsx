@@ -43,3 +43,40 @@ describe("WaterValveControl — timed watering", () => {
     expect(onExecuteOrder).toHaveBeenCalledWith("state", { [key]: "ON", on_time: 600 });
   });
 });
+
+describe("WaterValveControl — offline (#1585)", () => {
+  const open = (status: string, value = "ON") =>
+    ({
+      ...valve("state"),
+      status,
+      dataBindings: [
+        { id: "s", alias: "state", category: "light_state", value },
+        { id: "f", alias: "flow", category: "generic", value: 1.2 },
+      ],
+    }) as unknown as EquipmentWithDetails;
+
+  it.each([
+    ["offline", "ON", "Close", false],
+    ["offline", "OFF", "Open", false],
+    ["online", "ON", "Open", true],
+    ["online", "OFF", "Closed", false],
+  ])("page, %s, last known %s: reads « %s », amber: %s", async (status, value, text, live) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    render(<WaterValveControl equipment={open(status, value)} onExecuteOrder={send} />);
+    const button = screen.getByRole("button", { name: text });
+    expect(button.className.includes("bg-active ")).toBe(live);
+    expect(screen.queryByText("1.2") !== null).toBe(live);
+    // The offline status can be wrong: the order still goes.
+    fireEvent.click(button);
+    await waitFor(() => expect(send).toHaveBeenCalledWith("state", value === "ON" ? "OFF" : "ON"));
+  });
+
+  it.each([
+    ["offline", false],
+    ["online", true],
+  ])("list, %s, last known open: amber and flow: %s", (status, live) => {
+    render(<WaterValveControl equipment={open(status)} onExecuteOrder={vi.fn()} compact />);
+    expect(screen.getByTitle("Close").className.includes("bg-active ")).toBe(live);
+    expect(screen.queryByText("1.2") !== null).toBe(live);
+  });
+});
