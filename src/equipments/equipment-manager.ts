@@ -66,7 +66,13 @@ import {
 } from "../shared/cycle-machine-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
-import { HOME_BATTERY_CATEGORY_ALIASES } from "../shared/home-battery-contract.js";
+import {
+  HOME_BATTERY_CATEGORY_ALIASES,
+  homeBatteryPowerDevice,
+  homeBatteryValue,
+  isHomeBatteryPower,
+  meterReadings,
+} from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
@@ -155,6 +161,7 @@ interface CreateEquipmentInput {
   type: EquipmentType;
   icon?: string;
   description?: string;
+  invertDirection?: boolean;
 }
 
 interface UpdateEquipmentInput {
@@ -344,8 +351,9 @@ export class EquipmentManager {
     return {
       // Equipment CRUD
       insertEquipment: this.db.prepare(
-        `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled)
-         VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled)`,
+        `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled,
+           invert_direction)
+         VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled, @invertDirection)`,
       ),
       // Spec 230 — the annex mirror's rows.
       insertMirrorEquipment: this.db.prepare(
@@ -454,6 +462,10 @@ export class EquipmentManager {
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
       setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
       deviceDataCategory: this.db.prepare("SELECT category FROM device_data WHERE id = ?").pluck(),
+      dataOfSameDevice: this.db.prepare(
+        `SELECT id, category, type FROM device_data
+         WHERE device_id = (SELECT device_id FROM device_data WHERE id = ?)`,
+      ),
 
       // OrderBinding
       insertOrderBinding: this.db.prepare(
@@ -562,6 +574,7 @@ export class EquipmentManager {
       icon: input.icon ?? null,
       description: input.description ?? null,
       enabled: 1,
+      invertDirection: input.invertDirection ? 1 : 0,
     });
 
     const equipment = this.getById(id)!;
@@ -584,6 +597,8 @@ export class EquipmentManager {
       const src = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
       if (src) this.refuseAnnexDevice(src);
     }
+    const batteryData =
+      input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
     const equipment = this.create(input);
 
     for (const deviceId of input.deviceIds) {
@@ -661,6 +676,7 @@ export class EquipmentManager {
       // Bind all device data (sensors/state)
       for (const data of contractFirst(device.data)) {
         if (pilot && !pilot.dataKeys.includes(data.key)) continue;
+        if (batteryData && !batteryData.has(data.id)) continue;
         if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
         const alias =
           vmcAlias[data.key] ??
@@ -972,6 +988,67 @@ export class EquipmentManager {
     return equipment;
   }
 
+  /**
+   * Spec 258: the ids of what these devices give a battery, the form's own rule
+   * (`computeBindingCandidates`, then one power for all). Refused without a
+   * power: such a battery would stop the arbiter and say nothing.
+   */
+  private homeBatteryData(deviceIds: readonly string[]): Set<string> {
+    const devices = deviceIds.flatMap((id) => this.deviceManager.getByIdWithDetails(id) ?? []);
+    const source = homeBatteryPowerDevice(devices);
+    if (!source) throw new EquipmentError("None of these devices measures a battery's power", 400);
+    const ids = new Set<string>();
+    for (const device of devices) {
+      // Of a meter with several powers, the first that is free.
+      const candidates = computeBindingCandidates("home_battery", device.data, []);
+      const isFree = (key: string) =>
+        !device.data.some((d) => d.key === key && this.otherReader("home_battery", d.id));
+      const keys = (candidates.find((c) => isFree(c.id)) ?? candidates[0])?.dataKeys ?? [];
+      for (const d of device.data) {
+        if (!keys.includes(d.key) || (device !== source && isHomeBatteryPower(d))) continue;
+        this.refuseSharedBatteryMeter("home_battery", d.id);
+        ids.add(d.id);
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Spec 258: the meter on the battery's cable feeds the battery alone. Bound to
+   * another equipment too, by its power or its energy counter, the charge would
+   * count as something the house uses.
+   */
+  private refuseSharedBatteryMeter(type: EquipmentType, deviceDataId: string): void {
+    const other = this.otherReader(type, deviceDataId);
+    if (other) {
+      throw new EquipmentError(`This meter already feeds an equipment: ${other.name}`, 409);
+    }
+  }
+
+  /** Who reads the same cable, for a battery an equipment that is not one, and the reverse. */
+  private otherReader(type: EquipmentType, deviceDataId: string): Equipment | null {
+    const data = this.stmts.dataOfSameDevice.all(deviceDataId) as {
+      id: string;
+      category: string;
+      type: string;
+    }[];
+    const power = data.find(
+      (d) =>
+        d.category === "power" &&
+        d.type === "number" &&
+        meterReadings(data, d).some((r) => r.id === deviceDataId),
+    );
+    if (!power) return null;
+    for (const { id } of meterReadings(data, power)) {
+      const readers = this.stmts.getDataBindingsByDeviceData.all(id) as DataBindingRow[];
+      for (const { equipment_id } of readers) {
+        const other = this.getById(equipment_id);
+        if (other && (other.type === "home_battery") !== (type === "home_battery")) return other;
+      }
+    }
+    return null;
+  }
+
   /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
   private refuseSecondHomeBattery(exceptId?: string): void {
     const other = findHomeBattery(this.getAll().filter((eq) => eq.id !== exceptId));
@@ -1111,6 +1188,7 @@ export class EquipmentManager {
     }
     const dataSource = this.stmts.deviceOfData.get(deviceDataId) as DeviceSourceRow | undefined;
     if (dataSource) this.refuseAnnexDevice(dataSource);
+    this.refuseSharedBatteryMeter(equipment.type, deviceDataId);
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
     // solar_state so it never collides with the main on/off light_state.
@@ -1145,10 +1223,14 @@ export class EquipmentManager {
 
   getDataBindingsWithValues(equipmentId: string): DataBindingWithValue[] {
     const rows = this.stmts.getDataBindingsWithValues.all(equipmentId) as DataBindingJoinRow[];
-    const bindings = rows.map(rowToDataBindingWithValue);
+    const equipment = this.getById(equipmentId);
+    const bindings = rows.map((row) => {
+      const binding = rowToDataBindingWithValue(row);
+      binding.value = homeBatteryValue(equipment, binding.category, binding.value);
+      return binding;
+    });
 
     // Inject virtual gate state binding
-    const equipment = this.getById(equipmentId);
     if (equipment?.type === "gate") {
       const state = this.deriveGateState(equipmentId);
       bindings.unshift(this.buildGateStateBinding(equipmentId, state));
@@ -2722,6 +2804,14 @@ export class EquipmentManager {
 
     for (const binding of bindings) {
       const equipment = this.getById(binding.equipment_id);
+      const given = (v: unknown) =>
+        equipment?.type === "home_battery"
+          ? homeBatteryValue(
+              equipment,
+              binding.category_override ?? (this.stmts.deviceDataCategory.get(dataId) as string),
+              v,
+            )
+          : v;
 
       this.logger.trace(
         {
@@ -2748,8 +2838,8 @@ export class EquipmentManager {
         type: "equipment.data.changed",
         equipmentId: binding.equipment_id,
         alias: binding.alias,
-        value,
-        previous,
+        value: given(value),
+        previous: given(previous),
         ...(sourceTimestamp !== undefined && { sourceTimestamp }),
         ...(isPrivate && { private: true as const }),
       });

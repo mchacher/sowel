@@ -130,6 +130,7 @@ export function EquipmentsPage() {
               name: data.name,
               type: data.type,
               zoneId: data.zoneId,
+              invertDirection: data.invertDirection,
             });
 
             // Auto-create bindings for selected devices

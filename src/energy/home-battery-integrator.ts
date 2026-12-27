@@ -35,6 +35,8 @@ const CLOCK_JUMP_MS = 30 * MINUTE_MS;
 interface TrackedBattery {
   id: string;
   zoneId: string;
+  /** Whether its meter reads the other way round. */
+  inverted: boolean;
   alias: string | null;
   budgetMs: number;
   /** Its last reading was refused: said once, until a good one comes. */
@@ -138,12 +140,18 @@ export class HomeBatteryIntegrator {
       this.battery = found && {
         id: found.id,
         zoneId: found.zoneId,
+        inverted: found.invertDirection === true,
         alias: null,
         budgetMs: BUDGET_LEARNING_MS,
         refused: false,
       };
     } else if (found && this.battery) {
       this.battery.zoneId = found.zoneId;
+      const inverted = found.invertDirection === true;
+      // The owner turned the direction: the last reading was the other way too.
+      if (inverted !== this.battery.inverted && this.baseline)
+        this.baseline = { ...this.baseline, watts: 0 - this.baseline.watts };
+      this.battery.inverted = inverted;
     }
     this.refreshBinding();
   }

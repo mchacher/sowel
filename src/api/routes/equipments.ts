@@ -64,6 +64,7 @@ const createEquipmentBodySchema = {
     // null is allowed (create with no description), matching the old check that
     // only rejected an over-long non-empty string.
     description: { type: ["string", "null"], maxLength: 500 },
+    invertDirection: { type: "boolean" },
   },
 };
 
@@ -341,12 +342,13 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       icon?: string;
       description?: string;
       deviceIds?: string[];
+      invertDirection?: boolean;
     };
   }>(
     "/api/v1/equipments",
     { schema: { body: createEquipmentBodySchema } },
     async (request, reply) => {
-      const { name, type, zoneId, icon, description, deviceIds } = request.body;
+      const { name, type, zoneId, icon, description, deviceIds, invertDirection } = request.body;
 
       try {
         if (deviceIds && deviceIds.length > 0) {
@@ -357,6 +359,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             icon,
             description,
             deviceIds,
+            invertDirection,
           });
           return reply
             .code(201)
@@ -369,6 +372,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           zoneId,
           icon,
           description,
+          invertDirection,
         });
         return reply.code(201).send(equipment);
       } catch (err) {

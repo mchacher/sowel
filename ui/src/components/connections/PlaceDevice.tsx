@@ -18,6 +18,12 @@ import {
   freeCandidates,
 } from "../../lib/binding-utils";
 import { formatDataValue } from "../../lib/format";
+import { findHomeBattery } from "../../lib/home-battery";
+import {
+  HOME_BATTERY_LEVEL_CATEGORY,
+  homeBatteryPowerDevice,
+  isHomeBatteryDevice,
+} from "../../lib/home-battery-contract";
 import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
@@ -28,6 +34,7 @@ import {
   type PlannedBinding,
 } from "../equipments/bindingUtils";
 import { suggestedTypes, takenTypes } from "../equipments/device-types";
+import { HomeBatteryDevices, type HomeBatteryChoice } from "../equipments/HomeBatteryDevices";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
 
 import { TextField } from "../services/ServiceForm";
@@ -68,6 +75,7 @@ export function PlaceDevice({
   const [name, setName] = useState(isRawName(device.name) ? "" : device.name);
   const [picked, setPicked] = useState<EquipmentType | null>(null);
   const [channel, setChannel] = useState("");
+  const [batteryChoice, setBatteryChoice] = useState<HomeBatteryChoice | null>(null);
   const [another, setAnother] = useState(false);
   /** The equipment made here, with what could not be connected to it yet. */
   const [made, setMade] = useState<{ equipment: Equipment; left: PlannedBinding[] } | null>(null);
@@ -125,6 +133,13 @@ export function PlaceDevice({
           ...(candidate ? { candidateByDevice: { [id]: candidate.id } } : {}),
         })
       : [];
+  const isBattery = type === "home_battery";
+  // Spec 258: one battery per house, and a level alone is no battery.
+  const firstBattery =
+    details && isHomeBatteryDevice(details.data) ? findHomeBattery(all) : undefined;
+  const levelOnly =
+    details?.data.some((d) => d.category === HOME_BATTERY_LEVEL_CATEGORY) &&
+    !homeBatteryPowerDevice([details]);
   const model = [device.manufacturer, device.model].filter(Boolean).join(" ");
   const reading = (details?.data ?? [])
     .filter((d) => d.unit && typeof d.value === "number")
@@ -220,7 +235,12 @@ export function PlaceDevice({
     setSaving(true);
     setError(null);
     try {
-      const equipment = await createEquipment({ name: name.trim(), type, zoneId });
+      const equipment = await createEquipment({
+        name: name.trim(),
+        type,
+        zoneId,
+        ...(isBattery && batteryChoice?.invertDirection && { invertDirection: true }),
+      });
       // From here it exists: whatever fails next, the form must not offer it again.
       setMade({ equipment, left: plan });
       onRoom(zoneId);
@@ -284,9 +304,18 @@ export function PlaceDevice({
           options={channels.map((c) => ({ value: c.id, label: c.label }))}
         />
       )}
-      {details && plan.length === 0 && (
+      {isBattery && (
+        <HomeBatteryDevices
+          deviceIds={[id]}
+          candidateByDevice={{ [id]: candidate?.id ?? "" }}
+          onChoice={setBatteryChoice}
+        />
+      )}
+      {details && (firstBattery || levelOnly || plan.length === 0) && (
         <p role="status" className="text-small text-text-secondary">
-          {t("connections.addDevice.nothingToUse")}
+          {firstBattery
+            ? t("homeBattery.exists", { name: firstBattery.name })
+            : t(`connections.addDevice.${levelOnly ? "levelOnly" : "nothingToUse"}`)}
         </p>
       )}
       {(error ?? readError) && <Refusal>{error ?? readError}</Refusal>}
@@ -294,7 +323,13 @@ export function PlaceDevice({
         <button
           type="submit"
           className={btnPrimary}
-          disabled={!name.trim() || !zoneId || plan.length === 0 || saving}
+          disabled={
+            !name.trim() ||
+            !zoneId ||
+            plan.length === 0 ||
+            saving ||
+            (isBattery && batteryChoice === null)
+          }
         >
           {t("connections.addDevice.create")}
         </button>

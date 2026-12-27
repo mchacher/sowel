@@ -426,6 +426,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 | `battery_level` | `home_battery_level` | %    | State of charge, optional           |
 
 - It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
+- A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.
 - `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.

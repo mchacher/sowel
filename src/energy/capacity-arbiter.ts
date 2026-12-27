@@ -185,6 +185,8 @@ interface ModulationState {
 /** Spec 258: the house's battery, as the arbiter reads it. */
 interface BatteryState {
   equipmentId: string;
+  /** Whether the owner turned its direction. */
+  inverted: boolean;
   /** As of the last sample: at each report and each evaluation. */
   reading: HomeBatteryReading;
   plausibility: BatteryPlausibility;
@@ -563,18 +565,24 @@ export class CapacityArbiter {
    */
   private resolveBattery(): void {
     const all = this.equipments.getAll();
-    const id = findHomeBattery(all)?.id ?? null;
+    const found = findHomeBattery(all);
+    const id = found?.id ?? null;
+    const inverted = found?.invertDirection === true;
     // Without a battery the order is the user's list, as it always was: a load
     // it does not hold has no rank of its own.
     this.order =
       id === null ? this.config.priority : arbiterOrder(this.config.priority, rankedLoads(all), id);
     this.solarMeters = id === null ? [] : this.findSolarMeters(all);
-    if (id !== (this.battery?.equipmentId ?? null)) {
+    if (
+      id !== (this.battery?.equipmentId ?? null) ||
+      inverted !== (this.battery?.inverted ?? false)
+    ) {
       this.battery =
         id === null
           ? null
           : {
               equipmentId: id,
+              inverted,
               reading: readHomeBattery(null, Date.now()),
               plausibility: new BatteryPlausibility(),
               emaW: null,

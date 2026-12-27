@@ -288,7 +288,9 @@ export function ArbitrationSurface() {
       ? "arbiter.degradedReason"
       : battery.contradicted
         ? "arbiter.degradedReasonContradicted"
-        : "arbiter.degradedReasonBattery",
+        : battery.powerW === null
+          ? "arbiter.degradedReasonBatteryNever"
+          : "arbiter.degradedReasonBattery",
   );
 
   // Deficit context (FR-10a): when the meter is importing, no waiting load can

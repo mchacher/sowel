@@ -24,15 +24,66 @@ export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
 export const HOME_BATTERY_LEVEL_CATEGORY = "home_battery_level";
 
-/** Category → contract alias. */
+/** Category → contract alias. A `power` is that of a meter on the battery's cable. */
 export const HOME_BATTERY_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   [HOME_BATTERY_POWER_CATEGORY]: HOME_BATTERY_ALIASES.power,
+  power: HOME_BATTERY_ALIASES.power,
   [HOME_BATTERY_LEVEL_CATEGORY]: HOME_BATTERY_ALIASES.level,
 };
 
 /** Identity: a device is a home battery when it reports a battery power. */
 export function isHomeBatteryDevice(data: readonly { category?: string | null }[]): boolean {
   return data.some((d) => d.category === HOME_BATTERY_POWER_CATEGORY);
+}
+
+/** A reading a battery can take its power from: its own, or a meter's. */
+export function isHomeBatteryPower(data: { category?: string | null; type?: string }): boolean {
+  return (
+    data.category === HOME_BATTERY_POWER_CATEGORY ||
+    (data.category === "power" && data.type === "number")
+  );
+}
+
+/**
+ * What a meter says of the cable `power` is read on: that power, and the
+ * device's energy counters when it has no other power. On a clamp with several
+ * channels nothing tells whose counter it is, and it is left out.
+ */
+export function meterReadings<D extends { category?: string | null; type?: string }>(
+  data: readonly D[],
+  power: D,
+): D[] {
+  const powers = data.filter((d) => d.category === "power" && d.type === "number");
+  return powers.length > 1 ? [power] : [power, ...data.filter((d) => d.category === "energy")];
+}
+
+/**
+ * Among the devices of one battery, the one its power is read from, null when
+ * none gives any. A meter the user added wins over the battery's own figure.
+ */
+export function homeBatteryPowerDevice<
+  D extends { data: readonly { category?: string | null; type?: string }[] },
+>(devices: readonly D[]): D | null {
+  const giving = devices.filter((d) => d.data.some(isHomeBatteryPower));
+  return giving.find((d) => !isHomeBatteryDevice(d.data)) ?? giving[0] ?? null;
+}
+
+/**
+ * The sign of a meter depends on how it was mounted, and a plugin may read its
+ * maker's the wrong way: `invertDirection` turns the power once, where the
+ * equipment manager gives it out. Everything after reads + for charging.
+ */
+export function homeBatteryValue(
+  equipment: { type: string; invertDirection?: boolean } | null,
+  category: string | null | undefined,
+  value: unknown,
+): unknown {
+  const turned =
+    equipment?.type === "home_battery" &&
+    equipment.invertDirection === true &&
+    category === HOME_BATTERY_POWER_CATEGORY &&
+    typeof value === "number";
+  return turned ? 0 - value : value;
 }
 
 /** No home battery moves more (W). Beyond, a reading is a fault, not a power. */

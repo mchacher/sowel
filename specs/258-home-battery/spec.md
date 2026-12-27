@@ -238,6 +238,21 @@ _Amended on 2026-12-27 by the maintainer:_ the form offers the type as a **beta*
 
 The measurements come first and are checked on a real battery; the arbiter, which decides on them, comes last.
 
+### FR10: A separate meter for the power
+
+_Added on 2026-12-27, before the beta._ The contract asked for a `battery_power`, which only a battery plugin publishes. A battery without a plugin, or whose plugin reads the level alone, could not be declared: the form created an equipment with no reading, and a clamp declared as an energy meter counted the charge as consumption.
+
+- The battery takes its power from its own device, or from a meter on its cable. A meter's `power` is bound as `battery_power` with that category (`category_override`), so that nothing after the binding knows the difference. Its other readings are left out.
+- One battery may bind both devices. One power is read: the meter's, since the user added it. The page names the device.
+- A device that has a `battery_power` never offers the `power` of the grid or of the panels (hybrid inverter).
+- The sign of a meter depends on how it was mounted. The form shows what it reads and asks what the battery does; under 5 W, or without a reading, it asks nothing and sends the user to the page. The page of every battery has **Reverse the direction**, plugin or meter.
+- The direction is `invertDirection`, the column the shutters have. The equipment manager turns the sign once, where it gives a value out (`homeBatteryValue`). What is stored is what was given: turning the direction does not rewrite the past.
+- No battery without a power: refused in the form, in Connections and by `POST /equipments` with `deviceIds` (400).
+- The meter feeds the battery alone (409), or its charge would count as consumption too. Its energy counter is refused with it when the device has a single power; on a clamp with several, nothing tells which channel a counter belongs to, and the first free power is taken.
+- Changing the battery's devices keeps the direction as long as the power is read from the same place, unless the user answers otherwise.
+
+Not covered: a meter that gives two counters or an unsigned power, finding the direction from the other meters, one device feeding three equipments.
+
 ## Acceptance criteria
 
 - [ ] AC1: without a battery, the arbiter's journal, the stored points, `/energy/history`, `/energy/bilan` and the captures of the Live, Consumption, Production, Bilan, dashboard and Solar settings pages are identical before and after, on the same inputs
@@ -252,6 +267,7 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 - [ ] AC10: Live, Consumption, Production, Bilan and the tile show the battery with the same word, colour and order, in light, dark, French, English, phone and desktop
 - [ ] AC11: a car charged from the battery is not reported as charged by the sun
 - [ ] AC12: one real installation has run it for several days before the beta is lifted
+- [x] AC13: a clamp mounted backwards and a device that gives the level alone make one battery, and Live, the chart and the stored energy read the right direction
 
 ## Edge cases
 
@@ -266,22 +282,24 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 | Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                                                                |
 | No production meter                          | Consumption, bill and battery series still written                                                                                                                                                       |
 | Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window; they are kept 48 h in memory, so a restart loses those of the windows not received yet                                                                 |
-| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                                                               |
+| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it, and reverses it (FR10)                                                                                       |
+| Battery's meter turned at runtime            | The integrator turns the reading it holds, the arbiter starts its averages and holds again                                                                                                               |
+| Reversed battery of an annex                 | Mirrored as a `sensor`: its reading keeps the device's own sign                                                                                                                                          |
 | Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                                                         |
 | Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model                                        |
 
 ## Docs delta
 
-| Page (EN and FR)                          | Change                                                |
-| ----------------------------------------- | ----------------------------------------------------- |
-| `docs/user/energy.md`                     | The battery in Live, Consumption, Production, Bilan   |
-| `docs/user/equipments.md`                 | The `home_battery` type                               |
-| `docs/deep-dives/surplus-arbiter.md`      | The balance, the battery's rank, the known limit      |
-| `docs/deep-dives/energy-tour.md`          | The fourth node                                       |
-| `docs/technical/data-model/equipments.md` | Type, categories, contract                            |
-| `docs/technical/api-reference.md`         | New fields of `/energy/history`, Bilan, arbiter state |
-| `docs/technical/architecture.md`          | Series written per minute, `splitHomeFlows`           |
-| `docs/technical/plugin-development.md`    | What a battery plugin publishes, and the sign         |
-| `design-system/tokens.md`                 | `--energy-battery`                                    |
+| Page (EN and FR)                          | Change                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `docs/user/energy.md`                     | The battery in Live, Consumption, Production, Bilan                          |
+| `docs/user/equipments.md`                 | The `home_battery` type                                                      |
+| `docs/deep-dives/surplus-arbiter.md`      | The balance, the battery's rank, the known limit                             |
+| `docs/deep-dives/energy-tour.md`          | The fourth node                                                              |
+| `docs/technical/data-model/equipments.md` | Type, categories, contract                                                   |
+| `docs/technical/api-reference.md`         | New fields of `/energy/history`, Bilan, arbiter state, creation with a meter |
+| `docs/technical/architecture.md`          | Series written per minute, `splitHomeFlows`                                  |
+| `docs/technical/plugin-development.md`    | What a battery plugin publishes, and the sign                                |
+| `design-system/tokens.md`                 | `--energy-battery`                                                           |
 
 Screenshots to retake: none for a house without a battery. New ones of Live and Consumption with a battery.

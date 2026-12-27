@@ -73,7 +73,15 @@ describe("suggestedTypes (spec 243, FR9)", () => {
       ["level", "home_battery_level"],
     ]);
     expect(suggestedTypes(battery)[0]).toBe("home_battery");
-    expect(suggestedTypes(device([["power", "power"]]))).not.toContain("home_battery");
+  });
+
+  it("offers a home battery last for a meter, and never for a level alone", () => {
+    const meter: Described = device([["power", "power"]]);
+    meter.data[0].type = "number";
+    const types = suggestedTypes(meter);
+    expect(types[0]).toBe("energy_meter");
+    expect(types).toContain("home_battery");
+    expect(suggestedTypes(device([["soc", "home_battery_level"]]))).not.toContain("home_battery");
   });
 
   it("proposes something for a device that says nothing", () => {

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useDevices } from "../store/useDevices";
 import { useEquipments } from "../store/useEquipments";
+import { buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
 import { getHistoryBindings, setHistorize } from "../api";
@@ -25,7 +26,11 @@ import { WeatherForecastPanel } from "../components/equipments/WeatherForecastPa
 import { DisplayPanel } from "../components/equipments/DisplayPanel";
 import { CameraPanel } from "../components/equipments/CameraPanel";
 import { UpsPanel } from "../components/equipments/UpsPanel";
-import { HomeBatteryPanel, HomeBatterySignHint } from "../components/equipments/HomeBatteryPanel";
+import {
+  HomeBatteryDevices,
+  type HomeBatteryChoice,
+} from "../components/equipments/HomeBatteryDevices";
+import { HomeBatteryDirection, HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
 import { AddBindingModal } from "../components/equipments/AddBindingModal";
 import { EquipmentStatusBadge } from "../components/equipments/EquipmentStatusBadge";
 import { OrderOutcomeLine } from "../components/equipments/OrderOutcomeLine";
@@ -662,7 +667,9 @@ export function EquipmentDetailPage() {
             }}
           />
 
-          {equipment.type === "home_battery" && <HomeBatterySignHint equipment={equipment} />}
+          {equipment.type === "home_battery" && (
+            <HomeBatteryDirection equipment={equipment} onUpdated={() => void fetchEquipments()} />
+          )}
 
           {/* A plug or relay — the family it belongs to (spec 208) */}
           {equipment.type === "switch" && (
@@ -1208,6 +1215,10 @@ function ChangeDeviceModal({
   const { t } = useTranslation();
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
   const [candidateByDevice, setCandidateByDevice] = useState<Record<string, string>>({});
+  const isBattery = equipment.type === "home_battery";
+  const [battery, setBattery] = useState<HomeBatteryChoice | null>(null);
+  const equipments = useEquipments((s) => s.equipments);
+  const boundDataKeys = buildBoundDataKeysByDevice(equipments.filter((e) => e.id !== equipment.id));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1216,6 +1227,8 @@ function ChangeDeviceModal({
     setSaving(true);
     setError(null);
     try {
+      // Another meter, another direction; the same one keeps its own.
+      if (battery) await useEquipments.getState().updateEquipment(equipment.id, battery);
       // Remove all existing bindings
       await removeAllBindings(equipment.id, equipment.dataBindings, equipment.orderBindings);
       // Create new bindings from selected devices
@@ -1226,6 +1239,16 @@ function ChangeDeviceModal({
       setSaving(false);
     }
   };
+
+  const deviceSelector = (
+    <DeviceSelector
+      equipmentType={equipment.type}
+      selectedDeviceIds={selectedDeviceIds}
+      onSelectionChange={setSelectedDeviceIds}
+      onCandidateChange={setCandidateByDevice}
+      boundDataKeysByDevice={isBattery ? boundDataKeys : undefined}
+    />
+  );
 
   return (
     <div
@@ -1248,16 +1271,22 @@ function ChangeDeviceModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1">
-          <p className="text-small text-text-secondary mb-4">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1">
+          <p className="text-small text-text-secondary">
             {t("equipments.changeDeviceDescription")}
           </p>
-          <DeviceSelector
-            equipmentType={equipment.type}
-            selectedDeviceIds={selectedDeviceIds}
-            onSelectionChange={setSelectedDeviceIds}
-            onCandidateChange={setCandidateByDevice}
-          />
+          {isBattery ? (
+            <HomeBatteryDevices
+              deviceIds={selectedDeviceIds}
+              candidateByDevice={candidateByDevice}
+              equipmentId={equipment.id}
+              onChoice={setBattery}
+            >
+              {deviceSelector}
+            </HomeBatteryDevices>
+          ) : (
+            deviceSelector
+          )}
           {error && <p className="text-small text-error mt-3">{error}</p>}
         </div>
 
@@ -1269,7 +1298,7 @@ function ChangeDeviceModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={selectedDeviceIds.length === 0 || saving}
+            disabled={selectedDeviceIds.length === 0 || saving || (isBattery && !battery)}
             className={btnPrimary}
           >
             {saving ? t("common.saving") : t("common.save")}

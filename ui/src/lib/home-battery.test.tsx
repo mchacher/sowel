@@ -1,15 +1,21 @@
 /** Spec 258: the battery's word, power and level, on the tile, the row and the page. */
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, render, screen } from "../test-utils";
+import { cleanup, render, screen, userEvent } from "../test-utils";
+import { updateEquipment } from "../api";
 import { EquipmentWidget } from "../components/dashboard/EquipmentWidget";
 import { MobileWidgetCard } from "../components/dashboard/MobileWidgetCard";
 import { getWidgetIcon } from "../components/dashboard/widget-icons";
-import { HomeBatteryPanel, HomeBatterySignHint } from "../components/equipments/HomeBatteryPanel";
+import { HomeBatteryDirection, HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
 import { mainHistoryAlias } from "../components/history/main-series";
 import { CompactEquipmentCard } from "../components/home/CompactEquipmentCard";
 import type { DashboardWidget, EquipmentWithDetails } from "../types";
 import { findHomeBattery, readHomeBattery } from "./home-battery";
+
+vi.mock("../api", async (orig) => ({
+  ...(await orig<typeof import("../api")>()),
+  updateEquipment: vi.fn().mockResolvedValue(undefined),
+}));
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -165,16 +171,30 @@ describe("the home battery's page", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("says in the configuration how to spot a wrong sign, while there is one to see", () => {
-    const hint = (e: EquipmentWithDetails) => {
-      cleanup();
-      return render(<HomeBatterySignHint equipment={e} />).container.textContent;
+  it.each([
+    [undefined, true],
+    [true, false],
+  ])("turns the direction from the configuration (%s to %s), at rest too", async (now, next) => {
+    const onUpdated = vi.fn();
+    const equipment = { ...battery(0), invertDirection: now };
+    render(<HomeBatteryDirection equipment={equipment} onUpdated={onUpdated} />);
+    screen.getByText("Does the battery's own app say the opposite?");
+    expect(screen.queryByText("The direction is already reversed.") !== null).toBe(now === true);
+    await userEvent.click(screen.getByRole("button", { name: "Reverse the direction" }));
+    expect(updateEquipment).toHaveBeenLastCalledWith("bat", { invertDirection: next });
+    expect(onUpdated).toHaveBeenCalled();
+  });
+
+  it("names the device its power is read from, once there are two", () => {
+    const from = (...devices: string[]) => {
+      const e = battery(1900);
+      e.dataBindings.forEach((b, i) => {
+        b.deviceId = b.deviceName = devices[i];
+      });
+      return text("page", e);
     };
-    expect(text("page", battery(1900))).not.toMatch(/opposite/);
-    expect(hint(battery(1900))).toMatch(/^Does the battery's own app say the opposite\?/);
-    expect(hint(battery(-1900))).toMatch(/tell its author/);
-    expect(hint(battery(0))).toBe("");
-    expect(hint(battery(1900, 64, { ageMin: 25 }))).toBe("");
+    expect(from("Clamp", "Pack")).toContain("Power read from “Clamp”");
+    expect(from("Pack", "Pack")).not.toContain("Power read from");
   });
 });
 

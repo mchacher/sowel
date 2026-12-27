@@ -1,6 +1,6 @@
 import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
-import { isHomeBatteryDevice } from "../../lib/home-battery-contract";
+import { homeBatteryPowerDevice, isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
@@ -51,6 +51,8 @@ export function looksLikeWaterValve(device: Pick<Described, "data">): boolean {
 /** Can this device make an equipment of this type? */
 export function isCompatibleDevice(type: EquipmentType, device: Described): boolean {
   const { data, orders = [] } = device;
+  // Spec 258: a level alone is no battery: it goes with a meter, in the form.
+  if (type === "home_battery" && !homeBatteryPowerDevice([device])) return false;
   if (CANDIDATE_BASED_TYPES.has(type)) {
     return computeBindingCandidates(type, data, orders).length > 0;
   }
@@ -62,8 +64,6 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   }
   // Spec 183 — a car is identified by its traction-battery level.
   if (type === "electric_vehicle") return isElectricVehicleDevice(data, orders);
-  // Spec 258 — a home battery is identified by its signed power.
-  if (type === "home_battery") return isHomeBatteryDevice(data);
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
   const categories = EQUIPMENT_TYPE_CATEGORIES[type];

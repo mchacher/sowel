@@ -342,6 +342,7 @@
   "homeBattery.full": "Full",
   "homeBattery.silent": "No reading",
   "homeBattery.never": "No reading yet",
+  "homeBattery.exists": "This home already has a battery: {{name}}. Sowel handles only one.",
   "homeBattery.level": "Level",
   "homeBattery.extras.temperature": "Temperature",
   "homeBattery.extras.voltage": "Voltage",

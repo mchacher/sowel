@@ -307,6 +307,49 @@ describe("camera equipment type relevance (spec 133 default auto-binding split)"
 // Issue #707 — binding plan and missing bindings
 // ============================================================
 
+describe("computeBindingPlan: home battery (spec 258)", () => {
+  const device = (id: string, ...points: [key: string, category: string][]) =>
+    ({
+      id,
+      name: id,
+      data: points.map(([key, category]) => ({
+        id: `${id}.${key}`,
+        key,
+        category,
+        type: "number",
+      })),
+      orders: [{ id: `${id}.o`, key: "limit", type: "number" }],
+    }) as unknown as DeviceWithDetails;
+  const plan = (...devices: DeviceWithDetails[]) =>
+    computeBindingPlan(devices, "home_battery", { candidateByDevice: { clamp: "power_b" } }).map(
+      (p) => [p.sourceId, p.alias],
+    );
+  const clamp = device("clamp", ["power_a", "power"], ["power_b", "power"], ["energy", "energy"]);
+
+  it("reads the chosen channel of the meter, and the level of the maker's device", () => {
+    const maker = device("maker", ["soc", "home_battery_level"], ["cycles", "generic"]);
+    expect(plan(maker, clamp)).toEqual([
+      ["maker.soc", "battery_level"],
+      ["maker.cycles", "cycles"],
+      ["clamp.power_b", "battery_power"],
+    ]);
+  });
+
+  it("reads one power when both give one: the meter's", () => {
+    const maker = device("maker", ["p", "battery_power"], ["soc", "home_battery_level"]);
+    expect(plan(maker, clamp)).toEqual([
+      ["maker.soc", "battery_level"],
+      ["clamp.power_b", "battery_power"],
+    ]);
+    expect(plan(maker)).toContainEqual(["maker.p", "battery_power"]);
+  });
+
+  it("binds the contract first, over a maker's key named like it", () => {
+    const maker = device("m", ["battery_power", "generic"], ["p", "battery_power"]);
+    expect(plan(maker)[0]).toEqual(["m.p", "battery_power"]);
+  });
+});
+
 describe("computeBindingPlan — door (spec 190)", () => {
   it("binds the door's end-state word under `state`, whatever its key", () => {
     const coop = {

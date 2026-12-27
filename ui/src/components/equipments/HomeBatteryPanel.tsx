@@ -1,8 +1,11 @@
 import "../../i18n/equipment";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { updateEquipment } from "../../api";
 import type { EquipmentWithDetails } from "../../types";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
+import { apiErrorText } from "../../lib/api-error";
 import { EMPTY, formatPower } from "../../lib/format";
 import { extraLabel, extraTextValue } from "../../lib/extra-labels";
 import {
@@ -11,6 +14,8 @@ import {
   homeBatteryWords,
   readHomeBattery,
 } from "../../lib/home-battery";
+import { HOME_BATTERY_POWER_CATEGORY } from "../../lib/home-battery-contract";
+import { btnSecondarySm } from "../ui/buttons";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 import { HomeBatteryBar } from "./HomeBatteryBar";
 import { formatValue } from "./useEquipmentState";
@@ -19,13 +24,17 @@ import { formatValue } from "./useEquipmentState";
  * Home battery detail panel (spec 258). Read-only: the battery regulates
  * itself. It says the direction in a word because this is the page where a
  * wrong sign is spotted, by comparing it with the maker's application: the
- * Configuration card says how (`HomeBatterySignHint`).
+ * Configuration card turns it (`HomeBatteryDirection`).
  */
 export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetails }) {
   const { t } = useTranslation();
   const battery = readHomeBattery(equipment, useStalenessClock());
   const words = homeBatteryWords(battery, t);
   const extras = homeBatteryExtras(equipment.dataBindings);
+  // With a meter beside the battery's own device, say which one is read.
+  const meter =
+    new Set(equipment.dataBindings.map((b) => b.deviceId)).size > 1 &&
+    equipment.dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY)?.deviceName;
 
   return (
     <div className="card p-4 mb-6 flex flex-col gap-4">
@@ -45,6 +54,11 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
           </div>
           {words.outdated && (
             <div className="text-caption text-text-tertiary">{words.outdated}</div>
+          )}
+          {meter && (
+            <div className="text-caption text-text-tertiary">
+              {t("homeBattery.readFrom", { name: meter })}
+            </div>
           )}
         </div>
         <span
@@ -93,15 +107,51 @@ export function HomeBatteryPanel({ equipment }: { equipment: EquipmentWithDetail
   );
 }
 
-/** In the Configuration card, while the battery does something to compare. */
-export function HomeBatterySignHint({ equipment }: { equipment: EquipmentWithDetails }) {
+/**
+ * In the Configuration card: turns the direction, for a meter mounted the other
+ * way round or a plugin that reads its maker's sign wrong.
+ */
+export function HomeBatteryDirection({
+  equipment,
+  onUpdated,
+}: {
+  equipment: EquipmentWithDetails;
+  onUpdated: () => void;
+}) {
   const { t } = useTranslation();
-  const { fresh, state } = readHomeBattery(equipment, useStalenessClock());
-  if (!fresh || state === "idle") return null;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const turned = equipment.invertDirection === true;
+
+  const turn = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await updateEquipment(equipment.id, { invertDirection: !turned });
+      onUpdated();
+    } catch (err) {
+      setError(apiErrorText(err, t));
+    }
+    setSaving(false);
+  };
+
   return (
     <div className="p-4">
-      <p className="text-small font-medium text-text-secondary">{t("homeBattery.wrongSign")}</p>
-      <p className="text-caption text-text-tertiary">{t("homeBattery.signHint")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-small font-medium text-text-secondary">{t("homeBattery.wrongSign")}</p>
+          {turned && <p className="text-caption text-text-tertiary">{t("homeBattery.turned")}</p>}
+        </div>
+        <button
+          type="button"
+          className={btnSecondarySm}
+          disabled={saving}
+          onClick={() => void turn()}
+        >
+          {t("homeBattery.turn")}
+        </button>
+      </div>
+      {error && <p className="text-caption text-error mt-2">{error}</p>}
     </div>
   );
 }
