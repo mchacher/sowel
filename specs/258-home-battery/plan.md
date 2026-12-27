@@ -88,7 +88,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 - [ ] I.1 Trial of the arbiter on a real installation, several days (AC12)
 - [ ] I.2 `sowel-energy-display` firmware
-- [ ] I.3 The form offers the type; remaining docs, EN and FR; release notes
+- [x] I.3 The form offers the type, in beta (maintainer's decision of 2026-12-27, before I.1); docs, EN and FR; release notes
 
 ## Test plan
 
@@ -178,7 +178,7 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 - `npm run test:e2e`: three weeks of the simulated house, with and without a battery, in a built Sowel with a real InfluxDB, through the real downsampling scripts and API.
 - A local Sowel with a real InfluxDB and a test plugin publishing a battery: hourly and daily downsampling, real API, real pages, captures for the maintainer.
 - Replay of real days, once, not a merge gate: the grid and solar minutes of an existing installation, read only, with a simulated battery added. Real clouds and real loads, compared with the model.
-- Trial on a real battery before the form opens (AC12).
+- Trial on a real battery before the beta is lifted (AC12).
 
 ### A test that cannot fail proves nothing
 

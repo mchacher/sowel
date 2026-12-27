@@ -230,6 +230,8 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 
 The work is merged slice by slice, and each slice is inert without a battery. The type is accepted by the API from slice A, for the tests and for trial installations, but **the form offers it only in the last slice**. No release announces a battery that the arbiter or the costs handle badly.
 
+_Amended on 2026-12-27 by the maintainer:_ the form offers the type as a **beta**, before the trial on a real battery, once the final reviews are fixed. The release notes and the user guide say so. The trials of the first installations then lift the beta.
+
 The measurements come first and are checked on a real battery; the arbiter, which decides on them, comes last.
 
 ## Acceptance criteria
@@ -245,7 +247,7 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 - [ ] AC9: the battery is in no submeter, no "Other", no zone power
 - [ ] AC10: Live, Consumption, Production, Bilan and the tile show the battery with the same word, colour and order, in light, dark, French, English, phone and desktop
 - [ ] AC11: a car charged from the battery is not reported as charged by the sun
-- [ ] AC12: one real installation has run it for several days before the type is offered in the form
+- [ ] AC12: one real installation has run it for several days before the beta is lifted
 
 ## Edge cases
 

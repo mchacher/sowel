@@ -84,6 +84,7 @@ const GUESSES: [
   [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
   [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
+  [["home_battery"], (d) => isHomeBatteryDevice(d.data)],
   [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
   [["ups"], (_, has) => has("ups_status")],
   [["washing_machine", "appliance"], (_, has) => has("appliance_state", "cycle_phase")],
@@ -102,17 +103,25 @@ const GUESSES: [
   [["energy_meter"], (_, has) => has("energy", "power")],
 ];
 
-/** Spec 258: known, not offered until it has been tried with a real battery. */
-const NOT_OFFERED: EquipmentType[] = ["home_battery"];
-
 /** The types to offer for a device that has just arrived, the likeliest first. */
 export function suggestedTypes(device: Described): EquipmentType[] {
   const has = (...categories: DataCategory[]) =>
     device.data.some((d) => categories.includes(d.category));
   const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : []));
   const rest = (Object.keys(TYPE_LABELS) as EquipmentType[]).filter(
-    (type) =>
-      !NOT_OFFERED.includes(type) && !guessed.includes(type) && isCompatibleDevice(type, device),
+    (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
   );
   return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
+}
+
+/** The types this house cannot have again. A disabled battery leaves its place. */
+export function takenTypes(
+  equipments: readonly { type: EquipmentType; enabled: boolean }[],
+): Set<EquipmentType> {
+  const has = (type: EquipmentType) => equipments.some((e) => e.type === type);
+  const taken = new Set<EquipmentType>(
+    (["main_energy_meter", "energy_production_meter"] as const).filter(has),
+  );
+  if (equipments.some((e) => e.type === "home_battery" && e.enabled)) taken.add("home_battery");
+  return taken;
 }

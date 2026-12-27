@@ -27,15 +27,13 @@ import {
   computeBindingPlan,
   type PlannedBinding,
 } from "../equipments/bindingUtils";
-import { suggestedTypes } from "../equipments/device-types";
+import { suggestedTypes, takenTypes } from "../equipments/device-types";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
 
 import { TextField } from "../services/ServiceForm";
 import { inputCls, labelCls, Refusal } from "../shared-access/ui";
 import { btnPrimary, btnText } from "../ui/buttons";
 
-/** One house has one of each. */
-const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter", "home_battery"];
 const READ_AGAIN_MS = 2_000;
 const MAX_READS = 10;
 const READ_LATER_MS = 10_000;
@@ -109,11 +107,7 @@ export function PlaceDevice({
 
   const zones = flattenZonesWithPath(withoutAnnexZones(tree));
   const zoneId = zones.some((z) => z.id === room) ? room : zones.length === 1 ? zones[0].id : "";
-  const types = details
-    ? suggestedTypes(details).filter(
-        (type) => !ONLY_ONE.includes(type) || !all.some((e) => e.type === type),
-      )
-    : [];
+  const types = details ? suggestedTypes(details).filter((type) => !takenTypes(all).has(type)) : [];
   const type = picked && types.includes(picked) ? picked : types[0];
   const channels =
     details && type && CANDIDATE_BASED_TYPES.has(type)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DataCategory, DeviceData, DeviceOrder } from "../../types";
-import { isCompatibleDevice, suggestedTypes } from "./device-types";
+import { isCompatibleDevice, suggestedTypes, takenTypes } from "./device-types";
 
 const device = (data: [string, DataCategory][], orders: [string, string][] = []) => ({
   data: data.map(([key, category]) => ({ id: key, key, category }) as DeviceData),
@@ -67,14 +67,13 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     );
   });
 
-  // Spec 258: turned round by the slice that opens the type.
-  it("does not offer a home battery yet", () => {
+  it("offers a home battery first for a device that reports a battery's power", () => {
     const battery = device([
       ["battery_power", "battery_power"],
       ["level", "home_battery_level"],
     ]);
-    expect(isCompatibleDevice("home_battery", battery)).toBe(true);
-    expect(suggestedTypes(battery)).toEqual(["sensor"]);
+    expect(suggestedTypes(battery)[0]).toBe("home_battery");
+    expect(suggestedTypes(device([["power", "power"]]))).not.toContain("home_battery");
   });
 
   it("proposes something for a device that says nothing", () => {
@@ -84,5 +83,16 @@ describe("suggestedTypes (spec 243, FR9)", () => {
   it("keeps the rule of the equipment form", () => {
     expect(isCompatibleDevice("water_valve", device([["flow", "generic"]]))).toBe(true);
     expect(isCompatibleDevice("water_valve", device([["temperature", "temperature"]]))).toBe(false);
+  });
+});
+
+describe("takenTypes", () => {
+  it("keeps one battery per house, and frees its place once disabled", () => {
+    const battery = (enabled: boolean) => [{ type: "home_battery" as const, enabled }];
+    expect([...takenTypes(battery(true))]).toEqual(["home_battery"]);
+    expect([...takenTypes(battery(false))]).toEqual([]);
+    expect([...takenTypes([{ type: "main_energy_meter", enabled: false }])]).toEqual([
+      "main_energy_meter",
+    ]);
   });
 });

@@ -433,7 +433,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 
 `splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
 
-The creation form does not offer the type yet: it waits for a trial with a real battery (`specs/258-home-battery/plan.md`).
+The type is in beta until it has run on a real battery (`specs/258-home-battery/plan.md`).
 
 ### 3 Per-binding category override
 
