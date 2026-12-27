@@ -24,8 +24,14 @@ export function DevicesPage() {
   const deviceData = useDevices((s) => s.deviceData);
   const loading = useDevices((s) => s.loading);
   const error = useDevices((s) => s.error);
+  const fetchDevices = useDevices((s) => s.fetchDevices);
   const equipments = useEquipments((s) => s.equipments);
   const zoneTree = useZones((s) => s.tree);
+
+  // Device events only reach this page while it is open: read what changed before.
+  useEffect(() => {
+    void fetchDevices();
+  }, [fetchDevices]);
 
   // Tab labels come from the installed plugin's own name (« LoRa2MQTT », « Somfy RTS
   // Bridge »), not from cutting its id (« Lora2mqtt », « Somfy Rts »). The fixed list
@@ -197,7 +203,7 @@ export function DevicesPage() {
       )}
 
       {/* Content */}
-      {loading ? (
+      {loading && deviceList.length === 0 ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 size={24} className="animate-spin text-text-tertiary" />
         </div>
