@@ -90,6 +90,9 @@ export function ArbiterTimeline() {
   const plotRef = useRef<HTMLDivElement>(null);
   // The arbiter's live reading, the end of the curve on the live window.
   const liveW = useArbiter((s) => s.state?.availableSurplusW ?? null);
+  // Spec 258: with a home battery a deficit may be its discharge, so the curve
+  // stops calling it a grid import.
+  const hasBattery = useArbiter((s) => Boolean(s.state?.battery));
   // When the shown window was loaded: where "now" sits on it. Read in the
   // fetch callbacks, never during render, so a re-render cannot move it.
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
@@ -239,9 +242,12 @@ export function ArbiterTimeline() {
     : "";
   // Spec 197 (FR-E5.1) — each half labelled with what its edge stands for.
   const scaleTop = formatPower(scale.topW, { unit: "kW", signed: true });
-  const scaleBottom = t("arbiter.timeline.importPeak", {
-    power: formatPower(scale.bottomW, { unit: "kW" }),
-  });
+  const scaleBottom = t(
+    hasBattery ? "arbiter.timeline.deficitPeak" : "arbiter.timeline.importPeak",
+    {
+      power: formatPower(scale.bottomW, { unit: "kW" }),
+    },
+  );
   // Labels are 11 px tall: the top one spans [0, 11], « 0 » [y0 − 5, y0 + 6],
   // the bottom one [H − 11, H]. « 0 » always shows; an edge label shows only
   // with 4 px to spare, so a half held at its 15 % minimum (a thin, nearly
@@ -619,7 +625,13 @@ export function ArbiterTimeline() {
             {tip.w !== null && (
               <TooltipSeriesRow
                 color={tip.w > 0 ? SURPLUS_HUE : DEFICIT_HUE}
-                label={tip.w > 0 ? t("arbiter.aside.available") : t("arbiter.aside.import")}
+                label={t(
+                  tip.w > 0
+                    ? "arbiter.aside.available"
+                    : hasBattery
+                      ? "arbiter.sticker.deficit"
+                      : "arbiter.aside.import",
+                )}
                 value={formatPower(Math.abs(tip.w))}
               />
             )}

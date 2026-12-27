@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArbiterGainMeter } from "./arbiter-gain-meter.js";
+import type { SurplusSample } from "./arbiter-surplus-store.js";
 import { CapacityArbiter } from "./capacity-arbiter.js";
 import { EventBus } from "../core/event-bus.js";
 import type {
@@ -96,6 +97,7 @@ function makeHouse(o: HouseOptions = {}) {
     if (e.type.startsWith("energy.")) events.push(e);
   });
   const journal: ArbiterDecision[] = [];
+  const samples: SurplusSample[] = [];
   const arbiter = new CapacityArbiter(
     bus,
     { get: (k: string) => settings.get(k), set: () => {} } as never,
@@ -117,7 +119,12 @@ function makeHouse(o: HouseOptions = {}) {
       range: () => [],
       purgeOlderThan: () => 0,
     } as never,
-    undefined,
+    {
+      insert: (sample: SurplusSample) => samples.push(sample),
+      loadRecent: () => [],
+      range: () => samples,
+      purgeOlderThan: () => 0,
+    } as never,
     o.daylight === undefined
       ? undefined
       : ({
@@ -142,6 +149,7 @@ function makeHouse(o: HouseOptions = {}) {
     settings,
     equipments,
     events,
+    samples,
     addBattery,
     announce,
     publish,
@@ -531,6 +539,20 @@ describe("what the arbiter publishes", () => {
     h.publish("battery", "soc", 56);
     h.hold(-500, 1000, 10);
     expect(statuses()).toBe(before + 1);
+  });
+
+  it("samples the balance and the battery's power for the history", () => {
+    const h = makeHouse();
+    h.hold(-300, 1200, 310);
+    expect(h.samples.at(-1)).toMatchObject({ availableW: 1500, batteryW: 1200 });
+    const curve = h.arbiter.getTimeline(Date.now(), 6).surplus;
+    expect(curve.at(-1)?.availableW).toBe(1500);
+  });
+
+  it("samples no battery power without a battery", () => {
+    const h = makeHouse({ battery: false });
+    h.hold(-300, null, 310);
+    expect(h.samples.at(-1)).toStrictEqual({ at: expect.any(Number), availableW: 300 });
   });
 
   it("is dormant at night while the battery feeds the house", () => {

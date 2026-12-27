@@ -27,7 +27,7 @@ import type { EventBus } from "../core/event-bus.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { ArbiterJournalStore } from "./arbiter-journal-store.js";
-import type { ArbiterSurplusStore } from "./arbiter-surplus-store.js";
+import type { ArbiterSurplusStore, SurplusSample } from "./arbiter-surplus-store.js";
 import type { SunlightManager } from "../zones/sunlight-manager.js";
 import {
   availableAt,
@@ -336,7 +336,7 @@ export class CapacityArbiter {
    * balance, not the reservation availableW. The field keeps its `availableW`
    * name to match the persisted store / API shape.
    */
-  private surplusSeries: Array<{ at: number; availableW: number }> = [];
+  private surplusSeries: SurplusSample[] = [];
   private lastSurplusSampleAt = 0;
 
   private tick: NodeJS.Timeout | null = null;
@@ -1893,7 +1893,10 @@ export class CapacityArbiter {
     // not dent it), which read as a phantom surplus equal to production.
     if (now - this.lastSurplusSampleAt >= 5 * 60_000) {
       this.lastSurplusSampleAt = now;
-      const sample = { at: now, availableW: Math.round(balanceW) };
+      const sample: SurplusSample = { at: now, availableW: Math.round(balanceW) };
+      // Spec 258: the daily metrics tell a surplus nobody took from one the
+      // battery was storing.
+      if (balance.batteryW !== null) sample.batteryW = Math.round(balance.batteryW);
       this.surplusSeries.push(sample);
       this.surplusStore?.insert(sample); // spec 148 — persist for the 48h timeline
       const dayAgo = now - 24 * 3_600_000;

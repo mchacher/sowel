@@ -172,7 +172,7 @@ A slower sunset gives 4.3 and 6.1 kWh, an 8 kW sun 2.9 and 6.7 kWh. A battery th
 - `availableSurplusW` publishes `balance`. The page's surplus and deficit words stay true: "surplus 2 kW" with the battery taking it.
 - The public state gains `battery: { equipmentId, name, rank, powerW, level, fresh } | null`. `rank` is its line among the loads, from 1; `powerW` and `level` are `null` when unknown. The battery is **not** in `loads`: it claims nothing and is never granted.
 - The arbiter's gain (spec 200) then counts no battery energy as sun, since a discharge is a deficit. Tested, not rewritten.
-- The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power.
+- The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power. The samples are the balance, so with a battery `exportWh` is what the sun gave beyond the house's use, stored or exported, and `importWh` what came from the grid or the battery: `waitingExportWh` then never exceeds `exportWh`. When the battery no longer exists, its past samples count every load as ranked below it.
 
 ### FR7: EV charge sessions
 
@@ -187,7 +187,7 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 - **Two cases, with and without a battery: without one, every screen is pixel for pixel today's**, the diagram included. Checked by taking the same captures with the code before and after. `FlowDiagram` is shared with the UPS panel, which does not change either.
 - **Dashboard tile and equipment page**: power, level, charging or discharging, on the model of the UPS.
 - **Settings, Solar**: the battery is a line of the priority list, moved like the others, marked as not commanded by Sowel.
-- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill.
+- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill. The words that would be wrong with a battery change: a deficit is not called an import, the tolerated import leaves the table, and a load below the battery "will start once the battery leaves 1,100 W".
 - **Bilan, by usage**: the "avoided" column covers the sun and the battery; its title and the method text say so.
 - **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
 - **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. The self-consumption rate counts the sun stored.

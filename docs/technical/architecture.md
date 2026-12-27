@@ -399,7 +399,7 @@ completes it; recomputing yesterday every tick is what makes a restart across a
 day boundary a non-event.
 
 - **It never touches the arbiter.** Everything it needs is elsewhere: the two
-  persisted stores, the equipments' energy profiles, and two settings values.
+  persisted stores, the equipments' energy profiles, and a few settings values.
   `capacity-arbiter.ts` is not modified, so arbitration cannot be destabilised
   by a change to the metrics.
 - **One definition of state**: spans are derived with `sustainedAfter()`, the
@@ -418,6 +418,11 @@ day boundary a non-event.
   number the figure read 75 % "missed" and made a healthy arbiter look broken.
   Both are **estimates** (5-minute sampling, profiles read at rollup time) and
   the API flags them in `estimates`.
+- With a home battery (spec 258), each surplus sample also stores the battery's
+  power (`arbiter_surplus_log.battery_w`, NULL without one). What was charging
+  the battery is not counted as missed by a load ranked below it, and the
+  samples read the balance: `exportWh` holds what was stored as well as what was
+  exported.
 - Reads are capped at 20 000 decision rows per day and a truncation is logged,
   never silent. A whole tick is written in one transaction: one commit and one
   fsync per hour rather than fourteen, which is what keeps the write wear

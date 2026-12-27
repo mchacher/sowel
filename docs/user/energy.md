@@ -289,11 +289,13 @@ The roster answers the two questions you actually have in front of it: who has t
 
 The number in front of each name is its rank in your priority list, as the tooltip of the _Equipment_ header says. On a narrow screen the table keeps the equipment, its state and what it is short by, and drops the rest. _Next to switch_ names the first waiting load and the surplus it will start from (_Will start from 600 W of surplus_), or, when its surplus is already there, _Need covered, hold in progress_: the time left is in the table, not repeated here.
 
+With a **home battery**, the battery has its own row, at its place in your list. It carries no state: it asks for nothing and is never granted. The row says whether it is charging, discharging or at rest, its level and its power. The surplus of the sticker then counts what charges the battery, so a load below it can be waiting while the sticker reads _Surplus 1.8 kW_: the line under _Next to switch_ says _Will start once the battery leaves 1,100 W_. The tolerated import disappears from the table, because it no longer lowers the surplus a load needs. If the battery stops reporting, its row reads _No reading_ and the arbiter pauses until it comes back.
+
 At night the arbiter goes dormant: there is no surplus to hand out, every load reads _at rest_, and the panel says when it resumes.
 
 #### The history
 
-The curve is drawn to scale: zero sits where the window's own peaks put it, a watt has the same height above and below the line, and each half is labelled with what its edge stands for (_+0.3 kW_ at the top, _4.8 kW import_ at the bottom). On the live window the curve runs up to now and ends on a dot carrying the current figure, the one the sticker shows.
+The curve is drawn to scale: zero sits where the window's own peaks put it, a watt has the same height above and below the line, and each half is labelled with what its edge stands for (_+0.3 kW_ at the top, _4.8 kW import_ at the bottom). On the live window the curve runs up to now and ends on a dot carrying the current figure, the one the sticker shows. With a home battery, the curve follows the same surplus as the sticker, what charges the battery included; below zero it reads _deficit_ instead of _import_, since it may be the battery discharging. The battery has no lane.
 
 Each lane draws a stretch of the same state as one bar, so a night at rest reads as one long pale bar rather than forty cells. The legend lists only the states the window shows, plus _At rest_. A load waiting for surplus while the arbiter was dormant (sun down, nothing exported) reads _at rest_ for those quarters too, as the roster did at the time: it was not waiting for anything that could come before sunrise.
 

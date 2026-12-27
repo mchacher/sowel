@@ -1606,12 +1606,19 @@ export interface ArbiterDailyLoadMetrics {
 /** Per-local-day energy balance as the arbiter saw it (spec 158). */
 export interface ArbiterDailyHomeMetrics {
   day: string;
+  /**
+   * Energy above and below zero of the surplus series. Spec 258: with a home
+   * battery that series is the balance, so `exportWh` is what the sun gave beyond
+   * the house's use, stored or exported, and `importWh` what the house took from
+   * the grid or the battery.
+   */
   exportWh: number;
   importWh: number;
   /**
    * Export accumulated while a load was CLAIMING the surplus and did not get
    * it. The arbiter's own miss: engage-hold latency, or a grant that never
    * came. Small when healthy (3 % of export on the reference installation).
+   * Spec 258: what a battery ranked above that load was charging is not counted.
    */
   waitingExportWh: number;
   /**

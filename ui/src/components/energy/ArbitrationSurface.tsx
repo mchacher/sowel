@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ArbiterLoadInfo, ArbiterLoadState } from "../../types";
+import type { ArbiterBatteryInfo, ArbiterLoadInfo, ArbiterLoadState } from "../../types";
 import { useTranslation } from "react-i18next";
 import { Moon } from "lucide-react";
 import { SectionHeader } from "./SectionHeader";
@@ -16,7 +16,7 @@ import {
 import { useArbiter } from "../../store/useArbiter";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
 import { ROOT_ZONE_ID } from "../../lib/constants";
-import { formatPower } from "../../lib/format";
+import { formatPercent, formatPower } from "../../lib/format";
 import { formatRemaining, remainingMs } from "../../lib/timed-countdown";
 
 /**
@@ -30,6 +30,9 @@ import { formatRemaining, remainingMs } from "../../lib/timed-countdown";
  * #807 — the columns drop by tier so a phone never scrolls sideways, and the
  * context panel sits beside the roster. #1518 — the roster takes whatever width
  * the card has left: the fixed cap #807 gave it cut its last column.
+ *
+ * Spec 258: a home battery has a row at its rank. Without one, nothing here
+ * changes, down to the markup.
  */
 
 /**
@@ -179,6 +182,57 @@ function GapCell({
   }
 }
 
+/** Below this the battery is neither charging nor discharging: meter noise. */
+const BATTERY_REST_W = 5;
+
+/**
+ * Spec 258: the battery in the roster, at its rank. It asks for nothing and is
+ * never granted, so it has no state pill: its row says what it does. Its colour
+ * paints the dot, never the word. Without a fresh reading it shows no figure.
+ */
+function BatteryRow({ battery, rank }: { battery: ArbiterBatteryInfo; rank: number }) {
+  const { t } = useTranslation();
+  const watts = battery.fresh ? battery.powerW : null;
+  const word =
+    watts === null
+      ? t("arbiter.batterySilent")
+      : t(
+          `homeBattery.${Math.abs(watts) < BATTERY_REST_W ? "idle" : watts > 0 ? "charging" : "discharging"}`,
+        );
+  return (
+    <tr className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150">
+      <td className="text-left py-2.5 pr-1.5 sm:pr-3 lg:pr-2.5">
+        <div className="font-semibold text-text">
+          <span className="inline-block w-[15px] tabular-nums text-micro font-medium text-text-tertiary">
+            {rank}
+          </span>
+          {battery.name}
+        </div>
+      </td>
+      <td className="text-left py-2.5 px-1.5 sm:px-3 lg:px-2.5">
+        <span className="inline-flex items-center gap-1.5 text-micro font-semibold px-2 py-0.5 text-text-secondary whitespace-nowrap">
+          <span
+            className={`w-2 h-2 rounded-full flex-none ${watts === null ? "bg-text-tertiary" : "bg-energy-battery"}`}
+          />
+          <span className="tabular-nums">
+            {word}
+            {watts !== null && battery.level !== null && `, ${formatPercent(battery.level)}`}
+          </span>
+        </span>
+      </td>
+      <td className="text-right py-2.5 pl-1.5 sm:px-3 lg:px-2.5 text-caption text-text-tertiary">
+        {t("arbiter.batteryTakes")}
+      </td>
+      <td className="hidden lg:table-cell text-right py-2.5 px-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
+        {fmtW(watts === null ? null : Math.abs(watts))}
+      </td>
+      <td className="hidden sm:table-cell text-right py-2.5 pl-3 lg:pl-2.5 text-text-tertiary">
+        –
+      </td>
+    </tr>
+  );
+}
+
 export function ArbitrationSurface() {
   const { t } = useTranslation();
   const state = useArbiter((s) => s.state);
@@ -211,6 +265,16 @@ export function ArbitrationSurface() {
     state: displayState(l.state, dormant),
   }));
 
+  // Spec 258: the battery takes a line among the loads, and shifts the rank of
+  // those below it.
+  const battery = state.battery ?? null;
+  const lines: Array<(typeof rows)[number] | ArbiterBatteryInfo> = battery
+    ? [...rows.slice(0, battery.rank - 1), battery, ...rows.slice(battery.rank - 1)]
+    : rows;
+  const degradedReason = t(
+    battery && !battery.fresh ? "arbiter.degradedReasonBattery" : "arbiter.degradedReason",
+  );
+
   // Deficit context (FR-10a): when the meter is importing, no waiting load can
   // start — spell it out so an empty "need" column does not read as inaction.
   // Suppressed while dormant, which shows its own calm night line instead (#577).
@@ -227,6 +291,10 @@ export function ArbitrationSurface() {
   // A claim whose surplus is already covered is included on purpose: it is
   // the closest thing to "about to happen" the roster has.
   const nextUp = rows.find((r) => r.state === "pending");
+  // Spec 258: below the battery a load waits for what the battery leaves. With
+  // 2 kW in the sticker, all of it charging, "from 600 W of surplus" would read
+  // as already met.
+  const nextBelowBattery = battery && nextUp && rows.indexOf(nextUp) >= battery.rank - 1;
 
   return (
     <div className="card p-4 sm:p-6 mt-4">
@@ -239,7 +307,7 @@ export function ArbitrationSurface() {
               color: STICKER_INK,
               background: `color-mix(in srgb, ${stickerColor} 12%, transparent)`,
             }}
-            title={state.state === "degraded" ? t("arbiter.degradedReason") : undefined}
+            title={state.state === "degraded" ? degradedReason : undefined}
           >
             {dormant ? (
               <>
@@ -263,7 +331,7 @@ export function ArbitrationSurface() {
         }
       />
       {state.state === "degraded" && (
-        <p className="text-caption text-warning-ink mb-2">{t("arbiter.degradedReason")}</p>
+        <p className="text-caption text-warning-ink mb-2">{degradedReason}</p>
       )}
       {dormant && (
         <p className="text-caption text-slate mb-2 flex items-center gap-1.5">
@@ -275,7 +343,9 @@ export function ArbitrationSurface() {
         </p>
       )}
       {deficit && (
-        <p className="text-caption text-text-tertiary mb-2">{t("arbiter.deficitContext")}</p>
+        <p className="text-caption text-text-tertiary mb-2">
+          {t(battery ? "arbiter.deficitContextBattery" : "arbiter.deficitContext")}
+        </p>
       )}
 
       {rows.length > 0 && (
@@ -317,16 +387,22 @@ export function ArbitrationSurface() {
                       </th>
                       <th
                         className="hidden sm:table-cell text-right font-semibold pb-2 pl-3 lg:pl-2.5 border-b border-border whitespace-nowrap"
-                        title={t("arbiter.rosterHint.need", {
-                          margin: formatPower(state.engageMarginW),
-                        })}
+                        title={t(
+                          battery ? "arbiter.rosterHint.needBattery" : "arbiter.rosterHint.need",
+                          {
+                            margin: formatPower(state.engageMarginW),
+                          },
+                        )}
                       >
                         {t("arbiter.roster.need")}
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r, i) => {
+                    {lines.map((r, i) => {
+                      if ("powerW" in r) {
+                        return <BatteryRow key={r.equipmentId} battery={r} rank={i + 1} />;
+                      }
                       const atRest = r.state === "idle" || r.state === "suspended";
                       return (
                         <tr
@@ -374,8 +450,9 @@ export function ArbitrationSurface() {
                             {fmtNeed(r.state === "suspended" ? null : r.needW)}
                             {/* #1518 — the tolerated import is one term of this
                               figure: under it, not in a sixth column that
-                              pushed this one out of the card. */}
-                            {r.toleratedImportW !== null && r.state !== "suspended" && (
+                              pushed this one out of the card. Spec 258: with a
+                              battery it is not a term of it any more. */}
+                            {!battery && r.toleratedImportW !== null && r.state !== "suspended" && (
                               <div
                                 className="hidden lg:block text-micro text-text-tertiary"
                                 title={t("arbiter.rosterHint.tolerates")}
@@ -408,7 +485,14 @@ export function ArbitrationSurface() {
                   {/* #1262 — the countdown is in the roster; this line does not
                     repeat it. */}
                   {(nextUp.shortfallW ?? 0) > 0
-                    ? t("arbiter.aside.nextHint", { need: fmtNeed(nextUp.needW) })
+                    ? t(
+                        nextBelowBattery
+                          ? "arbiter.aside.nextHintBattery"
+                          : "arbiter.aside.nextHint",
+                        {
+                          need: fmtNeed(nextUp.needW),
+                        },
+                      )
                     : nextUp.engageAtIso
                       ? t("arbiter.aside.nextHolding")
                       : t("arbiter.aside.nextCovered")}

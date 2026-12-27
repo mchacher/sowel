@@ -79,8 +79,8 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice H: what the arbiter shows
 
-- [ ] H.1 Surplus samples with the battery's power (migration), daily metrics
-- [ ] H.2 Timeline, roster
+- [x] H.1 Surplus samples with the battery's power (migration), daily metrics
+- [x] H.2 Timeline, roster
 
 ### Slice I: opening
 
