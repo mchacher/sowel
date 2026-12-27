@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import i18n from "../../i18n";
 import { render, screen } from "../../test-utils";
 import { BilanPage } from "./BilanPage";
+import { localDateStr } from "../../lib/local-date";
 import { useEnergy } from "../../store/useEnergy";
 import * as api from "../../api";
 import type { EnergyBilanResponse } from "../../types";
@@ -65,12 +66,13 @@ const n = (s: string | null) => (s ?? "").replace(/[\u202f\u00a0]/g, " ");
 
 async function renderPage(data: EnergyBilanResponse) {
   mockedBilan.mockResolvedValue(data);
-  render(
+  const view = render(
     <MemoryRouter initialEntries={["/energy/bilan"]}>
       <BilanPage />
     </MemoryRouter>,
   );
   await screen.findByText(/Facture/);
+  return view;
 }
 
 describe("BilanPage fee block (spec 205)", () => {
@@ -240,6 +242,34 @@ describe("BilanPage with a home battery (spec 258)", () => {
     expect(tile()).toContain("−1,05 €");
     expect(tile()).toContain("Sa charge a coûté plus que ce qu'elle a évité.");
     expect(n(document.body.textContent)).toContain("la facture aurait été de 1,35 €.");
+  });
+
+  it.each([
+    ["today", "day", localDateStr(), true],
+    ["a day that is over", "day", "2026-10-15", false],
+    ["a running month", "month", localDateStr(), false],
+  ] as const)("says it is for later on %s", async (_name, period, date, later) => {
+    useEnergy.setState({ period, date });
+    await renderPage(response({ ...house, period, batteryAvoided: -1.05 }));
+    expect(/Chargée pour plus tard/.test(tile())).toBe(later);
+    expect(/a coûté plus que/.test(tile())).toBe(!later);
+  });
+
+  it("explains the two colours of By usage, under its title", async () => {
+    const { unmount } = await renderPage(response(house));
+    expect(screen.getByText("Évité, soleil et batterie ensemble")).toBeTruthy();
+    expect(n(document.body.textContent)).toContain("Évité = kWh du soleil ou de la batterie");
+    unmount();
+    await renderPage(response({ hasProduction: true, usage }));
+    expect(screen.queryByText("Évité, soleil et batterie ensemble")).toBeNull();
+    expect(n(document.body.textContent)).toContain("Évité = kWh solaires consommés sur place");
+  });
+
+  it("keeps the violet off its neighbours in the kWh bar, and only there", async () => {
+    await renderPage(response(house));
+    const bar = (id: string) => screen.getByTestId(id).parentElement!.className;
+    expect(bar("bilan-energy-battery")).toContain("gap-0.5");
+    expect(bar("bilan-bill-hp")).not.toContain("gap-0.5");
   });
 
   it("without panels, the tile and the avoided column are the battery's", async () => {

@@ -11,7 +11,7 @@ import { formatKwhTick, formatKwhTooltip } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
 import { productionYTicks } from "./period-headline";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
-import { solarToBatteryWh, solarToGridWh } from "./battery-figures";
+import { PART_EDGE, solarToBatteryWh, solarToGridWh } from "./battery-figures";
 import { MIN_PART_PX } from "./consumption-bars";
 
 interface ProductionBarChartProps {
@@ -25,6 +25,8 @@ interface ProductionBarChartProps {
    * the frame of the day the forecast announces.
    */
   floorKwh?: number;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }
 
 interface ChartDatum {
@@ -220,6 +222,7 @@ function stackedBar(
     <path
       d={`M${x},${y + height}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ""}H${x + width - r}${r ? `Q${x + width},${y} ${x + width},${y + r}` : ""}V${y + height}Z`}
       fill={fill}
+      {...(minPx > 0 && { stroke: PART_EDGE })}
     />
   );
 }
@@ -230,6 +233,7 @@ export function ProductionBarChart({
   date,
   height = 300,
   floorKwh,
+  label,
 }: ProductionBarChartProps) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
@@ -273,7 +277,7 @@ export function ProductionBarChart({
 
   return (
     <ResponsiveContainer width="100%" height={height} onResize={(w) => setChartWidth(w)}>
-      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }} aria-label={label}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-light)" vertical={false} />
         <XAxis
           dataKey="label"

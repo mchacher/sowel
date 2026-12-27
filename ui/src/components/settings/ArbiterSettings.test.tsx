@@ -56,16 +56,56 @@ describe("ArbiterSettings", () => {
     await renderCard([GRID, HEATER, CAR], ["heater", "gone"]);
     expect(lines()).toEqual(["1.The heaterDeferrable – 2 kW", "2.The carDeferrable – 3.7 kW"]);
     await waitFor(() => expect(saved()).toEqual([["heater", "car"]]));
-    expect(screen.queryByText(/not commanded/)).toBeNull();
+    expect(screen.queryByText(/Runs on its own/)).toBeNull();
   });
 
   it("keeps the battery's rank when it saves", async () => {
     const user = userEvent.setup();
     await renderCard([GRID, HEATER, CAR, BATTERY], ["battery", "heater", "car"]);
-    expect(lines()[0]).toBe("1.The batteryruns on its own, not commanded by Sowel");
+    expect(lines()[0]).toBe(
+      "1.The batteryRuns on its own. Loads placed below it wait for what it leaves.",
+    );
     expect(saved()).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Move The car up" }));
     expect(saved()).toEqual([["battery", "car", "heater"]]);
+  });
+
+  it("keeps the focus on the arrow, and says where the row went", async () => {
+    const user = userEvent.setup();
+    let done = () => {};
+    vi.mocked(api.updateSettings).mockImplementation(
+      () => new Promise((resolve) => (done = () => resolve(undefined as never))),
+    );
+    await renderCard([GRID, HEATER, CAR, BATTERY], ["heater", "battery", "car"]);
+    const up = () => screen.getByRole("button", { name: "Move The car up" });
+    up().focus();
+    await user.keyboard("{Enter}");
+    // Saving: said, not taken away, and a second Enter does nothing.
+    expect(up().getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(up());
+    await user.keyboard("{Enter}");
+    expect(saved()).toEqual([["heater", "car", "battery"]]);
+    done();
+    await screen.findByText("The car, position 2 of 3");
+    expect(document.activeElement).toBe(up());
+    await user.keyboard("{Enter}");
+    done();
+    await screen.findByText("The car, position 1 of 3");
+    // At the top the arrow has nothing left to do, and still holds the focus.
+    expect(document.activeElement).toBe(up());
+    expect(up().getAttribute("aria-disabled")).toBe("true");
+    await user.keyboard("{Enter}");
+    expect(saved()).toHaveLength(2);
+  });
+
+  it("says nothing of a move that was not saved", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateSettings).mockRejectedValue(new Error("refused"));
+    await renderCard([GRID, HEATER, CAR], ["heater", "car"]);
+    await user.click(screen.getByRole("button", { name: "Move The car up" }));
+    await screen.findByText("refused");
+    expect(screen.queryByText(/position/)).toBeNull();
+    expect(lines()[1]).toContain("The car");
   });
 
   it("moves the battery like a load", async () => {

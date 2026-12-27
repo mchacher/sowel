@@ -17,6 +17,7 @@ import { ENERGY_CHART_Y_AXIS_PX, xTickInterval } from "../../lib/chart-ticks";
 import { dateLocale } from "../../lib/locale";
 import type { BilanPeriod, BilanPoint } from "../../types";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
+import { PART_EDGE } from "./battery-figures";
 import { batteryRange, changeMarkerLayout, toData, type Datum } from "./bilan-chart-data";
 import { formatEur } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
@@ -79,6 +80,7 @@ export function BilanChart({
   previousYear,
   changes = [],
   height = 260,
+  label,
 }: {
   points: BilanPoint[];
   period: BilanPeriod;
@@ -88,11 +90,14 @@ export function BilanChart({
   /** The previous year, for the year view's legend; null elsewhere. */
   previousYear: number | null;
   height?: number;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
   const data = useMemo(() => toData(points, period, locale), [points, period, locale]);
   const battery = batteryRange(data);
+  const edge = battery.shown ? PART_EDGE : undefined;
   const [chartWidth, setChartWidth] = useState(0);
 
   const tickInterval = xTickInterval(period, data.length, chartWidth - ENERGY_CHART_Y_AXIS_PX);
@@ -109,6 +114,7 @@ export function BilanChart({
         <ComposedChart
           data={data}
           margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+          aria-label={label}
           stackOffset={battery.negative ? "sign" : "none"}
         >
           <CartesianGrid
@@ -187,6 +193,7 @@ export function BilanChart({
           <Bar
             dataKey="paidHp"
             stackId="cost"
+            stroke={edge}
             fill={HP_COLOR}
             maxBarSize={40}
             isAnimationActive={false}
@@ -194,6 +201,7 @@ export function BilanChart({
           <Bar
             dataKey="paidHc"
             stackId="cost"
+            stroke={edge}
             fill={HC_COLOR}
             maxBarSize={40}
             isAnimationActive={false}
@@ -202,6 +210,7 @@ export function BilanChart({
           <Bar
             dataKey="batteryAvoided"
             stackId="cost"
+            stroke={edge}
             fill={HOME_BATTERY_COLOR}
             maxBarSize={40}
             hide={!battery.shown}
@@ -211,6 +220,7 @@ export function BilanChart({
             <Bar
               dataKey="avoided"
               stackId="cost"
+              stroke={edge}
               fill={AVOIDED_COLOR}
               maxBarSize={40}
               radius={[2, 2, 0, 0]}

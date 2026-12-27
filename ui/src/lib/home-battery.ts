@@ -1,6 +1,6 @@
 import type { Translate } from "../i18n/translate";
 import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
-import { EMPTY, formatPercent, formatPower } from "./format";
+import { formatPercent, formatPower } from "./format";
 import { formatRelative } from "./format-relative";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
@@ -21,6 +21,15 @@ export interface HomeBattery extends Omit<HomeBatteryReading, "reportedAt"> {
   reportedAt: string | null;
   /** What `powerW` says; null without a reading. */
   state: HomeBatteryActivity | null;
+}
+
+/** Its word: at rest from 99.5 %, which reads 100 %, it is full. */
+export function homeBatteryStateWord(
+  state: HomeBatteryActivity,
+  level: number | null,
+  t: Translate,
+): string {
+  return t(`homeBattery.${state === "idle" && level !== null && level >= 99.5 ? "full" : state}`);
 }
 
 export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now()): HomeBattery {
@@ -47,26 +56,26 @@ export function homeBatteryWords(
   b: HomeBattery,
   t: Translate,
 ): {
-  /** « En charge », « En décharge », « Au repos », or the empty marker. */
+  /** « En charge », « En décharge », « Au repos », « Pleine » or « Sans mesure ». */
   state: string;
   /** Unsigned: the state says the direction. Null at rest. */
   power: string | null;
   level: string | null;
-  /** « mesure ancienne, il y a 16 min »: the reading is then not shown. */
+  /** « dernière mesure il y a 16 min »: the reading is then not shown. */
   outdated: string | null;
 } {
   const level = b.level === null ? null : formatPercent(b.level);
   if (b.powerW === null || b.state === null || !b.fresh) {
     const age = b.powerW === null ? "" : formatRelative(b.reportedAt, t);
     return {
-      state: EMPTY,
+      state: t(b.reportedAt === null ? "homeBattery.never" : "homeBattery.silent"),
       power: null,
       level,
-      outdated: age === "" ? null : `${t("reading.outdated")}, ${t("reading.ago", { age })}`,
+      outdated: age === "" ? null : t("reading.last", { age }),
     };
   }
   return {
-    state: t(`homeBattery.${b.state}`),
+    state: homeBatteryStateWord(b.state, b.level, t),
     power: b.state === "idle" ? null : formatPower(Math.abs(b.powerW), { step: 5 }),
     level,
     outdated: null,

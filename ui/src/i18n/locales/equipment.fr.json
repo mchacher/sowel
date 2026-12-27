@@ -80,8 +80,8 @@
   "equipments.evSessions.how.energy": "auto (énergie)",
   "equipments.evSessions.reason.several-matches": "plusieurs voitures possibles",
   "equipments.evSessions.reason.no-match": "aucune voiture reconnue",
-  "equipments.evSessions.solarShare": "{{pct}} % solaire",
-  "equipments.evSessions.batterySolarShare": "{{battery}} % batterie, {{pct}} % solaire",
+  "equipments.evSessions.solarShare": "{{pct}} solaire",
+  "equipments.evSessions.batteryShare": "{{pct}} batterie",
   "equipments.evSessions.todoBanner_one": "{{count}} recharge à attribuer",
   "equipments.evSessions.todoBanner_other": "{{count}} recharges à attribuer",
   "equipments.evSessions.choose": "Choisir la voiture",
@@ -131,5 +131,8 @@
   "cameras.notify.minutes_one": "{{count}} minute",
   "cameras.notify.minutes_other": "{{count}} minutes",
   "cameras.notify.noDevice": "Vous n'avez activé les notifications sur aucun appareil.",
-  "cameras.notify.openAccount": "Ouvrir Mon compte"
+  "cameras.notify.openAccount": "Ouvrir Mon compte",
+  "homeBattery.signHint": "Le plugin lit le sens à l'envers : signalez-le à son auteur.",
+  "homeBattery.savings": "Ce qu'elle fait économiser : voir le Bilan",
+  "homeBattery.wrongSign": "L'application de la batterie dit l'inverse ?"
 }

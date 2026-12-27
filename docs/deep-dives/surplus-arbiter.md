@@ -77,7 +77,7 @@ A battery in self-consumption mode charges and discharges to hold the grid meter
 balance = battery power - grid power      (battery: + charging; grid: + importing)
 ```
 
-It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
+It is what the sun gives beyond the house's use, wherever it goes: into the battery or out to the grid. The pill, the curve and the state API publish this number; below zero, the pill says _No surplus_ instead of a figure. Without a battery it is the measured grid exchange described above, and nothing in the arbiter changes.
 
 **The battery is a line of your priority list, but Sowel does not command it.** It asks for nothing and is never granted. Its place says which loads take the sun before it:
 

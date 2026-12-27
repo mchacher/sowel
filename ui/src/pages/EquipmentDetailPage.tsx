@@ -25,7 +25,7 @@ import { WeatherForecastPanel } from "../components/equipments/WeatherForecastPa
 import { DisplayPanel } from "../components/equipments/DisplayPanel";
 import { CameraPanel } from "../components/equipments/CameraPanel";
 import { UpsPanel } from "../components/equipments/UpsPanel";
-import { HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
+import { HomeBatteryPanel, HomeBatterySignHint } from "../components/equipments/HomeBatteryPanel";
 import { AddBindingModal } from "../components/equipments/AddBindingModal";
 import { EquipmentStatusBadge } from "../components/equipments/EquipmentStatusBadge";
 import { OrderOutcomeLine } from "../components/equipments/OrderOutcomeLine";
@@ -661,6 +661,8 @@ export function EquipmentDetailPage() {
               void loadHistoryBindings();
             }}
           />
+
+          {equipment.type === "home_battery" && <HomeBatterySignHint equipment={equipment} />}
 
           {/* A plug or relay — the family it belongs to (spec 208) */}
           {equipment.type === "switch" && (

@@ -4,7 +4,7 @@ import { canGoForward } from "../../store/useEnergy";
 import { formatDateLabel, type SelectorPeriod } from "../../lib/period-label";
 import { formatPercent } from "../../lib/format";
 import type { Translate } from "../../i18n/translate";
-import { statedWh } from "./battery-figures";
+import { houseImport, statedWh } from "./battery-figures";
 import { formatEur, formatWh } from "./format";
 
 /**
@@ -24,7 +24,8 @@ export interface ConsumptionHeadline {
   selfPct: number | null;
   /** Spec 258: share the home battery gave, percent; null without any. */
   batteryPct: number | null;
-  /** Spec 258: bought from the grid to charge the battery, Wh; null without any. */
+  /** Spec 258: bought from the grid to charge the battery, Wh; null under 1 % of
+   *  what the house used, where it is the battery's own regulation. */
   boughtForBatteryWh: number | null;
 }
 
@@ -53,8 +54,8 @@ export function consumptionHeadline(
   const batteryPct = used > 0 ? (battery / used) * 100 : 0;
   const hasHpHc = totals.total_hc > 0;
   const eur = unit === "eur";
-  const peak = Math.max(0, totals.total_hp - (totals.total_battery_from_grid_hp ?? 0));
-  const offPeak = Math.max(0, totals.total_hc - (totals.total_battery_from_grid_hc ?? 0));
+  const peak = houseImport(totals.total_hp, totals.total_battery_from_grid_hp);
+  const offPeak = houseImport(totals.total_hc, totals.total_battery_from_grid_hc);
   return {
     total: eur ? totals.cost_total : used,
     peak: hasHpHc ? (eur ? totals.cost_hp : peak) : null,
@@ -62,14 +63,11 @@ export function consumptionHeadline(
     selfPct: hasProduction && consumed && autoconso > 0 ? (autoconso / used) * 100 : null,
     // Under half a percent it would read "0% from the battery".
     batteryPct: batteryPct >= 0.5 ? batteryPct : null,
-    boughtForBatteryWh: statedWh(forBattery),
+    boughtForBatteryWh: forBattery >= used / 100 ? statedWh(forBattery) : null,
   };
 }
 
-/**
- * The words under the Consumption total: what it is made of, then, as an
- * addition, what was bought to charge the battery (spec 258).
- */
+/** The words under the Consumption total: what it is made of. */
 export function consumptionSentence(
   h: ConsumptionHeadline,
   unit: EnergyUnit,
@@ -78,23 +76,32 @@ export function consumptionSentence(
 ): string {
   const eur = unit === "eur";
   const fmt = (v: number) => (eur ? formatEur(v, locale) : formatWh(v, locale));
-  const parts = [
+  return [
     h.peak !== null && t("energy.headline.peak", { value: fmt(h.peak) }),
     h.offPeak !== null && t("energy.headline.offPeak", { value: fmt(h.offPeak) }),
-    h.selfPct !== null &&
-      t("energy.headline.selfConsumed", { pct: formatPercent(h.selfPct, { locale }) }),
     h.batteryPct !== null &&
       t("energy.headline.fromBattery", { pct: formatPercent(h.batteryPct, { locale }) }),
+    h.selfPct !== null &&
+      t("energy.headline.selfConsumed", { pct: formatPercent(h.selfPct, { locale }) }),
   ]
     .filter(Boolean)
     .join("\u00a0– ");
-  if (h.boughtForBatteryWh === null) return parts;
-  const bought = t("energy.headline.boughtForBattery", {
+}
+
+/**
+ * Spec 258: what was bought to charge the battery, on a line of its own. The
+ * bill holds that purchase, the Wh total does not. Null when there is none.
+ */
+export function boughtForBatteryLine(
+  h: ConsumptionHeadline,
+  unit: EnergyUnit,
+  locale: string,
+  t: Translate,
+): string | null {
+  if (h.boughtForBatteryWh === null) return null;
+  return t(unit === "eur" ? "energy.headline.boughtEur" : "energy.headline.boughtWh", {
     value: formatWh(h.boughtForBatteryWh, locale),
   });
-  const said = parts ? t("energy.headline.andBought", { parts, bought }) : bought;
-  // The bill holds that purchase, the Wh total does not.
-  return eur ? t("energy.headline.inBill", { said }) : said;
 }
 
 /** What today's forecast says, summed over every declared array. */

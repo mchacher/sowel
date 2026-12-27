@@ -12,8 +12,14 @@ import { UnitToggle } from "./UnitToggle";
 import { formatEur, formatWh } from "./format";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { PeriodHeadline } from "./PeriodHeadline";
-import { consumptionHeadline, consumptionSentence, periodContextLabel } from "./period-headline";
+import {
+  boughtForBatteryLine,
+  consumptionHeadline,
+  consumptionSentence,
+  periodContextLabel,
+} from "./period-headline";
 import { dateLocale } from "../../lib/locale";
+import { formatDateLabel } from "../../lib/period-label";
 import { getEnergyByUsage, getEquipments } from "../../api";
 import type { EnergyByUsageResponse, SubmeterSeries } from "../../types";
 import { equipmentLabelMap, flattenZonesWithPath, zoneChainMap } from "../../lib/zone-path";
@@ -137,6 +143,9 @@ export function EnergyPage() {
         ? consumptionHeadline(history.totals, effectiveUnit, hasProduction)
         : null;
   const fmt = (v: number) => (effectiveUnit === "eur" ? formatEur(v, locale) : formatWh(v, locale));
+  // What each chart shows, and when, for a screen reader.
+  const when = formatDateLabel(date, period, locale);
+  const chartLabel = (name: string) => `${t(name)}, ${when}`;
   const headlineSentence = headline ? consumptionSentence(headline, effectiveUnit, locale, t) : "";
 
   // Spec 197 (FR-E6.4) — the shared segmented control, beside the headline.
@@ -184,7 +193,9 @@ export function EnergyPage() {
                 value={fmt(headline.total)}
                 context={periodContextLabel(period, date, locale, t)}
                 sentence={headlineSentence || undefined}
+                note={boughtForBatteryLine(headline, effectiveUnit, locale, t)}
                 aside={viewModeControl}
+                asideKeepsPlace={hasBattery || history?.totals.total_battery_to_house !== undefined}
                 stale={viewMode === "by-usage" ? byUsageLoading : loading}
               />
             ) : (
@@ -205,6 +216,7 @@ export function EnergyPage() {
                     height={350}
                     unit={effectiveUnit}
                     hasBattery={hasBattery}
+                    label={chartLabel("energy.viewMode.byUsage")}
                   />
                   {/* Spec 179 — meters on their own supply: kWh beside the
                       partition, never inside it, and never in € (their tariff
@@ -245,6 +257,7 @@ export function EnergyPage() {
                 date={date}
                 height={350}
                 unit={effectiveUnit}
+                label={chartLabel("energy.consumption")}
               />
             )}
 

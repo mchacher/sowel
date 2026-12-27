@@ -391,10 +391,10 @@ describe("energyLines with a home battery (spec 258)", () => {
     ]);
     // 13 used, 12 bought: 8 % did without the grid, whatever the battery gave.
     expect(n(e.sentence)).toBe(
-      "12 kWh achetés au réseau, dont 7 kWh pour charger la batterie, 2 kWh du soleil en direct, 6 kWh rendus par la batterie (8 % sans le réseau).",
+      "12 kWh achetés au réseau, dont 7 kWh pour charger la batterie. 6 kWh rendus par la batterie, 2 kWh du soleil en direct : 8 % de la consommation sans acheter au réseau.",
     );
     expect(n(energyLines(winter, true, EN, tEn).sentence)).toBe(
-      "12 kWh bought from the grid, including 7 kWh to charge the battery, 2 kWh straight from the sun, 6 kWh given back by the battery (8% without the grid).",
+      "12 kWh bought from the grid, including 7 kWh to charge the battery. 6 kWh given back by the battery, 2 kWh straight from the sun: 8% of the consumption without buying from the grid.",
     );
   });
 
@@ -414,7 +414,7 @@ describe("energyLines with a home battery (spec 258)", () => {
       t,
     );
     expect(n(e.sentence)).toBe(
-      "2 kWh achetés au réseau, 2 kWh du soleil en direct, 6 kWh rendus par la batterie (80 % sans le réseau).",
+      "2 kWh achetés au réseau. 6 kWh rendus par la batterie, 2 kWh du soleil en direct : 80 % de la consommation sans acheter au réseau.",
     );
   });
 
@@ -441,7 +441,7 @@ describe("energyLines with a home battery (spec 258)", () => {
       ["solar", 0],
     ]);
     expect(n(e.sentence)).toBe(
-      "8 kWh achetés au réseau, dont 7 kWh pour charger la batterie, 0 kWh du soleil en direct (0 % sans le réseau).",
+      "8 kWh achetés au réseau, dont 7 kWh pour charger la batterie. 0 kWh du soleil en direct : 0 % de la consommation sans acheter au réseau.",
     );
   });
 
@@ -450,7 +450,7 @@ describe("energyLines with a home battery (spec 258)", () => {
     expect(n(e.total)).toBe("11 kWh");
     expect(e.parts.map((p) => p.key)).toEqual(["hp", "hc", "battery"]);
     expect(n(e.sentence)).toBe(
-      "12 kWh achetés au réseau, dont 7 kWh pour charger la batterie, 6 kWh rendus par la batterie.",
+      "12 kWh achetés au réseau, dont 7 kWh pour charger la batterie. 6 kWh rendus par la batterie.",
     );
   });
 

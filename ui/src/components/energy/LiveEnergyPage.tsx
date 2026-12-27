@@ -17,6 +17,7 @@
  * same split as the stored figures, and the diagram gains a fourth node.
  */
 
+import "../../i18n/energy";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock, Snowflake, WifiOff } from "lucide-react";
@@ -24,6 +25,7 @@ import { splitHomeFlows, type HomeFlows } from "../../../../src/shared/home-flow
 import {
   HOME_BATTERY_COLOR,
   findHomeBattery,
+  homeBatteryStateWord,
   readHomeBattery,
   type HomeBattery,
 } from "../../lib/home-battery";
@@ -372,7 +374,7 @@ function LiveDiagram({
           balance,
           solarPower !== null,
           t,
-          silent,
+          !silent ? null : battery.reportedAt === null ? "batteryNever" : "batterySilent",
           house === null && battery !== null,
         )}
         ariaLabel={
@@ -505,12 +507,9 @@ function LiveDiagram({
 function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
   const power = battery.fresh ? nodePower(battery.powerW) : { value: EMPTY, unit: "" };
   const age = battery.fresh || battery.powerW === null ? "" : formatRelative(battery.reportedAt, t);
-  // At rest the figure says it: the line keeps the level alone.
   const word = !battery.fresh
     ? age && t("reading.ago", { age })
-    : battery.state === null || battery.state === "idle"
-      ? null
-      : t(`homeBattery.${battery.state}`).toLocaleLowerCase();
+    : battery.state && homeBatteryStateWord(battery.state, battery.level, t).toLocaleLowerCase();
   const level = battery.level === null ? null : formatPercent(battery.level);
   return {
     slot: "bottom",
@@ -600,22 +599,21 @@ function buildHeadline(
   h: LiveHeadline,
   hasSolar: boolean,
   t: Translate,
-  silent: boolean,
+  /** Why the battery says nothing, null while it reports. */
+  silent: "batterySilent" | "batteryNever" | null,
   houseUnknown: boolean,
 ): FlowHeadline {
   const neutral = h.kind === "unknown";
   const value = neutral ? { value: EMPTY, unit: "" } : nodePower(houseUnknown ? null : h.valueW);
-  // A silent battery: what the grid does, if anything, and why no more is said.
+  // A silent battery: what the grid does, if anything, and what to make of it.
   const sentence = silent
-    ? neutral
-      ? null
-      : t("homeBattery.mute")
+    ? t(`energy.live.headline.sentence.${silent}`)
     : headlineSentence(h, hasSolar, t);
   const when = h.stale ? formatRelative(h.stale.since, t) : "";
   return {
     dotColor:
       h.kind === "self" && (h.batteryPct ?? 0) > 50 ? HOME_BATTERY_COLOR : HEADLINE_DOT[h.kind],
-    label: neutral ? t("homeBattery.mute") : t(`energy.live.headline.${h.kind}`),
+    label: t(`energy.live.headline.${h.kind}`),
     value: value.value,
     unit: value.unit,
     sentence:
