@@ -1,10 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import "../../i18n/energy";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Scale, ChevronDown, ChevronUp, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
+import {
+  Scale,
+  ChevronDown,
+  ChevronUp,
+  ArrowUp,
+  ArrowDown,
+  BatteryMedium,
+  Loader2,
+} from "lucide-react";
 import { getSettings, updateSettings } from "../../api";
 import { useEquipments } from "../../store/useEquipments";
 import { InfoTooltip } from "../InfoTooltip";
 import { formatPower } from "../../lib/format";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../../../../src/shared/home-battery-rank";
 
 /**
  * Spec 140 — arbiter card in Settings → Administration. Enable switch, the
@@ -13,6 +28,9 @@ import { formatPower } from "../../lib/format";
  * card gates on that — not on a production meter, which is only used for the
  * display bar. A home whose solar shows up as grid export (one bidirectional
  * clamp, no separate production meter) can and should enable it.
+ *
+ * Spec 258: a home battery is a line of the list. It claims nothing, its place
+ * says which loads may take the sun before it.
  */
 const PREFIX = "energy.arbiter.";
 /** Each threshold with a hard minimum, so clearing a field can never persist a
@@ -27,15 +45,6 @@ const ADVANCED: Array<{ key: string; fallback: number; min: number }> = [
   { key: "divergenceConfirmS", fallback: 60, min: 5 },
 ];
 
-function parsePriority(raw: string | undefined): string[] {
-  try {
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
 export function ArbiterSettings() {
   const { t } = useTranslation();
   const equipments = useEquipments((s) => s.equipments);
@@ -44,6 +53,9 @@ export function ArbiterSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  /** The arrow last used, and what the move did, for the keyboard and the ear. */
+  const [moved, setMoved] = useState<{ id: string; dir: -1 | 1; said: string } | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     fetchEquipments();
@@ -60,23 +72,40 @@ export function ArbiterSettings() {
 
   const enabled = settings?.[PREFIX + "enabled"] === "true";
 
-  // Displayed order = persisted ids (that are still profiled) then any profiled
-  // id not yet persisted, appended at the bottom.
-  const priority: string[] = useMemo(() => {
-    const ids = parsePriority(settings?.[PREFIX + "priority"]);
-    const kept = ids.filter((id) => profiled.some((e) => e.id === id));
-    const missing = profiled.map((e) => e.id).filter((id) => !kept.includes(id));
-    return [...kept, ...missing];
-  }, [settings, profiled]);
+  /** Everything the list can hold: the flexible loads, and a home battery. */
+  const ranked = useMemo(
+    () => equipments.filter((e) => e.energyProfile || e.type === "home_battery"),
+    [equipments],
+  );
 
-  const put = async (patch: Record<string, string>) => {
+  // Displayed order = the one the arbiter applies: persisted ids (that are still
+  // ranked), then any profiled id not yet persisted. With a battery, what is not
+  // persisted takes the place the arbiter gives it (spec 258), so that saving
+  // this order changes no decision.
+  const priority: string[] = useMemo(() => {
+    const ids = parseArbiterPriority(settings?.[PREFIX + "priority"]) ?? [];
+    const kept = ids.filter((id) => ranked.some((e) => e.id === id));
+    return arbiterOrder(kept, rankedLoads(equipments), findHomeBattery(equipments)?.id ?? null);
+  }, [settings, equipments, ranked]);
+
+  // The row moved in the page, and took the focus of its arrow away with it.
+  useEffect(() => {
+    if (!moved) return;
+    listRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-move="${moved.id}:${moved.dir}"]`)
+      ?.focus();
+  }, [moved]);
+
+  const put = async (patch: Record<string, string>): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
       await updateSettings(patch);
       setSettings((prev) => ({ ...(prev ?? {}), ...patch }));
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -88,20 +117,25 @@ export function ArbiterSettings() {
   // shown to the user is not the order the arbiter actually uses.
   useEffect(() => {
     if (settings === null || profiled.length === 0) return;
-    const stored = parsePriority(settings[PREFIX + "priority"]).filter((id) =>
-      profiled.some((e) => e.id === id),
+    const stored = (parseArbiterPriority(settings[PREFIX + "priority"]) ?? []).filter((id) =>
+      ranked.some((e) => e.id === id),
     );
     if (JSON.stringify(stored) !== JSON.stringify(priority)) {
       void put({ [PREFIX + "priority"]: JSON.stringify(priority) });
     }
-  }, [settings, profiled, priority]);
+  }, [settings, profiled, ranked, priority]);
 
-  const move = (index: number, dir: -1 | 1) => {
+  const move = async (index: number, dir: -1 | 1) => {
+    if (saving) return;
     const next = [...priority];
     const target = index + dir;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    void put({ [PREFIX + "priority"]: JSON.stringify(next) });
+    if (!(await put({ [PREFIX + "priority"]: JSON.stringify(next) }))) return;
+    const id = next[target];
+    const name = ranked.find((e) => e.id === id)?.name ?? "";
+    const said = t("arbiter.position", { name, n: target + 1, total: next.length });
+    setMoved({ id, dir, said });
   };
 
   const commitThreshold = (key: string, min: number, fallback: number, el: HTMLInputElement) => {
@@ -152,37 +186,61 @@ export function ArbiterSettings() {
           {profiled.length === 0 ? (
             <p className="text-caption text-text-tertiary mb-3">{t("arbiter.noProfiles")}</p>
           ) : (
-            <ul className="mb-3 space-y-1">
+            <ul ref={listRef} className="mb-3 space-y-1">
               {priority.map((id, i) => {
-                const eq = profiled.find((e) => e.id === id);
+                const eq = ranked.find((e) => e.id === id);
                 if (!eq) return null;
+                const isBattery = eq.type === "home_battery";
                 return (
                   <li
                     key={id}
                     className="flex items-center gap-2 px-3 py-1.5 border border-border-light rounded-md text-small text-text"
                   >
                     <span className="text-text-tertiary text-caption w-4">{i + 1}.</span>
-                    <span className="truncate">{eq.name}</span>
-                    <span className="text-micro text-text-tertiary">
-                      {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
-                      {" – "}
-                      <span className="tabular-nums">
-                        {formatPower(eq.energyProfile?.nominalPowerW)}
+                    {isBattery && (
+                      <BatteryMedium
+                        size={16}
+                        strokeWidth={1.5}
+                        className="flex-none text-energy-battery"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {/* On a phone the arrows leave no room for both on one line. */}
+                    <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                      <span className={`truncate ${isBattery ? "sm:flex-none" : ""}`}>
+                        {eq.name}
                       </span>
+                      {isBattery ? (
+                        <span className="text-micro text-text-tertiary">
+                          {t("arbiter.batteryNotCommanded")}
+                        </span>
+                      ) : (
+                        <span className="text-micro text-text-tertiary">
+                          {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
+                          {" – "}
+                          <span className="tabular-nums">
+                            {formatPower(eq.energyProfile?.nominalPowerW)}
+                          </span>
+                        </span>
+                      )}
                     </span>
                     <span className="ml-auto flex gap-1">
                       <button
-                        onClick={() => move(i, -1)}
-                        disabled={i === 0 || saving}
-                        className="h-9 w-9 flex items-center justify-center text-text-tertiary hover:text-text disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
+                        type="button"
+                        data-move={`${id}:-1`}
+                        onClick={() => void move(i, -1)}
+                        aria-disabled={i === 0 || saving}
+                        className="h-11 w-11 flex items-center justify-center text-text-tertiary aria-[disabled=false]:hover:text-text aria-disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
                         aria-label={t("arbiter.moveUpNamed", { name: eq.name })}
                       >
                         <ArrowUp size={16} />
                       </button>
                       <button
-                        onClick={() => move(i, 1)}
-                        disabled={i === priority.length - 1 || saving}
-                        className="h-9 w-9 flex items-center justify-center text-text-tertiary hover:text-text disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
+                        type="button"
+                        data-move={`${id}:1`}
+                        onClick={() => void move(i, 1)}
+                        aria-disabled={i === priority.length - 1 || saving}
+                        className="h-11 w-11 flex items-center justify-center text-text-tertiary aria-[disabled=false]:hover:text-text aria-disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
                         aria-label={t("arbiter.moveDownNamed", { name: eq.name })}
                       >
                         <ArrowDown size={16} />
@@ -193,6 +251,9 @@ export function ArbiterSettings() {
               })}
             </ul>
           )}
+          <p className="sr-only" aria-live="polite">
+            {moved?.said}
+          </p>
 
           <button
             onClick={() => setShowAdvanced((v) => !v)}

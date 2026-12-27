@@ -173,6 +173,9 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   ev_mileage: "number",
   ev_charge_limit: "number",
   ev_charge_power: "number",
+  // Spec 258 — home battery.
+  battery_power: "number",
+  home_battery_level: "number",
   // Spec 246 — `cycle_phase` and `appliance_door` are closed sets, left out
   // for the same reason as `ups_status`.
   cycle_progress: "number",

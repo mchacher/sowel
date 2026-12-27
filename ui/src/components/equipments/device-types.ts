@@ -1,5 +1,6 @@
 import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import { isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isMediaPlayerDevice } from "../../lib/media-player-contract";
@@ -61,6 +62,8 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   }
   // Spec 183 — a car is identified by its traction-battery level.
   if (type === "electric_vehicle") return isElectricVehicleDevice(data, orders);
+  // Spec 258 — a home battery is identified by its signed power.
+  if (type === "home_battery") return isHomeBatteryDevice(data);
   // Spec 256 — a media player is found by its categories. The keys are those of
   // plugins that publish its points as `generic`.
   if (type === "media_player") {
@@ -89,6 +92,7 @@ const GUESSES: [
   [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
   [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
+  [["home_battery"], (d) => isHomeBatteryDevice(d.data)],
   [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
   [["ups"], (_, has) => has("ups_status")],
   [["media_player"], (d) => isMediaPlayerDevice(d.data, d.orders ?? [])],
@@ -117,4 +121,16 @@ export function suggestedTypes(device: Described): EquipmentType[] {
     (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
   );
   return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
+}
+
+/** The types this house cannot have again. A disabled battery leaves its place. */
+export function takenTypes(
+  equipments: readonly { type: EquipmentType; enabled: boolean }[],
+): Set<EquipmentType> {
+  const has = (type: EquipmentType) => equipments.some((e) => e.type === type);
+  const taken = new Set<EquipmentType>(
+    (["main_energy_meter", "energy_production_meter"] as const).filter(has),
+  );
+  if (equipments.some((e) => e.type === "home_battery" && e.enabled)) taken.add("home_battery");
+  return taken;
 }

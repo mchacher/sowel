@@ -1525,6 +1525,16 @@ describe("ZoneAggregator", () => {
       return { dev, eq };
     }
 
+    it("leaves a home battery out, a stray power reading included (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      seedMeter(zone.id, { name: "Feed", watts: "39.4" });
+      seedMeter(zone.id, { name: "Batterie", watts: "2000", type: "home_battery" });
+
+      aggregator.computeAll();
+
+      expect(aggregator.getByZoneId(zone.id)?.powerTotal).toBe(39);
+    });
+
     it("sums one submeter's live power", () => {
       const zone = zoneManager.create({ name: "Gite" });
       seedMeter(zone.id, { name: "Feed", watts: "39.4" });

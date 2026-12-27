@@ -826,7 +826,11 @@ union(tables: [mean_data, min_data, max_data])
 // Energy sum aggregation Flux tasks
 // ============================================================
 
-function buildEnergySumHourlyFlux(rawBucket: string, energyHourly: string, org: string): string {
+export function buildEnergySumHourlyFlux(
+  rawBucket: string,
+  energyHourly: string,
+  org: string,
+): string {
   return `option task = {name: "sowel-energy-sum-hourly", every: 1h}
 
 from(bucket: "${rawBucket}")
@@ -838,7 +842,11 @@ from(bucket: "${rawBucket}")
   |> to(bucket: "${energyHourly}", org: "${org}")`;
 }
 
-function buildEnergySumDailyFlux(energyHourly: string, energyDaily: string, org: string): string {
+export function buildEnergySumDailyFlux(
+  energyHourly: string,
+  energyDaily: string,
+  org: string,
+): string {
   return `option task = {name: "sowel-energy-sum-daily", every: 1d}
 
 from(bucket: "${energyHourly}")

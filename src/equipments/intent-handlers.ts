@@ -439,6 +439,7 @@ const RESOLVERS: Readonly<Record<EquipmentType, readonly Resolver[]>> = {
   camera: [],
   display: [],
   electric_vehicle: [],
+  home_battery: [],
   energy_meter: [],
   energy_production_meter: [],
   main_energy_meter: [],

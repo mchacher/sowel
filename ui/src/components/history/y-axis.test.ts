@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fitYAxis } from "./y-axis";
+import { fitYAxis, formatWattTick } from "./y-axis";
 
 describe("fitYAxis", () => {
   it("pads the data range on both sides so the curve never touches the frame", () => {
@@ -67,5 +67,13 @@ describe("fitYAxis", () => {
     expect(loose.domain[1] - loose.domain[0]).toBeGreaterThan(tight.domain[1] - tight.domain[0]);
     expect(tight.domain[1]).toBeCloseTo(55.14, 5);
     expect(loose.domain[1]).toBeCloseTo(56.4, 5);
+  });
+});
+
+describe("formatWattTick", () => {
+  it("shortens the thousands on both sides of zero, so the narrow axis never clips them", () => {
+    const plain = [-3000, -750, 0, 750, 3000].map((v) => formatWattTick(v).replace("\u2212", "-"));
+    expect(plain).toEqual(["-3k", "-750", "0", "750", "3k"]);
+    expect(formatWattTick(-1500)).toHaveLength(5);
   });
 });

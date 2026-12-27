@@ -10,11 +10,20 @@ export const ARBITER_SURPLUS_RETENTION_DAYS = 7;
 export interface SurplusSample {
   at: number; // epoch ms
   availableW: number; // signed: >0 surplus, <0 déficit
+  /** Spec 258: the home battery's power, >0 charging. Absent without a battery. */
+  batteryW?: number;
 }
 
 interface SurplusRow {
   at: number;
   available_w: number;
+  battery_w: number | null;
+}
+
+function toSample(r: SurplusRow): SurplusSample {
+  const sample: SurplusSample = { at: r.at, availableW: r.available_w };
+  if (r.battery_w !== null) sample.batteryW = r.battery_w;
+  return sample;
 }
 
 export class ArbiterSurplusStore {
@@ -29,13 +38,13 @@ export class ArbiterSurplusStore {
     this.logger = logger.child({ module: "arbiter-surplus-store" });
     // One row per 5-min sample; INSERT OR REPLACE keeps it idempotent per timestamp.
     this.insertStmt = db.prepare(
-      "INSERT OR REPLACE INTO arbiter_surplus_log (at, available_w) VALUES (@at, @availableW)",
+      "INSERT OR REPLACE INTO arbiter_surplus_log (at, available_w, battery_w) VALUES (@at, @availableW, @batteryW)",
     );
     this.rangeStmt = db.prepare(
-      "SELECT at, available_w FROM arbiter_surplus_log WHERE at >= ? AND at <= ? ORDER BY at ASC",
+      "SELECT at, available_w, battery_w FROM arbiter_surplus_log WHERE at >= ? AND at <= ? ORDER BY at ASC",
     );
     this.recentStmt = db.prepare(
-      "SELECT at, available_w FROM arbiter_surplus_log WHERE at >= ? ORDER BY at ASC",
+      "SELECT at, available_w, battery_w FROM arbiter_surplus_log WHERE at >= ? ORDER BY at ASC",
     );
     this.purgeStmt = db.prepare("DELETE FROM arbiter_surplus_log WHERE at < ?");
     this.countStmt = db.prepare("SELECT COUNT(*) AS n FROM arbiter_surplus_log");
@@ -44,7 +53,11 @@ export class ArbiterSurplusStore {
   /** Persist one signed sample. NEVER throws. */
   insert(sample: SurplusSample): void {
     try {
-      this.insertStmt.run({ at: sample.at, availableW: sample.availableW });
+      this.insertStmt.run({
+        at: sample.at,
+        availableW: sample.availableW,
+        batteryW: sample.batteryW ?? null,
+      });
     } catch (err) {
       this.logger.error({ err }, "Failed to persist arbiter surplus sample");
     }
@@ -54,7 +67,7 @@ export class ArbiterSurplusStore {
   range(fromMs: number, toMs: number): SurplusSample[] {
     try {
       const rows = this.rangeStmt.all(fromMs, toMs) as SurplusRow[];
-      return rows.map((r) => ({ at: r.at, availableW: r.available_w }));
+      return rows.map(toSample);
     } catch (err) {
       this.logger.error({ err }, "Failed to read arbiter surplus range");
       return [];
@@ -65,7 +78,7 @@ export class ArbiterSurplusStore {
   loadRecent(sinceMs: number): SurplusSample[] {
     try {
       const rows = this.recentStmt.all(sinceMs) as SurplusRow[];
-      return rows.map((r) => ({ at: r.at, availableW: r.available_w }));
+      return rows.map(toSample);
     } catch (err) {
       this.logger.error({ err }, "Failed to load recent arbiter surplus");
       return [];

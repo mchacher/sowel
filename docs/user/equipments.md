@@ -50,14 +50,14 @@ Sowel ships a closed catalogue of equipment types. Every equipment in your home 
 
 Every type belongs to a **family**: what the equipment acts on or measures. The room view groups equipments by family, one section each, named after it, and the family colours the section title and the equipment's icon square.
 
-| Family (colour)       | Types                                                         |
-| --------------------- | ------------------------------------------------------------- |
-| **Lights** (amber)    | on/off, dimmable and colour lights                            |
-| **Openings** (indigo) | shutter, awning, door, window, gate, pool cover               |
-| **Climate** (brick)   | thermostat, radiator, VMC                                     |
-| **Water** (teal)      | water valve, pool pump, pool heat pump, water heater          |
-| **Energy** (green)    | energy meters, solar panel, UPS, EV charger, electric vehicle |
-| **Sensors** (violet)  | sensor, weather station, weather forecast, camera             |
+| Family (colour)       | Types                                                                       |
+| --------------------- | --------------------------------------------------------------------------- |
+| **Lights** (amber)    | on/off, dimmable and colour lights                                          |
+| **Openings** (indigo) | shutter, awning, door, window, gate, pool cover                             |
+| **Climate** (brick)   | thermostat, radiator, VMC                                                   |
+| **Water** (teal)      | water valve, pool pump, pool heat pump, water heater                        |
+| **Energy** (green)    | energy meters, solar panel, UPS, home battery, EV charger, electric vehicle |
+| **Sensors** (violet)  | sensor, weather station, weather forecast, camera                           |
 
 Media players, appliances, plugs and relays, buttons and remotes, and displays have no family: they sit in sections of their own (**Media**, **Appliances**, **Plugs**, **Controls**, **Displays**), without a colour.
 
@@ -160,6 +160,18 @@ Buttons are inputs only — bind them to a [recipe](recipes.md) action or a [mod
 | **Energy Production Meter** | Production display + autoconsumption calculation                   | production power, cumulative production          | One allowed per system.                                                                                                |
 | **EV Charger**              | Start/stop, vehicle state, power, session energy, charging current | see below                                        | A controllable load and a submeter. Deferrable by default for the [energy arbiter](energy.md).                         |
 
+#### Home battery { #home-battery }
+
+A **home battery** stores electricity for the whole house: it charges on the sun or the grid, and gives the energy back later. Its tile, its row and its page say the same three things: what it does (**Charging**, **Discharging**, **At rest** under 5 W, or **Full** at rest from 99.5%), the power without a sign, and the level. The bolt on its icon shows only while it charges. The equipment's page adds what the maker reports beyond that, such as the temperature or the number of cycles, and the [Live view](energy.md#live-battery) gives the battery a box of its own. A link leads to what it saves, on the [Costs page](energy.md#costs-battery).
+
+- **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the plugin reads it backwards, and the house's consumption is wrong with it. Tell the plugin's author; the Configuration card carries the reminder.
+- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
+
+Sowel shows the battery and does not control it. A house has one battery at most.
+
+The home battery is in **beta**: it was tested on a simulated house, and the first real installations are trying it. Compare the figures with your battery's app during the first days, and [report](https://github.com/mchacher/sowel/issues/1593) what does not match.
+
 #### Electric vehicle
 
 An **electric vehicle** is a battery-electric or plug-in hybrid car, read from its maker's cloud. Its card draws the car as its own gauge: the body fills with the battery level (amber while charging, red under 20 %), and a charging post with its cable appears while the car is plugged in. Under it come the battery level, the electric range, the charging state (_Plugged in_, _Waiting for power_, _Charging_…) and, when the car's last report is more than 15 minutes old, how old it is: a sleeping car reports nothing, and an old battery level is not today's. Its detail page adds **Wake up** and **Start charging** buttons and a charge-limit setting when the car supports them, and a small refresh button that reads the car's latest report at once (it does not wake a sleeping car), and shows the charge limit on the battery bar. A click on the card opens that sheet, on desktop as on mobile.
@@ -180,12 +192,12 @@ The first supported charger is the dé portable charger, through the [Tuya (loca
 
 #### Charging sessions and cost per vehicle
 
-Every plug-in on a charger is a **charging session**, from plug-in to unplug: pauses and restarts inside it (solar surplus, clouds, off-peak) stay one session, and a session under 0.1 kWh is not kept. Its energy is what the charger measures, losses included, since that is what you pay. Each 5-minute window is priced at its own tariff (peak or off-peak), and **solar is free**: the car is served last by the sun, so it is charged only what the house had to buy from the grid because of it. The cost is computed when you read it, at the prices in force on the day the session started ([price history](energy.md#step-4-optional-configure-your-contract-prices-and-off-peak-hours)): a later price change does not touch past sessions, and correcting the price of that period does. A session that crosses a price change is priced whole at the prices of its start. A session can last several days (a car left plugged in over a weekend): its end then shows with its day, as in _Nov 7 12:11 PM → Nov 9 11:55 AM_.
+Every plug-in on a charger is a **charging session**, from plug-in to unplug: pauses and restarts inside it (solar surplus, clouds, off-peak) stay one session, and a session under 0.1 kWh is not kept. Its energy is what the charger measures, losses included, since that is what you pay. Each 5-minute window is priced at its own tariff (peak or off-peak), and **solar is free**: the car is served last by the sun, so it is charged only what the house had to buy from the grid because of it. In a home with a battery, **what the battery gives the car is free too** and is shown apart from the sun; the energy the battery buys from the grid is never charged to the car. The cost is computed when you read it, at the prices in force on the day the session started ([price history](energy.md#step-4-optional-configure-your-contract-prices-and-off-peak-hours)): a later price change does not touch past sessions, and correcting the price of that period does. A session that crosses a price change is priced whole at the prices of its start. A session can last several days (a car left plugged in over a weekend): its end then shows with its day, as in _Nov 7 12:11 PM → Nov 9 11:55 AM_.
 
 Sowel then works out **which car charged**, from what the cars report through their maker's cloud: plugged in, charging, battery rising, at home. A car that said it was charging or plugged in a few minutes before the session opened counts too, unless another session was in progress at that moment. Sowel waits two hours after the unplug, because a car's cloud often reports late, and decides only when it is sure; otherwise the session stays **To attribute**. Every car known to Sowel is a candidate on every charger.
 
 - **The charger's page** lists its sessions month by month, with the car each one belongs to (_auto_, _corrected_, or _To attribute_ with the reason). Tap a session to choose the car, **Other vehicle** for a guest (counted for no car), or **Attribute later**. Any user can do it, not only an administrator, and the choice is final: Sowel never changes it again.
-- **The vehicle's page** has a **Home charging** section: the month's cost and energy, a bar split into grid off-peak, grid peak and solar with the kWh and € of each part, the **cost per 100 km**, and the month's sessions.
+- **The vehicle's page** has a **Home charging** section: the month's cost and energy, a bar split into grid off-peak, grid peak and solar (and battery, when it gave some) with the kWh and € of each part, the **cost per 100 km**, and the month's sessions.
 - **The charge in progress** also shows on the vehicle's page, above the month, as soon as Sowel knows which car it would attribute it to: the live power while charging; during a pause, since when and why (charger switched off, the car's charge limit reached, or waiting for the car); after the unplug, the time it will be attributed, with a **That's …** button to attribute it now. It counts in the month only once attributed.
 
 - **A metered charger** does not say when a car is plugged in, so its session starts when its power reaches 500 W and ends after 30 minutes under 500 W, dated at its last active minute; a pause under 30 minutes stays in the session. The rest is the same: cost, solar share, attribution, card on the car (without the reason of a pause).
@@ -312,7 +324,7 @@ In the list, an equipment whose devices are all unreachable is marked « Disconn
 
 Click on any equipment to see its detail page. It puts what you use first and what you set up last:
 
-- **Use** -- the header names the type and the room (« Thermostat · Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
+- **Use** -- the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
 - **Energy** -- on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
 - **Configuration** (administrators) -- one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 

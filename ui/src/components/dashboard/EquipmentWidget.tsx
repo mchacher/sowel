@@ -56,6 +56,9 @@ import { resolvePowerReading } from "../../lib/power-reading";
 import { pickLivePowerBinding } from "../../lib/energy-meter-display";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatRelative } from "../../lib/format-relative";
+import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
+import { HomeBatteryBar } from "../equipments/HomeBatteryBar";
 import {
   formatEnergyParts,
   formatPercent,
@@ -292,6 +295,8 @@ function EquipmentWidgetBody({
         editMode={editMode}
       />
     );
+  if (equipment.type === "home_battery")
+    return <HomeBatteryWidget label={label} sublabel={sublabel} equipment={equipment} />;
   if (equipment.type === "ups")
     return <UpsEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
   if (equipment.type === "electric_vehicle")
@@ -1702,6 +1707,59 @@ function EvChargerEquipmentWidget({
             compact
             divider={false}
           />
+        )}
+      </div>
+    </WidgetCard>
+  );
+}
+
+// ============================================================
+// Home battery widget (spec 258)
+// ============================================================
+
+/**
+ * What it does, how fast, and how full it is.
+ * Read-only. A silent battery shows its age instead of an old power.
+ */
+function HomeBatteryWidget({
+  label,
+  sublabel,
+  equipment,
+}: {
+  label: string;
+  sublabel?: string;
+  equipment: EquipmentWithDetails;
+}) {
+  const { t } = useTranslation();
+  const battery = readHomeBattery(equipment, useStalenessClock());
+  const words = homeBatteryWords(battery, t);
+  return (
+    <WidgetCard label={label} sublabel={sublabel}>
+      <div className="flex-1 flex flex-col items-center justify-center gap-3">
+        <HomeBatteryIcon
+          battery={battery}
+          strokeWidth={1.5}
+          className="w-[52px] h-[52px]"
+          style={{ color: HOME_BATTERY_COLOR }}
+        />
+        <div className="flex flex-col items-center">
+          <span
+            className={`text-lead font-semibold tabular-nums ${battery.fresh ? "text-text" : "text-text-tertiary"}`}
+          >
+            {[words.state, words.power].filter(Boolean).join(" ")}
+          </span>
+          {words.outdated && (
+            <span className="text-micro text-text-tertiary mt-1">{words.outdated}</span>
+          )}
+        </div>
+        {battery.level !== null && (
+          <div className="w-[132px] flex flex-col gap-1">
+            <HomeBatteryBar level={battery.level} />
+            <div className="flex justify-between text-small text-text-secondary">
+              <span>{t("homeBattery.level")}</span>
+              <span className="tabular-nums text-text">{words.level}</span>
+            </div>
+          </div>
         )}
       </div>
     </WidgetCard>

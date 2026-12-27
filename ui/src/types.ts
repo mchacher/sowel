@@ -106,6 +106,11 @@ export type DataCategory =
   | "ev_charge_limit"
   // Spec 194 — the power the car says it charges at (W).
   | "ev_charge_power"
+  // Spec 258 — home battery. `battery_power` is signed, positive while charging,
+  // and deliberately not `power` (a submeter); `home_battery_level` (%) is not
+  // `battery` (a cell someone replaces, spec 143).
+  | "battery_power"
+  | "home_battery_level"
   // Spec 217 — a heater's pilot-wire order. Closed enum, values in
   // PILOT_WIRE_MODES (heater-contract.ts).
   | "pilot_wire_mode"
@@ -378,6 +383,9 @@ export type EquipmentType =
   | "vmc"
   // Spec 156 — uninterruptible power supply, read-only.
   | "ups"
+  // Spec 258 — home battery, read-only; its contract is
+  // src/shared/home-battery-contract.ts.
+  | "home_battery"
   // Spec 182 — EV charger; its contract is src/shared/ev-charger-contract.ts.
   | "ev_charger"
   // Spec 183 — electric vehicle (BEV and PHEV); contract in
@@ -610,6 +618,18 @@ export interface ArbiterLoadInfo {
   budgetW?: number;
 }
 
+/** Spec 258: the home battery's place among the loads. It is never granted. */
+export interface ArbiterBatteryInfo {
+  equipmentId: string;
+  name: string;
+  /** Its place in the roster, counted from 1. */
+  rank: number;
+  /** Signed watts, positive while charging. */
+  powerW: number | null;
+  level: number | null;
+  fresh: boolean;
+}
+
 export interface ArbiterPublicState {
   enabled: boolean;
   state: ArbiterRunState;
@@ -625,6 +645,8 @@ export interface ArbiterPublicState {
   engageMarginW: number;
   /** #1262 — the configured engage hold, the length of the countdown bar. */
   engageHoldS?: number;
+  /** Spec 258: null or absent in a house without a home battery. */
+  battery?: ArbiterBatteryInfo | null;
   /** @deprecated Spec 165 — superseded by `loads`. */
   grants: Array<{
     equipmentId: string;
@@ -2168,11 +2190,34 @@ export interface EnergyPoint {
   hp: number; // Wh attributed to Heures Pleines
   hc: number; // Wh attributed to Heures Creuses
   prod: number; // Wh total production
-  autoconso: number; // min(prod, consumption) Wh
-  injection: number; // max(0, prod - consumption) Wh
+  autoconso: number; // Wh of sun the house used directly
+  injection: number; // Wh exported to the grid
+  /** Spec 258: Wh, all absent for a bucket without a home battery's figures.
+   *  What the battery gave the house. */
+  battery_to_house?: number;
+  /** What charged the battery, sun and grid. */
+  battery_charged?: number;
+  /** The part of the charge bought from the grid. */
+  battery_from_grid?: number;
+  /** The measured grid import, per tariff. */
+  grid_hp?: number;
+  grid_hc?: number;
+  /** The two shares above, per tariff: each is the sum of its two. */
+  battery_to_house_hp?: number;
+  battery_to_house_hc?: number;
+  battery_from_grid_hp?: number;
+  battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € (spec 123)
+  /** Spec 258: € of the bucket's real import. The `cost_*` above price what the
+   *  house used, whatever fed it. Present with `grid_hp` and `grid_hc`. */
+  cost_grid_hp?: number;
+  cost_grid_hc?: number;
+  /** Spec 258: € that what the battery gave the house would have cost, and € paid
+   *  to charge it from the grid. */
+  cost_battery_to_house?: number;
+  cost_battery_from_grid?: number;
 }
 
 export interface EnergyTotals {
@@ -2182,6 +2227,12 @@ export interface EnergyTotals {
   total_production: number; // Wh
   total_autoconso: number; // Wh
   total_injection: number; // Wh
+  /** Spec 258: Wh, absent when no point has a home battery's figures. */
+  total_battery_to_house?: number;
+  total_battery_from_grid?: number;
+  /** The line above per tariff: the part of `total_hp` and `total_hc` the house did not use. */
+  total_battery_from_grid_hp?: number;
+  total_battery_from_grid_hc?: number;
   cost_hp: number; // € (spec 123)
   cost_hc: number; // € (spec 123)
   cost_total: number; // € (spec 123)
@@ -2255,6 +2306,9 @@ export interface BilanPoint {
   paidHp: number;
   paidHc: number;
   avoided: number;
+  /** Spec 258: € the home battery saved, net of what charged it from the grid:
+   *  negative when it was mostly charged for later. Absent without a battery. */
+  batteryAvoided?: number;
   /** Year view only: the previous year's bill for the same month, null when
    *  that month has no data. */
   previousYearBill?: number | null;
@@ -2293,7 +2347,15 @@ export interface BilanEnergy {
   gridHcWh: number;
   /** Self-consumed solar, each point clamped to its consumption. */
   solarWh: number;
-  /** Grid plus self-consumed solar. */
+  /** Spec 258: Wh the home battery gave the house. Absent without a battery. */
+  batteryWh?: number;
+  /** Spec 258: the part of the grid Wh that charged the battery, not in `consumedWh`. */
+  batteryFromGridWh?: number;
+  /** The same per tariff: `gridHpWh` less its own is what the house took at peak. */
+  batteryFromGridHpWh?: number;
+  batteryFromGridHcWh?: number;
+  /** What the house used: grid plus self-consumed solar; with a battery, plus
+   *  what it gave and less what the grid put in it. */
   consumedWh: number;
 }
 
@@ -2364,6 +2426,9 @@ export interface EnergyBilanResponse {
   /** € that self-consumed solar would have cost at each point's price. */
   avoided: number;
   selfConsumedWh: number;
+  /** Spec 258: € the home battery saved, net of its charge from the grid; can be
+   *  negative. Absent without a battery. */
+  batteryAvoided?: number;
   points: BilanPoint[];
   comparison: BilanComparison | null;
   /** Empty without sub-meters. */
@@ -2417,6 +2482,8 @@ export interface EvChargeSession {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   costHpEur: number | null;
   costHcEur: number | null;
@@ -2451,6 +2518,8 @@ export interface EvVehicleMonthSummary {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   costHpEur: number | null;
   costHcEur: number | null;

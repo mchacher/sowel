@@ -112,6 +112,18 @@ On a wide screen (from 1024 px), the flow and the consumption breakdown sit side
 
 Tiles are hidden when their underlying equipment is not configured: with no production meter, only Grid and Consumption are shown.
 
+#### With a home battery { #live-battery }
+
+A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. When nothing flows, the word is **at rest**, or **full** from 99.5%.
+
+- **The house's consumption leaves the charge out.** 4.2 kW of sun, 1.9 kW of them into the battery and 780 W exported make a house that consumes 1.5 kW. The breakdown uses the same total.
+- **The top line says what the battery does**: "The house consumes 1.5 kW and the battery charges at 1.9 kW", or "The sun covers 30% of the 2.4 kW consumed, the battery 33%". A night on the battery reads **Self-powered**.
+- **The grid counts as balanced under 50 W**, instead of 5 W: a battery follows the house with a small lag, and those few watts are neither an import nor an export. When the grid is what the house mostly runs on, with the battery at rest and no sun, its import shows whatever its size.
+- **The bars have up to three parts**: grid, battery and sun under the consumption; house, battery and grid under the production.
+- **A battery that goes silent or offline leaves the figures**: the house is then grid plus sun, the battery's box shows « – » with the age of its last reading and its level, and the banner says so. Under the grid's import or export, the top line then says **No reading from the battery: the consumption shown may be wrong**, and no share is shown, since a source is missing. When the grid is balanced too, it reads **No battery reading**.
+- **Without a production meter**, the production box stays, greyed out.
+- **The loads of the breakdown leave violet to the battery**, so from the fourth load on their colors change the day a battery is added.
+
 A banner appears above the diagram when a reading can no longer be trusted, one line per source and
 each with its own age. It says one of three things:
 
@@ -127,6 +139,9 @@ each with its own age. It says one of three things:
   through a clear noon says nothing.
 - **"no connection for 20 min"**: the meter's device has dropped off the network altogether.
 
+A home battery is watched like the meters, with one difference: it is never called stuck, since a
+battery charging at its limit holds one value for a long time.
+
 Only the power readings the diagram draws are watched, so a meter that is merely late on a voltage
 or energy reading raises nothing here.
 
@@ -141,6 +156,17 @@ The Costs page answers in euros, with the kilowatt-hours beside them, for a **Da
 - **Cost per hour, day or month.** Stacked bars: paid at peak, paid off-peak, and avoided by solar on top. In the year view a dashed tick marks the previous year's bill for the same month. When new prices start inside the period, a dashed vertical line labelled **New prices** marks the day (month view) or the month (year view) they start.
 - **By usage.** One row per sub-meter, plus **Other**: its kilowatt-hours, what it cost, what solar avoided for it, sorted by the amount paid. Each hour (day view), day (month view) or month (year view), the home's solar share is applied to every sub-meter, so these figures are a little more precise than the by-usage € of the Consumption page, which prices each sub-meter's kilowatt-hours whole, solar included.
 - **How these amounts are made.** The last card (folded on a phone) gives the prices used and these rules. When the prices changed during the period, it says so and lists each part with its prices and subscription ("From February 1 to July 31: peak €0.2065/kWh, off-peak €0.1578/kWh, subscription €235.92 a year."). With a subscription shown, it adds how it is counted.
+
+#### With a home battery { #costs-battery }
+
+A house with a [home battery](equipments.md#home-battery) sees its share in violet, between what was paid and what the sun avoided.
+
+- **The bill is what the grid delivered**, at the price of that moment. Energy from the battery costs nothing when it is used; what charged it from the grid is paid when it is bought.
+- **Electricity used** gains a **Battery** part. The total is what the house used, and the parts under it add up to it: peak and off-peak count only what the house took from the grid. The sentence says what was bought in all, and how much of it to charge the battery: "12 kWh bought from the grid, including 7 kWh to charge the battery. 6 kWh given back by the battery, 2 kWh straight from the sun: 8% of the consumption without buying from the grid." The percentage is net of that charge. The bill counts every purchase.
+- **Battery savings** has a tile of its own: what the kilowatt-hours given back would have cost, less the price of the charge from the grid. A night of charging makes the day negative until the battery gives the energy back; the tile then says, today, that it was **charged for later**, and once the day is over that charging cost more than it saved.
+- **In the chart**, an hour or a day that charged more than it saved hangs below zero.
+- **By usage**, the avoided column covers the sun and the battery together, as the two colors under the title say. Each usage gets the same share of them as the whole house. What charged the battery is in the bill and in no usage.
+- **Without panels**, the page shows the battery alone.
 
 ### Consumption view
 
@@ -161,6 +187,16 @@ Color coding on the **Total** chart:
 The legend below the chart has one swatch per colour, peak and off-peak included, with names only: the figures are in the headline above. The dark theme keeps the same meanings with its own shades: peak stays the vivid blue and off-peak the pale one, far enough apart to tell two stacked bars from each other. Hovering a bar opens a tooltip with the same swatches; its labels and figures are in the text colour, which the pale blue would not be legible as.
 
 The total counts everything the house used, grid and sun; the self-consumed share is the sun's part of it.
+
+#### With a home battery { #consumption-battery }
+
+A violet part shows what the battery gave the house, between the sun at the base of the bar and the grid at its top. The headline adds its share: `46% from the battery`.
+
+- **The total is what the house used**, whatever fed it. Charging the battery is not consumption: it counts when the battery gives the energy back.
+- **The sentence breaks that total down**: peak hours, off-peak hours, battery and sun explain all of it. The charge from the grid has a line of its own, from 1% of the total: `Plus 7 kWh bought to charge the battery.`
+- **In €**, the bars add up to the bill: a night of charging shows in the hours it was bought, and an evening on the battery costs nothing. The peak and off-peak amounts then contain the charge, and that line says so: `The bill includes 7 kWh bought to charge the battery.`
+- **The past stays.** A period that starts before the battery shows it from the day it was added, and a battery deleted since keeps its past.
+- **By usage** leaves violet to the battery, so a meter has the same color there and on the Live page.
 
 #### Wh / € unit toggle
 
@@ -224,6 +260,8 @@ Switching to **Month** or **Year** keeps the same colors and totals, but each ba
 
 The Production page is the home of everything about your panels. Its card opens on the energy produced over the period; on today's Day view it reads against the forecast, `0.39 kWh of 7.93 kWh expected today`, and the sentence under it splits it between autoconsumption (produced and consumed locally) and grid injection. The chart below keeps its axes. On today's Day view its scale reaches at least the forecast's busiest hour, so a morning's first bars sit in the frame of the day to come rather than filling a half-kilowatt-hour one.
 
+With a [home battery](equipments.md#home-battery), a violet part shows the sun it stored, between what the house used directly and what went to the grid, and the sentence says how much: `10.2 kWh self-consumed – 11 kWh to the battery – 0.49 kWh exported`. The total is what the panels made. What the grid put in the battery does not show here, nor what the battery sends to the grid: that sun was counted the day it was stored.
+
 Since v1.57.0 it also carries two panels, both driven by your own installation rather than by a generic model:
 
 - **Forecast**, an hourly expected-production curve out to five days (« Expected » as a dashed grey line, the measured production « Actual » as a solid green line, the green of the bars above), learned from your history. It needs the `weather-forecast` plugin at 2.3.0 or later, and about six weeks of production before the model settles. Before that, Sowel shows a provisional clear-sky estimate and says so.
@@ -267,6 +305,8 @@ Enabling this only _declares_ the load. Nothing acts on it until the arbiter its
 
 Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
 
+With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ Sowel does not control it. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [the surplus arbiter](../deep-dives/surplus-arbiter.md#with-a-home-battery).
+
 ### Reading it on the Live page
 
 The **Energy > Live** page gains a surplus-arbitration panel with three parts:
@@ -287,11 +327,13 @@ The roster answers the two questions you actually have in front of it: who has t
 
 The number in front of each name is its rank in your priority list, as the tooltip of the _Equipment_ header says. On a narrow screen the table keeps the equipment, its state and what it is short by, and drops the rest. _Next to switch_ names the first waiting load and the surplus it will start from (_Will start from 600 W of surplus_), or, when its surplus is already there, _Need covered, hold in progress_: the time left is in the table, not repeated here.
 
+With a **home battery**, the battery has its own row, at its place in your list. It carries no state: it asks for nothing and is never granted. The row says whether it is charging, discharging, at rest or full, its level and its power. The surplus of the sticker then counts what charges the battery, so a load below it can be waiting while the sticker reads _Surplus 1.8 kW_: the line under the title says _The battery takes 1.8 kW of this surplus_, and the one under _Next to switch_ says _Comes after the battery. Starts once it leaves 1,100 W_. When the house runs on the battery or the grid, the sticker reads _No surplus_, without a figure: the battery covering the house is no deficit to worry about. The tolerated import disappears from the table, because it no longer lowers the surplus a load needs. If the battery stops reporting, or reports a power the other meters contradict, its row reads _No reading_, the arbiter pauses until it comes back, and _Next to switch_ disappears meanwhile.
+
 At night the arbiter goes dormant: there is no surplus to hand out, every load reads _at rest_, and the panel says when it resumes.
 
 #### The history
 
-The curve is drawn to scale: zero sits where the window's own peaks put it, a watt has the same height above and below the line, and each half is labelled with what its edge stands for (_+0.3 kW_ at the top, _4.8 kW import_ at the bottom). On the live window the curve runs up to now and ends on a dot carrying the current figure, the one the sticker shows.
+The curve is drawn to scale: zero sits where the window's own peaks put it, a watt has the same height above and below the line, and each half is labelled with what its edge stands for (_+0.3 kW_ at the top, _4.8 kW import_ at the bottom). On the live window the curve runs up to now and ends on a dot carrying the current figure, the one the sticker shows. With a home battery, the curve follows the same surplus as the sticker, what charges the battery included; below zero it reads _deficit_ instead of _import_, since it may be the battery discharging. The battery has no lane.
 
 Each lane draws a stretch of the same state as one bar, so a night at rest reads as one long pale bar rather than forty cells. The legend lists only the states the window shows, plus _At rest_. A load waiting for surplus while the arbiter was dormant (sun down, nothing exported) reads _at rest_ for those quarters too, as the roster did at the time: it was not waiting for anything that could come before sunrise.
 

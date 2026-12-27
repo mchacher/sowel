@@ -173,6 +173,11 @@ describe("isBatteryPowered", () => {
 });
 
 describe("isBatteryData", () => {
+  it("leaves a home battery alone: a low level is a normal evening (spec 258)", () => {
+    expect(isBatteryData({ key: "electricLevel", category: "home_battery_level" })).toBe(false);
+    expect(isBatteryData({ key: "battery_power", category: "battery_power" })).toBe(false);
+  });
+
   it("matches the battery category", () => {
     expect(isBatteryData({ key: "battery", category: "battery" })).toBe(true);
   });

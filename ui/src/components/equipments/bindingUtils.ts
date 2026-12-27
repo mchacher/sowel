@@ -23,6 +23,7 @@ import {
 } from "../../lib/binding-candidates";
 import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-contract";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
+import { HOME_BATTERY_CATEGORY_ALIASES } from "../../lib/home-battery-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
 import {
   CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -243,6 +244,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
     "ev_charge_power",
     "generic",
   ],
+  // Spec 258 — the home battery contract, and `generic` for the maker's extras.
+  home_battery: ["battery_power", "home_battery_level", "temperature_device", "generic"],
   energy_meter: ["energy", "power"],
   main_energy_meter: ["energy", "power"],
   energy_production_meter: ["energy", "power"],
@@ -352,6 +355,8 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   ev_charger: ["state"],
   // Spec 183 — a vehicle's orders bind by category only.
   electric_vehicle: [],
+  // Spec 258 — a home battery is read-only.
+  home_battery: [],
 };
 
 /**
@@ -503,6 +508,8 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   // Spec 183 — the electric vehicle contract.
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  // Spec 258 — the home battery contract.
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   // Spec 217 — the heater contract.
   heater: HEATER_CATEGORY_ALIASES,
 };
@@ -511,6 +518,7 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
 const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
   // Spec 246 — the cycle machine contract.
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,

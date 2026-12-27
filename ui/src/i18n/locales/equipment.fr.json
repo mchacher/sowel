@@ -50,6 +50,7 @@
   "equipments.evSessions.sessionsCount_one": "{{count}} recharge",
   "equipments.evSessions.sessionsCount_other": "{{count}} recharges",
   "equipments.evSessions.barLabel": "Répartition : {{hc}} en heures creuses, {{hp}} en heures pleines, {{solar}} solaires",
+  "equipments.evSessions.barLabelBattery": "Répartition : {{hc}} en heures creuses, {{hp}} en heures pleines, {{battery}} de la batterie de la maison, {{solar}} solaires",
   "equipments.evSessions.gridHc": "Réseau, heures creuses",
   "equipments.evSessions.gridHp": "Réseau, heures pleines",
   "equipments.evSessions.solar": "Solaire",
@@ -79,7 +80,8 @@
   "equipments.evSessions.how.energy": "auto (énergie)",
   "equipments.evSessions.reason.several-matches": "plusieurs voitures possibles",
   "equipments.evSessions.reason.no-match": "aucune voiture reconnue",
-  "equipments.evSessions.solarShare": "{{pct}} % solaire",
+  "equipments.evSessions.solarShare": "{{pct}} solaire",
+  "equipments.evSessions.batteryShare": "{{pct}} batterie",
   "equipments.evSessions.todoBanner_one": "{{count}} recharge à attribuer",
   "equipments.evSessions.todoBanner_other": "{{count}} recharges à attribuer",
   "equipments.evSessions.choose": "Choisir la voiture",
@@ -91,6 +93,7 @@
   "equipments.evSessions.sheet.todo": "À attribuer plus tard",
   "equipments.evSessions.sheet.final": "Votre choix est définitif : Sowel ne modifiera plus cette recharge.",
   "equipments.evSessions.sheet.save": "Enregistrer",
+  "equipments.evSessions.sheet.batteryPart": "dont {{energy}} de la batterie de la maison",
   "equipments.evSessions.sheet.solarPart": "dont {{energy}} solaires",
   "equipments.evSessions.sheet.batteryRose": "batterie {{from}} → {{to}} %",
   "equipments.evSessions.sheet.batteryFlat": "batterie inchangée",
@@ -128,5 +131,8 @@
   "cameras.notify.minutes_one": "{{count}} minute",
   "cameras.notify.minutes_other": "{{count}} minutes",
   "cameras.notify.noDevice": "Vous n'avez activé les notifications sur aucun appareil.",
-  "cameras.notify.openAccount": "Ouvrir Mon compte"
+  "cameras.notify.openAccount": "Ouvrir Mon compte",
+  "homeBattery.signHint": "Le plugin lit le sens à l'envers : signalez-le à son auteur.",
+  "homeBattery.savings": "Ce qu'elle fait économiser : voir le Bilan",
+  "homeBattery.wrongSign": "L'application de la batterie dit l'inverse ?"
 }

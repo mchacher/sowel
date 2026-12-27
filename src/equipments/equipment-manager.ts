@@ -70,6 +70,8 @@ import {
 } from "../shared/media-player-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
+import { HOME_BATTERY_CATEGORY_ALIASES } from "../shared/home-battery-contract.js";
+import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
 import {
@@ -88,12 +90,13 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256, 258):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
   appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -144,6 +147,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "ups",
   "ev_charger",
   "electric_vehicle",
+  "home_battery",
 ]);
 
 // ============================================================
@@ -545,6 +549,8 @@ export class EquipmentManager {
       }
     }
 
+    if (input.type === "home_battery") this.refuseSecondHomeBattery();
+
     // Validate zone exists
     if (!this.stmts.checkZoneExists.get(input.zoneId)) {
       throw new EquipmentError(`Zone not found: ${input.zoneId}`, 404);
@@ -676,7 +682,9 @@ export class EquipmentManager {
       }
 
       // Bind all device orders (commands)
-      for (const order of cycleMachine ? [] : contractFirst(device.orders)) {
+      // Spec 258 — a home battery is read-only: it binds no order.
+      const bindsNoOrder = cycleMachine || input.type === "home_battery";
+      for (const order of bindsNoOrder ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
         const alias =
           input.type === "gate"
@@ -872,6 +880,9 @@ export class EquipmentManager {
 
     const cameraNotify = this.resolveCameraNotify(id, newType, input.cameraNotify, existing);
 
+    const enabled = input.enabled ?? existing.enabled === 1;
+    if (newType === "home_battery" && enabled) this.refuseSecondHomeBattery(id);
+
     this.stmts.updateEquipment.run({
       id,
       cameraNotify,
@@ -883,8 +894,9 @@ export class EquipmentManager {
       enabled: input.enabled !== undefined ? (input.enabled ? 1 : 0) : existing.enabled,
       // Spec 183 FR5 — a vehicle is never a flexible load: the charger is.
       // Any profile is cleared, including one carried over from another type.
+      // Spec 258 — nor is a home battery: Sowel does not command it.
       energyProfile:
-        (input.type ?? existing.type) === "electric_vehicle"
+        newType === "electric_vehicle" || newType === "home_battery"
           ? null
           : input.energyProfile !== undefined
             ? input.energyProfile === null
@@ -968,6 +980,12 @@ export class EquipmentManager {
     this.eventBus.emit({ type: "equipment.updated", equipment });
     this.emitUpdated(chargers);
     return equipment;
+  }
+
+  /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
+  private refuseSecondHomeBattery(exceptId?: string): void {
+    const other = findHomeBattery(this.getAll().filter((eq) => eq.id !== exceptId));
+    if (other) throw new EquipmentError(`A home battery already exists: ${other.name}`, 409);
   }
 
   /** Spec 193 — clear a vehicle from the chargers naming it; their ids. */
@@ -1185,8 +1203,9 @@ export class EquipmentManager {
       // And the freshness budget this reading answers to (spec 175). Power
       // only: it is the reading the four live surfaces judge, and annotating
       // the rest would invite wiring it into the spec 116 windows, which spec
-      // 175 deliberately leaves alone.
-      if (binding.category === "power") {
+      // 175 deliberately leaves alone. A home battery's power answers to the
+      // same budget (spec 258).
+      if (binding.category === "power" || binding.category === "battery_power") {
         binding.freshnessBudgetMs = this.resolvePowerBudget(
           binding,
           integrationByBindingId.get(binding.id),

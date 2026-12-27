@@ -14,6 +14,13 @@
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
+import {
+  arbiterOrder,
+  findHomeBattery,
+  isBelowHomeBattery,
+  parseArbiterPriority,
+  rankedLoads,
+} from "../shared/home-battery-rank.js";
 import { localDateStr } from "../shared/local-date.js";
 import {
   ARBITER_JOURNAL_RETENTION_DAYS,
@@ -184,18 +191,35 @@ export class ArbiterMetricsRollup {
    * The declared flexible loads, with the surplus each is actually engaged
    * against. Profiles are read as they stand now, not as they were on the day
    * — which is why `idleClaimableExportWh` is documented as an estimate.
+   *
+   * Spec 258: same for the rank of the home battery. It is read here from the
+   * setting, by the rule the arbiter uses. A day whose battery is gone keeps its
+   * samples, and every load then counts as ranked below it: nothing is called
+   * missed on a rank nobody knows any more.
    */
   private resolveLoads(): RollupLoad[] {
     const engageMarginW = this.numSetting("energy.arbiter.engageMarginW", 100);
+    const all = this.equipments.getAll();
+    const battery = findHomeBattery(all);
+    const order = arbiterOrder(
+      parseArbiterPriority(this.settings.get("energy.arbiter.priority")) ?? [],
+      rankedLoads(all),
+      battery?.id ?? null,
+    );
     const loads: RollupLoad[] = [];
-    for (const equipment of this.equipments.getAll()) {
+    for (const equipment of all) {
       const profile = equipment.energyProfile;
       if (!profile) continue;
+      const fullNeedW = profile.nominalPowerW + engageMarginW;
       loads.push({
         equipmentId: equipment.id,
         minOnS: profile.minOnS,
-        needW: profile.nominalPowerW + engageMarginW - (profile.toleratedImportW ?? 0),
+        needW: fullNeedW - (profile.toleratedImportW ?? 0),
         deferrable: profile.class === "deferrable",
+        withBattery: {
+          below: battery ? isBelowHomeBattery(order, battery.id, equipment.id) : true,
+          needW: fullNeedW,
+        },
       });
     }
     return loads;
