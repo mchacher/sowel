@@ -17,6 +17,12 @@
 - [x] C.1 — Desktop `UpsEquipmentWidget` takes `iconKey`
 - [x] C.2 — Mobile `ups` card hands the state
 
+### Slice E — Charge in figures and current arrow (amendment)
+
+- [ ] E.1 — `upsIconState` reads `battery_current` and the ratings
+- [ ] E.2 — `HouseBatteryIcon`: rack narrowed, charge in figures, flow arrow
+- [ ] E.3 — Tests, docs
+
 ### Slice D — Docs
 
 - [x] D.1 — `docs/user/dashboard.md` + `.fr.md`
@@ -40,6 +46,16 @@
 | WidgetIcons | `HouseBatteryIcon` discharging | discharge badge, no charging badge |
 | WidgetIcons | `HouseBatteryIcon` idle, no chargePct | `text-illu`, no badge, no `data-level` |
 | WidgetIcons | `HouseBatteryIcon` severity `error` / `warning` | `text-error` / `text-warning-ink` |
+| upsStatus | `battery_current` +12, `max_charge_current` 160, online | `charging`, `currentA: 12`, `ratedCurrentA: 160` |
+| upsStatus | `battery_current` −30 on mains, `charging` flag true | `discharging: true`, `charging: false`, `ratedCurrentA` from `max_discharge_current` |
+| upsStatus | `battery_current` 0.05, `charging` flag true | neither charging nor discharging |
+| upsStatus | `battery_current` +5 while `on_battery` | `discharging: true` |
+| upsStatus | No rating, or rating 0 | `ratedCurrentA: 100` |
+| WidgetIcons | `HouseBatteryIcon` chargePct 31 | `level-text` reads 31 % |
+| WidgetIcons | `HouseBatteryIcon` no chargePct | no `level-text` |
+| WidgetIcons | `HouseBatteryIcon` charging 80 A of 160 vs 160 A of 160 | `flow` up; stroke grows; capped at 4 above the rating |
+| WidgetIcons | `HouseBatteryIcon` discharging −20 A | `flow` down |
+| WidgetIcons | `HouseBatteryIcon` no `currentA` | no `flow` |
 | WidgetIcons | `house_battery` picked for a plug, on / off | `data-state` charging / idle |
 | WidgetIcons | `house_battery` picked for a pool cover at 40 | no `data-level` |
 | widget-icons | `pool_cover` picked for a UPS | no `position`, no `level` prop |

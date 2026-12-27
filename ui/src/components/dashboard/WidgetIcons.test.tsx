@@ -274,3 +274,38 @@ describe("house battery picked off a UPS (spec 260)", () => {
     expect(icon.props).not.toHaveProperty("level");
   });
 });
+
+describe("house battery — charge in figures and current (spec 260, FR6)", () => {
+  it("writes the charge beside the rack", () => {
+    const svg = svgOf(<HouseBatteryIcon chargePct={31} />);
+    expect(svg.querySelector("[data-part='level-text']")?.textContent).toMatch(/^31\s?%$/);
+  });
+
+  it("writes no figure without a charge", () => {
+    expect(svgOf(<HouseBatteryIcon />).querySelector("[data-part='level-text']")).toBeNull();
+  });
+
+  it("draws an upward arrow that thickens with the charge current, capped at the rating", () => {
+    const strokeAt = (currentA: number) =>
+      Number(
+        svgOf(<HouseBatteryIcon charging currentA={currentA} ratedCurrentA={160} />)
+          .querySelector("[data-part='flow']")
+          ?.getAttribute("data-stroke"),
+      );
+    const half = svgOf(<HouseBatteryIcon charging currentA={80} ratedCurrentA={160} />);
+    expect(half.querySelector("[data-part='flow']")?.getAttribute("data-direction")).toBe("up");
+    expect(strokeAt(80)).toBeCloseTo(2.6);
+    expect(strokeAt(160)).toBeCloseTo(4);
+    expect(strokeAt(400)).toBeCloseTo(4);
+    expect(strokeAt(10)).toBeLessThan(strokeAt(80));
+  });
+
+  it("points the arrow down while discharging", () => {
+    const svg = svgOf(<HouseBatteryIcon discharging currentA={-20} ratedCurrentA={240} />);
+    expect(svg.querySelector("[data-part='flow']")?.getAttribute("data-direction")).toBe("down");
+  });
+
+  it("draws no arrow without a current", () => {
+    expect(svgOf(<HouseBatteryIcon charging />).querySelector("[data-part='flow']")).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@
  */
 import { useId } from "react";
 import { WashingMachine } from "lucide-react";
+import { formatPercent } from "../../lib/format";
 
 // ============================================================
 // Light bulb icon — on/off state with filament + rays
@@ -2742,22 +2743,39 @@ function batteryLevelOf(chargePct: unknown): number | null {
 }
 
 const BATTERY_MODULES_TOP = [35, 22, 9]; // bottom module first: it fills first
+const BATTERY_CURRENT_DEADBAND_A = 0.1;
+
+/** Stroke of the flow arrow: 1.2 at rest up to 4 at the rated current. */
+function flowStrokeOf(currentA: number, ratedCurrentA: unknown): number {
+  const rated =
+    typeof ratedCurrentA === "number" && Number.isFinite(ratedCurrentA) && ratedCurrentA > 0
+      ? ratedCurrentA
+      : 100;
+  const ratio = Math.min(1, Math.abs(currentA) / rated);
+  return Math.round((1.2 + 2.8 * ratio) * 100) / 100;
+}
 
 // House battery — a rack of three stacked modules, the shape of the usual
-// 48 V home batteries. The modules fill from the bottom with the charge; a
-// lightning badge while charging, a down arrow while the load runs on it.
-// The UPS severity wins over the amber, as on the tile it sits in; the badges
-// stay, so the shape still says what the battery does.
+// 48 V home batteries. The modules fill from the bottom with the charge, also
+// written beside the rack; a lightning badge while charging, a down arrow
+// badge while discharging, and, when the battery reports its current, a flow
+// arrow whose stroke grows with it. The UPS severity wins over the amber, as
+// on the tile it sits in; the badges stay, so the shape still says what the
+// battery does.
 export function HouseBatteryIcon({
   chargePct,
   charging = false,
   discharging = false,
   severity,
+  currentA,
+  ratedCurrentA,
 }: {
   chargePct?: number | null;
   charging?: boolean;
   discharging?: boolean;
   severity?: string;
+  currentA?: number | null;
+  ratedCurrentA?: number | null;
 }) {
   const pct = batteryLevelOf(chargePct);
   const state = discharging ? "discharging" : charging ? "charging" : "idle";
@@ -2772,6 +2790,12 @@ export function HouseBatteryIcon({
           : "text-illu";
   const perModule = 100 / BATTERY_MODULES_TOP.length;
   const innerH = 7;
+  const flowing =
+    working &&
+    typeof currentA === "number" &&
+    Number.isFinite(currentA) &&
+    Math.abs(currentA) >= BATTERY_CURRENT_DEADBAND_A;
+  const flowStroke = flowing ? flowStrokeOf(currentA, ratedCurrentA) : 0;
 
   return (
     <svg
@@ -2787,8 +2811,8 @@ export function HouseBatteryIcon({
 
       {/* Terminals */}
       <g fill="currentColor" fillOpacity="0.4">
-        <rect x="11" y="6" width="4" height="3" rx="0.8" />
-        <rect x="27" y="6" width="4" height="3" rx="0.8" />
+        <rect x="8" y="6" width="4" height="3" rx="0.8" />
+        <rect x="21" y="6" width="4" height="3" rx="0.8" />
       </g>
 
       {BATTERY_MODULES_TOP.map((top, i) => {
@@ -2798,9 +2822,9 @@ export function HouseBatteryIcon({
         return (
           <g key={top}>
             <rect
-              x="6"
+              x="4"
               y={top}
-              width="32"
+              width="27"
               height="11"
               rx="2"
               fill="currentColor"
@@ -2811,9 +2835,9 @@ export function HouseBatteryIcon({
             />
             {fillH > 0 && (
               <rect
-                x="8.5"
+                x="6.5"
                 y={top + 2 + innerH - fillH}
-                width="21"
+                width="17"
                 height={fillH}
                 rx="0.8"
                 fill="currentColor"
@@ -2821,7 +2845,7 @@ export function HouseBatteryIcon({
               />
             )}
             <circle
-              cx="33.5"
+              cx="27"
               cy={top + 5.5}
               r="1.1"
               fill="currentColor"
@@ -2833,43 +2857,77 @@ export function HouseBatteryIcon({
 
       {/* Feet */}
       <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeOpacity="0.5">
-        <path d="M11 46v3" />
-        <path d="M33 46v3" />
+        <path d="M9 46v3" />
+        <path d="M26 46v3" />
       </g>
 
       {state === "charging" && (
         <g data-part="charging">
           <circle
-            cx="47"
-            cy="13"
-            r="6.5"
+            cx="44"
+            cy="11"
+            r="6"
             fill="currentColor"
             fillOpacity="0.12"
             stroke="currentColor"
             strokeWidth="1.4"
           />
-          <path d="M48.2 8.6l-4 5.4h3.2l-1.6 4.4 4.4-5.8h-3.2z" fill="currentColor" />
+          <path d="M45.2 6.8l-4 5.3h3.2l-1.6 4.2 4.4-5.7h-3.2z" fill="currentColor" />
         </g>
       )}
       {state === "discharging" && (
         <g data-part="discharging">
           <circle
-            cx="47"
-            cy="13"
-            r="6.5"
+            cx="44"
+            cy="11"
+            r="6"
             fill="currentColor"
             fillOpacity="0.12"
             stroke="currentColor"
             strokeWidth="1.4"
           />
           <path
-            d="M47 9.2v7M44 13.6l3 3 3-3"
+            d="M44 7.4v6.6M41 11.4l3 3 3-3"
             stroke="currentColor"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </g>
+      )}
+
+      {/* The charge in figures: the drawing reads alone on a phone card */}
+      {pct !== null && (
+        <text
+          x="44"
+          y="28.5"
+          textAnchor="middle"
+          fontSize="8.5"
+          fontWeight="600"
+          fill="currentColor"
+          data-part="level-text"
+        >
+          {formatPercent(Math.round(pct))}
+        </text>
+      )}
+
+      {/* Flow arrow: up into the battery while charging, down out of it while
+          discharging, its stroke growing with the current */}
+      {flowing && (
+        <path
+          d={
+            state === "charging"
+              ? "M44 50V35M40.5 38.5L44 35l3.5 3.5"
+              : "M44 34v15M40.5 45.5L44 49l3.5-3.5"
+          }
+          stroke="currentColor"
+          strokeWidth={flowStroke}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-part="flow"
+          data-direction={state === "charging" ? "up" : "down"}
+          data-stroke={flowStroke}
+        />
       )}
     </svg>
   );

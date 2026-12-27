@@ -202,18 +202,48 @@ export type UpsIconState = {
   discharging: boolean;
   severity: UpsSeverity;
   on: boolean;
+  /** Battery current in A, + charging, − discharging (alias `battery_current`, spec 259). */
+  currentA: number | null;
+  /** Rated current in the direction of the flow, for the arrow's scale. */
+  ratedCurrentA: number;
 };
 
+/** Below this battery current, either way, the battery is resting (spec 259's « 0 A »). */
+const BATTERY_CURRENT_DEADBAND_A = 0.1;
+/** Scale of the flow arrow when the battery reports no rated current. */
+const DEFAULT_RATED_CURRENT_A = 100;
+
 export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
-  const readings = readUpsBindings(equipment.dataBindings);
+  const bindings = equipment.dataBindings;
+  const readings = readUpsBindings(bindings);
   const { status } = upsStatusOf(equipment);
-  const discharging = isOnBattery(status);
-  const charging = readings.charging && !discharging;
+  // Read by alias, as spec 259 does: the `current` category alone does not
+  // say whether it is the battery's current or the output's.
+  const currentA = num(byAlias(bindings, "battery_current"));
+  const onBattery = isOnBattery(status);
+
+  // The current's sign, when there is one, beats the `charging` flag: a home
+  // battery feeding the house on mains discharges with its status `online`.
+  let discharging: boolean;
+  let charging: boolean;
+  if (currentA !== null) {
+    discharging = onBattery || currentA <= -BATTERY_CURRENT_DEADBAND_A;
+    charging = !discharging && currentA >= BATTERY_CURRENT_DEADBAND_A;
+  } else {
+    discharging = onBattery;
+    charging = readings.charging && !discharging;
+  }
+
+  const rating = num(
+    byAlias(bindings, discharging ? "max_discharge_current" : "max_charge_current"),
+  );
   return {
     chargePct: readings.chargePct,
     charging,
     discharging,
     severity: upsSeverityOf(status),
     on: charging || discharging,
+    currentA,
+    ratedCurrentA: rating !== null && rating > 0 ? rating : DEFAULT_RATED_CURRENT_A,
   };
 }

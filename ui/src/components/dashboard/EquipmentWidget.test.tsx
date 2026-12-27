@@ -1134,7 +1134,8 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
     expect(svg?.getAttribute("data-level")).toBe("40");
     expect(svg?.getAttribute("data-state")).toBe("charging");
     // The tile still words the status and its rows beside the drawing.
-    expect(screen.getByText(/^40\s?%$/)).toBeTruthy();
+    // Once in the tile's row, once written in the drawing.
+    expect(screen.getAllByText(/^40\s?%$/)).toHaveLength(2);
   });
 
   it("lights the picked receiver while the player is on", () => {

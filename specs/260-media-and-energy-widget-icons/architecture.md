@@ -8,7 +8,8 @@ UI only. No type, migration, event, API or WebSocket change.
 widget.icon ("house_battery")            equipment (ups)
         │                                      │
         │                          upsIconState(equipment)
-        │                   { chargePct, charging, discharging, severity, on }
+        │                   { chargePct, charging, discharging, severity, on,
+        │                     currentA, ratedCurrentA }
         ▼                                      ▼
 CUSTOM_ICON_REGISTRY[key] ── renderWidgetIconWithState(key, typeIcon, state)
         │                                      │
@@ -27,7 +28,7 @@ Same grammar as the existing drawings (56×56 viewBox, `currentColor`, low-opaci
 
 - `AvReceiverIcon({ on })`, display marked `data-part="display"`.
 - `SpeakerIcon({ on })`, sound arcs marked `data-part="sound"`.
-- `HouseBatteryIcon({ chargePct, charging, discharging, severity })`: three modules, fill clipped to the level (`data-level` when known), badges `data-part="charging"` / `data-part="discharging"`, `data-state` = `charging` | `discharging` | `idle`. The level is clamped to 0–100 inside the drawing (a private helper: react-refresh lint keeps non-component exports out of the drawings file).
+- `HouseBatteryIcon({ chargePct, charging, discharging, severity })`: three modules, fill clipped to the level (`data-level` when known), badges `data-part="charging"` / `data-part="discharging"`, the charge in figures (`data-part="level-text"`), the flow arrow (`data-part="flow"`, `data-direction`, stroke from `currentA / ratedCurrentA`), `data-state` = `charging` | `discharging` | `idle`. The level is clamped to 0–100 inside the drawing (a private helper: react-refresh lint keeps non-component exports out of the drawings file).
 - `InverterChargerIcon({ on })`.
 
 ### `ui/src/components/dashboard/widget-icons.ts`
@@ -37,7 +38,7 @@ Same grammar as the existing drawings (56×56 viewBox, `currentColor`, low-opaci
 
 ### `ui/src/components/equipments/upsStatus.ts`
 
-- `upsIconState(equipment)`: `{ chargePct, charging, discharging, severity, on }` from `readUpsBindings` and `upsStatusOf`. Discharge wins over charge.
+- `upsIconState(equipment)`: `{ chargePct, charging, discharging, severity, on, currentA, ratedCurrentA }`. The battery current and the ratings are read by alias (`battery_current`, `max_charge_current`, `max_discharge_current`) inside `upsIconState`, leaving `readUpsBindings` as it is (spec 259 extends it on its own branch). from `readUpsBindings` and `upsStatusOf`. Discharge wins over charge.
 
 ### UPS tiles
 
