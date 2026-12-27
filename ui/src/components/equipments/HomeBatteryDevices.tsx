@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { computeBindingCandidates } from "../../lib/binding-candidates";
 import { formatPower } from "../../lib/format";
 import {
+  HOME_BATTERY_POWER_CATEGORY,
   homeBatteryActivity,
   homeBatteryPowerDevice,
   homeBatteryWatts,
   isHomeBatteryDevice,
-  isHomeBatteryPower,
   meterReadings,
 } from "../../lib/home-battery-contract";
 import { useDevices } from "../../store/useDevices";
@@ -71,7 +71,7 @@ export function HomeBatteryDevices({
     );
   // The power this battery already reads: its direction was settled, and holds
   // until the user says otherwise.
-  const power = meter ?? source?.data.find(isHomeBatteryPower);
+  const power = meter ?? source?.data.find((d) => d.category === HOME_BATTERY_POWER_CATEGORY);
   const current = equipments.find((e) => e.id === equipmentId);
   const settled =
     power !== undefined && current?.dataBindings.some((b) => b.deviceDataId === power.id)

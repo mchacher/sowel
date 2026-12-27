@@ -121,6 +121,18 @@ describe("HomeBatteryDevices", () => {
       expect(last()).toEqual({ invertDirection: true });
     });
 
+    it("keeps it for a hybrid inverter that gives the grid's power first", () => {
+      reads("bat");
+      const point = (id: string, category: string) =>
+        ({ id, key: id, category, type: "number", value: 900 }) as unknown as DeviceData;
+      useDevices.setState({
+        devices: { inverter: { id: "inverter", name: "Inverter" } as Device },
+        deviceData: { inverter: [point("ac", "power"), point("bat", "battery_power")] },
+      });
+      show(["inverter"], "b");
+      expect(last()).toEqual({ invertDirection: true });
+    });
+
     it("keeps it on I don't know, and follows an answer", async () => {
       reads("same-d");
       devices({ same: ["power", -1900] });
