@@ -140,6 +140,7 @@
   --color-energy-grid: var(--energy-grid);
   --color-slate: var(--slate-neutral);
   --color-energy-other: var(--energy-other);
+  --color-energy-battery: var(--energy-battery);
   /* Series palette (spec 196, FR-E): sub-meters, phases, Analyse. */
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);

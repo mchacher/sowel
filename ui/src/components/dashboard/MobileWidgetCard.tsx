@@ -97,6 +97,8 @@ import {
   upsStatusKey,
   upsStatusOf,
 } from "../equipments/upsStatus";
+import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 
 interface MobileWidgetCardProps {
   widget: DashboardWidget;
@@ -617,6 +619,42 @@ function useMobileState(
     return {
       icon: renderWidgetStateIcon(widget.icon, <WaterValveWidgetIcon open={isOn} />),
       stateLines: [isOn ? t("water.open") : t("water.closed")],
+    };
+  }
+
+  if (equipment.type === "home_battery") {
+    // Spec 258 — two short lines, as for a car: joined in one, « En décharge,
+    // 1,1 kW, 81 % » is cut off on a half-width card.
+    const battery = readHomeBattery(equipment, now);
+    const words = homeBatteryWords(battery, t);
+    // The age alone when silent: « mesure ancienne, il y a 16 min » is too long.
+    const age = words.outdated
+      ? t("reading.ago", { age: formatRelative(battery.reportedAt, t) })
+      : null;
+    const detail = [age, words.level].filter(Boolean).join(", ");
+    return {
+      icon: renderWidgetStateIcon(
+        widget.icon,
+        <HomeBatteryIcon
+          battery={battery}
+          size={96}
+          strokeWidth={1.2}
+          style={{ color: HOME_BATTERY_COLOR }}
+        />,
+      ),
+      stateLines: [],
+      footer: (
+        <>
+          <span className="text-caption font-semibold text-text tabular-nums truncate max-w-full">
+            {[words.state, words.power].filter(Boolean).join(" ")}
+          </span>
+          {detail && (
+            <span className="text-micro text-text-secondary tabular-nums truncate max-w-full">
+              {detail}
+            </span>
+          )}
+        </>
+      ),
     };
   }
 

@@ -8,4 +8,5 @@ export {
   HOME_BATTERY_LEVEL_CATEGORY,
   HOME_BATTERY_POWER_CATEGORY,
   isHomeBatteryDevice,
+  isHomeBatteryReadingFresh,
 } from "../../../src/shared/home-battery-contract";
