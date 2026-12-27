@@ -1,5 +1,6 @@
 import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import { isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
@@ -61,6 +62,8 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   }
   // Spec 183 — a car is identified by its traction-battery level.
   if (type === "electric_vehicle") return isElectricVehicleDevice(data, orders);
+  // Spec 258 — a home battery is identified by its signed power.
+  if (type === "home_battery") return isHomeBatteryDevice(data);
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
   const categories = EQUIPMENT_TYPE_CATEGORIES[type];
@@ -99,13 +102,17 @@ const GUESSES: [
   [["energy_meter"], (_, has) => has("energy", "power")],
 ];
 
+/** Spec 258: known, not offered until the costs and the arbiter handle it. */
+const NOT_OFFERED: EquipmentType[] = ["home_battery"];
+
 /** The types to offer for a device that has just arrived, the likeliest first. */
 export function suggestedTypes(device: Described): EquipmentType[] {
   const has = (...categories: DataCategory[]) =>
     device.data.some((d) => categories.includes(d.category));
   const guessed = GUESSES.flatMap(([types, is]) => (is(device, has) ? types : []));
   const rest = (Object.keys(TYPE_LABELS) as EquipmentType[]).filter(
-    (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
+    (type) =>
+      !NOT_OFFERED.includes(type) && !guessed.includes(type) && isCompatibleDevice(type, device),
   );
   return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
 }

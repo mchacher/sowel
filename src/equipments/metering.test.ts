@@ -90,6 +90,9 @@ describe("metering helpers (spec 129 / #523)", () => {
     // the charger measures that energy.
     expect(isSubmeterEquipment("electric_vehicle", power)).toBe(false);
 
+    // Spec 258 — a home battery stores: a stray power reading does not enrol it.
+    expect(isSubmeterEquipment("home_battery", power)).toBe(false);
+
     // The three exclusions: house total + production must never be submeters.
     expect(isSubmeterEquipment("main_energy_meter", power)).toBe(false);
     expect(isSubmeterEquipment("energy_production_meter", power)).toBe(false);

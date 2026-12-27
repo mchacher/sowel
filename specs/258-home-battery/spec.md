@@ -1,0 +1,240 @@
+# Spec 258: Home battery
+
+**Status**: approved 2026-12-27, implementation in progress
+**Issue**: [#1593](https://github.com/mchacher/sowel/issues/1593)
+**Follows**: specs 140 (surplus arbiter), 165 (load states), 185 (modulating loads), 191 (EV sessions), 195 (local production), 197 (energy pages), 200 (Bilan), 202 (dated prices)
+
+## Context
+
+Sowel's energy model knows the grid, the local production and the loads. A home battery is none of them, and it breaks two things.
+
+**The figures.** The charge is counted as house consumption. The discharge makes the house look like it uses less than it does. `SelfConsumptionWriter` computes `household = max(0, grid) + autoconso`, with `autoconso = solar − injection`.
+
+**The surplus arbiter.** It reads the grid meter only. A battery in self-consumption mode charges and discharges to hold that meter near 0, so the arbiter sees neither the surplus nor the deficit. The real `CapacityArbiter` was run over a simulated day: 14.4 kWh battery at 20 %, 5 kW solar peak, one 2 kW load always asking. The battery was ideal (no loss, immediate reaction).
+
+| Rule                               | Load running   | Taken from the battery | Battery at midnight |
+| ---------------------------------- | -------------- | ---------------------- | ------------------- |
+| Today                              | 12:10 to 23:22 | 10.8 kWh               | 10 %                |
+| Discharge is a deficit, load last  | 12:10 to 17:11 | 0                      | 82 %                |
+| Discharge is a deficit, load first | 09:08 to 17:11 | 0                      | 82 %                |
+
+A load granted at noon outlives the sun and empties the battery.
+
+## Goals
+
+1. Declare a home battery as an equipment, whatever its maker.
+2. The arbiter never runs a load on the battery, and the user chooses which loads go before the battery.
+3. Consumption, self-consumption, cost and Bilan are right with a battery, from the first version.
+4. Live, Consumption, Production and Bilan show the battery the same way: same word, same colour, same order.
+5. A house without a battery sees no change: same figures, same arbiter decisions, same screens.
+
+## Non-goals
+
+- **Commanding the battery** (forcing a charge, a power limit, a mode). The battery regulates itself. Read-only type, no orders.
+- **The origin of discharged energy** (sun or grid). Shown as "from the battery" only.
+- **Cumulative charged / discharged counters** of the device. Sowel integrates the power.
+- **Several batteries.** One enabled `home_battery` per house; a second one is refused.
+- **Backfill.** The model applies from the moment the battery is declared.
+- **The economics of the battery** (payback, wear, charging on a schedule).
+- **The plugins** (Victron, Zendure). Separate repositories; they publish the categories below.
+
+## Vocabulary
+
+Signs, everywhere in Sowel: grid power is positive when importing, battery power is **positive when charging**. A plugin converts its maker's sign.
+
+## Functional requirements
+
+### FR1: The `home_battery` type
+
+Contract module `src/shared/home-battery-contract.ts`, on the model of `electric-vehicle-contract.ts`. A point is identified by its category, never by its key.
+
+| Alias           | Category (new)       | Type   | Unit | Required |
+| --------------- | -------------------- | ------ | ---- | -------- |
+| `battery_power` | `battery_power`      | number | W    | yes      |
+| `battery_level` | `home_battery_level` | number | %    | no       |
+
+- Neither reuses an existing category. `power` would enrol the battery as a submeter and add it to the zone's power. `battery` means a cell someone replaces: it drives the low battery alarm and its badge (spec 143), and a home battery at 15 % is a normal evening. Same reasoning as `ev_battery_level` (spec 183).
+- The type is in `NON_SUBMETER_TYPES`: never a slice of the by-usage chart, never part of "Other".
+- Family `energy`. It never carries an energy profile: it is not a flexible load.
+- Anything else a plugin binds (temperature, cycles, mode) is an extra: visible, with no effect.
+- Creating or enabling a second one fails with a clear message (409).
+
+### FR2: The flows of a minute
+
+One pure function, `splitHomeFlows`, is the only place that shares energy between sources and uses. The history, the EV sessions and the Live page all call it, with energy or with power. It lives in `src/shared/`, so the UI bundles the same code.
+
+Inputs: `grid` (signed), `solar` (clamped at 0: an inverter on standby draws a few watts), `battery` (signed, positive charging).
+
+```
+import     = max(0, grid)
+injection  = max(0, −grid)
+charge     = max(0, battery)
+discharge  = max(0, −battery)
+
+house         = max(0, grid + solar − battery)
+solarUsable   = max(0, solar − injection)
+
+solarToHouse    = min(solarUsable, house)
+solarToBattery  = min(charge, solarUsable − solarToHouse)
+batteryToHouse  = min(discharge, house − solarToHouse)
+gridToHouse     = house − solarToHouse − batteryToHouse
+gridToBattery   = min(charge − solarToBattery, max(0, import − gridToHouse))
+```
+
+The house takes the sun first, then the battery, then the grid. The battery takes the sun left over, then the grid.
+
+When the three readings agree (no clamp):
+
+- `solarToHouse + batteryToHouse + gridToHouse = house`
+- `gridToHouse + gridToBattery = import`
+- `solarToHouse + solarToBattery + injection = solar`, while nothing is discharged to the grid
+
+`gridToBattery` is capped by the import. Two meters never agree to the watt: at night, 2 300 W read on the grid and 2 400 W on the battery would otherwise bill 100 W that nobody bought. On a million random cases, the uncapped form billed too much in 174 820 of them, this one in none.
+
+With `battery = 0` the result is today's: `house = max(0, grid) + autoconso`, `solarToHouse = autoconso`.
+
+### FR3: Stored series
+
+`SelfConsumptionWriter` stays the sole author of the household series. With an enabled `home_battery` it takes the battery as a third input and writes, per minute, `category = energy` so that the hourly and daily downsampling picks them up unchanged:
+
+| Equipment  | Alias                                         | Meaning                                            |
+| ---------- | --------------------------------------------- | -------------------------------------------------- |
+| Grid meter | `energy`, `energy_hp`/`_hc`                   | `house`: what the house really used (corrected)    |
+| Grid meter | `grid_hp`, `grid_hc` (new)                    | `import`, split by the tariff of the minute        |
+| Production | `autoconso`                                   | `solarToHouse`: the sun used directly by the house |
+| Production | `injection`                                   | unchanged                                          |
+| Battery    | `charged`, `discharged` (new)                 | energy in and out                                  |
+| Grid meter | `battery_to_house`, `battery_from_grid` (new) | `batteryToHouse`, `gridToBattery`                  |
+
+- `autoconso` stays a part of the consumption. `pricing.ts` and `bilan.ts` both rely on it. The sun stored in the battery is `charged − from_grid`, shown apart.
+- The two shares that the bill needs are stored on the **grid meter**, not on the battery: deleting or replacing the battery must not change past bills.
+- `HomeBatteryIntegrator` is the only author of `charged` and `discharged`; `SelfConsumptionWriter` of everything else.
+- **A silent battery**: its last reading is carried on while it is within its freshness budget (spec 175), then integration stops. A reading of exactly 0 W is never silence while the device is online (`isHomeBatteryReadingFresh`, one rule for the figures, the arbiter and the screens). The missing minutes count no charge and no discharge.
+- The battery's power is integrated by Sowel, trapezoid by trapezoid, split at the zero crossing (`splitTrapezoidWh`, spec 195).
+- A battery delta can land after its minute has closed. With a battery, a minute closes 60 s after its end, so each delta counts in its own minute. Without a battery the closing rule does not change.
+- The writer runs with a grid meter and **a production meter or a battery**. Today it needs a production meter; a battery charged at off-peak hours without panels is a valid home. `HistoryWriter` gives up the grid series under the same condition, from one shared predicate.
+
+### FR4: Costs
+
+**The bill is the real grid import.** Energy from the battery costs nothing when it is used; energy bought to charge it is paid when it is bought, at the price of that minute.
+
+`gridSide()` derives the import as consumption minus self-consumption, shared between HP and HC in proportion. With a battery both halves are wrong: the evening discharge would be billed, and a night charge at off-peak price would be free or spread over peak hours. With a battery, a point carries its measured import:
+
+```
+total     = consumption − autoconso − battery_to_house + battery_from_grid
+measured  = grid_hp + grid_hc
+rest      = max(0, total − measured)     shared as today, in proportion
+```
+
+`rest` covers a point that spans the day the battery was declared: its total stays right whatever the period. Without the new series, `gridSide()` returns exactly what it returns today.
+
+**Bilan**: consumed value = paid + avoided by the sun + **saved by the battery**, where saved = value of what it gave the house, at the price of that minute, minus what was paid to charge it from the grid. It can be negative over a day: energy bought tonight for tomorrow. Counting the gross value would be wrong: 10 kWh bought at 0.16 € and 9 kWh used at 0.25 € would read 3.85 € for a consumption worth 2.25 €.
+
+In kWh, "consumed" is what the house used. What the grid put in the battery is stated apart ("including 7 kWh bought for the battery"), so that the purchases still add up to the bill.
+
+### FR5: The arbiter
+
+**Balance.** `balance = battery − grid`, both smoothed the same way. It is what the sun gives beyond the house's use, wherever it goes. Without a battery it equals today's `exportW`.
+
+**The battery has a rank.** Its equipment id goes in `energy.arbiter.priority`, among the loads. Each claim is judged on what is available at its own rank:
+
+| Claim             | Available power           |
+| ----------------- | ------------------------- |
+| Above the battery | `−grid + battery`         |
+| Below the battery | `−grid + min(0, battery)` |
+
+- Above: the load may take the sun that charges the battery. The battery then lowers its own charge; Sowel sends it nothing.
+- Below: the load waits for what the battery leaves, that is a real export.
+- **A discharge counts against every claim, whatever its rank.** It is a deficit, like an import.
+- The rule applies to every decision that reads the grid today: grant, release, preemption, modulation budgets (spec 185), and the revoke watchdog. After a revoke the battery absorbs the freed watts and the grid does not move: judged on the grid, every load would be reported as not honouring its revoke.
+- **A tolerated import covers the grid only, never the battery.** While the battery can discharge, the watts a load tolerates would come from it, all evening long. So with a battery the tolerance does not lower the surplus a claim waits for, and a discharge is never excused by it. _Maintainer's decision, slice G._
+- **No preemption and no yield between two loads below the battery**, in this version: the watts freed go to the battery first, and the claim that asked for them may still not start.
+- A grant takes its watts from what is available on both sides of the battery's rank.
+- Holds, minimum durations and suspensions do not change.
+
+**Default rank.** A battery not yet in the list sits just before the first `ev_charger`, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day.
+
+**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
+
+**Known limit.** A load below the battery, granted on a real export, keeps running while the sun drops as long as the battery is still charging, even slowly. The battery then fills later than its rank suggests. It never discharges for the load. The harness measures the loss (scenario S7); a rule is added only if it is worth it.
+
+### FR6: What reads the arbiter
+
+- `availableSurplusW` publishes `balance`. The page's surplus and deficit words stay true: "surplus 2 kW" with the battery taking it.
+- The public state gains `battery: { equipmentId, rank, powerW, level, fresh } | null`. The battery is **not** in `loads`: it claims nothing and is never granted.
+- The arbiter's gain (spec 200) then counts no battery energy as sun, since a discharge is a deficit. Tested, not rewritten.
+- The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power.
+
+### FR7: EV charge sessions
+
+A session splits its energy between grid and sun, the sun being what the grid did not import. A car charged from the battery would read as charged by the sun. A session gains a battery share, priced 0 like the sun, and shown apart. The import that charges the battery is not charged to the car.
+
+### FR8: The screens
+
+One word, « Batterie » / "Battery", one colour token `--energy-battery`, one order everywhere: grid, battery, sun.
+
+- **Colour**: not the solar green, which the UPS battery takes today, since Live shows both side by side. Not amber or red, which are states. It passes the rules of `energy-palette.test.ts` against its neighbours, in light and dark. Chosen: a muted violet, `#8E78BF` light and `#B7A6DE` dark (a brighter one was refused as garish, 2026-12-27). The two violet entries of the series palette (4 and 8) are then skipped for submeters, on Live and in By usage alike, in a home with a battery: a violet water heater beside a violet battery reads as one thing.
+- **Live**: a fourth node with power, level and the word « en charge » / « en décharge », and the routes sun → battery, grid → battery, battery → house. **No two routes cross**, which one node in the middle allows. The battery sits in the middle, below the house: house, grid and production keep today's places (maintainer's choice, 2026-12-27; the house in the middle was the alternative). A house with a battery and no panels uses the same diagram, production greyed out. The headline's consumption and the solar share use `splitHomeFlows`. "Self-powered" also covers a house running on its battery at night, and its sentence says so. With a battery the grid counts as zero under 50 W instead of 5 W: a battery holds the grid around zero, and the headline would flip every few seconds.
+- **Two cases, with and without a battery: without one, every screen is pixel for pixel today's**, the diagram included. Checked by taking the same captures with the code before and after. `FlowDiagram` is shared with the UPS panel, which does not change either.
+- **Dashboard tile and equipment page**: power, level, charging or discharging, on the model of the UPS.
+- **Settings, Solar**: the battery is a line of the priority list, moved like the others, marked as not commanded by Sowel.
+- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill.
+- **Bilan, by usage**: the "avoided" column covers the sun and the battery; its title and the method text say so.
+- **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
+- **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. The self-consumption rate counts the sun stored.
+- **Staleness banner**: the battery is a third source.
+- **Bilan** has a tile of its own for the battery's saving, apart from the sun's.
+- The mockup made from the real pages was approved on 2026-12-27.
+
+### FR9: The type opens last
+
+The work is merged slice by slice, and each slice is inert without a battery. The type is accepted by the API from slice A, for the tests and for trial installations, but **the form offers it only in the last slice**. No release announces a battery that the arbiter or the costs handle badly.
+
+The measurements come first and are checked on a real battery; the arbiter, which decides on them, comes last.
+
+## Acceptance criteria
+
+- [ ] AC1: without a battery, the arbiter's journal, the stored points, `/energy/history`, `/energy/bilan` and the captures of the Live, Consumption, Production, Bilan, dashboard and Solar settings pages are identical before and after, on the same inputs
+- [ ] AC2: no load is granted, kept or raised on a discharging battery beyond the release hold and its own minimum run time, whatever its rank
+- [ ] AC3: moving the battery below a load lets that load start on the sun that was charging the battery; moving it above makes it wait for an export
+- [ ] AC4: over a simulated day, the stored house consumption is within 2 % of the model's true value, charge and discharge included
+- [ ] AC5: the bill equals the measured import, minute by minute priced, with a discharge in peak hours and a grid charge in off-peak hours
+- [ ] AC6: a month that contains the day the battery was declared keeps a right bill
+- [ ] AC7: a silent battery leaves no grant running
+- [ ] AC8: a battery level of 10 % raises no low battery alarm and no badge
+- [ ] AC9: the battery is in no submeter, no "Other", no zone power
+- [ ] AC10: Live, Consumption, Production, Bilan and the tile show the battery with the same word, colour and order, in light, dark, French, English, phone and desktop
+- [ ] AC11: a car charged from the battery is not reported as charged by the sun
+- [ ] AC12: one real installation has run it for several days before the type is offered in the form
+
+## Edge cases
+
+| Case                                         | Behaviour                                                                                                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                                                                          |
+| Battery discharging to the grid              | Counted as injection; the house still reads its own use                                                                                                           |
+| Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                                                                                     |
+| Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it                                                                   |
+| Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                            |
+| Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                         |
+| No production meter                          | Consumption, bill and battery series still written                                                                                                                |
+| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window                                                                                                                  |
+| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                        |
+| Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                  |
+| Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model |
+
+## Docs delta
+
+| Page (EN and FR)                          | Change                                                |
+| ----------------------------------------- | ----------------------------------------------------- |
+| `docs/user/energy.md`                     | The battery in Live, Consumption, Production, Bilan   |
+| `docs/user/equipments.md`                 | The `home_battery` type                               |
+| `docs/deep-dives/surplus-arbiter.md`      | The balance, the battery's rank, the known limit      |
+| `docs/deep-dives/energy-tour.md`          | The fourth node                                       |
+| `docs/technical/data-model/equipments.md` | Type, categories, contract                            |
+| `docs/technical/api-reference.md`         | New fields of `/energy/history`, Bilan, arbiter state |
+| `docs/technical/architecture.md`          | Series written per minute, `splitHomeFlows`           |
+| `docs/technical/plugin-development.md`    | What a battery plugin publishes, and the sign         |
+| `design-system/tokens.md`                 | `--energy-battery`                                    |
+
+Screenshots to retake: none for a house without a battery. New ones of Live and Consumption with a battery.

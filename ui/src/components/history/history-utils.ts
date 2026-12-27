@@ -65,6 +65,8 @@ const MEASUREMENT_CATEGORIES = new Set<string>([
   "current",
   "wind",
   "battery",
+  "battery_power",
+  "home_battery_level",
 ]);
 
 // Categories that benefit from the min/max envelope at 1h / 1d resolution.
@@ -135,6 +137,8 @@ export const CATEGORY_UNITS: Record<string, string> = {
   power: "W",
   energy: "kWh",
   voltage: "V",
+  battery_power: "W",
+  home_battery_level: "%",
   current: "A",
   battery: "%",
   noise: "dB",

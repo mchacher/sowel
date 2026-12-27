@@ -35,7 +35,7 @@ import { inputCls, labelCls, Refusal } from "../shared-access/ui";
 import { btnPrimary, btnText } from "../ui/buttons";
 
 /** One house has one of each. */
-const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter"];
+const ONLY_ONE: EquipmentType[] = ["main_energy_meter", "energy_production_meter", "home_battery"];
 const READ_AGAIN_MS = 2_000;
 const MAX_READS = 10;
 const READ_LATER_MS = 10_000;

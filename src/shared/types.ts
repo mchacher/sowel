@@ -111,6 +111,11 @@ export type DataCategory =
   | "ev_charge_limit"
   // Spec 194 — the power the car says it charges at (W).
   | "ev_charge_power"
+  // Spec 258 — home battery. `battery_power` is signed, positive while charging,
+  // and deliberately not `power` (a submeter); `home_battery_level` (%) is not
+  // `battery` (a cell someone replaces, spec 143).
+  | "battery_power"
+  | "home_battery_level"
   // Spec 217 — a heater's pilot-wire order. Closed enum, values in
   // PILOT_WIRE_MODES (heater-contract.ts).
   | "pilot_wire_mode"
@@ -413,6 +418,9 @@ export type EquipmentType =
   | "vmc"
   // Spec 156 — uninterruptible power supply, read-only.
   | "ups"
+  // Spec 258 — home battery, read-only; its contract is
+  // src/shared/home-battery-contract.ts.
+  | "home_battery"
   // Spec 182 — EV charger; its contract is src/shared/ev-charger-contract.ts.
   | "ev_charger"
   // Spec 183 — electric vehicle (BEV and PHEV); contract in

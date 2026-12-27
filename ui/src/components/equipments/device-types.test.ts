@@ -67,6 +67,16 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     );
   });
 
+  // Spec 258: turned round by the slice that opens the type.
+  it("does not offer a home battery yet", () => {
+    const battery = device([
+      ["battery_power", "battery_power"],
+      ["level", "home_battery_level"],
+    ]);
+    expect(isCompatibleDevice("home_battery", battery)).toBe(true);
+    expect(suggestedTypes(battery)).toEqual(["sensor"]);
+  });
+
   it("proposes something for a device that says nothing", () => {
     expect(suggestedTypes(device([]))).not.toHaveLength(0);
   });
