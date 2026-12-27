@@ -23,6 +23,7 @@
  */
 
 import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
+import { MEDIA_PLAYER_STATE_ALIAS } from "./media-player-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
 import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
@@ -764,6 +765,15 @@ export function inferDataBindingCategory(
     isCycleMachine(equipmentType)
   ) {
     return "generic";
+  }
+  // Spec 256 — a media player that files its on/off as a boolean `power`: the
+  // binding gets the category of any on/off state.
+  if (
+    equipmentType === "media_player" &&
+    alias === MEDIA_PLAYER_STATE_ALIAS &&
+    deviceCategory === "power"
+  ) {
+    return "on_off_state";
   }
   // Spec 258: a meter on the battery's cable gives the battery's power. Kept as
   // `power`, it would make the battery a consumption submeter.

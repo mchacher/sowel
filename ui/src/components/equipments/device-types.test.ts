@@ -30,6 +30,8 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ]),
       ),
     ).toBe("washing_machine");
+    // Spec 256 — by category, whatever the plugin calls its keys.
+    expect(first(device([["level", "media_volume"]]))).toBe("media_player");
     expect(
       first(
         device([

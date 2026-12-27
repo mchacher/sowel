@@ -232,7 +232,7 @@ describe("order aliases the surfaces read (issue #932)", () => {
   // here rather than on a freshly bound device.
   it.each([
     // [equipment type, device key, order category, alias read by the surfaces]
-    ["media_player", "switch", "toggle_power", "power"], // MediaPlayerPanel, widget
+    ["media_player", "switch", "toggle_power", "state"], // MediaPlayerPanel, widget
     ["thermostat", "onoff", "toggle_power", "power"], // ThermostatCard, EquipmentWidget, detail sheet
     ["gate", "relay_1", "toggle_power", "command"], // GateControl
     ["gate", "relay_1", "light_toggle", "command"],
@@ -1137,5 +1137,94 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
       ["state", "appliance_state", "enum"],
     ]);
     expect(plan(washer)).toEqual(["data:power=on", "data:state=state"]);
+  });
+});
+
+describe("computeBindingPlan — media player (spec 256)", () => {
+  const point = ([key, category, type]: string[]) => ({
+    id: `${type}:${key}`,
+    key,
+    category,
+    type,
+  });
+  const device = (id: string, data: string[][], orders: string[][]) =>
+    ({
+      id,
+      name: id,
+      data: data.map(point),
+      orders: orders.map(point),
+    }) as unknown as DeviceWithDetails;
+  const tv = device(
+    "tv",
+    [
+      ["onoff", "on_off_state", "boolean"],
+      ["source", "media_input", "enum"],
+      ["level", "media_volume", "number"],
+      ["muted", "media_mute", "boolean"],
+      ["tuner", "media_channel", "text"],
+      ["model", "generic", "text"],
+    ],
+    [
+      ["switch", "toggle_power", "boolean"],
+      ["launch", "set_input", "enum"],
+      ["setLevel", "set_volume", "number"],
+      ["muting", "toggle_mute", "boolean"],
+      ["button", "media_key", "enum"],
+    ],
+  );
+  const plug = device(
+    "plug",
+    [
+      ["state", "light_state", "boolean"],
+      ["watts", "power", "number"],
+    ],
+    [["relay", "toggle_power", "boolean"]],
+  );
+  const plan = (...devices: DeviceWithDetails[]) =>
+    computeBindingPlan(devices, "media_player").map((p) => `${p.kind}:${p.key}=${p.alias}`);
+
+  it("binds every point by category", () => {
+    expect(plan(tv)).toEqual([
+      "data:onoff=state",
+      "data:source=input_source",
+      "data:level=volume",
+      "data:muted=mute",
+      "data:tuner=channel",
+      "data:model=model",
+      "order:switch=state",
+      "order:launch=input_source",
+      "order:setLevel=volume",
+      "order:muting=mute",
+      "order:button=key",
+    ]);
+  });
+
+  it("binds a plug beside it like any device: its command may take `state`", () => {
+    expect(plan(plug, tv).filter((p) => /=(power|state(_2)?)$/.test(p))).toEqual([
+      "data:watts=power",
+      "order:relay=state",
+      "data:onoff=state",
+      "order:switch=state_2",
+    ]);
+  });
+
+  it("offers a TV already bound only what it lacks", () => {
+    const bound = <T>(ids: string[], field: string, aliases: string[]) =>
+      ids.map((id, i) => ({ [field]: id, alias: aliases[i], deviceId: "tv" })) as T;
+    const missing = computeMissingBindings(
+      [tv],
+      "media_player",
+      bound(["boolean:onoff", "enum:source"], "deviceDataId", ["power", "input_source"]),
+      bound(["boolean:switch", "enum:launch"], "deviceOrderId", ["power", "input_source"]),
+    );
+    expect(missing.map((p) => `${p.kind}:${p.alias}`)).toEqual([
+      "data:volume",
+      "data:mute",
+      "data:channel",
+      "data:model",
+      "order:volume",
+      "order:mute",
+      "order:key",
+    ]);
   });
 });

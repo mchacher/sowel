@@ -243,7 +243,7 @@ The answer is 200 whatever the outcome, and `result` says which:
 | `unreachable`           | `failed`  | The integration or the device did not take the order                                   |
 | `invalid_order`         | `failed`  | The core rejected the order: the equipment's bindings need a look                      |
 
-An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is.
+An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is, nor a media player's key or volume (spec 256).
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 
@@ -283,7 +283,7 @@ Rules worth knowing before calling it:
 - **A hand-revert ends it.** The mirror binding reporting the revert value disarms the window and sends nothing at the deadline.
 - **A revert that could not be sent alarms and stops.** It is never replayed: the engine cannot know whether sending it again would put the equipment back or act on it a second time.
 - `durationMs` is between 10 s and 24 h. An action and its revert **may carry the same value**: a sliding gate on a sequential impulse is opened and closed by one command.
-- **Not every equipment can be armed.** It must carry the order and a state reading tied to it (the order's own alias, or a reading in `light_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Without one, a revert done by hand could never end the window, so the call is refused with `400 TimedCommandNotEligible`.
+- **Not every equipment can be armed.** It must carry the order and a state reading tied to it (the order's own alias, or a reading in `light_state`, `on_off_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Without one, a revert done by hand could never end the window, so the call is refused with `400 TimedCommandNotEligible`.
 - **`value` and `revertValue` follow the order value rule** of `POST /equipments/:id/orders/:alias`, and both are checked when the action is armed: a revert the order would refuse answers 400 then, rather than failing at the deadline.
 - **An empty body arms the equipment's own configuration** (`timedCommand`), so a surface does not have to restate three values it does not own: `POST /equipments/:id/timed-action` with `{}`. `409` when nothing is configured.
 - `GET /equipments` and `GET /equipments/:id` carry `timedAction` while a window is running, with `expiresAt` as an ISO-8601 instant, and `timedCommand` when one is configured.

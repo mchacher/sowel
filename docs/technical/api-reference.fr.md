@@ -211,7 +211,7 @@ La réponse est 200 dans tous les cas, et `result` dit lequel :
 | `unreachable`           | `failed`  | L'intégration ou l'appareil n'a pas pris l'ordre                                            |
 | `invalid_order`         | `failed`  | Le cœur a rejeté l'ordre : les liaisons de l'équipement sont à vérifier                     |
 
-Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais.
+Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais, ni une touche ou un volume de lecteur multimédia (spec 256).
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 
@@ -251,7 +251,7 @@ Les règles à connaître avant d'appeler :
 - **Un retour fait à la main termine le créneau.** La mesure miroir qui annonce la valeur de retour désarme, et rien ne part à l'échéance.
 - **Un retour qui n'a pas pu partir lève une alerte et s'arrête.** Il n'est jamais rejoué : le moteur ne peut pas savoir si un second envoi remettrait l'équipement en place ou agirait une deuxième fois.
 - `durationMs` est compris entre 10 s et 24 h. Une action et son retour **peuvent porter la même valeur** : un portail coulissant à impulsion séquentielle s'ouvre et se ferme avec la même commande.
-- **Tous les équipements ne peuvent pas être armés.** Il faut l'ordre demandé et une mesure d'état qui lui est liée (l'alias de l'ordre lui-même, ou une mesure en `light_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Sans elle, un retour fait à la main ne pourrait jamais terminer le créneau : l'appel est refusé avec `400 TimedCommandNotEligible`.
+- **Tous les équipements ne peuvent pas être armés.** Il faut l'ordre demandé et une mesure d'état qui lui est liée (l'alias de l'ordre lui-même, ou une mesure en `light_state`, `on_off_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Sans elle, un retour fait à la main ne pourrait jamais terminer le créneau : l'appel est refusé avec `400 TimedCommandNotEligible`.
 - **`value` et `revertValue` suivent la règle des valeurs d'ordre** de `POST /equipments/:id/orders/:alias`, et les deux sont vérifiées à l'armement : un retour que l'ordre refuserait répond 400 à ce moment-là, plutôt que d'échouer à l'échéance.
 - **Un corps vide arme la configuration de l'équipement** (`timedCommand`), pour qu'une surface n'ait pas à redire trois valeurs qui ne lui appartiennent pas : `POST /equipments/:id/timed-action` avec `{}`. `409` si rien n'est configuré.
 - `GET /equipments` et `GET /equipments/:id` portent `timedAction` pendant le créneau, avec `expiresAt` en ISO-8601, et `timedCommand` quand une commande est configurée.

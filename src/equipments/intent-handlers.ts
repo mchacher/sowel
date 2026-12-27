@@ -4,6 +4,7 @@ import {
   heaterModeOrder,
   resolveHeaterState,
 } from "../shared/heater-contract.js";
+import { mediaPlayerOnBinding } from "../shared/media-player-contract.js";
 import { setpointRange } from "../shared/setpoint.js";
 import { OPERATION_MODE_VALUES } from "../shared/thermostat-contract.js";
 import type {
@@ -177,10 +178,10 @@ const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
       : dataBindings.some((d) => d.alias === "power" && d.value === true);
   });
 
-/** A TV reports on/off on `power`; it may have a `state` that means something else. */
+/** Its own on/off reading (spec 256), whatever the aliases. */
 const mediaPlayerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
   onOff(one(findOrderByCategory(orderBindings, ["toggle_power"], ["power"])), applianceValues, () =>
-    isOn(dataBindings.find((d) => d.alias === "power")?.value),
+    isOn(mediaPlayerOnBinding(dataBindings)?.value),
   );
 
 // ------------------------------------------------------------

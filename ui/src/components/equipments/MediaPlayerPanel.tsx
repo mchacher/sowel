@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Power, Monitor, Loader2 } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { findOrderByCategory } from "./bindingUtils";
 import { choiceOff, choiceOn } from "../ui/buttons";
 
@@ -14,7 +15,7 @@ export function MediaPlayerPanel({ equipment, onExecuteOrder }: MediaPlayerPanel
   const { t } = useTranslation();
   const [executing, setExecuting] = useState<string | null>(null);
 
-  const powerBinding = equipment.dataBindings.find((b) => b.alias === "power");
+  const powerBinding = mediaPlayerOnBinding(equipment.dataBindings);
   const sourceBinding = equipment.dataBindings.find((b) => b.alias === "input_source");
   const pictureModeBinding = equipment.dataBindings.find((b) => b.alias === "picture_mode");
 

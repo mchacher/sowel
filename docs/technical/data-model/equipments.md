@@ -436,6 +436,25 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 
 The type is in beta until it has run on a real battery (`specs/258-home-battery/plan.md`).
 
+### 2k Media player contract (spec 256)
+
+`src/shared/media-player-contract.ts` says what a `media_player` is: a TV, a soundbar, an AV receiver, whatever its maker. Points are bound by category, from the UI and from `POST /equipments`, under the alias below. All are optional.
+
+| Alias            | Data category      | Order category | Values                                                            |
+| ---------------- | ------------------ | -------------- | ----------------------------------------------------------------- |
+| `state`          | `on_off_state`     | `toggle_power` | on or off, a boolean                                              |
+| `power`/`energy` | `power` / `energy` | none           | watts and energy, of the player or of a plug                      |
+| `input_source`   | `media_input`      | `set_input`    | a name to show, inputs and apps in one list (`enumValues`)        |
+| `volume`         | `media_volume`     | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`          |
+| `mute`           | `media_mute`       | `toggle_mute`  | boolean                                                           |
+| `channel`        | `media_channel`    | none           | text ready to show, empty when not on live TV                     |
+| `key`            | none               | `media_key`    | `MEDIA_KEYS`: arrows, `ok`, `back`, `home`, playback, digits, ... |
+
+- **On/off is `state`, as on any equipment**, and `power` is watts. A plugin that files on/off as a boolean `power` has it bound as `state`, category `on_off_state`. Every reader goes through `mediaPlayerOnBinding`: the category, else a boolean `power` for a player bound before the contract, never a number.
+- **Only the points above and `generic` readings are bound**, from the UI and from the API: not the relay reading or the voltage of a plug.
+- **A metering plug beside the player** has its command bound like any device: the first `toggle_power` takes `state`, the next `state_2`. The owner removes the plug's by hand.
+- **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
+
 ### 3 Per-binding category override
 
 Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an Equipment of type `pool_pump` can re-tag a generic relay's `toggle_power` order as `pool_pump_toggle` without touching the device definition. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.

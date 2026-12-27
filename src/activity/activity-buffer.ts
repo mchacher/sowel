@@ -189,7 +189,10 @@ export class ActivityBuffer {
     if (event.partOf !== undefined) return;
     const equipment = this.equipmentManager.getById(event.equipmentId);
     if (!equipment) return;
-    const momentary = this.momentaryCategory(event.equipmentId, event.orderAlias);
+    const category = this.orderCategory(event.equipmentId, event.orderAlias);
+    // Spec 256 — a few presses of a remote key would push out the useful lines.
+    if (category === "media_key") return;
+    const momentary = category && EV_MOMENTARY_ORDER_CATEGORIES.has(category);
     this.push(
       "order",
       equipment.zoneId ?? null,
@@ -199,20 +202,18 @@ export class ActivityBuffer {
           equipmentName: equipment.name,
           alias: event.orderAlias,
           value: formatValue(event.value),
-          ...(momentary ? { momentary } : {}),
+          ...(momentary ? { momentary: category } : {}),
         },
       },
       { source: event.source },
     );
   }
 
-  /** The category of a momentary order (wake, refresh…), else undefined. */
-  private momentaryCategory(equipmentId: string, alias: string): string | undefined {
+  private orderCategory(equipmentId: string, alias: string): string | undefined {
     try {
-      const category = this.equipmentManager
+      return this.equipmentManager
         .getOrderBindingsWithDetails(equipmentId)
         .find((b) => b.alias === alias)?.category;
-      return category && EV_MOMENTARY_ORDER_CATEGORIES.has(category) ? category : undefined;
     } catch {
       return undefined;
     }

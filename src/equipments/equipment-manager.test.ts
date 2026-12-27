@@ -1595,6 +1595,117 @@ describe("EquipmentManager", () => {
       });
     });
 
+    describe("a media player (spec 256)", () => {
+      const TV = {
+        name: "TV",
+        // A maker's names, in an order that would let its own keys win.
+        dataKeys: [
+          { key: "volume", type: "text", category: "generic" },
+          { key: "rssi", type: "number", category: "rssi" },
+          { key: "onoff", type: "boolean", category: "on_off_state" },
+          { key: "source", type: "enum", category: "media_input" },
+          { key: "level", type: "number", category: "media_volume" },
+          { key: "muted", type: "boolean", category: "media_mute" },
+          { key: "tuner", type: "text", category: "media_channel" },
+        ],
+        orderKeys: [
+          { key: "switch", type: "boolean", category: "toggle_power" },
+          { key: "launch", type: "enum", category: "set_input" },
+          { key: "setLevel", type: "number", category: "set_volume" },
+          { key: "muting", type: "boolean", category: "toggle_mute" },
+          { key: "button", type: "enum", category: "media_key" },
+          { key: "reboot", type: "boolean", category: "generic" },
+        ],
+      };
+      // Its relay is filed like the TV's own on/off.
+      const PLUG = {
+        name: "Prise",
+        dataKeys: [
+          { key: "state", type: "boolean", category: "light_state" },
+          { key: "power", type: "number", category: "power" },
+          { key: "energy", type: "number", category: "energy" },
+          { key: "voltage", type: "number", category: "voltage" },
+        ],
+        orderKeys: [{ key: "relay", type: "boolean", category: "toggle_power" }],
+      };
+      const create = (...devices: Parameters<typeof seedDevice>[1][]) => {
+        const zone = zoneManager.create({ name: "Salon" });
+        return manager.createWithAutoBindings({
+          name: "TV",
+          type: "media_player",
+          zoneId: zone.id,
+          deviceIds: devices.map((d) => seedDevice(db, d).deviceId),
+        });
+      };
+      const aliases = (list: { key: string; alias: string }[]) =>
+        Object.fromEntries(list.map((b) => [b.key, b.alias]));
+
+      it("binds the points of the contract, and only those", () => {
+        const eq = create(TV);
+        expect(aliases(eq.dataBindings)).toEqual({
+          onoff: "state",
+          source: "input_source",
+          level: "volume",
+          muted: "mute",
+          tuner: "channel",
+          volume: "volume_2",
+        });
+        expect(aliases(eq.orderBindings)).toEqual({
+          switch: "state",
+          launch: "input_source",
+          setLevel: "volume",
+          muting: "mute",
+          button: "key",
+        });
+      });
+
+      it.each([
+        ["TV first", [TV, PLUG], "switch"],
+        ["plug first", [PLUG, TV], "relay"],
+      ])("binds a plug beside it like any device: %s", (_, devices, first) => {
+        const eq = create(...devices);
+        const byAlias = Object.fromEntries(eq.dataBindings.map((b) => [b.alias, b]));
+        // `state` is the TV's own, never the relay of the plug.
+        expect(byAlias.state).toMatchObject({ key: "onoff", category: "on_off_state" });
+        expect(Object.keys(byAlias).filter((a) => /^(state_|voltage)/.test(a))).toEqual([]);
+        expect(byAlias.power).toMatchObject({ type: "number", category: "power" });
+        expect(byAlias.energy).toMatchObject({ type: "number", category: "energy" });
+        // The first of the two commands takes `state`, the other `state_2`.
+        const orders = aliases(eq.orderBindings);
+        expect(orders[first]).toBe("state");
+        expect([orders.switch, orders.relay].sort()).toEqual(["state", "state_2"]);
+      });
+
+      it("binds a TV that files its on/off as a boolean `power` the same way", () => {
+        const eq = create({
+          name: "Samsung",
+          dataKeys: [{ key: "power", type: "boolean", category: "power" }],
+          orderKeys: [{ key: "power", type: "boolean", category: "toggle_power" }],
+        });
+        expect(eq.dataBindings).toMatchObject([{ alias: "state", category: "on_off_state" }]);
+        expect(eq.orderBindings).toMatchObject([{ alias: "state", category: "toggle_power" }]);
+      });
+
+      it("tries a key once, and power twice", async () => {
+        vi.useFakeTimers();
+        try {
+          const eq = create(TV);
+          failOnceOrderKeys.add("button");
+          const key = manager.executeOrder(eq.id, "key", "digit_5");
+          await vi.advanceTimersByTimeAsync(5000);
+          // The first attempt fails, a second one would pass.
+          expect((await key).success).toBe(false);
+
+          failOnceOrderKeys.add("switch");
+          const power = manager.executeOrder(eq.id, "state", true);
+          await vi.advanceTimersByTimeAsync(5000);
+          expect((await power).success).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it("binds an electric vehicle under its contract aliases through the API path (spec 183)", () => {
       const zone = zoneManager.create({ name: "Garage" });
       const { deviceId } = seedDevice(db, {

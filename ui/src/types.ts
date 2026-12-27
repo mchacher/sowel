@@ -55,6 +55,12 @@ export type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
+  // Spec 256 — on or off, a boolean, on any equipment: the reading of the
+  // `toggle_power` order. Media players are the first to use it; relays still
+  // report `light_state`.
+  | "on_off_state"
+  // Spec 256 — the channel as a text ready to show, empty when not on live TV.
+  | "media_channel"
   | "appliance_state"
   // Spec 152 — solar command channel state feedback (states family, spec 144).
   | "solar_state"
@@ -144,6 +150,10 @@ export type OrderCategory =
   | "valve_toggle"
   | "toggle_mute"
   | "set_input"
+  // Spec 256 — a level within the order's min / max, and one press of a remote
+  // key (values: MEDIA_KEYS, media-player-contract.ts).
+  | "set_volume"
+  | "media_key"
   | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"

@@ -158,6 +158,13 @@ describe("on / off", () => {
       [datum("state", "generic", "playing"), datum("power", "power", true)],
     );
     expect(decide(tv, "toggle")).toEqual(sends(["power", false]));
+    // Spec 256 — on/off is `state`, as on any equipment, and `power` the watts of a plug.
+    const metered = equipment(
+      "media_player",
+      [order("state", "boolean", "toggle_power")],
+      [datum("power", "power", 80), datum("state", "on_off_state", true)],
+    );
+    expect(decide(metered, "toggle")).toEqual(sends(["state", false]));
     const charger = equipment(
       "ev_charger",
       [order("state", "boolean", "toggle_power")],
