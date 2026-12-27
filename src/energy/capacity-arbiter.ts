@@ -46,7 +46,7 @@ import {
   HOME_BATTERY_POWER_CATEGORY,
   isHomeBatteryReadingFresh,
 } from "../shared/home-battery-contract.js";
-import { isBelowHomeBattery } from "../shared/home-battery-rank.js";
+import { arbiterOrder, isBelowHomeBattery } from "../shared/home-battery-rank.js";
 import { BUDGET_LEARNING_MS, parseReadingTime } from "../shared/reading-freshness.js";
 import type {
   ArbiterBatteryInfo,
@@ -274,6 +274,9 @@ export class CapacityArbiter {
 
   /** Spec 258: the enabled home battery, null in a house without one. */
   private battery: BatteryState | null = null;
+  /** The order the surplus is shared in: the user's list, completed with a
+   *  battery (`arbiterOrder`). Read by every rank decision. */
+  private order: string[];
 
   // Per-equipment runtime state
   private liveDraw = new Map<string, { ema: number; last: number; at: number }>();
@@ -368,6 +371,7 @@ export class CapacityArbiter {
     this.surplusStore = surplusStore;
     this.sunlight = sunlight;
     this.config = this.readConfig();
+    this.order = this.config.priority;
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
@@ -533,8 +537,20 @@ export class CapacityArbiter {
    * measured before (holds, watchdog baselines) says nothing about after.
    */
   private resolveBattery(): void {
-    const id =
-      this.equipments.getAll().find((e) => e.type === "home_battery" && e.enabled)?.id ?? null;
+    const all = this.equipments.getAll();
+    const id = all.find((e) => e.type === "home_battery" && e.enabled)?.id ?? null;
+    // Without a battery the order is the user's list, as it always was: a load
+    // it does not hold has no rank of its own.
+    this.order =
+      id === null
+        ? this.config.priority
+        : arbiterOrder(
+            this.config.priority,
+            all
+              .filter((e) => e.energyProfile)
+              .map((e) => ({ id: e.id, isEvCharger: e.type === "ev_charger" })),
+            id,
+          );
     if (id !== (this.battery?.equipmentId ?? null)) {
       this.battery =
         id === null
@@ -585,8 +601,8 @@ export class CapacityArbiter {
 
   /**
    * Advance the battery's average with its last fresh reading, on each report
-   * AND at each evaluation. A battery that reports on change says "0 W" once and
-   * nothing for hours: an average that waits for the next reading would keep
+   * AND at each evaluation. A battery at rest may say "0 W" once and nothing for
+   * hours (any other value has to be repeated within its freshness budget): an average that waits for the next reading would keep
    * most of a charge that has stopped.
    */
   private sampleBattery(now: number): void {
@@ -626,12 +642,7 @@ export class CapacityArbiter {
   /** Which side of the battery's rank a load is on, "above" without one. */
   private sideOf(equipmentId: string): BatterySide {
     if (!this.battery) return "above";
-    return isBelowHomeBattery(
-      this.config.priority,
-      this.battery.equipmentId,
-      equipmentId,
-      (id) => this.equipments.getById(id)?.type === "ev_charger",
-    )
+    return isBelowHomeBattery(this.order, this.battery.equipmentId, equipmentId)
       ? "below"
       : "above";
   }
@@ -991,7 +1002,8 @@ export class CapacityArbiter {
     }
     this.forgetEquipment(equipmentId);
     if (equipmentId === this.meterId) this.resolveMeter();
-    if (equipmentId === this.battery?.equipmentId) this.resolveBattery();
+    // Whatever it was: the battery itself, or the charger it stands before.
+    this.resolveBattery();
   }
 
   /** Drop all per-equipment runtime state (review #5 — otherwise these maps
@@ -1331,10 +1343,13 @@ export class CapacityArbiter {
         ...[...this.overridesUntil.keys()].filter((id) => this.isSuspended(id)),
       ]),
     ];
-    return [
-      ...this.config.priority,
-      ...claimedOrSuspended.filter((id) => !this.config.priority.includes(id)),
-    ].filter(
+    const listed = this.config.priority;
+    // Spec 258: with a battery `order` also holds the loads the list does not.
+    // Which ones the surface shows does not change, only where.
+    const ordered = this.order.filter(
+      (id) => listed.includes(id) || claimedOrSuspended.includes(id),
+    );
+    return [...ordered, ...claimedOrSuspended.filter((id) => !ordered.includes(id))].filter(
       (id) =>
         this.profileOf(id) !== undefined ||
         this.grantedClaimFor(id) !== undefined ||
@@ -2753,7 +2768,7 @@ export class CapacityArbiter {
   }
 
   private priorityRank(equipmentId: string): number {
-    const idx = this.config.priority.indexOf(equipmentId);
+    const idx = this.order.indexOf(equipmentId);
     return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
   }
 

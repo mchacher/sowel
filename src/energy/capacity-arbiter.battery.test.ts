@@ -592,3 +592,212 @@ describe("what the arbiter publishes", () => {
     expect(bookedIn(-1500)).toBeCloseTo(500 / 60, 0); // the battery gives 1 500 W of the 2 000
   });
 });
+
+describe("one order for everybody", () => {
+  /** The roster's lines, the battery at its rank. */
+  const lines = (h: ReturnType<typeof makeHouse>) => {
+    const state = h.arbiter.getPublicState();
+    const ids = state.loads.map((l) => l.equipmentId);
+    ids.splice(state.battery!.rank - 1, 0, "battery");
+    return ids;
+  };
+  const LOADS = ["heater", "pump", "pump2", "car"];
+  /** Every load asks, the battery charges with more than they all need. */
+  const run = (priority: string[]) => {
+    const h = makeHouse({ priority });
+    const claims = LOADS.map((id) =>
+      h.claim(id, id === "car" ? { modulation: CAR_RANGE } : undefined),
+    );
+    h.hold(0, 12_000, HOLD_S);
+    const shown = lines(h);
+    const granted = LOADS.filter((_, i) => claims[i]!.status() === "granted");
+    h.arbiter.stop();
+    return { shown, granted };
+  };
+
+  it("puts an unlisted heater above a battery nobody placed, and an unlisted car below", () => {
+    const { shown, granted } = run(["pump"]);
+    expect(shown).toEqual(["pump", "heater", "pump2", "battery", "car"]);
+    expect(granted).toEqual(["heater", "pump", "pump2"]);
+  });
+
+  it("grants what the roster shows above the battery, saved or not", () => {
+    // Every subset of the ids, each in two orders.
+    const ids = ["pump", "battery", "car", "heater"];
+    for (let bits = 0; bits < 16; bits += 1) {
+      const some = ids.filter((_, i) => bits & (1 << i));
+      for (const priority of [some, [...some].reverse()]) {
+        const first = run(priority);
+        const above = first.shown.slice(0, first.shown.indexOf("battery"));
+        expect([...above].sort(), JSON.stringify(priority)).toEqual([...first.granted].sort());
+        // Settings saves the order it shows.
+        expect(run(first.shown), JSON.stringify(priority)).toEqual(first);
+      }
+    }
+  });
+
+  it("lets a load the list does not hold take over from one shown under it", () => {
+    const h = makeHouse({ priority: ["car", "pump"] });
+    const pump = h.claim("pump");
+    h.hold(-1200, 1000, HOLD_S);
+    expect(pump.status()).toBe("granted");
+    h.hold(-200, 1000, 20);
+    h.claim("heater");
+    expect(lines(h)).toEqual(["heater", "battery", "car", "pump"]);
+    h.hold(-200, 1000, 60);
+    expect(h.reasons("revoked", "pump")).toEqual(["priority-preempted"]);
+  });
+
+  it("follows a charger that is removed", () => {
+    const h = makeHouse({ priority: ["pump", "car", "heater"] });
+    expect(lines(h)).toEqual(["pump", "battery", "car", "heater"]);
+    h.equipments.delete("car");
+    h.bus.emit({
+      type: "equipment.removed",
+      equipmentId: "car",
+      equipmentName: "car",
+      zoneId: "z",
+    });
+    expect(lines(h)).toEqual(["pump", "heater", "battery"]);
+  });
+});
+
+describe("the holds after a revoke", () => {
+  it("start again for the loads above when one below was shed", () => {
+    const h = makeHouse();
+    const heater = h.claim("heater");
+    const pump = h.claim("pump");
+    h.hold(-3300, 200, HOLD_S);
+    expect([heater.status(), pump.status()]).toEqual(["granted", "granted"]);
+    h.hold(500, 1000, 400); // a deficit for the pump only
+    h.hold(0, -1500, 230); // now for both: the pump's hold ends first
+    expect([heater.status(), pump.status()]).toEqual(["granted", "pending"]);
+    h.hold(0, -500, 400); // 600 s after the heater's deficit began, not after the revoke
+    expect(heater.status()).toBe("granted");
+    h.hold(0, -500, 230);
+    expect(heater.status()).toBe("pending");
+  });
+
+  it("start again for the loads below when one of them was shed", () => {
+    const h = makeHouse({ priority: ["battery", "pump", "pump2"] });
+    const pump = h.claim("pump");
+    const pump2 = h.claim("pump2");
+    h.hold(-2800, 200, HOLD_S);
+    h.hold(0, -800, RELEASE_S);
+    expect([pump.status(), pump2.status()]).toEqual(["granted", "pending"]);
+    h.hold(0, -800, RELEASE_S - 60);
+    expect(pump.status()).toBe("granted");
+  });
+});
+
+describe("the baselines are the balance, not the grid", () => {
+  it("does not report a load whose stop ended a discharge", () => {
+    const h = makeHouse();
+    const heater = h.claim("heater");
+    h.hold(0, 2500, HOLD_S);
+    h.hold(0, -2000, RELEASE_S);
+    expect(heater.status()).toBe("pending");
+    h.hold(0, 0, 2 * RELEASE_S);
+    expect(h.reasons("revoke-not-honored")).toEqual([]);
+  });
+
+  it("pays a discharge once with a budget, and again only when it grows", () => {
+    const h = makeHouse({ priority: ["car", "battery"] });
+    const budgets: number[] = [];
+    h.claim("car", { modulation: CAR_RANGE, onBudget: (w) => budgets.push(w) });
+    h.hold(0, 4000, HOLD_S);
+    h.publish("car", "power", 3680);
+    expect(budgets).toEqual([3680]);
+    h.hold(0, -1000, 60); // inside the settle window
+    expect(budgets).toEqual([3680, 2530]);
+    h.hold(0, -1500, 20);
+    expect(budgets).toHaveLength(3);
+  });
+});
+
+describe("the watts of one pass", () => {
+  it("gives a charger below the battery the export alone, from its first budget", () => {
+    const h = makeHouse({ priority: ["battery", "car"] });
+    const budgets: number[] = [];
+    h.claim("car", { modulation: CAR_RANGE, onBudget: (w) => budgets.push(w) });
+    h.hold(-2000, 1500, HOLD_S);
+    expect(budgets[0]).toBe(1840);
+  });
+
+  it.each([
+    ["with a battery", true],
+    ["without one", false],
+  ])("puts what a charger yielded in the next budget, %s", (_house, battery) => {
+    const h = makeHouse({
+      battery,
+      priority: battery ? ["heater", "battery", "car"] : ["heater", "car"],
+    });
+    const car = h.claim("car", { modulation: CAR_RANGE });
+    h.hold(-3800, battery ? 0 : null, HOLD_S);
+    h.publish("car", "power", 3680);
+    expect(car.budgetW?.()).toBe(3680);
+    const budgets: number[] = [];
+    h.claim("heater", {
+      modulation: { minW: 1000, maxW: 2000, stepW: 100 },
+      onBudget: (w) => budgets.push(w),
+    });
+    for (let s = 0; s < HOLD_S; s += 10) {
+      h.publish("car", "power", 3680);
+      h.hold(-120, battery ? 0 : null, 10);
+    }
+    // 980 W missing: the car gives five steps, 1 150 W. 1 270 W less the margin.
+    expect(car.budgetW?.()).toBe(2530);
+    expect(budgets[0]).toBe(1100);
+  });
+
+  it("preempts for what the grants of the same pass have left", () => {
+    const h = makeHouse({ priority: ["heater", "pump", "battery", "pump2"] });
+    const low = h.claim("pump2");
+    h.hold(-1700, 2000, HOLD_S);
+    expect(low.status()).toBe("granted");
+    // 2 150 W cover each of the next two, not both.
+    h.hold(0, 2150, 20);
+    const heater = h.claim("heater");
+    h.claim("pump");
+    h.hold(0, 2150, HOLD_S);
+    expect(heater.status()).toBe("granted");
+    expect(h.reasons("revoked", "pump2")).toEqual(["priority-preempted"]);
+  });
+});
+
+describe("a waiting load below the battery", () => {
+  it("is told what the battery leaves, not what it takes", () => {
+    const h = makeHouse();
+    h.claim("pump");
+    h.hold(-300, 1500, 30);
+    const pump = h.arbiter.getPublicState().loads.find((l) => l.equipmentId === "pump")!;
+    expect(pump.reasonWaiting).toBe("insufficient-surplus:300");
+    expect(pump.shortfallW).toBe(800);
+  });
+});
+
+describe("the smoothed battery power", () => {
+  const settings = { "energy.arbiter.smoothingS": "60" };
+
+  it("starts over when the battery comes back, at whatever power", () => {
+    const h = makeHouse({ settings });
+    h.hold(0, 2500, 60);
+    h.equipments.get("battery")!.status = "offline";
+    h.hold(0, null, 20);
+    h.equipments.get("battery")!.status = "online";
+    h.battery(-1000);
+    expect(h.arbiter.getPublicState().availableSurplusW).toBe(-1000);
+  });
+
+  it("is what the history stores", () => {
+    const h = makeHouse({ settings });
+    h.hold(0, 0, 310);
+    h.samples.length = 0;
+    h.hold(0, 0, 280);
+    h.hold(0, 2000, 40);
+    expect(h.samples).toHaveLength(1);
+    expect(h.samples[0]!.batteryW).toBeGreaterThan(0);
+    expect(h.samples[0]!.batteryW).toBeLessThan(1500);
+    expect(h.samples[0]!.batteryW).toBe(h.samples[0]!.availableW);
+  });
+});

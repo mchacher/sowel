@@ -83,6 +83,22 @@ describe("ArbiterSettings", () => {
     await waitFor(() => expect(saved()).toEqual([expected]));
   });
 
+  it("shows and saves the arbiter's own order: unlisted devices above the battery, a car below", async () => {
+    const pump = eq("pump", "pool_pump", 1000);
+    await renderCard([GRID, BATTERY, CAR, HEATER, pump], ["pump"]);
+    await waitFor(() => expect(saved()).toEqual([["pump", "heater", "battery", "car"]]));
+  });
+
+  it("gives no line to a disabled battery, and keeps the place it had", async () => {
+    const off = { ...BATTERY, enabled: false };
+    const view = await renderCard([GRID, off, HEATER, CAR], ["heater", "car"]);
+    expect(lines()).toHaveLength(2);
+    view.unmount();
+    await renderCard([GRID, off, HEATER, CAR], ["battery", "heater", "car"]);
+    expect(lines()).toHaveLength(3);
+    expect(saved()).toEqual([]);
+  });
+
   it("saves nothing for a battery without any load", async () => {
     await renderCard([GRID, BATTERY]);
     expect(screen.getByText(/No flexible loads declared yet/)).toBeTruthy();

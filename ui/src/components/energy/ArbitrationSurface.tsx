@@ -290,7 +290,10 @@ export function ArbitrationSurface() {
   // what the load needs, never that it is guaranteed to be served first.
   // A claim whose surplus is already covered is included on purpose: it is
   // the closest thing to "about to happen" the roster has.
-  const nextUp = rows.find((r) => r.state === "pending");
+  // Spec 258: none while a silent battery pauses the arbiter. Nothing is about to
+  // happen, and the last known surplus would still read "need covered".
+  const pausedByBattery = state.state === "degraded" && battery !== null && !battery.fresh;
+  const nextUp = pausedByBattery ? undefined : rows.find((r) => r.state === "pending");
   // Spec 258: below the battery a load waits for what the battery leaves. With
   // 2 kW in the sticker, all of it charging, "from 600 W of surplus" would read
   // as already met.

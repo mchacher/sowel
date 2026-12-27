@@ -86,7 +86,7 @@ C'est ce que le soleil donne au-delà de l'usage de la maison, où que cela aill
 | Au-dessus de la batterie | Tout le solde             | Elle peut prendre le soleil qui charge la batterie. La batterie réduit sa charge d'elle-même. |
 | Au-dessous               | Ce que la batterie laisse | Elle attend un vrai export : batterie pleine, ou déjà en charge à son maximum.                |
 
-Tant que vous ne la déplacez pas, la batterie se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Un chauffe-eau a besoin de quelques kWh puis s'arrête ; une voiture peut absorber toute la journée.
+Tant que vous ne la déplacez pas, la batterie se place juste avant la première borne de recharge, après vos autres appareils, ou en dernier s'il n'y a pas de borne. Un chauffe-eau a besoin de quelques kWh puis s'arrête ; une voiture peut absorber toute la journée.
 
 Les règles qui en découlent :
 

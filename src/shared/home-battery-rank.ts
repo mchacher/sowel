@@ -1,38 +1,55 @@
 /**
- * Spec 258, FR5: where the home battery stands among the loads of
- * `energy.arbiter.priority`. One rule for the arbiter, the daily metrics and
- * the settings card. Pure TypeScript, bundled by the UI.
+ * Spec 258, FR5: the order the surplus is shared in, home battery included.
+ *
+ * One function for everybody who needs that order: the arbiter's decisions, its
+ * roster, the daily metrics and the settings card. What is displayed is then what
+ * is decided, and saving the displayed order moves nobody. Pure TypeScript,
+ * bundled by the UI.
  */
 
-/**
- * The battery's index in `order`, or the index it would be inserted at when the
- * user has not placed it yet: just before the first EV charger, last without
- * one. A water heater needs a few kWh and stops, a car can absorb the whole day.
- */
-export function homeBatteryIndex(
-  order: readonly string[],
-  batteryId: string,
-  isEvCharger: (id: string) => boolean,
-): number {
-  const placed = order.indexOf(batteryId);
-  if (placed !== -1) return placed;
-  const charger = order.findIndex(isEvCharger);
-  return charger === -1 ? order.length : charger;
+export interface RankedLoad {
+  id: string;
+  isEvCharger: boolean;
 }
 
 /**
- * Whether a load is ranked below the battery. A load absent from `order` comes
- * after every load in it, so it is below a placed battery. While the battery
- * itself is not placed, only an EV charger, or a load after one, is below it.
+ * The effective order, from `energy.arbiter.priority` and the declared flexible
+ * loads. The listed ids keep their order; the loads the list does not hold are
+ * added to it.
+ *
+ * - Without a battery, or with one the user has placed: they come last.
+ * - With a battery the user has not placed: it stands just before the first EV
+ *   charger, after the other devices. A water heater needs a few kWh and stops, a
+ *   car can absorb the whole day. So an unlisted charger comes last, below it, and
+ *   any other unlisted load just above it.
  */
+export function arbiterOrder(
+  priority: readonly string[],
+  loads: readonly RankedLoad[],
+  batteryId: string | null,
+): string[] {
+  const unlisted = loads.filter((l) => !priority.includes(l.id));
+  const ids = (list: readonly RankedLoad[]) => list.map((l) => l.id);
+  if (batteryId === null || priority.includes(batteryId)) return [...priority, ...ids(unlisted)];
+  const chargers = new Set(ids(loads.filter((l) => l.isEvCharger)));
+  const first = priority.findIndex((id) => chargers.has(id));
+  const place = first === -1 ? priority.length : first;
+  return [
+    ...priority.slice(0, place),
+    ...ids(unlisted.filter((l) => !l.isEvCharger)),
+    batteryId,
+    ...priority.slice(place),
+    ...ids(unlisted.filter((l) => l.isEvCharger)),
+  ];
+}
+
+/** Whether a load comes after the battery in an `arbiterOrder`. A load the order
+ *  does not hold comes after everything. */
 export function isBelowHomeBattery(
   order: readonly string[],
   batteryId: string,
   loadId: string,
-  isEvCharger: (id: string) => boolean,
 ): boolean {
-  const battery = homeBatteryIndex(order, batteryId, isEvCharger);
   const load = order.indexOf(loadId);
-  if (load !== -1) return load >= battery;
-  return battery < order.length || isEvCharger(loadId);
+  return load === -1 || load > order.indexOf(batteryId);
 }

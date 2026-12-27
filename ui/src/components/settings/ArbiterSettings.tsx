@@ -13,7 +13,7 @@ import { getSettings, updateSettings } from "../../api";
 import { useEquipments } from "../../store/useEquipments";
 import { InfoTooltip } from "../InfoTooltip";
 import { formatPower } from "../../lib/format";
-import { homeBatteryIndex } from "../../../../src/shared/home-battery-rank";
+import { arbiterOrder } from "../../../../src/shared/home-battery-rank";
 
 /**
  * Spec 140 — arbiter card in Settings → Administration. Enable switch, the
@@ -72,25 +72,22 @@ export function ArbiterSettings() {
 
   const enabled = settings?.[PREFIX + "enabled"] === "true";
 
-  /** Everything the list ranks: the flexible loads, and the battery. */
+  /** Everything the list can hold: the flexible loads, and a home battery. */
   const ranked = useMemo(
     () => equipments.filter((e) => e.energyProfile || e.type === "home_battery"),
     [equipments],
   );
 
-  // Displayed order = persisted ids (that are still ranked) then any profiled
-  // id not yet persisted, appended at the bottom. A battery not yet persisted
-  // takes the place the arbiter gives it (spec 258).
+  // Displayed order = the one the arbiter applies: persisted ids (that are still
+  // ranked), then any profiled id not yet persisted. With a battery, what is not
+  // persisted takes the place the arbiter gives it (spec 258), so that saving
+  // this order changes no decision.
   const priority: string[] = useMemo(() => {
     const ids = parsePriority(settings?.[PREFIX + "priority"]);
     const kept = ids.filter((id) => ranked.some((e) => e.id === id));
-    const missing = profiled.map((e) => e.id).filter((id) => !kept.includes(id));
-    const order = [...kept, ...missing];
-    const isCharger = (id: string) => ranked.find((e) => e.id === id)?.type === "ev_charger";
-    for (const { id } of ranked) {
-      if (!order.includes(id)) order.splice(homeBatteryIndex(order, id, isCharger), 0, id);
-    }
-    return order;
+    const loads = profiled.map((e) => ({ id: e.id, isEvCharger: e.type === "ev_charger" }));
+    const battery = ranked.find((e) => e.type === "home_battery" && e.enabled);
+    return arbiterOrder(kept, loads, battery?.id ?? null);
   }, [settings, profiled, ranked]);
 
   const put = async (patch: Record<string, string>) => {

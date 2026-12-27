@@ -69,6 +69,7 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] Charged and discharged energy of each day within 5 % of the maker's figures, or of a separate meter
 - [ ] The bill of each day equals the import of the grid meter
 - [ ] Findings fixed before slice G starts
+- [ ] How often the battery drops off the network: each drop withdraws the grants at once. Add a grace period if that makes loads cycle
 
 ### Slice G: arbiter engine
 

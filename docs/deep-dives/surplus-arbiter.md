@@ -86,7 +86,7 @@ It is what the sun gives beyond the house's use, wherever it goes: into the batt
 | Above the battery | The whole balance       | It may take the sun that charges the battery. The battery lowers its own charge by itself. |
 | Below the battery | What the battery leaves | It waits for a real export: battery full, or already charging at its maximum.              |
 
-Until you move it, the battery stands just before the first EV charger, or last when there is none. A water heater needs a few kWh and stops; a car can absorb the whole day.
+Until you move it, the battery stands just before the first EV charger, after your other devices, or last when there is no charger. A water heater needs a few kWh and stops; a car can absorb the whole day.
 
 The rules that follow from it:
 

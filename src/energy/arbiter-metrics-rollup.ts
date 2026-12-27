@@ -14,7 +14,7 @@
 import type { Logger } from "../core/logger.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
-import { isBelowHomeBattery } from "../shared/home-battery-rank.js";
+import { arbiterOrder, isBelowHomeBattery } from "../shared/home-battery-rank.js";
 import { localDateStr } from "../shared/local-date.js";
 import {
   ARBITER_JOURNAL_RETENTION_DAYS,
@@ -195,8 +195,13 @@ export class ArbiterMetricsRollup {
     const engageMarginW = this.numSetting("energy.arbiter.engageMarginW", 100);
     const all = this.equipments.getAll();
     const battery = all.find((e) => e.type === "home_battery" && e.enabled);
-    const priority = this.prioritySetting();
-    const isEvCharger = (id: string) => all.find((e) => e.id === id)?.type === "ev_charger";
+    const order = arbiterOrder(
+      this.prioritySetting(),
+      all
+        .filter((e) => e.energyProfile)
+        .map((e) => ({ id: e.id, isEvCharger: e.type === "ev_charger" })),
+      battery?.id ?? null,
+    );
     const loads: RollupLoad[] = [];
     for (const equipment of all) {
       const profile = equipment.energyProfile;
@@ -208,9 +213,7 @@ export class ArbiterMetricsRollup {
         needW: fullNeedW - (profile.toleratedImportW ?? 0),
         deferrable: profile.class === "deferrable",
         withBattery: {
-          below: battery
-            ? isBelowHomeBattery(priority, battery.id, equipment.id, isEvCharger)
-            : true,
+          below: battery ? isBelowHomeBattery(order, battery.id, equipment.id) : true,
           needW: fullNeedW,
         },
       });

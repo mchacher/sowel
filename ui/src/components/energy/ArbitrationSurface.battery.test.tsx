@@ -111,6 +111,16 @@ describe("a silent battery", () => {
     expect(screen.getByText("Battery data is stale: the arbiter is paused.")).toBeTruthy();
   });
 
+  it("announces no next load while it pauses the arbiter", () => {
+    const loads = [load("heater", { state: "pending", shortfallW: 0, reasonWaiting: "x" })];
+    const view = show({ ...BATTERY, fresh: false }, { state: "degraded", loads });
+    expect(screen.queryByText("Next to switch")).toBeNull();
+    view.unmount();
+    // A house without a battery keeps the block, as before.
+    show(null, { state: "degraded", loads });
+    expect(screen.getByText("Next to switch")).toBeTruthy();
+  });
+
   it("is not blamed when the meter is the silent one", () => {
     show(BATTERY, { state: "degraded" });
     expect(screen.getByText("Meter data is stale: the arbiter is paused.")).toBeTruthy();

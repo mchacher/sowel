@@ -47,7 +47,7 @@ Pure: the balance and its two sides (`balanceOf`), what is available on a side (
 
 ### `src/shared/home-battery-rank.ts`
 
-Pure: the battery's index in the priority list, its default place, and whether a load is below it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
+Pure: `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
 
 ## The arbiter
 
