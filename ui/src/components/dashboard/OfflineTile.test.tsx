@@ -31,7 +31,7 @@ const SURFACES = [
 
 // One value and one order of each kind, so that every type has something to show and to send.
 const DATA = [
-  ["state", "light_state", true],
+  ["state", "on_off_state", true],
   ["power", "power", 1234],
   ["temperature", "temperature", 21.5],
   ["position", "shutter_position", 40],

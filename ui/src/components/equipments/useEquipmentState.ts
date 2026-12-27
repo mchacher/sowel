@@ -52,20 +52,20 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   const isPoolCover = equipment.type === "pool_cover";
   const isPoolHeatPump = equipment.type === "pool_heat_pump";
   // A switch (smart plug) is an ON/OFF relay: same control surface as a light
-  // (toggle + light_state indicator), but kept as its own flag so it isn't
+  // (toggle + on_off_state indicator), but kept as its own flag so it isn't
   // styled with the light "glow" tint.
   const isSwitch = equipment.type === "switch";
   // Spec 135 — water heater: an on/off relay, driven exactly like a switch
-  // (light_state indicator + boolean/enum toggle), plus an optional water
+  // (on_off_state indicator + boolean/enum toggle), plus an optional water
   // temperature. Kept as its own flag for icon/label/temperature handling.
   const isWaterHeater = equipment.type === "water_heater";
 
-  // State binding — `light_state` is the canonical ON/OFF data category
+  // State binding — `on_off_state` is the canonical ON/OFF data category
   // used by lights, heaters, switches, valves and pool pumps (plugins emit
   // it for any "relay-style" data). Gate and cover have their own dedicated
   // lookups below because their value space is "open"/"closed" rather than
   // ON/OFF. Spec 110.
-  const stateBinding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   const powerBinding = isThermostat ? thermostatPowerStateBinding(equipment.dataBindings) : null;
   const modeBinding = isPoolHeatPump
     ? equipment.dataBindings.find((db) => db.alias === "mode")

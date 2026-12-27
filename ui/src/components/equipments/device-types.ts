@@ -6,6 +6,8 @@ import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-
 import { isMediaPlayerDevice } from "../../lib/media-player-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
 import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
+import { bindsOnOffOf, hasOwnOnOff } from "../../lib/own-on-off";
+import { isCycleMachine } from "../../lib/cycle-machine-contract";
 
 // Which equipment a device can become: asked by type when an equipment is
 // created, and by device when one arrives (spec 243).
@@ -75,7 +77,13 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
   const categories = EQUIPMENT_TYPE_CATEGORIES[type];
-  return !categories?.length || data.some((d) => categories.includes(d.category));
+  if (!categories?.length || data.some((d) => categories.includes(d.category))) return true;
+  // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
+  return (
+    isCycleMachine(type) &&
+    data.some((d) => d.category === "on_off_state") &&
+    bindsOnOffOf(type, device, [device])
+  );
 }
 
 const RELAY: EquipmentType[] = ["switch", "light_onoff", "heater", "water_heater"];
@@ -105,7 +113,8 @@ const GUESSES: [
   [["shutter", "awning"], (_, has) => has("shutter_position")],
   [["light_color"], (_, has) => has("light_color")],
   [["light_dimmable"], (_, has) => has("light_brightness")],
-  [RELAY, (_, has) => has("light_state")],
+  // Spec 264 — a TV's on/off is its own, and a reading nothing switches is no relay.
+  [RELAY, (d, has) => has("on_off_state") && !hasOwnOnOff(d) && !!d.orders?.length],
   [["button"], (_, has) => has("action")],
   [["weather"], (_, has) => has("rain", "wind")],
   [["sensor"], (d) => isCompatibleDevice("sensor", d)],

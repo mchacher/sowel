@@ -62,7 +62,7 @@ const ALL_DATA_CATEGORIES: Record<DataCategory, true> = {
   luminosity: true,
   contact_door: true,
   contact_window: true,
-  light_state: true,
+  on_off_state: true,
   light_brightness: true,
   light_color_temp: true,
   light_color: true,

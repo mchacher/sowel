@@ -74,7 +74,7 @@ export function resolveHeaterState(
           : PILOT_WIRE_MODES,
     };
   }
-  const relay = data.find((d) => d.alias === "state" || d.category === "light_state");
+  const relay = data.find((d) => d.alias === "state" || d.category === "on_off_state");
   return { wiring: "relay", mode: relayMode(relay?.value), modes: RELAY_MODES };
 }
 

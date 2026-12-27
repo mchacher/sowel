@@ -66,9 +66,7 @@ export function AddBindingModal({
   const handleSelectItem = (item: DeviceData | DeviceOrder) => {
     setSelectedItemId(item.id);
     setAlias(
-      equipmentType
-        ? resolveAlias(item.key, equipmentType, undefined, item.category, item.type)
-        : item.key,
+      equipmentType ? resolveAlias(item.key, equipmentType, undefined, item.category) : item.key,
     );
     setError(null);
   };

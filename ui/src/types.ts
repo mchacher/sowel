@@ -15,7 +15,8 @@ export type DataCategory =
   | "luminosity"
   | "contact_door"
   | "contact_window"
-  | "light_state"
+  // Spec 264 — on or off, a boolean, on any equipment: a lamp, a relay, a TV.
+  | "on_off_state"
   | "light_brightness"
   | "light_color_temp"
   | "light_color"
@@ -55,10 +56,6 @@ export type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
-  // Spec 256 — on or off, a boolean, on any equipment: the reading of the
-  // `toggle_power` order. Media players are the first to use it; relays still
-  // report `light_state`.
-  | "on_off_state"
   // Spec 256 — the channel as a text ready to show, empty when not on live TV.
   | "media_channel"
   | "appliance_state"

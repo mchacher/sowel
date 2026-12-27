@@ -3,15 +3,17 @@
 // ============================================================
 
 import { findDataByCategory, findOrderByCategory } from "../../equipments/binding-resolver.js";
+import { withCurrentNames } from "../../shared/legacy-on-off.js";
 import type { RecipeContext } from "./recipe.js";
 
 /**
  * Check if any light in the list is currently ON.
  */
 export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
+  const equipments = withCurrentNames(ctx.equipmentManager);
   for (const lightId of lightIds) {
-    const bindings = ctx.equipmentManager.getDataBindingsWithValues(lightId);
-    const stateBinding = findDataByCategory(bindings, ["light_state"], ["state"]);
+    const bindings = equipments.getDataBindingsWithValues(lightId);
+    const stateBinding = findDataByCategory(bindings, ["on_off_state"], ["state"]);
     if (
       stateBinding &&
       (stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON")

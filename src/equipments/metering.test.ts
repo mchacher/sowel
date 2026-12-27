@@ -8,7 +8,7 @@ import {
 
 const power = [{ alias: "power", category: "power", type: "number" }];
 const energy = [{ alias: "energy", category: "energy", type: "number" }];
-const state = [{ alias: "state", category: "light_state", type: "boolean" }];
+const state = [{ alias: "state", category: "on_off_state", type: "boolean" }];
 const battery = [{ alias: "battery", category: "battery", type: "number" }];
 // An on/off switch mis-categorised as `power` (Panasonic AC, media_player): a
 // STATE, not a measurement. Must not count as a metering channel (#523).

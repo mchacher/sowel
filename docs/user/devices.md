@@ -21,7 +21,8 @@ The data model is a closed list of about fifty **semantic categories** that matc
 | Theme    | Categories                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------- |
 | Climate  | `temperature`, `humidity`, `pressure`, `co2`, `voc`, `noise`                                            |
-| Light    | `light_state`, `light_brightness`, `light_color_temp`, `light_color`, `luminosity`                      |
+| On / off | `on_off_state`: a lamp, a plug, a pump, a TV                                                            |
+| Light    | `light_brightness`, `light_color_temp`, `light_color`, `luminosity`                                     |
 | Movement | `motion`, `contact_door`, `contact_window`                                                              |
 | Energy   | `power`, `energy`, `voltage`, `current`                                                                 |
 | Safety   | `water_leak`, `smoke`, `lock_state`                                                                     |

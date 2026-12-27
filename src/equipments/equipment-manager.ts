@@ -41,6 +41,8 @@ import {
   MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
+import { currentCategory } from "../shared/legacy-on-off.js";
+import { bindsOnOffOf } from "../shared/own-on-off.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -608,13 +610,13 @@ export class EquipmentManager {
       input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
     const equipment = this.create(input);
 
-    for (const deviceId of input.deviceIds) {
+    const devices = input.deviceIds.flatMap((deviceId) => {
       const device = this.deviceManager.getByIdWithDetails(deviceId);
-      if (!device) {
-        this.logger.warn({ deviceId }, "Device not found for auto-binding");
-        continue;
-      }
-
+      if (device) return [device];
+      this.logger.warn({ deviceId }, "Device not found for auto-binding");
+      return [];
+    });
+    for (const device of devices) {
       // Spec 153 — a VMC maps its two on/off relay channels to fixed roles
       // `low` (first channel) and `high` (second) so the speed controller can
       // resolve them; the generic per-key aliasing would collapse both to the
@@ -688,12 +690,16 @@ export class EquipmentManager {
         if (batteryData && !batteryData.has(data.id)) continue;
         if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
         if (mediaPlayer && !MEDIA_PLAYER_DATA_CATEGORIES.includes(data.category)) continue;
+        // Spec 264 — not the relay of the plug that meters it.
+        if (data.category === "on_off_state" && !bindsOnOffOf(input.type, device, devices)) {
+          continue;
+        }
         const alias =
           vmcAlias[data.key] ??
           (cycleMachine
-            ? cycleMachineAlias(data.category, data.type)
+            ? cycleMachineAlias(data.category)
             : mediaPlayer
-              ? mediaPlayerAlias(data.category, data.type)
+              ? mediaPlayerAlias(data.category)
               : contractAlias(data.category)) ??
           data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
@@ -1209,7 +1215,7 @@ export class EquipmentManager {
     this.refuseSharedBatteryMeter(equipment.type, deviceDataId);
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
-    // solar_state so it never collides with the main on/off light_state.
+    // solar_state so it never collides with the main on/off.
     const categoryOverride = this.inferDataCategory(equipment.type, alias, deviceDataId);
 
     const id = randomUUID();
@@ -1426,6 +1432,39 @@ export class EquipmentManager {
     })();
     if (repaired > 0)
       this.logger.info({ repaired }, "Temperature and humidity categories repaired");
+  }
+
+  /**
+   * Spec 264 — gives the on/off readings stored under a former name the one
+   * category, and drops the overrides that stood in for it (`appliance_state`
+   * on a thermostat, `generic` on a washer or a TV). At each startup, for the
+   * update and for the restore of an older backup. Goes with
+   * `legacy-on-off.ts`.
+   */
+  repairOnOffCategories(): void {
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const rename = this.db.prepare(
+        "UPDATE device_data SET category = ? WHERE category = ? AND type = ?",
+      );
+      const kinds = this.db.prepare("SELECT DISTINCT category, type FROM device_data").all() as {
+        category: string;
+        type: DataType;
+      }[];
+      for (const { category, type } of kinds) {
+        const current = currentCategory(category, type);
+        if (current !== category) count += rename.run(current, category, type).changes;
+      }
+      count += this.db
+        .prepare(
+          `UPDATE data_bindings SET category_override = NULL
+           WHERE category_override IN ('appliance_state', 'generic')
+             AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
+        )
+        .run().changes;
+      return count;
+    })();
+    if (repaired > 0) this.logger.info({ repaired }, "On/off categories repaired");
   }
 
   /**

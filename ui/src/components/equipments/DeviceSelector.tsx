@@ -110,7 +110,7 @@ export function DeviceSelector({
       : isCompatibleDevice(equipmentType, d),
   );
   // Exclude smart water valves from light/switch creation flows so they don't
-  // pollute the list (their `state` is misclassified as `light_state`).
+  // pollute the list (they report `on_off_state` like any relay).
   if (equipmentType === "light_onoff" || equipmentType === "switch") {
     compatible = compatible.filter((device) => !looksLikeWaterValve(device));
   }

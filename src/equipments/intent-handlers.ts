@@ -148,7 +148,7 @@ const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
   const order = findOrderByCategory(orderBindings, ON_OFF_CATEGORIES, ["state"]);
   return onOff(one(order), relayValues, () => {
     const reading =
-      findDataByCategory(dataBindings, ["light_state"], ["state"]) ??
+      findDataByCategory(dataBindings, ["on_off_state"], ["state"]) ??
       // Some integrations publish the reading uncategorised, under the order's own key.
       dataBindings.find((d) => d.deviceId === order?.deviceId && d.key === order.key);
     return isOn(reading?.value);
@@ -160,7 +160,7 @@ const lightOnOff: Resolver = (eq) => {
   const channels = eq.orderBindings.filter((o) => o.category === "light_toggle");
   if (channels.length < 2) return relayOnOff(eq);
   return onOff(channels, relayValues, () =>
-    eq.dataBindings.some((d) => d.category === "light_state" && isOn(d.value)),
+    eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
   );
 };
 

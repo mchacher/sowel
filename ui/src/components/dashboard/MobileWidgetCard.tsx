@@ -595,11 +595,11 @@ function useMobileState(
   if (equipment.type === "water_heater") {
     const waterTemp = equipment.dataBindings.find((db) => db.alias === "water_temperature");
     const tempValue = typeof waterTemp?.value === "number" ? waterTemp.value : null;
-    // Spec 152 — reflect the bound channel: the main on/off (light_state) when
+    // Spec 152 — reflect the bound channel: the main on/off (on_off_state) when
     // present, else the dedicated solar channel (solar_state) for a heater on
-    // permanent mains. `isOn` (light_state only) would read OFF forever there.
+    // permanent mains. `isOn` (on_off_state only) would read OFF forever there.
     const channelState =
-      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "light_state") ??
+      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state") ??
       equipment.dataBindings.find(
         (db) => db.category === "solar_state" || db.alias === "solar_state",
       );

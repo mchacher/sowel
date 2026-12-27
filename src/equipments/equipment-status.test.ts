@@ -409,7 +409,7 @@ describe("electrical bindings on a non-metering equipment", () => {
   const meteringPlug = (powerLastUpdated: string) => {
     const state = makeBinding({
       id: "b-state",
-      category: "light_state",
+      category: "on_off_state",
       type: "boolean",
       value: true,
       alias: "state",

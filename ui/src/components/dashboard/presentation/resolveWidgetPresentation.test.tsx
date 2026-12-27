@@ -26,7 +26,7 @@ function dataBinding(over: Partial<DataBindingWithValue>): DataBindingWithValue 
     deviceName: "Device",
     key: "state",
     type: "boolean",
-    category: "light_state",
+    category: "on_off_state",
     value: false,
     lastUpdated: "2026-01-01T00:00:00Z",
     lastChanged: "2026-01-01T00:00:00Z",
@@ -170,7 +170,13 @@ describe("resolveWidgetPresentation", () => {
       return makeEquipment({
         type: "media_player",
         dataBindings: [
-          dataBinding({ id: "db-p", alias: "power", key: "power", value: true }),
+          dataBinding({
+            id: "db-p",
+            alias: "power",
+            key: "power",
+            category: "on_off_state",
+            value: true,
+          }),
           dataBinding({
             id: "db-s",
             alias: "input_source",
@@ -205,6 +211,7 @@ describe("resolveWidgetPresentation", () => {
         alias: "power",
         key: "w",
         type: "number",
+        category: "power",
         value: 80,
       });
       const on = dataBinding({

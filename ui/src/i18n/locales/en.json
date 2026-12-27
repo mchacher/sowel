@@ -650,7 +650,6 @@
   "category.luminosity": "Luminosity",
   "category.contact_door": "Door contact",
   "category.contact_window": "Window contact",
-  "category.light_state": "State",
   "category.on_off_state": "State",
   "category.appliance_state": "State",
   "category.cycle_phase": "Cycle phase",

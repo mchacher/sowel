@@ -126,7 +126,7 @@ describe("weather equipment type relevance", () => {
   });
 
   it("ignores unrelated categories", () => {
-    expect(isRelevantData("light_state", "weather")).toBe(false);
+    expect(isRelevantData("on_off_state", "weather")).toBe(false);
     expect(isRelevantData("shutter_position", "weather")).toBe(false);
   });
 });
@@ -140,7 +140,7 @@ describe("weather_forecast equipment type relevance", () => {
   });
 
   it("ignores unrelated categories on weather_forecast", () => {
-    expect(isRelevantData("light_state", "weather_forecast")).toBe(false);
+    expect(isRelevantData("on_off_state", "weather_forecast")).toBe(false);
     expect(isRelevantData("temperature", "weather_forecast")).toBe(false);
   });
 
@@ -153,7 +153,7 @@ describe("awning equipment type relevance", () => {
   it("treats awning the same as shutter for relevant data (shutter_position)", () => {
     expect(isRelevantData("shutter_position", "awning")).toBe(true);
     expect(isRelevantData("shutter_position", "shutter")).toBe(true);
-    expect(isRelevantData("light_state", "awning")).toBe(false);
+    expect(isRelevantData("on_off_state", "awning")).toBe(false);
   });
 
   it("treats awning the same as shutter for relevant orders (position/state/target_position)", () => {
@@ -170,8 +170,8 @@ describe("water_valve equipment type relevance", () => {
   // (which the candidate path, enum ON/OFF only, ignores), plus rich telemetry.
   // The legacy RELEVANT_DATA/RELEVANT_ORDERS path must cover the full surface so
   // the valve is proposed AND fully bound (state + flow + battery + irrigation).
-  it("accepts the SONOFF SWV data: state (light_state), battery and generic (flow/irrigation/status)", () => {
-    expect(isRelevantData("light_state", "water_valve")).toBe(true);
+  it("accepts the SONOFF SWV data: state (on_off_state), battery and generic (flow/irrigation/status)", () => {
+    expect(isRelevantData("on_off_state", "water_valve")).toBe(true);
     expect(isRelevantData("battery", "water_valve")).toBe(true);
     // flow, irrigation_*, current_device_status are emitted as category "generic"
     expect(isRelevantData("generic", "water_valve")).toBe(true);
@@ -246,7 +246,7 @@ describe("order aliases the surfaces read (issue #932)", () => {
 
 describe("water_heater equipment type (spec 135)", () => {
   it("on/off relay state is relevant, so is optional temperature/power/energy", () => {
-    expect(isRelevantData("light_state", "water_heater")).toBe(true);
+    expect(isRelevantData("on_off_state", "water_heater")).toBe(true);
     expect(isRelevantData("temperature", "water_heater")).toBe(true);
     expect(isRelevantData("power", "water_heater")).toBe(true);
     expect(isRelevantData("energy", "water_heater")).toBe(true);
@@ -522,8 +522,20 @@ describe("computeMissingBindings on a multi-channel device", () => {
     id: "dev-1",
     name: "Tasmota 2CH",
     data: [
-      { id: "d1", key: "power1", category: "light_state", type: "enum", enumValues: ["ON", "OFF"] },
-      { id: "d2", key: "power2", category: "light_state", type: "enum", enumValues: ["ON", "OFF"] },
+      {
+        id: "d1",
+        key: "power1",
+        category: "on_off_state",
+        type: "enum",
+        enumValues: ["ON", "OFF"],
+      },
+      {
+        id: "d2",
+        key: "power2",
+        category: "on_off_state",
+        type: "enum",
+        enumValues: ["ON", "OFF"],
+      },
     ],
     orders: [
       {
@@ -639,34 +651,34 @@ describe("computeMissingBindings alias allocation", () => {
 });
 
 describe("thermostat power aliasing (PAC on/off follow-up to #901)", () => {
-  it("aliases the device's boolean power reading under the shared state alias", () => {
-    expect(resolveAlias("power", "thermostat", undefined, "power", "boolean")).toBe("state");
+  it("aliases the device's on/off reading under the shared state alias", () => {
+    expect(resolveAlias("power", "thermostat", undefined, "on_off_state")).toBe("state");
   });
 
   it("keeps a wattage reading on the power alias (metering convention)", () => {
-    expect(resolveAlias("power", "thermostat", undefined, "power", "number")).toBe("power");
+    expect(resolveAlias("power", "thermostat", undefined, "power")).toBe("power");
   });
 
   it("pins the outdoor probe to outsideTemperature whatever the plugin calls the key", () => {
     // Every thermostat surface reads alias `outsideTemperature`; without the
     // per-type override a foreign key would bind under its raw name and the
     // value would be bound, historized and invisible.
-    expect(
-      resolveAlias("outdoor_temp", "thermostat", undefined, "temperature_outdoor", "number"),
-    ).toBe("outsideTemperature");
+    expect(resolveAlias("outdoor_temp", "thermostat", undefined, "temperature_outdoor")).toBe(
+      "outsideTemperature",
+    );
   });
 
   it("keeps the toggle_power order on the power alias ThermostatCard drives", () => {
     // The global ORDER_CATEGORY_ALIASES maps toggle_power → state, which no
     // thermostat surface reads; the per-type override must win.
-    expect(resolveAlias("power", "thermostat", undefined, "toggle_power", "boolean")).toBe("power");
+    expect(resolveAlias("power", "thermostat", undefined, "toggle_power")).toBe("power");
   });
 
   const panasonicLike = {
     id: "dev-pac",
     name: "PAC",
     data: [
-      { id: "d1", key: "power", category: "power", type: "boolean" },
+      { id: "d1", key: "power", category: "on_off_state", type: "boolean" },
       { id: "d2", key: "targetTemperature", category: "setpoint", type: "number" },
       { id: "d3", key: "insideTemperature", category: "temperature", type: "number" },
       { id: "d4", key: "outsideTemperature", category: "temperature_outdoor", type: "number" },
@@ -738,7 +750,7 @@ describe("thermostat contract (spec 177) — the core is category-driven, the re
     data: [
       { id: "d1", key: "room_temp", category: "temperature", type: "number" },
       { id: "d2", key: "target", category: "setpoint", type: "number" },
-      { id: "d3", key: "on", category: "power", type: "boolean" },
+      { id: "d3", key: "on", category: "on_off_state", type: "boolean" },
       { id: "d4", key: "mode", category: "operation_mode", type: "enum" },
       { id: "d5", key: "swing", category: "generic", type: "enum" },
     ],
@@ -795,21 +807,15 @@ describe("thermostat contract (spec 177) — the core is category-driven, the re
   });
 
   it("resolves the operating mode from its category on a thermostat", () => {
-    expect(resolveAlias("mode", "thermostat", undefined, "operation_mode", "enum")).toBe(
-      "operationMode",
-    );
-    expect(resolveAlias("mode", "thermostat", undefined, "set_operation_mode", "enum")).toBe(
+    expect(resolveAlias("mode", "thermostat", undefined, "operation_mode")).toBe("operationMode");
+    expect(resolveAlias("mode", "thermostat", undefined, "set_operation_mode")).toBe(
       "operationMode",
     );
   });
 
   it("scopes the room-temperature rule to thermostats", () => {
-    expect(resolveAlias("room_temp", "thermostat", undefined, "temperature", "number")).toBe(
-      "temperature",
-    );
-    expect(resolveAlias("room_temp", "sensor", undefined, "temperature", "number")).toBe(
-      "room_temp",
-    );
+    expect(resolveAlias("room_temp", "thermostat", undefined, "temperature")).toBe("temperature");
+    expect(resolveAlias("room_temp", "sensor", undefined, "temperature")).toBe("room_temp");
   });
 
   it("binds every order on a thermostat and only the whitelist elsewhere", () => {
@@ -988,7 +994,7 @@ describe("heater bindings (spec 217)", () => {
     id: "dev-1",
     name: "Module",
     data: [
-      { id: "d1", key: "state", category: "light_state", type: "boolean" },
+      { id: "d1", key: "state", category: "on_off_state", type: "boolean" },
       { id: "d2", key: "power", category: "power", type: "number" },
       { id: "d3", key: "order_wire", category: "pilot_wire_mode", type: "enum" },
       { id: "d4", key: "power_on_behavior", category: "generic", type: "enum" },
@@ -1120,7 +1126,7 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
   it("binds what a plug measures, and nothing that could cut the machine", () => {
     const plug = device(
       [
-        ["state", "light_state", "boolean"],
+        ["state", "on_off_state", "boolean"],
         ["power", "power", "number"],
         ["energy", "energy", "number"],
       ],
@@ -1131,9 +1137,37 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
     }
   });
 
+  it("reads the machine's on/off, not the relay of the plug beside it (spec 264)", () => {
+    const own = {
+      washing_machine: ["phase", "cycle_phase", "enum"],
+      thermostat: ["target", "setpoint", "number"],
+      media_player: ["level", "media_volume", "number"],
+    };
+    const plug = {
+      ...device([
+        ["relay", "on_off_state", "boolean"],
+        ["w", "power", "number"],
+      ]),
+      id: "plug",
+    };
+    for (const [type, point] of Object.entries(own)) {
+      const machine = device([["onoff", "on_off_state", "boolean"], point]);
+      for (const devices of [
+        [plug, machine],
+        [machine, plug],
+      ]) {
+        const keys = computeBindingPlan(devices, type).map((p) => p.key);
+        expect(keys.sort(), type).toEqual([point[0], "onoff", "w"].sort());
+        // Nor is it offered later as something missing.
+        const missing = computeMissingBindings(devices, type, [], []).map((p) => p.key);
+        expect(missing, type).not.toContain("relay");
+      }
+    }
+  });
+
   it("does not let an on/off reading take the alias of the watts", () => {
     const washer = device([
-      ["power", "power", "boolean"],
+      ["power", "on_off_state", "boolean"],
       ["state", "appliance_state", "enum"],
     ]);
     expect(plan(washer)).toEqual(["data:power=on", "data:state=state"]);
@@ -1175,7 +1209,7 @@ describe("computeBindingPlan — media player (spec 256)", () => {
   const plug = device(
     "plug",
     [
-      ["state", "light_state", "boolean"],
+      ["state", "on_off_state", "boolean"],
       ["watts", "power", "number"],
     ],
     [["relay", "toggle_power", "boolean"]],

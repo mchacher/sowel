@@ -31,7 +31,7 @@ function open(data: object[], orders: object[]) {
   );
   return send;
 }
-const state = (value: boolean) => ({ id: "s", alias: "state", category: "light_state", value });
+const state = (value: boolean) => ({ id: "s", alias: "state", category: "on_off_state", value });
 const toggle = { id: "t", alias: "state", category: "light_toggle", type: "boolean" };
 
 describe("heater sheet", () => {
@@ -58,7 +58,7 @@ describe("heater sheet", () => {
   // #1331 — no reading: Unknown, and both modes offered instead of a toggle.
   it("relay without a reading: Unknown, comfort and eco offered", async () => {
     const send = open(
-      [{ id: "s", alias: "state", category: "light_state", value: null }],
+      [{ id: "s", alias: "state", category: "on_off_state", value: null }],
       [toggle],
     );
     expect(screen.getByText("Unknown")).toBeTruthy();
