@@ -164,18 +164,27 @@ Two approximations, known and left as they are:
 - A grant takes its watts from what is available on both sides of the battery's rank.
 - Holds, minimum durations and suspensions do not change.
 
-**Default rank.** A battery not yet in the list sits just before the first `ev_charger`, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day.
+**Default rank.** A battery the user has not placed sits just before the first `ev_charger`, after the other devices, or last when there is none. A water heater needs a few kWh, then stops. A car can absorb the whole day. A load the list does not hold follows the same rule: a charger comes last, below the battery, any other load goes just above it. With a battery the user has placed, a load the list does not hold comes last, below it. One function gives this order to the engine, the roster, the metrics and the settings card (`arbiterOrder` in `src/shared/home-battery-rank.ts`): what is displayed is what is decided, and saving the displayed order moves nobody. Without a battery the order is today's.
 
-**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
+**A silent battery.** With a battery declared, the balance needs both readings. When the battery is offline or its reading is past its freshness budget (spec 175), the arbiter does what it does for a silent grid meter: it withdraws the grants and waits. The journal reads `battery-stale`; the recipes receive the existing `meter-stale`. A battery declared without a reading yet, or without a bound power, is in the same case: the balance is unknown, so nothing is granted. When a battery appears, is removed or disabled at runtime, the running holds restart, since they were counted on another balance. A battery that reports on change only and stays at 0 W all night is not silent. Its smoothed power advances at every evaluation with its last fresh reading, not only when a reading arrives: from 1 900 W to 0 W then silence, an average that waits for the next reading would stay at 1 869 W, a charge that does not exist.
 
 **Known limit.** A load below the battery, granted on a real export, keeps running while the sun drops as long as the battery is still charging, even slowly. The battery then fills later than its rank suggests. It never discharges for the load. The harness measures the loss (scenario S7); a rule is added only if it is worth it.
+
+Measured in slice G, clear day of 6 kW, 60 kWh battery at 10 % charging at 3 kW at most, so that it cannot fill:
+
+| Load below the battery | Level at sunset | Without the load | Loss    |
+| ---------------------- | --------------- | ---------------- | ------- |
+| 2 kW pump              | 55.3 %          | 61.7 %           | 3.8 kWh |
+| Car, 1.4 to 3.7 kW     | 52.6 %          | 61.7 %           | 5.5 kWh |
+
+A slower sunset gives 4.3 and 6.1 kWh, an 8 kW sun 2.9 and 6.7 kWh. A battery that fills that day (14.4 or 30 kWh) loses nothing.
 
 ### FR6: What reads the arbiter
 
 - `availableSurplusW` publishes `balance`. The page's surplus and deficit words stay true: "surplus 2 kW" with the battery taking it.
-- The public state gains `battery: { equipmentId, rank, powerW, level, fresh } | null`. The battery is **not** in `loads`: it claims nothing and is never granted.
+- The public state gains `battery: { equipmentId, name, rank, powerW, level, fresh } | null`. `rank` is its line among the loads, from 1; `powerW` and `level` are `null` when unknown. The battery is **not** in `loads`: it claims nothing and is never granted.
 - The arbiter's gain (spec 200) then counts no battery energy as sun, since a discharge is a deficit. Tested, not rewritten.
-- The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power.
+- The daily metrics (spec 158) must not call "missed" a surplus that a higher-ranked battery took. Each surplus sample also stores the battery's power. The samples are the balance, so with a battery `exportWh` is what the sun gave beyond the house's use, stored or exported, and `importWh` what came from the grid or the battery: `waitingExportWh` then never exceeds `exportWh`. When the battery no longer exists, its past samples count every load as ranked below it.
 
 ### FR7: EV charge sessions
 
@@ -199,7 +208,7 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 - **Two cases, with and without a battery: without one, every screen is pixel for pixel today's**, the diagram included. Checked by taking the same captures with the code before and after. `FlowDiagram` is shared with the UPS panel, which does not change either.
 - **Dashboard tile and equipment page**: power, level, charging or discharging, on the model of the UPS.
 - **Settings, Solar**: the battery is a line of the priority list, moved like the others, marked as not commanded by Sowel.
-- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill.
+- **Arbiter roster**: the battery at its rank, with its power and level, without a grant pill. The words that would be wrong with a battery change: a deficit is not called an import, the tolerated import leaves the table, and a load below the battery "will start once the battery leaves 1,100 W".
 - **Bilan, by usage**: the "avoided" column covers the sun and the battery; its title and the method text say so.
 - **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
 - **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. What is written under a total adds up to it; the charge from the grid is said last, on top. On the Production page the injection is `max(0, production − self-consumption − stored)`, so the total is what the panels made. The self-consumption rate counts the sun stored.
@@ -230,19 +239,20 @@ The measurements come first and are checked on a real battery; the arbiter, whic
 
 ## Edge cases
 
-| Case                                         | Behaviour                                                                                                                                                         |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                                                                          |
-| Battery discharging to the grid              | Counted as injection; the house still reads its own use. The Production page leaves it out: that sun was counted when it was stored                               |
-| Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                                                                                     |
-| Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it                                                                   |
-| Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                            |
-| Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                         |
-| No production meter                          | Consumption, bill and battery series still written                                                                                                                |
-| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window; they are kept 48 h in memory, so a restart loses those of the windows not received yet                          |
-| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                        |
-| Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                  |
-| Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model |
+| Case                                         | Behaviour                                                                                                                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Battery charging from the grid at night      | In the import and the bill at its price; not house consumption; no grant                                                                                                                                 |
+| Battery discharging to the grid              | Counted as injection; the house still reads its own use. The Production page leaves it out: that sun was counted when it was stored                                                                      |
+| Charge and discharge in the same minute      | Netted for the flows; both kept in `charged` and `discharged`                                                                                                                                            |
+| Readings that disagree (skew, meter lag)     | Clamped at 0, never negative; `gridToBattery` capped by the import, so the bill still equals it                                                                                                          |
+| Day the clock changes                        | 23 or 25 hourly points, each with its own hour, priced by the clock on the wall. Fixed for every home, with or without a battery: the hour repeated in October was read as one double hour and one empty |
+| Battery deleted or replaced                  | Past consumption and bills unchanged: the shares are on the grid meter                                                                                                                                   |
+| Battery added, removed or disabled           | Taken into account at runtime, no restart                                                                                                                                                                |
+| No production meter                          | Consumption, bill and battery series still written                                                                                                                                                       |
+| Aligned historical windows (30 min, Netatmo) | The battery's minutes are summed over the window; they are kept 48 h in memory, so a restart loses those of the windows not received yet                                                                 |
+| Battery with a wrong sign                    | The house reads far off or 0; the equipment page says charging or discharging, to check it                                                                                                               |
+| Battery without a level                      | Power only; no level shown, nothing else changes                                                                                                                                                         |
+| Annex (spec 230)                             | An annex's battery is mirrored as a `sensor`: its readings show, its `power` and `energy` points, if any, are left out, so it never enters the main house's model                                        |
 
 ## Docs delta
 

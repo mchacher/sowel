@@ -307,6 +307,8 @@ Activer ceci ne fait que _déclarer_ la charge. Rien ne la pilote tant que l'arb
 
 Allez dans **Administration > Installation solaire**, activez l'**Arbitre de surplus**, et ordonnez vos charges pilotables dans la liste de priorité. La liste se lit dans les deux sens : le surplus est offert de haut en bas, et quand il manque, la charge du bas s'efface la première. Les seuils de temporisation avancés sont derrière un repli, avec des valeurs par défaut raisonnables.
 
+Avec une **batterie domestique**, la batterie est aussi une ligne de cette liste, marquée _se règle seule, non pilotée par Sowel_. Sa place décide qui prend le soleil en premier : les charges au-dessus d'elle démarrent avant que la batterie soit pleine, celles au-dessous attendent ce que la batterie laisse. Elle se déplace comme les autres lignes. Par défaut, elle se place juste avant la première borne de recharge, ou en dernier s'il n'y en a pas. Où qu'elle soit, aucune charge ne démarre sur l'énergie stockée dans la batterie. Les règles sont détaillées dans [l'arbitre de surplus](../deep-dives/surplus-arbiter.md#avec-une-batterie-domestique).
+
 ### La lire sur la page En direct
 
 La page **Énergie > En direct** gagne un panneau d'arbitrage du surplus en trois parties :
@@ -327,11 +329,13 @@ Le tableau répond aux deux questions que vous vous posez vraiment devant lui : 
 
 Le numéro devant chaque nom est son rang dans votre liste de priorité, comme le dit l'infobulle de l'en-tête _Équipement_. Sur un écran étroit, le tableau garde l'équipement, son état et ce qu'il lui manque, et laisse tomber le reste. _Prochaine bascule_ nomme la première charge en attente et le surplus dès lequel elle démarrera (_Démarrera dès 600 W de surplus_), ou, quand son surplus est déjà là, _Besoin couvert, temporisation en cours_ : le temps restant est dans le tableau, pas répété ici.
 
+Avec une **batterie domestique**, la batterie a sa propre ligne, à sa place dans votre liste. Elle ne porte pas d'état : elle ne demande rien et ne reçoit jamais d'octroi. La ligne dit si elle est en charge, en décharge ou au repos, son niveau et sa puissance. Le surplus de la pastille compte alors ce qui charge la batterie : une charge placée au-dessous peut donc attendre pendant que la pastille affiche _Surplus 1,8 kW_, et la ligne sous _Prochaine bascule_ dit _Démarrera quand la batterie laissera 1 100 W_. L'import toléré disparaît du tableau, car il n'abaisse plus le surplus dont une charge a besoin. Si la batterie ne donne plus de mesure, sa ligne affiche _Sans mesure_, l'arbitre est en pause jusqu'à son retour, et _Prochaine bascule_ disparaît en attendant.
+
 La nuit, l'arbitre se met en veille : il n'y a pas de surplus à distribuer, chaque charge est _au repos_, et le panneau indique la reprise.
 
 #### L'historique
 
-La courbe est à l'échelle : le zéro se place là où le mettent les pics de la fenêtre, un watt a la même hauteur au-dessus et au-dessous de la ligne, et chaque moitié porte ce que vaut son bord (_+0,3 kW_ en haut, _4,8 kW import_ en bas). Sur la fenêtre en direct, la courbe va jusqu'à maintenant et finit sur un point qui porte le chiffre actuel, celui de la pastille.
+La courbe est à l'échelle : le zéro se place là où le mettent les pics de la fenêtre, un watt a la même hauteur au-dessus et au-dessous de la ligne, et chaque moitié porte ce que vaut son bord (_+0,3 kW_ en haut, _4,8 kW import_ en bas). Sur la fenêtre en direct, la courbe va jusqu'à maintenant et finit sur un point qui porte le chiffre actuel, celui de la pastille. Avec une batterie domestique, la courbe suit le même surplus que la pastille, charge de la batterie comprise ; sous zéro, elle affiche _déficit_ au lieu d'_import_, car il peut s'agir de la batterie qui se décharge. La batterie n'a pas de couloir.
 
 Chaque couloir dessine une suite de quarts d'heure dans le même état comme une seule barre : une nuit au repos se lit comme une longue barre pâle plutôt que quarante cases. La légende ne liste que les états présents dans la fenêtre, plus _Au repos_. Une charge en attente de surplus pendant que l'arbitre était en veille (soleil couché, rien d'exporté) se lit _au repos_ sur ces quarts d'heure aussi, comme le tableau la montrait à ce moment-là : elle n'attendait rien qui pouvait venir avant le lever du soleil.
 

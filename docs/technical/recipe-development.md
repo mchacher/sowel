@@ -492,7 +492,10 @@ Denials are typed: `not-profiled`, `equipment-already-claimed`,
 read-only snapshot (`enabled`, `availableSurplusW`, `grants`). `availableSurplusW`
 is the true signed grid balance in watts (positive = exporting/surplus, negative
 = importing/deficit), not a reservation total, so it dips as your own granted
-load draws.
+load draws. In a house with a home battery it is the battery's power minus the
+grid's: what charges the battery counts as surplus. A recipe that switches a load
+on this figure alone ignores the place the user gave the battery, and may take
+the sun meant for it. Claim capacity instead: the arbiter applies that order.
 
 Rules for authors (spec 140, enforced socially and audited by the core):
 

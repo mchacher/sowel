@@ -488,7 +488,12 @@ Les refus sont typés : `not-profiled`, `equipment-already-claimed`,
 instantané en lecture seule (`enabled`, `availableSurplusW`, `grants`).
 `availableSurplusW` est le vrai solde réseau signé en watts (positif = export /
 surplus, négatif = import / déficit), pas un total de réservations : il baisse
-quand votre propre charge accordée consomme.
+quand votre propre charge accordée consomme. Dans une maison avec batterie
+domestique, c'est la puissance de la batterie moins celle du réseau : ce qui
+charge la batterie compte comme du surplus. Une recette qui allume une charge sur
+ce seul chiffre ignore la place que l'utilisateur a donnée à la batterie, et peut
+prendre le soleil qui lui revenait. Demandez plutôt de la capacité : l'arbitre,
+lui, applique cet ordre.
 
 Règles pour les auteurs (spec 140, tenues par convention et auditées par le core) :
 

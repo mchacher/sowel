@@ -375,3 +375,40 @@ describe("a car charged in a house with a battery", () => {
     );
   });
 });
+
+describe("the night the clock goes back, in Paris", () => {
+  const machine = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = "Europe/Paris";
+  });
+  afterEach(() => {
+    if (machine === undefined) delete process.env.TZ;
+    else process.env.TZ = machine;
+  });
+
+  it("a car on the battery across the repeated hour, then on the grid until 7:00", () => {
+    vi.setSystemTime(new Date(2026, 9, 25));
+    // From 1:00 to 7:00: seven hours. The battery gives half of it for
+    // about four hours: the grid's share must follow minute by minute too.
+    const house = start({
+      battery: { soc: 0.9, capacityWh: 10_000, maxDischargeW: 2000 },
+      cars: { [CHARGER]: car(1, 8, 3000) },
+    });
+    house.runUntil(8.75);
+    tracker.stop();
+    house.stop();
+    const [s, ...others] = tracker.listByCharger(CHARGER, "2026-10")!;
+    expect(others).toEqual([]);
+    matchesTruth(s!, house, 1);
+    expect(s!.energyWh).toBeCloseTo(21_000, -2);
+    expect(s!.batteryWh!).toBeGreaterThan(5_000);
+
+    // Peak hours start at 6:00 on the wall, seven hours after midnight.
+    const hour = (at: number) => new Date(at * 1000).getHours();
+    expect(hour(Date.parse(s!.startedAt) / 1000)).toBe(1);
+    expect(Date.parse(s!.endedAt!) - Date.parse(s!.startedAt)).toBeCloseTo(7 * 3_600_000, -5);
+    const peak = house.truthTotal((at) => hour(at) >= 6).carFromGrid;
+    expect(peak).toBeGreaterThan(2500);
+    expect(Math.abs(s!.gridHpWh - peak)).toBeLessThan(60);
+  });
+});

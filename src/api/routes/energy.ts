@@ -645,6 +645,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
         enabled: false,
         state: "disabled",
         availableSurplusW: null,
+        battery: null,
         productionDetected: false,
         loads: [],
         engageMarginW: 0,
@@ -1651,6 +1652,21 @@ function getServerTz(): string {
 }
 
 /**
+ * Where `aggregateWindow` cuts its windows: days and months on the local
+ * calendar, hours from the start of the range (a local midnight).
+ *
+ * Not the calendar for hours: the day the clock goes back, InfluxDB would put
+ * the two passes of the repeated hour in one window and leave the other empty.
+ */
+function windowCut(resolution: Resolution, from: Date): string {
+  if (resolution === "1d" || resolution === "1mo") {
+    return `location: timezone.location(name: "${getServerTz()}")`;
+  }
+  // Not 0 only where the local time is off the UTC hour (India, Adelaide).
+  return `offset: ${(from.getTime() / 60_000) % 60}m`;
+}
+
+/**
  * Spec 119 — walk `[from, to)` by `resolution` steps in the server's
  * local TZ and return each bucket-start as a UTC ISO string.  Used
  * by the route handlers to produce a fixed N-points response: any
@@ -1772,8 +1788,8 @@ const BATTERY_FIGURE_BY_ALIAS: Record<string, keyof BatteryFigures> = {
  * Query energy_hp and energy_hc points from InfluxDB, merge by timestamp.
  * Spec 258: with the home battery's series, stored on the same equipment.
  *
- * Spec 119 — always passes through `aggregateWindow(every: $resolution,
- * location: $tz)`, so bucket boundaries align with the server's local
+ * Spec 119 — always passes through `aggregateWindow(every: $resolution)`
+ * cut by `windowCut`, so bucket boundaries align with the server's local
  * TZ (week starts Monday 00:00 local, month on the 1st local 00:00,
  * year on Jan 1st local 00:00).  Empty buckets are NOT preserved here —
  * the route handler zero-fills them based on `expectedBucketTimes()`.
@@ -1789,7 +1805,6 @@ async function queryEnergyHpHcPoints(
 ): Promise<ConsumptionPoint[]> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
-  const tz = getServerTz();
 
   // Query both energy_hp and energy_hc in a single Flux query using alias filter
   const batteryFilter = Object.keys(BATTERY_FIGURE_BY_ALIAS)
@@ -1809,7 +1824,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${tz}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
 
@@ -1891,7 +1906,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${getServerTz()}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
   const otherIds = new Set(
@@ -1929,7 +1944,6 @@ async function queryEnergyLegacyPoints(
 ): Promise<Array<{ time: string; hp: number; hc: number }>> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
-  const tz = getServerTz();
 
   const flux = `import "timezone"
 from(bucket: "${bucket}")
@@ -1944,7 +1958,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${tz}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
 
@@ -1978,7 +1992,6 @@ async function queryProductionPoints(
 ): Promise<Array<{ time: string; prod: number; autoconso: number; injection: number }>> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
-  const tz = getServerTz();
 
   const aliasFilter = `r.alias == "energy" or r.alias == "autoconso" or r.alias == "injection"`;
   const localFilter = localProducerIds
@@ -1996,7 +2009,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${tz}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
 
@@ -2048,7 +2061,6 @@ async function querySubmeterPoints(
 ): Promise<EnergyByUsagePoint[]> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
-  const tz = getServerTz();
 
   const flux = `import "timezone"
 from(bucket: "${bucket}")
@@ -2063,7 +2075,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${tz}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
 
@@ -2097,7 +2109,6 @@ async function queryMainConsumptionPoints(
 ): Promise<EnergyByUsagePoint[]> {
   const queryApi = client.getQueryApi(org);
   const every = EVERY_BY_RESOLUTION[resolution];
-  const tz = getServerTz();
   const aliasFilter = `r.alias == "energy_hp" or r.alias == "energy_hc" or r.alias == "energy"`;
 
   const flux = `import "timezone"
@@ -2113,7 +2124,7 @@ from(bucket: "${bucket}")
        fn: sum,
        createEmpty: false,
        timeSrc: "_start",
-       location: timezone.location(name: "${tz}"),
+       ${windowCut(resolution, from)},
      )
   |> sort(columns: ["_time"])`;
 
