@@ -1,9 +1,9 @@
 # Spec 256 — A remote control for media players
 
-- **Status**: draft
+- **Status**: accepted by the maintainer on #1589, implementation to start
 - **Issue**: #1552 (direction accepted by the maintainer on 2026-12-25; its three questions are answered here, for discussion)
 - **Amends**: spec 149 (a tap on a TV toggles its power)
-- **Related**: spec 044 (`media_player`), spec 196 (corner sign of a tap), spec 246 (contract of a machine), spec 255 (a tile that opens a panel)
+- **Related**: spec 044 (`media_player`), spec 196 (corner sign of a tap), spec 141 (order confirmation), specs 176 and 246 (on/off against watts, contract of a machine), spec 255 (a tile that opens a panel)
 
 ## Context
 
@@ -29,14 +29,15 @@ A TV created from the UI is not even bound in full: automatic binding keeps only
 
 `src/shared/media-player-contract.ts` says what a media player is, as `cycle-machine-contract.ts` does for a machine. Every point is found by its **category**, never by a maker's key. All are optional.
 
-| Alias          | Data category   | Order category | Values                                                          |
-| -------------- | --------------- | -------------- | --------------------------------------------------------------- |
-| `power`        | `power`         | `toggle_power` | boolean                                                         |
-| `input_source` | `media_input`   | `set_input`    | names to show, inputs and apps in one list (`enumValues`)       |
-| `volume`       | `media_volume`  | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`        |
-| `mute`         | `media_mute`    | `toggle_mute`  | boolean                                                         |
-| `channel`      | `media_channel` | none           | text ready to show (« 5 Channel 5 »), empty when not on live TV |
-| `key`          | none            | `media_key`    | one of the keys below                                           |
+| Alias          | Data category    | Order category | Values                                                          |
+| -------------- | ---------------- | -------------- | --------------------------------------------------------------- |
+| `on`           | `power`, boolean | none           | on or off, bound as `generic` (FR11)                            |
+| `power`        | `power`, number  | `toggle_power` | the order takes a boolean; the reading is watts (FR11)          |
+| `input_source` | `media_input`    | `set_input`    | names to show, inputs and apps in one list (`enumValues`)       |
+| `volume`       | `media_volume`   | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`        |
+| `mute`         | `media_mute`     | `toggle_mute`  | boolean                                                         |
+| `channel`      | `media_channel`  | none           | text ready to show (« 5 Channel 5 »), empty when not on live TV |
+| `key`          | none             | `media_key`    | one of the keys below                                           |
 
 New: the data category `media_channel` and the order categories `set_volume` and `media_key`.
 
@@ -112,8 +113,10 @@ Only power and source act. The others are shown disabled, so that the panel does
 
 ### FR8 — A key is a press, not a state
 
-- A key is sent once. It is never sent again after a failure, nor when the integration comes back: a late digit changes the channel.
+- A key is sent once. It is never sent again: not after a failure, not when the integration connects, not when the device comes back online. A late digit changes the channel.
 - Nothing is awaited from it, so it raises no confirmation alarm.
+- The volume must not move by itself either. A `set_volume` order is still confirmed by the reported level, and an unconfirmed one still raises its alarm, but it is never sent again late: neither within 5 minutes when the integration connects, nor within an hour when the device comes back.
+- Power, source and mute keep the rules of spec 141.
 - It adds no line to the activity feed, where a few presses would push out the useful lines. Power, source, volume and mute are still written.
 
 ### FR9 — Binding
@@ -124,6 +127,14 @@ A new `media_player` binds every point of the model by category, from the UI and
 
 A disabled media player opens its panel without controls. In edit mode the tile opens nothing. Rights do not change: whoever can switch the TV can use the panel.
 
+### FR11 — On/off is not a wattage
+
+The category `power` means watts everywhere else. A TV that also reports its wattage, or that is bound with a metering plug, would have two claims on the alias `power`, and metering could read the boolean. The answer is the one of spec 246:
+
+- a boolean reading of category `power` is bound as `on`, category `generic`; a numeric one keeps `power`. The type decides, so a plugin changes nothing;
+- the order keeps the alias `power`, and is confirmed by what the device itself reports, never by the watts;
+- every reader of a TV's on/off state (tile, panel, equipment page, zone page, intents) goes through one helper: `on` first, then a boolean `power` for a TV bound before this spec, never a number.
+
 ## Acceptance Criteria
 
 - [ ] A TV with every order shows the whole panel; one with power and volume shows those two; one with power alone keeps its tap.
@@ -131,6 +142,8 @@ A disabled media player opens its panel without controls. In edit mode the tile 
 - [ ] Every source declared by the plugin can be chosen, also while the TV is off.
 - [ ] Five quick taps on + send one `set_volume` order; with keys only, five `volume_up`.
 - [ ] A failed key is sent once, raises no confirmation alarm and leaves no line in the activity feed.
+- [ ] A key or a volume ordered while the integration or the device is away is not sent when it comes back; a power order still is.
+- [ ] A TV bound with a metering plug: `on` is the boolean, `power` the watts; the tile follows the first, metering reads the second, and a power order is confirmed.
 - [ ] A new TV binds all its points, from the UI and from the API.
 - [ ] A Samsung TV bound before this spec keeps its power, its five sources and its mute.
 - [ ] No brand in the contract, the categories, the keys or the panel.
@@ -146,6 +159,7 @@ A disabled media player opens its panel without controls. In edit mode the tile 
 - **An app removed since**: the plugin refuses the order; Sowel does not check a value against `enumValues`.
 - **`set_volume` without bounds**: 0 to 100, by steps of 1.
 - **Volume changed with the real remote while tapping**: the last value ordered wins, then the reported one is shown.
+- **A metering plug added to a TV bound before this spec**: its boolean already holds the alias `power`, and nothing is renamed, as in spec 176, because recipes may use it. The TV keeps working; for its consumption to be read, the owner removes that reading and adds it again, which binds it as `on`.
 - **Annex equipment** (spec 230): orders go to its box; the panel gives the reason of a failure.
 - **Panel taller than the screen**: it scrolls, the header and the foot stay in view.
 
@@ -163,8 +177,10 @@ A disabled media player opens its panel without controls. In edit mode the tile 
 
 Screenshots to retake: to be checked when the pages are written.
 
-## Open points for the maintainer
+## Points settled with the maintainer (#1589)
 
-1. **Phone tile**: its on/off button departs from spec 255, for the reason given in FR2.
-2. **`media_channel`** was not in the issue. Without it the channel would travel as `generic`, which nothing may rely on.
-3. **Activity feed**: keys leave no line at all (FR8).
+1. **Phone tile**: its on/off button departs from spec 255, for the reason given in FR2. Agreed.
+2. **`media_channel`** was not in the issue. Without it the channel would travel as `generic`, which nothing may rely on. Agreed.
+3. **Activity feed**: keys leave no line at all (FR8). Agreed.
+4. **Late orders**: keys and volume are never sent again late (FR8). Asked by the maintainer.
+5. **`power` as a boolean**: bound as `on` (FR11). Asked by the maintainer.

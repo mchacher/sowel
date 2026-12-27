@@ -41,10 +41,18 @@ Pure TypeScript, bundled by the UI too. It holds:
 
 On the API side, `media_player` joins `CONTRACT_CATEGORY_ALIASES` of `equipment-manager.ts`. In `bindingUtils.ts` it joins `CONTRACT_FIRST_TYPES`, `RELEVANT_DATA` and `RELEVANT_ORDER_CATEGORIES`, and the contract replaces its entry in `TYPE_CATEGORY_ALIASES`; `toggle_power` still gives `power` (#932).
 
-### Keys in the engine
+### On/off and watts
+
+- `mediaPlayerAlias(category, valueType)` of the contract gives `on` for a boolean of category `power`, as `cycleMachineAlias` does. The API and the UI both ask it, so `CONTRACT_CATEGORY_ALIASES` alone is not enough for this point.
+- `inferDataBindingCategory` files that binding as `generic`: metering, the capacity arbiter and the submeter integrator look for the category `power` and must not find it.
+- `mediaPlayerOnBinding(bindings)`, in the contract too, is the helper of FR11. It replaces the direct reads of `power` in `resolveMediaPlayer`, `MediaPlayerPanel`, `CompactMediaPlayer` and `mediaPlayerOnOff`.
+- The order `power` has no reading of the same alias on the TV. `resolveMirror` already falls back to the device's own data under the order's key, and refuses a number for a boolean order (#901).
+
+### Keys and volume in the engine
 
 - `dispatchWithRetry` tries again 2 s after a failure. An order of category `media_key` gets one attempt.
-- The order confirmation tracker (spec 141) follows an order through the data of the same alias. No data uses the alias `key`, so nothing should be followed or replayed. A test proves it; if it fails, `media_key` becomes exempt, as `set_motion_sensitivity` is.
+- The order confirmation tracker (spec 141) holds a failed order when its integration is disconnected, even one that no data can confirm, and sends it again if the integration connects within 5 minutes. An unconfirmed order leaves again if its device comes back within an hour. `media_key` is exempt from the start, on both paths: neither followed nor held.
+- `set_volume` is followed and confirmed as today, but never sent again: it is not held on a dispatch failure, and its entry starts as already retried, as a gate impulse does (spec 188).
 - `ActivityBuffer.onOrderExecuted` skips `media_key`. The event itself is still emitted.
 
 ### New: `ui/src/components/equipments/MediaPlayerControls.tsx`
@@ -71,6 +79,10 @@ The rows of FR3, found by category first, then by alias for older bindings. `Med
 | Model      | `src/shared/media-player-contract.ts`, `ui/src/lib/media-player-contract.ts` | New: the contract                      |
 | Model      | `src/shared/constants.ts`                                                    | Expected type of `media_channel`: text |
 | Equipments | `src/equipments/equipment-manager.ts`                                        | Binding by category; one try for a key |
+| Equipments | `src/equipments/order-confirmation-tracker.ts`                               | Keys exempt; volume never sent again   |
+| Equipments | `src/equipments/intent-handlers.ts`                                          | On/off read by the helper              |
+| Model      | `src/shared/binding-candidates.ts`                                           | `on` filed as `generic`                |
+| UI         | `CompactEquipmentCard.tsx` (zone page)                                       | On/off read by the helper              |
 | Activity   | `src/activity/activity-buffer.ts`                                            | No line for a key                      |
 | UI         | `ui/src/components/equipments/bindingUtils.ts`                               | Binding by category                    |
 | UI         | `ui/src/components/equipments/MediaPlayerControls.tsx`                       | New: the controls                      |
@@ -84,6 +96,6 @@ The rows of FR3, found by category first, then by alias for older bindings. `Med
 
 ## Existing installations
 
-- No data changes. The aliases already bound (`power`, `input_source`, `mute`) are those of the contract.
+- No data changes. The aliases already bound (`input_source`, `mute`) are those of the contract. A boolean already bound as `power` keeps that alias and is still read as the on/off state.
 - A Samsung TV through SmartThings with its source or mute order bound: the tile opens the panel instead of switching. It gets volume and keys when its plugin declares them.
 - SmartThings declares its sources with an empty `enumValues`: FR4 keeps the five of today.
