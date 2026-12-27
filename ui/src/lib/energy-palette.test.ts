@@ -141,6 +141,60 @@ describe("energy palette: neighbouring series are told apart (spec 196, FR-E)", 
   });
 });
 
+// Spec 258: the home battery, beside the solar greens, the grid's slate and the
+// house's blue on Live, in Consumption and Production.
+describe("the home battery's violet (spec 258)", () => {
+  const NEIGHBOURS = [
+    "--solar-auto",
+    "--solar-injection",
+    "--solar-production",
+    "--solar-ink",
+    "--energy-hp",
+    "--energy-hc",
+    "--energy-grid",
+    "--energy-other",
+  ];
+  /** States: the battery's colour must never read as one. */
+  const ROLES = ["--orange-500", "--red-500", "--a-500", "--green-500"];
+
+  for (const theme of ["light", "dark"] as const) {
+    const battery = hex(theme, "--energy-battery");
+
+    it(`${theme}: stands on the card (>= 3:1)`, () => {
+      expect(ratio(battery, hex(theme, SURFACE))).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(NEIGHBOURS)(`${theme}: differs from %s by >= 30 deg of hue`, (token) => {
+      expect(hueGap(battery, hex(theme, token)), token).toBeGreaterThanOrEqual(30);
+    });
+
+    it.each(ROLES)(`${theme}: is far from the state %s`, (token) => {
+      expect(hueGap(battery, hex(theme, token)), token).toBeGreaterThanOrEqual(60);
+    });
+
+    it(`${theme}: no sub-meter beside it is violet, and neighbours still differ`, () => {
+      const kept = Array.from({ length: 6 }, (_, i) => paint(theme, pickSubmeterColor(i, true)));
+      expect(new Set(kept).size).toBe(6);
+      kept.forEach((c, i) => {
+        expect(hueGap(c, battery), c).toBeGreaterThanOrEqual(30);
+        const next = kept[(i + 1) % kept.length];
+        expect(ratio(c, next) >= 2 || hueGap(c, next) >= 30, `${c} / ${next}`).toBe(true);
+      });
+    });
+  }
+
+  it("is exposed to the components", () => {
+    expect(alias("energy-battery")).toBe("--energy-battery");
+  });
+
+  it("gives a meter the same colour on Live and in By usage", () => {
+    for (let i = 0; i < 14; i++)
+      expect(byUsageSeriesColor({ color: "#60A5FA", colorIndex: i }, true)).toBe(
+        pickSubmeterColor(i, true),
+      );
+  });
+});
+
 describe("series palette (sub-meters, phases, Analyse)", () => {
   for (const theme of ["light", "dark"] as const) {
     it(`${theme}: each series stands on the card (>= 3:1)`, () => {

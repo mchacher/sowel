@@ -1,0 +1,136 @@
+<div role="img" aria-label="Consumption 500&nbsp;W: all from the grid, importing 500&nbsp;W; no solar production.">
+<div aria-hidden="true">
+<div class="mb-4" data-testid="flow-headline">
+<div class="flex items-center gap-2 text-small text-text-secondary">
+<span class="w-2 h-2 rounded-full shrink-0" style="background: var(--color-energy-grid);" data-testid="flow-headline-dot">
+</span>Grid import</div>
+<div class="flex items-baseline gap-1.5 tabular-nums font-semibold text-value leading-tight text-text">
+<span>500</span>
+<span class="text-lead font-semibold text-text-tertiary">W</span>
+</div>
+<p class="text-small text-text-secondary mt-0.5">No solar production</p>
+</div>
+</div>
+<div class="@container max-w-[600px] mx-auto">
+<div class="relative h-[280px] @lg:h-auto @lg:aspect-[54/29]" aria-hidden="true">
+<svg viewBox="0 0 540 290" preserveAspectRatio="none" class="absolute inset-0 w-full h-full overflow-visible">
+<path d="M 480 180 V 75 Q 480 65 470 65 H 270" fill="none" stroke="var(--color-border)" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke">
+</path>
+<path d="M 480 180 V 255 Q 480 270 470 270 H 70 Q 60 270 60 255 V 180" fill="none" stroke="var(--color-border)" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke">
+</path>
+<g style="--flow-c: var(--color-energy-grid); --rw: 5px; --rw-wide: 6px;" data-edge="leftToFocal" data-width="6">
+<path d="M 60 180 V 75 Q 60 65 70 65 H 270" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke" class="flow-halo [stroke-width:calc(var(--rw)+9px)] @lg:[stroke-width:calc(var(--rw-wide)+9px)]">
+</path>
+<path d="M 60 180 V 75 Q 60 65 70 65 H 270" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke" class="flow-band [stroke-width:var(--rw)] @lg:[stroke-width:var(--rw-wide)]" data-testid="flow-ribbon">
+</path>
+<g data-rate="2.59">
+<path d="M 60 180 V 75 Q 60 65 70 65 H 270" fill="none" stroke="var(--color-energy-grid)" stroke-opacity="0.3" stroke-linecap="round" vector-effect="non-scaling-stroke" class="flow-wave [stroke-width:var(--rw)] @lg:[stroke-width:var(--rw-wide)]" stroke-dasharray="19 112 19 0" data-testid="flow-wave">
+</path>
+<path d="M 60 180 V 75 Q 60 65 70 65 H 270" fill="none" stroke="var(--color-energy-grid)" stroke-opacity="0.55" stroke-linecap="round" vector-effect="non-scaling-stroke" class="flow-wave [stroke-width:var(--rw)] @lg:[stroke-width:var(--rw-wide)]" stroke-dasharray="11.4 127.2 11.4 0" data-testid="flow-wave">
+</path>
+<path d="M 60 180 V 75 Q 60 65 70 65 H 270" fill="none" stroke="var(--color-energy-grid)" stroke-opacity="1" stroke-linecap="round" vector-effect="non-scaling-stroke" class="flow-wave [stroke-width:var(--rw)] @lg:[stroke-width:var(--rw-wide)]" stroke-dasharray="5.7 138.6 5.7 0" data-testid="flow-wave">
+</path>
+</g>
+</g>
+</svg>
+<div class="absolute z-10 -translate-x-1/2 -translate-y-1/2" style="left: 50%; top: 22.4138%;" data-slot="focal">
+<div class="absolute bottom-full left-1/2 -translate-x-1/2 w-max bg-surface pb-1 px-1">
+<div class="font-medium text-text-tertiary leading-tight whitespace-nowrap text-caption @lg:text-small ">Consumption</div>
+</div>
+<div class="relative flex justify-center bg-surface w-[100px] @lg:w-[128px]">
+<span class="flex " data-testid="flow-node-icon" style="color: var(--color-energy-hp);">
+<svg class="w-11 h-11 @lg:w-14 @lg:h-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3 L20 11 Q21 12 20 13 L20 19 Q20 20 19 20 L5 20 Q4 20 4 19 L4 13 Q3 12 4 11 Z">
+</path>
+<g transform="translate(12 13) scale(0.42) translate(-12 -12)">
+<path d="M6.09 13.28H9.18V20.48C9.18 22.16 10.09 22.5 11.2 21.24L18.77 12.64C19.7 11.59 19.31 10.72 17.9 10.72H14.81V3.52C14.81 1.84 13.9 1.5 12.79 2.76L5.22 11.36C4.3 12.42 4.69 13.28 6.09 13.28Z" stroke-width="1.5" vector-effect="non-scaling-stroke">
+</path>
+</g>
+</svg>
+</span>
+<svg width="9.75" height="15" viewBox="0 0 9.75 15" class="absolute pointer-events-none right-full top-1/2 -translate-y-1/2 block @lg:hidden" data-testid="flow-end-cap" data-edge="leftToFocal" data-size="narrow">
+<rect width="9.75" height="15" fill="var(--color-surface)">
+</rect>
+<polygon points="0,0 9.75,7.5 0,15" fill="var(--color-energy-grid)">
+</polygon>
+</svg>
+<svg width="10.3" height="16" viewBox="0 0 10.3 16" class="absolute pointer-events-none right-full top-1/2 -translate-y-1/2 hidden @lg:block" data-testid="flow-end-cap" data-edge="leftToFocal" data-size="wide">
+<rect width="10.3" height="16" fill="var(--color-surface)">
+</rect>
+<polygon points="0,0 10.3,8 0,16" fill="var(--color-energy-grid)">
+</polygon>
+</svg>
+</div>
+<div class="absolute top-full left-1/2 -translate-x-1/2 w-max bg-surface pt-1 px-1 flex flex-col items-center gap-1">
+<div class="flex flex-col items-center gap-1 ">
+<div class="tabular-nums font-semibold leading-none flex items-baseline whitespace-nowrap text-text text-title @lg:text-display gap-1">
+<span>495</span>
+<span class="text-micro text-text-tertiary font-semibold">W</span>
+</div>
+<div class="w-[76px] @lg:w-[96px] mt-1" aria-hidden="true" data-testid="flow-share-bar">
+<div class="flex gap-0.5 h-1.5 rounded-full overflow-hidden bg-(--n-100)">
+<span class="h-full rounded-full" data-share="1" style="flex: 1 1 0px; background: var(--color-energy-grid);">
+</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="absolute z-10 -translate-x-1/2 -translate-y-1/2" style="left: 11.1111%; top: 56.8966%;" data-slot="left">
+<div class="absolute bottom-full left-1/2 -translate-x-1/2 w-max bg-surface pb-1 px-1">
+<div class="font-medium text-text-tertiary leading-tight whitespace-nowrap text-micro @lg:text-small ">Grid</div>
+</div>
+<div class="relative flex justify-center bg-surface px-1">
+<span class="flex " data-testid="flow-node-icon" style="color: var(--color-energy-grid);">
+<svg class="w-9 h-9 @lg:w-10 @lg:h-10" viewBox="-60 -60 605 605" fill="currentColor" aria-hidden="true">
+<path d="M 485 141.748 V 101.926 Q 485 76.926 462.075 66.926 L 331.569 10 Q 308.644 0 283.644 0 H 201.356 Q 176.356 0 153.431 10 L 22.925 66.926 Q 0 76.926 0 101.926 V 141.748 H 159.45 L 67.511 455 H 0 V 460 Q 0 485 25 485 H 460 Q 485 485 485 460 V 455 H 417.489 L 325.55 141.748 H 485 Z M 194.485 111.748 V 45 Q 194.485 30 209.485 30 H 275.514 Q 290.514 30 290.514 45 V 111.748 H 194.485 Z M455,111.748H320.515v-73.84L455,96.57V111.748z M30,96.57l134.485-58.663v73.84H30V96.57z M372.125,455h-259.25L242.5,313.804L372.125,455z M262.863,291.624l57.142-62.243l53.706,182.985L262.863,291.624z M111.289,412.366l53.706-182.985l57.142,62.243L111.289,412.366z M310.139,195.766L242.5,269.442l-67.639-73.676l15.854-54.018h103.569L310.139,195.766z">
+</path>
+</svg>
+</span>
+</div>
+<div class="absolute top-full left-1/2 -translate-x-1/2 w-max bg-surface pt-1 px-1 flex flex-col items-center gap-1">
+<div class="flex flex-col items-center gap-1 ">
+<div class="tabular-nums font-semibold leading-none flex items-baseline whitespace-nowrap text-text text-body @lg:text-title gap-0.5 @lg:gap-1">
+<span>500</span>
+<span class="text-micro text-text-tertiary font-semibold">W</span>
+</div>
+<div class="text-micro text-text-tertiary leading-none whitespace-nowrap">import</div>
+</div>
+</div>
+</div>
+<div class="absolute z-10 -translate-x-1/2 -translate-y-1/2" style="left: 88.8889%; top: 56.8966%;" data-slot="right">
+<div class="absolute bottom-full left-1/2 -translate-x-1/2 w-max bg-surface pb-1 px-1">
+<div class="font-medium text-text-tertiary leading-tight whitespace-nowrap text-micro @lg:text-small opacity-40">Production</div>
+</div>
+<div class="relative flex justify-center bg-surface px-1">
+<span class="flex opacity-40" data-testid="flow-node-icon" style="color: var(--color-solar-ink);">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9 @lg:w-10 @lg:h-10" aria-hidden="true">
+<path d="M3.5 5 Q3 5 3 5.5 L3 18.5 Q3 19 3.5 19 L20.5 19 Q21 19 21 18.5 L21 5.5 Q21 5 20.5 5 Z">
+</path>
+<line x1="7.5" y1="5" x2="7.5" y2="19">
+</line>
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="16.5" y1="5" x2="16.5" y2="19">
+</line>
+<line x1="3" y1="9.66" x2="21" y2="9.66">
+</line>
+<line x1="3" y1="14.33" x2="21" y2="14.33">
+</line>
+<line x1="12" y1="19.5" x2="12" y2="21.5">
+</line>
+</svg>
+</span>
+</div>
+<div class="absolute top-full left-1/2 -translate-x-1/2 w-max bg-surface pt-1 px-1 flex flex-col items-center gap-1">
+<div class="flex flex-col items-center gap-1 opacity-40">
+<div class="tabular-nums font-semibold leading-none flex items-baseline whitespace-nowrap text-text text-body @lg:text-title gap-0.5 @lg:gap-1">
+<span>5</span>
+<span class="text-micro text-text-tertiary font-semibold">W</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

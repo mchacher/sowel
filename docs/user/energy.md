@@ -112,6 +112,17 @@ On a wide screen (from 1024 px), the flow and the consumption breakdown sit side
 
 Tiles are hidden when their underlying equipment is not configured: with no production meter, only Grid and Consumption are shown.
 
+#### With a home battery { #live-battery }
+
+A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. At rest it shows the level alone.
+
+- **The house's consumption leaves the charge out.** 4.2 kW of sun, 1.9 kW of them into the battery and 780 W exported make a house that consumes 1.5 kW. The breakdown uses the same total.
+- **The top line says what the battery does**: "The house consumes 1.5 kW and the battery charges at 1.9 kW", or "The sun covers 30% of the 2.4 kW consumed, the battery 33%". A night on the battery reads **Self-powered**.
+- **The grid counts as balanced under 50 W**, instead of 5 W: a battery follows the house with a small lag, and those few watts are neither an import nor an export.
+- **The bars have up to three parts**: grid, battery and sun under the consumption; house, battery and grid under the production.
+- **Without a production meter**, the production box stays, greyed out.
+- **The loads of the breakdown leave violet to the battery**, so from the fourth load on their colors change the day a battery is added.
+
 A banner appears above the diagram when a reading can no longer be trusted, one line per source and
 each with its own age. It says one of three things:
 
@@ -126,6 +137,10 @@ each with its own age. It says one of three things:
   holds all night, and anything under an hour, so an inverter sitting on its clipping plateau
   through a clear noon says nothing.
 - **"no connection for 20 min"**: the meter's device has dropped off the network altogether.
+
+A home battery is watched like the meters, with one difference: at rest it may hold 0 W for hours
+without sending anything, and that raises nothing. It is never called stuck either, since a battery
+charging at its limit holds one value for a long time.
 
 Only the power readings the diagram draws are watched, so a meter that is merely late on a voltage
 or energy reading raises nothing here.

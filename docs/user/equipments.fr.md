@@ -48,14 +48,14 @@ Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctio
 
 Chaque type appartient à une **famille** : ce sur quoi l'équipement agit ou ce qu'il mesure. La vue d'une pièce regroupe les équipements par famille, une section chacune, qui porte son nom, et la famille colore le titre de la section et le carré de l'icône de l'équipement.
 
-| Famille (couleur)      | Types                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| **Éclairages** (ambre) | lumières marche/arrêt, à variateur et couleur                                                 |
-| **Ouvrants** (indigo)  | volet, store banne, porte, fenêtre, portail, volet de piscine                                 |
-| **Climat** (brique)    | thermostat, radiateur, VMC                                                                    |
-| **Eau** (turquoise)    | vanne d'eau, pompe de piscine, pompe à chaleur de piscine, chauffe-eau                        |
-| **Énergie** (vert)     | compteurs d'énergie, panneau photovoltaïque, onduleur, borne de recharge, véhicule électrique |
-| **Capteurs** (violet)  | capteur, station météo, prévisions météo, caméra                                              |
+| Famille (couleur)      | Types                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Éclairages** (ambre) | lumières marche/arrêt, à variateur et couleur                                                                      |
+| **Ouvrants** (indigo)  | volet, store banne, porte, fenêtre, portail, volet de piscine                                                      |
+| **Climat** (brique)    | thermostat, radiateur, VMC                                                                                         |
+| **Eau** (turquoise)    | vanne d'eau, pompe de piscine, pompe à chaleur de piscine, chauffe-eau                                             |
+| **Énergie** (vert)     | compteurs d'énergie, panneau photovoltaïque, onduleur, batterie domestique, borne de recharge, véhicule électrique |
+| **Capteurs** (violet)  | capteur, station météo, prévisions météo, caméra                                                                   |
 
 Les lecteurs multimédia, l'électroménager, les prises et relais, les boutons et télécommandes, et les afficheurs n'ont pas de famille : ils ont leurs propres sections (**Multimédia**, **Électroménager**, **Prises**, **Commandes**, **Afficheurs**), sans couleur.
 
@@ -249,6 +249,16 @@ Panneau solaire ou autre source de production. Un seul autorisé par système.
 - **Contrôles :** Affichage de la production avec calcul d'autoconsommation
 - **Données attendues :** puissance de production, production cumulée
 
+#### Batterie domestique { #home-battery }
+
+Une **batterie domestique** stocke l'électricité de toute la maison : elle se charge sur le soleil ou sur le réseau, et rend l'énergie plus tard. Sa tuile, sa ligne et sa fiche disent les trois mêmes choses : ce qu'elle fait (**En charge**, **En décharge** ou **Au repos**, sous 5 W), la puissance sans signe, et le niveau. L'éclair de son icône n'apparaît que pendant la charge. Sa fiche ajoute ce que le fabricant remonte en plus, comme la température ou le nombre de cycles, et la [vue En direct](energy.md#live-battery) donne à la batterie sa propre case.
+
+- **Données attendues :** puissance, positive en charge et négative en décharge ; niveau en %. Une batterie qui ne remonte pas son niveau fonctionne sans.
+- **Vérifiez le sens une fois**, sur la fiche : si l'application du fabricant dit le contraire, le plugin envoie le mauvais signe, et la consommation de la maison est fausse avec lui.
+- **Une batterie qui ne répond plus** affiche « – » et l'âge de son dernier relevé à la place de la puissance, et garde son dernier niveau. Une batterie au repos peut rester silencieuse à 0 W : elle affiche toujours **Au repos**.
+
+Sowel affiche la batterie et ne la commande pas. Le type n'est pas encore proposé dans le formulaire de création.
+
 #### Véhicule électrique
 
 Un **véhicule électrique** est une voiture électrique ou hybride rechargeable, lue depuis le cloud du constructeur. Sa carte dessine la voiture comme sa propre jauge : la carrosserie se remplit avec le niveau de batterie (ambre pendant la charge, rouge sous 20 %), et une borne avec son câble apparaît tant que la voiture est branchée. Dessous viennent le niveau de batterie, l'autonomie électrique, l'état de charge (_Branché_, _En attente de courant_, _En charge_…) et, quand le dernier relevé de la voiture a plus de 15 minutes, son ancienneté : une voiture endormie ne remonte rien, et un niveau de batterie ancien n'est pas celui d'aujourd'hui. Sa fiche ajoute les boutons **Réveiller** et **Démarrer la charge** et un réglage de la limite de charge quand la voiture le permet, ainsi qu'un petit bouton de relecture qui lit aussitôt le dernier relevé de la voiture (il ne réveille pas une voiture endormie), et montre la limite de charge sur la barre de batterie. Un clic sur la carte ouvre cette fiche, sur ordinateur comme sur mobile.
@@ -397,7 +407,7 @@ Dans la liste, un équipement dont aucun appareil ne répond est marqué « Déc
 
 Cliquez sur n'importe quel équipement pour voir sa page de détail. Elle met d'abord ce qui sert, et la configuration en dernier :
 
-- **Usage** : l'en-tête donne le type et la pièce (« Thermostat · Salon »), puis viennent les contrôles adaptés au type (valeur, consigne, mode, boutons), la commande temporisée quand elle est réglée, les recharges d'une voiture ou d'une borne, et le **graphique d'historique**, ouvert sur la série principale des dernières 24 heures (température d'un thermostat, puissance d'une borne, position d'un volet, batterie d'une voiture). Les réglages fins restent repliés : les **Autres réglages** d'un thermostat (ouverts ou fermés, mémorisé par équipement), les **Détails de la borne**. Le graphique permet toujours de choisir une autre série ou une autre durée.
+- **Usage** : l'en-tête donne le type et la pièce (« Thermostat, Salon »), puis viennent les contrôles adaptés au type (valeur, consigne, mode, boutons), la commande temporisée quand elle est réglée, les recharges d'une voiture ou d'une borne, et le **graphique d'historique**, ouvert sur la série principale des dernières 24 heures (température d'un thermostat, puissance d'une borne, position d'un volet, puissance d'une batterie domestique, batterie d'une voiture). Les réglages fins restent repliés : les **Autres réglages** d'un thermostat (ouverts ou fermés, mémorisé par équipement), les **Détails de la borne**. Le graphique permet toujours de choisir une autre série ou une autre durée.
 - **Énergie** : sur un compteur ou un équipement mesuré, une seule carte avec les cumuls d'énergie et les mesures électriques en direct.
 - **Configuration** (administrateurs) : une carte en bas de page. Chaque réglage y est une ligne repliée qui dit où il en est (« Commande temporisée · Désactivée ») : confirmation avant action, suivi du résultat des ordres, accès partagés, commande temporisée, inversion du sens, déjà compté par, pilotage énergie, actions du bouton, puis les appareils, l'historique et les liaisons. Un **?** à côté d'un réglage l'explique. **Supprimer l'équipement** est au pied de cette carte ; **Modifier** reste dans l'en-tête.
 
