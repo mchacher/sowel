@@ -41,7 +41,7 @@
   --green-50:#E6F7EE; --green-500:#13794A; --green-700:#0E6B3F; /* success: connected, done, active */
   --info-50:#E0EFFA;  --info-500:#247EB5; --info-700:#1D6A9A;    /* informational: humidity, contacts (700 = text) */
   --orange-50:#FDF1E7; --orange-500:#E8730C; --orange-700:#A85500; /* warning: needs attention, not a fault */
-  --red-50:#FBE9E1;   --red-500:#B42318;                          /* error: fault, failure, offline, destructive */
+  --red-50:#FBE9E1;   --red-500:#B42318;                          /* error: fault, failure, leak, destructive */
   --on-status:#FFFFFF;                                            /* text on a success/error/warning-ink fill */
 
   /* Energy palette (spec 148) — shared by the production/energy charts and the

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
-import { Camera, RefreshCw, Video, VideoOff, Siren, Lightbulb, WifiOff } from "lucide-react";
+import { Camera, CameraOff, RefreshCw, Video, VideoOff, Siren, Lightbulb } from "lucide-react";
 import type {
   DataBindingWithValue,
   OrderBindingWithDetails,
@@ -363,7 +363,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
         {live ? (
           liveError ? (
             <div className="flex flex-col items-center gap-2 px-4 text-center">
-              <WifiOff size={28} strokeWidth={1.5} className="text-error" />
+              <CameraOff size={28} strokeWidth={1.5} className="text-white/40" />
               <p className="text-small font-medium text-white">{t("cameras.live.error")}</p>
               <button
                 onClick={() => {
@@ -390,7 +390,7 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
           <img src={snapshotUrl} alt="" className="w-full h-full object-contain" />
         ) : snapshotError ? (
           <div className="flex flex-col items-center gap-2 px-4 text-center">
-            <WifiOff size={28} strokeWidth={1.5} className="text-error" />
+            <CameraOff size={28} strokeWidth={1.5} className="text-white/40" />
             <p className="text-small font-medium text-white">{t("cameras.snapshot.error")}</p>
             <button
               onClick={refreshSnapshot}

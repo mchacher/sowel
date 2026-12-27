@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { THEME_COLOR } from "../theme";
+import { OFFLINE_CARD, OFFLINE_TEXT } from "../components/equipments/useShownOffline";
 import { classNames } from "./classname-scan";
 
 // Spec 196, FR-4 (slice 4) — colour roles. The ratios are computed from
@@ -157,6 +158,14 @@ describe.each(["light", "dark"] as Theme[])("colour roles, %s theme", (theme) =>
     // the surface, which is close enough to the n-50 step to stand for it.
     const back = bg === "border-light-solid" ? hex(theme, "--n-50") : resolve(theme, bg);
     expect(ratio(resolve(theme, fg), back)).toBeGreaterThanOrEqual(min);
+  });
+
+  // An offline card steps back to 75 %, its texts too (OFFLINE_CARD, OFFLINE_TEXT).
+  it.each(["text", "text-secondary"])("%s still reads on an offline card", (name) => {
+    expect(OFFLINE_CARD).toContain("bg-surface/75");
+    expect(OFFLINE_TEXT).toBe("opacity-75");
+    const card = mix(resolve(theme, "surface"), resolve(theme, "background"), 0.75);
+    expect(ratio(mix(resolve(theme, name), card, 0.75), card)).toBeGreaterThanOrEqual(TEXT);
   });
 
   it("keeps attention and fault apart (orange is not red)", () => {

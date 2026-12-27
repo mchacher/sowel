@@ -17,6 +17,7 @@ import { familyOf, tileClasses } from "../../lib/equipment-family";
 import { shownStatus } from "../../lib/shown-status";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
+import { OFFLINE_CARD, OFFLINE_TEXT } from "./useShownOffline";
 import type { Translate } from "../../i18n/translate";
 
 interface EquipmentCardProps {
@@ -69,6 +70,7 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
     <div
       className={`
         card flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-3
+        ${offline ? OFFLINE_CARD : ""}
       `}
     >
       {/* Icon */}
@@ -87,16 +89,24 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
         state={equipmentLinkState(t("nav.equipments"), "/equipments")}
         className="flex-1 min-w-0 hover:opacity-80"
       >
-        <div className="text-body font-medium text-text truncate">{equipment.name}</div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-text-tertiary">
+        <div className={`text-body font-medium text-text truncate ${offline ? OFFLINE_TEXT : ""}`}>
+          {equipment.name}
+        </div>
+        <div
+          className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption ${
+            offline ? "text-text-secondary" : "text-text-tertiary"
+          }`}
+        >
           <span>
-            {t(TYPE_LABELS[equipment.type])}
-            {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
-            {!equipment.enabled && `, ${t("common.disabled")}`}
-            {equipment.type === "display" &&
-              equipment.enabled &&
-              displayBrightnessSummary(equipment, t) &&
-              `, ${displayBrightnessSummary(equipment, t)}`}
+            <span className={offline ? OFFLINE_TEXT : ""}>
+              {t(TYPE_LABELS[equipment.type])}
+              {equipment.dataBindings.length === 0 && `, ${t("equipments.noBindings")}`}
+              {!equipment.enabled && `, ${t("common.disabled")}`}
+              {equipment.type === "display" &&
+                equipment.enabled &&
+                displayBrightnessSummary(equipment, t) &&
+                `, ${displayBrightnessSummary(equipment, t)}`}
+            </span>
             {annexOrders.note && <span className="text-warning-ink">, {annexOrders.note}</span>}
           </span>
           {/* With the type, so it wraps below it on a narrow card (#1499). */}
@@ -104,6 +114,7 @@ export function EquipmentCard({ equipment, onExecuteOrder: execute }: EquipmentC
             status={status}
             reason={equipment.statusReason}
             iconOnly={status === "degraded"}
+            className={offline ? OFFLINE_TEXT : ""}
           />
         </div>
       </Link>

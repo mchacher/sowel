@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useCardPrimaryAction } from "./card-primary-action";
 import { TileOrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { TileEquipmentContext } from "../equipments/order-outcome";
+import { OFFLINE_CARD, OFFLINE_TEXT } from "../equipments/useShownOffline";
 import { equipmentLinkState } from "../../lib/equipment-origin";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { CardModePills } from "./CardModePills";
@@ -18,6 +19,8 @@ interface WidgetCardProps {
   onClick?: () => void;
   /** Absolutely placed in the top-right corner (the mobile tap glyph, spec 196). */
   corner?: ReactNode;
+  /** The equipment is offline: the tile steps back. */
+  muted?: boolean;
   children: ReactNode;
 }
 
@@ -48,6 +51,7 @@ export function WidgetCard({
   className = "",
   onClick,
   corner,
+  muted = false,
   children,
 }: WidgetCardProps) {
   const cardAction = useCardPrimaryAction(onClick);
@@ -66,7 +70,7 @@ export function WidgetCard({
     <div
       className={`card relative p-3 flex flex-col h-[160px] sm:h-[240px] overflow-hidden ${
         onClick ? "cursor-pointer active:scale-[0.98] transition-transform" : ""
-      } ${className}`}
+      } ${muted ? OFFLINE_CARD : ""} ${className}`}
       {...cardAction}
     >
       <div className={`relative mb-2 text-center ${corner ? "px-4 sm:px-0" : ""}`}>
@@ -74,17 +78,29 @@ export function WidgetCard({
           <Link
             to={`/equipments/${equipmentId}`}
             state={equipmentLinkState(t("nav.dashboard"), "/dashboard")}
-            className="block text-lead font-semibold text-text truncate leading-tight hover:text-primary hover:underline underline-offset-2"
+            className={`block text-lead font-semibold text-text truncate leading-tight hover:text-primary hover:underline underline-offset-2 ${
+              muted ? OFFLINE_TEXT : ""
+            }`}
           >
             {label}
           </Link>
         ) : (
-          <span className="block text-lead font-semibold text-text truncate leading-tight">
+          <span
+            className={`block text-lead font-semibold text-text truncate leading-tight ${
+              muted ? OFFLINE_TEXT : ""
+            }`}
+          >
             {label}
           </span>
         )}
         {sublabel && (
-          <span className="block text-micro text-text-tertiary truncate">{sublabel}</span>
+          <span
+            className={`block text-micro truncate ${
+              muted ? `text-text-secondary ${OFFLINE_TEXT}` : "text-text-tertiary"
+            }`}
+          >
+            {sublabel}
+          </span>
         )}
         {/* Spec 188 — what became of the last tracked order (gate, cover).
             Renders nothing outside an equipment tile or without a tracked order. */}
