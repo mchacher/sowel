@@ -1,12 +1,13 @@
 /** #1578: one offline tile for every equipment type, on a computer and on a phone. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen } from "../../test-utils";
+import { cleanup, fireEvent, render, screen } from "../../test-utils";
 import * as api from "../../api";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAnnexes } from "../../store/useAnnexes";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
 import { WidgetGrid } from "./WidgetGrid";
+import { EquipmentDetailSheet } from "./WidgetDetailSheet";
 import { OFFLINE_EXCEPTIONS } from "./offline-tile";
 import type { DashboardWidget, EquipmentType, EquipmentWithDetails } from "../../types";
 
@@ -201,5 +202,53 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
       fireEvent.click(cancel);
       expect(api.cancelTimedCommand).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("the panel says what its tile says (#1585)", () => {
+  beforeEach(() => vi.mocked(useIsMobile).mockReturnValue(false));
+
+  /** Opens the panel, and says whether the type has one. */
+  function open(equipment: EquipmentWithDetails) {
+    render(
+      <MemoryRouter>
+        <EquipmentDetailSheet
+          widget={{ id: "w", type: "equipment", equipmentId: "e" } as unknown as DashboardWidget}
+          equipment={equipment}
+          onExecuteOrder={send}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    return screen.queryByRole("heading", { name: "Thing" }) !== null;
+  }
+
+  // The others have no panel: a type that gets one leaves this list, and is then checked.
+  const NO_PANEL: EquipmentType[] = [
+    "light_onoff",
+    "water_heater",
+    "energy_meter",
+    "main_energy_meter",
+    "energy_production_meter",
+    "solar_panel",
+    "media_player",
+    "water_valve",
+    "pool_pump",
+    "display",
+    "ups",
+  ];
+
+  it.each(TYPES)("%s: the badge when offline, nothing when online", (type) => {
+    expect(open(make(type))).toBe(!NO_PANEL.includes(type));
+    expect(screen.queryAllByText("Disconnected")).toHaveLength(NO_PANEL.includes(type) ? 0 : 1);
+    cleanup();
+    open(make(type, { status: "online" }));
+    expect(screen.queryByText("Disconnected")).toBeNull();
+  });
+
+  it("the annex of the equipment is unreachable", () => {
+    useAnnexes.setState({ loaded: true, annexes: [{ id: "a", status: "unreachable" }] as never });
+    open(make("shutter", { status: "online", annexId: "a" }));
+    expect(screen.getByText("Disconnected")).toBeTruthy();
   });
 });

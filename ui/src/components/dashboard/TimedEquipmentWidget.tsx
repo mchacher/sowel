@@ -154,7 +154,11 @@ export function TimedEquipmentWidget({
           )}
         </div>
 
-        <div className="shrink-0 flex flex-wrap justify-center gap-1 pt-1">
+        {/* Offline, the badge takes a line of its own on a phone: the padding gives way,
+            or the shell would cut the buttons (#1585). */}
+        <div
+          className={`shrink-0 flex flex-wrap justify-center ${offline ? "gap-0.5 sm:gap-1 sm:pt-1" : "gap-1 pt-1"}`}
+        >
           {offline && <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />}
           {running ? (
             <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-active-bg text-active-ink">
@@ -173,7 +177,9 @@ export function TimedEquipmentWidget({
           )}
         </div>
 
-        <div className="shrink-0 flex justify-center gap-3 pt-1">
+        <div
+          className={`shrink-0 flex justify-center gap-3 ${offline ? "pt-0.5 sm:pt-1" : "pt-1"}`}
+        >
           <button
             onClick={arm}
             disabled={busy || editMode || inert || offline}

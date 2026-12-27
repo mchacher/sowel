@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Power, Loader2, Droplets, Battery, AlertTriangle, Play } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
+import { useShownOffline } from "./useShownOffline";
 import { formatPercent } from "../../lib/format";
 import { btnSecondarySm } from "../ui/buttons";
 
@@ -72,6 +73,11 @@ export function WaterValveControl({
   const statusBinding = equipment.dataBindings.find((b) => b.alias === "status");
 
   const isOn = stateBinding?.value === true || stateBinding?.value === "ON";
+  // #1585: as LightControl. Offline, the last state is not current: grey, the
+  // button names its action, and the last flow is not shown.
+  const offline = useShownOffline(equipment);
+  const shownOpen = isOn && !offline;
+  const actionLabel = t(isOn ? "controls.close" : "controls.open");
 
   const flow = flowBinding && typeof flowBinding.value === "number" ? flowBinding.value : null;
   const battery =
@@ -149,20 +155,20 @@ export function WaterValveControl({
     if (!hasStateOrder) return null;
     return (
       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-        {withReadings && flow !== null && isOn && <FlowReading flow={flow} />}
+        {withReadings && flow !== null && shownOpen && <FlowReading flow={flow} />}
         <button
           onClick={handleToggle}
           disabled={executing || !equipment.enabled}
           className={`
             p-2 rounded-sm transition-colors duration-150 cursor-pointer
             ${
-              isOn
+              shownOpen
                 ? "bg-active text-on-active hover:bg-active/80"
                 : "bg-border-light text-text-tertiary hover:bg-border hover:text-text-secondary"
             }
             disabled:opacity-50 disabled:cursor-not-allowed
           `}
-          title={isOn ? t("water.closed") : t("water.open")}
+          title={actionLabel}
         >
           {executing ? (
             <Loader2 size={16} className="animate-spin" />
@@ -189,7 +195,7 @@ export function WaterValveControl({
               flex items-center gap-2 px-4 py-2 rounded-sm text-small font-medium
               transition-colors duration-150
               ${
-                isOn
+                shownOpen
                   ? "bg-active text-on-active hover:bg-active/80"
                   : "bg-border-light text-text-secondary hover:bg-border hover:text-text"
               }
@@ -201,11 +207,11 @@ export function WaterValveControl({
             ) : (
               <Power size={16} strokeWidth={1.5} />
             )}
-            {isOn ? t("water.open") : t("water.closed")}
+            {offline ? actionLabel : isOn ? t("water.open") : t("water.closed")}
           </button>
 
           {/* Live flow inline when open */}
-          {flow !== null && isOn && (
+          {flow !== null && shownOpen && (
             <div className="flex items-center gap-1.5 text-text-secondary">
               <Droplets size={14} strokeWidth={1.5} />
               <span className="text-body font-semibold tabular-nums">{flow}</span>
