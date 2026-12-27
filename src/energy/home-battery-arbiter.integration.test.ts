@@ -139,7 +139,9 @@ describe("a home battery on the real engine (spec 258)", () => {
     run(300, 0, 2500);
     expect(heater.status()).toBe("granted");
     db.prepare("UPDATE devices SET status = 'offline' WHERE id = 'victron'").run();
-    run(20, 0, null);
+    run(60, 0, null);
+    expect(heater.status()).toBe("granted"); // a short dropout stops nothing
+    run(90, 0, null);
     expect(heater.status()).toBe("pending");
   });
 

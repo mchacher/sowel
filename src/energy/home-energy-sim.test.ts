@@ -360,9 +360,9 @@ describe("the stored series with a battery", () => {
     });
     house.runUntil(24).stop();
     const discharged = house.series(BATTERY, "discharged");
-    // 280 W held for the 10 minutes of its budget, not at all when offline.
+    // 280 W held for the 10 minutes of its budget, for two minutes when offline.
     // (The battery wanders by 50 W, so the reading held is 230 to 330 W.)
-    within(sum(discharged, hours(10, 11)), offline ? 0 : (280 * BATTERY_GAIN) / 6, 20);
+    within(sum(discharged, hours(10, 11)), (280 * BATTERY_GAIN) / (offline ? 30 : 6), 20);
     expect([...discharged.keys()].some(hours(10.2, 10.99))).toBe(false);
     // The bill does not depend on the battery's readings.
     // Little is bought: a tick falling in the next minute weighs a few Wh.

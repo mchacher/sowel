@@ -118,15 +118,37 @@ describe("ArbiterSettings", () => {
   it.each([
     ["before the first charger", [HEATER, CAR], ["heater", "car"], ["heater", "battery", "car"]],
     ["last without one", [HEATER], ["heater"], ["heater", "battery"]],
-  ])("places a new battery %s, and saves it", async (_name, loads, stored, expected) => {
+  ])("shows a new battery %s, and saves nothing", async (_name, loads, stored, expected) => {
     await renderCard([GRID, BATTERY, ...loads], stored);
-    await waitFor(() => expect(saved()).toEqual([expected]));
+    expect(lines().map((l) => l!.match(/The \w+?(?=Runs|Deferrable)/)![0].slice(4))).toEqual(
+      expected,
+    );
+    expect(saved()).toEqual([]);
   });
 
-  it("shows and saves the arbiter's own order: unlisted devices above the battery, a car below", async () => {
+  it("does not place the battery by opening the page: a load declared later goes above it", async () => {
+    const pump = eq("pump", "pool_pump", 1000);
+    const first = await renderCard([GRID, BATTERY, HEATER]);
+    await waitFor(() => expect(saved()).toEqual([["heater"]]));
+    first.unmount();
+    await renderCard([GRID, BATTERY, HEATER, pump], saved()[0]);
+    expect(lines().map((l) => l!.slice(0, 9))).toEqual(["1.The hea", "2.The pum", "3.The bat"]);
+    await waitFor(() => expect(saved().at(-1)).toEqual(["heater", "pump"]));
+  });
+
+  it("shows the arbiter's own order, and saves the loads: devices above the battery, a car below", async () => {
     const pump = eq("pump", "pool_pump", 1000);
     await renderCard([GRID, BATTERY, CAR, HEATER, pump], ["pump"]);
-    await waitFor(() => expect(saved()).toEqual([["pump", "heater", "battery", "car"]]));
+    await waitFor(() => expect(saved()).toEqual([["pump", "heater", "car"]]));
+    expect(lines()[2]).toContain("The battery");
+  });
+
+  it("takes the whole order shown as the user's once any row moves", async () => {
+    const user = userEvent.setup();
+    const pump = eq("pump", "pool_pump", 1000);
+    await renderCard([GRID, BATTERY, HEATER, pump, CAR], ["heater", "pump", "car"]);
+    await user.click(screen.getByRole("button", { name: "Move The pump up" }));
+    expect(saved()).toEqual([["pump", "heater", "battery", "car"]]);
   });
 
   it("gives no line to a disabled battery, and keeps the place it had", async () => {

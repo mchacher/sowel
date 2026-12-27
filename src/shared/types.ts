@@ -1492,6 +1492,9 @@ export interface ArbiterBatteryInfo {
   /** Whether the reading still stands. When it does not, the arbiter waits
    *  (`state` is `degraded`), as it does for a silent grid meter. */
   fresh: boolean;
+  /** Not fresh because the other meters contradict it: a repeated old power, or
+   *  a reversed sign. */
+  contradicted: boolean;
 }
 
 /** Read model of the arbiter for the API route and the UI (FR-10). */
