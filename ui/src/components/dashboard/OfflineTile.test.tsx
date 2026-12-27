@@ -194,7 +194,9 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
         make("gate", { timedCommand, timedAction } as unknown as Partial<EquipmentWithDetails>),
         timed,
       ).querySelector(".card") as HTMLElement;
-      expect(screen.getByText("Disconnected")).toBeTruthy();
+      // On a phone the badge is its icon alone: there is no room for the word (#1585).
+      expect(screen.getByRole("status", { name: "Disconnected" })).toBeTruthy();
+      expect(screen.queryByText("Disconnected") === null).toBe(mobile);
       const [extend, cancel] = [...tile.querySelectorAll("button")];
       fireEvent.click(tile);
       fireEvent.click(extend);
@@ -238,12 +240,15 @@ describe("the panel says what its tile says (#1585)", () => {
     "ups",
   ];
 
-  it.each(TYPES)("%s: the badge when offline, nothing when online", (type) => {
+  it.each(TYPES)("%s: the badge when offline or degraded, nothing when online", (type) => {
     expect(open(make(type))).toBe(!NO_PANEL.includes(type));
     expect(screen.queryAllByText("Disconnected")).toHaveLength(NO_PANEL.includes(type) ? 0 : 1);
     cleanup();
+    open(make(type, { status: "degraded" }));
+    expect(screen.queryAllByText("Degraded")).toHaveLength(NO_PANEL.includes(type) ? 0 : 1);
+    cleanup();
     open(make(type, { status: "online" }));
-    expect(screen.queryByText("Disconnected")).toBeNull();
+    expect(screen.queryByText(/Disconnected|Degraded/)).toBeNull();
   });
 
   it("the annex of the equipment is unreachable", () => {

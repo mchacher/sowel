@@ -10,6 +10,7 @@ import { armTimedCommand, cancelTimedCommand } from "../../api";
 import { TimedCountdown } from "../equipments/TimedCountdown";
 import { useEquipments } from "../../store/useEquipments";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { gatePressNeedsConfirm } from "./gate-confirm";
 import type { EquipmentWithDetails } from "../../types";
 
@@ -53,6 +54,7 @@ export function TimedEquipmentWidget({
   const { guardGate, element: confirmElement } = useGuardedAction();
 
   const offline = useTileOffline(equipment);
+  const isMobile = useIsMobile();
   const configured = equipment.timedCommand;
   const running = equipment.timedAction;
   const minutes = configured ? Math.round(configured.durationMs / 60_000) : 0;
@@ -154,12 +156,15 @@ export function TimedEquipmentWidget({
           )}
         </div>
 
-        {/* Offline, the badge takes a line of its own on a phone: the padding gives way,
-            or the shell would cut the buttons (#1585). */}
-        <div
-          className={`shrink-0 flex flex-wrap justify-center ${offline ? "gap-0.5 sm:gap-1 sm:pt-1" : "gap-1 pt-1"}`}
-        >
-          {offline && <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />}
+        <div className="shrink-0 flex flex-wrap justify-center gap-1 pt-1">
+          {/* Its word would take one more line on a phone, and the shell cut the buttons (#1585). */}
+          {offline && (
+            <EquipmentStatusBadge
+              status="offline"
+              reason={equipment.statusReason}
+              iconOnly={isMobile}
+            />
+          )}
           {running ? (
             <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-active-bg text-active-ink">
               <TimedCountdown action={running} />
@@ -177,9 +182,7 @@ export function TimedEquipmentWidget({
           )}
         </div>
 
-        <div
-          className={`shrink-0 flex justify-center gap-3 ${offline ? "pt-0.5 sm:pt-1" : "pt-1"}`}
-        >
+        <div className="shrink-0 flex justify-center gap-3 pt-1">
           <button
             onClick={arm}
             disabled={busy || editMode || inert || offline}

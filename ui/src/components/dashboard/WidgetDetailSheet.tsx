@@ -205,7 +205,7 @@ export function EquipmentDetailSheet({
   const offline = useShownOffline(equipment);
   const aside = (
     <>
-      {/* #1585: on the panel of every type, so that it says what its tile says. */}
+      {/* #1585: on the panel of every type, offline like its tile, or degraded. */}
       <EquipmentStatusBadge
         status={offline ? "offline" : shownStatus(equipment)}
         reason={equipment.statusReason}
