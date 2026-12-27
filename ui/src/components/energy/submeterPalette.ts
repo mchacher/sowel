@@ -3,7 +3,7 @@
  *
  * A sub-meter takes the series palette entry at its sorted index (sort by id,
  * then the meters on their own supply after the partition: a server rule, see
- * `src/api/routes/energy.ts`). The by-usage API sends that index as
+ * `src/energy/energy-history.ts`). The by-usage API sends that index as
  * `colorIndex`; the Live donut computes the same index from the same sort, so
  * the two surfaces paint a meter alike. The colour itself is a CSS variable
  * (`--color-series-N`, design-system/tokens.css), so it follows the theme. The

@@ -113,7 +113,7 @@ Checked one by one, so that none is forgotten.
 | `arbiter-timeline.ts`                                                     | Curve on the balance; no lane for the battery                                                    | H     |
 | `self-consumption-writer.ts`                                              | FR3                                                                                              | C     |
 | `history-writer.ts`                                                       | Shared predicate                                                                                 | C     |
-| `pricing.ts`, `routes/energy.ts`                                          | FR4                                                                                              | D     |
+| `pricing.ts`, `energy-history.ts`                                         | FR4                                                                                              | D     |
 | `bilan.ts`: `splitPoint`, `gridWhOf`, `billOf`, `usageRows`, `consumedWh` | Each assumes grid = consumption − sun                                                            | D     |
 | `ArbiterSettings.tsx`                                                     | Drops ids without a profile when it saves: it would erase the battery's rank                     | G     |
 | `sowel-energy-display` (firmware, own repository)                         | Grid = consumption − self-consumption, wrong with a discharge                                    | I     |
