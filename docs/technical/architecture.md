@@ -371,6 +371,14 @@ between declared flexible loads. Key invariants:
   never a deficit; an import is. Effective watts are three-tiered: fresh live
   draw (the load's own power binding), else a learned nominal (trimmed median
   of past runs, sub-threshold samples excluded), else the declared profile.
+- **Home battery** (spec 258): with an enabled `home_battery`, the meter alone
+  hides both surplus and deficit, so every decision reads
+  `balance = battery − grid` instead of the export
+  (`src/energy/arbiter-balance.ts`). The battery's id sits in the priority list
+  for its rank only: a load above it counts the whole balance, a load below it
+  only what the battery leaves, and a discharge is a deficit for both. A silent
+  battery degrades the arbiter like a silent meter. Without a battery the three
+  figures are the export, and nothing changes.
 - **User-owned priority**: one ordered list (settings) read top-down to grant,
   bottom-up to revoke. Claims may self-demote (`slack`) but can never step up.
 - **Modulating claims** (spec 185): a claim may declare a range
@@ -414,7 +422,7 @@ completes it; recomputing yesterday every tick is what makes a restart across a
 day boundary a non-event.
 
 - **It never touches the arbiter.** Everything it needs is elsewhere: the two
-  persisted stores, the equipments' energy profiles, and two settings values.
+  persisted stores, the equipments' energy profiles, and a few settings values.
   `capacity-arbiter.ts` is not modified, so arbitration cannot be destabilised
   by a change to the metrics.
 - **One definition of state**: spans are derived with `sustainedAfter()`, the
@@ -433,6 +441,11 @@ day boundary a non-event.
   number the figure read 75 % "missed" and made a healthy arbiter look broken.
   Both are **estimates** (5-minute sampling, profiles read at rollup time) and
   the API flags them in `estimates`.
+- With a home battery (spec 258), each surplus sample also stores the battery's
+  power (`arbiter_surplus_log.battery_w`, NULL without one). What was charging
+  the battery is not counted as missed by a load ranked below it, and the
+  samples read the balance: `exportWh` holds what was stored as well as what was
+  exported.
 - Reads are capped at 20 000 decision rows per day and a truncation is logged,
   never silent. A whole tick is written in one transaction: one commit and one
   fsync per hour rather than fourteen, which is what keeps the write wear
@@ -448,7 +461,7 @@ Full design, review log and rationale: `specs/140-energy-capacity-arbiter/`.
 
 `ArbiterGainMeter` (`src/energy/arbiter-gain-meter.ts`) measures what the arbiter earns, for the Energy Costs page. Every 60 s it reads the arbiter's **public state**, as the UI does, and never writes to it: like the daily metrics, the measure cannot disturb arbitration.
 
-- With the arbiter enabled and its meter fresh, it takes the loads in state `granted` and their effective watts (live draw when fresh), their sum `D` (a load without its own meter is counted at its learned or declared watts while granted, which overstates one that stops by itself), and the import `I = max(0, −availableSurplusW)`. The solar power they use is `max(0, D − I)`, split pro rata of their watts: the managed loads are **served last by the sun**, as EV sessions are, so the figure never claims solar the house itself used.
+- With the arbiter enabled and its meter fresh, it takes the loads in state `granted` and their effective watts (live draw when fresh), their sum `D` (a load without its own meter is counted at its learned or declared watts while granted, which overstates one that stops by itself), and the import `I = max(0, −availableSurplusW)`. The solar power they use is `max(0, D − I)`, split pro rata of their watts: the managed loads are **served last by the sun**, as EV sessions are, so the figure never claims solar the house itself used. With a home battery (spec 258), `availableSurplusW` is the balance `battery − grid`: a discharge counts in `I` like an import, and no battery energy is booked as sun.
 - The energy is that power over the elapsed time, capped at 120 s so a stalled process never books a gap. It is booked in Wh, peak and off-peak, by the schedule of that minute (the `TariffClassifier` gives the HP/HC proportions of the window), and priced when it is read, with the prices in force on its day (spec 202). What was booked in euros before migration 044 stays in `avoided_eur` and is added as booked.
 - It accumulates in memory per local day and load, is flushed to `arbiter_daily_gain` every 15 minutes in one transaction and on shutdown, and a read adds the part not flushed yet. A crash loses at most 15 minutes.
 - The first day it ran with the arbiter enabled is stored once in `energy.arbiterGain.since`; a period before it reads "not measured yet".

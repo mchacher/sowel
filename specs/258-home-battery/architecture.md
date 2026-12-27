@@ -47,7 +47,11 @@ The grid, the sun and the battery by minute, for the EV sessions (FR7). Fed by t
 
 ### `src/energy/arbiter-balance.ts`
 
-Pure: `balanceW(gridW, batteryW)`, `availableAt(rank, …)`, the default rank. The arbiter calls it; the class keeps its state machine.
+Pure: the balance and its two sides (`balanceOf`), what is available on a side (`availableAt`), a grant's watts taken from both headrooms (`takeFrom`), the import a tolerance excuses (`excusedImportW`). The arbiter calls it; the class keeps its state machine.
+
+### `src/shared/home-battery-rank.ts`
+
+Pure: `arbiterOrder`, the effective order of the loads and the battery, and whether a load is below the battery in it. In `src/shared/` because the settings card reads it too, and the Docker build of the UI copies only that folder.
 
 ## The arbiter
 
@@ -55,10 +59,11 @@ Pure: `balanceW(gridW, batteryW)`, `availableAt(rank, …)`, the default rank. T
 
 - **Release pass**: loads below the battery first, on the deficit seen from below, then loads above on what remains of theirs. One hold timer per side. With a single side, today's loop.
 - **Grant pass**: two running headrooms. Every grant takes `w` from both. (`min(belowW, aboveW)` after a grant above allowed a double grant: 3 000 W of surplus, battery at its 2 000 W maximum, 1 500 W granted above; the export is gone, but the side below still read 1 000 W.)
+- **After a revoke**: both hold timers restart. The deficit seen from above is lowered by what the loads below have just freed, so that one deficit is never paid twice.
 - **Budgets** (spec 185): each modulating claim reads the headroom of its side.
 - **Watchdogs**: `exportAtRevoke` and `exportAtDecrease` hold `balanceW`.
 - **Priority list**: `rosterIds()`, the roster and the timeline lanes skip the battery id; the rank lookup keeps it. An id that is no longer a battery is ignored, as an unknown id is today.
-- **Stale battery**: `runState()` returns `degraded`, grants are withdrawn. The recipes receive the existing reason `meter-stale` (external packages type on that union); the journal says which reading is missing.
+- **Stale battery**: `runState()` returns `degraded`, grants are withdrawn. The recipes receive the existing reason `meter-stale` (external packages type on that union); the journal says which reading is missing (`battery-stale`).
 
 ## Data
 
@@ -84,7 +89,7 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 | `EnergyTotals`       | `total_battery_to_house`, `total_battery_charged`, `total_battery_from_grid`                                                                                                                                                            |
 | EV session, month    | `batteryWh`                                                                                                                                                                                                                             |
 | Bilan                | `batteryAvoided` (€), `batteryToHouseWh`; per point `avoidedBattery` (€); in `energy`, `batteryWh` and `batteryFromGridWh`                                                                                                              |
-| `ArbiterPublicState` | `battery: { equipmentId, rank, powerW, level, fresh } \| null`                                                                                                                                                                          |
+| `ArbiterPublicState` | `battery: { equipmentId, name, rank, powerW, level, fresh } \| null`                                                                                                                                                                    |
 
 `battery_to_house` and `battery_from_grid` are the sums of what is stored by tariff. `cost_battery_*` prices the two. `cost_grid_*` is the price of the import. It cannot be derived from `cost_hp` and `cost_hc`, which price what the house used: a night charge can fall on an hour when the house reads 0, and a month can be crossed by a price change.
 

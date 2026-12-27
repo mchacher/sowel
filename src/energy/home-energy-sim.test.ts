@@ -123,9 +123,8 @@ describe("the simulated house without a battery", () => {
 });
 
 /**
- * Why the spec exists: the same house with a battery, on today's code. Each
- * `it.fails` is a defect to correct; it turns red the day it is corrected, and
- * the slice that does so makes it a plain `it`.
+ * The same house with a battery. The defects the spec was written for were
+ * `it.fails` until the slice that corrected them.
  */
 describe("the simulated house with a battery", () => {
   const withBattery = (o: Omit<HomeEnergySimOptions, "advance"> = {}) =>
@@ -152,8 +151,7 @@ describe("the simulated house with a battery", () => {
     );
   });
 
-  describe("known defects", () => {
-    // Run outside `it.fails`, which would take a crash of the bench for the defect.
+  describe("the defects the spec corrects", () => {
     let pumping: HomeEnergySim;
     beforeEach(() => {
       pumping = withBattery().runUntil(24);
@@ -161,7 +159,7 @@ describe("the simulated house with a battery", () => {
       expect(pumping.runs("pump").length).toBeGreaterThan(0);
     });
 
-    it.fails("never runs a load on the battery after sunset (slice G)", () => {
+    it("never runs a load on the battery after sunset (slice G)", () => {
       expect(pumping.batteryWhWhileRunning.get("pump") ?? 0).toBeLessThan(600);
     });
   });

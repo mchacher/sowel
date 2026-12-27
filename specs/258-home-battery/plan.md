@@ -70,18 +70,19 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 - [ ] The bill of each day equals the import of the grid meter
 - [ ] When comparing with the maker's or the supplier's figures, allow for the net per minute: Sowel stores the difference between what is bought and sold within a minute, so its import and its export both read a little lower (about 0.1 kWh a day each in the simulated house, 0.2 at most)
 - [ ] Findings fixed before slice G starts
+- [ ] How often the battery drops off the network: each drop withdraws the grants at once. Add a grace period if that makes loads cycle
 
 ### Slice G: arbiter engine
 
-- [ ] G.1 `arbiter-balance.ts`, battery intake and smoothing at every evaluation, staleness
-- [ ] G.2 Release, grant, preemption, tolerance, budgets, watchdogs
-- [ ] G.3 Priority list with the battery, default rank, public state, settings card
-- [ ] G.4 Measure the known limit (S7) and report it
+- [x] G.1 `arbiter-balance.ts`, battery intake and smoothing at every evaluation, staleness
+- [x] G.2 Release, grant, preemption, tolerance, budgets, watchdogs
+- [x] G.3 Priority list with the battery, default rank, public state, settings card
+- [x] G.4 Measure the known limit (S7) and report it
 
 ### Slice H: what the arbiter shows
 
-- [ ] H.1 Surplus samples with the battery's power (migration), daily metrics
-- [ ] H.2 Timeline, roster
+- [x] H.1 Surplus samples with the battery's power (migration), daily metrics
+- [x] H.2 Timeline, roster
 
 ### Slice I: opening
 

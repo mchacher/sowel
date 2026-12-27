@@ -48,6 +48,12 @@ export interface RollupLoad {
    * represents surplus that could have been used by running it earlier.
    */
   deferrable: boolean;
+  /**
+   * Spec 258: how the load is judged on a sample taken with a home battery.
+   * `below` its rank it may only use what the battery leaves, and `needW` counts
+   * no tolerated import. Without it, a battery is taken as ranked above.
+   */
+  withBattery?: { below: boolean; needW: number };
 }
 
 export interface RollupInput {
@@ -318,6 +324,21 @@ class StateCursor {
   }
 }
 
+/**
+ * What a load could have used of a sample, or null when it was not enough.
+ * With a battery, a load ranked below it never had the watts that were charging
+ * it: calling them missed would blame the arbiter for the order the user chose.
+ */
+function claimableW(load: RollupLoad, sample: SurplusSample): number | null {
+  let availableW = sample.availableW;
+  let needW = load.needW;
+  if (sample.batteryW !== undefined) {
+    needW = load.withBattery?.needW ?? load.needW;
+    if (load.withBattery?.below ?? true) availableW -= Math.max(0, sample.batteryW);
+  }
+  return availableW > 0 && needW <= availableW ? availableW : null;
+}
+
 export function rollupDay(input: RollupInput): RollupResult {
   const { dayStartMs, dayEndMs, decisions, surplus, loads, releaseHoldS, overrideTtlS } = input;
   const byEq = eventsByEquipment(decisions);
@@ -377,8 +398,7 @@ export function rollupDay(input: RollupInput): RollupResult {
   // One cursor per load, advanced monotonically with the (ascending) samples.
   const ordered = [...surplus].sort((a, b) => a.at - b.at);
   const cursors = loads.map((load) => ({
-    needW: load.needW,
-    deferrable: load.deferrable,
+    load,
     cursor: new StateCursor(boundOpenSuspensions(byEq.get(load.equipmentId) ?? [], overrideTtlS)),
   }));
 
@@ -404,30 +424,31 @@ export function rollupDay(input: RollupInput): RollupResult {
       //
       // "unmanaged" is excluded from both: the load IS drawing, just outside
       // arbitration, so the surplus was not wasted on it.
-      let waiting = false;
-      let idle = false;
-      for (const { needW, deferrable, cursor } of cursors) {
+      let waitingW = 0;
+      let idleW = 0;
+      for (const { load, cursor } of cursors) {
         // advanceTo catches up from wherever the cursor stands, so skipping
         // importing samples costs nothing but a longer catch-up.
         const state = cursor.advanceTo(sample.at);
-        if (needW > sample.availableW) continue;
-        if (state === "pending") waiting = true;
+        const claimable = claimableW(load, sample);
+        if (claimable === null) continue;
+        if (state === "pending") waitingW = Math.max(waitingW, claimable);
         // Spec 164 — "granted-idle" is granted: the arbiter DID allocate the
         // surplus to this load, so the export is not an unseized opportunity
         // and this figure keeps the spec 158 baseline comparable (FR-7). What
         // the load then did with the grant is the ribbon's story, not this
         // metric's.
         if (
-          deferrable &&
+          load.deferrable &&
           state !== "granted" &&
           state !== "granted-idle" &&
           state !== "unmanaged"
         ) {
-          idle = true;
+          idleW = Math.max(idleW, claimable);
         }
       }
-      if (waiting) home.waitingExportWh += sample.availableW * hours;
-      if (idle) home.idleClaimableExportWh += sample.availableW * hours;
+      home.waitingExportWh += waitingW * hours;
+      home.idleClaimableExportWh += idleW * hours;
     } else {
       home.importWh += -sample.availableW * hours;
     }
