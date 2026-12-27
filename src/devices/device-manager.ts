@@ -27,6 +27,7 @@ import type {
 import { isPrivateCategory } from "../shared/private-values.js";
 import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
+import { currentCategory } from "../shared/legacy-on-off.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
@@ -319,10 +320,13 @@ export class DeviceManager {
       const discoveredDataKeys = new Set(discovered.data.map((d) => d.key));
       for (const declared of discovered.data) {
         // Spec 245 — a plugin that predates it declares a chip's temperature as
-        // a room's.
+        // a room's. Spec 264 — or on/off under a former name.
         const d = {
           ...declared,
-          category: correctMeasureCategory(declared.key, declared.category),
+          category: currentCategory(
+            correctMeasureCategory(declared.key, declared.category),
+            declared.type,
+          ),
         };
         // Spec 150 — flag declarations contradicting the category's canonical
         // type (warn only; the row is created as declared).

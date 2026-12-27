@@ -53,7 +53,7 @@ describe("DeviceManager", () => {
     manufacturer: "IKEA",
     model: "LED1545G12",
     data: [
-      { key: "state", type: "enum" as const, category: "light_state" as const },
+      { key: "state", type: "enum" as const, category: "on_off_state" as const },
       { key: "brightness", type: "number" as const, category: "light_brightness" as const },
     ],
     orders: [
@@ -178,7 +178,7 @@ describe("DeviceManager", () => {
     it("persists and re-syncs order wire values (value_on/value_off)", () => {
       const relay = {
         friendlyName: "whd02_relay",
-        data: [{ key: "state", type: "boolean" as const, category: "light_state" as const }],
+        data: [{ key: "state", type: "boolean" as const, category: "on_off_state" as const }],
         orders: [
           {
             key: "state",
@@ -446,7 +446,7 @@ describe("DeviceManager", () => {
 
     const boolRelay = {
       friendlyName: "garage_relay",
-      data: [{ key: "state", type: "boolean" as const, category: "light_state" as const }],
+      data: [{ key: "state", type: "boolean" as const, category: "on_off_state" as const }],
       orders: [],
       rawExpose: [],
     };
@@ -499,7 +499,7 @@ describe("DeviceManager", () => {
           {
             key: "power1",
             type: "enum" as const,
-            category: "light_state" as const,
+            category: "on_off_state" as const,
             enumValues: ["ON", "OFF"],
           },
         ],
@@ -588,7 +588,7 @@ describe("DeviceManager", () => {
           {
             key: "power1",
             type: "enum" as const,
-            category: "light_state" as const,
+            category: "on_off_state" as const,
             enumValues: ["ON", "OFF"],
           },
         ],
@@ -1143,7 +1143,7 @@ describe("DeviceManager — inbound wire values (#727)", () => {
         valueOn: "LOCK",
         valueOff: "UNLOCK",
       },
-      { key: "state", type: "boolean" as const, category: "light_state" as const },
+      { key: "state", type: "boolean" as const, category: "on_off_state" as const },
     ],
     orders: [],
     rawExpose: [],

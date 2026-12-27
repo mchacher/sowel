@@ -285,7 +285,7 @@ const where = () => screen.getByTestId("where").textContent;
 const light = (over: Partial<EquipmentWithDetails> = {}) =>
   makeEquipment("light_onoff", [], {
     name: "Circulation - Escalier Piscine",
-    dataBindings: [dataBinding("state", "OFF", { category: "light_state" })],
+    dataBindings: [dataBinding("state", "OFF", { category: "on_off_state" })],
     orderBindings: [orderBinding("state", { category: "light_toggle", enumValues: ["ON", "OFF"] })],
     ...over,
   });

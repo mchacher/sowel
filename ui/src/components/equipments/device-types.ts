@@ -105,7 +105,7 @@ const GUESSES: [
   [["shutter", "awning"], (_, has) => has("shutter_position")],
   [["light_color"], (_, has) => has("light_color")],
   [["light_dimmable"], (_, has) => has("light_brightness")],
-  [RELAY, (_, has) => has("light_state")],
+  [RELAY, (_, has) => has("on_off_state")],
   [["button"], (_, has) => has("action")],
   [["weather"], (_, has) => has("rain", "wind")],
   [["sensor"], (d) => isCompatibleDevice("sensor", d)],

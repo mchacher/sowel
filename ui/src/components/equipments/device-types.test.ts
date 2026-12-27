@@ -19,7 +19,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
         ]),
       ),
     ).toBe("sensor");
-    expect(first(device([["state", "light_state"]], [["state", "light_toggle"]]))).toBe("switch");
+    expect(first(device([["state", "on_off_state"]], [["state", "light_toggle"]]))).toBe("switch");
     expect(first(device([["position", "shutter_position"]]))).toBe("shutter");
     expect(first(device([["action", "action"]]))).toBe("button");
     expect(
@@ -35,7 +35,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     expect(
       first(
         device([
-          ["state", "light_state"],
+          ["state", "on_off_state"],
           ["brightness", "light_brightness"],
           ["color", "light_color"],
         ]),
@@ -46,7 +46,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
   it("does not call a plug a colour lamp first, but still offers what fits", () => {
     const plug = device(
       [
-        ["state", "light_state"],
+        ["state", "on_off_state"],
         ["power", "power"],
       ],
       [["state", "light_toggle"]],

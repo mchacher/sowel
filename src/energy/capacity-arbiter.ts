@@ -2848,7 +2848,8 @@ export class CapacityArbiter {
   private isStateAlias(equipmentId: string, alias: string): boolean {
     const bindings = this.equipments.getDataBindingsWithValues(equipmentId);
     const stateBinding =
-      bindings.find((b) => b.category === "appliance_state" || b.category === "light_state") ??
+      bindings.find((b) => b.category === "on_off_state") ??
+      bindings.find((b) => b.category === "appliance_state") ??
       bindings.find((b) => b.alias === "state") ??
       bindings.find((b) => b.alias === "power" && isBooleanState(b.value));
     return stateBinding?.alias === alias;

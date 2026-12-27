@@ -102,7 +102,7 @@ type DataCategory =
   | "luminosity"
   | "contact_door"
   | "contact_window"
-  | "light_state"
+  | "on_off_state" // on or off, a boolean, on any equipment, lamps included (spec 264)
   | "light_brightness"
   | "light_color_temp"
   | "light_color"
@@ -139,7 +139,6 @@ type DataCategory =
   | "media_volume"
   | "media_mute"
   | "media_input"
-  | "on_off_state" // on or off, a boolean, on any equipment (spec 256)
   | "media_channel" // text ready to show (spec 256)
   | "appliance_state"
   | "cycle_phase"

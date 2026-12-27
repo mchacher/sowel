@@ -43,6 +43,7 @@ import { isAnyLightOn, turnOnLights, turnOffLights, setLightsBrightness } from "
 import { createRecipeHistory } from "./recipe-history.js";
 import type { InfluxClient } from "../../core/influx-client.js";
 import { parseDuration, formatDuration } from "./duration.js";
+import { legacyEquipmentView, predatesOnOffState } from "../../shared/legacy-on-off.js";
 
 // ============================================================
 // Types
@@ -66,6 +67,8 @@ interface RunningInstance {
 
 export class RecipeManager {
   private registry = new Map<string, RegisteredRecipe>();
+  /** Recipes that read the on/off category under its former name (spec 264). */
+  private readonly legacyOnOff = new Set<string>();
   /** Spec 214 — the publishing token of each instance's current start. */
   private publishTokens = new Map<string, object>();
   private running = new Map<string, RunningInstance>();
@@ -164,7 +167,10 @@ export class RecipeManager {
    * Register an external recipe from a recipe package.
    * Wraps the RecipeDefinition factory into the internal RegisteredRecipe format.
    */
-  registerExternal(definition: RecipeDefinition, meta: { icon?: string } = {}): void {
+  registerExternal(
+    definition: RecipeDefinition,
+    meta: { icon?: string; sowelVersion?: string } = {},
+  ): void {
     // Spec 214 — a declaration the core cannot honour keeps the recipe out,
     // rather than failing on every instance later.
     if (definition.publishes && definition.publishes.length > 0) {
@@ -174,6 +180,10 @@ export class RecipeManager {
       const invalid = checkPublishDeclaration(definition.publishes, equipmentSlots);
       if (invalid) throw new Error(`Recipe "${definition.id}" ${invalid}`);
     }
+    // Spec 264 — a recipe written for an older Sowel looks for the former name
+    // of the on/off category.
+    if (predatesOnOffState(meta.sowelVersion)) this.legacyOnOff.add(definition.id);
+    else this.legacyOnOff.delete(definition.id);
     this.registry.set(definition.id, {
       info: {
         id: definition.id,
@@ -803,7 +813,9 @@ export class RecipeManager {
     const orderSource: OrderSource = { kind: "recipe", instanceId, recipeName, recipeId };
     return {
       eventBus: this.eventBus,
-      equipmentManager: this.equipmentManager,
+      equipmentManager: this.legacyOnOff.has(recipeId)
+        ? legacyEquipmentView(this.equipmentManager)
+        : this.equipmentManager,
       zoneManager: this.zoneManager,
       zoneAggregator: this.zoneAggregator,
       logger: this.logger.child({ instanceId }),

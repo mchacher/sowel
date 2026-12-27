@@ -113,7 +113,7 @@ function getCategoryColor(category: string): string {
     temperature: "bg-border-light text-text-secondary",
     humidity: "bg-info/10 text-info-ink",
     motion: "bg-primary/10 text-primary",
-    light_state: "bg-active-bg text-active-ink",
+    on_off_state: "bg-active-bg text-active-ink",
     light_brightness: "bg-active-bg text-active-ink",
     battery: "bg-success/10 text-success",
     power: "bg-primary/10 text-primary",

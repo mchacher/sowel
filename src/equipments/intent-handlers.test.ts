@@ -88,7 +88,7 @@ describe("on / off", () => {
     const eq = equipment(
       "light_onoff",
       [order("state", "enum", "light_toggle", values("ON", "OFF", "TOGGLE"))],
-      [datum("state", "light_state", state)],
+      [datum("state", "on_off_state", state)],
     );
     expect(decide(eq, "toggle")).toEqual(sends(["state", sent]));
   });
@@ -98,7 +98,7 @@ describe("on / off", () => {
       equipment(
         "light_onoff",
         [order("l1", "boolean", "light_toggle"), order("l2", "boolean", "light_toggle")],
-        [datum("l1", "light_state", l1), datum("l2", "light_state", l2)],
+        [datum("l1", "on_off_state", l1), datum("l2", "on_off_state", l2)],
       );
     expect(decide(light(true, true), "turn_off")).toEqual(sends(["l1", false], ["l2", false]));
     expect(decide(light(false, true), "toggle")).toEqual(sends(["l1", false], ["l2", false]));
@@ -127,11 +127,11 @@ describe("on / off", () => {
     const on = sends(["power", true]);
     expect(
       decide(
-        thermostat(datum("power", "power", 0), datum("state", "appliance_state", true)),
+        thermostat(datum("power", "power", 0), datum("state", "on_off_state", true)),
         "toggle",
       ),
     ).toEqual(off);
-    expect(decide(thermostat(datum("power", "power", true)), "toggle")).toEqual(off);
+    expect(decide(thermostat(datum("power", "on_off_state", true)), "toggle")).toEqual(off);
     expect(decide(thermostat(datum("power", "power", 1)), "toggle")).toEqual(on);
   });
 
@@ -155,7 +155,7 @@ describe("on / off", () => {
     const tv = equipment(
       "media_player",
       [order("power", "boolean", "toggle_power")],
-      [datum("state", "generic", "playing"), datum("power", "power", true)],
+      [datum("state", "generic", "playing"), datum("power", "on_off_state", true)],
     );
     expect(decide(tv, "toggle")).toEqual(sends(["power", false]));
     // Spec 256 — on/off is `state`, as on any equipment, and `power` the watts of a plug.
@@ -168,7 +168,7 @@ describe("on / off", () => {
     const charger = equipment(
       "ev_charger",
       [order("state", "boolean", "toggle_power")],
-      [datum("led", "light_state", false), datum("state", "appliance_state", true)],
+      [datum("led", "on_off_state", false), datum("state", "appliance_state", true)],
     );
     expect(decide(charger, "toggle")).toEqual(sends(["state", "OFF"]));
   });

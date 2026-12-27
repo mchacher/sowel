@@ -86,7 +86,7 @@ describe("HistoryWriter.resolveHistorize", () => {
   it("historizes the states that explain a room (spec 231)", () => {
     const states: DataCategory[] = [
       "motion",
-      "light_state",
+      "on_off_state",
       "pilot_wire_mode",
       "contact_door",
       "contact_window",
@@ -442,7 +442,7 @@ describe("HistoryWriter — enum state charting (#434)", () => {
         {
           id: "pump-state",
           alias: "state",
-          category: "light_state",
+          category: "on_off_state",
           type: "enum",
           enumValues: ["ON", "OFF"],
           historize: 1,

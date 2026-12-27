@@ -190,7 +190,7 @@ function stateDataBinding(over: Record<string, unknown>) {
     deviceName: "Device",
     key: "state",
     type: "boolean",
-    category: "light_state",
+    category: "on_off_state",
     value: false,
     lastUpdated: "2026-01-01T00:00:00Z",
     lastChanged: "2026-01-01T00:00:00Z",

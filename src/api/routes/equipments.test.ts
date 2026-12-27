@@ -36,7 +36,7 @@ describe("GET /api/v1/equipments — ?type / ?role filter", () => {
 
   const power = [{ alias: "power", category: "power", type: "number" }];
   const energyCh = [{ alias: "energy", category: "energy", type: "number" }];
-  const state = [{ alias: "state", category: "light_state", type: "boolean" }];
+  const state = [{ alias: "state", category: "on_off_state", type: "boolean" }];
   const booleanPower = [{ alias: "power", category: "power", type: "boolean" }];
   const fixture: FixtureEq[] = [
     { id: "1", name: "Lampe", type: "light_onoff", dataBindings: [] },
@@ -611,7 +611,7 @@ describe("PUT /api/v1/equipments/:id — nested submeters (spec 173)", () => {
             ...eq,
             dataBindings:
               eq.type === "light_onoff"
-                ? [{ alias: "state", category: "light_state", type: "boolean" }]
+                ? [{ alias: "state", category: "on_off_state", type: "boolean" }]
                 : [{ alias: "power", category: "power", type: "number" }],
           };
         },

@@ -202,7 +202,7 @@ describe("PowerSubmeterIntegrator", () => {
         { id: "eq-relay", name: "Relais", zoneId: "zone-1", type: "switch", enabled: true },
       ]),
       getDataBindingsWithValues: vi.fn(() => [
-        { alias: "state", category: "light_state", value: "ON" },
+        { alias: "state", category: "on_off_state", value: "ON" },
       ]),
     } as unknown as EquipmentManager;
     const writePoint = vi.fn();

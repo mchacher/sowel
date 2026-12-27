@@ -22,10 +22,8 @@
  * callers can pass their own DeviceData/DeviceOrder shapes.
  */
 
-import { CYCLE_MACHINE_ON_ALIAS, isCycleMachine } from "./cycle-machine-contract.js";
-import { MEDIA_PLAYER_STATE_ALIAS } from "./media-player-contract.js";
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
-import { THERMOSTAT_STATE_ALIAS, isThermostatDevice } from "./thermostat-contract.js";
+import { isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
 import {
   HOME_BATTERY_ALIASES,
@@ -571,9 +569,8 @@ export function computeBindingCandidates(
       // not even accept a Zigbee relay `state` order as a gate command.
       // The relay's own `state` feedback data is deliberately NOT bound: the
       // gate's open/closed state is a virtual binding (alias `state`, category
-      // gate_state, derived from contact/reed rows), and a light_state data
-      // binding on a gate would both collide with that alias and pollute the
-      // zone aggregator's lights-on count.
+      // gate_state, derived from contact/reed rows), and an on_off_state data
+      // binding on a gate would both collide with that alias and hide it.
       const feedback = gateFeedbackKeys(deviceData);
       const candidates: BindingCandidate[] = [];
       for (const o of deviceOrders) {
@@ -733,7 +730,7 @@ export function inferBindingCategory(
  * Spec 152 — infer a per-binding category override for a DATA binding. Mirrors
  * inferBindingCategory for the order side. A state binding added under the
  * reserved `solar_state` alias on a solar-capable equipment is tagged
- * `solar_state` (distinct from the main on/off `light_state`) so the two
+ * `solar_state` (distinct from the main on/off `on_off_state`) so the two
  * channels resolve independently and the solar state charts as its own series.
  * Returns null when no override applies (the device_data.category is used).
  *
@@ -748,32 +745,6 @@ export function inferDataBindingCategory(
 ): DataCategory | null {
   if (alias === SOLAR_STATE_ALIAS && SOLAR_CHANNEL_TYPES.has(equipmentType)) {
     return "solar_state";
-  }
-  // Spec 176 — the thermostat run-state binding must NOT keep the device's
-  // `power` category: a submetered thermostat then carries two category=power
-  // bindings (one boolean, one wattage) and every category-first consumer
-  // (capacity arbiter, power-submeter integrator, energy panel) picks
-  // whichever row comes first. As `appliance_state` it is recognized as the
-  // on/off state by the arbiter's isStateAlias and invisible to metering.
-  if (alias === THERMOSTAT_STATE_ALIAS && equipmentType === "thermostat") {
-    return "appliance_state";
-  }
-  // Spec 246 — same clash on a machine: its on/off reading is not a wattage.
-  if (
-    alias === CYCLE_MACHINE_ON_ALIAS &&
-    deviceCategory === "power" &&
-    isCycleMachine(equipmentType)
-  ) {
-    return "generic";
-  }
-  // Spec 256 — a media player that files its on/off as a boolean `power`: the
-  // binding gets the category of any on/off state.
-  if (
-    equipmentType === "media_player" &&
-    alias === MEDIA_PLAYER_STATE_ALIAS &&
-    deviceCategory === "power"
-  ) {
-    return "on_off_state";
   }
   // Spec 258: a meter on the battery's cable gives the battery's power. Kept as
   // `power`, it would make the battery a consumption submeter.

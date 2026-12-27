@@ -674,7 +674,7 @@ export class ZoneAggregator {
    * #1134 — the categories an offline equipment is missing from, once each.
    *
    * Counted per equipment, not per binding, and with the rule the online totals
-   * use: a pump whose `state` binding is a `light_state` is not a light while
+   * use: a pump whose `state` binding is an `on_off_state` is not a light while
    * online, so it is not an unavailable light either, and a pool cover is not a
    * shutter. Otherwise the root zone shows unavailable lights that no child zone
    * can account for.
@@ -686,7 +686,7 @@ export class ZoneAggregator {
     const categories = new Set<DataCategory>();
     for (const binding of bindings) {
       if (
-        binding.category === "light_state" &&
+        binding.category === "on_off_state" &&
         !ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType)
       ) {
         continue;
@@ -787,7 +787,7 @@ export class ZoneAggregator {
 
   /**
    * Accumulate a water_valve equipment: count total/open and sum flow.
-   * Uses alias-based lookup since the SONOFF SWV state is misclassified as light_state.
+   * Uses alias-based lookup: `state` is the valve's own on/off.
    */
   private accumulateWaterValve(acc: Accumulator, bindings: DataBindingWithValue[]): void {
     acc.waterValvesTotal += 1;
@@ -880,7 +880,7 @@ export class ZoneAggregator {
           }
           break;
 
-        case "light_state":
+        case "on_off_state":
           if (ZoneAggregator.LIGHT_EQUIPMENT_TYPES.has(equipmentType)) {
             hasLightState = true;
             if (isBooleanActive(value)) lightOn = true;

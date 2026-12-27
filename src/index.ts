@@ -299,6 +299,7 @@ async function main() {
     logger,
   );
   equipmentManager.repairMeasureCategories();
+  equipmentManager.repairOnOffCategories();
 
   // 9b. Create Pool Runtime Tracker (accumulates daily ON-time per pool_pump)
   const poolRuntimeTracker = new PoolRuntimeTracker(db, eventBus, equipmentManager, logger);

@@ -18,7 +18,7 @@ const lamp = {
     { alias: "state", type: "boolean", category: "light_toggle" },
     { alias: "brightness", type: "number", category: "set_brightness" },
   ],
-  dataBindings: [{ alias: "state", category: "light_state", value: "ON" }],
+  dataBindings: [{ alias: "state", category: "on_off_state", value: "ON" }],
 };
 const gate = {
   id: "gate",

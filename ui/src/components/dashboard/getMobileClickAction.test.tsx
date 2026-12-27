@@ -30,7 +30,7 @@ function makeSwitch(over: Partial<EquipmentWithDetails> = {}): EquipmentWithDeta
         deviceName: "Plug",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: false,
         lastUpdated: "2026-01-01T00:00:00Z",
         lastChanged: "2026-01-01T00:00:00Z",
@@ -184,7 +184,7 @@ describe("getMobileClickAction", () => {
         ...solarState,
         id: "db-main",
         alias: "state",
-        category: "light_state",
+        category: "on_off_state",
       } as EquipmentWithDetails["dataBindings"][number];
       const eq = makeWaterHeater({
         orderBindings: [mainOrder, solarOrder] as EquipmentWithDetails["orderBindings"],

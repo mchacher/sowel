@@ -399,7 +399,7 @@ export class HomeEnergySim {
       opts.type ?? "switch",
       [
         ["power", "power"],
-        ["state", "light_state", "boolean"],
+        ["state", "on_off_state", "boolean"],
       ],
       {
         class: "deferrable",

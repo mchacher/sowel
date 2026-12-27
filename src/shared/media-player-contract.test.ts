@@ -28,26 +28,22 @@ describe("media player contract (spec 256)", () => {
   });
 
   it("names on/off `state`, reading and order, and keeps `power` for the watts", () => {
-    expect(mediaPlayerAlias("on_off_state", "boolean")).toBe("state");
-    expect(mediaPlayerAlias("power", "boolean")).toBe("state");
-    expect(mediaPlayerAlias("power", "number")).toBe("power");
-    expect(mediaPlayerAlias("toggle_power", "boolean")).toBe("state");
-    expect(mediaPlayerAlias("generic", "text")).toBeUndefined();
+    expect(mediaPlayerAlias("on_off_state")).toBe("state");
+    expect(mediaPlayerAlias("power")).toBe("power");
+    expect(mediaPlayerAlias("toggle_power")).toBe("state");
+    expect(mediaPlayerAlias("generic")).toBeUndefined();
   });
 
-  it("reads on/off by category, then from an older boolean `power`, never from watts", () => {
-    const on = { alias: "state", category: "on_off_state", type: "boolean", value: true };
-    const playing = { alias: "state", category: "generic", type: "text", value: "playing" };
-    const watts = { alias: "power", type: "number", value: 80 };
-    const older = { alias: "power", type: "boolean", value: false };
-    expect(mediaPlayerOnBinding([watts, on])).toBe(on);
-    expect(mediaPlayerOnBinding([playing, older])).toBe(older);
-    expect(mediaPlayerOnBinding([watts])).toBeUndefined();
-    expect(mediaPlayerOnBinding([{ alias: "power", value: 0 }])).toBeUndefined();
+  it("reads on/off by category, whatever its alias, never from watts or `playing`", () => {
+    const on = { alias: "power", category: "on_off_state", value: true };
+    const playing = { alias: "state", category: "generic", value: "playing" };
+    const watts = { alias: "power", category: "power", value: 80 };
+    expect(mediaPlayerOnBinding([watts, playing, on])).toBe(on);
+    expect(mediaPlayerOnBinding([watts, playing])).toBeUndefined();
   });
 
   it("tells a media player from a plug", () => {
-    const relay = { category: "light_state", type: "boolean" };
+    const relay = { category: "on_off_state", type: "boolean" };
     const watts = { category: "power", type: "number" };
     expect(isMediaPlayerDevice([{ category: "media_volume" }], [])).toBe(true);
     expect(isMediaPlayerDevice([relay, watts], orders("toggle_power"))).toBe(false);

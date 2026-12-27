@@ -431,7 +431,7 @@ function LightEquipmentWidget({
   const slider = useSliderOverride();
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
@@ -575,7 +575,7 @@ function WaterHeaterEquipmentWidget({
   const [executing, setExecuting] = useState(false);
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
@@ -1932,7 +1932,7 @@ function WaterValveEquipmentWidget({
   const [executing, setExecuting] = useState(false);
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOpen = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
