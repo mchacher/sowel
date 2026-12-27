@@ -8,6 +8,11 @@ Tous les scripts se lancent depuis la racine du projet :
 npx tsx scripts/energy/<script>.ts [args]
 ```
 
+**Avec une batterie domestique** (équipement `home_battery`, spec 258), les scripts qui réécrivent
+la consommation refusent de tourner : `backfill-range`, `backfill-production`, `backfill-from-legrand`,
+`backfill-shelly-archive`, `recompute-household-energy`, `aggregate-today`, `rebuild-daily`. Ils ne
+connaissent que le compteur réseau et le compteur solaire, et remplaceraient des chiffres justes.
+
 ## Architecture InfluxDB
 
 ```

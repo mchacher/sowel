@@ -18,6 +18,7 @@ import { EventBus } from "../core/event-bus.js";
 import type { InfluxClient, Point } from "../core/influx-client.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import { CapacityArbiter } from "../energy/capacity-arbiter.js";
+import { HomeBatteryIntegrator } from "../energy/home-battery-integrator.js";
 import { SelfConsumptionWriter } from "../energy/self-consumption-writer.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import { HistoryWriter } from "../history/history-writer.js";
@@ -210,6 +211,7 @@ export class HomeEnergySim {
   readonly points: StoredPoint[] = [];
   readonly arbiter: CapacityArbiter;
   readonly history: HistoryWriter;
+  readonly batteryEnergy: HomeBatteryIntegrator;
   readonly household: SelfConsumptionWriter;
   readonly equipmentManager: EquipmentManager;
   readonly settings: Map<string, string>;
@@ -299,8 +301,8 @@ export class HomeEnergySim {
       set: (k: string, v: string) => void this.settings.set(k, v),
     } as unknown as SettingsManager;
 
-    // Same order as src/index.ts: the arbiter, then the history writer, then
-    // the household writer.
+    // Same order as src/index.ts: the arbiter, then the history writer, the
+    // battery integrator, the household writer.
     this.arbiter = new CapacityArbiter(
       this.bus,
       settingsManager,
@@ -321,6 +323,12 @@ export class HomeEnergySim {
       this.influx,
       silentLogger,
     );
+    this.batteryEnergy = new HomeBatteryIntegrator(
+      this.bus,
+      this.equipmentManager,
+      this.influx,
+      silentLogger,
+    );
     this.household = new SelfConsumptionWriter(
       this.bus,
       this.equipmentManager,
@@ -330,6 +338,7 @@ export class HomeEnergySim {
     );
     this.arbiter.start();
     this.history.init();
+    this.batteryEnergy.start();
     this.household.init();
   }
 
@@ -462,7 +471,9 @@ export class HomeEnergySim {
 
   /** Close every pending minute and stop the modules. */
   stop(): void {
-    this.opts.advance(120_000);
+    // First: nothing happens in the house after the last step.
+    this.batteryEnergy.stop();
+    this.opts.advance(180_000);
     this.arbiter.stop();
     this.household.destroy();
     this.history.destroy();

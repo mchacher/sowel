@@ -41,6 +41,7 @@
 import Database from "better-sqlite3";
 import { readFileSync, writeFileSync } from "node:fs";
 import { InfluxDB, Point } from "@influxdata/influxdb-client";
+import { refuseWithHomeBattery } from "./home-battery-guard.js";
 
 // ── CLI ───────────────────────────────────────────────────────────────
 
@@ -80,6 +81,7 @@ const DB_PATH = "./data/sowel.db";
 const TOKEN_PATH = "./data/legrand-energy-tokens.json";
 
 const db = new Database(DB_PATH, { readonly: true });
+refuseWithHomeBattery(db);
 const get = (key: string): string | undefined =>
   (db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined)
     ?.value;

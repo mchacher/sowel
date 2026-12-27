@@ -43,9 +43,9 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice C: stored series
 
-- [ ] C.1 `HomeBatteryIntegrator`, `ownsGridSeries`
-- [ ] C.2 `SelfConsumptionWriter`: third input, closing delay, new series
-- [ ] C.3 Guard in the energy repair scripts
+- [x] C.1 `HomeBatteryIntegrator`, `ownsGridSeries`
+- [x] C.2 `SelfConsumptionWriter`: third input, closing delay, new series
+- [x] C.3 Guard in the energy repair scripts
 
 ### Slice D: prices, Bilan, API
 

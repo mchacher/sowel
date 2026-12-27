@@ -309,13 +309,36 @@ Les deux writers ferment leur bucket de minute sur des déclencheurs différents
 
 - **Avec un `energy_production_meter` configuré**, le `SelfConsumptionWriter` en est le seul écrivain (sémantique foyer), et le `HistoryWriter` ignore exactement ces trois alias sur le `main_energy_meter`. Il continue d'écrire tout le reste : puissance, tension, `energy_forward` / `energy_reverse`, tous les sous-compteurs, et l'énergie propre du compteur solaire.
 - **Réseau seul (pas de compteur de production)**, le `SelfConsumptionWriter` est inerte et le `HistoryWriter` écrit l'énergie réseau cumulée brute, comme avant.
+- **Avec une batterie domestique** (spec 258), le `SelfConsumptionWriter` en est aussi le seul écrivain, avec ou sans compteur de production. Il prend également les `autoconso` / `injection` du compteur de production quand celui-ci les publie lui-même.
 
-La propriété suit le cache d'équipements : ajouter ou retirer le compteur de production à chaud transfère la série sans redémarrage.
+La propriété suit le cache d'équipements : ajouter ou retirer le compteur de production ou la batterie à chaud transfère la série sans redémarrage. Les deux writers lisent le même prédicat, `ownsGridSeries` (`src/energy/household-inputs.ts`).
 
 Deux conséquences à connaître :
 
 - Toute minute ayant vu un tick réseau est écrite. Une minute sans tick solaire n'est pas un trou : c'est un import réseau pur (`autoconso = 0`). Seule une minute solaire-seule est abandonnée — l'injection est indéfinie sans le côté réseau.
 - Les ticks porteurs d'un `sourceTimestamp` explicite (plugins publiant des fenêtres historiques alignées, ex. fenêtres 30 min Netatmo/Legrand) sont déjà agrégés : le `HistoryWriter` les écrit tels quels et le découpage HP/HC est classifié sur 30 minutes, et non sur les 60 s d'un bucket temps réel.
+
+#### Avec une batterie domestique (spec 258)
+
+Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. Un relevé d'exactement 0 W n'est jamais un silence.
+
+Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage l'énergie entre les sources.
+
+| Équipement      | Alias                    | Sens avec une batterie                                                 |
+| --------------- | ------------------------ | ---------------------------------------------------------------------- |
+| Compteur réseau | `energy`, `energy_hp/hc` | Ce que la maison a utilisé, charge et décharge de la batterie retirées |
+| Compteur réseau | `grid_hp`, `grid_hc`     | Ce qui a été acheté, par tarif                                         |
+| Compteur réseau | `battery_to_house`       | Ce que la batterie a donné à la maison                                 |
+| Compteur réseau | `battery_from_grid`      | Ce qui a été acheté pour charger la batterie                           |
+| Production      | `autoconso`, `injection` | Le soleil utilisé directement par la maison ; l'export                 |
+| Batterie        | `charged`, `discharged`  | Énergie entrée et sortie                                               |
+
+Les parts sont sur le compteur réseau pour que supprimer la batterie ne change aucun chiffre passé. À chaque minute, `energy - autoconso - battery_to_house + battery_from_grid` est égal à `grid_hp + grid_hc`.
+
+- Une minute se ferme 60 s après sa fin, pour que le delta de la batterie compte dans sa propre minute. Sans batterie, elle se ferme au premier tick de la suivante, comme avant.
+- Un delta réseau temps réel qui couvre plusieurs minutes (un compteur cloud interrogé toutes les 5 minutes) prend le soleil et la batterie des minutes qu'il a sautées, jusqu'à 30 minutes en arrière.
+- Une fenêtre alignée de 30 minutes prend les minutes de batterie de cette fenêtre, gardées en mémoire 48 heures. Un redémarrage les perd : les fenêtres des heures précédentes sont alors comptées sans la batterie.
+- Les scripts de réparation de `scripts/energy/` qui réécrivent les séries de la maison refusent de tourner avec une batterie.
 
 ---
 

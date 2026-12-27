@@ -154,19 +154,11 @@ describe("the simulated house with a battery", () => {
 
   describe("known defects", () => {
     // Run outside `it.fails`, which would take a crash of the bench for the defect.
-    let quiet: HomeEnergySim;
     let pumping: HomeEnergySim;
     beforeEach(() => {
-      quiet = withBattery({ loads: [] }).runUntil(24);
-      quiet.stop();
-      vi.setSystemTime(DAY);
       pumping = withBattery().runUntil(24);
       pumping.stop();
       expect(pumping.runs("pump").length).toBeGreaterThan(0);
-    });
-
-    it.fails("stores the house's consumption (slice C)", () => {
-      within(quiet.stored(GRID, "energy"), quiet.asMetered().house, 2);
     });
 
     it.fails("never runs a load on the battery after sunset (slice G)", () => {
@@ -185,5 +177,171 @@ describe("the simulated house with a battery", () => {
     house.runUntil(15).stop();
     expect(house.batteryW).toBe(0);
     expect(house.equipmentManager.getById(BATTERY)).toBeNull();
+  });
+});
+
+/** Slice C: what is stored with a battery is what the meters read. */
+describe("the stored series with a battery", () => {
+  const BIG = { capacityWh: 14_400, soc: 0.2 };
+  const NIGHT_CHARGE = { fromH: 1, toH: 4, watts: 2300 };
+  const BATTERY_GAIN = 0.97;
+  const hours = (from: number, to: number) => (minuteS: number) => {
+    const h = (minuteS * 1000 - DAY.getTime()) / 3_600_000;
+    return h >= from && h < to;
+  };
+  const sum = (series: Map<number, number>, keep: (at: number) => boolean = () => true) => {
+    let wh = 0;
+    for (const [at, v] of series) if (keep(at)) wh += v;
+    return wh;
+  };
+  /** What a meter counting by minute says was bought. */
+  const bought = (house: HomeEnergySim, keep: (at: number) => boolean = () => true) => {
+    let wh = 0;
+    for (const [at, f] of house.truth) if (keep(at)) wh += Math.max(0, f.imported - f.exported);
+    return wh;
+  };
+
+  const check = (house: HomeEnergySim) => {
+    const stored = (alias: string) => house.stored(GRID, alias);
+    const imported = stored("grid_hp") + stored("grid_hc");
+    within(stored("energy"), house.asMetered().house, 0.5);
+    within(stored("energy_hp") + stored("energy_hc"), stored("energy"), 0.01);
+    within(imported, bought(house), 1);
+    // The identity the bill rests on.
+    within(
+      stored("energy") -
+        house.stored(SOLAR, "autoconso") -
+        stored("battery_to_house") +
+        stored("battery_from_grid"),
+      imported,
+      0.01,
+    );
+    expect(house.points.every((p) => p.value >= 0)).toBe(true);
+    expect(house.rewrittenPoints()).toEqual([]);
+  };
+
+  const EVERY_DAY: Record<string, Omit<HomeEnergySimOptions, "advance">> = {
+    "a clear day": { solarW: clearDay(5000), battery: BIG },
+    "a battery soon full": { solarW: clearDay(5000), battery: { ...BIG, capacityWh: 5000 } },
+    "clouds in the afternoon": { solarW: clouds(clearDay(5000), 14, 15.5), battery: BIG },
+    "S6, a night charge": {
+      solarW: clearDay(1500),
+      battery: { ...BIG, gridCharge: NIGHT_CHARGE },
+    },
+    "S13, no panels": { battery: { ...BIG, gridCharge: NIGHT_CHARGE } },
+    "a grid delta once a minute, late": {
+      solarW: clearDay(5000),
+      battery: BIG,
+      meters: { grid: { cadenceS: 60, offsetS: 5 }, solar: { cadenceS: 60, offsetS: 50 } },
+    },
+    "a battery read once a minute": {
+      solarW: clearDay(5000),
+      battery: BIG,
+      meters: { battery: { cadenceS: 60, offsetS: 40 } },
+    },
+  };
+  it.each(Object.entries(EVERY_DAY))("%s", (_name, options) => {
+    const house = sim(options);
+    house.runUntil(24).stop();
+    check(house);
+    const truth = house.truthTotal();
+    within(house.stored(BATTERY, "charged"), truth.charged * BATTERY_GAIN, 0.2);
+    within(house.stored(BATTERY, "discharged"), truth.discharged * BATTERY_GAIN, 0.2);
+    within(house.stored(GRID, "battery_to_house"), truth.batteryToHouse, 5);
+  });
+
+  it("a grid meter polled every 5 minutes: the minutes it skipped are not lost", () => {
+    const house = sim({
+      solarW: clearDay(5000),
+      battery: BIG,
+      meters: { grid: { cadenceS: 300, offsetS: 30 } },
+    });
+    house.runUntil(24).stop();
+    within(house.stored(GRID, "energy"), house.asMetered().house, 0.5);
+    expect(house.rewrittenPoints()).toEqual([]);
+  });
+
+  it("S6: the night charge is bought off-peak, and is not consumption", () => {
+    const house = sim({
+      solarW: clearDay(1500),
+      battery: { ...BIG, gridCharge: NIGHT_CHARGE },
+    });
+    house.runUntil(24).stop();
+    const night = hours(1, 4);
+    const at = (alias: string) => sum(house.series(GRID, alias), night);
+    within(at("energy"), 3 * 280 + 3 * 2300 * (1 - BATTERY_GAIN), 1);
+    within(at("grid_hc"), 3 * (2300 + 280), 1);
+    expect(at("grid_hp")).toBe(0);
+    within(at("battery_from_grid"), 3 * 2300 * BATTERY_GAIN, 1);
+  });
+
+  it("S14: declared at midday, the series start with it and the day stays right", () => {
+    const house = sim({ solarW: clearDay(5000) });
+    house.runUntil(12.5);
+    house.addBattery(BIG);
+    house.runUntil(24).stop();
+    within(house.stored(GRID, "energy"), house.asMetered().house, 0.5);
+    expect(sum(house.series(GRID, "grid_hp"), hours(0, 12.49))).toBe(0);
+    expect(house.series(GRID, "grid_hp").size).toBeGreaterThan(11 * 60);
+    // Consumption minus sun before, measured after: the whole import of the day.
+    const before = hours(0, 12.5);
+    within(
+      sum(house.series(GRID, "energy"), before) - sum(house.series(SOLAR, "autoconso"), before),
+      bought(house, before),
+      1,
+    );
+    expect(house.rewrittenPoints()).toEqual([]);
+  });
+
+  it("S15: deleted then replaced, nothing already stored moves", () => {
+    const house = sim({ solarW: clearDay(5000), battery: BIG });
+    house.runUntil(14.5);
+    house.removeBattery();
+    house.runUntil(15);
+    const past = house.points.filter((p) => hours(0, 14.5)(p.at)).length;
+    house.runUntil(18);
+    house.addBattery({ ...BIG, id: "battery-2", soc: 0.8 });
+    house.runUntil(24).stop();
+    expect(house.points.filter((p) => hours(0, 14.5)(p.at))).toHaveLength(past);
+    within(house.stored(GRID, "energy"), house.asMetered().house, 0.5);
+    // No battery series while there is none.
+    const without = hours(14 + 32 / 60, 17.99);
+    expect(sum(house.series(GRID, "grid_hp"), without)).toBe(0);
+    expect([...house.series(GRID, "grid_hp").keys()].some(without)).toBe(false);
+    expect(sum(house.series("battery-2", "discharged"))).toBeGreaterThan(1000);
+    expect(house.rewrittenPoints()).toEqual([]);
+  });
+
+  it("without panels, a battery removed hands the grid series over with no double author", () => {
+    const house = sim({ battery: { ...BIG, soc: 0.9 } });
+    house.runUntil(14.505);
+    house.removeBattery();
+    house.runUntil(16).stop();
+    expect(house.rewrittenPoints()).toEqual([]);
+    // Every minute has its point, whoever wrote it.
+    const minutes = [...house.series(GRID, "energy").keys()].filter(hours(0, 16));
+    expect(minutes).toHaveLength(16 * 60);
+    within(house.stored(GRID, "energy"), house.asMetered().house, 0.5);
+  });
+
+  it.each([false, true])("S16: silent for an hour (offline: %s), nothing invented", (offline) => {
+    const house = sim({
+      battery: {
+        ...BIG,
+        soc: 0.9,
+        silent: [{ fromH: 10, toH: 11 }],
+        offlineWhenSilent: offline,
+      },
+    });
+    house.runUntil(24).stop();
+    const discharged = house.series(BATTERY, "discharged");
+    // 280 W held for the 10 minutes of its budget, not at all when offline.
+    // (The battery wanders by 50 W, so the reading held is 230 to 330 W.)
+    within(sum(discharged, hours(10, 11)), offline ? 0 : (280 * BATTERY_GAIN) / 6, 20);
+    expect([...discharged.keys()].some(hours(10.2, 10.99))).toBe(false);
+    // The bill does not depend on the battery's readings.
+    // Little is bought: a tick falling in the next minute weighs a few Wh.
+    within(house.stored(GRID, "grid_hp") + house.stored(GRID, "grid_hc"), bought(house), 8);
+    expect(house.rewrittenPoints()).toEqual([]);
   });
 });
