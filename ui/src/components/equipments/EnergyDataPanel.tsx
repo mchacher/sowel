@@ -117,9 +117,7 @@ export function EnergyDataPanel({
         })}
       </div>
       {isDegraded && statusReason?.offlineSince && (
-        <div
-          className={`mt-3 text-center text-caption ${status === "offline" ? "text-error" : "text-text-tertiary"}`}
-        >
+        <div className="mt-3 text-center text-caption text-text-tertiary">
           {status === "offline"
             ? t("energy.cumul.offlineSince", { when: formatRelative(statusReason.offlineSince) })
             : t("energy.cumul.lastLive", { when: formatRelative(statusReason.offlineSince) })}

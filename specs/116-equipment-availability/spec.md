@@ -190,7 +190,7 @@ In `src/zones/zone-aggregator.ts`:
 
 - Add a `<EquipmentStatusBadge>` component in `ui/src/components/equipments/`:
   - `degraded` → ambre badge "Dégradé" / "Degraded" with `AlertTriangle` icon (Lucide, stroke 1.5).
-  - `offline` → red badge "Déconnecté" / "Offline" with `WifiOff` icon.
+  - `offline` → red badge "Déconnecté" / "Offline" with `WifiOff` icon. _Amended on 2026-12-27: the word alone, in grey, without an icon or a pill. An offline equipment is one Sowel no longer knows about, not a fault._
   - `online` → no badge (default state, no visual noise).
 - Render the badge:
   - In `CompactEquipmentCard` (zone view rows): top-right corner of the row.

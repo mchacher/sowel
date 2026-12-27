@@ -2,11 +2,12 @@
  * EquipmentStatusBadge (spec 116).
  *
  * Renders nothing when status === "online" — silence is success.
- * Otherwise renders a small ambre (degraded) or red (offline) pill with
- * an icon + label and a native HTML tooltip describing the cause.
+ * Degraded is a small orange pill, with an icon and a word: it asks for attention.
+ * Offline is the word alone, in grey: Sowel no longer knows, which is not a fault.
+ * Both carry a native HTML tooltip describing the cause.
  */
 
-import { AlertTriangle, WifiOff } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { EquipmentStatus, EquipmentStatusReason } from "../../types";
 import { formatRelative } from "../../lib/format-relative";
@@ -18,7 +19,7 @@ interface Props {
   status: EquipmentStatus;
   reason?: EquipmentStatusReason;
   size?: Size;
-  /** When true, hides the text label (icon only). Used in tight slots. */
+  /** Degraded only: hides the text label. Used in tight slots. */
   iconOnly?: boolean;
   className?: string;
 }
@@ -67,22 +68,23 @@ export function EquipmentStatusBadge({
 
   if (status === "online") return null;
 
-  const Icon = status === "offline" ? WifiOff : AlertTriangle;
-  const colorClasses =
-    status === "offline" ? "bg-error/10 text-error" : "bg-warning/10 text-warning-ink";
-
-  const labelKey = status === "offline" ? "equipment.status.offline" : "equipment.status.degraded";
+  const offline = status === "offline";
+  const labelKey = offline ? "equipment.status.offline" : "equipment.status.degraded";
   const tooltip = buildTooltip(status, reason, t);
 
   return (
     <span
-      className={`inline-flex items-center rounded-full whitespace-nowrap ${SIZE_CLASSES[size]} ${colorClasses} ${className}`}
+      className={`whitespace-nowrap ${
+        offline
+          ? "text-caption text-text-secondary"
+          : `inline-flex items-center rounded-full bg-warning/10 text-warning-ink ${SIZE_CLASSES[size]}`
+      } ${className}`}
       role="status"
       aria-label={`${t(labelKey)}${reason?.offlineSince ? `, ${formatRelative(reason.offlineSince)}` : ""}`}
       title={tooltip}
     >
-      <Icon size={ICON_SIZE[size]} strokeWidth={1.75} />
-      {!iconOnly && <span>{t(labelKey)}</span>}
+      {!offline && <AlertTriangle size={ICON_SIZE[size]} strokeWidth={1.75} />}
+      {(offline || !iconOnly) && <span>{t(labelKey)}</span>}
     </span>
   );
 }

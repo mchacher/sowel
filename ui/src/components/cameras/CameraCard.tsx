@@ -1,4 +1,4 @@
-import { Camera, WifiOff } from "lucide-react";
+import { Camera, CameraOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { EquipmentWithDetails } from "../../types";
@@ -56,7 +56,7 @@ export function CameraCard({
           </>
         ) : error ? (
           <span className="flex flex-col items-center gap-2 text-small font-medium text-white">
-            <WifiOff size={28} strokeWidth={1.5} className="text-error" />
+            <CameraOff size={28} strokeWidth={1.5} className="text-white/40" />
             {t("cameras.snapshot.error")}
           </span>
         ) : last ? (

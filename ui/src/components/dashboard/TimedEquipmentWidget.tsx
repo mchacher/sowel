@@ -5,12 +5,10 @@ import { WidgetCard } from "./WidgetCard";
 import { TapGlyph } from "./TapGlyph";
 import { OfflineTile } from "./OfflineTile";
 import { useTileOffline } from "./offline-tile";
-import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { armTimedCommand, cancelTimedCommand } from "../../api";
 import { TimedCountdown } from "../equipments/TimedCountdown";
 import { useEquipments } from "../../store/useEquipments";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
-import { useIsMobile } from "../../hooks/useIsMobile";
 import { gatePressNeedsConfirm } from "./gate-confirm";
 import type { EquipmentWithDetails } from "../../types";
 
@@ -54,7 +52,6 @@ export function TimedEquipmentWidget({
   const { guardGate, element: confirmElement } = useGuardedAction();
 
   const offline = useTileOffline(equipment);
-  const isMobile = useIsMobile();
   const configured = equipment.timedCommand;
   const running = equipment.timedAction;
   const minutes = configured ? Math.round(configured.durationMs / 60_000) : 0;
@@ -112,9 +109,15 @@ export function TimedEquipmentWidget({
   return (
     <>
       <WidgetCard
+        muted={offline}
         label={label}
+        // Under the title when offline: one more line would push the buttons out of
+        // the tile on a phone (#1585). First, so that a long zone cannot cut it.
         sublabel={
-          sublabel ?? (configured ? t("dashboard.timed.sublabel", { count: minutes }) : undefined)
+          offline
+            ? [t("equipment.status.offline"), sublabel].filter(Boolean).join(", ")
+            : (sublabel ??
+              (configured ? t("dashboard.timed.sublabel", { count: minutes }) : undefined))
         }
         onClick={!running && !editMode && !inert ? arm : undefined}
         // Spec 196 — on a phone the corner says what a tap does: at once, or
@@ -157,14 +160,6 @@ export function TimedEquipmentWidget({
         </div>
 
         <div className="shrink-0 flex flex-wrap justify-center gap-1 pt-1">
-          {/* Its word would take one more line on a phone, and the shell cut the buttons (#1585). */}
-          {offline && (
-            <EquipmentStatusBadge
-              status="offline"
-              reason={equipment.statusReason}
-              iconOnly={isMobile}
-            />
-          )}
           {running ? (
             <span className="text-caption font-medium px-2.5 py-0.5 rounded-full bg-active-bg text-active-ink">
               <TimedCountdown action={running} />

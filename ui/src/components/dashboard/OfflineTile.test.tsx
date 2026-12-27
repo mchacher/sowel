@@ -6,6 +6,7 @@ import * as api from "../../api";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAnnexes } from "../../store/useAnnexes";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
+import { OFFLINE_CARD } from "../equipments/useShownOffline";
 import { WidgetGrid } from "./WidgetGrid";
 import { EquipmentDetailSheet } from "./WidgetDetailSheet";
 import { OFFLINE_EXCEPTIONS } from "./offline-tile";
@@ -115,6 +116,7 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
     const battery = type === "sensor" && !mobile ? "9%" : "";
     expect(tile.textContent?.replace(/, .*/, "")).toBe(`ThingDisconnected${battery}`);
     expect(tile.querySelector("button, input")).toBeNull();
+    expect(tile.className).toContain(OFFLINE_CARD);
     fireEvent.click(tile);
     expect(send).not.toHaveBeenCalled();
   });
@@ -143,6 +145,7 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
   it.each(["online", "degraded"] as const)("%s: the ordinary tile, which switches", (status) => {
     const tile = show(make("light_onoff", { status })).querySelector(".card") as HTMLElement;
     expect(screen.queryByText("Disconnected")).toBeNull();
+    expect(tile.className).not.toContain(OFFLINE_CARD);
     fireEvent.click(tile);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -196,9 +199,8 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
         make("gate", { timedCommand, timedAction } as unknown as Partial<EquipmentWithDetails>),
         timed,
       ).querySelector(".card") as HTMLElement;
-      // On a phone the badge is its icon alone: there is no room for the word (#1585).
-      expect(screen.getByRole("status", { name: "Disconnected" })).toBeTruthy();
-      expect(screen.queryByText("Disconnected") === null).toBe(mobile);
+      // Under the title: beside the countdown there is no room for it on a phone (#1585).
+      expect(screen.getByText("Disconnected")).toBeTruthy();
       const [extend, cancel] = [...tile.querySelectorAll("button")];
       fireEvent.click(tile);
       fireEvent.click(extend);

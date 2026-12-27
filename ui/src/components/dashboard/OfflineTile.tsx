@@ -3,6 +3,7 @@ import type { EquipmentWithDetails } from "../../types";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
 import { SensorValues } from "../equipments/SensorValues";
 import { useEquipmentState } from "../equipments/useEquipmentState";
+import { OFFLINE_TEXT } from "../equipments/useShownOffline";
 import { WidgetCard } from "./WidgetCard";
 import { OFFLINE_EXCEPTIONS, atRest } from "./offline-tile";
 import { CUSTOM_ICON_REGISTRY, customIconProps } from "./widget-icons";
@@ -53,6 +54,7 @@ export function OfflineTile({
   const { batteryBindings, batteryAlert } = useEquipmentState(equipment);
   return (
     <WidgetCard
+      muted
       label={label}
       sublabel={sublabel}
       onClick={onOpenDetail}
@@ -63,7 +65,11 @@ export function OfflineTile({
         <OfflineIcon equipment={equipment} iconKey={iconKey} />
       </div>
       <div className="shrink-0 flex items-center justify-center gap-2 pt-1 pb-2">
-        <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />
+        <EquipmentStatusBadge
+          status="offline"
+          reason={equipment.statusReason}
+          className={OFFLINE_TEXT}
+        />
         {OFFLINE_EXCEPTIONS[equipment.type] === "battery" && (
           <SensorValues
             sensorBindings={[]}

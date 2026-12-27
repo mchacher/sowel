@@ -57,7 +57,7 @@ Every equipment type maps to one of these visual shapes — see [components.md �
 | At rest         | `bg-fam-<family>-50 text-fam-<family>-ink`  | the family's pale square, its ink icon                                         |
 | **Running**     | `bg-fam-<family>-fill text-fam-<family>-on` | the family's full colour; a lit light (amber fill) keeps its **animated glow** |
 | Neutral section | `bg-border-light text-text-secondary`       | never changes: the state is on the power button and the pills                  |
-| Offline         | the at-rest classes, 55 % opacity           | muted                                                                          |
+| Offline         | the at-rest classes, 55 % opacity           | muted, and « Déconnecté » in grey                                              |
 | Shutter closed  | (data-driven slider position)               | slider knob navy, chip-state shows "Fermé"                                     |
 | Sensor detected | `.chip-state--detected`                     | "Détecté Xs" pill; the sensor's tile stays at rest                             |
 

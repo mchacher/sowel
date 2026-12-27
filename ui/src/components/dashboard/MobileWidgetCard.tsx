@@ -81,6 +81,7 @@ import { TapGlyph } from "./TapGlyph";
 import { gateStateOf } from "./gate-confirm";
 import { OrderOutcomeLine } from "../equipments/OrderOutcomeLine";
 import { EquipmentStatusBadge } from "../equipments/EquipmentStatusBadge";
+import { OFFLINE_CARD, OFFLINE_TEXT } from "../equipments/useShownOffline";
 import { OfflineIcon } from "./OfflineTile";
 import { useTileOffline } from "./offline-tile";
 import { isMonitoringOff } from "../../lib/cameras";
@@ -127,7 +128,13 @@ export function MobileWidgetCard({
     ? {
         icon: <OfflineIcon equipment={equipment} iconKey={widget.icon} />,
         stateLines: [],
-        footer: <EquipmentStatusBadge status="offline" reason={equipment.statusReason} />,
+        footer: (
+          <EquipmentStatusBadge
+            status="offline"
+            reason={equipment.statusReason}
+            className={OFFLINE_TEXT}
+          />
+        ),
       }
     : live;
   // Spec 196 — the corner says what a tap does; a tile that does nothing is a
@@ -135,7 +142,7 @@ export function MobileWidgetCard({
   const gesture = !editMode && onClick ? tapKind : undefined;
   const className = `card relative p-2 flex flex-col items-center h-[120px] overflow-hidden w-full text-left ${
     onClick ? "cursor-pointer active:scale-[0.98] transition-transform" : ""
-  }`;
+  } ${offline ? OFFLINE_CARD : ""}`;
   const body = (
     <>
       {gesture && <TapGlyph kind={gesture} />}
@@ -146,12 +153,16 @@ export function MobileWidgetCard({
         <span
           className={`text-caption font-semibold text-text truncate w-full text-center ${
             editMode ? "pl-5 pr-8" : gesture ? "px-4" : ""
-          }`}
+          } ${offline ? OFFLINE_TEXT : ""}`}
         >
           {label}
         </span>
         {zone && (
-          <span className="text-micro text-text-tertiary truncate w-full text-center leading-tight">
+          <span
+            className={`text-micro truncate w-full text-center leading-tight ${
+              offline ? `text-text-secondary ${OFFLINE_TEXT}` : "text-text-tertiary"
+            }`}
+          >
             {zone}
           </span>
         )}
