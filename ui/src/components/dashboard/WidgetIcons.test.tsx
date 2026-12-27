@@ -11,13 +11,22 @@ import { createElement } from "react";
 import { render } from "../../test-utils";
 import {
   AirCompressorIcon,
+  AvReceiverIcon,
   GateWidgetIcon,
+  HouseBatteryIcon,
+  InverterChargerIcon,
   LightBulbIcon,
   PlugWidgetIcon,
   PoolCoverIcon,
   Printer3DIcon,
+  SpeakerIcon,
 } from "./WidgetIcons";
-import { CUSTOM_ICON_REGISTRY, customIconProps, renderWidgetStateIcon } from "./widget-icons";
+import {
+  CUSTOM_ICON_REGISTRY,
+  customIconProps,
+  renderWidgetIconWithState,
+  renderWidgetStateIcon,
+} from "./widget-icons";
 
 function svgOf(node: React.ReactElement): SVGSVGElement {
   const { container } = render(node);
@@ -138,5 +147,101 @@ describe("renderWidgetStateIcon", () => {
   it("keeps the numeric state of a cover, which has no boolean to inherit", () => {
     const cover = renderWidgetStateIcon("pool_cover", <PoolCoverIcon position={40} />);
     expect(cover.props).toMatchObject({ position: 40 });
+  });
+});
+
+describe("audio and home energy drawings (spec 260)", () => {
+  it("lights the receiver's display only when it is on", () => {
+    const on = svgOf(<AvReceiverIcon on={true} />);
+    expect(on.getAttribute("class")).toContain("text-active");
+    expect(on.querySelector("[data-part='display']")).toBeTruthy();
+    const off = svgOf(<AvReceiverIcon on={false} />);
+    expect(off.getAttribute("class")).toContain("text-illu");
+    expect(off.querySelector("[data-part='display']")).toBeNull();
+  });
+
+  it("sends sound out of the speaker only when it plays", () => {
+    expect(svgOf(<SpeakerIcon on={true} />).querySelector("[data-part='sound']")).toBeTruthy();
+    const off = svgOf(<SpeakerIcon on={false} />);
+    expect(off.querySelector("[data-part='sound']")).toBeNull();
+    expect(off.getAttribute("class")).toContain("text-illu");
+  });
+
+  it("rests the inverter when nothing says it runs", () => {
+    expect(svgOf(<InverterChargerIcon />).getAttribute("class")).toContain("text-illu");
+  });
+
+  it("draws a charging battery with its level and its lightning badge", () => {
+    const svg = svgOf(<HouseBatteryIcon level={62} charging={true} />);
+    expect(svg.getAttribute("data-state")).toBe("charging");
+    expect(svg.getAttribute("data-level")).toBe("62");
+    expect(svg.getAttribute("class")).toContain("text-active");
+    expect(svg.querySelector("[data-part='charging']")).toBeTruthy();
+    expect(svg.querySelector("[data-part='discharging']")).toBeNull();
+  });
+
+  it("draws a discharging battery with the arrow, not the lightning", () => {
+    const svg = svgOf(<HouseBatteryIcon level={50} discharging={true} charging={true} />);
+    expect(svg.querySelector("[data-part='discharging']")).toBeTruthy();
+    expect(svg.querySelector("[data-part='charging']")).toBeNull();
+  });
+
+  it("rests an idle battery, and invents no level it was not given", () => {
+    const svg = svgOf(<HouseBatteryIcon level={null} />);
+    expect(svg.getAttribute("class")).toContain("text-illu");
+    expect(svg.hasAttribute("data-level")).toBe(false);
+    expect(svg.querySelector("[data-part='charging']")).toBeNull();
+    expect(svg.querySelector("[data-part='discharging']")).toBeNull();
+  });
+
+  it("clamps the level to the battery", () => {
+    expect(svgOf(<HouseBatteryIcon level={-5} />).getAttribute("data-level")).toBe("0");
+    expect(svgOf(<HouseBatteryIcon level={130} />).getAttribute("data-level")).toBe("100");
+    expect(svgOf(<HouseBatteryIcon level={47} />).getAttribute("data-level")).toBe("47");
+  });
+
+  it("lets the UPS severity win over the amber", () => {
+    const error = svgOf(<HouseBatteryIcon level={8} discharging={true} severity="error" />);
+    expect(error.getAttribute("class")).toContain("text-error");
+    expect(error.querySelector("[data-part='discharging']")).toBeTruthy();
+    const warning = svgOf(<HouseBatteryIcon level={80} discharging={true} severity="warning" />);
+    expect(warning.getAttribute("class")).toContain("text-warning-ink");
+  });
+
+  it("offers each drawing first on the equipment it is drawn for", () => {
+    expect(CUSTOM_ICON_REGISTRY.av_receiver.types).toContain("media_player");
+    expect(CUSTOM_ICON_REGISTRY.speaker.types).toContain("media_player");
+    expect(CUSTOM_ICON_REGISTRY.house_battery.types).toContain("ups");
+    expect(CUSTOM_ICON_REGISTRY.inverter_charger.types).toEqual(
+      expect.arrayContaining(["sensor", "ups"]),
+    );
+  });
+
+  it("renders every new picker thumbnail", () => {
+    for (const key of ["av_receiver", "speaker", "house_battery", "inverter_charger"]) {
+      const entry = CUSTOM_ICON_REGISTRY[key];
+      const { container } = render(createElement(entry.component, entry.previewProps));
+      expect(container.querySelector("svg"), key).toBeTruthy();
+    }
+  });
+});
+
+describe("renderWidgetIconWithState (spec 260)", () => {
+  const typeIcon = <svg data-type-icon="ups" />;
+
+  it("leaves the type icon alone when nothing, or nothing known, was picked", () => {
+    expect(renderWidgetIconWithState(undefined, typeIcon, { on: true })).toBe(typeIcon);
+    expect(renderWidgetIconWithState("no_such_icon", typeIcon, { on: true })).toBe(typeIcon);
+  });
+
+  it("hands the picked drawing the state given beside the type icon", () => {
+    const icon = renderWidgetIconWithState("house_battery", typeIcon, {
+      level: 33,
+      charging: true,
+      discharging: false,
+      on: true,
+    });
+    expect(icon.type).toBe(CUSTOM_ICON_REGISTRY.house_battery.component);
+    expect(icon.props).toMatchObject({ level: 33, charging: true });
   });
 });

@@ -1,0 +1,55 @@
+# Implementation Plan — Spec 260
+
+## Slices
+
+### Slice A — State
+
+- [ ] A.1 — `upsIconState(equipment)` in `upsStatus.ts`
+- [ ] A.2 — `renderWidgetIconWithState` in `widget-icons.ts`
+
+### Slice B — Drawings
+
+- [ ] B.1 — `AvReceiverIcon`, `SpeakerIcon`, `HouseBatteryIcon`, `InverterChargerIcon`
+- [ ] B.2 — Four registry entries
+
+### Slice C — UPS tiles
+
+- [ ] C.1 — Desktop `UpsEquipmentWidget` takes `iconKey`
+- [ ] C.2 — Mobile `ups` card hands the state
+
+### Slice D — Docs
+
+- [ ] D.1 — `docs/user/dashboard.md` + `.fr.md`
+- [ ] D.2 — Specs index row, EN and FR
+
+## Test Plan
+
+| Module | Scenario | Expected |
+| --- | --- | --- |
+| upsStatus | Charge 62, `charging` true, status `online` | `{ level: 62, charging: true, discharging: false, on: true, severity: "ok" }` |
+| upsStatus | Status `on_battery`, `charging` true | `discharging: true`, `charging: false`, `on: true` |
+| upsStatus | No charge binding, status `online`, not charging | `level: null`, `on: false` |
+| upsStatus | Charge `"abc"` | `level: null` |
+| upsStatus | Status `low_battery` | `severity: "error"`, `discharging: true` |
+| WidgetIcons | `HouseBatteryIcon` level −5, 130, 47 | `data-level` 0, 100, 47 |
+| widget-icons | `renderWidgetIconWithState` with no key or an unknown key | the type icon, same element |
+| widget-icons | `renderWidgetIconWithState("house_battery", …, state)` | registry component, props carry `level`, `charging` |
+| widget-icons | Registry: receiver and speaker on `media_player`, battery on `ups`, inverter on `sensor` and `ups` | `types` contain them |
+| widget-icons | Every new entry's `previewProps` render a drawing | an `<svg>` |
+| WidgetIcons | `HouseBatteryIcon` charging, level 62 | `data-state="charging"`, `data-level="62"`, charging badge, `text-active` |
+| WidgetIcons | `HouseBatteryIcon` discharging | discharge badge, no charging badge |
+| WidgetIcons | `HouseBatteryIcon` idle, no level | `text-illu`, no badge, no `data-level` |
+| WidgetIcons | `HouseBatteryIcon` severity `error` / `warning` | `text-error` / `text-warning-ink` |
+| WidgetIcons | `AvReceiverIcon` / `SpeakerIcon` on / off | `text-active` + display / sound arcs; `text-illu` without them |
+| WidgetIcons | `InverterChargerIcon` with no prop | `text-illu` |
+| EquipmentWidget | UPS widget, no icon | `BatteryCharging` drawn (unchanged) |
+| EquipmentWidget | UPS widget, icon `house_battery`, charge 40, charging | battery drawing with `data-level="40"`, `data-state="charging"` |
+| EquipmentWidget | Media player widget, icon `av_receiver`, power on | receiver drawing in `text-active` |
+
+The core test (UPS tile with `house_battery`) is seen failing once on broken code (icon ignored), then restored.
+
+## Validation Plan
+
+- `npm run validate` (run in a `node:24` container: the development PC has no Node.js)
+- `check-specs-complete`, `check-specs-index folders`, `check-docs-parity`, `check-docs-impact`
+- Manual: a local build on the user's installation, with the user's go, to see the four drawings on the real tiles (Ampli Salon, Ampli Extérieur, Batterie maison, Onduleurs Victron)

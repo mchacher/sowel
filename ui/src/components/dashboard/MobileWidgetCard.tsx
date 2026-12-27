@@ -27,7 +27,7 @@ import {
   WashingMachineWidgetIcon,
 } from "./WidgetIcons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
-import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { solarWidgetState } from "./solarWidget";
@@ -92,6 +92,7 @@ import { CardModePills } from "./CardModePills";
 import {
   formatRuntime,
   isOnBattery,
+  upsIconState,
   upsSeverityOf,
   upsStatusKey,
   upsStatusOf,
@@ -640,9 +641,10 @@ function useMobileState(
         ? formatPercent(Number(charge))
         : "";
     return {
-      icon: renderWidgetStateIcon(
+      icon: renderWidgetIconWithState(
         widget.icon,
         <BatteryCharging size={96} strokeWidth={1.2} className={tone} />,
+        upsIconState(equipment),
       ),
       stateLines: [
         status ? t(upsStatusKey(status)) : (raw ?? t(upsStatusKey(null))),

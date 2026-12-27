@@ -120,7 +120,9 @@ In edit mode, drag and drop widgets to rearrange them. The order is saved automa
 
 Each widget can have a custom label and icon that override the default equipment or zone name. This is useful when you want shorter names on the dashboard.
 
-The icon picker offers the drawn icons that match the equipment type first, then every other one under **Other icons** — so a plug driving an air compressor or a 3D printer can wear that machine rather than a socket.
+The icon picker offers the drawn icons that match the equipment type first, then every other one under **Other icons** — so a plug driving an air compressor or a 3D printer can wear that machine rather than a socket. A media player can wear a home cinema receiver or a loudspeaker, a UPS a house battery or an inverter/charger, and a sensor reading those inverters the inverter/charger.
+
+The **house battery** shows how full the battery is: its three modules fill with the charge. A lightning badge says it is charging, a down arrow that the house runs on it. It takes the orange or red of the UPS status when there is an alert. The UPS tile draws the picked icon on a computer and on a phone.
 
 A chosen icon follows the equipment exactly like the default one it replaces: switch the compressor on and its drawing lights up, close the gate and the picked drawing closes. The picker's thumbnails are static previews — what a tile shows is always the current state.
 

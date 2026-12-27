@@ -78,6 +78,10 @@ import {
   WaterValveWidgetIcon,
   AirCompressorIcon,
   Printer3DIcon,
+  AvReceiverIcon,
+  SpeakerIcon,
+  HouseBatteryIcon,
+  InverterChargerIcon,
 } from "./WidgetIcons";
 
 // ============================================================
@@ -279,6 +283,31 @@ export const CUSTOM_ICON_REGISTRY: Record<string, CustomIconEntry> = {
     previewProps: { on: true },
     types: ["washing_machine", "appliance", "switch"],
   },
+  // Spec 260 — a home cinema and a home energy system.
+  av_receiver: {
+    label: "Ampli home cinéma",
+    component: AvReceiverIcon as ComponentType<Record<string, unknown>>,
+    previewProps: { on: true },
+    types: ["media_player"],
+  },
+  speaker: {
+    label: "Enceinte",
+    component: SpeakerIcon as ComponentType<Record<string, unknown>>,
+    previewProps: { on: true },
+    types: ["media_player"],
+  },
+  house_battery: {
+    label: "Batterie maison",
+    component: HouseBatteryIcon as ComponentType<Record<string, unknown>>,
+    previewProps: { level: 70, charging: true },
+    types: ["ups"],
+  },
+  inverter_charger: {
+    label: "Onduleur / chargeur",
+    component: InverterChargerIcon as ComponentType<Record<string, unknown>>,
+    previewProps: { on: true },
+    types: ["sensor", "sensors", "ups"],
+  },
 };
 
 // ============================================================
@@ -472,4 +501,19 @@ export function renderWidgetStateIcon(
   const entry = iconKey ? CUSTOM_ICON_REGISTRY[iconKey] : undefined;
   if (!entry) return typeIcon;
   return createElement(entry.component, customIconProps(entry, typeIcon.props as IconStateProps));
+}
+
+/**
+ * Same as `renderWidgetStateIcon`, for a type whose own icon is a plain Lucide
+ * element (spec 260, the UPS): its state cannot ride on that element's props,
+ * which would reach the DOM, so it is handed over beside it.
+ */
+export function renderWidgetIconWithState(
+  iconKey: string | undefined,
+  typeIcon: ReactElement,
+  state: IconStateProps,
+): ReactElement {
+  const entry = iconKey ? CUSTOM_ICON_REGISTRY[iconKey] : undefined;
+  if (!entry) return typeIcon;
+  return createElement(entry.component, customIconProps(entry, state));
 }

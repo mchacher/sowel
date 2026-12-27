@@ -380,6 +380,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 253 | Images des caméras plus rapides                                   | 🟡     | Une image déjà vue s'affiche tout de suite ; le serveur garde la dernière une minute, en mémoire, et fait des vignettes légères (`sharp`, nouvelle dépendance). Effacée quand la surveillance est coupée. Livrée en v1.106.0.                               |
 | 254 | Un seul formulaire de réglages pour les recettes                  | 🟡     | Le même formulaire active une recette et la règle : un réglage par ligne, listes sur leur page, réglages avancés repliés, « Rétablir ». Les slots gagnent `unit` et `advanced`. Ouvert aussi depuis la page de la recette. Livrée en v1.107.0.              |
 | 255 | La tuile d'une prise avec mesure ouvre un panneau                 | 🟡     | Sur l'accueil, toucher une prise qui mesure sa puissance (`isMeteringSwitch`) ouvre un panneau (état, marche/arrêt, mesures, énergie) au lieu de la commuter ; sur ordinateur, le bouton agit toujours. Amende 034 et 201 (#1550). Livrée en v1.108.0.      |
+| 260 | Icônes de widget pour l'audio et l'énergie de la maison | 🟡 | Quatre dessins au sélecteur : ampli home cinéma, enceinte (`media_player`), batterie maison avec niveau et badge charge/décharge (`ups`), onduleur/chargeur ; la tuile onduleur suit l'icône choisie sur ordinateur aussi. UI seule. Non publiée. |
 
 ---
 

@@ -1,0 +1,90 @@
+# Spec 260 — Widget icons for audio and home energy equipment
+
+- **Status**: draft
+- **Related**: #318 (custom widget icon), #876 (air compressor and 3D printer icons), #910 (custom icons follow their equipment), spec 149 (widget presentation), spec 246 (washing machine)
+
+## Context
+
+A dashboard widget can wear a hand-picked drawing instead of its type's default icon. The picker has drawings for lights, shutters, gates, sensors, the pool, plugs and a few machines, but none for the equipment of a home cinema or of a home energy system:
+
+- A home cinema amplifier (an AV receiver, a `media_player`) wears a television on its tile: the type default, and there is nothing closer to pick.
+- A second zone of that receiver, feeding outdoor speakers, wears the same television.
+- A house battery (a `ups`, spec 156) wears Lucide's `BatteryCharging`, whatever its level and whatever is picked: the UPS tile on a computer does not read the widget's icon at all.
+- The battery inverters (a `sensor` that reports their readings) wear the generic multi-sensor drawing.
+
+## Goals
+
+1. Four new drawings in the picker: an AV receiver, a loudspeaker, a house battery, an inverter/charger.
+2. The house battery drawing shows how full the battery is and whether it is charging or discharging, from the equipment's live state.
+3. A UPS widget honours the picked icon on a computer, as it already does on a phone.
+
+## Non-Goals
+
+- No change to a type's default icon: a `media_player` keeps its television, a `ups` its `BatteryCharging` until an icon is picked.
+- No video projector drawing: no projector is an equipment yet.
+- No new equipment type, binding, order or backend change. The `icon` field of a widget exists since #318.
+- No change to the equipment pages, the UPS panel or the equipment lists.
+
+## Functional Requirements
+
+### FR1 — AV receiver drawing (`av_receiver`, « Ampli home cinéma »)
+
+A wide receiver seen from the front: front display, large volume knob, a row of small buttons, feet. Offered first on `media_player`. Off: illustration ink, display dark. On: amber, the display lit, with the soft halo the other running drawings use.
+
+### FR2 — Loudspeaker drawing (`speaker`, « Enceinte »)
+
+A floor-standing cabinet with a tweeter and a woofer. Offered first on `media_player`. Off: illustration ink. On: amber, halo, sound arcs beside the cabinet.
+
+### FR3 — House battery drawing (`house_battery`, « Batterie maison »)
+
+A rack of three stacked battery modules, each with its status light, the shape of the usual 48 V home batteries. Offered first on `ups`.
+
+- **Level**: the modules fill from the bottom in proportion to the charge (`battery` category, 0–100 %). The fill is clamped to 0–100. With no charge reading, the modules are drawn empty and no level is invented (`data-level` absent).
+- **Charging**: a lightning badge, amber tone.
+- **Discharging** (UPS status `on_battery` or `low_battery`, `isOnBattery`): a downward arrow badge, amber tone.
+- **Neither**: illustration ink, no badge.
+- **Severity**: the UPS tile's own rule (`upsSeverityOf`) wins over the amber: a `warning` status (on battery, bypass) draws the warning ink, an `error` status (low battery, overload, output off) the error ink. The badges stay, so the shape still says what the battery does; the tile words the status beside it.
+
+### FR4 — Inverter/charger drawing (`inverter_charger`, « Onduleur / chargeur »)
+
+A wall-mounted box with a small display, an AC sine on one side and a DC sign on the other. Offered first on `sensor` and `ups`. It takes the usual `on` flag: amber and halo when on, illustration ink otherwise. On a sensor tile, which carries no on/off state, it rests in the illustration ink.
+
+### FR5 — The UPS tile honours the picked icon
+
+On a computer, the UPS tile draws the picked drawing in place of `BatteryCharging`, at the size of the other drawn tiles, and keeps its status line and rows. On a phone it already does (`renderWidgetStateIcon`), but the drawing receives no level: both surfaces now hand the drawing the same state, read by one function from the equipment:
+
+| Prop | Source |
+| --- | --- |
+| `level` | `battery` category, number or `null` |
+| `charging` | `charging` alias / `CHRG` flag (`readUpsBindings`) |
+| `discharging` | `isOnBattery(status)` |
+| `severity` | `upsSeverityOf(status)` |
+| `on` | `charging` or `discharging`, so that any other drawing picked for a UPS lights up while the battery works |
+
+With no icon picked, both surfaces draw exactly what they draw today.
+
+## Acceptance Criteria
+
+- [ ] The picker of a `media_player` widget offers « Ampli home cinéma » and « Enceinte » before the other icons.
+- [ ] The picker of a `ups` widget offers « Batterie maison » and « Onduleur / chargeur » first; a `sensor` widget offers « Onduleur / chargeur » first.
+- [ ] A media player tile with the receiver or the speaker picked lights up when the player is on, and rests when it is off, on a computer and on a phone.
+- [ ] A UPS tile with « Batterie maison » picked shows the live charge level, a lightning badge while charging, a down arrow while on battery, on a computer and on a phone.
+- [ ] A UPS tile with no icon picked is unchanged.
+- [ ] The dashboard user page (EN and FR) names the new drawings.
+
+## Edge Cases
+
+- Charge reading missing, `null`, a string that is not a number: empty modules, no `data-level`.
+- Charge out of range (−5, 130): clamped to 0 and 100.
+- Charging and on battery at once (a contradictory integration): the discharge wins, since the load is on the battery.
+- Offline UPS: the offline tile (#1588) is drawn instead, as today.
+- « Batterie maison » picked for another type (it is offered under « Other icons »): it receives no level and draws empty modules; its badge follows the type's `on` flag (charging badge when on).
+- « Ampli home cinéma » picked for a sensor: no state, rests in illustration ink.
+
+## Docs Delta
+
+| Page (EN and FR) | Change |
+| --- | --- |
+| `docs/user/dashboard.md` + `.fr.md`, « Custom labels and icons » | Name the new drawings (receiver, speaker for a media player; house battery with its level, inverter for a UPS or a sensor); a UPS tile follows the picked icon too. |
+
+Screenshots to retake: none (the page has no screenshot of the picker).

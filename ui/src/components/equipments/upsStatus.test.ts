@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { formatRuntime, isOnBattery, upsSeverityOf, upsStatusKey, upsStatusOf } from "./upsStatus";
+import {
+  formatRuntime,
+  isOnBattery,
+  upsIconState,
+  upsSeverityOf,
+  upsStatusKey,
+  upsStatusOf,
+} from "./upsStatus";
 import type { EquipmentWithDetails } from "../../types";
 
 function equipmentWith(bindings: { alias: string; category?: string; value?: unknown }[]) {
@@ -92,5 +99,50 @@ describe("formatRuntime", () => {
     expect(formatRuntime(null)).toBeNull();
     expect(formatRuntime("n/a")).toBeNull();
     expect(formatRuntime(-1)).toBeNull();
+  });
+});
+
+describe("upsIconState (spec 260)", () => {
+  const status = (value: string) => ({ alias: "status", category: "ups_status", value });
+  const charge = (value: unknown) => ({ alias: "charge", category: "battery", value });
+
+  it("hands a drawn battery its level and its charge", () => {
+    const eq = equipmentWith([status("online"), charge(62), { alias: "charging", value: true }]);
+    expect(upsIconState(eq)).toEqual({
+      level: 62,
+      charging: true,
+      discharging: false,
+      severity: "ok",
+      on: true,
+    });
+  });
+
+  it("lets the discharge win when the load is on the battery", () => {
+    const eq = equipmentWith([
+      status("on_battery"),
+      charge(80),
+      { alias: "charging", value: true },
+    ]);
+    expect(upsIconState(eq)).toMatchObject({ discharging: true, charging: false, on: true });
+  });
+
+  it("rests, with no level invented, when nothing is reported", () => {
+    expect(upsIconState(equipmentWith([status("online")]))).toMatchObject({
+      level: null,
+      charging: false,
+      discharging: false,
+      on: false,
+    });
+  });
+
+  it("drops a charge that is not a number", () => {
+    expect(upsIconState(equipmentWith([status("online"), charge("abc")])).level).toBeNull();
+  });
+
+  it("keeps the tile's severity, a low battery still discharging", () => {
+    expect(upsIconState(equipmentWith([status("low_battery"), charge(8)]))).toMatchObject({
+      severity: "error",
+      discharging: true,
+    });
   });
 });

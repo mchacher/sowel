@@ -184,3 +184,35 @@ export function upsMarginOf(r: UpsReadings): UpsMargin {
   if (r.chargePct !== null && r.chargePct < 50) return "tight";
   return "comfortable";
 }
+
+/**
+ * What a drawn battery needs to follow its UPS (spec 260): how full, and
+ * whether it is filling or feeding the load. Shared by the computer tile and
+ * the phone card so the two never draw the same battery differently.
+ *
+ * Discharge wins over charge: when the load is on the battery, a `charging`
+ * flag left over from an integration is not what the battery is doing.
+ * `on` is there for any other drawing picked for a UPS, which lights up
+ * while the battery works.
+ */
+export type UpsIconState = {
+  level: number | null;
+  charging: boolean;
+  discharging: boolean;
+  severity: UpsSeverity;
+  on: boolean;
+};
+
+export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
+  const readings = readUpsBindings(equipment.dataBindings);
+  const { status } = upsStatusOf(equipment);
+  const discharging = isOnBattery(status);
+  const charging = readings.charging && !discharging;
+  return {
+    level: readings.chargePct,
+    charging,
+    discharging,
+    severity: upsSeverityOf(status),
+    on: charging || discharging,
+  };
+}

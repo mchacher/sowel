@@ -30,7 +30,13 @@ import {
 import { EvCarGauge } from "../icons/EvCarGauge";
 import { LightControl } from "../equipments/LightControl";
 import { vmcSpeedOf } from "../equipments/vmcSpeed";
-import { formatRuntime, upsSeverityOf, upsStatusKey, upsStatusOf } from "../equipments/upsStatus";
+import {
+  formatRuntime,
+  upsIconState,
+  upsSeverityOf,
+  upsStatusKey,
+  upsStatusOf,
+} from "../equipments/upsStatus";
 import type { DashboardWidget } from "../../types";
 import { useEquipmentState, formatValue } from "../equipments/useEquipmentState";
 import { Link } from "react-router-dom";
@@ -95,7 +101,7 @@ import { TimedEquipmentWidget } from "./TimedEquipmentWidget";
 import { OfflineTile } from "./OfflineTile";
 import { useTileOffline } from "./offline-tile";
 import { getMobileClickAction } from "./mobile-click-action";
-import { renderWidgetStateIcon, shutterLevel } from "./widget-icons";
+import { renderWidgetIconWithState, renderWidgetStateIcon, shutterLevel } from "./widget-icons";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
 import { PresentationWidget } from "./presentation/PresentationWidget";
 import { doorWordPill } from "../equipments/door-pill";
@@ -292,7 +298,14 @@ function EquipmentWidgetBody({
       />
     );
   if (equipment.type === "ups")
-    return <UpsEquipmentWidget label={label} sublabel={sublabel} equipment={equipment} />;
+    return (
+      <UpsEquipmentWidget
+        label={label}
+        sublabel={sublabel}
+        equipment={equipment}
+        iconKey={widget.icon}
+      />
+    );
   if (equipment.type === "electric_vehicle")
     return (
       <ElectricVehicleEquipmentWidget
@@ -1717,10 +1730,13 @@ function UpsEquipmentWidget({
   label,
   sublabel,
   equipment,
+  iconKey,
 }: {
   label: string;
   sublabel?: string;
   equipment: EquipmentWithDetails;
+  /** Spec 260 — a picked drawing (house battery…) follows the battery. */
+  iconKey?: string;
 }) {
   const { t } = useTranslation();
   const { status, raw } = upsStatusOf(equipment);
@@ -1759,7 +1775,17 @@ function UpsEquipmentWidget({
   return (
     <WidgetCard label={label} sublabel={sublabel}>
       <div className="flex-1 flex flex-col items-center justify-center gap-3">
-        <BatteryCharging strokeWidth={1.5} className={`${tone} w-[52px] h-[52px]`} />
+        {iconKey ? (
+          <div className="w-20 h-20 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full">
+            {renderWidgetIconWithState(
+              iconKey,
+              <BatteryCharging strokeWidth={1.5} className={`${tone} w-[52px] h-[52px]`} />,
+              upsIconState(equipment),
+            )}
+          </div>
+        ) : (
+          <BatteryCharging strokeWidth={1.5} className={`${tone} w-[52px] h-[52px]`} />
+        )}
         <span className={`text-lead font-semibold ${tone}`}>
           {status ? t(upsStatusKey(status)) : (raw ?? t(upsStatusKey(null)))}
         </span>

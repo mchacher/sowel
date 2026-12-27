@@ -120,7 +120,9 @@ En mode édition, glissez-déposez les widgets pour les réorganiser. L'ordre es
 
 Chaque widget peut avoir une étiquette et une icône personnalisées qui remplacent le nom par défaut de l'équipement ou de la zone. C'est utile pour mettre des noms plus courts sur l'Accueil.
 
-Le sélecteur d'icônes propose d'abord les icônes dessinées qui correspondent au type d'équipement, puis toutes les autres sous **Autres icônes** — une prise qui pilote un compresseur d'air ou une imprimante 3D peut donc porter la machine plutôt qu'une prise.
+Le sélecteur d'icônes propose d'abord les icônes dessinées qui correspondent au type d'équipement, puis toutes les autres sous **Autres icônes** — une prise qui pilote un compresseur d'air ou une imprimante 3D peut donc porter la machine plutôt qu'une prise. Un lecteur multimédia peut porter un ampli home cinéma ou une enceinte, un onduleur une batterie maison ou un onduleur / chargeur, et un capteur qui relève ces onduleurs l'onduleur / chargeur.
+
+La **batterie maison** montre à quel point la batterie est pleine : ses trois modules se remplissent avec la charge. Un éclair indique qu'elle charge, une flèche vers le bas que la maison vit dessus. Elle prend l'orange ou le rouge de l'état de l'onduleur en cas d'alerte. La tuile d'un onduleur dessine l'icône choisie sur ordinateur comme sur téléphone.
 
 Une icône choisie suit l'équipement exactement comme celle qu'elle remplace : allumez le compresseur et son dessin s'allume, fermez le portail et le dessin choisi se ferme. Les vignettes du sélecteur sont des aperçus figés — une tuile, elle, montre toujours l'état courant.
 
