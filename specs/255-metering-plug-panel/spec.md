@@ -1,6 +1,6 @@
 # Spec 255 — A metering plug's tile opens a panel
 
-- **Status**: implemented, unreleased
+- **Status**: shipped in v1.108.0
 - **Issue**: #1550 (both questions settled by the maintainer on 2026-12-25)
 - **Amends**: spec 034 (« Tap = action » for `switch`), spec 201 (no panel for sockets)
 - **Related**: spec 129 (metering plugs), spec 196 (corner sign of a tap), spec 252 (camera tiles)
