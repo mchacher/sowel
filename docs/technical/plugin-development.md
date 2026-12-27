@@ -1022,6 +1022,13 @@ interface DiscoveredDevice {
 
 **Home battery** (spec 258). A home battery publishes its power as a `number` data point of category `battery_power`, in watts, **positive while charging, negative while discharging**: convert your maker's sign. Its state of charge is a `number` of category `home_battery_level`, in %. Do not use `power` (it would count as consumption) nor `battery` (it would raise a low battery alarm). Publish the power **at least once a minute, even unchanged and even at rest**: a battery that only reports a change passes for silent, so Sowel stops counting its energy and the surplus arbiter stops the loads it started. It cannot tell a battery at rest from a plugin that died. A value beyond 100 kW either way is ignored. On a `main_energy_meter`, the names `grid_hp`, `grid_hc`, `battery_to_house_hp`, `battery_to_house_hc`, `battery_from_grid_hp` and `battery_from_grid_hc` are taken by Sowel: a data point bound under one of them stays visible live but has no history.
 
+**Hybrid inverters**. The panels and the battery sit on the DC side, before the conversion, while the grid meter is AC. With the raw DC values, the conversion losses would count as consumption of the house. Publish values that add up to the inverter's AC output instead (`ac_output`, negative when it charges the battery from the grid; `dc_battery`, positive while charging):
+
+- solar `power` = max(0, `ac_output` + `dc_battery`);
+- `battery_power` = solar `power` − `ac_output`.
+
+The house is then right at any hour, and `battery_power` may differ from the maker's app by the losses. The history reads the solar `energy` (Wh since the last report): compute it from this same solar power, not from the inverter's DC counter.
+
 **Motion sensitivity** (spec 234). A motion sensor's sensitivity setting is an `enum` data point of category `motion_sensitivity` and an `enum` order of category `set_motion_sensitivity`. A battery device only listens right after it sent a message: when your protocol has no queue of its own, keep such a setting (never an actuator order) and send it again when the device next reports, until its state carries the value (the zigbee2mqtt plugin does so from 2.11.0).
 
 **Inbound values are normalized once, at ingestion** (spec 150). `updateDeviceData` coerces what you push to the type you declared for that key at discovery, so a `boolean` data point declared as such stores `true` whether you pushed `true`, `"ON"` or `1`. A value it cannot coerce is stored raw with a warn-once. Polarity-ambiguous vocabularies (`OPEN`/`CLOSED`) are deliberately never guessed. Declare the type honestly at discovery and push whatever your transport gives you.
