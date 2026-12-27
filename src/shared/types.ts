@@ -80,6 +80,9 @@ export type DataCategory =
   | "camera_detection"
   // Spec 261 — the camera's saved positions: json, `[{ id, name }]`.
   | "camera_presets"
+  // Spec 261 — the camera detects and alerts. Unlike camera_monitoring, false
+  // does not mean the camera is off: the picture stays.
+  | "camera_alerts"
   // Spec 156 — UPS. `ups_status` is a closed, severity-ordered enum
   // (UPS_STATUS_VALUES); `battery_runtime` is the remaining autonomy in
   // seconds; `ups_load` is the output load as a percentage of nominal power.
@@ -169,6 +172,7 @@ export type OrderCategory =
   | "go_to_camera_preset"
   | "save_camera_preset"
   | "delete_camera_preset"
+  | "set_camera_alerts"
   // Spec 152 — solar force command channel: a second, dedicated on/off distinct
   // from the equipment's main on/off (`light_toggle`/`toggle_power`). Reserved
   // so the solar channel resolves independently (category-first) and never

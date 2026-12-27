@@ -304,10 +304,12 @@ describe("camera equipment type relevance (spec 133 default auto-binding split)"
       "go_to_camera_preset",
       "save_camera_preset",
       "delete_camera_preset",
+      "set_camera_alerts",
     ] as const) {
       expect(isRelevantOrder("any_vendor_key", "camera", category)).toBe(true);
     }
     expect(isRelevantData("camera_presets", "camera")).toBe(true);
+    expect(isRelevantData("camera_alerts", "camera")).toBe(true);
   });
 
   it("binds move_camera on a camera only", () => {

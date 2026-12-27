@@ -110,6 +110,8 @@ export function CameraPanel({
   const goToPresetOrder = orderByCategory.get("go_to_camera_preset");
   const savePresetOrder = orderByCategory.get("save_camera_preset");
   const deletePresetOrder = orderByCategory.get("delete_camera_preset");
+  const alertsBinding = dataByCategory.get("camera_alerts");
+  const alertsOrder = orderByCategory.get("set_camera_alerts");
   // Bound, or read for the notifications: either way the house asked for it.
   const lastDetection = detectionBinding
     ? { value: detectionBinding.value, at: detectionBinding.lastUpdated }
@@ -150,6 +152,23 @@ export function CameraPanel({
     }
   };
   const cameraOff = monitoringBinding?.value === false;
+
+  // Spec 261 (FR6b) — detection and alerts: its own switch, which never hides
+  // the picture. While its order runs it shows the value asked.
+  const [alertsAsked, setAlertsAsked] = useState<boolean | null>(null);
+  const alertsOn = alertsAsked ?? alertsBinding?.value === true;
+  const toggleAlerts = async (on: boolean) => {
+    if (!alertsOrder || alertsAsked !== null) return;
+    setAlertsAsked(on);
+    setFailure(null);
+    try {
+      await onExecuteOrder(alertsOrder.alias, on);
+    } catch (err) {
+      if (!annexId) setFailure(apiErrorText(err, t));
+    } finally {
+      setAlertsAsked(null);
+    }
+  };
   const move: CameraMoveControls | undefined = moveOrder
     ? {
         directions: cameraMoveDirections(moveOrder.enumValues),
@@ -165,6 +184,7 @@ export function CameraPanel({
     monitoringBinding ||
     lightModeBinding ||
     sirenOrder ||
+    alertsOrder ||
     detectionBinding;
 
   if (!hasAnything) {
@@ -222,7 +242,8 @@ export function CameraPanel({
       {(monitoringOrder ||
         monitoring.known ||
         (lightModeOrder && lightModeBinding) ||
-        sirenOrder) && (
+        sirenOrder ||
+        alertsOrder) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(monitoringOrder || monitoring.known) && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
@@ -236,6 +257,18 @@ export function CameraPanel({
                 />
               )}
               <CameraMonitoringState monitoring={monitoring} />
+            </div>
+          )}
+
+          {alertsOrder && (
+            <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small text-text-secondary">
+              <Switch
+                checked={alertsOn}
+                onChange={(on) => void toggleAlerts(on)}
+                disabled={alertsAsked !== null}
+                label={t("cameras.alerts.label")}
+              />
+              <span aria-hidden="true">{t("cameras.alerts.label")}</span>
             </div>
           )}
 

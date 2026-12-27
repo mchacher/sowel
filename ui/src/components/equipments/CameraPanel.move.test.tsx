@@ -236,3 +236,43 @@ describe("CameraPanel — saved positions (spec 261)", () => {
     expect(screen.getByRole("button", { name: "Save this view" })).toBeTruthy();
   });
 });
+
+describe("CameraPanel — detection and alerts switch (spec 261)", () => {
+  it("sends the value asked and shows it while the order runs", async () => {
+    let finish: () => void = () => {};
+    const exec = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderPanel([data("camera_alerts", false)], [order("set_camera_alerts", "alerts")], exec);
+    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
+    expect(alerts.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(alerts);
+    expect(exec).toHaveBeenCalledWith("alerts", true);
+    expect(alerts.getAttribute("aria-checked")).toBe("true");
+    await act(async () => finish());
+  });
+
+  it("goes back and says why when the order fails", async () => {
+    const exec = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    renderPanel([data("camera_alerts", false)], [order("set_camera_alerts", "alerts")], exec);
+    const alerts = screen.getByRole("switch", { name: "Detection and alerts" });
+    await act(async () => {
+      fireEvent.click(alerts);
+    });
+    expect(alerts.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("status").textContent).toBe("An error occurred");
+  });
+
+  it("keeps the picture when the alerts are off", () => {
+    renderPanel(
+      [data("camera_alerts", false), data("camera_monitoring", true)],
+      [order("set_camera_alerts", "alerts")],
+    );
+    expect(document.querySelector("img")).not.toBeNull();
+  });
+});

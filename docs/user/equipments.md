@@ -238,7 +238,7 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 | Type       | Controls                                                          | Expected data                                                            |
 | ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Camera** | Live view, snapshot refresh, monitoring on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, spot light mode, last detection, saved positions |
+| **Camera** | Live view, snapshot refresh, monitoring on/off, detection and alerts on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection and alerts, spot light mode, last detection, saved positions |
 
 The **Camera** type is vendor-agnostic — any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
@@ -249,6 +249,12 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
+
+#### Detection and alerts
+
+When the camera turns its own detection and alerts on and off, its page has a **Detection and
+alerts** switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture:
+the camera still films, it just stops detecting and sending alerts.
 
 #### Move, zoom and saved positions
 

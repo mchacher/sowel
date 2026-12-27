@@ -52,13 +52,15 @@ Finds the new bindings; one `busy` state and one `send(alias, value, refreshAfte
 arrows, optical zoom and positions (failure → `setFailure`). `CameraView` gets `move` props, draws
 the arrows and the zoom over the picture, applies the digital zoom as a CSS transform on the
 `<img>` and `<video>` (pointer drag to pan), and exposes a delayed snapshot refresh. The positions
-row sits under the picture.
+row sits under the picture. A second `Switch` for `set_camera_alerts` sits next to
+the monitoring one, with its own pending value (it moves nothing, so it does not share the busy
+state).
 
 ## Files changed
 
 | Domain | File | Change |
 | --- | --- | --- |
-| Types | `src/shared/types.ts` | 4 order categories, 1 data category, commented spec 261 |
+| Types | `src/shared/types.ts` | 5 order categories, 2 data categories, commented spec 261 |
 | UI types | `ui/src/types.ts` | Same |
 | Bindings | `ui/src/components/equipments/bindingUtils.ts` | The 4 orders in `RELEVANT_ORDER_CATEGORIES.camera`, `camera_presets` in the camera data list |
 | Type meta | `ui/src/components/equipments/equipment-type-meta.tsx` | `camera_presets` among the camera signals |

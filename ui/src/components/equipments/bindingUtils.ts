@@ -266,7 +266,13 @@ const RELEVANT_DATA: Record<string, string[]> = {
   // opt-in only — the admin adds them later via AddBindingModal. See
   // "Per-equipment feature enablement" in spec 133.
   // Spec 261 — the saved positions are bound too, like the orders that use them.
-  camera: ["camera_snapshot_url", "camera_stream_url", "camera_monitoring", "camera_presets"],
+  camera: [
+    "camera_snapshot_url",
+    "camera_stream_url",
+    "camera_monitoring",
+    "camera_presets",
+    "camera_alerts",
+  ],
   // Spec 156 — a UPS binds whatever its plugin reports. `generic` is in the
   // list on purpose: the secondary flags a UPS exposes (charging, self-test
   // result, model) have no category of their own and are worth seeing.
@@ -367,13 +373,15 @@ const BIND_ALL_ORDER_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(
  */
 const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>> = {
   // Spec 261 — moving, zooming and the saved positions change what the camera
-  // sees, not what it records or sends: bound at creation, no opt-in.
+  // sees, not what it records or sends: bound at creation, no opt-in. The
+  // detection and alerts switch is bound like the monitoring one.
   camera: [
     "set_camera_monitoring",
     "move_camera",
     "go_to_camera_preset",
     "save_camera_preset",
     "delete_camera_preset",
+    "set_camera_alerts",
   ],
   // Spec 182 — start/stop and the charging current, whatever the plugin's keys.
   ev_charger: ["toggle_power", "light_toggle", "set_ev_charge_current"],

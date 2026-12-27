@@ -380,7 +380,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 253 | Images des caméras plus rapides                                   | 🟡     | Une image déjà vue s'affiche tout de suite ; le serveur garde la dernière une minute, en mémoire, et fait des vignettes légères (`sharp`, nouvelle dépendance). Effacée quand la surveillance est coupée. Livrée en v1.106.0.                               |
 | 254 | Un seul formulaire de réglages pour les recettes                  | 🟡     | Le même formulaire active une recette et la règle : un réglage par ligne, listes sur leur page, réglages avancés repliés, « Rétablir ». Les slots gagnent `unit` et `advanced`. Ouvert aussi depuis la page de la recette. Livrée en v1.107.0.              |
 | 255 | La tuile d'une prise avec mesure ouvre un panneau                 | 🟡     | Sur l'accueil, toucher une prise qui mesure sa puissance (`isMeteringSwitch`) ouvre un panneau (état, marche/arrêt, mesures, énergie) au lieu de la commuter ; sur ordinateur, le bouton agit toujours. Amende 034 et 201 (#1550). Livrée en v1.108.0.      |
-| 261 | Orienter, zoomer et positions mémorisées d'une caméra | 🟡 | Ordre `move_camera` (flèches sur l'image, zoom optique), sinon zoom numérique, `camera_presets` et ordres aller/mémoriser/supprimer sous l'image ; liés à la création. Amende 133. Non publiée. |
+| 261 | Orienter, zoomer, positions et alertes d'une caméra | 🟡 | Ordre `move_camera` (flèches, zoom optique), sinon zoom numérique, `camera_presets` et ordres aller/mémoriser/supprimer, un interrupteur `set_camera_alerts` qui garde l'image ; liés à la création. Amende 133. Non publiée. |
 
 ---
 

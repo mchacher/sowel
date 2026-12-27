@@ -11,6 +11,7 @@
 
 - [x] B.1 — `lib/camera-move.ts` and its tests.
 - [x] B.2 — `CameraMoveArrows`, `CameraZoom`, `CameraPresets` (texts EN/FR).
+- [x] B.4 — "Detection and alerts" switch (FR6b).
 - [x] B.3 — `CameraPanel` / `CameraView`: bindings, busy, failure line, delayed refresh, digital zoom.
 
 ### Slice C — Docs
@@ -42,6 +43,10 @@
 | CameraPanel | save "Portail" | `onExecuteOrder(saveAlias, "Portail")`; Save disabled for a blank name |
 | CameraPanel | delete, confirmed / cancelled | sends the id / sends nothing |
 | CameraPanel | monitoring false | no arrow, no zoom, no positions |
+| CameraPanel | alerts bound, off, switched on | `onExecuteOrder(alertsAlias, true)`; switch on while it runs |
+| CameraPanel | alerts order fails | reason shown, switch back to off |
+| CameraPanel | alerts off, monitoring on | the picture still shows |
+| bindingUtils | camera + `set_camera_alerts`, data `camera_alerts` | relevant |
 
 The core scenario (a press sends the order once) is seen failing on broken code once.
 

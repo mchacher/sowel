@@ -1,4 +1,4 @@
-# Spec 261 — Move, zoom and recall positions from a camera's picture
+# Spec 261 — Move, zoom, saved positions and alerts on a camera's page
 
 ## Context
 
@@ -17,6 +17,8 @@ the garden.
 3. Every camera picture can be zoomed: by the camera when it zooms, otherwise in the browser.
 4. The saved positions show under the picture: a press goes there; the current view can be saved
    under a name; a position can be deleted.
+5. The camera's own detection and alerts can be turned on and off from its page, without hiding
+   the picture.
 
 ## Non-Goals
 
@@ -93,6 +95,21 @@ position, by name (a position with an empty name shows "Position <id>"). A press
   for confirmation ("Delete the position <name>?"), then sends its id.
 - With no position saved, the row says so and still offers "Save this view".
 
+### FR6b — Detection and alerts switch
+
+Many cameras turn their detection and alerts on and off apart from the camera itself (EZVIZ "alarm
+notify", Reolink "push"...). The `camera_monitoring` switch cannot carry it: off, it means the
+camera is off, and the page hides the picture (spec 248). Two new categories carry it:
+
+- data `camera_alerts` (`boolean`): the camera detects and alerts;
+- order `set_camera_alerts` (`boolean`).
+
+When `set_camera_alerts` is bound, the panel shows a second switch, "Detection and alerts", next to
+the monitoring one. It shows the bound `camera_alerts` value; while its order runs it shows the
+value asked, then the camera's. A failure shows its reason in the message line and the switch goes
+back. It never hides the picture, and it stays shown when monitoring is off. Both are bound when
+the camera is created, like the monitoring switch.
+
 ### FR7 — While an order runs, and after it
 
 Arrows, optical zoom and positions share one "busy" state: while one of their orders runs, they are
@@ -119,6 +136,8 @@ page and the sheet of its dashboard tile (spec 252), like the arrows and the zoo
       without the binding (no change for the cameras of today).
 - [x] Optical zoom when `zoom_in` and `zoom_out` are accepted; otherwise digital ×1/×2/×4 with drag.
 - [x] Positions: one button per position; go, save (name checked), delete (confirmed).
+- [x] "Detection and alerts" switch: shown with `set_camera_alerts`, sends the value asked, shows
+      the asked value while it runs, goes back on failure, never hides the picture.
 - [x] One busy state; a fresh snapshot 1 s after a step or zoom, 3 s after a position; a failure
       shows its reason.
 - [x] Monitoring off: no arrow, no zoom, no positions; digital zoom back to ×1.
@@ -139,7 +158,7 @@ page and the sheet of its dashboard tile (spec 252), like the arrows and the zoo
 
 | Page (EN and FR) | Change |
 | --- | --- |
-| `docs/user/equipments.md` + `.fr.md`, Cameras | Move, zoom and saved positions in the controls; how the arrows, the zoom and the positions work; bound at creation |
-| `docs/technical/plugin-development.md` + `.fr.md` | A paragraph "Moving cameras": `move_camera` and its six words, `enumValues`, one small step per order; `camera_presets` and the three preset orders, distinct names |
+| `docs/user/equipments.md` + `.fr.md`, Cameras | Move, zoom, saved positions and the detection and alerts switch in the controls; how the arrows, the zoom and the positions work; bound at creation |
+| `docs/technical/plugin-development.md` + `.fr.md` | A paragraph "Moving cameras": `move_camera` and its six words, `enumValues`, one small step per order; `camera_presets` and the three preset orders, distinct names; `camera_alerts` / `set_camera_alerts` |
 
 Screenshots to retake: none (the camera pages of the docs have no screenshot).

@@ -339,13 +339,17 @@ Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SO
 
 Type générique, indépendant du fabricant : tout plugin caméra qui remonte les bonnes données peut s'y lier.
 
-- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, spot lumineux, sirène, orientation, zoom, positions mémorisées
-- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, mode du spot, dernière détection, positions mémorisées
+- **Contrôles (si liés) :** vue en direct, actualisation de l'aperçu, activer/désactiver la surveillance, activer/désactiver la détection et les alertes, spot lumineux, sirène, orientation, zoom, positions mémorisées
+- **Données attendues (si liées) :** aperçu, flux en direct, état de surveillance, détection et alertes, mode du spot, dernière détection, positions mémorisées
 
 !!! tip "Chaque fonctionnalité est activée à la carte, par caméra"
 Qu'une caméra propose un flux en direct, un bouton de surveillance ou remonte des détections dépend uniquement des données/ordres que vous liez — le même mécanisme de liaison que pour tous les autres types d'équipement. Créer une caméra à partir d'un device détecté lie automatiquement l'aperçu, le flux en direct et la bascule de surveillance ; le spot, la sirène et les détections restent à activer manuellement depuis la page de détail ("Ajouter une liaison") si vous le souhaitez. Une fonctionnalité non liée reste inaccessible même via l'API, pas seulement masquée dans l'interface — c'est un choix de confidentialité délibéré, pas qu'une préférence d'affichage.
 
 L'aperçu et le flux en direct passent par le backend de Sowel — votre navigateur ne parle jamais directement à la caméra et n'apprend jamais son adresse réseau.
+
+##### Détection et alertes
+
+Quand la caméra active et coupe elle-même sa détection et ses alertes, sa page a un interrupteur **Détection et alertes** à côté de celui de la surveillance. Contrairement à la surveillance, le couper garde l'image : la caméra filme toujours, elle cesse seulement de détecter et d'envoyer des alertes.
 
 ##### Orienter, zoomer, positions mémorisées
 
