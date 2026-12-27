@@ -40,9 +40,9 @@ A floor-standing cabinet with a tweeter and a woofer. Offered first on `media_pl
 A rack of three stacked battery modules, each with its status light, the shape of the usual 48 V home batteries. Offered first on `ups`.
 
 - **Level**: the modules fill from the bottom in proportion to the charge (`battery` category, 0–100 %). The fill is clamped to 0–100. With no charge reading, the modules are drawn empty and no level is invented (`data-level` absent).
-- **Level in figures**: the charge is also written beside the rack, rounded to the percent (« 31 % »), so the drawing reads alone on a phone card. No figure without a charge reading.
+- **Level in figures**: the charge is also written beside the rack, rounded to the percent, the figure large and the « % » small so that it stays readable where the drawing is smallest (about 60 px on a phone card). The tile's own rows also give it: the user asked for the figure on the drawing itself. No figure without a charge reading.
 - **Charging**: a lightning badge, amber tone.
-- **Discharging**: a downward arrow badge, amber tone.
+- **Discharging**: a downward arrow badge, amber tone; the badge gives way to the flow arrow when there is one, so that two down arrows never stack.
 - **Current**: when the UPS reports its battery current (FR6), an arrow beside the rack points up while charging and down while discharging; its stroke grows with the current, from 1.2 at rest to 4 at the battery's rated current. With no current reading, no arrow.
 - **Neither**: illustration ink, no badge.
 - **Severity**: the UPS tile's own rule (`upsSeverityOf`) wins over the amber: a `warning` status (on battery, bypass) draws the warning ink, an `error` status (low battery, overload, output off) the error ink. The badges stay, so the shape still says what the battery does; the tile words the status beside it.
@@ -59,7 +59,7 @@ On a computer, the UPS tile draws the picked drawing in place of `BatteryChargin
 | --- | --- |
 | `chargePct` | `battery` category, number or `null`; named apart from the `level` of covers and thermostats, so that no other drawing reads it as its position |
 | `charging` | the battery current when reported (FR6), else the `charging` alias / `CHRG` flag (`readUpsBindings`) |
-| `discharging` | `isOnBattery(status)`, or the battery current when reported (FR6) |
+| `discharging` | the battery current when reported (FR6), else `isOnBattery(status)` |
 | `currentA` | battery current (FR6), number or `null` |
 | `ratedCurrentA` | the rated current in the direction of the flow (FR6) |
 | `severity` | `upsSeverityOf(status)` |
@@ -71,7 +71,7 @@ With no icon picked, both surfaces draw exactly what they draw today.
 
 The battery current is the UPS binding with alias `battery_current`, in A, positive while charging, negative while discharging: the same reading as spec 259, read by alias for the same reason (the `current` category alone does not say which current it is). Missing, `null` or not a number: no current.
 
-- When it is reported, its sign decides: at least +0.1 A is charging, at most −0.1 A discharging, in between neither (the « 0 A » of spec 259). On battery (`isOnBattery`) still counts as discharging, whatever the current says.
+- When it is reported, its sign decides: at least +0.1 A is charging, at most −0.1 A discharging, in between neither (the « 0 A » of spec 259). The current wins over the status, as in spec 259: on battery, solar behind the inverter can still charge the battery. Without a current reading, on battery (`isOnBattery`) counts as discharging.
 - The arrow's stroke follows |current| ÷ rated current, clamped to 0–1. The rated current is the binding with alias `max_charge_current` while charging and `max_discharge_current` while discharging (a battery BMS reports both), else 100 A.
 
 ## Acceptance Criteria
@@ -81,7 +81,7 @@ The battery current is the UPS binding with alias `battery_current`, in A, posit
 - [x] A media player tile with the receiver or the speaker picked lights up when the player is on, and rests when it is off, on a computer and on a phone.
 - [x] A UPS tile with « Batterie maison » picked shows the live charge level, a lightning badge while charging, a down arrow while on battery, on a computer and on a phone.
 - [x] A UPS tile with no icon picked is unchanged.
-- [ ] The house battery writes its charge in figures and, when the UPS reports `battery_current`, draws a flow arrow up or down whose stroke grows with the current; a battery that discharges on mains (negative current) reads as discharging.
+- [x] The house battery writes its charge in figures and, when the UPS reports `battery_current`, draws a flow arrow up or down whose stroke grows with the current; a battery that discharges on mains (negative current) reads as discharging.
 - [x] The dashboard user page (EN and FR) names the new drawings.
 
 ## Edge Cases
@@ -89,7 +89,7 @@ The battery current is the UPS binding with alias `battery_current`, in A, posit
 - Charge reading missing, `null`, a string that is not a number: empty modules, no `data-level`.
 - Charge out of range (−5, 130): clamped to 0 and 100.
 - Charging and on battery at once (a contradictory integration): the discharge wins, since the load is on the battery.
-- Positive current while on battery: discharging (the status wins); arrow width from the discharge rating.
+- Positive current while on battery (solar charging during a grid outage): charging, arrow width from the charge rating; the status keeps its own colour.
 - Current above the rated current: stroke clamped at 4. Rated current 0, negative or missing: 100 A.
 - Current between −0.1 and +0.1 A: neither charging nor discharging, no arrow, whatever the `charging` flag says.
 - Offline UPS: the offline tile (#1588) is drawn instead, as today.

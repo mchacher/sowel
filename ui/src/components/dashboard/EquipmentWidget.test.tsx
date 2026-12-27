@@ -1134,8 +1134,31 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
     expect(svg?.getAttribute("data-level")).toBe("40");
     expect(svg?.getAttribute("data-state")).toBe("charging");
     // The tile still words the status and its rows beside the drawing.
-    // Once in the tile's row, once written in the drawing.
-    expect(screen.getAllByText(/^40\s?%$/)).toHaveLength(2);
+    expect(screen.getByText(/^40\s?%$/)).toBeTruthy();
+  });
+
+  it("hands the battery current down to the drawing", () => {
+    const eq = battery();
+    eq.dataBindings.push(
+      binding(
+        "ups-1",
+        "battery_current",
+        "current",
+        -20,
+      ) as EquipmentWithDetails["dataBindings"][number],
+    );
+    const { container } = render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "ups-1", icon: "house_battery" })}
+        equipment={eq}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    const flow = container.querySelector("[data-part='flow']");
+    expect(flow?.getAttribute("data-direction")).toBe("down");
+    expect(container.querySelector("svg[data-level]")?.getAttribute("data-state")).toBe(
+      "discharging",
+    );
   });
 
   it("lights the picked receiver while the player is on", () => {

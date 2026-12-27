@@ -19,9 +19,9 @@
 
 ### Slice E — Charge in figures and current arrow (amendment)
 
-- [ ] E.1 — `upsIconState` reads `battery_current` and the ratings
-- [ ] E.2 — `HouseBatteryIcon`: rack narrowed, charge in figures, flow arrow
-- [ ] E.3 — Tests, docs
+- [x] E.1 — `upsIconState` reads `battery_current` and the ratings
+- [x] E.2 — `HouseBatteryIcon`: rack narrowed, charge in figures, flow arrow
+- [x] E.3 — Tests, docs
 
 ### Slice D — Docs
 
@@ -49,7 +49,10 @@
 | upsStatus | `battery_current` +12, `max_charge_current` 160, online | `charging`, `currentA: 12`, `ratedCurrentA: 160` |
 | upsStatus | `battery_current` −30 on mains, `charging` flag true | `discharging: true`, `charging: false`, `ratedCurrentA` from `max_discharge_current` |
 | upsStatus | `battery_current` 0.05, `charging` flag true | neither charging nor discharging |
-| upsStatus | `battery_current` +5 while `on_battery` | `discharging: true` |
+| upsStatus | `battery_current` +5 while `on_battery` | `charging: true`, `ratedCurrentA` from `max_charge_current` |
+| upsStatus | No current, `on_battery` | `discharging: true`, `ratedCurrentA` from `max_discharge_current` |
+| WidgetIcons | `HouseBatteryIcon` discharging with a current | flow arrow, no discharge badge |
+| EquipmentWidget | UPS tile, `house_battery`, `battery_current` −20 | flow arrow down in the tile |
 | upsStatus | No rating, or rating 0 | `ratedCurrentA: 100` |
 | WidgetIcons | `HouseBatteryIcon` chargePct 31 | `level-text` reads 31 % |
 | WidgetIcons | `HouseBatteryIcon` no chargePct | no `level-text` |

@@ -224,11 +224,13 @@ export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
 
   // The current's sign, when there is one, beats the `charging` flag: a home
   // battery feeding the house on mains discharges with its status `online`.
+  // It also beats the status, as in spec 259: on battery, solar behind the
+  // inverter can still charge it.
   let discharging: boolean;
   let charging: boolean;
   if (currentA !== null) {
-    discharging = onBattery || currentA <= -BATTERY_CURRENT_DEADBAND_A;
-    charging = !discharging && currentA >= BATTERY_CURRENT_DEADBAND_A;
+    discharging = currentA <= -BATTERY_CURRENT_DEADBAND_A;
+    charging = currentA >= BATTERY_CURRENT_DEADBAND_A;
   } else {
     discharging = onBattery;
     charging = readings.charging && !discharging;

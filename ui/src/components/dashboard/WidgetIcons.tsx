@@ -7,7 +7,6 @@
  */
 import { useId } from "react";
 import { WashingMachine } from "lucide-react";
-import { formatPercent } from "../../lib/format";
 
 // ============================================================
 // Light bulb icon — on/off state with filament + rays
@@ -2875,7 +2874,7 @@ export function HouseBatteryIcon({
           <path d="M45.2 6.8l-4 5.3h3.2l-1.6 4.2 4.4-5.7h-3.2z" fill="currentColor" />
         </g>
       )}
-      {state === "discharging" && (
+      {state === "discharging" && !flowing && (
         <g data-part="discharging">
           <circle
             cx="44"
@@ -2896,18 +2895,20 @@ export function HouseBatteryIcon({
         </g>
       )}
 
-      {/* The charge in figures: the drawing reads alone on a phone card */}
+      {/* The charge in figures, the number large and the « % » small: the
+          drawing is only about 60 px wide on a phone card */}
       {pct !== null && (
         <text
-          x="44"
-          y="28.5"
+          x="43.5"
+          y="30"
           textAnchor="middle"
-          fontSize="8.5"
           fontWeight="600"
           fill="currentColor"
           data-part="level-text"
+          data-value={Math.round(pct)}
         >
-          {formatPercent(Math.round(pct))}
+          <tspan fontSize="11">{Math.round(pct)}</tspan>
+          <tspan fontSize="7">%</tspan>
         </text>
       )}
 

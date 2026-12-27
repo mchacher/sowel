@@ -278,7 +278,9 @@ describe("house battery picked off a UPS (spec 260)", () => {
 describe("house battery — charge in figures and current (spec 260, FR6)", () => {
   it("writes the charge beside the rack", () => {
     const svg = svgOf(<HouseBatteryIcon chargePct={31} />);
-    expect(svg.querySelector("[data-part='level-text']")?.textContent).toMatch(/^31\s?%$/);
+    const text = svg.querySelector("[data-part='level-text']");
+    expect(text?.getAttribute("data-value")).toBe("31");
+    expect(text?.textContent).toBe("31%");
   });
 
   it("writes no figure without a charge", () => {
@@ -300,9 +302,10 @@ describe("house battery — charge in figures and current (spec 260, FR6)", () =
     expect(strokeAt(10)).toBeLessThan(strokeAt(80));
   });
 
-  it("points the arrow down while discharging", () => {
+  it("points the arrow down while discharging, in place of the badge's arrow", () => {
     const svg = svgOf(<HouseBatteryIcon discharging currentA={-20} ratedCurrentA={240} />);
     expect(svg.querySelector("[data-part='flow']")?.getAttribute("data-direction")).toBe("down");
+    expect(svg.querySelector("[data-part='discharging']")).toBeNull();
   });
 
   it("draws no arrow without a current", () => {

@@ -191,9 +191,23 @@ describe("upsIconState — battery current (spec 260, FR6)", () => {
     expect(upsIconState(eq)).toMatchObject({ charging: false, discharging: false, on: false });
   });
 
-  it("lets the status win: on battery is a discharge", () => {
-    const eq = equipmentWith([status("on_battery"), amps(5)]);
-    expect(upsIconState(eq)).toMatchObject({ discharging: true, charging: false });
+  it("lets the current win on battery: solar can still charge it", () => {
+    const eq = equipmentWith([
+      status("on_battery"),
+      amps(5),
+      rating("max_charge_current", 160),
+      rating("max_discharge_current", 240),
+    ]);
+    expect(upsIconState(eq)).toMatchObject({
+      charging: true,
+      discharging: false,
+      ratedCurrentA: 160,
+    });
+  });
+
+  it("discharges on battery when no current is reported, on the discharge rating", () => {
+    const eq = equipmentWith([status("on_battery"), rating("max_discharge_current", 240)]);
+    expect(upsIconState(eq)).toMatchObject({ discharging: true, ratedCurrentA: 240 });
   });
 
   it("scales on 100 A when no usable rating is reported", () => {
