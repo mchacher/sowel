@@ -120,7 +120,7 @@ A house with a [home battery](equipments.md#home-battery) gets a fourth box, **B
 - **The top line says what the battery does**: "The house consumes 1.5 kW and the battery charges at 1.9 kW", or "The sun covers 30% of the 2.4 kW consumed, the battery 33%". A night on the battery reads **Self-powered**.
 - **The grid counts as balanced under 50 W**, instead of 5 W: a battery follows the house with a small lag, and those few watts are neither an import nor an export. When the grid is what the house mostly runs on, with the battery at rest and no sun, its import shows whatever its size.
 - **The bars have up to three parts**: grid, battery and sun under the consumption; house, battery and grid under the production.
-- **A battery that goes silent or offline leaves the figures**: the house is then grid plus sun, the battery's box shows « – » with the age of its last reading and its level, and the banner says so.
+- **A battery that goes silent or offline leaves the figures**: the house is then grid plus sun, the battery's box shows « – » with the age of its last reading and its level, and the banner says so. The top line then says **No reading from the battery**, with the grid's import or export when there is one, and no share is shown, since a source is missing.
 - **Without a production meter**, the production box stays, greyed out.
 - **The loads of the breakdown leave violet to the battery**, so from the fourth load on their colors change the day a battery is added.
 

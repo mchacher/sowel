@@ -52,7 +52,7 @@ export interface LiveHeadlineStale {
   mode?: "stale" | "offline" | "frozen";
 }
 
-export type LiveHeadlineKind = "import" | "export" | "self" | "consumption-only";
+export type LiveHeadlineKind = "import" | "export" | "self" | "consumption-only" | "unknown";
 
 export interface LiveHeadlineInput {
   /** Signed grid power, + import / − export. Null without a main meter. */
@@ -62,13 +62,17 @@ export interface LiveHeadlineInput {
   /** Home battery, + charging / − discharging: 0 when its reading cannot be
    *  trusted, null without a battery. */
   batteryW?: number | null;
+  /** Spec 258: the battery's reading cannot be trusted. What the house uses is
+   *  then not known, and neither is who covers it: only the grid can be told. */
+  batterySilent?: boolean;
   /** Which source's reading cannot be trusted, since when, and why. */
   stale?: LiveHeadlineStale | null;
 }
 
 export interface LiveHeadline {
   kind: LiveHeadlineKind;
-  /** The large figure, unsigned watts: import, export or consumption. */
+  /** The large figure, unsigned watts: import, export or consumption.
+   *  Meaningless for `unknown`. */
   valueW: number;
   /** House consumption, the figure the sentence quotes. */
   consumptionW: number;
@@ -96,6 +100,7 @@ export function liveHeadline({
   gridW,
   solarW,
   batteryW = null,
+  batterySilent = false,
   stale = null,
 }: LiveHeadlineInput): LiveHeadline {
   const grid = gridW ?? 0;
@@ -104,6 +109,13 @@ export function liveHeadline({
   const consumptionW = flows.house;
   const base = { consumptionW, batteryPct: null, chargeW: Math.max(0, batteryW ?? 0), stale };
 
+  const direction = gridDirection(grid, flows, batteryW !== null);
+
+  if (batterySilent) {
+    const kind = direction === "none" ? "unknown" : direction;
+    return { ...base, kind, valueW: Math.abs(grid), solarPct: null };
+  }
+
   // Without a second source there is no balance to state: a home with no panels
   // and no battery imports exactly what it consumes, and « Import réseau » over
   // « Pas de production solaire » would describe an installation it does not have.
@@ -111,7 +123,6 @@ export function liveHeadline({
     return { ...base, kind: "consumption-only", valueW: consumptionW, solarPct: null };
   }
 
-  const direction = gridDirection(grid, flows, batteryW !== null);
   const batteryPct = share(flows.batteryToHouse, consumptionW);
 
   // Nothing bought: the sun and the battery feed the house between them. Their

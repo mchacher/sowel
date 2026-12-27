@@ -162,7 +162,11 @@ describe("Live with a home battery", () => {
     // 900 + 300, not the 1840 W with a discharge nobody confirms.
     expect(node("focal").textContent).toMatch(/1\.2\s?kW/);
     expect(screen.getByRole("img", { name: /^1\.2\skW, a 50%/ })).toBeTruthy();
-    expect(headline()).toBe("Grid import900WThe sun covers 25% of the 1.2 kW consumed");
+    expect(headline()).toBe("Grid import900WNo reading from the battery");
+    expect(within(node("focal")).queryByTestId("flow-share-bar")).toBeNull();
+    expect(spoken()).toMatch(
+      /^Consumption 1\.2.kW\. Grid: import 900.W\. Solar production 300.W\./,
+    );
     expect(node("bottom").textContent).toMatch(/^Battery–.*ago, 64%$/);
     expect(within(node("bottom")).getByTestId("flow-share-bar")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(banner);
@@ -173,7 +177,25 @@ describe("Live with a home battery", () => {
   it("a silent battery that exports at night does not pass for the sun", () => {
     live(grid(-1200), sun(0), battery(-2000, 64, 25 * 60_000));
     expect(lit()).toEqual([]);
-    expect(headline()).toBe("Grid export1.2kWNo solar production");
+    expect(headline()).toBe("Grid export1.2kWNo reading from the battery");
+  });
+
+  it("a silent battery in a balanced house: no self-powered, no share, only what is known", () => {
+    live(grid(12), sun(185), battery(-1140, 81, 25 * 60_000));
+    expect(headline()).toBe("No reading from the battery–");
+    expect(screen.getByRole("img", { name: /^Consumption/ }).textContent).not.toMatch(
+      /Self-powered|covers|100%/,
+    );
+    expect(spoken()).toMatch(
+      /^Consumption 195.W\. Grid: no import, no export\. Solar production 185.W\. Battery: reading outdated, 25 min ago, level 81%\.$/,
+    );
+  });
+
+  it("a silent battery on a sunny export: the production is not split either", () => {
+    live(grid(-500), sun(2000), battery(900, 64, 25 * 60_000));
+    expect(headline()).toBe("Grid export500WNo reading from the battery");
+    expect(within(node("right")).queryByTestId("flow-share-bar")).toBeNull();
+    expect(spoken()).not.toMatch(/from solar|to the house/);
   });
 
   it("a small import that feeds the house is shown everywhere, whatever its size", () => {

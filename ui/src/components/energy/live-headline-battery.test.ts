@@ -69,6 +69,27 @@ describe("liveHeadline with a battery", () => {
     });
   });
 
+  it("claims no share while the battery is silent, and only states the grid", () => {
+    const silent = { batteryW: 0, batterySilent: true };
+    const none = { solarPct: null, batteryPct: null };
+    expect(liveHeadline({ gridW: 12, solarW: 185, ...silent })).toMatchObject({
+      kind: "unknown",
+      ...none,
+    });
+    expect(liveHeadline({ gridW: 900, solarW: 300, ...silent })).toMatchObject({
+      kind: "import",
+      valueW: 900,
+      ...none,
+    });
+    expect(liveHeadline({ gridW: -900, solarW: 2000, ...silent })).toMatchObject({
+      kind: "export",
+      valueW: 900,
+      ...none,
+    });
+    // No main meter: a consumption without the battery is not one.
+    expect(liveHeadline({ gridW: null, solarW: 600, ...silent }).kind).toBe("unknown");
+  });
+
   it("never credits the sun with an export the battery makes at night", () => {
     const h = liveHeadline({ gridW: -1200, solarW: 0, batteryW: -2000 });
     expect(h).toMatchObject({ kind: "export", consumptionW: 800, solarPct: 0, batteryPct: 100 });

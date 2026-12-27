@@ -213,7 +213,7 @@ export function LiveEnergyPage() {
 
 const SOURCE_LABEL: Record<LiveSource, string> = {
   grid: "energy.live.label.grid",
-  battery: "homeBattery.name",
+  battery: "category.battery",
   solar: "energy.live.label.production",
 };
 
@@ -313,16 +313,21 @@ function LiveDiagram({
   // (grid, battery, solar, in route order); the panel, only while it splits
   // its production between the house, the battery and the grid. Whole
   // percentages that add up to 100, so two ends never read 29 % and 72 %.
-  const houseBar = shareBar([
-    { w: flowGridToHouse, color: gridColor, say: "energy.live.aria.battery.fromGrid" },
-    {
-      w: flowBatteryToHouse,
-      color: HOME_BATTERY_COLOR,
-      say: "energy.live.aria.battery.fromBattery",
-    },
-    { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.fromSolar" },
-  ]);
+  // None while the battery is silent: the shares would leave out a source.
+  const silent = battery !== null && !battery.fresh;
+  const houseBar = silent
+    ? undefined
+    : shareBar([
+        { w: flowGridToHouse, color: gridColor, say: "energy.live.aria.battery.fromGrid" },
+        {
+          w: flowBatteryToHouse,
+          color: HOME_BATTERY_COLOR,
+          say: "energy.live.aria.battery.fromBattery",
+        },
+        { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.fromSolar" },
+      ]);
   const solarBar =
+    !silent &&
     [flowSolarToHouse, flowSolarToBattery, flowSolarToGrid].filter((w) => w > 0).length > 1
       ? shareBar([
           { w: flowSolarToHouse, color: AUTO_COLOR, say: "energy.live.aria.battery.toHouse" },
@@ -348,6 +353,7 @@ function LiveDiagram({
     gridW: gridPower,
     solarW: solarPower,
     batteryW: battery ? batteryW : null,
+    batterySilent: silent,
     stale: staleEntry
       ? {
           source: staleEntry.source as "grid" | "solar",
@@ -366,7 +372,8 @@ function LiveDiagram({
           balance,
           solarPower !== null,
           t,
-          battery !== null && house === null,
+          silent,
+          house === null && battery !== null,
         )}
         ariaLabel={
           battery
@@ -507,7 +514,7 @@ function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
   const level = battery.level === null ? null : formatPercent(battery.level);
   return {
     slot: "bottom",
-    label: t("homeBattery.name"),
+    label: t("category.battery"),
     color: HOME_BATTERY_COLOR,
     value: power.value,
     unit: power.unit,
@@ -560,6 +567,7 @@ const HEADLINE_DOT: Record<LiveHeadline["kind"], string> = {
   export: INJECTION_COLOR,
   self: AUTO_COLOR,
   "consumption-only": HP_COLOR,
+  unknown: GRID_OFF_COLOR,
 };
 
 /** The sentence under the figure; null when the figure says it all. */
@@ -572,7 +580,7 @@ function headlineSentence(h: LiveHeadline, hasSolar: boolean, t: Translate): str
   if (h.batteryPct !== null) {
     const batteryPct = formatPercent(h.batteryPct);
     return h.solarPct
-      ? say("coveredBattery", { pct: formatPercent(h.solarPct), batteryPct, consumption })
+      ? say("both", { pct: formatPercent(h.solarPct), batteryPct, consumption })
       : say("battery", { batteryPct, consumption });
   }
   if (h.chargeW >= BALANCE_THRESHOLD_BATTERY_W) {
@@ -592,15 +600,22 @@ function buildHeadline(
   h: LiveHeadline,
   hasSolar: boolean,
   t: Translate,
-  unknown: boolean,
+  silent: boolean,
+  houseUnknown: boolean,
 ): FlowHeadline {
-  const value = nodePower(unknown ? null : h.valueW);
-  const sentence = headlineSentence(h, hasSolar, t);
+  const neutral = h.kind === "unknown";
+  const value = neutral ? { value: EMPTY, unit: "" } : nodePower(houseUnknown ? null : h.valueW);
+  // A silent battery: what the grid does, if anything, and why no more is said.
+  const sentence = silent
+    ? neutral
+      ? null
+      : t("homeBattery.mute")
+    : headlineSentence(h, hasSolar, t);
   const when = h.stale ? formatRelative(h.stale.since, t) : "";
   return {
     dotColor:
       h.kind === "self" && (h.batteryPct ?? 0) > 50 ? HOME_BATTERY_COLOR : HEADLINE_DOT[h.kind],
-    label: t(`energy.live.headline.${h.kind}`),
+    label: neutral ? t("homeBattery.mute") : t(`energy.live.headline.${h.kind}`),
     value: value.value,
     unit: value.unit,
     sentence:

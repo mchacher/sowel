@@ -69,7 +69,7 @@ export function batteryAriaLabel(
     level && t("energy.live.aria.battery.level", { level }),
   ].filter(Boolean);
   sentences.push(
-    t("energy.live.aria.battery.battery", {
+    t("energy.live.aria.battery.state", {
       state: said.join(", ") || t("common.noData").toLocaleLowerCase(),
     }),
   );
