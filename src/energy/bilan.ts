@@ -452,7 +452,12 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
       gridHcWh: Math.round(totals.total_hc),
       solarWh: Math.round(solarWh),
       ...(batteryWh !== undefined
-        ? { batteryWh: Math.round(batteryWh), batteryFromGridWh: Math.round(fromGridWh) }
+        ? {
+            batteryWh: Math.round(batteryWh),
+            batteryFromGridWh: Math.round(fromGridWh),
+            batteryFromGridHpWh: Math.round(totals.total_battery_from_grid_hp ?? 0),
+            batteryFromGridHcWh: Math.round(totals.total_battery_from_grid_hc ?? 0),
+          }
         : {}),
       consumedWh: Math.round(
         totals.total_hp + totals.total_hc + solarWh + (batteryWh ?? 0) - fromGridWh,

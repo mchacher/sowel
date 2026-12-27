@@ -4,6 +4,8 @@ import enMain from "./locales/en.json";
 import frMain from "./locales/fr.json";
 import enConnections from "./locales/connections.en.json";
 import frConnections from "./locales/connections.fr.json";
+import enEnergy from "./locales/energy.en.json";
+import frEnergy from "./locales/energy.fr.json";
 import enEquipment from "./locales/equipment.en.json";
 import frEquipment from "./locales/equipment.fr.json";
 import enRecipes from "./locales/recipes.en.json";
@@ -16,6 +18,7 @@ import frUpdates from "./locales/updates.fr.json";
 export const en = {
   ...enMain,
   ...enConnections,
+  ...enEnergy,
   ...enEquipment,
   ...enRecipes,
   ...enServices,
@@ -24,6 +27,7 @@ export const en = {
 export const fr = {
   ...frMain,
   ...frConnections,
+  ...frEnergy,
   ...frEquipment,
   ...frRecipes,
   ...frServices,

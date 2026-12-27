@@ -2195,7 +2195,9 @@ function computeTotals(
   let totalAutoconso = 0;
   let totalInjection = 0;
   // Spec 258: undefined until a point carries a battery's figures.
-  let battery: { toHouse: number; charged: number; fromGrid: number } | undefined;
+  let battery:
+    | { toHouse: number; charged: number; fromGrid: number; fromGridHp: number; fromGridHc: number }
+    | undefined;
   for (const p of points) {
     // hp and hc include autoconsumption (total household consumption split by tariff).
     // Subtract autoconso per-point to get grid-only HP/HC, distributing proportionally
@@ -2207,10 +2209,12 @@ function computeTotals(
     totalAutoconso += p.autoconso;
     totalInjection += p.injection;
     if (hasBatteryFigures(p)) {
-      battery ??= { toHouse: 0, charged: 0, fromGrid: 0 };
+      battery ??= { toHouse: 0, charged: 0, fromGrid: 0, fromGridHp: 0, fromGridHc: 0 };
       battery.toHouse += p.battery_to_house ?? 0;
       battery.charged += p.battery_charged ?? 0;
       battery.fromGrid += p.battery_from_grid ?? 0;
+      battery.fromGridHp += p.battery_from_grid_hp ?? 0;
+      battery.fromGridHc += p.battery_from_grid_hc ?? 0;
     }
   }
   // Spec 123 — totals cost reflects the grid-side hp/hc (post autoconso
@@ -2229,6 +2233,8 @@ function computeTotals(
           total_battery_to_house: battery.toHouse,
           total_battery_charged: battery.charged,
           total_battery_from_grid: battery.fromGrid,
+          total_battery_from_grid_hp: battery.fromGridHp,
+          total_battery_from_grid_hc: battery.fromGridHc,
         }
       : {}),
     cost_hp: totalsCost.cost_hp,

@@ -1,3 +1,4 @@
+import "../../i18n/energy";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEnergy } from "../../store/useEnergy";
@@ -9,16 +10,16 @@ import { EnergyByUsageChart } from "./EnergyByUsageChart";
 import { EnergyMobileNav } from "./EnergyMobileNav";
 import { UnitToggle } from "./UnitToggle";
 import { formatEur, formatWh } from "./format";
-import { formatPercent } from "../../lib/format";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { PeriodHeadline } from "./PeriodHeadline";
-import { consumptionHeadline, periodContextLabel } from "./period-headline";
+import { consumptionHeadline, consumptionSentence, periodContextLabel } from "./period-headline";
 import { dateLocale } from "../../lib/locale";
 import { getEnergyByUsage, getEquipments } from "../../api";
 import type { EnergyByUsageResponse, SubmeterSeries } from "../../types";
 import { equipmentLabelMap, flattenZonesWithPath, zoneChainMap } from "../../lib/zone-path";
 import { isSubmeterEquipment } from "../../lib/metering";
 import { byUsageSeriesColor } from "./submeterPalette";
+import { findHomeBattery, HOME_BATTERY_COLOR } from "../../lib/home-battery";
 
 // Spec 196 (FR-E) — the legend takes the bars' own tokens, so it follows the
 // theme like the chart does.
@@ -44,6 +45,8 @@ export function EnergyPage() {
 
   const [viewMode, setViewMode] = useState<ViewMode>("total");
   const [hasSubmeters, setHasSubmeters] = useState(false);
+  // Spec 258: as on Live, a home battery takes violet away from the meters.
+  const [hasBattery, setHasBattery] = useState(false);
   const [byUsage, setByUsage] = useState<EnergyByUsageResponse | null>(null);
   const [byUsageLoading, setByUsageLoading] = useState(false);
   const [submeterLookup, setSubmeterLookup] = useState<
@@ -65,6 +68,7 @@ export function EnergyPage() {
         if (cancelled) return;
         // Submeters = energy_meter + metering relays (switch/water_heater, #521).
         setHasSubmeters(list.some((e) => isSubmeterEquipment(e) && e.enabled));
+        setHasBattery(findHomeBattery(list) !== undefined);
         setSubmeterLookup(list.map((e) => ({ id: e.id, name: e.name, zoneId: e.zoneId })));
       })
       .catch(() => {});
@@ -125,24 +129,15 @@ export function EnergyPage() {
             peak: null,
             offPeak: null,
             selfPct: null,
+            batteryPct: null,
+            boughtForBatteryWh: null,
           }
         : null
       : history
         ? consumptionHeadline(history.totals, effectiveUnit, hasProduction)
         : null;
   const fmt = (v: number) => (effectiveUnit === "eur" ? formatEur(v, locale) : formatWh(v, locale));
-  const headlineSentence = headline
-    ? [
-        headline.peak !== null && t("energy.headline.peak", { value: fmt(headline.peak) }),
-        headline.offPeak !== null && t("energy.headline.offPeak", { value: fmt(headline.offPeak) }),
-        headline.selfPct !== null &&
-          t("energy.headline.selfConsumed", {
-            pct: formatPercent(headline.selfPct, { locale }),
-          }),
-      ]
-        .filter(Boolean)
-        .join("\u00a0– ")
-    : "";
+  const headlineSentence = headline ? consumptionSentence(headline, effectiveUnit, locale, t) : "";
 
   // Spec 197 (FR-E6.4) — the shared segmented control, beside the headline.
   const viewModeControl = hasSubmeters ? (
@@ -209,6 +204,7 @@ export function EnergyPage() {
                     date={date}
                     height={350}
                     unit={effectiveUnit}
+                    hasBattery={hasBattery}
                   />
                   {/* Spec 179 — meters on their own supply: kWh beside the
                       partition, never inside it, and never in € (their tariff
@@ -223,7 +219,7 @@ export function EnergyPage() {
                           <span key={s.id} className="flex items-center gap-1.5">
                             <span
                               className="inline-block w-2.5 h-2.5 rounded-sm"
-                              style={{ backgroundColor: byUsageSeriesColor(s) }}
+                              style={{ backgroundColor: byUsageSeriesColor(s, hasBattery) }}
                             />
                             {s.name}
                             {t("common.colon")}
@@ -263,6 +259,9 @@ export function EnergyPage() {
                   </>
                 ) : (
                   <LegendKey color={HP_COLOR} label={t("energy.gridConsumption")} />
+                )}
+                {effectiveUnit === "wh" && (history.totals.total_battery_to_house ?? 0) > 0 && (
+                  <LegendKey color={HOME_BATTERY_COLOR} label={t("energy.fromBattery")} />
                 )}
                 {hasProduction && history.totals.total_autoconso > 0 && (
                   <LegendKey color={AUTOCONSO_COLOR} label={t("energy.autoconsumption")} />

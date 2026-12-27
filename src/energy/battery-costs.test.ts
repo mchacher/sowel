@@ -208,6 +208,57 @@ describe("the Bilan with a home battery", () => {
     expect(points.map((p) => Math.round(gridWhOf([p])))).toEqual([4000, 5000, 1000, 4500]);
   });
 
+  it("the parts of the kWh total, each tariff less its charge, add up to it", () => {
+    let seed = 258;
+    const rnd = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    for (let run = 0; run < 200; run++) {
+      const list = Array.from({ length: 1 + Math.floor(rnd() * 24) }, (_, i) => {
+        // Each source to the house, at peak and off-peak; some points measured none.
+        const [sunHp, sunHc, batHp, batHc, gridHp, gridHc] = Array.from(
+          { length: 6 },
+          () => rnd() * 3000,
+        ) as [number, number, number, number, number, number];
+        if (rnd() < 0.2)
+          return wh(at(1 + i), { hp: gridHp, hc: gridHc, autoconso: rnd() * gridHp });
+        const [chargeHp, chargeHc] = [rnd() * 3000, rnd() * 3000];
+        return wh(at(1 + i), {
+          hp: sunHp + batHp + gridHp,
+          hc: sunHc + batHc + gridHc,
+          autoconso: sunHp + sunHc,
+          ...battery({
+            battery_to_house_hp: batHp,
+            battery_to_house_hc: batHc,
+            battery_from_grid_hp: chargeHp,
+            battery_from_grid_hc: chargeHc,
+            grid_hp: gridHp + chargeHp,
+            grid_hc: gridHc + chargeHc,
+          }),
+        });
+      });
+      const sum = (f: (p: Wh) => number | undefined) => list.reduce((s, p) => s + (f(p) ?? 0), 0);
+      const { energy } = bilanOf(
+        pricePoints(list, FLAT),
+        sum((p) => gridSide(p).hp),
+        sum((p) => gridSide(p).hc),
+        {
+          total_battery_to_house: sum((p) => p.battery_to_house),
+          total_battery_from_grid: sum((p) => p.battery_from_grid),
+          total_battery_from_grid_hp: sum((p) => p.battery_from_grid_hp),
+          total_battery_from_grid_hc: sum((p) => p.battery_from_grid_hc),
+        },
+      );
+      const house =
+        energy.gridHpWh -
+        energy.batteryFromGridHpWh! +
+        energy.gridHcWh -
+        energy.batteryFromGridHcWh!;
+      const parts = house + energy.solarWh + energy.batteryWh!;
+      // Six figures rounded to the Wh.
+      expect(Math.abs(parts - energy.consumedWh)).toBeLessThanOrEqual(3.5);
+      expect(Math.abs(parts - sum((p) => p.hp + p.hc))).toBeLessThanOrEqual(3);
+    }
+  });
+
   it("the saving is net: negative on the night of the charge", () => {
     const [evening, night] = pricePoints([EVENING, NIGHT], FLAT).map(splitPoint);
     // 2 kWh at 0.20 not bought in the evening, 4 kWh at 0.10 bought at night.
