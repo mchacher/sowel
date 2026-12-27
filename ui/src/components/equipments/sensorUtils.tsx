@@ -16,6 +16,7 @@ import {
   BatteryFull,
   BatteryMedium,
   BatteryLow,
+  BatteryCharging,
   CircleDot,
 } from "lucide-react";
 import type { DataBindingWithValue, DataCategory } from "../../types";
@@ -48,6 +49,9 @@ export const SENSOR_DATA_CATEGORIES: DataCategory[] = [
   "smoke",
   "action",
   "battery",
+  // Spec 258: an annex's home battery is mirrored as a sensor.
+  "battery_power",
+  "home_battery_level",
 ];
 
 /** Priority order for choosing the "primary" sensor icon. */
@@ -75,6 +79,8 @@ const CATEGORY_PRIORITY: DataCategory[] = [
   "voc",
   "water_leak",
   "smoke",
+  "battery_power",
+  "home_battery_level",
 ];
 
 const CATEGORY_KEYS: Partial<Record<DataCategory, string>> = {
@@ -102,6 +108,8 @@ const CATEGORY_KEYS: Partial<Record<DataCategory, string>> = {
   noise: "category.noise",
   action: "category.action",
   battery: "category.battery",
+  battery_power: "category.battery_power",
+  home_battery_level: "category.home_battery_level",
 };
 
 const ICON_SIZE = 18;
@@ -150,7 +158,10 @@ function iconForCategory(category: DataCategory, value?: unknown): React.ReactNo
     case "action":
       return <CircleDot size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "battery":
+    case "home_battery_level":
       return getBatteryIcon(typeof value === "number" ? value : null, ICON_SIZE, ICON_STROKE);
+    case "battery_power":
+      return <BatteryCharging size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     default:
       return <Gauge size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
   }

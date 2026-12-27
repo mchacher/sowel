@@ -8,15 +8,26 @@
 
 import type { ReactNode } from "react";
 
-/** The three fixed positions a node can occupy. */
-export type FlowSlot = "focal" | "left" | "right";
+/**
+ * The fixed positions a node can occupy. `bottom` is the home battery (spec
+ * 258), in the middle under the house; a diagram without it has three nodes.
+ */
+export type FlowSlot = "focal" | "left" | "right" | "bottom";
 
 /**
  * A route between two slots. The bottom edge exists in both directions because
  * the two surfaces traverse it opposite ways, and the wave must travel the
  * right way round.
  */
-export type FlowEdge = "leftToFocal" | "rightToFocal" | "rightToLeft" | "leftToRight";
+export type FlowEdge =
+  | "leftToFocal"
+  | "rightToFocal"
+  | "rightToLeft"
+  | "leftToRight"
+  | "rightToBottom"
+  | "leftToBottom"
+  | "bottomToLeft"
+  | "bottomToFocal";
 
 /**
  * The viewBox is 540 × 290 (spec 197). It was 540 × 360 while a status tag
@@ -35,7 +46,10 @@ export type FlowEdge = "leftToFocal" | "rightToFocal" | "rightToLeft" | "leftToR
  */
 export const VIEWBOX_HEIGHT = 290;
 
-export const PATHS: Record<FlowEdge, string> = {
+/** The routes of the three-node diagram: none touches the bottom slot. */
+type ThreeNodeEdge = "leftToFocal" | "rightToFocal" | "rightToLeft" | "leftToRight";
+
+export const PATHS: Record<ThreeNodeEdge, string> = {
   leftToFocal: "M 60 180 V 75 Q 60 65 70 65 H 270",
   rightToFocal: "M 480 180 V 75 Q 480 65 470 65 H 270",
   rightToLeft: "M 480 180 V 255 Q 480 270 470 270 H 70 Q 60 270 60 255 V 180",
@@ -49,7 +63,7 @@ export const PATHS: Record<FlowEdge, string> = {
  * run needs a straight leg under them for its head (at y 180 the head landed
  * in the run's curve on a UPS charging, 520 px wide).
  */
-export const SLOT_ANCHOR: Record<FlowSlot, { left: number; top: number }> = {
+export const SLOT_ANCHOR: Record<Exclude<FlowSlot, "bottom">, { left: number; top: number }> = {
   focal: { left: 50, top: (65 / VIEWBOX_HEIGHT) * 100 },
   left: { left: (60 / 540) * 100, top: (165 / VIEWBOX_HEIGHT) * 100 },
   right: { left: (480 / 540) * 100, top: (165 / VIEWBOX_HEIGHT) * 100 },
@@ -65,18 +79,21 @@ export const SLOT_ICON_ROW: Record<FlowSlot, string> = {
   focal: "w-[100px] @lg:w-[128px]",
   left: "px-1",
   right: "px-1",
+  bottom: "px-1",
 };
 
 export const SLOT_LABEL: Record<FlowSlot, string> = {
   focal: "text-caption @lg:text-small",
   left: "text-micro @lg:text-small",
   right: "text-micro @lg:text-small",
+  bottom: "text-micro @lg:text-small",
 };
 
 export const SLOT_VALUE: Record<FlowSlot, string> = {
   focal: "text-title @lg:text-display gap-1",
   left: "text-body @lg:text-title gap-0.5 @lg:gap-1",
   right: "text-body @lg:text-title gap-0.5 @lg:gap-1",
+  bottom: "text-body @lg:text-title gap-0.5 @lg:gap-1",
 };
 
 /** Width of a node's share bar: 76 / 96 px under the focal value, 58 / 72 px under a satellite's. */
@@ -84,12 +101,21 @@ export const SLOT_BAR: Record<FlowSlot, string> = {
   focal: "w-[76px] @lg:w-[96px]",
   left: "w-[58px] @lg:w-[72px]",
   right: "w-[58px] @lg:w-[72px]",
+  bottom: "w-[58px] @lg:w-[72px]",
+};
+
+/** The same for a bar of three parts (spec 258), whose three figures need the room. */
+export const SLOT_BAR_WIDE: Record<FlowSlot, string> = {
+  focal: "w-[108px] @lg:w-[124px]",
+  left: "w-[88px] @lg:w-[104px]",
+  right: "w-[88px] @lg:w-[104px]",
+  bottom: "w-[88px] @lg:w-[104px]",
 };
 
 /**
  * Spec 197 (FR-E7) — the share bar under a node's value: the parts the node
- * receives or gives, in route order (grid then solar into the house; the house
- * then the grid out of the panel), each in its route's colour, with its
+ * receives or gives, in route order (grid, battery, solar into the house; the
+ * house, the battery, the grid out of the panel), each in its route's colour, with its
  * pre-formatted percentage. A single part under 1 is a level (a UPS load, a
  * battery charge): the track shows the rest, and no figure is repeated.
  */
@@ -206,11 +232,82 @@ export function headSize(width: number): { base: number; length: number } {
   return { base: width + 10, length: width * 0.55 + 7 };
 }
 
+/** The side of a node a route enters by. No route enters from above. */
+export type FlowSide = "left" | "right" | "bottom";
+
+type RouteTarget = { slot: FlowSlot; side: FlowSide };
+
 /** Which node a route enters, and on which side of it. */
-export const ROUTE_TARGET: Record<FlowEdge, { slot: FlowSlot; side: "left" | "right" | "bottom" }> =
-  {
+export const ROUTE_TARGET: Record<ThreeNodeEdge, RouteTarget> = {
+  leftToFocal: { slot: "focal", side: "left" },
+  rightToFocal: { slot: "focal", side: "right" },
+  rightToLeft: { slot: "left", side: "bottom" },
+  leftToRight: { slot: "right", side: "bottom" },
+};
+
+/** Everything that places the nodes and the routes of one diagram. */
+export interface FlowLayout {
+  /** Height of the viewBox, 540 wide. */
+  height: number;
+  paths: Partial<Record<FlowEdge, string>>;
+  anchor: Partial<Record<FlowSlot, { left: number; top: number }>>;
+  target: Partial<Record<FlowEdge, RouteTarget>>;
+  /** Classes for the drawing's height: fixed on a phone, by ratio from 32 rem. */
+  box: string;
+}
+
+/** Three nodes: the UPS panel, and Live in a home without a battery. */
+export const THREE_NODES: FlowLayout = {
+  height: VIEWBOX_HEIGHT,
+  paths: PATHS,
+  anchor: SLOT_ANCHOR,
+  target: ROUTE_TARGET,
+  box: "h-[280px] @lg:h-auto @lg:aspect-[54/29]",
+};
+
+const FOUR_HEIGHT = 350;
+const inFour = (x: number, y: number) => ({
+  left: (x / 540) * 100,
+  top: (y / FOUR_HEIGHT) * 100,
+});
+
+/**
+ * Spec 258: the battery in the middle, under the house. House, grid and
+ * production keep their places, the battery joins each of them by a straight
+ * line, and the export passes below it: no two routes cross. The satellites
+ * sit lower than in the three-node diagram, to leave the battery's route to
+ * the house a visible length under the house's figure.
+ */
+export const FOUR_NODES: FlowLayout = {
+  height: FOUR_HEIGHT,
+  paths: {
+    leftToFocal: "M 60 235 V 75 Q 60 65 70 65 H 270",
+    rightToFocal: "M 480 235 V 75 Q 480 65 470 65 H 270",
+    rightToLeft: "M 480 235 V 320 Q 480 335 470 335 H 70 Q 60 335 60 320 V 235",
+    rightToBottom: "M 480 235 H 270",
+    leftToBottom: "M 60 235 H 270",
+    bottomToLeft: "M 270 235 H 60",
+    bottomToFocal: "M 270 235 V 65",
+  },
+  anchor: {
+    focal: inFour(270, 65),
+    left: inFour(60, 235),
+    right: inFour(480, 235),
+    bottom: inFour(270, 235),
+  },
+  target: {
     leftToFocal: { slot: "focal", side: "left" },
     rightToFocal: { slot: "focal", side: "right" },
     rightToLeft: { slot: "left", side: "bottom" },
-    leftToRight: { slot: "right", side: "bottom" },
-  };
+    rightToBottom: { slot: "bottom", side: "right" },
+    leftToBottom: { slot: "bottom", side: "left" },
+    bottomToLeft: { slot: "left", side: "right" },
+    bottomToFocal: { slot: "focal", side: "bottom" },
+  },
+  box: "h-[340px] @lg:h-auto @lg:aspect-[54/35]",
+};
+
+/** The layout follows the nodes: four as soon as one sits in the bottom slot. */
+export function flowLayout(nodes: readonly Pick<FlowNodeSpec, "slot">[]): FlowLayout {
+  return nodes.some((n) => n.slot === "bottom") ? FOUR_NODES : THREE_NODES;
+}

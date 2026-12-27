@@ -112,6 +112,18 @@ Sur un écran large (à partir de 1024 px), le flux et la décomposition de la c
 
 Les cases sont masquées quand l'équipement correspondant n'est pas configuré : sans compteur de production, seules Réseau et Consommation sont affichées.
 
+#### Avec une batterie domestique { #live-battery }
+
+Une maison équipée d'une [batterie domestique](equipments.md#home-battery) a une quatrième case, **Batterie**, entre le réseau et la production, et ses propres trajets en violet. Les panneaux la chargent, puis le réseau ; elle alimente la maison, et le réseau quand elle exporte. Sous sa puissance viennent un mot (**en charge** ou **en décharge**) et son niveau, avec une petite barre. Au repos, elle n'affiche que son niveau.
+
+- **La consommation de la maison ne compte pas la charge.** 4,2 kW de soleil, dont 1,9 kW vers la batterie et 780 W exportés, donnent une maison qui consomme 1,5 kW. La décomposition utilise le même total.
+- **La ligne du haut dit ce que fait la batterie** : « La maison consomme 1,5 kW et la batterie se charge à 1,9 kW », ou « Le soleil couvre 30 % des 2,4 kW consommés, la batterie 33 % ». Une nuit sur la batterie s'affiche **Autonome**.
+- **Le réseau est à l'équilibre sous 50 W**, au lieu de 5 W : une batterie suit la maison avec un léger retard, et ces quelques watts ne sont ni un import ni un export. Quand la maison tourne surtout sur le réseau, batterie au repos et sans soleil, l'import s'affiche quelle que soit sa taille.
+- **Les barres ont jusqu'à trois parts** : réseau, batterie et soleil sous la consommation ; maison, batterie et réseau sous la production.
+- **Une batterie muette ou hors ligne sort des chiffres** : la maison vaut alors réseau plus soleil, la case de la batterie affiche « – » avec l'âge de son dernier relevé et son niveau, et le bandeau le signale. La ligne du haut dit alors **Aucune mesure de la batterie**, avec l'import ou l'export du réseau s'il y en a un, et aucune part n'est affichée, puisqu'il manque une source.
+- **Sans compteur de production**, la case Production reste, grisée.
+- **Les charges de la décomposition laissent le violet à la batterie** : à partir de la quatrième charge, leurs couleurs changent le jour où une batterie est ajoutée.
+
 Un bandeau apparaît au-dessus du diagramme quand une mesure ne peut plus être crue, une ligne par
 source et chacune avec son propre âge. Il dit l'une de ces trois choses :
 
@@ -128,6 +140,10 @@ source et chacune avec son propre âge. Il dit l'une de ces trois choses :
   moins d'une heure, pour qu'un onduleur assis sur son plateau d'écrêtage un midi clair ne dise
   rien.
 - **« plus de connexion depuis 20 min »** : l'appareil du compteur a quitté le réseau.
+
+Une batterie domestique est surveillée comme les compteurs, à une différence près : au repos, elle peut
+rester à 0 W pendant des heures sans rien envoyer, et cela ne déclenche rien. Elle n'est jamais dite
+figée non plus, car une batterie qui charge à sa limite garde longtemps la même valeur.
 
 Seules les mesures de puissance dessinées par le diagramme sont surveillées : un compteur simplement
 en retard sur une tension ou un index d'énergie ne déclenche rien ici.

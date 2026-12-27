@@ -37,15 +37,15 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 ### Slice B: Live
 
 - [x] B.1 Mockup from the real page, approved by the maintainer on 2026-12-27
-- [ ] B.2 Colour token, series palette without violet in a home with a battery
-- [ ] B.3 `FlowDiagram` fourth slot, Live page, headline, staleness, breakdown
-- [ ] B.4 Tile, compact card, detail sheet, equipment page
+- [x] B.2 Colour token, series palette without violet in a home with a battery
+- [x] B.3 `FlowDiagram` fourth slot, Live page, headline, staleness, breakdown
+- [x] B.4 Tile, compact card, equipment page (no detail sheet: a tap on the phone tile does nothing, as for the UPS)
 
 ### Slice C: stored series
 
-- [ ] C.1 `HomeBatteryIntegrator`, `ownsGridSeries`
-- [ ] C.2 `SelfConsumptionWriter`: third input, closing delay, new series
-- [ ] C.3 Guard in the energy repair scripts
+- [x] C.1 `HomeBatteryIntegrator`, `ownsGridSeries`
+- [x] C.2 `SelfConsumptionWriter`: third input, closing delay, new series
+- [x] C.3 Guard in the energy repair scripts
 
 ### Slice D: prices, Bilan, API
 

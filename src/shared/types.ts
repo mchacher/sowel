@@ -2131,6 +2131,8 @@ export type EngineEvent =
       sourceTimestamp?: number;
       /** The value stays on the server: masked before it reaches a client (#1528). */
       private?: true;
+      /** Spec 258: energy that the home battery integrator worked out, not a device's own reading. */
+      derived?: true;
     }
   // Spec 239 — an order is about to be sent (after validation, before any send): lets a
   // safety lock arm before the dispatch, whatever its outcome.
