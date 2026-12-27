@@ -12,6 +12,7 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:e2e": "npm run build && vitest run --config e2e/vitest.config.ts",
+    "demo:battery": "npm run build && npm --prefix ui run build -- --outDir ../.demo-ui --emptyOutDir && tsx e2e/home-energy/demo/demo.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",

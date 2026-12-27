@@ -1,0 +1,10 @@
+{
+  "id": "demo-on-surplus",
+  "type": "recipe",
+  "name": "Marche au soleil",
+  "version": "1.0.0",
+  "description": "Asks the arbiter for the solar surplus, for one equipment. For the demo only.",
+  "icon": "Sun",
+  "repo": "",
+  "author": "demo"
+}
