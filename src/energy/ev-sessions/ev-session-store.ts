@@ -29,6 +29,8 @@ export interface SessionRecord {
   estCarWh: number;
   estGridHpWh: number;
   estGridHcWh: number;
+  /** Spec 258: from the home battery (Wh), a window estimate. Absent reads 0. */
+  batteryWh?: number;
   estCostHpEur: number | null;
   estCostHcEur: number | null;
   vehicleId: string | null;
@@ -54,6 +56,7 @@ interface SessionRow {
   est_car_wh: number;
   est_grid_hp_wh: number;
   est_grid_hc_wh: number;
+  battery_wh: number;
   est_cost_hp_eur: number | null;
   est_cost_hc_eur: number | null;
   vehicle_id: string | null;
@@ -99,6 +102,7 @@ function rowToRecord(row: SessionRow): SessionRecord {
     estCarWh: row.est_car_wh,
     estGridHpWh: row.est_grid_hp_wh,
     estGridHcWh: row.est_grid_hc_wh,
+    batteryWh: row.battery_wh,
     estCostHpEur: row.est_cost_hp_eur,
     estCostHcEur: row.est_cost_hc_eur,
     vehicleId: row.vehicle_id,
@@ -130,6 +134,8 @@ export function toSession(r: SessionRecord, prices: TariffPrices | null): EvChar
     energyWh: d.energyWh,
     gridHpWh: d.gridHpWh,
     gridHcWh: d.gridHcWh,
+    // Only when there is one: a home without a battery sees no new field.
+    ...(d.batteryWh > 0 && { batteryWh: d.batteryWh }),
     solarWh: d.solarWh,
     costHpEur: d.costHpEur,
     costHcEur: d.costHcEur,
@@ -164,19 +170,20 @@ export class EvSessionStore {
       upsert: this.db.prepare(
         `INSERT INTO ev_charge_sessions
            (id, charger_id, charger_name, started_at, ended_at, grace_until, energy_wh,
-            est_car_wh, est_grid_hp_wh, est_grid_hc_wh, est_cost_hp_eur, est_cost_hc_eur,
+            est_car_wh, est_grid_hp_wh, est_grid_hc_wh, battery_wh, est_cost_hp_eur, est_cost_hc_eur,
             vehicle_id, vehicle_name, vehicle_deleted, attribution, attribution_source,
             attribution_reason, battery_start, battery_end, evidence, updated_at)
          VALUES
            (@id, @chargerId, @chargerName, @startedAt, @endedAt, @graceUntil, @energyWh,
-            @estCarWh, @estGridHpWh, @estGridHcWh, @estCostHpEur, @estCostHcEur,
+            @estCarWh, @estGridHpWh, @estGridHcWh, @batteryWh, @estCostHpEur, @estCostHcEur,
             @vehicleId, @vehicleName, @vehicleDeleted, @attribution, @attributionSource,
             @attributionReason, @batteryStart, @batteryEnd, @evidence, @updatedAt)
          ON CONFLICT(id) DO UPDATE SET
            charger_name = excluded.charger_name, ended_at = excluded.ended_at,
            grace_until = excluded.grace_until, energy_wh = excluded.energy_wh,
            est_car_wh = excluded.est_car_wh, est_grid_hp_wh = excluded.est_grid_hp_wh,
-           est_grid_hc_wh = excluded.est_grid_hc_wh, est_cost_hp_eur = excluded.est_cost_hp_eur,
+           est_grid_hc_wh = excluded.est_grid_hc_wh, battery_wh = excluded.battery_wh,
+           est_cost_hp_eur = excluded.est_cost_hp_eur,
            est_cost_hc_eur = excluded.est_cost_hc_eur, vehicle_id = excluded.vehicle_id,
            vehicle_name = excluded.vehicle_name, vehicle_deleted = excluded.vehicle_deleted,
            attribution = excluded.attribution, attribution_source = excluded.attribution_source,
@@ -245,6 +252,7 @@ export class EvSessionStore {
   save(r: SessionRecord): void {
     this.stmts.upsert.run({
       ...r,
+      batteryWh: r.batteryWh ?? 0,
       vehicleDeleted: r.vehicleDeleted ? 1 : 0,
       evidence: r.evidence.length > 0 ? JSON.stringify(r.evidence) : null,
     });

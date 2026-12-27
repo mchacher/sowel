@@ -41,6 +41,8 @@ export interface CarWindow {
 export interface WindowMeasure extends CarWindow {
   /** This car's share of the grid import (Wh); null when the meter said nothing. */
   importWh: number | null;
+  /** Spec 258: this car's share of what the home battery gave the house (Wh). */
+  batteryWh?: number;
 }
 
 /**
@@ -81,6 +83,16 @@ export function poolImport(
     open = open.filter((i) => !capped.includes(i));
   }
   return shares;
+}
+
+/** Spec 258: what the cars drew over a span, each at an even pace in its window (Wh). */
+export function drawnBetween(windows: readonly CarWindow[], fromMs: number, toMs: number): number {
+  let wh = 0;
+  for (const w of windows) {
+    const overlap = Math.min(toMs, w.toMs) - Math.max(fromMs, w.fromMs);
+    if (overlap > 0) wh += (w.carWh * overlap) / (w.toMs - w.fromMs);
+  }
+  return wh;
 }
 
 export class WindowAccountant {
@@ -190,11 +202,14 @@ export interface WindowSettlement {
   carWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: absent in a home without a battery. */
+  batteryWh?: number;
 }
 
 /**
  * Settle one window. `grid = min(car, import)`; without a main meter or without
- * a grid reading in the window, everything is grid. `hcShare` is the share of
+ * a grid reading in the window, everything is grid. What the grid did not give
+ * comes from the home battery (spec 258), then from the sun. `hcShare` is the share of
  * the window in off-peak hours, from the TariffClassifier. Spec 202 — no euros
  * here: the session is priced when it is read (`deriveEnergy`).
  */
@@ -211,5 +226,6 @@ export function settleWindow(
     carWh: m.carWh,
     gridHpWh,
     gridHcWh,
+    ...(m.batteryWh !== undefined && { batteryWh: Math.min(m.carWh - grid, m.batteryWh) }),
   };
 }

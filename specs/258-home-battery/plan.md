@@ -59,8 +59,8 @@ Each slice that touches `src/` or `ui/src/` updates its own pages of the docs de
 
 ### Slice F: EV sessions
 
-- [ ] F.1 Battery share in the ledger, the session and its table (migration)
-- [ ] F.2 Session view and monthly summary
+- [x] F.1 Battery share in the ledger, the session and its table (migration)
+- [x] F.2 Session view and monthly summary
 
 ### Checkpoint: the figures on a real battery
 

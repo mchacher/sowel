@@ -107,7 +107,7 @@ export function EvChargerSessionsSection({
         <div className="flex flex-col border-t border-border-light">
           {sessions.map((s) => {
             const chip = sessionChip(s);
-            const solarPct = s.energyWh > 0 ? Math.round((s.solarWh / s.energyWh) * 100) : 0;
+            const pct = (wh: number) => (s.energyWh > 0 ? Math.round((wh / s.energyWh) * 100) : 0);
             const chipClass =
               chip.kind === "vehicle"
                 ? "bg-primary-light text-primary"
@@ -133,7 +133,12 @@ export function EvChargerSessionsSection({
                         ? t("equipments.evSessions.how.energy")
                         : s.attributionSource === "auto"
                           ? t("equipments.evSessions.how.auto")
-                          : t("equipments.evSessions.solarShare", { pct: solarPct });
+                          : s.batteryWh
+                            ? t("equipments.evSessions.batterySolarShare", {
+                                battery: pct(s.batteryWh),
+                                pct: pct(s.solarWh),
+                              })
+                            : t("equipments.evSessions.solarShare", { pct: pct(s.solarWh) });
             return (
               <div key={s.id} className="flex flex-col gap-1.5 py-2.5 border-b border-border-light">
                 <button

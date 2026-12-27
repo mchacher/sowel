@@ -335,6 +335,7 @@
   "equipments.type.ev_charger": "EV charger",
   "equipments.type.electric_vehicle": "Electric vehicle",
   "equipments.type.home_battery": "Home battery",
+  "homeBattery.name": "Battery",
   "equipments.electricVehicle.state.unplugged": "Unplugged",
   "equipments.electricVehicle.state.idle": "Plugged in",
   "equipments.electricVehicle.state.scheduled": "Charge scheduled",

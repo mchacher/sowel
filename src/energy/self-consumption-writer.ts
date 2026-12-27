@@ -22,7 +22,7 @@ const ALIGNED_WINDOW_S = 1800;
  * Spec 258: with a battery, a minute closes this long after its end. The
  * battery's delta lands up to 40 s late, and must count in its own minute.
  */
-const BATTERY_CLOSE_DELAY_S = 60;
+export const BATTERY_CLOSE_DELAY_S = 60;
 
 /**
  * Spec 258: how far back a minute takes the sun and the battery of the minutes

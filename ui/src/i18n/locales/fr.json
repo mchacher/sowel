@@ -335,6 +335,7 @@
   "equipments.type.ev_charger": "Borne de recharge",
   "equipments.type.electric_vehicle": "Véhicule électrique",
   "equipments.type.home_battery": "Batterie",
+  "homeBattery.name": "Batterie",
   "equipments.electricVehicle.state.unplugged": "Débranché",
   "equipments.electricVehicle.state.idle": "Branché",
   "equipments.electricVehicle.state.scheduled": "Charge programmée",

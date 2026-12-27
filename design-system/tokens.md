@@ -200,6 +200,7 @@ The energy charts, the Live diagram and the arbiter paint from these tokens (`--
 | `--solar-injection`  | `#2D8F3E` | `#2C8C3C` | injection                                                              |
 | `--solar-production` | `#4CA85C` | `#57BE6C` | production when not split, PV forecast « Attendu »                     |
 | `--solar-ink`        | `#1E7B34` | `#74C77F` | solar as text (a figure, a word) or a flow node icon (spec 197, #1146) |
+| `--energy-battery`   | `#8E78BF` | `#B7A6DE` | home battery: its Live node, its routes and its level bar (spec 258)   |
 | `--slate-neutral`    | `#6E7C88` | `#7C8B98` | arbiter "on, outside arbitration" (also a text colour)                 |
 | `--energy-other`     | `#A69E96` | `#78726B` | "Other": consumption no sub-meter accounts for                         |
 

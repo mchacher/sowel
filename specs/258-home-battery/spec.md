@@ -172,6 +172,13 @@ In kWh, "consumed" is what the house used. What the grid put in the battery is s
 
 A session splits its energy between grid and sun, the sun being what the grid did not import. A car charged from the battery would read as charged by the sun. A session gains a battery share, priced 0 like the sun, and shown apart. The import that charges the battery is not charged to the car.
 
+- The car stays served last. The order of FR2 (sun, battery, grid) is read backwards: it takes from `gridToHouse` first, then from `batteryToHouse`, and the rest is the sun.
+- The battery's minutes are those of `HomeBatteryIntegrator`, so its freshness rule applies. Each minute goes through `splitHomeFlows`; the shares are summed over the session's 5-minute window, which waits 60 s after its end.
+- **A silent battery during a session**: the car's draw is still measured. What neither the grid nor the production meter explains is counted as the battery's. Counted as sun, it would show sun at night; counted as grid, it would bill energy nobody bought. The stored series of FR3 still invent nothing: there, a missing minute has no discharge.
+- Both shares are free, so a wrong split between the battery and the sun never changes a cost.
+- A battery declared during a session counts from that minute. One removed keeps what it gave.
+- `batteryWh` is in the session and in the monthly summary only when it reaches 1 Wh. Without a battery the payloads and the screens are the ones of today.
+
 ### FR8: The screens
 
 One word, « Batterie » / "Battery", one colour token `--energy-battery`, one order everywhere: grid, battery, sun.

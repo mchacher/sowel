@@ -3414,6 +3414,8 @@ export interface EvChargeSession {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, priced 0. Absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   /** € per part; null when no tariff was configured. */
   costHpEur: number | null;
@@ -3455,6 +3457,8 @@ export interface EvVehicleMonthSummary {
   energyWh: number;
   gridHpWh: number;
   gridHcWh: number;
+  /** Spec 258: from the home battery, priced 0. Absent when it gave nothing. */
+  batteryWh?: number;
   solarWh: number;
   costHpEur: number | null;
   costHcEur: number | null;
