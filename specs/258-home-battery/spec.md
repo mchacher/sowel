@@ -248,7 +248,8 @@ _Added on 2026-12-27, before the beta._ The contract asked for a `battery_power`
 - The sign of a meter depends on how it was mounted. The form shows what it reads and asks what the battery does; under 5 W, or without a reading, it asks nothing and sends the user to the page. The page of every battery has **Reverse the direction**, plugin or meter.
 - The direction is `invertDirection`, the column the shutters have. The equipment manager turns the sign once, where it gives a value out (`homeBatteryValue`). What is stored is what was given: turning the direction does not rewrite the past.
 - No battery without a power: refused in the form, in Connections and by `POST /equipments` with `deviceIds` (400).
-- The meter feeds the battery alone (409), or its charge would count as consumption too.
+- The meter feeds the battery alone (409), or its charge would count as consumption too. Its energy counter is refused with it when the device has a single power; on a clamp with several, nothing tells which channel a counter belongs to, and the first free power is taken.
+- Changing the battery's devices keeps the direction as long as the power is read from the same place, unless the user answers otherwise.
 
 Not covered: a meter that gives two counters or an unsigned power, finding the direction from the other meters, one device feeding three equipments.
 

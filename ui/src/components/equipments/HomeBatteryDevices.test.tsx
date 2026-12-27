@@ -95,6 +95,68 @@ describe("HomeBatteryDevices", () => {
     screen.getByText("Power read from “The clamp”");
   });
 
+  describe("the devices of a battery whose direction was reversed", () => {
+    const reads = (id: string) =>
+      useEquipments.setState({
+        equipments: [
+          {
+            id: "b",
+            name: "Pack",
+            type: "home_battery",
+            invertDirection: true,
+            dataBindings: [{ deviceDataId: id }],
+          },
+        ] as unknown as EquipmentWithDetails[],
+      });
+
+    it.each([
+      ["the maker's own power", "battery_power", 900],
+      ["its meter", "power", -1900],
+      ["its meter at rest", "power", 0],
+      ["its meter without a reading", "power", null],
+    ])("keeps it for %s", (_, category, watts) => {
+      reads("same-d");
+      devices({ same: [category, watts] });
+      show(["same"], "b");
+      expect(last()).toEqual({ invertDirection: true });
+    });
+
+    it("keeps it on I don't know, and follows an answer", async () => {
+      reads("same-d");
+      devices({ same: ["power", -1900] });
+      show(["same"], "b");
+      expect(screen.getByRole("button", { name: "Charging" }).ariaPressed).toBe("true");
+      await say("I don't know");
+      expect(last()).toEqual({ invertDirection: true });
+      await say("Discharging");
+      expect(last()).toEqual({ invertDirection: false });
+    });
+
+    it("asks again for another meter", () => {
+      reads("same-d");
+      devices({ clamp: ["power", -1900] });
+      show(["clamp"], "b");
+      expect(last()).toBeNull();
+    });
+  });
+
+  it("refuses a meter whose energy counter alone is read elsewhere", () => {
+    const point = (id: string, category: string) =>
+      ({ id, key: id, category, type: "number", value: 5 }) as unknown as DeviceData;
+    useDevices.setState({
+      devices: { plug: { id: "plug", name: "Plug" } as Device },
+      deviceData: { plug: [point("wh", "energy"), point("w", "power")] },
+    });
+    useEquipments.setState({
+      equipments: [
+        { id: "e", name: "Socket", type: "switch", dataBindings: [{ deviceDataId: "wh" }] },
+      ] as unknown as EquipmentWithDetails[],
+    });
+    show(["plug"]);
+    screen.getByText(/^“Socket” already uses this meter/);
+    expect(last()).toBeNull();
+  });
+
   it("refuses the meter of another equipment, not the battery's own", () => {
     devices({ clamp: ["power", 1900] });
     const reader = (type: string) =>

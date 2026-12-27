@@ -72,3 +72,42 @@ it("takes the meter and the level, and creates only once the direction is known"
     }),
   );
 });
+
+it("asks about the free channel of a clamp whose other one is the grid's", async () => {
+  const point = (key: string, value: number) => ({
+    id: `d-${key}`,
+    key,
+    category: "power",
+    type: "number",
+    value,
+  });
+  vi.mocked(getDevices).mockResolvedValue([
+    {
+      ...device("Clamp", "power", 0),
+      data: [point("power_a", 300), point("power_b", 1900)],
+    } as unknown as DeviceWithData,
+  ]);
+  await useDevices.getState().fetchDevices();
+  const onSubmit = vi.fn().mockResolvedValue(undefined);
+  render(
+    <EquipmentForm
+      title="New"
+      zones={[{ id: "z", name: "Garage", children: [] } as unknown as ZoneWithChildren]}
+      defaultZoneId="z"
+      boundDataKeysByDevice={{ Clamp: new Set(["power_a"]) }}
+      onSubmit={onSubmit}
+      onClose={vi.fn()}
+    />,
+  );
+  await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "home_battery");
+  await userEvent.type(screen.getByRole("textbox"), "Battery");
+  await userEvent.click(screen.getByRole("button", { name: /devices/i }));
+  await userEvent.click(await screen.findByText("Clamp"));
+  expect(screen.queryByText("Already used")).toBeNull();
+  screen.getByText(/reads 1\.9\skW/);
+  await userEvent.click(screen.getByRole("button", { name: "Discharging" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create" }));
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ candidateByDevice: { Clamp: "power_b" }, invertDirection: true }),
+  );
+});

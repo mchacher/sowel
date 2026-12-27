@@ -8,6 +8,8 @@ import {
   homeBatteryPowerDevice,
   homeBatteryWatts,
   isHomeBatteryDevice,
+  isHomeBatteryPower,
+  meterReadings,
 } from "../../lib/home-battery-contract";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
@@ -58,20 +60,34 @@ export function HomeBatteryDevices({
       : [];
   const channel = channels.find((c) => c.id === candidateByDevice[source!.id]) ?? channels[0];
   const meter = channel && source?.data.find((d) => d.key === channel.id);
+  const readings = meter ? meterReadings(source!.data, meter).map((d) => d.id) : [];
   const other =
     meter &&
     equipments.find(
       (e) =>
         e.id !== equipmentId &&
         e.type !== "home_battery" &&
-        e.dataBindings.some((b) => b.deviceDataId === meter.id),
+        e.dataBindings.some((b) => readings.includes(b.deviceDataId)),
     );
+  // The power this battery already reads: its direction was settled, and holds
+  // until the user says otherwise.
+  const power = meter ?? source?.data.find(isHomeBatteryPower);
+  const current = equipments.find((e) => e.id === equipmentId);
+  const settled =
+    power !== undefined && current?.dataBindings.some((b) => b.deviceDataId === power.id)
+      ? current.invertDirection === true
+      : null;
   const watts = homeBatteryWatts(meter?.value);
   const atRest = watts === null || homeBatteryActivity(watts) === "idle";
-  const answered = meter && answer?.meterId === meter.id ? answer : null;
+  const answered =
+    meter && answer?.meterId === meter.id
+      ? answer
+      : meter && settled !== null
+        ? { inverted: settled }
+        : null;
 
   const ready = source !== null && !other && (!meter || atRest || answered !== null);
-  const invertDirection = answered?.inverted === true;
+  const invertDirection = answered?.inverted ?? settled ?? false;
   useEffect(() => {
     onChoice(ready ? { invertDirection } : null);
   }, [ready, invertDirection, onChoice]);

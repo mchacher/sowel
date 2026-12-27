@@ -45,6 +45,19 @@ export function isHomeBatteryPower(data: { category?: string | null; type?: stri
 }
 
 /**
+ * What a meter says of the cable `power` is read on: that power, and the
+ * device's energy counters when it has no other power. On a clamp with several
+ * channels nothing tells whose counter it is, and it is left out.
+ */
+export function meterReadings<D extends { category?: string | null; type?: string }>(
+  data: readonly D[],
+  power: D,
+): D[] {
+  const powers = data.filter((d) => d.category === "power" && d.type === "number");
+  return powers.length > 1 ? [power] : [power, ...data.filter((d) => d.category === "energy")];
+}
+
+/**
  * Among the devices of one battery, the one its power is read from, null when
  * none gives any. A meter the user added wins over the battery's own figure.
  */

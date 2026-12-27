@@ -11,7 +11,11 @@ import {
 import { freeCandidates } from "../../lib/binding-utils";
 import { isCompatibleDevice, looksLikeWaterValve } from "./device-types";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
-import { homeBatteryPowerDevice, isHomeBatteryDevice } from "../../lib/home-battery-contract";
+import {
+  homeBatteryPowerDevice,
+  isHomeBatteryDevice,
+  meterReadings,
+} from "../../lib/home-battery-contract";
 import { formatPower, formatRawValue } from "../../lib/format";
 
 // Spec 150 — CANDIDATE_BASED_TYPES now lives in the shared binding-candidates
@@ -116,13 +120,17 @@ export function DeviceSelector({
     compatible = [...own, ...compatible.filter((d) => !own.includes(d))];
   }
 
-  // Spec 258: a meter whose powers all feed other equipments.
+  // Spec 258: a power of a meter that no other equipment reads.
+  const isFreePower = (d: DeviceWithData, key: string) => {
+    const power = d.data.find((x) => x.key === key);
+    const bound = boundDataKeysByDevice?.[d.id];
+    return !power || !bound || !meterReadings(d.data, power).some((x) => bound.has(x.key));
+  };
   const isMeterInUse = (d: DeviceWithData) =>
     equipmentType === "home_battery" &&
     homeBatteryPowerDevice([d]) !== null &&
     !isHomeBatteryDevice(d.data) &&
-    freeCandidates(candidatesByDevice.get(d.id) ?? [], undefined, boundDataKeysByDevice?.[d.id])
-      .length === 0;
+    !(candidatesByDevice.get(d.id) ?? []).some((c) => isFreePower(d, c.id));
 
   // Spec 258: what knows the battery, then the free meters, then those in use.
   if (equipmentType === "home_battery") {
@@ -169,6 +177,11 @@ export function DeviceSelector({
     // to know about candidates when there's no choice to make.
     if (cs && cs.length === 1 && !candidateByDevice[deviceId]) {
       emitCandidates({ ...candidateByDevice, [deviceId]: cs[0].id });
+    } else if (cs && cs.length > 1 && equipmentType === "home_battery") {
+      // Spec 258: the form asks about one power at once: the first free one.
+      const device = availableDevices.find((d) => d.id === deviceId);
+      const free = device && cs.find((c) => isFreePower(device, c.id));
+      emitCandidates({ ...candidateByDevice, [deviceId]: (free ?? cs[0]).id });
     }
   };
 

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useDevices } from "../store/useDevices";
 import { useEquipments } from "../store/useEquipments";
+import { buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
 import { getHistoryBindings, setHistorize } from "../api";
@@ -1216,6 +1217,8 @@ function ChangeDeviceModal({
   const [candidateByDevice, setCandidateByDevice] = useState<Record<string, string>>({});
   const isBattery = equipment.type === "home_battery";
   const [battery, setBattery] = useState<HomeBatteryChoice | null>(null);
+  const equipments = useEquipments((s) => s.equipments);
+  const boundDataKeys = buildBoundDataKeysByDevice(equipments.filter((e) => e.id !== equipment.id));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1224,7 +1227,7 @@ function ChangeDeviceModal({
     setSaving(true);
     setError(null);
     try {
-      // Another meter, another direction.
+      // Another meter, another direction; the same one keeps its own.
       if (battery) await useEquipments.getState().updateEquipment(equipment.id, battery);
       // Remove all existing bindings
       await removeAllBindings(equipment.id, equipment.dataBindings, equipment.orderBindings);
@@ -1243,6 +1246,7 @@ function ChangeDeviceModal({
       selectedDeviceIds={selectedDeviceIds}
       onSelectionChange={setSelectedDeviceIds}
       onCandidateChange={setCandidateByDevice}
+      boundDataKeysByDevice={isBattery ? boundDataKeys : undefined}
     />
   );
 

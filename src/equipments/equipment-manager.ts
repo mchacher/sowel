@@ -71,6 +71,7 @@ import {
   homeBatteryPowerDevice,
   homeBatteryValue,
   isHomeBatteryPower,
+  meterReadings,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -461,6 +462,10 @@ export class EquipmentManager {
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
       setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
       deviceDataCategory: this.db.prepare("SELECT category FROM device_data WHERE id = ?").pluck(),
+      dataOfSameDevice: this.db.prepare(
+        `SELECT id, category, type FROM device_data
+         WHERE device_id = (SELECT device_id FROM device_data WHERE id = ?)`,
+      ),
 
       // OrderBinding
       insertOrderBinding: this.db.prepare(
@@ -994,7 +999,11 @@ export class EquipmentManager {
     if (!source) throw new EquipmentError("None of these devices measures a battery's power", 400);
     const ids = new Set<string>();
     for (const device of devices) {
-      const keys = computeBindingCandidates("home_battery", device.data, [])[0]?.dataKeys ?? [];
+      // Of a meter with several powers, the first that is free.
+      const candidates = computeBindingCandidates("home_battery", device.data, []);
+      const isFree = (key: string) =>
+        !device.data.some((d) => d.key === key && this.otherReader("home_battery", d.id));
+      const keys = (candidates.find((c) => isFree(c.id)) ?? candidates[0])?.dataKeys ?? [];
       for (const d of device.data) {
         if (!keys.includes(d.key) || (device !== source && isHomeBatteryPower(d))) continue;
         this.refuseSharedBatteryMeter("home_battery", d.id);
@@ -1006,17 +1015,38 @@ export class EquipmentManager {
 
   /**
    * Spec 258: the meter on the battery's cable feeds the battery alone. Bound to
-   * another equipment too, its charge would count as something the house uses.
+   * another equipment too, by its power or its energy counter, the charge would
+   * count as something the house uses.
    */
   private refuseSharedBatteryMeter(type: EquipmentType, deviceDataId: string): void {
-    if (this.stmts.deviceDataCategory.get(deviceDataId) !== "power") return;
-    const readers = this.stmts.getDataBindingsByDeviceData.all(deviceDataId) as DataBindingRow[];
-    for (const { equipment_id } of readers) {
-      const other = this.getById(equipment_id);
-      if (other && (other.type === "home_battery") !== (type === "home_battery")) {
-        throw new EquipmentError(`This meter already feeds an equipment: ${other.name}`, 409);
+    const other = this.otherReader(type, deviceDataId);
+    if (other) {
+      throw new EquipmentError(`This meter already feeds an equipment: ${other.name}`, 409);
+    }
+  }
+
+  /** Who reads the same cable, for a battery an equipment that is not one, and the reverse. */
+  private otherReader(type: EquipmentType, deviceDataId: string): Equipment | null {
+    const data = this.stmts.dataOfSameDevice.all(deviceDataId) as {
+      id: string;
+      category: string;
+      type: string;
+    }[];
+    const power = data.find(
+      (d) =>
+        d.category === "power" &&
+        d.type === "number" &&
+        meterReadings(data, d).some((r) => r.id === deviceDataId),
+    );
+    if (!power) return null;
+    for (const { id } of meterReadings(data, power)) {
+      const readers = this.stmts.getDataBindingsByDeviceData.all(id) as DataBindingRow[];
+      for (const { equipment_id } of readers) {
+        const other = this.getById(equipment_id);
+        if (other && (other.type === "home_battery") !== (type === "home_battery")) return other;
       }
     }
+    return null;
   }
 
   /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */

@@ -1786,6 +1786,60 @@ describe("EquipmentManager", () => {
       });
     });
 
+    it.each(["energy_meter", "switch"] as const)(
+      "keeps the energy counter of the battery's meter from a %s (spec 258)",
+      (type) => {
+        const zone = zoneManager.create({ name: "Garage" });
+        const plug = seedDevice(db, {
+          name: "Prise",
+          dataKeys: [
+            { key: "energy", type: "number", category: "energy" },
+            { key: "power", type: "number", category: "power" },
+          ],
+        });
+        const make = (t: EquipmentType) =>
+          manager.createWithAutoBindings({
+            name: `Un ${t}`,
+            type: t,
+            zoneId: zone.id,
+            deviceIds: [plug.deviceId],
+          });
+        const battery = make("home_battery");
+        // Nothing of the cable is read twice, the counter included.
+        expect(make(type).dataBindings).toEqual([]);
+        manager.delete(battery.id);
+
+        // The other way round: an equipment that holds the counter alone.
+        const holder = manager.create({ name: "Compteur", type, zoneId: zone.id });
+        manager.addDataBinding(holder.id, plug.dataIds[0], "energy");
+        expect(() => make("home_battery")).toThrow(
+          "This meter already feeds an equipment: Compteur",
+        );
+      },
+    );
+
+    it("takes the free channel of a clamp whose other one is the grid's (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      const clamp = seedDevice(db, {
+        name: "Pince",
+        dataKeys: [
+          { key: "energy_a", type: "number", category: "energy" },
+          { key: "power_a", type: "number", category: "power" },
+          { key: "power_b", type: "number", category: "power" },
+        ],
+      });
+      const grid = manager.create({ name: "Réseau", type: "main_energy_meter", zoneId: zone.id });
+      manager.addDataBinding(grid.id, clamp.dataIds[0], "energy");
+      manager.addDataBinding(grid.id, clamp.dataIds[1], "power");
+      const battery = manager.createWithAutoBindings({
+        name: "Batterie",
+        type: "home_battery",
+        zoneId: zone.id,
+        deviceIds: [clamp.deviceId],
+      });
+      expect(battery.dataBindings.map((b) => b.key)).toEqual(["power_b"]);
+    });
+
     it("accepts one enabled home battery, whatever the way in (spec 258)", () => {
       const zone = zoneManager.create({ name: "Garage" });
       const first = manager.create({ name: "Batterie", type: "home_battery", zoneId: zone.id });
