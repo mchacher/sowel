@@ -9,6 +9,9 @@ describe("the texts of the battery", () => {
     ["Consumption", () => import("./EnergyPage")],
     ["Production", () => import("./ProductionPage")],
     ["Costs", () => import("./BilanPage")],
+    ["Live", () => import("./LiveEnergyPage")],
+    ["arbitration", () => import("./ArbitrationSurface")],
+    ["priority list", () => import("../settings/ArbiterSettings")],
   ])("come with the %s page", async (_name, load) => {
     const { default: i18n } = await import("../../i18n");
     // Not in the first load, or the check below would prove nothing.

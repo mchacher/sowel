@@ -11,6 +11,7 @@ import type { EnergyUnit } from "../../store/useUiState";
 import { formatEur, formatKwhTick, formatKwhTooltip } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
+import { PART_EDGE } from "./battery-figures";
 import {
   addPoint,
   barFigures,
@@ -30,6 +31,8 @@ interface EnergyBarChartProps {
   height?: number;
   /** Spec 123 — Wh / € unit selector. */
   unit?: EnergyUnit;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }
 
 interface ChartDatum extends BarFigures {
@@ -208,6 +211,7 @@ export function EnergyBarChart({
   date,
   height = 300,
   unit = "wh",
+  label,
 }: EnergyBarChartProps) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
@@ -264,7 +268,7 @@ export function EnergyBarChart({
 
   return (
     <ResponsiveContainer width="100%" height={height} onResize={(w) => setChartWidth(w)}>
-      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <BarChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }} aria-label={label}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-light)" vertical={false} />
         <XAxis
           dataKey="label"
@@ -318,7 +322,7 @@ export function EnergyBarChart({
                   value={
                     isEur
                       ? formatEur(datum.cost_hp, locale)
-                      : formatKwhTooltip(datum.gridHp, locale)
+                      : formatKwhTooltip(datum.houseFromGridHp, locale)
                   }
                 />
                 <TooltipSeriesRow
@@ -327,7 +331,7 @@ export function EnergyBarChart({
                   value={
                     isEur
                       ? formatEur(datum.cost_hc, locale)
-                      : formatKwhTooltip(datum.gridHc, locale)
+                      : formatKwhTooltip(datum.houseFromGridHc, locale)
                   }
                 />
                 {!isEur && datum.battery > 0 && (
@@ -411,6 +415,7 @@ export function EnergyBarChart({
                         p.last ? 4 : 0,
                       )}
                       fill={PART_COLOR[p.key]}
+                      stroke={PART_EDGE}
                     />
                   ))}
                 </g>

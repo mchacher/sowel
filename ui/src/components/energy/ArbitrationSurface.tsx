@@ -1,3 +1,4 @@
+import "../../i18n/energy";
 import { useEffect, useState } from "react";
 import type { ArbiterBatteryInfo, ArbiterLoadInfo, ArbiterLoadState } from "../../types";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ import { useArbiter } from "../../store/useArbiter";
 import { useZoneAggregation } from "../../store/useZoneAggregation";
 import { ROOT_ZONE_ID } from "../../lib/constants";
 import { formatPercent, formatPower } from "../../lib/format";
+import { homeBatteryState, homeBatteryStateWord } from "../../lib/home-battery";
 import { formatRemaining, remainingMs } from "../../lib/timed-countdown";
 
 /**
@@ -155,7 +157,8 @@ function GapCell({
   holdS,
 }: {
   row: ArbiterLoadInfo;
-  deficit: boolean;
+  /** The word of a deficit, null while there is none. */
+  deficit: "deficit" | "noSurplus" | null;
   /** Spec 258: a silent battery pauses the arbiter, so nothing is on its way. */
   paused: boolean;
   holdS?: number;
@@ -173,7 +176,7 @@ function GapCell({
     case "pending":
       if (paused) return <span>–</span>;
       if ((row.shortfallW ?? 0) > 0) {
-        if (deficit) return word("deficit");
+        if (deficit) return word(deficit);
         return <span className="text-warning-ink font-semibold">{fmtW(row.shortfallW)}</span>;
       }
       // Covered, yet still not granted: the engage hold has not matured (the
@@ -186,23 +189,27 @@ function GapCell({
   }
 }
 
-/** Below this the battery is neither charging nor discharging: meter noise. */
-const BATTERY_REST_W = 5;
-
 /**
  * Spec 258: the battery in the roster, at its rank. It asks for nothing and is
  * never granted, so it has no state pill: its row says what it does. Its colour
  * paints the dot, never the word. Without a fresh reading it shows no figure.
  */
-function BatteryRow({ battery, rank }: { battery: ArbiterBatteryInfo; rank: number }) {
+function BatteryRow({
+  battery,
+  rank,
+  taking,
+}: {
+  battery: ArbiterBatteryInfo;
+  rank: number;
+  /** It is charging on a surplus: it takes what the loads above it leave. */
+  taking: boolean;
+}) {
   const { t } = useTranslation();
   const watts = battery.fresh ? battery.powerW : null;
   const word =
     watts === null
-      ? t("arbiter.batterySilent")
-      : t(
-          `homeBattery.${Math.abs(watts) < BATTERY_REST_W ? "idle" : watts > 0 ? "charging" : "discharging"}`,
-        );
+      ? t("homeBattery.silent")
+      : homeBatteryStateWord(homeBatteryState(watts), battery.level, t);
   return (
     <tr className="border-b border-border-light last:border-b-0 hover:bg-border-light/40 transition-colors duration-150">
       <td className="text-left py-2.5 pr-1.5 sm:pr-3 lg:pr-2.5">
@@ -225,7 +232,7 @@ function BatteryRow({ battery, rank }: { battery: ArbiterBatteryInfo; rank: numb
         </span>
       </td>
       <td className="text-right py-2.5 pl-1.5 sm:px-3 lg:px-2.5 text-caption text-text-tertiary">
-        {t("arbiter.batteryTakes")}
+        {taking ? t("arbiter.batteryTakes") : "–"}
       </td>
       <td className="hidden lg:table-cell text-right py-2.5 px-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-secondary whitespace-nowrap">
         {fmtW(watts === null ? null : Math.abs(watts))}
@@ -286,6 +293,15 @@ export function ArbitrationSurface() {
   // none. #1162 — it is the one line between the header and the table, at
   // every width: the aside no longer repeats the sticker.
   const deficit = !dormant && state.state === "active" && isDeficit(available);
+  // Spec 258: a battery that feeds the whole house is a deficit of sun, over a
+  // Live card that reads « Autonome ». The words say there is no surplus, and
+  // leave the figure out.
+  const deficitWord = !deficit ? null : battery ? "noSurplus" : "deficit";
+  // Spec 258: the surplus counts what charges the battery. Said under the title,
+  // or « Surplus 2,5 kW » stands over a load that waits.
+  const chargeW =
+    battery?.fresh && signedSticker && !dormant ? Math.min(battery.powerW ?? 0, available) : 0;
+  const batteryTakesW = homeBatteryState(chargeW) === "charging" ? chargeW : null;
 
   // #807 — the load the arbiter is working on next: the first waiting row, in
   // the priority order the roster is listed in. That is a good guess, not a
@@ -323,8 +339,16 @@ export function ArbitrationSurface() {
               </>
             ) : signedSticker ? (
               <>
-                {t(isDeficit(available) ? "arbiter.sticker.deficit" : "arbiter.sticker.surplus")}
-                <span className="tabular-nums">{formatPower(Math.abs(available))}</span>
+                {t(
+                  !isDeficit(available)
+                    ? "arbiter.sticker.surplus"
+                    : battery
+                      ? "arbiter.sticker.noSurplus"
+                      : "arbiter.sticker.deficit",
+                )}
+                {!(battery && isDeficit(available)) && (
+                  <span className="tabular-nums">{formatPower(Math.abs(available))}</span>
+                )}
               </>
             ) : (
               <>
@@ -352,6 +376,11 @@ export function ArbitrationSurface() {
       {deficit && (
         <p className="text-caption text-text-tertiary mb-2">
           {t(battery ? "arbiter.deficitContextBattery" : "arbiter.deficitContext")}
+        </p>
+      )}
+      {batteryTakesW !== null && (
+        <p className="text-caption text-text-tertiary mb-2 tabular-nums">
+          {t("arbiter.surplusContextBattery", { power: formatPower(batteryTakesW) })}
         </p>
       )}
 
@@ -408,7 +437,14 @@ export function ArbitrationSurface() {
                   <tbody>
                     {lines.map((r, i) => {
                       if ("powerW" in r) {
-                        return <BatteryRow key={r.equipmentId} battery={r} rank={i + 1} />;
+                        return (
+                          <BatteryRow
+                            key={r.equipmentId}
+                            battery={r}
+                            rank={i + 1}
+                            taking={batteryTakesW !== null}
+                          />
+                        );
                       }
                       const atRest = r.state === "idle" || r.state === "suspended";
                       return (
@@ -440,7 +476,7 @@ export function ArbitrationSurface() {
                           <td className="text-right py-2.5 pl-1.5 sm:px-3 lg:px-2.5 tabular-nums text-text-tertiary">
                             <GapCell
                               row={r}
-                              deficit={deficit}
+                              deficit={deficitWord}
                               paused={pausedByBattery}
                               holdS={state.engageHoldS}
                             />

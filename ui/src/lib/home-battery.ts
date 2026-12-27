@@ -1,7 +1,7 @@
 import type { Translate } from "../i18n/translate";
 import { BUDGET_LEARNING_MS, parseReadingTime } from "../../../src/shared/reading-freshness";
 import type { DataBindingWithValue, EquipmentWithDetails } from "../types";
-import { EMPTY, formatPercent, formatPower } from "./format";
+import { formatPercent, formatPower } from "./format";
 import { formatRelative } from "./format-relative";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
@@ -31,6 +31,21 @@ export interface HomeBattery {
 /** Under this the battery is at rest: its electronics alone draw a few watts. */
 const REST_W = 5;
 
+/** What signed watts say, the same on every surface. */
+export function homeBatteryState(powerW: number): "charging" | "discharging" | "idle" {
+  if (Math.abs(powerW) < REST_W) return "idle";
+  return powerW > 0 ? "charging" : "discharging";
+}
+
+/** Its word: at rest from 99.5 %, which reads 100 %, it is full. */
+export function homeBatteryStateWord(
+  state: "charging" | "discharging" | "idle",
+  level: number | null,
+  t: Translate,
+): string {
+  return t(`homeBattery.${state === "idle" && level !== null && level >= 99.5 ? "full" : state}`);
+}
+
 export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now()): HomeBattery {
   const of = (category: string) => eq.dataBindings.find((b) => b.category === category);
   const numeric = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -40,14 +55,7 @@ export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now
   return {
     powerW,
     level: level === null ? null : Math.max(0, Math.min(100, level)),
-    state:
-      powerW === null
-        ? null
-        : Math.abs(powerW) < REST_W
-          ? "idle"
-          : powerW > 0
-            ? "charging"
-            : "discharging",
+    state: powerW === null ? null : homeBatteryState(powerW),
     reportedAt: power?.lastUpdated ?? null,
     fresh: isHomeBatteryReadingFresh({
       value: powerW,
@@ -80,26 +88,26 @@ export function homeBatteryWords(
   b: HomeBattery,
   t: Translate,
 ): {
-  /** « En charge », « En décharge », « Au repos », or the empty marker. */
+  /** « En charge », « En décharge », « Au repos », « Pleine » or « Sans mesure ». */
   state: string;
   /** Unsigned: the state says the direction. Null at rest. */
   power: string | null;
   level: string | null;
-  /** « mesure ancienne, il y a 16 min »: the reading is then not shown. */
+  /** « dernière mesure il y a 16 min »: the reading is then not shown. */
   outdated: string | null;
 } {
   const level = b.level === null ? null : formatPercent(b.level);
   if (b.powerW === null || b.state === null || !b.fresh) {
     const age = b.powerW === null ? "" : formatRelative(b.reportedAt, t);
     return {
-      state: EMPTY,
+      state: t(b.reportedAt === null ? "homeBattery.never" : "homeBattery.silent"),
       power: null,
       level,
-      outdated: age === "" ? null : `${t("reading.outdated")}, ${t("reading.ago", { age })}`,
+      outdated: age === "" ? null : t("reading.last", { age }),
     };
   }
   return {
-    state: t(`homeBattery.${b.state}`),
+    state: homeBatteryStateWord(b.state, b.level, t),
     power: b.state === "idle" ? null : formatPower(Math.abs(b.powerW), { step: 5 }),
     level,
     outdated: null,

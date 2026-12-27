@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import "../../i18n/energy";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Scale,
@@ -56,6 +57,9 @@ export function ArbiterSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  /** The arrow last used, and what the move did, for the keyboard and the ear. */
+  const [moved, setMoved] = useState<{ id: string; dir: -1 | 1; said: string } | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     fetchEquipments();
@@ -90,14 +94,24 @@ export function ArbiterSettings() {
     return arbiterOrder(kept, loads, battery?.id ?? null);
   }, [settings, profiled, ranked]);
 
-  const put = async (patch: Record<string, string>) => {
+  // The row moved in the page, and took the focus of its arrow away with it.
+  useEffect(() => {
+    if (!moved) return;
+    listRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-move="${moved.id}:${moved.dir}"]`)
+      ?.focus();
+  }, [moved]);
+
+  const put = async (patch: Record<string, string>): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
       await updateSettings(patch);
       setSettings((prev) => ({ ...(prev ?? {}), ...patch }));
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -117,12 +131,17 @@ export function ArbiterSettings() {
     }
   }, [settings, profiled, ranked, priority]);
 
-  const move = (index: number, dir: -1 | 1) => {
+  const move = async (index: number, dir: -1 | 1) => {
+    if (saving) return;
     const next = [...priority];
     const target = index + dir;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    void put({ [PREFIX + "priority"]: JSON.stringify(next) });
+    if (!(await put({ [PREFIX + "priority"]: JSON.stringify(next) }))) return;
+    const id = next[target];
+    const name = ranked.find((e) => e.id === id)?.name ?? "";
+    const said = t("arbiter.position", { name, n: target + 1, total: next.length });
+    setMoved({ id, dir, said });
   };
 
   const commitThreshold = (key: string, min: number, fallback: number, el: HTMLInputElement) => {
@@ -173,7 +192,7 @@ export function ArbiterSettings() {
           {profiled.length === 0 ? (
             <p className="text-caption text-text-tertiary mb-3">{t("arbiter.noProfiles")}</p>
           ) : (
-            <ul className="mb-3 space-y-1">
+            <ul ref={listRef} className="mb-3 space-y-1">
               {priority.map((id, i) => {
                 const eq = ranked.find((e) => e.id === id);
                 if (!eq) return null;
@@ -192,33 +211,42 @@ export function ArbiterSettings() {
                         aria-hidden="true"
                       />
                     )}
-                    <span className="truncate">{eq.name}</span>
-                    {isBattery ? (
-                      <span className="text-micro text-text-tertiary">
-                        {t("arbiter.batteryNotCommanded")}
+                    {/* On a phone the arrows leave no room for both on one line. */}
+                    <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                      <span className={`truncate ${isBattery ? "sm:flex-none" : ""}`}>
+                        {eq.name}
                       </span>
-                    ) : (
-                      <span className="text-micro text-text-tertiary">
-                        {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
-                        {" – "}
-                        <span className="tabular-nums">
-                          {formatPower(eq.energyProfile?.nominalPowerW)}
+                      {isBattery ? (
+                        <span className="text-micro text-text-tertiary">
+                          {t("arbiter.batteryNotCommanded")}
                         </span>
-                      </span>
-                    )}
+                      ) : (
+                        <span className="text-micro text-text-tertiary">
+                          {t(`energyProfile.${eq.energyProfile?.class ?? "deferrable"}`)}
+                          {" – "}
+                          <span className="tabular-nums">
+                            {formatPower(eq.energyProfile?.nominalPowerW)}
+                          </span>
+                        </span>
+                      )}
+                    </span>
                     <span className="ml-auto flex gap-1">
                       <button
-                        onClick={() => move(i, -1)}
-                        disabled={i === 0 || saving}
-                        className="h-9 w-9 flex items-center justify-center text-text-tertiary hover:text-text disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
+                        type="button"
+                        data-move={`${id}:-1`}
+                        onClick={() => void move(i, -1)}
+                        aria-disabled={i === 0 || saving}
+                        className="h-11 w-11 flex items-center justify-center text-text-tertiary aria-[disabled=false]:hover:text-text aria-disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
                         aria-label={t("arbiter.moveUpNamed", { name: eq.name })}
                       >
                         <ArrowUp size={16} />
                       </button>
                       <button
-                        onClick={() => move(i, 1)}
-                        disabled={i === priority.length - 1 || saving}
-                        className="h-9 w-9 flex items-center justify-center text-text-tertiary hover:text-text disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
+                        type="button"
+                        data-move={`${id}:1`}
+                        onClick={() => void move(i, 1)}
+                        aria-disabled={i === priority.length - 1 || saving}
+                        className="h-11 w-11 flex items-center justify-center text-text-tertiary aria-[disabled=false]:hover:text-text aria-disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm"
                         aria-label={t("arbiter.moveDownNamed", { name: eq.name })}
                       >
                         <ArrowDown size={16} />
@@ -229,6 +257,9 @@ export function ArbiterSettings() {
               })}
             </ul>
           )}
+          <p className="sr-only" aria-live="polite">
+            {moved?.said}
+          </p>
 
           <button
             onClick={() => setShowAdvanced((v) => !v)}

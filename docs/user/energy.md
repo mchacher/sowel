@@ -114,13 +114,13 @@ Tiles are hidden when their underlying equipment is not configured: with no prod
 
 #### With a home battery { #live-battery }
 
-A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. At rest it shows the level alone.
+A house with a [home battery](equipments.md#home-battery) gets a fourth box, **Battery**, between the grid and the production, and routes of its own in violet. The panels, then the grid, charge it; it supplies the house, and the grid when it exports. Under its power stand a word (**charging** or **discharging**) and its level, with a small bar. When nothing flows, the word is **at rest**, or **full** from 99.5%.
 
 - **The house's consumption leaves the charge out.** 4.2 kW of sun, 1.9 kW of them into the battery and 780 W exported make a house that consumes 1.5 kW. The breakdown uses the same total.
 - **The top line says what the battery does**: "The house consumes 1.5 kW and the battery charges at 1.9 kW", or "The sun covers 30% of the 2.4 kW consumed, the battery 33%". A night on the battery reads **Self-powered**.
 - **The grid counts as balanced under 50 W**, instead of 5 W: a battery follows the house with a small lag, and those few watts are neither an import nor an export. When the grid is what the house mostly runs on, with the battery at rest and no sun, its import shows whatever its size.
 - **The bars have up to three parts**: grid, battery and sun under the consumption; house, battery and grid under the production.
-- **A battery that goes silent or offline leaves the figures**: the house is then grid plus sun, the battery's box shows « – » with the age of its last reading and its level, and the banner says so. The top line then says **No reading from the battery**, with the grid's import or export when there is one, and no share is shown, since a source is missing.
+- **A battery that goes silent or offline leaves the figures**: the house is then grid plus sun, the battery's box shows « – » with the age of its last reading and its level, and the banner says so. Under the grid's import or export, the top line then says **No reading from the battery: the consumption shown may be wrong**, and no share is shown, since a source is missing. When the grid is balanced too, it reads **No battery reading**.
 - **Without a production meter**, the production box stays, greyed out.
 - **The loads of the breakdown leave violet to the battery**, so from the fourth load on their colors change the day a battery is added.
 
@@ -162,10 +162,10 @@ The Costs page answers in euros, with the kilowatt-hours beside them, for a **Da
 A house with a [home battery](equipments.md#home-battery) sees its share in violet, between what was paid and what the sun avoided.
 
 - **The bill is what the grid delivered**, at the price of that moment. Energy from the battery costs nothing when it is used; what charged it from the grid is paid when it is bought.
-- **Electricity used** gains a **Battery** part. The total is what the house used, and the parts under it add up to it: peak and off-peak count only what the house took from the grid. The sentence says what was bought in all, and how much of it to charge the battery: "12 kWh bought from the grid, including 7 kWh to charge the battery, 2 kWh straight from the sun, 6 kWh given back by the battery (8% without the grid)." The percentage is net of that charge. The bill counts every purchase.
-- **Battery savings** has a tile of its own: what the kilowatt-hours given back would have cost, less the price of the charge from the grid. A night of charging makes the day negative until the battery gives the energy back; the tile then says that charging cost more than it saved.
+- **Electricity used** gains a **Battery** part. The total is what the house used, and the parts under it add up to it: peak and off-peak count only what the house took from the grid. The sentence says what was bought in all, and how much of it to charge the battery: "12 kWh bought from the grid, including 7 kWh to charge the battery. 6 kWh given back by the battery, 2 kWh straight from the sun: 8% of the consumption without buying from the grid." The percentage is net of that charge. The bill counts every purchase.
+- **Battery savings** has a tile of its own: what the kilowatt-hours given back would have cost, less the price of the charge from the grid. A night of charging makes the day negative until the battery gives the energy back; the tile then says, today, that it was **charged for later**, and once the day is over that charging cost more than it saved.
 - **In the chart**, an hour or a day that charged more than it saved hangs below zero.
-- **By usage**, the avoided column covers the sun and the battery together. What charged the battery is in the bill and in no usage.
+- **By usage**, the avoided column covers the sun and the battery together, as the two colors under the title say. Each usage gets the same share of them as the whole house. What charged the battery is in the bill and in no usage.
 - **Without panels**, the page shows the battery alone.
 
 ### Consumption view
@@ -193,8 +193,8 @@ The total counts everything the house used, grid and sun; the self-consumed shar
 A violet part shows what the battery gave the house, between the sun at the base of the bar and the grid at its top. The headline adds its share: `46% from the battery`.
 
 - **The total is what the house used**, whatever fed it. Charging the battery is not consumption: it counts when the battery gives the energy back.
-- **The sentence breaks that total down**: peak hours, off-peak hours, sun and battery explain all of it. The charge from the grid comes last, on top: `and 7 kWh bought to charge the battery`.
-- **In €**, the bars add up to the bill: a night of charging shows in the hours it was bought, and an evening on the battery costs nothing. The peak and off-peak amounts then contain the charge, and the sentence says so: `included in the bill`.
+- **The sentence breaks that total down**: peak hours, off-peak hours, battery and sun explain all of it. The charge from the grid has a line of its own, from 1% of the total: `Plus 7 kWh bought to charge the battery.`
+- **In €**, the bars add up to the bill: a night of charging shows in the hours it was bought, and an evening on the battery costs nothing. The peak and off-peak amounts then contain the charge, and that line says so: `The bill includes 7 kWh bought to charge the battery.`
 - **The past stays.** A period that starts before the battery shows it from the day it was added, and a battery deleted since keeps its past.
 - **By usage** leaves violet to the battery, so a meter has the same color there and on the Live page.
 
@@ -305,7 +305,7 @@ Enabling this only _declares_ the load. Nothing acts on it until the arbiter its
 
 Go to **Administration > Solar installation**, enable **Surplus arbiter**, and order your flexible loads in the priority list. The list is read both ways: the surplus is offered top-down, and when it runs short the bottom load is the first to step back. Advanced timing thresholds live behind a fold with sensible defaults.
 
-With a **home battery**, the battery is a line of this list too, marked _runs on its own, not commanded by Sowel_. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [the surplus arbiter](../deep-dives/surplus-arbiter.md#with-a-home-battery).
+With a **home battery**, the battery is a line of this list too, marked _Runs on its own. Loads placed below it wait for what it leaves._ Sowel does not control it. Its place decides who takes the sun first: the loads above it start before the battery is full, the loads below it wait for what the battery leaves. Move it like any other line. By default it stands just before the first EV charger, or last without one. Wherever it stands, no load is started on the battery's stored energy. The rules are detailed in [the surplus arbiter](../deep-dives/surplus-arbiter.md#with-a-home-battery).
 
 ### Reading it on the Live page
 
@@ -327,7 +327,7 @@ The roster answers the two questions you actually have in front of it: who has t
 
 The number in front of each name is its rank in your priority list, as the tooltip of the _Equipment_ header says. On a narrow screen the table keeps the equipment, its state and what it is short by, and drops the rest. _Next to switch_ names the first waiting load and the surplus it will start from (_Will start from 600 W of surplus_), or, when its surplus is already there, _Need covered, hold in progress_: the time left is in the table, not repeated here.
 
-With a **home battery**, the battery has its own row, at its place in your list. It carries no state: it asks for nothing and is never granted. The row says whether it is charging, discharging or at rest, its level and its power. The surplus of the sticker then counts what charges the battery, so a load below it can be waiting while the sticker reads _Surplus 1.8 kW_: the line under _Next to switch_ says _Will start once the battery leaves 1,100 W_. The tolerated import disappears from the table, because it no longer lowers the surplus a load needs. If the battery stops reporting, its row reads _No reading_, the arbiter pauses until it comes back, and _Next to switch_ disappears meanwhile.
+With a **home battery**, the battery has its own row, at its place in your list. It carries no state: it asks for nothing and is never granted. The row says whether it is charging, discharging, at rest or full, its level and its power. The surplus of the sticker then counts what charges the battery, so a load below it can be waiting while the sticker reads _Surplus 1.8 kW_: the line under the title says _The battery takes 1.8 kW of this surplus_, and the one under _Next to switch_ says _Comes after the battery. Starts once it leaves 1,100 W_. When the house runs on the battery or the grid, the sticker reads _No surplus_, without a figure: the battery covering the house is no deficit to worry about. The tolerated import disappears from the table, because it no longer lowers the surplus a load needs. If the battery stops reporting, its row reads _No reading_, the arbiter pauses until it comes back, and _Next to switch_ disappears meanwhile.
 
 At night the arbiter goes dormant: there is no surplus to hand out, every load reads _at rest_, and the panel says when it resumes.
 

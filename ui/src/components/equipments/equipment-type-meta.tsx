@@ -1,5 +1,6 @@
 import {
   BatteryCharging,
+  BatteryMedium,
   Camera,
   Car,
   CircleDot,
@@ -148,7 +149,7 @@ export const TYPE_ICONS: Record<EquipmentType, React.ReactNode> = {
   ups: <BatteryCharging size={18} strokeWidth={1.5} />,
   ev_charger: <EvCharger size={18} strokeWidth={1.5} />,
   electric_vehicle: <Car size={18} strokeWidth={1.5} />,
-  home_battery: <BatteryCharging size={18} strokeWidth={1.5} />,
+  home_battery: <BatteryMedium size={18} strokeWidth={1.5} />,
 };
 
 export const TYPE_LABELS: Record<EquipmentType, string> = {

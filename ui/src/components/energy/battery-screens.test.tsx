@@ -3,7 +3,7 @@
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
+import { cleanup, fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
 import i18n from "../../i18n";
 import * as api from "../../api";
 import { useEnergy } from "../../store/useEnergy";
@@ -232,6 +232,61 @@ beforeEach(async () => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** The edges of the parts of a bar drawn in one colour. */
+const edges = (fill: string) =>
+  [...document.querySelectorAll(`.recharts-bar path[fill="${fill}"]`)].map((p) =>
+    p.getAttribute("stroke"),
+  );
+
+describe("The parts of a bar", () => {
+  const CHARTS: [string, React.ReactNode, React.ReactNode][] = [
+    [
+      "Consumption",
+      <EnergyBarChart points={[EVENING]} period="day" label="Le graphique" />,
+      <EnergyBarChart points={[point(12, { hp: 1000 })]} period="day" />,
+    ],
+    [
+      "Production",
+      <ProductionBarChart points={[NOON]} period="day" label="Le graphique" />,
+      <ProductionBarChart
+        points={[point(12, { hp: 1000, prod: 4000, autoconso: 1000, injection: 3000 })]}
+        period="day"
+      />,
+    ],
+    [
+      "Costs",
+      <BilanChart
+        points={[{ time: EVENING.time, paidHp: 0.2, paidHc: 0, avoided: 0.2, avoidedBattery: 0.4 }]}
+        period="day"
+        showAvoided
+        previousYear={null}
+        label="Le graphique"
+      />,
+      <BilanChart
+        points={[{ time: EVENING.time, paidHp: 0.2, paidHc: 0, avoided: 0.2 }]}
+        period="day"
+        showAvoided
+        previousYear={null}
+      />,
+    ],
+  ];
+
+  it.each(CHARTS)("%s: 1 px apart with a battery, untouched without", async (_n, one, other) => {
+    const view = render(one);
+    await waitFor(() => expect(edges(VIOLET)).toEqual(["var(--color-surface)"]));
+    expect(edges(SUN)).toEqual(["var(--color-surface)"]);
+    expect(document.querySelector('svg[aria-label="Le graphique"]')).toBeTruthy();
+    view.unmount();
+    render(other);
+    await waitFor(() =>
+      expect(document.querySelectorAll(".recharts-bar path").length).toBeGreaterThan(0),
+    );
+    expect(document.querySelectorAll('.recharts-bar [stroke="var(--color-surface)"]')).toHaveLength(
+      0,
+    );
+  });
+});
+
 describe("By usage colours", () => {
   const usage: EnergyByUsageResponse = {
     period: "day",
@@ -295,20 +350,37 @@ describe("By usage colours", () => {
 });
 
 describe("Consumption", () => {
+  it("keeps the switch in place in a home with a battery, and leaves the others alone", async () => {
+    const words = () => screen.getByText("aujourd'hui").parentElement!.parentElement!.className;
+    await openConsumption([...METERS, BATTERY]);
+    expect(words()).toContain("sm:basis-0");
+    cleanup();
+    const without = { ...TOTALS, total_battery_to_house: undefined };
+    await openConsumption(METERS, without);
+    expect(words()).not.toContain("basis");
+  });
+
   it("says what the battery gave, and what was bought to charge it", async () => {
     await openConsumption([...METERS, BATTERY]);
     expect(screen.getByText((_, el) => norm(el?.textContent) === "13 kWh")).toBeTruthy();
     expect(sentence()).toBe(
-      "4 kWh en heures pleines – 1 kWh en heures creuses – 15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie",
+      "4 kWh en heures pleines – 1 kWh en heures creuses – 46 % depuis la batterie – 15 % autoconsommé",
     );
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          norm(el.textContent) === "En plus, 7 kWh achetés pour charger la batterie.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Depuis la batterie")).toBeTruthy();
   });
 
   it("keeps showing the past of a battery deleted since, not in €", async () => {
     await openConsumption(METERS, TOTALS, "eur", [NIGHT, EVENING]);
-    expect(sentence()).toMatch(
-      /, et 7 kWh achetés pour charger la batterie, compris dans la facture$/,
-    );
+    expect(
+      screen.getByText(/^La facture comprend 7.kWh achetés pour charger la batterie\.$/),
+    ).toBeTruthy();
     // The € bars are the bill: nothing in them comes from the battery or the sun.
     expect(screen.queryByText("Depuis la batterie")).toBeNull();
     expect(marks(VIOLET)).toHaveLength(0);

@@ -16,6 +16,7 @@ import { isActiveSolarProfile } from "../equipments/solarProfileValidation";
 import { formatWh } from "./format";
 import { canGoForward } from "../../store/useEnergy";
 import { dateLocale } from "../../lib/locale";
+import { formatDateLabel } from "../../lib/period-label";
 import { formatEnergy } from "../../lib/format";
 import type { PvForecastResponse } from "../../types";
 import { PeriodHeadline } from "./PeriodHeadline";
@@ -139,6 +140,7 @@ export function ProductionPage() {
             date={date}
             height={350}
             floorKwh={forecast?.peakHourKwh}
+            label={`${t("energy.production")}, ${formatDateLabel(date, period, locale)}`}
           />
 
           {/* Legend — swatches and names only since spec 197: the figures

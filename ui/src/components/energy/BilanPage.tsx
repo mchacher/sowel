@@ -7,6 +7,7 @@ import { formatNumber } from "../../lib/format";
 import { localDateStr } from "../../lib/local-date";
 import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
 import { dateLocale } from "../../lib/locale";
+import { formatDateLabel } from "../../lib/period-label";
 import { useEnergy } from "../../store/useEnergy";
 import type { BilanPeriod, BilanUsageRow, EnergyBilanResponse } from "../../types";
 import { BilanChart } from "./BilanChart";
@@ -156,7 +157,7 @@ export function BilanPage() {
           aria-busy={loading}
         >
           <BillCard data={data} date={date} today={today} locale={locale} />
-          <Tiles data={data} locale={locale} />
+          <Tiles data={data} running={data.period === "day" && date === today} locale={locale} />
           <section className="card p-4 sm:p-6 flex flex-col gap-4">
             <h2 className="text-lead font-semibold text-text">
               {t(`energy.bilan.chart.${data.period}`)}
@@ -166,6 +167,7 @@ export function BilanPage() {
               period={data.period}
               showAvoided={data.hasProduction}
               changes={changeMarkers(data.period, data.priceSpans)}
+              label={`${t(`energy.bilan.chart.${data.period}`)}, ${formatDateLabel(date, data.period, locale)}`}
               previousYear={
                 data.period === "year" ? new Date(date + "T12:00:00").getFullYear() - 1 : null
               }
@@ -322,16 +324,20 @@ interface BarPart {
   valueClass?: string;
 }
 
-/** The thin bar of a column, each part a share of their sum. */
+/**
+ * The thin bar of a column, each part a share of their sum. Beside a battery's
+ * part, 2 px between them: in dark, violet and off-peak blue are as light.
+ */
 function PartBar({ parts, testId }: { parts: BarPart[]; testId: string }) {
   const max = parts.reduce((s, p) => s + Math.max(0, p.amount), 0);
+  const apart = parts.some((p) => p.key === "battery");
   return (
     <div
       role="img"
       aria-label={parts.map((p) => `${p.label} ${p.value}`).join(", ")}
-      className={`${ROW[3]} mt-1 flex h-3 overflow-hidden rounded-sm bg-border-light`}
+      className={`${ROW[3]} mt-1 flex h-3 overflow-hidden rounded-sm bg-border-light ${apart ? "gap-0.5" : ""}`}
     >
-      {parts.map((p) => (
+      {(apart ? parts.filter((p) => p.amount > 0) : parts).map((p) => (
         <div
           key={p.key}
           data-testid={`${testId}-${p.key}`}
@@ -434,7 +440,16 @@ function EnergyColumn({
   );
 }
 
-function Tiles({ data, locale }: { data: EnergyBilanResponse; locale: string }) {
+function Tiles({
+  data,
+  running,
+  locale,
+}: {
+  data: EnergyBilanResponse;
+  /** The period is today, not over. */
+  running: boolean;
+  locale: string;
+}) {
   const { t } = useTranslation();
   const showArbiter = showArbiterTile(data.arbiter);
   // Spec 258: undefined without a battery. A period where it only charged
@@ -491,7 +506,7 @@ function Tiles({ data, locale }: { data: EnergyBilanResponse; locale: string }) 
           )}
           {battery <= -0.005 && (
             <span className="text-micro sm:text-caption text-text-tertiary">
-              {t("energy.bilan.battery.negative")}
+              {t(running ? "energy.bilan.battery.later" : "energy.bilan.battery.negative")}
             </span>
           )}
         </section>
@@ -544,6 +559,22 @@ function UsageCard({ data, locale }: { data: EnergyBilanResponse; locale: string
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-lead font-semibold text-text">{t("energy.bilan.usage.title")}</h2>
         <span className="text-caption text-text-tertiary">{t("energy.bilan.usage.sorted")}</span>
+        {battery && (
+          <div className="basis-full flex flex-wrap gap-x-4 gap-y-1 text-caption text-text-secondary">
+            <span className="flex items-center gap-1.5">
+              <Swatch color={PAID_COLOR} />
+              {t("energy.bilan.usage.paid")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Swatch color={avoidedColor} />
+              {t(
+                data.hasProduction
+                  ? "energy.bilan.usage.avoidedTogether"
+                  : "energy.bilan.chart.avoidedBattery",
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Desktop and tablet: a table. */}
@@ -656,7 +687,7 @@ function MethodText({ data, locale }: { data: EnergyBilanResponse; locale: strin
         </ul>
       )}
       {data.fee && <p>{t("energy.bilan.method.fee")}</p>}
-      <p>{t("energy.bilan.method.rule")}</p>
+      <p>{t(`energy.bilan.method.rule${battery ? "Battery" : ""}`)}</p>
       {battery && <p>{t("energy.bilan.method.battery")}</p>}
       {data.usage.length > 0 && (
         <p>{t(`energy.bilan.method.${data.period}${battery ? "Battery" : ""}`)}</p>

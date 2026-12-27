@@ -5,6 +5,7 @@ import type { EnergyTotals, PvForecastResponse } from "../../types";
 import { localDateStr } from "../../lib/local-date";
 import { exact, seeded, stated } from "./adds-up.testing";
 import {
+  boughtForBatteryLine,
   consumptionHeadline,
   consumptionSentence,
   periodContextLabel,
@@ -136,30 +137,59 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
     expect(h.boughtForBatteryWh).toBeNull();
   });
 
-  it("says what the house used, then what was bought to charge the battery", () => {
+  const bought = (t: EnergyTotals, unit: "wh" | "eur" = "wh", lang = "fr") =>
+    boughtForBatteryLine(
+      consumptionHeadline(t, unit, true),
+      unit,
+      lang === "fr" ? "fr-FR" : "en-GB",
+      i18n.getFixedT(lang),
+    )?.replace(/[\u00a0\u202f]/g, " ") ?? null;
+
+  it("says what the house used, the battery before the sun, and the charge apart", () => {
     expect(say(winter)).toBe(
-      "3 kWh en heures pleines – 2 kWh en heures creuses – 15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie",
+      "3 kWh en heures pleines – 2 kWh en heures creuses – 46 % depuis la batterie – 15 % autoconsommé",
     );
+    expect(bought(winter)).toBe("En plus, 7 kWh achetés pour charger la batterie.");
     expect(say(winter, "wh", true, "en")).toBe(
-      "3 kWh at peak hours – 2 kWh at off-peak hours – 15% self-consumed – 46% from the battery, and 7 kWh bought to charge the battery",
+      "3 kWh at peak hours – 2 kWh at off-peak hours – 46% from the battery – 15% self-consumed",
     );
+    expect(bought(winter, "wh", "en")).toBe("Plus 7 kWh bought to charge the battery.");
   });
 
   it("says the charge in the same words with a single price", () => {
     const flat = { ...winter, total_hp: 12_000, total_hc: 0 };
-    expect(say(flat)).toBe(
-      "15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie",
-    );
+    expect(say(flat)).toBe("46 % depuis la batterie – 15 % autoconsommé");
     // A night that only charged.
-    expect(say({ ...flat, total_autoconso: 0, total_battery_to_house: 0 })).toBe(
-      "7 kWh achetés pour charger la batterie",
-    );
+    const night = { ...flat, total_autoconso: 0, total_battery_to_house: 0 };
+    expect(say(night)).toBe("");
+    expect(bought(night)).toBe("En plus, 7 kWh achetés pour charger la batterie.");
   });
 
   it("in €, says that the bill holds it", () => {
     expect(say(winter, "eur")).toBe(
-      "1,47 € en heures pleines – 0,31 € en heures creuses – 15 % autoconsommé – 46 % depuis la batterie, et 7 kWh achetés pour charger la batterie, compris dans la facture",
+      "1,47 € en heures pleines – 0,31 € en heures creuses – 46 % depuis la batterie – 15 % autoconsommé",
     );
+    expect(bought(winter, "eur")).toBe(
+      "La facture comprend 7 kWh achetés pour charger la batterie.",
+    );
+    expect(bought(winter, "eur", "en")).toBe(
+      "The bill includes 7 kWh bought to charge the battery.",
+    );
+  });
+
+  it("says it from 1 % of what the house used", () => {
+    // 20 kWh used, apart from the charge.
+    const charged = (wh: number) =>
+      bought(
+        totals({
+          total_consumption: 20_000 + wh,
+          total_autoconso: 0,
+          total_battery_to_house: 0,
+          total_battery_from_grid: wh,
+        }),
+      );
+    expect(charged(199)).toBeNull();
+    expect(charged(200)).toBe("En plus, 0,2 kWh achetés pour charger la batterie.");
   });
 
   it("whatever the period, the figures under the total add up to it", () => {
@@ -181,7 +211,7 @@ describe("consumptionHeadline with a home battery (spec 258)", () => {
         total_battery_from_grid_hc: charge - chargeHp,
       });
       const h = consumptionHeadline(t, "wh", true);
-      const used = say(t).split(", et ")[0].split(" – ").map(stated);
+      const used = say(t).split(" – ").map(stated);
       const total = exact(h.total);
       const sum = used.map((v) =>
         v.unit === "%" ? exact((v.value * h.total) / 100, (v.error * h.total) / 100) : v,

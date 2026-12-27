@@ -19,6 +19,8 @@ interface Props {
   unit?: EnergyUnit;
   /** Spec 258: the house has a home battery, which takes violet from the meters. */
   hasBattery?: boolean;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }
 
 const OTHER_COLOR = "var(--color-energy-other)"; // same grey as the Live donut
@@ -210,6 +212,7 @@ export function EnergyByUsageChart({
   height = 300,
   unit = "wh",
   hasBattery = false,
+  label,
 }: Props) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
@@ -240,7 +243,11 @@ export function EnergyByUsageChart({
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer>
-        <BarChart data={rows} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+        <BarChart
+          data={rows}
+          margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+          aria-label={label}
+        >
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
           <XAxis
             dataKey="label"
