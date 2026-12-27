@@ -204,7 +204,7 @@ The energy charts, the Live diagram and the arbiter paint from these tokens (`--
 | `--slate-neutral`    | `#6E7C88` | `#7C8B98` | arbiter "on, outside arbitration" (also a text colour)                 |
 | `--energy-other`     | `#A69E96` | `#78726B` | "Other": consumption no sub-meter accounts for                         |
 
-`--series-1` … `--series-8` colour the sub-meters (by-usage chart, Live donut, by sorted index; the API sends it as `colorIndex`), the phases and the Analyse curves. No red, orange, amber or solar green; neighbours sit at least 70° of hue apart. The API's `color` field keeps the palette from before spec 196 for external clients; the UI paints from `colorIndex`.
+`--series-1` … `--series-8` colour the sub-meters (by-usage chart, Live donut, by sorted index; the API sends it as `colorIndex`), the phases and the Analyse curves. No red, orange, amber or solar green; neighbours sit at least 70° of hue apart. The API's `color` field keeps the palette from before spec 196 for external clients; the UI paints from `colorIndex`. In a home with a battery, sub-meters take 1, 2, 3, 7, 5, 6 in that order (`pickSubmeterColor(i, true)`): the violets 4 and 8 are left to the battery, and 7 keeps the two teals 3 and 5 apart.
 
 |        | 1         | 2         | 3         | 4         | 5         | 6         | 7         | 8         |
 | ------ | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- |

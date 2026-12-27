@@ -20,12 +20,25 @@ export function seriesColor(index: number): string {
 
 export const SUBMETER_PALETTE = SERIES_VARS;
 
-export function pickSubmeterColor(sortedIndex: number): string {
-  return seriesColor(sortedIndex);
+/**
+ * Spec 258: a home battery is violet on the same pages, so the two violet
+ * entries of the series palette (4 and 8) are left out for sub-meters there.
+ * Blue 7 moves up between the two teals, 3 and 5, which would touch otherwise.
+ */
+const WITHOUT_VIOLET = [1, 2, 3, 7, 5, 6].map((n) => SERIES_VARS[n - 1]);
+
+export function pickSubmeterColor(sortedIndex: number, hasBattery = false): string {
+  return hasBattery
+    ? WITHOUT_VIOLET[sortedIndex % WITHOUT_VIOLET.length]
+    : seriesColor(sortedIndex);
 }
 
 /** A by-usage series' colour: its themed palette entry when the server sent
- *  `colorIndex`, its hex otherwise (an older server). */
-export function byUsageSeriesColor(s: { color: string; colorIndex?: number }): string {
-  return typeof s.colorIndex === "number" ? seriesColor(s.colorIndex) : s.color;
+ *  `colorIndex`, its hex otherwise (an older server). `hasBattery` as above:
+ *  By usage must pass it to paint a meter as Live does (spec 258, slice E). */
+export function byUsageSeriesColor(
+  s: { color: string; colorIndex?: number },
+  hasBattery = false,
+): string {
+  return typeof s.colorIndex === "number" ? pickSubmeterColor(s.colorIndex, hasBattery) : s.color;
 }

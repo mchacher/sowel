@@ -25,6 +25,7 @@ import { WeatherForecastPanel } from "../components/equipments/WeatherForecastPa
 import { DisplayPanel } from "../components/equipments/DisplayPanel";
 import { CameraPanel } from "../components/equipments/CameraPanel";
 import { UpsPanel } from "../components/equipments/UpsPanel";
+import { HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
 import { AddBindingModal } from "../components/equipments/AddBindingModal";
 import { EquipmentStatusBadge } from "../components/equipments/EquipmentStatusBadge";
 import { OrderOutcomeLine } from "../components/equipments/OrderOutcomeLine";
@@ -525,6 +526,8 @@ export function EquipmentDetailPage() {
         />
       ) : equipment.type === "ups" ? (
         <UpsPanel dataBindings={equipment.dataBindings} />
+      ) : equipment.type === "home_battery" ? (
+        <HomeBatteryPanel equipment={equipment} />
       ) : equipment.type === "solar_panel" ? (
         <SolarPanelDataPanel
           bindings={equipment.dataBindings}
