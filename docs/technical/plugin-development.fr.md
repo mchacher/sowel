@@ -291,7 +291,7 @@ n'est que la pluie depuis le début de l'heure : publiez une vraie heure glissan
 !!! warning "Une nouvelle donnée n'atteint pas toute seule les équipements existants"
 Ajouter une clé dans `DiscoveredDevice.data` crée bien la ligne `device_data`
 à la découverte suivante, mais la liaison automatique ne tourne qu'à la
-**création d'un équipement**. Tout équipement déjà lié à ce device conserve
+**création d'un équipement** ou à son changement d'appareil. Tout équipement déjà lié à ce device conserve
 les liaisons qu'il avait : la nouvelle valeur est vivante côté device et
 invisible côté équipement.
 

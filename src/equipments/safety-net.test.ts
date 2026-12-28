@@ -19,6 +19,7 @@ import {
   expectedApiPlan,
   expectedCommands,
   expectedCore,
+  expectedUiPlan,
   namesWithoutEquipment,
 } from "../test-helpers/safety-net/expected.js";
 import { House } from "../test-helpers/safety-net/house.js";
@@ -28,6 +29,7 @@ import {
   devicesIn,
   equipmentView,
 } from "../test-helpers/safety-net/view.js";
+import { NOTHING_TO_BIND } from "../shared/binding-plan.js";
 import type { EquipmentType } from "../shared/types.js";
 
 const STATES: readonly State[] = ["on", "off"];
@@ -130,9 +132,39 @@ describe("the interface's tests get what the core returns", () => {
 });
 
 describe("what the API binds when it is given devices", () => {
-  it.each(CASES)("$name", async ({ name, type, devices }) => {
+  it.each(CASES)("$name", async ({ name, type, devices, pick }) => {
     house = House.of(devices);
-    expect(await house.createByApi(name, type)).toEqual(expectedApiPlan(name));
+    const first = house.firstChannels(type);
+    // Nobody names the channel the form picked: it is the first one.
+    const expected =
+      pick && !Object.values(first).includes(pick)
+        ? await House.of(devices).createByApi(name, type, first)
+        : expectedApiPlan(name);
+    expect(await house.createByApi(name, type)).toEqual(expected);
+  });
+});
+
+describe("what the API binds when it is given devices and channels", () => {
+  it.each(CASES)("$name", async ({ name, type, devices, pick }) => {
+    house = House.of(devices);
+    const { channels } = house.choice(type, pick);
+    expect(await house.createByApi(name, type, channels)).toEqual(expectedUiPlan(name));
+  });
+});
+
+describe("what a change of devices binds, asked by the interface", () => {
+  it.each(CASES)("$name", async ({ name, type, devices, pick }) => {
+    house = House.of(devices);
+    const { id } = house.equipments.create({ name, type, zoneId: house.zoneId });
+    const { status, body } = await house.request(
+      "PUT",
+      `/equipments/${id}/devices`,
+      house.choice(type, pick),
+    );
+    const expected = expectedUiPlan(name);
+    if (expected.data.length + expected.orders.length === 0) {
+      expect([status, body.error]).toEqual([400, NOTHING_TO_BIND]);
+    } else expect(house.bindingsOf(body)).toEqual(expected);
   });
 });
 

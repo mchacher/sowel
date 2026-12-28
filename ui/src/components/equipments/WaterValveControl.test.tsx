@@ -44,6 +44,17 @@ describe("WaterValveControl — timed watering", () => {
   });
 });
 
+// Only Zigbee2MQTT takes the object of a timed command. Tasmota publishes
+// « [OBJECT OBJECT] »: the valve would not open, and nobody would know.
+describe("WaterValveControl, a valve that knows no timed command", () => {
+  it.each(["power1", "R1", "on", "switch_1", "relay"])("offers the switch alone (%s)", (key) => {
+    render(<WaterValveControl equipment={valve(key)} onExecuteOrder={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Closed" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Water for/ })).toBeNull();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+  });
+});
+
 describe("WaterValveControl — offline (#1585)", () => {
   const open = (status: string, value = "ON") =>
     ({

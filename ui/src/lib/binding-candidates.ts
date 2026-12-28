@@ -13,6 +13,7 @@ export {
   THERMOSTAT_STATE_ALIAS,
   bindingCandidatesOf,
   computeBindingCandidates,
+  gateCommandIsSetting,
   hasFreeCandidates,
   inferBindingCategory,
   isDoorEndStateData,

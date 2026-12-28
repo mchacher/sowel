@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { updateEquipment } from "../api";
 import { useEquipments } from "../store/useEquipments";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
@@ -8,7 +7,7 @@ import { EquipmentCard } from "../components/equipments/EquipmentCard";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { takenTypes } from "../components/equipments/device-types";
 import { Box, Loader2, Search, X } from "lucide-react";
-import { autoCreateBindings } from "../components/equipments/bindingUtils";
+import { createFromForm } from "../components/equipments/create-from-form";
 import { buildBoundOrderKeysByDevice, buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { flattenZonesWithPath, groupEquipmentsByZone, ZONE_PATH_SEPARATOR } from "../lib/zone-path";
 import { useWsSubscription } from "../hooks/useWsSubscription";
@@ -22,7 +21,6 @@ export function EquipmentsPage() {
   const loading = useEquipments((s) => s.loading);
   const error = useEquipments((s) => s.error);
   const fetchEquipments = useEquipments((s) => s.fetchEquipments);
-  const createEquipment = useEquipments((s) => s.createEquipment);
   const executeOrder = useEquipments((s) => s.executeOrder);
   const tree = useZones((s) => s.tree);
   const fetchZones = useZones((s) => s.fetchZones);
@@ -125,29 +123,7 @@ export function EquipmentsPage() {
           excludeTypes={takenTypes(equipments)}
           boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
           boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
-          onSubmit={async (data) => {
-            const equipment = await createEquipment({
-              name: data.name,
-              type: data.type,
-              zoneId: data.zoneId,
-              invertDirection: data.invertDirection,
-            });
-
-            // Auto-create bindings for selected devices
-            if (data.selectedDeviceIds.length > 0) {
-              await autoCreateBindings(
-                equipment.id,
-                data.selectedDeviceIds,
-                data.type,
-                data.candidateByDevice,
-              );
-              // The camera exists by now: a failure here must not keep the form open,
-              // a second press would create another one. Its page has the switch.
-              if (data.notifyDetections)
-                await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
-              await fetchEquipments();
-            }
-          }}
+          onSubmit={createFromForm}
           onClose={() => setShowForm(false)}
         />
       )}

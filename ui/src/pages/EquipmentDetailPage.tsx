@@ -6,7 +6,7 @@ import { useEquipments } from "../store/useEquipments";
 import { buildBoundDataKeysByDevice } from "../lib/binding-utils";
 import { useZones } from "../store/useZones";
 import { useAuth } from "../store/useAuth";
-import { getHistoryBindings, setHistorize } from "../api";
+import { getHistoryBindings, replaceEquipmentDevices, setHistorize } from "../api";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { LightControl } from "../components/equipments/LightControl";
 import { SolarControl } from "../components/equipments/SolarControl";
@@ -38,14 +38,12 @@ import { DeviceSelector } from "../components/equipments/DeviceSelector";
 import { TYPE_LABELS } from "../components/equipments/equipment-type-meta";
 import { useEquipmentState } from "../components/equipments/useEquipmentState";
 import { isSubmeterEquipment } from "../lib/metering";
-import {
-  autoCreateBindings,
-  removeAllBindings,
-  computeMissingBindings,
-  fetchDevices,
-} from "../components/equipments/bindingUtils";
+import { computeMissingBindings, fetchDevices } from "../components/equipments/bindingUtils";
+import { NOTHING_TO_BIND } from "../lib/binding-plan";
 import { MissingBindingsModal } from "../components/equipments/MissingBindingsModal";
 import { GateControl } from "../components/equipments/GateControl";
+import { GateCommandNotice } from "../components/equipments/GateCommandNotice";
+import { gateCommandIsSetting } from "../lib/binding-candidates";
 import { HeaterControl } from "../components/equipments/HeaterControl";
 import { ButtonActionsSection } from "../components/equipments/ButtonActionsSection";
 import { AnnexMark } from "../components/annexes/AnnexMark";
@@ -447,6 +445,11 @@ export function EquipmentDetailPage() {
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
           <ThermostatCard equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
+      )}
+
+      {/* Spec 267 — a gate whose command writes a setting of its module. */}
+      {isGate && !equipment.annexId && gateCommandIsSetting(equipment.orderBindings) && (
+        <GateCommandNotice onRepair={isAdmin ? () => setShowChangeDevice(true) : undefined} />
       )}
 
       {/* Gate controls */}
@@ -1255,15 +1258,16 @@ function ChangeDeviceModal({
     setSaving(true);
     setError(null);
     try {
-      // Another meter, another direction; the same one keeps its own.
-      if (battery) await useEquipments.getState().updateEquipment(equipment.id, battery);
-      // Remove all existing bindings
-      await removeAllBindings(equipment.id, equipment.dataBindings, equipment.orderBindings);
-      // Create new bindings from selected devices
-      await autoCreateBindings(equipment.id, selectedDeviceIds, equipment.type, candidateByDevice);
+      await replaceEquipmentDevices(equipment.id, {
+        deviceIds: selectedDeviceIds,
+        channels: candidateByDevice,
+        // Another meter, another direction; the same one keeps its own.
+        ...battery,
+      });
       onDone();
     } catch (err) {
-      setError(apiErrorText(err, t));
+      const text = apiErrorText(err, t);
+      setError(text === NOTHING_TO_BIND ? t("equipments.changeDeviceNothing") : text);
       setSaving(false);
     }
   };

@@ -29,7 +29,7 @@ Click **Next: Select devices** to see a list of compatible devices. Sowel filter
 - Select one or more devices
 - Click **Create**
 
-**That's it.** Sowel automatically creates all the data and command bindings. Every value the device exposes (temperature, humidity, battery...) becomes immediately available on the equipment.
+**That's it.** Sowel binds the values and commands this type of equipment uses (temperature, humidity, battery...), and they are available on it at once. If something goes wrong, no equipment is created and the form says why.
 
 !!! tip "You can skip device selection"
 You can create an equipment without a device and bind one later from the detail page.
@@ -133,7 +133,7 @@ A water heater (and a switch) can also carry a dedicated **solar** on/off channe
 !!! tip "Dashboard icon"
 You can choose a specific icon for gates on the dashboard: standard gate, sliding gate, or garage door.
 
-A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
+A gate can be driven by any on/off relay — a Zigbee dry-contact module (e.g. SONOFF MINI-ZBD), a LoRa relay channel, or a Somfy RTS remote — and the command button triggers it as a momentary action. Configure the pulse behavior (inching / auto-off) on the device itself. If the gate's page says **This command does not move the gate**, first check the modes, recipes and buttons that use it, because they will move it once it is repaired. Then press **Change device** and choose the same device again. If one of them moves the gate today with the order `state`, change it to `command` afterwards: the repair removes `state`. Bind a door contact sensor (e.g. SONOFF SNZB-04P) to the same equipment to get the open/closed state; without one the state shows as unknown.
 
 An administrator can turn on **Confirmation before action** on the gate's equipment page. Every press that would move the gate then asks first — on the Dashboard, in the Home view, in the Equipments list and on the equipment page, with a slide on a touch screen and a dialog with a mouse. **Stop** never asks: it is sent at once. See [Gates that ask first](dashboard.md#gate-confirmation).
 
@@ -272,9 +272,9 @@ Use a `state-watch` recipe on the run state, with the value `finished`. A SmartT
 
 ### Water
 
-| Type            | Controls                                                                 | Expected data                                                                    |
-| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| **Water Valve** | Toggle On/Off, "Water for X min" timed action (firmware-side auto-close) | state, flow rate (m³/h), battery, device status (normal / water shortage / leak) |
+| Type            | Controls                                                                                   | Expected data                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| **Water Valve** | Toggle On/Off, "Water for X min" timed action on a Zigbee valve (firmware-side auto-close) | state, flow rate (m³/h), battery, device status (normal / water shortage / leak) |
 
 Designed for devices like the SONOFF SWV. Standard aliases: `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`. Only `state` is required — the UI adapts to whichever are bound. Zones aggregate open/total valves and sum live flow across the tree.
 
@@ -412,7 +412,9 @@ choices, confirmation, energy profile) stay at their defaults for now.
 
 ### Changing the device
 
-From the detail page, click **Change device** to rebind the equipment to different devices. Sowel removes all existing bindings and recreates them automatically from the new device(s).
+From the detail page, click **Change device** to rebind the equipment to different devices. Sowel replaces all its bindings with those of the new devices. If this fails, or if the new devices offer nothing this equipment can use, nothing changes and Sowel says why.
+
+On a device with several channels, pick the one you want. Otherwise Sowel takes the first one that still has a free command. On a two-channel dimmer, always pick it: a light that only switches channel 1 leaves its brightness free, and Sowel may take channel 1 again.
 
 !!! warning
 This rebuilds the bindings from scratch, so custom aliases and per-binding

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { EquipmentManager } from "../../equipments/equipment-manager.js";
+import type { DeviceChoice, EquipmentManager } from "../../equipments/equipment-manager.js";
 import { EquipmentError } from "../../equipments/equipment-manager.js";
 import type { TimedActionManager } from "../../equipments/timed-action-manager.js";
 import {
@@ -51,6 +51,12 @@ const intentBodySchema = {
   },
 };
 
+// Spec 267 — a device id to the channel wanted of it.
+const channelsSchema = {
+  type: "object",
+  additionalProperties: { type: "string", minLength: 1 },
+};
+
 // Input schemas (issue #452). They encode the same rules the handlers checked
 // by hand: name required and non-blank (<=100), type/zoneId required,
 // description <=500, and the energy-profile bounds. Unknown fields stay
@@ -68,6 +74,17 @@ const createEquipmentBodySchema = {
     // null is allowed (create with no description), matching the old check that
     // only rejected an over-long non-empty string.
     description: { type: ["string", "null"], maxLength: 500 },
+    invertDirection: { type: "boolean" },
+    channels: channelsSchema,
+  },
+};
+
+const replaceDevicesBodySchema = {
+  type: "object",
+  required: ["deviceIds"],
+  properties: {
+    deviceIds: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
+    channels: channelsSchema,
     invertDirection: { type: "boolean" },
   },
 };
@@ -364,13 +381,15 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
       icon?: string;
       description?: string;
       deviceIds?: string[];
+      channels?: Record<string, string>;
       invertDirection?: boolean;
     };
   }>(
     "/api/v1/equipments",
     { schema: { body: createEquipmentBodySchema } },
     async (request, reply) => {
-      const { name, type, zoneId, icon, description, deviceIds, invertDirection } = request.body;
+      const { name, type, zoneId, icon, description, deviceIds, channels, invertDirection } =
+        request.body;
 
       try {
         if (deviceIds && deviceIds.length > 0) {
@@ -381,6 +400,7 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
             icon,
             description,
             deviceIds,
+            channels,
             invertDirection,
           });
           return reply
@@ -397,6 +417,30 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           invertDirection,
         });
         return reply.code(201).send(equipment);
+      } catch (err) {
+        return handleEquipmentError(reply, err);
+      }
+    },
+  );
+
+  // PUT /api/v1/equipments/:id/devices — Give it other devices (spec 267): every
+  // binding replaced, or none. Not a field of the partial update below, which six
+  // panels send: replacing the bindings must never depend on an echoed field.
+  app.put<{
+    Params: { id: string };
+    Body: DeviceChoice & { invertDirection?: boolean };
+  }>(
+    "/api/v1/equipments/:id/devices",
+    { schema: { body: replaceDevicesBodySchema } },
+    async (request, reply) => {
+      const { deviceIds, channels, invertDirection } = request.body;
+      try {
+        const equipment = equipmentManager.replaceDevices(request.params.id, {
+          deviceIds,
+          channels,
+          invertDirection,
+        });
+        return forClient(equipment);
       } catch (err) {
         return handleEquipmentError(reply, err);
       }

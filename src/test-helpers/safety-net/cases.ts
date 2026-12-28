@@ -390,13 +390,11 @@ export const CASES: readonly NetCase[] = [
     pick: "state_l2",
     bindings: {
       data: [
-        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (generic)",
-        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (generic)",
+        "brightness <- z2mTwoDimmers.brightness_l2 (generic)",
         "state <- z2mTwoDimmers.state_l2 (on_off_state)",
       ],
       orders: [
-        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (no category)",
-        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (no category)",
+        "brightness <- z2mTwoDimmers.brightness_l2 (no category)",
         "state <- z2mTwoDimmers.state_l2 (toggle_power)",
       ],
     },
@@ -558,7 +556,7 @@ export const CASES: readonly NetCase[] = [
     type: "switch",
     devices: ["esphomeSwitch"],
     bindings: {
-      data: ["rele_pompa <- esphomeSwitch.rele_pompa (generic)"],
+      data: ["state <- esphomeSwitch.rele_pompa (generic)"],
       orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
     },
   },
@@ -869,7 +867,10 @@ export const CASES: readonly NetCase[] = [
     name: "heater on a Tasmota relay",
     type: "heater",
     devices: ["tasmotaRelay"],
-    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+    bindings: {
+      data: ["state <- tasmotaRelay.power1 (on_off_state)"],
+      orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+    },
   },
   {
     name: "water heater",
@@ -1259,7 +1260,10 @@ export const CASES: readonly NetCase[] = [
     name: "water valve on a relay",
     type: "water_valve",
     devices: ["tasmotaRelay"],
-    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+    bindings: {
+      data: ["state <- tasmotaRelay.power1 (on_off_state)"],
+      orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+    },
   },
   {
     name: "pump of the pool",
@@ -1990,6 +1994,40 @@ export const INSTALLED: readonly NetEquipment[] = [
       orders: ["state <- samsungTv.power (toggle_power)"],
     },
   },
+  {
+    name: "dimmable light on a two-channel dimmer, bound before 1.109",
+    type: "light_dimmable",
+    bindings: {
+      data: [
+        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (generic)",
+        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (generic)",
+        "state <- z2mTwoDimmers.state_l2 (on_off_state)",
+      ],
+      orders: [
+        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (no category)",
+        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (no category)",
+        "state <- z2mTwoDimmers.state_l2 (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "heater on a Tasmota relay, bound before 1.109",
+    type: "heater",
+    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+  },
+  {
+    name: "water valve on a relay, bound before 1.109",
+    type: "water_valve",
+    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+  },
+  {
+    name: "ESPHome relay, bound before 1.109",
+    type: "switch",
+    bindings: {
+      data: ["rele_pompa <- esphomeSwitch.rele_pompa (generic)"],
+      orders: ["state <- esphomeSwitch.rele_pompa (toggle_power)"],
+    },
+  },
 ];
 
 export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
@@ -2028,5 +2066,13 @@ export const OFFERED_BINDINGS: Record<string, Bindings> = {
   "air conditioner beside its metering plug, created by the API": {
     data: ["power_2 <- z2mPlug.power (power)"],
     orders: [],
+  },
+  "heater on a Tasmota relay, bound before 1.109": {
+    data: [],
+    orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+  },
+  "water valve on a relay, bound before 1.109": {
+    data: [],
+    orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
   },
 };
