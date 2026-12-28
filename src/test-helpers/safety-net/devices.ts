@@ -296,6 +296,61 @@ export const DEVICES = {
     on: { occupancy: true, illuminance: 120, battery: 90, sensitivity: "medium" },
     off: { occupancy: false, illuminance: 40, battery: 90, sensitivity: "medium" },
   },
+  /** Two detectors, and what they are before their first message. */
+  z2mSmoke: {
+    from: Z2M,
+    data: [
+      bool("smoke", "smoke", { valueOn: true, valueOff: false }),
+      num("battery", "battery", "%"),
+    ],
+    orders: [],
+    on: { smoke: true, battery: 90 },
+    off: { smoke: false, battery: 90 },
+  },
+  z2mSmokeSilent: {
+    from: Z2M,
+    data: [
+      bool("smoke", "smoke", { valueOn: true, valueOff: false }),
+      num("battery", "battery", "%"),
+    ],
+    orders: [],
+    on: {},
+    off: {},
+  },
+  z2mLeak: {
+    from: Z2M,
+    data: [
+      bool("water_leak", "water_leak", { valueOn: true, valueOff: false }),
+      num("battery", "battery", "%"),
+    ],
+    orders: [],
+    on: { water_leak: true, battery: 90 },
+    off: { water_leak: false, battery: 90 },
+  },
+  z2mLeakSilent: {
+    from: Z2M,
+    data: [
+      bool("water_leak", "water_leak", { valueOn: true, valueOff: false }),
+      num("battery", "battery", "%"),
+    ],
+    orders: [],
+    on: {},
+    off: {},
+  },
+  z2mContactSilent: {
+    from: Z2M,
+    data: [bool("contact", "contact_door", { valueOn: false, valueOff: true })],
+    orders: [],
+    on: {},
+    off: {},
+  },
+  z2mMotionSilent: {
+    from: Z2M,
+    data: [bool("occupancy", "motion", { valueOn: true, valueOff: false })],
+    orders: [],
+    on: {},
+    off: {},
+  },
   z2mClimate: {
     from: Z2M,
     data: [
@@ -1035,6 +1090,36 @@ export const DEVICES = {
     ],
     on: { snapshot_url: "http://camera/snapshot", monitoring: true, light_mode: "auto" },
     off: { snapshot_url: "http://camera/snapshot", monitoring: false, light_mode: "auto" },
+  },
+  /** Turns, zooms, keeps positions, and detects by itself. */
+  movingCamera: {
+    from: "spec 261, docs/technical/plugin-development.md: no published package declares it yet",
+    data: [
+      text("snapshot_url", "camera_snapshot_url"),
+      bool("monitoring", "camera_monitoring"),
+      { key: "presets", type: "json", category: "camera_presets" },
+      bool("own_detection", "camera_detection_enabled"),
+    ],
+    orders: [
+      order("monitoring", "boolean", "set_camera_monitoring"),
+      order("ptz", "enum", "move_camera", {
+        enumValues: ["up", "down", "left", "right", "zoom_in", "zoom_out"],
+      }),
+      order("preset_go", "text", "go_to_camera_preset"),
+      order("preset_save", "text", "save_camera_preset"),
+      order("preset_delete", "text", "delete_camera_preset"),
+      order("own_detection", "boolean", "set_camera_detection_enabled"),
+    ],
+    on: {
+      snapshot_url: "http://camera/snapshot",
+      monitoring: true,
+      presets: [
+        { id: "1", name: "Gate" },
+        { id: "2", name: "Garden" },
+      ],
+      own_detection: true,
+    },
+    off: { monitoring: false, own_detection: false },
   },
 
   // ----------------------------------------------------- Pool and weather

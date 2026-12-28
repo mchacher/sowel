@@ -504,6 +504,77 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zonePhone: "Room | , open details",
     zoneSheet: ["Room | Open", "Room | Closed"],
   },
+  "smoke detector": {
+    tile: ["Alert!", "OK"],
+    phone: ["Alert! | , open details", "OK | , open details"],
+    sheet: [
+      "Smoke | Alert! | Battery | 90 | % | Open the page | ›",
+      "Smoke | OK | Battery | 90 | % | Open the page | ›",
+    ],
+    row: ["Alert!", "OK"],
+    card: ["Sensor | Alert!", "Sensor | OK"],
+    page: [
+      "Sensor | Sensors | Smoke | Alert! | Battery | 90 | %",
+      "Sensor | Sensors | Smoke | OK | Battery | 90 | %",
+    ],
+    zoneSheet: ["Room | Alert!", "Room | OK"],
+  },
+  // Never "OK", "Closed" nor "Clear" before a first message (#1631).
+  "smoke detector that never reported": {
+    tile: "–",
+    sheet: "Smoke | – | Battery | – | % | Open the page | ›",
+    row: "–",
+    card: "Sensor | –",
+    page: "Sensor | Sensors | Smoke | – | Battery | – | %",
+    zone: "Room | Room, | – | , open details",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room | –",
+  },
+  "leak detector": {
+    tile: ["Leak!", "OK"],
+    phone: ["Leak! | , open details", "OK | , open details"],
+    sheet: [
+      "Water leak | Leak! | Battery | 90 | % | Open the page | ›",
+      "Water leak | OK | Battery | 90 | % | Open the page | ›",
+    ],
+    row: ["Leak!", "OK"],
+    card: ["Sensor | Leak!", "Sensor | OK"],
+    page: [
+      "Sensor | Sensors | Water leak | Leak! | Battery | 90 | %",
+      "Sensor | Sensors | Water leak | OK | Battery | 90 | %",
+    ],
+    zoneSheet: ["Room | Leak!", "Room | OK"],
+  },
+  "leak detector that never reported": {
+    tile: "–",
+    sheet: "Water leak | – | Battery | – | % | Open the page | ›",
+    row: "–",
+    card: "Sensor | –",
+    page: "Sensor | Sensors | Water leak | – | Battery | – | %",
+    zone: "Room | Room, | – | , open details",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room | –",
+  },
+  "opening sensor that never reported": {
+    tile: "–",
+    sheet: "Door contact | – | Open the page | ›",
+    row: "–",
+    card: "Sensor | –",
+    page: "Sensor | Sensors | Door contact | –",
+    zone: "Room | Room, | – | , open details",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room | –",
+  },
+  "motion sensor that never reported": {
+    tile: "–",
+    sheet: "Motion | – | Open the page | ›",
+    row: "–",
+    card: "Sensor | –",
+    page: "Sensor | Sensors | Motion | –",
+    zone: "Room | Room, | – | , open details",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room | –",
+  },
   "climate sensor": {
     tile: ["48% | 21.5°", "55% | 19.0°"],
     phone: ["48% – 21.5° | , open details", "55% – 19.0° | , open details"],
@@ -913,19 +984,35 @@ export const SURFACES: Record<string, SurfaceTable> = {
   },
   television: {
     tile: ["HDMI1 >> Turn off: state=false", "Off >> Turn on: state=true"],
-    phone: ["HDMI1 | , toggle >> tap: state=false", "Off | , toggle >> tap: state=true"],
+    phone: [
+      "HDMI1 | , open details >> Turn off: state=false",
+      "Off | , open details >> Turn on: state=true",
+    ],
+    sheet: [
+      'HDMI1 | Movie | Source | [HDMI1] | Volume | Open the page | › >> Turn off: state=false; Source: input_source="TV"; Mute: mute=true',
+      'Off | Source | [Choose a source] | Volume | Open the page | › >> Turn on: state=true; Source: input_source="TV"',
+    ],
     row: ["HDMI1", "Off"],
     card: "Media Player",
     page: [
-      'Media Player | Controls | HDMI1 | Movie | Source | TV | HDMI1 | HDMI2 | HDMI3 | HDMI4 >> button: state=false; TV: input_source="TV"; HDMI1: input_source="HDMI1"; HDMI2: input_source="HDMI2"; HDMI3: input_source="HDMI3"; HDMI4: input_source="HDMI4"',
-      "Media Player | Controls | Off >> button: state=true",
+      'Media Player | Controls | HDMI1 | Movie | Source | [HDMI1] | Volume >> Turn off: state=false; Source: input_source="TV"; Mute: mute=true',
+      'Media Player | Controls | Off | Source | [Choose a source] | Volume >> Turn on: state=true; Source: input_source="TV"',
     ],
   },
   "television beside its metering plug": {
     like: "television",
     page: [
-      'Media Player | Controls | HDMI1 | Movie | Source | TV | HDMI1 | HDMI2 | HDMI3 | HDMI4 | Energy | Electrical metering | Power | 60 | W >> button: state=false; TV: input_source="TV"; HDMI1: input_source="HDMI1"; HDMI2: input_source="HDMI2"; HDMI3: input_source="HDMI3"; HDMI4: input_source="HDMI4"',
-      "Media Player | Controls | Off | Energy | Electrical metering | Power | 0 | W >> button: state=true",
+      'Media Player | Controls | HDMI1 | Movie | Source | [HDMI1] | Volume | Energy | Electrical metering | Power | 60 | W >> Turn off: state=false; Source: input_source="TV"; Mute: mute=true',
+      'Media Player | Controls | Off | Source | [Choose a source] | Volume | Energy | Electrical metering | Power | 0 | W >> Turn on: state=true; Source: input_source="TV"',
+    ],
+  },
+  "television that only switches": {
+    tile: ["On >> Turn off: state=false", "Off >> Turn on: state=true"],
+    phone: ["On | , toggle >> tap: state=false", "Off | , toggle >> tap: state=true"],
+    card: "Media Player",
+    page: [
+      "Media Player | Controls | On >> Turn off: state=false",
+      "Media Player | Controls | Off >> Turn on: state=true",
     ],
   },
   "laundry dryer": {
@@ -1043,6 +1130,40 @@ export const SURFACES: Record<string, SurfaceTable> = {
     page: [
       'Sowel display | Display state | Firmware version | 1.4.0 | Up since | 1 h | Wi-Fi signal | -60 dBm | Language | [FR] | Brightness | [80] | 80% >> slider: language="en"; slider: brightness=25',
       'Sowel display | Display state | Firmware version | 1.4.0 | Up since | 1 h | Wi-Fi signal | -60 dBm | Language | [FR] | Brightness | [0] | Off >> slider: language="en"; slider: brightness=25',
+    ],
+  },
+  "camera that moves": {
+    tile: [
+      "Monitoring on >> camera that moves, Monitoring: monitoring=false",
+      "Monitoring off >> camera that moves, Monitoring: monitoring=true",
+    ],
+    phone: [", Monitoring on | , open details", ", open details"],
+    sheet: [
+      'Refresh | Saved positions | Edit | Gate | Garden | Save this view | Monitoring on | Detection by the camera | Open the page | › >> Move the camera up: ptz="up"; Move the camera down: ptz="down"; Move the camera left: ptz="left"; Move the camera right: ptz="right"; Zoom out: ptz="zoom_out"; Zoom in: ptz="zoom_in"; Gate: preset_go="1"; Delete the position Gate: preset_delete="1"; Garden: preset_go="2"; Delete the position Garden: preset_delete="2"; Save: preset_save="New name"; Monitoring: monitoring=false; Detection by the camera: own_detection=false',
+      "No picture | Monitoring is off. | Monitoring off | Detection by the camera | Open the page | › >> Monitoring: monitoring=true; Detection by the camera: own_detection=true",
+    ],
+    row: "",
+    card: "Camera",
+    page: [
+      'Camera | Camera | Refresh | Saved positions | Edit | Gate | Garden | Save this view | Monitoring on | Detection by the camera >> Move the camera up: ptz="up"; Move the camera down: ptz="down"; Move the camera left: ptz="left"; Move the camera right: ptz="right"; Zoom out: ptz="zoom_out"; Zoom in: ptz="zoom_in"; Gate: preset_go="1"; Delete the position Gate: preset_delete="1"; Garden: preset_go="2"; Delete the position Garden: preset_delete="2"; Save: preset_save="New name"; Monitoring: monitoring=false; Detection by the camera: own_detection=false',
+      "Camera | Camera | No picture | Monitoring is off. | Monitoring off | Detection by the camera >> Monitoring: monitoring=true; Detection by the camera: own_detection=true",
+    ],
+  },
+  "camera bound before its moves": {
+    tile: [
+      "Monitoring on >> camera bound before its moves, Monitoring: monitoring=false",
+      "Monitoring off >> camera bound before its moves, Monitoring: monitoring=true",
+    ],
+    phone: [", Monitoring on | , open details", ", open details"],
+    sheet: [
+      "Refresh | Monitoring on | Open the page | › >> Monitoring: monitoring=false",
+      "No picture | Monitoring is off. | Monitoring off | Open the page | › >> Monitoring: monitoring=true",
+    ],
+    row: "",
+    card: "Camera",
+    page: [
+      "Camera | Camera | Refresh | Monitoring on >> Monitoring: monitoring=false",
+      "Camera | Camera | No picture | Monitoring is off. | Monitoring off >> Monitoring: monitoring=true",
     ],
   },
   "front camera": {

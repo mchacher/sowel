@@ -699,6 +699,40 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       },
     },
   },
+  {
+    issue: "not filed",
+    today:
+      "The phone's card of a sensor that never reported is empty; every other surface shows a dash.",
+    expected: "The dash, as on the computer's tile (#1631).",
+    surfaces: {
+      "smoke detector that never reported": { phone: ", open details" },
+      "leak detector that never reported": { phone: ", open details" },
+      "opening sensor that never reported": { phone: ", open details" },
+      "motion sensor that never reported": { phone: ", open details" },
+    },
+  },
+  {
+    issue: "not filed",
+    today:
+      "The zone's Sensors tile shows a dash while a smoke or leak detector is in alert. Only its sheet tells it.",
+    expected: "The tile tells the alert.",
+    surfaces: {
+      "smoke detector": {
+        zone: "Room | Room, | – | , open details",
+        zonePhone: "Room | , open details",
+      },
+      "leak detector": {
+        zone: "Room | Room, | – | , open details",
+        zonePhone: "Room | , open details",
+      },
+    },
+  },
+  {
+    issue: "not filed",
+    today: "The zone page's row of a television that is on and names no source shows nothing.",
+    expected: "On, as on every other surface.",
+    surfaces: { "television that only switches": { row: ["", "Off"] } },
+  },
 ];
 
 /**

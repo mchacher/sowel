@@ -547,6 +547,36 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },
+  "smoke detector": {
+    zoneTotals: ["smoke true", ""],
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "smoke detector that never reported": {
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "leak detector": {
+    zoneTotals: ["waterLeak true", ""],
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "leak detector that never reported": {
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "opening sensor that never reported": {
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "motion sensor that never reported": {
+    zoneTotals: "motionSensors 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
   "climate sensor": {
     zoneTotals: ["temperature 21.5, humidity 48", "temperature 19, humidity 55"],
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
@@ -900,10 +930,7 @@ export const CORE: Record<string, CoreTable> = {
     orders: [
       "state=false -> samsungTv.power=false",
       'input_source="TV" -> samsungTv.input_source="TV"',
-      'input_source="HDMI1" -> samsungTv.input_source="HDMI1"',
-      'input_source="HDMI2" -> samsungTv.input_source="HDMI2"',
-      'input_source="HDMI3" -> samsungTv.input_source="HDMI3"',
-      'input_source="HDMI4" -> samsungTv.input_source="HDMI4"',
+      "mute=true -> samsungTv.mute=true",
       "state=true -> samsungTv.power=true",
     ],
     intents: [
@@ -919,10 +946,7 @@ export const CORE: Record<string, CoreTable> = {
     orders: [
       "state=false -> samsungTv.power=false",
       'input_source="TV" -> samsungTv.input_source="TV"',
-      'input_source="HDMI1" -> samsungTv.input_source="HDMI1"',
-      'input_source="HDMI2" -> samsungTv.input_source="HDMI2"',
-      'input_source="HDMI3" -> samsungTv.input_source="HDMI3"',
-      'input_source="HDMI4" -> samsungTv.input_source="HDMI4"',
+      "mute=true -> samsungTv.mute=true",
       "state=true -> samsungTv.power=true",
     ],
     intents: [
@@ -933,6 +957,17 @@ export const CORE: Record<string, CoreTable> = {
     zoneTotals: ["powerTotal 60", ""],
     arbiter: "unmanaged 0 W, then idle 123 W",
     energy: "in the breakdown at 60 W, no energy derived",
+  },
+  "television that only switches": {
+    orders: ["state=false -> samsungTv.power=false", "state=true -> samsungTv.power=true"],
+    intents: [
+      "turn_on -> samsungTv.power=true",
+      "turn_off -> samsungTv.power=false",
+      "toggle -> samsungTv.power=false when on, samsungTv.power=true when off",
+    ],
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
   },
   "laundry dryer": {
     zoneTotals: "",
@@ -1022,6 +1057,37 @@ export const CORE: Record<string, CoreTable> = {
       "brightness=25 -> energyDisplay.brightness=25",
     ],
     zoneTotals: "displaysOnline 1, displaysTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "camera that moves": {
+    orders: [
+      "monitoring=true -> movingCamera.monitoring=true",
+      "monitoring=false -> movingCamera.monitoring=false",
+      "own_detection=true -> movingCamera.own_detection=true",
+      "own_detection=false -> movingCamera.own_detection=false",
+      'ptz="up" -> movingCamera.ptz="up"',
+      'ptz="down" -> movingCamera.ptz="down"',
+      'ptz="left" -> movingCamera.ptz="left"',
+      'ptz="right" -> movingCamera.ptz="right"',
+      'ptz="zoom_in" -> movingCamera.ptz="zoom_in"',
+      'ptz="zoom_out" -> movingCamera.ptz="zoom_out"',
+      'preset_go="1" -> movingCamera.preset_go="1"',
+      'preset_go="2" -> movingCamera.preset_go="2"',
+      'preset_save="New name" -> movingCamera.preset_save="New name"',
+      'preset_delete="1" -> movingCamera.preset_delete="1"',
+      'preset_delete="2" -> movingCamera.preset_delete="2"',
+    ],
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "camera bound before its moves": {
+    orders: [
+      "monitoring=false -> movingCamera.monitoring=false",
+      "monitoring=true -> movingCamera.monitoring=true",
+    ],
+    zoneTotals: "",
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },

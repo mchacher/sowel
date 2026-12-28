@@ -17,6 +17,10 @@ import { EquipmentDetailPage } from "../pages/EquipmentDetailPage";
 import { useAnnexes } from "../store/useAnnexes";
 import { useEquipments } from "../store/useEquipments";
 import { act, cleanup, fireEvent, render } from "../test-utils";
+// Sheets fetch these when they open. Loaded here, the first sheet of a run is
+// read with its controls, like the others.
+import "../components/equipments/ElectricVehicleControl";
+import "../components/equipments/MediaPlayerSheet";
 import type {
   DashboardWidget,
   EquipmentType,
@@ -42,7 +46,7 @@ const FAMILIES: Partial<Record<EquipmentType, WidgetFamily>> = {
 };
 
 /** Buttons that change the period shown, never the equipment. */
-const NOT_A_COMMAND = /^(Previous month|Next month|Back|Refresh|Retry|Live view)/;
+const NOT_A_COMMAND = /^(Previous month|Next month|Back|Refresh|Retry|Live view|Cancel)/;
 
 let sent: string[] = [];
 const record = (target: string, value: unknown): void => {
@@ -100,6 +104,8 @@ async function operate(control: Element): Promise<void> {
   if (control instanceof HTMLSelectElement) {
     const other = [...control.options].find((o) => !o.selected && !o.disabled);
     if (other) fireEvent.change(control, { target: { value: other.value } });
+  } else if (control instanceof HTMLInputElement && control.type === "text") {
+    fireEvent.change(control, { target: { value: "New name" } });
   } else if (control instanceof HTMLInputElement) {
     const [min, max] = [Number(control.min), Number(control.max)];
     const value = String(min + Math.round((max - min) / 4));
@@ -115,14 +121,19 @@ async function operate(control: Element): Promise<void> {
 /** Uses every control once, those a first press reveals included. */
 async function commandsOf(root: ParentNode, skipFirst = 0): Promise<string[]> {
   const commands: string[] = [];
-  const used = new Set<Element>([...root.querySelectorAll("button")].slice(0, skipFirst));
+  const used = new Map<Element, string>(
+    [...root.querySelectorAll("button")].slice(0, skipFirst).map((b) => [b, nameOf(b)]),
+  );
+  /** A control that went away and came back, a form's opening button, was used. */
+  const cameBack = (c: Element) =>
+    [...used].some(([old, name]) => !old.isConnected && name === nameOf(c));
   const next = () =>
     [...root.querySelectorAll("button, input, select")].find(
-      (c) => !used.has(c) && !(c as HTMLButtonElement).disabled,
+      (c) => !used.has(c) && !(c as HTMLButtonElement).disabled && !cameBack(c),
     );
   for (let control = next(); control && commands.length < 60; control = next()) {
-    used.add(control);
     const name = nameOf(control);
+    used.set(control, name);
     if (NOT_A_COMMAND.test(name)) continue;
     sent = [];
     await operate(control);
@@ -166,14 +177,16 @@ async function onDesktop(equipment: EquipmentWithDetails, of: "equipment" | Widg
   return line(textsOf(container, equipment.name), await commandsOf(container));
 }
 
-/** The phone's card, what a tap on it does, and the sheet it may open. */
+/** The phone's card, its own buttons, what a tap on it does, and the sheet it may open. */
 async function onPhone(equipment: EquipmentWithDetails, of: "equipment" | WidgetFamily) {
   screenWidth(true);
   const { container } = render(dashboard(equipment, of));
   await settle();
-  const shown = textsOf(container, equipment.name);
+  const texts = textsOf(container, equipment.name);
   const card = container.querySelector("button");
-  if (!card) return { card: shown };
+  if (!card) return { card: texts };
+  // A tile that opens a sheet may keep an on/off button beside it (spec 256).
+  const shown = line(texts, await commandsOf(container, 1));
   sent = [];
   await operate(card);
   const tap = sent;

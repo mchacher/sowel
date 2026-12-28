@@ -32,6 +32,8 @@ vi.mock("../api", async (original) => ({
   getHistoryBindings: vi.fn(async () => []),
   executeEquipmentOrder: vi.fn(),
   executeZoneOrder: vi.fn(),
+  // A camera's arrows lie on its picture.
+  fetchCameraSnapshot: vi.fn(async () => ({ picture: new Blob(["picture"]), takenAt: "" })),
 }));
 
 describe("what the form binds", () => {
@@ -60,8 +62,11 @@ describe("what each surface shows and sends", () => {
     };
     vi.stubGlobal("IntersectionObserver", observer);
     vi.stubGlobal("ResizeObserver", observer);
-    // Charts and pictures wait for an answer that never comes.
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:picture");
+    vi.spyOn(URL, "revokeObjectURL").mockReturnValue();
+    // Charts wait for an answer that never comes.
     vi.stubGlobal("fetch", () => new Promise(() => {}));
+    vi.stubGlobal("confirm", () => true);
     vi.useFakeTimers({ now: new Date(2026, 11, 28, 10, 0, 0) });
     await i18n.changeLanguage("en");
     answerApi();
@@ -69,6 +74,7 @@ describe("what each surface shows and sends", () => {
   afterAll(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it.each(EQUIPMENTS)("$name", async ({ name, type, bindings, derived }) => {

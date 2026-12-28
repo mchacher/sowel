@@ -401,6 +401,69 @@ export const CASES: readonly NetCase[] = [
     },
   },
   {
+    name: "smoke detector",
+    type: "sensor",
+    devices: ["z2mSmoke"],
+    bindings: {
+      data: ["battery <- z2mSmoke.battery (battery)", "smoke <- z2mSmoke.smoke (smoke)"],
+      orders: [],
+    },
+  },
+  {
+    name: "smoke detector that never reported",
+    type: "sensor",
+    devices: ["z2mSmokeSilent"],
+    bindings: {
+      data: [
+        "battery <- z2mSmokeSilent.battery (battery)",
+        "smoke <- z2mSmokeSilent.smoke (smoke)",
+      ],
+      orders: [],
+    },
+  },
+  {
+    name: "leak detector",
+    type: "sensor",
+    devices: ["z2mLeak"],
+    bindings: {
+      data: [
+        "battery <- z2mLeak.battery (battery)",
+        "water_leak <- z2mLeak.water_leak (water_leak)",
+      ],
+      orders: [],
+    },
+  },
+  {
+    name: "leak detector that never reported",
+    type: "sensor",
+    devices: ["z2mLeakSilent"],
+    bindings: {
+      data: [
+        "battery <- z2mLeakSilent.battery (battery)",
+        "water_leak <- z2mLeakSilent.water_leak (water_leak)",
+      ],
+      orders: [],
+    },
+  },
+  {
+    name: "opening sensor that never reported",
+    type: "sensor",
+    devices: ["z2mContactSilent"],
+    bindings: {
+      data: ["contact <- z2mContactSilent.contact (contact_door)"],
+      orders: [],
+    },
+  },
+  {
+    name: "motion sensor that never reported",
+    type: "sensor",
+    devices: ["z2mMotionSilent"],
+    bindings: {
+      data: ["occupancy <- z2mMotionSilent.occupancy (motion)"],
+      orders: [],
+    },
+  },
+  {
     name: "climate sensor",
     type: "sensor",
     devices: ["z2mClimate"],
@@ -1059,6 +1122,27 @@ export const CASES: readonly NetCase[] = [
     },
   },
   {
+    name: "camera that moves",
+    type: "camera",
+    devices: ["movingCamera"],
+    bindings: {
+      data: [
+        "monitoring <- movingCamera.monitoring (camera_monitoring)",
+        "own_detection <- movingCamera.own_detection (camera_detection_enabled)",
+        "presets <- movingCamera.presets (camera_presets)",
+        "snapshot_url <- movingCamera.snapshot_url (camera_snapshot_url)",
+      ],
+      orders: [
+        "monitoring <- movingCamera.monitoring (set_camera_monitoring)",
+        "own_detection <- movingCamera.own_detection (set_camera_detection_enabled)",
+        "preset_delete <- movingCamera.preset_delete (delete_camera_preset)",
+        "preset_go <- movingCamera.preset_go (go_to_camera_preset)",
+        "preset_save <- movingCamera.preset_save (save_camera_preset)",
+        "ptz <- movingCamera.ptz (move_camera)",
+      ],
+    },
+  },
+  {
     name: "two-speed ventilation",
     type: "vmc",
     devices: ["z2mTwoRelays"],
@@ -1649,6 +1733,25 @@ export const INSTALLED: readonly NetEquipment[] = [
       ],
     },
   },
+  {
+    name: "camera bound before its moves",
+    type: "camera",
+    bindings: {
+      data: [
+        "monitoring <- movingCamera.monitoring (camera_monitoring)",
+        "snapshot_url <- movingCamera.snapshot_url (camera_snapshot_url)",
+      ],
+      orders: ["monitoring <- movingCamera.monitoring (set_camera_monitoring)"],
+    },
+  },
+  {
+    name: "television that only switches",
+    type: "media_player",
+    bindings: {
+      data: ["state <- samsungTv.power (on_off_state)"],
+      orders: ["state <- samsungTv.power (toggle_power)"],
+    },
+  },
 ];
 
 export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
@@ -1658,6 +1761,31 @@ export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
  * could take. An equipment that is not listed is offered nothing.
  */
 export const OFFERED_BINDINGS: Record<string, Bindings> = {
+  "camera bound before its moves": {
+    data: [
+      "own_detection <- movingCamera.own_detection (camera_detection_enabled)",
+      "presets <- movingCamera.presets (camera_presets)",
+    ],
+    orders: [
+      "own_detection <- movingCamera.own_detection (set_camera_detection_enabled)",
+      "preset_delete <- movingCamera.preset_delete (delete_camera_preset)",
+      "preset_go <- movingCamera.preset_go (go_to_camera_preset)",
+      "preset_save <- movingCamera.preset_save (save_camera_preset)",
+      "ptz <- movingCamera.ptz (move_camera)",
+    ],
+  },
+  "television that only switches": {
+    data: [
+      "input_source <- samsungTv.input_source (media_input)",
+      "mute <- samsungTv.mute (media_mute)",
+      "picture_mode <- samsungTv.picture_mode (generic)",
+      "volume <- samsungTv.volume (media_volume)",
+    ],
+    orders: [
+      "input_source <- samsungTv.input_source (set_input)",
+      "mute <- samsungTv.mute (toggle_mute)",
+    ],
+  },
   "submeter on a clamp and a plug": { data: ["energy <- z2mPlug.energy (energy)"], orders: [] },
   "air conditioner beside its metering plug, created by the API": {
     data: ["power_2 <- z2mPlug.power (power)"],

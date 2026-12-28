@@ -205,6 +205,11 @@ export function equipmentView(
     };
   });
   const isGate = equipment.type === "gate";
+  const detects =
+    equipment.type === "camera" &&
+    devicesIn(bindings).some((name) =>
+      declarationOf(name).data.some((d) => d.category === "camera_detection"),
+    );
   const virtual: DataBindingWithValue[] =
     derived === undefined
       ? []
@@ -243,7 +248,7 @@ export function equipmentView(
           status: "offline",
           statusReason: { offlineDevices: [], offlineSince: null, staleBindings: [] },
         }),
-    ...(equipment.type === "camera" && {
+    ...(detects && {
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
     dataBindings: [...virtual, ...data.sort(byAlias)],
