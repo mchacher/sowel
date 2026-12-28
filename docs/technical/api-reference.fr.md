@@ -163,14 +163,17 @@ Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un 
 
 `POST /api/v1/equipments` avec `deviceIds` et `PUT /api/v1/equipments/:id/devices` lient un équipement comme le formulaire de création, en une seule transaction : une erreur ne change rien. La réponse donne les liaisons créées. Lisez-y les alias : une lampe a `state`, quel que soit le nom donné par son module.
 
-`channels` indique la voie voulue d'un appareil qui en a plusieurs : `{ "<deviceId>": "power2" }`. Une voie que l'appareil n'a pas répond 400, et l'erreur donne celles qu'il a. Sans voie indiquée, Sowel prend la première qu'aucun autre équipement n'utilise, ou la première si toutes le sont.
+`channels` indique la voie voulue d'un appareil qui en a plusieurs : `{ "<deviceId>": "power2" }`. Une voie que l'appareil n'a pas répond 400, et l'erreur donne celles qu'il a. Un type qui ne prend pas de voie (un radiateur, une vanne, un capteur) répond aussi 400. Sans voie indiquée, Sowel prend la première qui est libre, ou la première si aucune ne l'est :
+
+- Une voie est libre tant qu'une de ses commandes l'est. Sur un variateur à deux voies, une lampe qui ne fait qu'allumer la voie 1 laisse sa luminosité libre : une lampe variable créée ensuite reçoit encore la voie 1. Indiquez la voie, ou lisez-la dans la réponse.
+- Une pompe à chaleur de piscine écoute le relais de la pompe de filtration : celui qu'une `pool_pump` commande, ou le premier.
 
 - **Les réglages ne sont pas liés** (`power_on_behavior`, `child_lock`). Ajoutez-en un avec `POST /api/v1/equipments/:id/order-bindings` si vous en avez besoin.
-- **Sans `channels`**, ce que le formulaire ne sait pas utiliser est lié aussi, sous sa propre clé : une pince à côté d'un relais, un module sans catégories, les ordres et les mesures de la prise derrière un radiateur ou une vanne. Avec `channels`, même vide, vous obtenez exactement ce que donne le formulaire.
+- **Sans `channels`**, ce que le formulaire ne sait pas utiliser est lié aussi, sous sa propre clé : une pince à côté d'un relais, un module sans catégories, les ordres et les mesures de la prise derrière un radiateur ou une vanne. Un portail sur un module de volet reçoit son ordre d'ouverture et de fermeture sous `command`. Avec `channels`, même vide, vous obtenez exactement ce que donne le formulaire.
 - `POST` ignore un appareil inconnu. `PUT` répond alors 404, 400 quand les appareils n'offrent rien d'utilisable à cet équipement, et 409 sur un équipement d'un Solite.
 - `PUT` remplace toutes les liaisons : les alias personnalisés et les choix d'historique sont perdus.
 
-Avant la 1.109, `POST` liait chaque point de chaque appareil sous la clé de l'appareil, réglages et voies comprises. Les équipements créés ainsi gardent leurs liaisons.
+Avant la 1.109, `POST` liait chaque point de chaque appareil sous la clé de l'appareil, y compris les réglages et toutes les voies. Les bornes, véhicules, machines, lecteurs multimédias et radiateurs à fil pilote avaient déjà les noms de leur contrat. Les équipements créés ainsi gardent leurs liaisons.
 
 ### Intentions (spec 239)
 

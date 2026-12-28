@@ -195,14 +195,17 @@ A device its integration no longer announces is kept, `offline`, while an equipm
 
 `POST /api/v1/equipments` with `deviceIds` and `PUT /api/v1/equipments/:id/devices` bind an equipment as the creation form does, in one transaction: an error changes nothing. The answer lists the bindings made. Read the aliases there: a light has `state` whatever its module calls it.
 
-`channels` gives the channel wanted of a device that has several: `{ "<deviceId>": "power2" }`. A channel the device does not have answers 400, and the error lists those it has. Without a channel, Sowel takes the first one no other equipment uses, or the first one if all are used.
+`channels` gives the channel wanted of a device that has several: `{ "<deviceId>": "power2" }`. A channel the device does not have answers 400, and the error lists those it has. A type that takes no channel (a heater, a valve, a sensor) answers 400 too. Without a channel, Sowel takes the first one that is free, or the first one if none is:
+
+- A channel is free while one of its commands is. On a two-channel dimmer, a light that only switches channel 1 leaves its brightness free, so a dimmable light created next gets channel 1 again. Name the channel, or read it in the answer.
+- A pool heat pump listens to the relay of the filtration pump: the one a `pool_pump` switches, or the first one.
 
 - **Settings are not bound** (`power_on_behavior`, `child_lock`). Add one with `POST /api/v1/equipments/:id/order-bindings` if you need it.
-- **Without `channels`**, what the form does not know how to use is bound too, under its own key: a clamp beside a relay, a module without categories, the orders and the measures of the plug behind a heater or a valve. With `channels`, even empty, you get exactly what the form gives.
+- **Without `channels`**, what the form does not know how to use is bound too, under its own key: a clamp beside a relay, a module without categories, the orders and the measures of the plug behind a heater or a valve. A gate on a cover's module gets its open and close order as `command`. With `channels`, even empty, you get exactly what the form gives.
 - `POST` ignores an unknown device. `PUT` answers 404 for it, 400 when the devices give nothing this equipment can use, and 409 on an equipment of a Solite.
 - `PUT` replaces every binding, so custom aliases and history choices are lost.
 
-Before 1.109, `POST` bound every point of every device under the device's own key, the settings and all the channels included. Equipments created that way keep their bindings.
+Before 1.109, `POST` bound every point of every device under the device's own key, the settings and all the channels included. Chargers, vehicles, machines, media players and pilot-wire heaters already had the names of their contract. Equipments created that way keep their bindings.
 
 ### Intents (spec 239)
 

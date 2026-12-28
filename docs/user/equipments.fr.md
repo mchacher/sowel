@@ -179,7 +179,7 @@ Portail, portail coulissant, ou porte de garage.
 !!! tip "Icône sur l'Accueil"
 Vous pouvez choisir une icône spécifique pour les portails sur l'Accueil : portail standard, portail coulissant, ou porte de garage.
 
-Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
+Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Si l'un d'eux fait bouger le portail aujourd'hui avec l'ordre `state`, remplacez-le ensuite par `command` : la réparation retire `state`. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
 
 Un administrateur peut activer la **Confirmation avant action** sur la page de l'équipement du portail. Chaque appui qui ferait bouger le portail demande alors d'abord — sur l'Accueil, dans la vue Maison, dans la liste des Équipements et sur la page de l'équipement, avec un curseur à glisser sur un écran tactile et une boîte de dialogue à la souris. **Arrêter** ne demande jamais rien : l'ordre part tout de suite. Voir [Portails qui demandent confirmation](dashboard.md#gate-confirmation).
 
@@ -387,7 +387,7 @@ Utilisez une recette de surveillance d'état sur l'état de marche, avec la vale
 
 Vanne d'arrosage connectée pour le jardin. Conçue pour des devices comme la SONOFF SWV qui exposent `state`, `flow`, et les propriétés `irrigation_*`.
 
-- **Contrôles :** Bascule Marche / Arrêt, action minutée "Arroser pendant X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
+- **Contrôles :** Bascule Marche / Arrêt, sur une vanne Zigbee, action minutée "Arroser X min" qui ouvre la vanne et laisse le firmware du device la refermer automatiquement après la durée configurée
 - **Métriques live affichées si liées :** débit (m³/h), batterie, statut device (normal / manque d'eau / fuite)
 - **Alias standards :** `state`, `flow`, `battery`, `status`, `duration`, `cycles`, `interval`, `capacity`, `autoCloseOnShortage`, seul `state` est requis, l'UI s'adapte à ce qui est lié
 - **Agrégation de zone :** compte les vannes ouvertes/totales et somme le débit live sur l'arbre des zones
@@ -486,11 +486,11 @@ que Solite est injoignable un ordre échoue tout de suite avec **Solite injoigna
 Sowel (choix d'historique, confirmation, profil énergie) restent pour l'instant à leurs valeurs
 par défaut.
 
-### Changer le device
+### Changer d'appareil
 
-Depuis la page de détail, cliquez sur **Changer de device** pour relier l'équipement à un ou plusieurs devices différents. Sowel remplace toutes ses liaisons par celles des nouveaux devices. En cas d'échec, ou si les nouveaux devices n'offrent rien d'utilisable à cet équipement, rien ne change et Sowel dit pourquoi.
+Depuis la page de détail, cliquez sur **Changer d'appareil** pour relier l'équipement à un ou plusieurs devices différents. Sowel remplace toutes ses liaisons par celles des nouveaux devices. En cas d'échec, ou si les nouveaux devices n'offrent rien d'utilisable à cet équipement, rien ne change et Sowel dit pourquoi.
 
-Sur un device à plusieurs voies, choisissez celle que vous voulez. Sinon, Sowel prend la première qu'aucun autre équipement n'utilise.
+Sur un device à plusieurs voies, choisissez celle que vous voulez. Sinon, Sowel prend la première qui a encore une commande libre. Sur un variateur à deux voies, choisissez-la toujours : une lampe qui ne fait qu'allumer la voie 1 laisse sa luminosité libre, et Sowel peut reprendre la voie 1.
 
 !!! warning
 Les liaisons sont reconstruites de zéro : les alias personnalisés et les
@@ -502,7 +502,7 @@ manquantes** ci-dessous.
 
 **Renommé dans Zigbee2MQTT**, un device garde ses équipements, son historique et sa place dans les recettes. Il prend aussi son nouveau nom dans Sowel, sauf si vous lui en aviez donné un ici.
 
-**Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer de device** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
+**Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer d'appareil** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
 
 **Remplacé par un autre appareil Zigbee du même genre**, retirez l'ancien de Zigbee2MQTT, puis donnez le même nom au nouveau, avant de vous en servir dans Sowel : il reprend les équipements de l'ancien. Si l'ancien est encore dans la liste sous un autre nom, il garde les équipements, et vous devez les lier à nouveau à la main.
 

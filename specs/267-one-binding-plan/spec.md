@@ -4,7 +4,7 @@ Issues: [#1624](https://github.com/mchacher/sowel/issues/1624) and the "Bindings
 
 ## Why
 
-Creating an equipment means choosing which readings and orders of its devices it holds, and under which names. The form has one rule, `POST /equipments` with `deviceIds` has another. Of the 86 creations of the safety net, 58 differ.
+Creating an equipment means choosing which readings and orders of its devices it holds, and under which names. The form has one rule, `POST /equipments` with `deviceIds` has another. Of the 96 creations of the safety net, 68 differ.
 
 - **A gate created by the API on a Zigbee relay writes a setting.** Its `command` is the relay's `power_on_behavior`. The gate never moves.
 - An equipment created by the API holds every channel and every setting, under the device's own names. About twenty screens do not find them.
@@ -25,12 +25,12 @@ Creating an equipment means choosing which readings and orders of its devices it
 
 The plan of the form. The maintainer approved this for spec 266 (D4: "new ones get the right names with #1624"). Two things soften it for a client written before this version:
 
-- **No device is lost.** When the plan takes nothing from a device, its points are bound as today, under its own names. The same for the orders of a heater, a valve or a charger of which the plan takes none, and for the consumption of the plug that switches it. Without this, an API client would lose the clamp of a water heater, or both motors of a Zigbee module.
-- **The channel can be named.** `channels: { "<deviceId>": "<channel>" }`, new and optional, takes the choice the form offers (`power2`, `shutter1`, `ch2`). Without it: the first channel no other equipment uses, else the first. A client that sends `channels`, even empty, gets the plan of the form and nothing more: this is what the form sends.
+- **No device is lost.** When the plan takes nothing from a device, its points are bound as today, under its own names. The same for the orders of a heater, a valve or a charger of which the plan takes none, and for the consumption of the plug that switches it. On a gate, the one order that opens and closes a cover's module is `command`. Without this, an API client would lose the clamp of a water heater, or both motors of a Zigbee module.
+- **The channel can be named.** `channels: { "<deviceId>": "<channel>" }`, new and optional, takes the choice the form offers (`power2`, `shutter1`, `ch2`). Without it: the first free channel, else the first; for a pool heat pump, which only listens, the relay a `pool_pump` switches, else the first. A type without channels refuses one with 400. A client that sends `channels`, even empty, gets the plan of the form and nothing more: this is what the form sends.
 
-### The 58 differences
+### The 68 differences
 
-A case may be in several rows.
+A case may be in several rows. The counts are those of the first 58, out of 86 creations; the ten that spec 266 added to the net are lights on several modules, or beside their metering plug.
 
 | Difference                                                                                                      | Cases                          | Does a client rely on it?                                                                                                                             | Decision                                                                                             |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -52,7 +52,7 @@ Looked for callers in the 47 published packages, the sibling repositories (showr
 | New bindings available                       | Plan of the channel owned                | **Wrong channel** when channels share a key | Some added; an error only when none is       |
 | Change device                                | Deletes all, then the plan               | Same                                        | **Nothing bound**, silent                    |
 | Add a binding by hand                        | One point, alias offered                 | One name typed by a person                  | One request, whole                           |
-| `POST /equipments` with `deviceIds`          | Its own rule                             | The 58 differences                          | Conflicts swallowed                          |
+| `POST /equipments` with `deviceIds`          | Its own rule                             | The 68 differences                          | Conflicts swallowed                          |
 | `PUT /equipments/:id` with `type`            | Bindings kept, categories computed again | Skips three rules of creation               | One write                                    |
 | Annex mirror                                 | The box's bindings, as they are          | Not concerned                               | Already one transaction                      |
 | Measures only (spec 263)                     | Removes orders                           | Not concerned                               | Already one transaction                      |
@@ -94,7 +94,7 @@ The text says what the button does: "This gate's command changes a setting of it
 
 | Table                                     | What happens                                                                                                                                                           |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_PLANS`                               | 55 of 58 go. "Water heater" and "relay with a metering clamp" lose the setting of their relay and keep the clamp. "Shutter on a two-motor Zigbee module" does not move |
+| `API_PLANS`                               | 65 of 68 go. "Water heater" and "relay with a metering clamp" lose the setting of their relay and keep the clamp. "Shutter on a two-motor Zigbee module" does not move |
 | #1624, dimmer with two channels           | Goes                                                                                                                                                                   |
 | #1624, other channel offered              | Both go                                                                                                                                                                |
 | #1642, valve or heater on a Tasmota relay | Both plans go. Two lines are added to `OFFERED_BINDINGS`: the missing order                                                                                            |
@@ -130,7 +130,7 @@ The equipments behind B6, B7 and B8 stay in the net under a new name ("bound bef
 
 ## Acceptance criteria
 
-- [x] AC1. For the 86 creations, the request of the form gives today's bindings of the form, except B6 to B8.
+- [x] AC1. For the 96 creations, the request of the form gives today's bindings of the form, except B6 to B8.
 - [x] AC2. `POST` with `deviceIds` alone gives the tables above; `POST` without `deviceIds` and the binding routes answer as before.
 - [x] AC3. A write that fails at any point of a creation leaves no equipment, no binding and no event.
 - [x] AC4. The same during a change of device leaves the former bindings, with their ids.
