@@ -1358,7 +1358,7 @@
     "icon": "SunDim",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light-dimmable",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "tags": ["automation", "motion", "light", "dimmable", "brightness"],
     "i18n": {
       "fr": {
@@ -1368,7 +1368,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "f27fdd1c86388e0019bbfee5aa263ecec3a303d91afc0fd2374aca80d7e7b955"
+    "sha256": "949b9ccdfa841f1bc6c02a57830e7c639f387a8397440efa5a7b76f9349c1420"
   },
   {
     "id": "auto-watering",
