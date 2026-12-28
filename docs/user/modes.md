@@ -1,6 +1,6 @@
 # Modes
 
-Modes are **named operating profiles** for your home. A mode represents a state of living -- "Comfort", "Away", "Night", "Eco" -- and defines what happens in each room when the mode is activated.
+Modes are **named operating profiles** for your home. A mode represents a state of living ("Comfort", "Away", "Night", "Eco") and defines what happens in each room when the mode is activated.
 
 ## Understanding modes
 
@@ -28,7 +28,7 @@ Go to **Administration > Modes** and click **Add Mode**.
 1. Enter a **name** (e.g., "Night")
 2. Add an optional **description**
 
-The mode is created but has no effects yet. Next, you need to define **impacts** -- what happens in each zone when the mode activates.
+The mode is created but has no effects yet. Next, you need to define **impacts**: what happens in each zone when the mode activates.
 
 ## Mode groups
 
@@ -51,13 +51,13 @@ An impact is what happens in a specific zone when the mode is activated. Go to t
 
 Each impact can contain one or more **actions**:
 
-**Order actions** -- send a command to an equipment:
+**Order actions**: send a command to an equipment:
 
 - Turn off the living room lights
 - Close the bedroom shutters
 - Set the thermostat to 18 C
 
-**Recipe toggle actions** -- enable or disable a recipe:
+**Recipe toggle actions**: enable or disable a recipe:
 
 - Disable the motion-activated light in the bedroom (so it does not turn on at night)
 - Enable an energy-saving recipe when in Eco mode
@@ -86,7 +86,7 @@ From **Modes** in the menu, or from a mode's own page, flip the switch next to i
 
 ### Event triggers
 
-A mode can be triggered by a device event -- typically a button press.
+A mode can be triggered by a device event: typically a button press.
 
 **Example**: You have a Zigbee button on your nightstand. Configure it as a trigger for "Night" mode: press the button and the entire house switches to night configuration.
 
@@ -116,9 +116,9 @@ The calendar manages **weekly profiles** for automatic mode activation. This is 
 
 A profile is a named weekly schedule. You might have:
 
-- **Workweek** -- your regular Mon--Fri routine
-- **Weekend** -- a different schedule for Sat--Sun
-- **Vacation** -- relaxed schedule when you are home all day
+- **Workweek**: your regular Monday to Friday routine
+- **Weekend**: a different schedule for Saturday and Sunday
+- **Vacation**: relaxed schedule when you are home all day
 
 Sowel comes with two built-in profiles, **Work** and **Holidays**, named in the language you use Sowel in.
 
@@ -128,20 +128,20 @@ Only one profile is active at a time. Switch between profiles with one tap.
 
 Each profile contains time slots. A slot defines:
 
-- **Day(s)** -- which days of the week (Mon, Tue, Wed, etc.)
-- **Time** -- when the mode activates
-- **Mode(s)** -- which mode(s) to activate
+- **Day(s)**: which days of the week (Mon, Tue, Wed, etc.)
+- **Time**: when the mode activates
+- **Mode(s)**: which mode(s) to activate
 
 **Example: Workweek profile**
 
-| Days     | Time  | Mode    |
-| -------- | ----- | ------- |
-| Mon--Fri | 07:00 | Comfort |
-| Mon--Fri | 09:00 | Away    |
-| Mon--Fri | 18:00 | Comfort |
-| Mon--Fri | 22:30 | Night   |
-| Sat--Sun | 09:00 | Comfort |
-| Sat--Sun | 23:00 | Night   |
+| Days                | Time  | Mode    |
+| ------------------- | ----- | ------- |
+| Monday to Friday    | 07:00 | Comfort |
+| Monday to Friday    | 09:00 | Away    |
+| Monday to Friday    | 18:00 | Comfort |
+| Monday to Friday    | 22:30 | Night   |
+| Saturday and Sunday | 09:00 | Comfort |
+| Saturday and Sunday | 23:00 | Night   |
 
 ### Managing the calendar
 
@@ -159,7 +159,7 @@ The active profile's slots run automatically. When a time slot is reached, the s
 
 ## Tips
 
-- **Start simple**: Begin with 2--3 modes (Comfort, Night, Away) and expand from there.
+- **Start simple**: Begin with 2 to 3 modes (Comfort, Night, Away) and expand from there.
 - **Use zones strategically**: Not every zone needs an impact for every mode. Only define impacts where the mode should actually change something.
-- **Combine with recipes**: Modes can enable/disable recipes. This is powerful -- for example, disabling motion-activated lights in bedrooms during Night mode so movement does not turn on the lights.
+- **Combine with recipes**: Modes can enable/disable recipes. This is powerful: for example, disabling motion-activated lights in bedrooms during Night mode so movement does not turn on the lights.
 - **Calendar for routine, buttons for exceptions**: Use the calendar for your daily routine and button triggers for on-demand changes.

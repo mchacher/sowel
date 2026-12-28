@@ -138,8 +138,8 @@ sudo cloudflared service uninstall
 
 Manage your tunnel from the Cloudflare web interface:
 
-- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com) -- tunnel status, access policies
-- **DNS management**: Cloudflare dashboard > your domain > DNS -- verify records
+- **Zero Trust dashboard**: [https://one.dash.cloudflare.com](https://one.dash.cloudflare.com): tunnel status, access policies
+- **DNS management**: Cloudflare dashboard > your domain > DNS: verify records
 
 ## UI static files
 

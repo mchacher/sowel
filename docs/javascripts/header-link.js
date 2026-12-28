@@ -55,15 +55,11 @@
   function addBridge() {
     var tabs = document.querySelector(".md-tabs__list");
     if (tabs && !tabs.querySelector(".sowel-bridge")) {
-      make("md-tabs__item", "md-tabs__link", true).forEach(function (li) {
-        tabs.appendChild(li);
-      });
+      make("md-tabs__item", "md-tabs__link", true).forEach(function (li) { tabs.appendChild(li); });
     }
     var drawer = document.querySelector(".md-nav--primary > .md-nav__list");
     if (drawer && !drawer.querySelector(".sowel-bridge")) {
-      make("md-nav__item", "md-nav__link", false).forEach(function (li) {
-        drawer.appendChild(li);
-      });
+      make("md-nav__item", "md-nav__link", false).forEach(function (li) { drawer.appendChild(li); });
     }
   }
   if (document.readyState === "loading") {

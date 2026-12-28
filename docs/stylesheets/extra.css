@@ -781,7 +781,7 @@ html .md-typeset :is(.admonition, details):is(.danger, .failure, .bug, .error) {
   --tone: var(--sowel-error);
 }
 
-html .md-typeset :is(.admonition-title, summary) {
+html .md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
   margin: 0;
   padding: 0 0 0 1.5rem;
   background: none;
@@ -789,7 +789,7 @@ html .md-typeset :is(.admonition-title, summary) {
   font-weight: 600;
 }
 
-html .md-typeset summary {
+html .md-typeset details > summary:last-of-type {
   padding-right: 1.5rem;
 }
 

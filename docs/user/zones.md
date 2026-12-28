@@ -1,6 +1,6 @@
 # Zones
 
-Zones represent the **spatial structure** of your home. They organize your equipments into rooms, floors, and areas -- and they automatically compute real-time status for each space.
+Zones represent the **spatial structure** of your home. They organize your equipments into rooms, floors, and areas, and they automatically compute real-time status for each space.
 
 ## Creating zones
 
@@ -33,7 +33,7 @@ To create a zone:
 2. Enter a name
 3. Select a parent zone (or none for a root zone)
 
-You can nest zones to any depth, but 2--3 levels is usually enough (Home > Floor > Room).
+You can nest zones to any depth, but 2 to 3 levels is usually enough (Home > Floor > Room).
 
 ### Reordering zones
 

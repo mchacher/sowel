@@ -1,8 +1,8 @@
 # Equipments
 
-Equipments are the core concept in Sowel. An equipment is a **functional unit** that you interact with daily -- "Living Room Spots", "Bedroom Shutters", "Kitchen Sensor".
+Equipments are the core concept in Sowel. An equipment is a **functional unit** that you interact with daily: "Living Room Spots", "Bedroom Shutters", "Kitchen Sensor".
 
-**A Device is what's on the network, an Equipment is what's in the room.** You never think about the Zigbee dimmer module installed behind the wall -- you think about your living room lights.
+**A Device is what's on the network, an Equipment is what's in the room.** You never think about the Zigbee dimmer module installed behind the wall: you think about your living room lights.
 
 ![Equipments admin page grouped by zone and type](../screenshots/equipments-en.png)
 
@@ -21,7 +21,7 @@ Go to **Administration > Equipments** and click **Add Equipment**.
 
 !!! info "Type cannot be changed after creation"
 
-    Choose the type carefully -- it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
+    Choose the type carefully: it determines which devices are compatible and how the equipment is displayed. The one exception: a shutter, an awning, a door and a window can be switched into one another from the equipment's **Edit** form, since they bind the same way (see [Door](#access)).
 
 ### Step 2: Select devices
 
@@ -402,9 +402,9 @@ In the list, an equipment whose devices are all unreachable is marked « Disconn
 
 Click on any equipment to see its detail page. It puts what you use first and what you set up last:
 
-- **Use** -- the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
-- **Energy** -- on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
-- **Configuration** (administrators) -- one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
+- **Use**: the header names the type and the room (« Thermostat, Living room »), then the controls adapted to the equipment type (value, setpoint, mode, buttons), the timed command when one is set, the charging sessions of a car or a charger, and the **history chart**, opened on the main series over the last 24 hours (temperature for a thermostat, power for a charger, position for a shutter, power for a home battery, battery level for a car). Fine settings stay folded: a thermostat's **Other settings** (remembered open or closed per equipment), a charger's raw **Charger details**. Pick another series or range in the chart as before.
+- **Energy**: on a meter or a metered equipment, one card with the energy cumuls and the live electrical measures.
+- **Configuration** (administrators): one card at the bottom. Each setting is a folded row with where it stands (« Timed command · Disabled »): confirmation before action, order outcome, shared access, timed command, invert direction, already counted by, energy management, button actions, then the devices, history and bindings. A **?** next to a setting explains it. **Delete equipment** sits at the foot of this card; **Edit** stays in the header.
 
 The **back** link returns to where you came from: the room, the dashboard, a mode, the equipment list. Opened from a direct link, it goes to the equipment's room (« Back to Living room »). The sidebar and the breadcrumb follow the same rule: the page sits under **Maison › room**, and under Administration only when you opened it from the equipment or device list.
 
@@ -558,7 +558,7 @@ A disabled equipment behaves as if it weren't there for the engine, while stayin
 
 ### Deleting an equipment
 
-**Delete equipment** is at the foot of the **Configuration** card of the detail page. Deleting removes the equipment from Sowel. The underlying devices are **not** affected -- they remain available for new equipments.
+**Delete equipment** is at the foot of the **Configuration** card of the detail page. Deleting removes the equipment from Sowel. The underlying devices are **not** affected: they remain available for new equipments.
 
 !!! warning
 

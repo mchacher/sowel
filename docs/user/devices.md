@@ -4,7 +4,7 @@ Devices are everything wired to Sowel: a Zigbee bulb, a Shelly relay, a Netatmo 
 
 **A Device is what's on the network. An [Equipment](equipments.md) is what's in the room.**
 
-You will rarely manipulate devices directly -- they are the technical layer that everything else in Sowel sits on top of. But understanding what Sowel does to them is what explains why the rest works without glue code.
+You will rarely manipulate devices directly: they are the technical layer that everything else in Sowel sits on top of. But understanding what Sowel does to them is what explains why the rest works without glue code.
 
 ![Devices admin page — auto-discovered hardware across integrations](../screenshots/devices-en.png)
 
@@ -31,7 +31,7 @@ The data model is a closed list of about eighty **semantic categories** that mat
 
 The full list lives in the [technical reference](../technical/data-model/devices.md).
 
-A `temperature` is always a number in °C, and always the air inside a room. Water, soil, a device's own chip or a freezer have their own categories (`temperature_water`, `temperature_soil`, `temperature_device`, `temperature_other`), so they never blur a room's average. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0--255 or 0--100.
+A `temperature` is always a number in °C, and always the air inside a room. Water, soil, a device's own chip or a freezer have their own categories (`temperature_water`, `temperature_soil`, `temperature_device`, `temperature_other`), so they never blur a room's average. A `motion` is always a boolean. A `light_brightness` is always normalized to the same scale, regardless of whether the underlying device speaks 0 to 255 or 0 to 100.
 
 The consequence is simple: **the rest of Sowel doesn't care where the data comes from**. A zone that aggregates "average temperature" works whether the underlying sensors are Zigbee, LoRa, or a cloud API. A recipe that triggers on motion doesn't need to know which integration provided the signal.
 
@@ -41,11 +41,11 @@ The consequence is simple: **the rest of Sowel doesn't care where the data comes
 
 Every integration ships as a **plugin** distributed from GitHub:
 
-- `sowel-plugin-zigbee2mqtt` -- Zigbee devices via the Zigbee2MQTT bridge
-- `sowel-plugin-shelly` -- Shelly relays and meters
-- `sowel-plugin-netatmo-hc` -- Netatmo Home Coach (weather, air quality)
-- `sowel-plugin-panasonic-cc` -- Panasonic heat pumps via Comfort Cloud
-- `sowel-plugin-mcz-maestro` -- MCZ pellet stoves
+- `sowel-plugin-zigbee2mqtt`: Zigbee devices via the Zigbee2MQTT bridge
+- `sowel-plugin-shelly`: Shelly relays and meters
+- `sowel-plugin-netatmo-hc`: Netatmo Home Coach (weather, air quality)
+- `sowel-plugin-panasonic-cc`: Panasonic heat pumps via Comfort Cloud
+- `sowel-plugin-mcz-maestro`: MCZ pellet stoves
 - ... and so on
 
 Each plugin does three things:
@@ -74,7 +74,7 @@ You write no schema. You configure no binding rules. A new device shows up in **
 
 !!! info "What you actually do as a user"
 
-    Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...) -- and Sowel filters the device list to show only the compatible ones. Click. Done.
+    Most of the time, you never touch the devices page. You go straight to **Administration > Equipments**, click **Add Equipment**, choose a type ("Light (Dimmable)", "Motion Sensor", ...), and Sowel filters the device list to show only the compatible ones. Click. Done.
 
 ---
 
@@ -82,7 +82,7 @@ You write no schema. You configure no binding rules. A new device shows up in **
 
 Each device gets a UUID that stays with it. Sowel recognises it by its `(integrationId, sourceDeviceId)` pair and, for a Zigbee device, by its hardware address. The practical consequences:
 
-- **Rename a Zigbee device** in Zigbee2MQTT, or **re-pair it**, and it keeps the same UUID -- your equipments and recipes stay bound to it.
+- **Rename a Zigbee device** in Zigbee2MQTT, or **re-pair it**, and it keeps the same UUID: your equipments and recipes stay bound to it.
 - **Disable or remove a device** an equipment uses, and Sowel keeps it, offline, until it comes back or you delete it. See [When a device is renamed or disappears](equipments.md#device-gone).
 - **Migrate to a new Zigbee2MQTT instance** and, as long as the source device IDs are preserved, your home still works.
 - **Reinstall an integration plugin** and your devices come back with the same identities.
@@ -142,13 +142,13 @@ Most home automation tools ask you to write rules against raw protocol-specific 
   action: ...
 ```
 
-That works -- until you replace the Aqara sensor with a Tuya one, add a second sensor, or split the kitchen into a zone with three motion points. Now you have multiple alias rules, MQTT topics in your code, and a maintenance burden that grows with your hardware.
+That works, until you replace the Aqara sensor with a Tuya one, add a second sensor, or split the kitchen into a zone with three motion points. Now you have multiple alias rules, MQTT topics in your code, and a maintenance burden that grows with your hardware.
 
-Sowel sits one layer above that. Recipes and zones reference **categories and aliases** (`motion`, `temperature`, `state`), not topics or vendor-specific identifiers. The plugin does the translation work once, and everything you build on top -- equipments, zones, recipes -- keeps working when the hardware changes.
+Sowel sits one layer above that. Recipes and zones reference **categories and aliases** (`motion`, `temperature`, `state`), not topics or vendor-specific identifiers. The plugin does the translation work once, and everything you build on top (equipments, zones, recipes) keeps working when the hardware changes.
 
 !!! example "Same data, three sources"
 
-    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out -- nothing else needs to change.
+    A Zigbee bulb, a Shelly relay, and a Netatmo station all expose `temperature` the same way: same category, same unit, same equipment binding. Swap any one of them out: nothing else needs to change.
 
 ---
 
@@ -156,6 +156,6 @@ Sowel sits one layer above that. Recipes and zones reference **categories and al
 
 If you are writing or extending an integration plugin, the technical reference is here:
 
-- [Devices -- technical reference](../technical/data-model/devices.md) -- full type signatures, schema, category list
-- [Plugin Development](../technical/plugin-development.md) -- writing a plugin, registering devices, exposing data and orders
-- [Architecture](../technical/architecture.md) -- where devices fit in the reactive pipeline
+- [Devices: technical reference](../technical/data-model/devices.md): full type signatures, schema, category list
+- [Plugin Development](../technical/plugin-development.md): writing a plugin, registering devices, exposing data and orders
+- [Architecture](../technical/architecture.md): where devices fit in the reactive pipeline

@@ -26,7 +26,7 @@ Les sources personnelles permettent d'installer **vos propres plugins et recette
 
 ### Prérequis
 
-Une source personnelle est un **dépôt GitHub public** qui a au moins une release avec un asset `sowel-*.tar.gz` -- le packaging standard des plugins Sowel. Si vous écrivez votre première recette, le [guide de développement de recettes](../technical/recipe-development.fr.md) explique comment produire exactement cela.
+Une source personnelle est un **dépôt GitHub public** qui a au moins une release avec un asset `sowel-*.tar.gz` : le packaging standard des plugins Sowel. Si vous écrivez votre première recette, le [guide de développement de recettes](../technical/recipe-development.fr.md) explique comment produire exactement cela.
 
 ### Ajouter une source
 
@@ -46,7 +46,7 @@ Quand vous cliquez sur **Installer** pour un plugin personnel, Sowel télécharg
 
 !!! warning "Vous faites confiance au propriétaire du dépôt"
 
-    Personne ne relit le code d'un plugin personnel. Il s'exécute avec les mêmes privilèges que Sowel lui-même. N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance -- l'empreinte garantit que _ce que_ vous installez ne change jamais silencieusement, pas que le code est sûr.
+    Personne ne relit le code d'un plugin personnel. Il s'exécute avec les mêmes privilèges que Sowel lui-même. N'ajoutez que des dépôts que vous possédez ou en qui vous avez pleinement confiance : l'empreinte garantit que _ce que_ vous installez ne change jamais silencieusement, pas que le code est sûr.
 
 ### Retirer une source
 
@@ -66,7 +66,7 @@ Donc : ajoutez la source renommée, installez-la, puis désinstallez l'ancien pa
 
 Envie d'en construire un ? Les guides techniques couvrent tout le parcours, du squelette à la publication :
 
-- [Développement de recettes](../technical/recipe-development.fr.md) -- modèles d'automatisation
-- [Développement de plugins](../technical/plugin-development.fr.md) -- intégrations d'appareils, packaging et releases
+- [Développement de recettes](../technical/recipe-development.fr.md) : modèles d'automatisation
+- [Développement de plugins](../technical/plugin-development.fr.md) : intégrations d'appareils, packaging et releases
 
 Quand votre plugin mérite d'être partagé au-delà de chez vous, le niveau communautaire est l'étape suivante : une entrée au catalogue officiel, pour que n'importe quel utilisateur Sowel puisse l'installer depuis le store.
