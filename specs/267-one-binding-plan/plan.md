@@ -4,8 +4,8 @@ Starts once spec 266 is merged. One commit per line, all tests green at each one
 
 ## Tasks
 
-- [ ] 1. Move the plan and `freeCandidates` to `src/shared`, word for word, with re-exports. No line of the net moves
-- [ ] 2. Core: `insertEquipment`, `insertData`, `insertOrder`; `createWithAutoBindings` in one transaction, events after the commit, with today's rule. No line of the net moves
+- [x] 1. Move the plan and `freeCandidates` to `src/shared`, word for word, with re-exports. No line of the net moves
+- [x] 2. Core: `insertEquipment`, `insertData`, `insertOrder`; `createWithAutoBindings` in one transaction, events after the commit, with today's rule. No line of the net moves
 - [ ] 3. B5: the channel owned
 - [ ] 4. B6: the brightness of the channel
 - [ ] 5. B7: the order of a heater or a valve

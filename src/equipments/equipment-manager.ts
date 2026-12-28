@@ -596,6 +596,19 @@ export class EquipmentManager {
   // ============================================================
 
   create(input: CreateEquipmentInput): Equipment {
+    const equipment = this.insertEquipment(input);
+    this.announceCreated(equipment);
+    return equipment;
+  }
+
+  private announceCreated(equipment: Equipment): void {
+    const { id, name, type } = equipment;
+    this.logger.info({ equipmentId: id, name, type }, "Equipment created");
+    this.eventBus.emit({ type: "equipment.created", equipment });
+  }
+
+  /** Checks and writes, and tells nobody: the caller may still roll back. */
+  private insertEquipment(input: CreateEquipmentInput): Equipment {
     if (!VALID_EQUIPMENT_TYPES.has(input.type)) {
       throw new EquipmentError(`Invalid equipment type: ${input.type}`, 400);
     }
@@ -637,14 +650,13 @@ export class EquipmentManager {
       invertDirection: input.invertDirection ? 1 : 0,
     });
 
-    const equipment = this.getById(id)!;
-    this.logger.info({ equipmentId: id, name: input.name, type: input.type }, "Equipment created");
-    this.eventBus.emit({ type: "equipment.created", equipment });
-    return equipment;
+    return this.getById(id)!;
   }
 
   /**
-   * Create equipment and auto-bind all data/orders from the given devices.
+   * Create equipment and auto-bind all data/orders from the given devices, in
+   * one transaction (spec 267): an error leaves no equipment, and the events
+   * come after the commit.
    * Data keys get a binding with alias = key name.
    * Order keys get a binding with alias = "command" (gate) or key name (other types).
    */
@@ -659,8 +671,21 @@ export class EquipmentManager {
     }
     const batteryData =
       input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
-    const equipment = this.create(input);
+    const equipment = this.db.transaction(() => {
+      const created = this.insertEquipment(input);
+      this.bindDevices(created, input, batteryData);
+      return created;
+    })();
+    this.announceCreated(equipment);
+    this.emitEquipmentUpdated(equipment.id);
+    return this.getByIdWithDetails(equipment.id)!;
+  }
 
+  private bindDevices(
+    equipment: Equipment,
+    input: { type: EquipmentType; deviceIds: string[] },
+    batteryData: Set<string> | null,
+  ): void {
     const devices = input.deviceIds.flatMap((deviceId) => {
       const device = this.deviceManager.getByIdWithDetails(deviceId);
       if (device) return [device];
@@ -710,7 +735,8 @@ export class EquipmentManager {
             try {
               bind(n === 1 ? alias : `${alias}_${n}`);
               return;
-            } catch {
+            } catch (err) {
+              if (!(err instanceof EquipmentError)) throw err;
               // taken: next number
             }
           }
@@ -719,13 +745,15 @@ export class EquipmentManager {
         }
         try {
           bind(alias);
-        } catch {
+        } catch (err) {
+          if (!(err instanceof EquipmentError)) throw err;
           // Alias conflict (same key from multiple devices, or a contract alias
           // already taken): fall back to the key, then skip.
           if (alias === key) return;
           try {
             bind(key);
-          } catch {
+          } catch (err2) {
+            if (!(err2 instanceof EquipmentError)) throw err2;
             // already bound under its key too
           }
         }
@@ -753,7 +781,7 @@ export class EquipmentManager {
               ? mediaPlayerAlias(data.category)
               : contractAlias(data.category)) ??
           data.key;
-        bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
+        bindWithFallback((a) => this.insertData(equipment, data.id, a), alias, data.key);
       }
 
       // Bind all device orders (commands)
@@ -779,11 +807,9 @@ export class EquipmentManager {
                 ? plugRelayAlias(input.type)
                 : contractAlias(order.category)) ??
               order.key);
-        bindWithFallback((a) => this.addOrderBinding(equipment.id, order.id, a), alias, order.key);
+        bindWithFallback((a) => this.insertOrder(equipment, order.id, a), alias, order.key);
       }
     }
-
-    return this.getByIdWithDetails(equipment.id)!;
   }
 
   getById(id: string): Equipment | null {
@@ -1265,6 +1291,15 @@ export class EquipmentManager {
     if (!equipment) {
       throw new EquipmentError("Equipment not found", 404);
     }
+    const binding = this.insertData(equipment, deviceDataId, alias);
+    this.logger.info({ equipmentId, alias, deviceDataId }, "DataBinding added");
+    this.emitEquipmentUpdated(equipmentId);
+    return binding;
+  }
+
+  /** Checks and writes one reading, and tells nobody: the caller may still roll back. */
+  private insertData(equipment: Equipment, deviceDataId: string, alias: string): DataBinding {
+    const equipmentId = equipment.id;
     this.refuseMirrored(equipment);
     if (!this.stmts.checkDeviceDataExists.get(deviceDataId)) {
       throw new EquipmentError(`DeviceData not found: ${deviceDataId}`, 404);
@@ -1286,9 +1321,6 @@ export class EquipmentManager {
       }
       throw err;
     }
-
-    this.logger.info({ equipmentId, alias, deviceDataId }, "DataBinding added");
-    this.emitEquipmentUpdated(equipmentId);
     return { id, equipmentId, deviceDataId, alias };
   }
 
@@ -1593,6 +1625,15 @@ export class EquipmentManager {
     if (!equipment) {
       throw new EquipmentError("Equipment not found", 404);
     }
+    const binding = this.insertOrder(equipment, deviceOrderId, alias);
+    this.logger.info({ equipmentId, alias, deviceOrderId }, "OrderBinding added");
+    this.emitEquipmentUpdated(equipmentId);
+    return binding;
+  }
+
+  /** The same for one order. */
+  private insertOrder(equipment: Equipment, deviceOrderId: string, alias: string): OrderBinding {
+    const equipmentId = equipment.id;
     this.refuseMirrored(equipment);
     if (!this.stmts.checkDeviceOrderExists.get(deviceOrderId)) {
       throw new EquipmentError(`DeviceOrder not found: ${deviceOrderId}`, 404);
@@ -1639,9 +1680,6 @@ export class EquipmentManager {
       }
       throw err;
     }
-
-    this.logger.info({ equipmentId, alias, deviceOrderId, categoryOverride }, "OrderBinding added");
-    this.emitEquipmentUpdated(equipmentId);
     return { id, equipmentId, deviceOrderId, alias };
   }
 

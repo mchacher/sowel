@@ -67,7 +67,7 @@ const emptyDatabase = ((): (() => Database.Database) => {
 const written = (target: string, value: unknown) => `${target}=${JSON.stringify(value)}`;
 
 export class House {
-  private readonly db = emptyDatabase();
+  readonly db: Database.Database = emptyDatabase();
   readonly bus = new EventBus(logger);
   readonly devices = new DeviceManager(this.db, this.bus, logger);
   readonly zones = new ZoneManager(this.db, this.bus, logger);
