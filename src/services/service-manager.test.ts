@@ -1607,6 +1607,35 @@ describe("ServiceManager", () => {
       expect(auth.verifyApiToken(given())?.userId).toBe(admin);
     });
 
+    it("keeps the current token when restored in the middle of an update", async () => {
+      const id = await install(other);
+      const token = given();
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      docker.createContainer = async () => {
+        throw new Error("refused");
+      };
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).state).toBe("error");
+      const { rollback } = db.prepare("SELECT rollback FROM managed_service_instances").get() as {
+        rollback: string;
+      };
+      expect(rollback).not.toContain("$sowel");
+
+      const saved = join(snapshotDir, "export");
+      await manager.exportData(saved);
+      cpSync(saved, join(snapshotDir, "restore"), { recursive: true });
+      docker = new FakeDocker();
+      manager.stop();
+      manager = make({ tokens: auth });
+      await manager.start();
+
+      expect(manager.get(id)).toMatchObject({ state: "running", pendingUpdate: null });
+      expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
     it("revokes it when the new version asks for none", async () => {
       const id = await install(other);
       entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
