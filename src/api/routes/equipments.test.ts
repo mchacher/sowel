@@ -19,6 +19,8 @@ interface FixtureEq {
     type?: string;
     value?: unknown;
     lastUpdated?: string | null;
+    deviceOffline?: true;
+    contradicted?: true;
   }>;
 }
 function makeManager(fixture: FixtureEq[]) {
@@ -1509,6 +1511,11 @@ describe("GET /api/v1/equipments: a home battery's reading (spec 258)", () => {
     ["a battery that never reported", battery([power(null, null)]), null],
     ["a level alone", battery([level(ago(1000))]), null],
     ["no binding", battery([], "offline"), null],
+    [
+      "a power the other meters contradict",
+      battery([{ ...power(1850, ago(1000), 2 * MIN), contradicted: true }]),
+      false,
+    ],
     // The power of a separate meter, the level of the battery's own device.
     [
       "a silent meter beside a talking battery",
@@ -1516,8 +1523,19 @@ describe("GET /api/v1/equipments: a home battery's reading (spec 258)", () => {
       false,
     ],
     [
+      "an offline meter beside a talking battery",
+      battery(
+        [level(ago(1000)), { ...power(1850, ago(1000), 2 * MIN), deviceOffline: true }],
+        "degraded",
+      ),
+      false,
+    ],
+    [
       "a talking meter beside a lost battery",
-      battery([level(ago(60 * MIN)), power(1850, ago(1000), 2 * MIN)], "degraded"),
+      battery(
+        [{ ...level(ago(60 * MIN)), deviceOffline: true }, power(1850, ago(1000), 2 * MIN)],
+        "degraded",
+      ),
       true,
     ],
   ])("%s", async (_case, eq, expected) => {
