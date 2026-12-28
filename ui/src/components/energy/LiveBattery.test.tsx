@@ -161,7 +161,8 @@ describe("Live with a home battery", () => {
     expect(lit()).toEqual(["leftToFocal", "rightToFocal"]);
     // 900 + 300, not the 1840 W with a discharge nobody confirms.
     expect(node("focal").textContent).toMatch(/1\.2\s?kW/);
-    expect(screen.getByRole("img", { name: /^1\.2\skW, a 50%/ })).toBeTruthy();
+    // The breakdown has no whole to share.
+    expect(screen.getByRole("img", { name: /^No battery reading, a 600\sW$/ })).toBeTruthy();
     expect(headline()).toBe(
       "Grid import900WNo reading from the battery: the consumption shown may be wrong.",
     );
@@ -283,6 +284,48 @@ describe("Live with a home battery", () => {
     expect(node("bottom").textContent).not.toMatch(/1\.9/);
     expect(screen.getByText(banner)).toBeTruthy();
     expect(headline()).toContain(sentence);
+  });
+
+  it("shows the level of a contradicted battery without an age, which would vouch for it", () => {
+    const bat = battery(1900);
+    bat.dataBindings[0].contradicted = true;
+    live(grid(2500), sun(0), bat);
+    expect(node("bottom").textContent).toMatch(/^Battery–64\s?%$/);
+  });
+
+  const silent = {
+    contradicted: () => {
+      const bat = battery(1900);
+      bat.dataBindings[0].contradicted = true;
+      return bat;
+    },
+    offline: () => {
+      const bat = battery(1900);
+      bat.dataBindings[0].deviceOffline = true;
+      return bat;
+    },
+    late: () => battery(1900, 64, 25 * 60_000),
+  };
+  it.each([
+    ["contradicted", 0],
+    ["contradicted", 2500],
+    ["offline", 0],
+    ["late", 0],
+  ] as const)("a %s battery, grid at %s W: the breakdown has no whole", (state, w) => {
+    live(grid(w), sun(0), silent[state](), load("Heater", 1200));
+    const body = screen.getByTestId("breakdown-body");
+    expect(body.textContent).toMatch(/^No battery readingHeater1\.2\s?kW$/);
+    expect(within(body).getByRole("img").getAttribute("aria-label")).toMatch(
+      /^No battery reading, Heater 1\.2\s?kW$/,
+    );
+  });
+
+  it("the breakdown says idle or gives shares when the total is known", () => {
+    const idle = live(grid(0), sun(0), load("Heater", 0));
+    expect(screen.getByTestId("breakdown-body").textContent).toContain("House idle");
+    idle.unmount();
+    live(grid(2400), sun(0), battery(0), load("Heater", 1200));
+    expect(screen.getByTestId("breakdown-body").textContent).toMatch(/Heater1\.2\s?kW50\s?%/);
   });
 
   it("names the battery in the banner when it goes silent, at rest too", () => {

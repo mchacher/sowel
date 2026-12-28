@@ -198,6 +198,7 @@ export function LiveEnergyPage() {
               <LiveSubmeterBreakdown
                 house={house}
                 hasMainMeter={gridEqs.length > 0}
+                batterySilent={battery !== null && !battery.fresh}
                 className="order-3 lg:order-none lg:flex-1"
               />
               <PhaseBreakdown gridEquipments={gridEqs} className="order-2 lg:order-none" />
@@ -220,6 +221,13 @@ const SOURCE_LABEL: Record<LiveSource, string> = {
   solar: "energy.live.label.production",
 };
 
+const MODE_ICON = {
+  offline: WifiOff,
+  frozen: Snowflake,
+  contradicted: TriangleAlert,
+  stale: Clock,
+};
+
 /**
  * One line per affected source, each carrying its own age (#854). A grid meter
  * off the network for 20 minutes and a production reading 3 minutes old are
@@ -228,6 +236,7 @@ const SOURCE_LABEL: Record<LiveSource, string> = {
  */
 function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
   const { t } = useTranslation();
+  const Icon = MODE_ICON[entry.mode];
   const source = t(SOURCE_LABEL[entry.source]);
   const when = formatRelative(entry.since, t);
   const key =
@@ -249,15 +258,7 @@ function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
       }`}
       role="status"
     >
-      {entry.mode === "offline" ? (
-        <WifiOff size={16} strokeWidth={1.75} />
-      ) : entry.mode === "frozen" ? (
-        <Snowflake size={16} strokeWidth={1.75} />
-      ) : entry.mode === "contradicted" ? (
-        <TriangleAlert size={16} strokeWidth={1.75} />
-      ) : (
-        <Clock size={16} strokeWidth={1.75} />
-      )}
+      <Icon size={16} strokeWidth={1.75} className="shrink-0" />
       <span className="font-medium">{t(key, { source, when })}</span>
     </div>
   );
@@ -517,7 +518,9 @@ function LiveDiagram({
 /** The fourth node (spec 258): what the battery does now, and how full it is. */
 function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
   const power = battery.fresh ? nodePower(battery.powerW) : { value: EMPTY, unit: "" };
-  const age = battery.fresh || battery.powerW === null ? "" : formatRelative(battery.reportedAt, t);
+  // The age of a contradicted reading would say that it is a good one.
+  const dated = !battery.fresh && !battery.contradicted && battery.powerW !== null;
+  const age = dated ? formatRelative(battery.reportedAt, t) : "";
   const word = !battery.fresh
     ? age && t("reading.ago", { age })
     : battery.state && homeBatteryStateWord(battery.state, battery.level, t).toLocaleLowerCase();

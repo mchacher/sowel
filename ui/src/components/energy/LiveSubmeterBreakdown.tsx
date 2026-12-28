@@ -48,6 +48,8 @@ interface Props {
   house: number | null;
   /** True when a `main_energy_meter` exists. Controls "Autre" rendering. */
   hasMainMeter: boolean;
+  /** The home battery gives no usable reading: what the house draws is unknown. */
+  batterySilent?: boolean;
   /** Placement classes from the page's grid (spec 197, FR-E3.1). */
   className?: string;
 }
@@ -59,7 +61,12 @@ interface Props {
  */
 const POWER = { step: 5 } as const;
 
-export function LiveSubmeterBreakdown({ house, hasMainMeter, className }: Props) {
+export function LiveSubmeterBreakdown({
+  house,
+  hasMainMeter,
+  batterySilent = false,
+  className,
+}: Props) {
   const { t } = useTranslation();
   const equipments = useEquipments((s) => s.equipments);
   const zoneTree = useZones((s) => s.tree);
@@ -87,11 +94,14 @@ export function LiveSubmeterBreakdown({ house, hasMainMeter, className }: Props)
   // Without a main meter, the donut represents the sum of all submeters
   // (no residual segment, consistent with spec 091 acceptance criterion).
   const total = hasMainMeter ? Math.max(0, house ?? 0) : submeterSum;
-  const other = hasMainMeter ? computeOther(total, partitionRows) : 0;
-  const overshoot = hasMainMeter && submeterSum > total * (1 + OVERSHOOT_RATIO);
-  const hasStale = rows.some((r) => r.unknown === "stale");
+  // Spec 258 — grid plus sun leaves the battery out: no whole, so no share.
+  const unknown = hasMainMeter && batterySilent;
+  const other = hasMainMeter && !unknown ? computeOther(total, partitionRows) : 0;
+  const overshoot = hasMainMeter && !unknown && submeterSum > total * (1 + OVERSHOOT_RATIO);
+  const hasStale = !unknown && rows.some((r) => r.unknown === "stale");
 
-  const isIdle = total < IDLE_THRESHOLD_W;
+  const isIdle = unknown || total < IDLE_THRESHOLD_W;
+  const idleLabel = t(unknown ? "energy.live.headline.unknown" : "energy.live.breakdown.houseIdle");
   // Spec 197 (FR-E3.2) — the appliances at 0 W fold into one line; the
   // donut follows the list, so its segments are the active rows then Autre.
   const { active, stopped } = splitStoppedRows(partitionRows);
@@ -114,15 +124,21 @@ export function LiveSubmeterBreakdown({ house, hasMainMeter, className }: Props)
         <div className="flex flex-col items-center gap-6">
           <Donut
             segments={segments}
-            totalLabel={isIdle ? t("energy.live.breakdown.houseIdle") : t_total.value}
+            totalLabel={isIdle ? idleLabel : t_total.value}
             totalUnit={isIdle ? null : t_total.unit}
-            ariaLabel={buildAriaLabel(t, partitionRows, other, total, hasMainMeter)}
+            ariaLabel={buildAriaLabel(
+              t,
+              partitionRows,
+              other,
+              unknown ? null : total,
+              hasMainMeter,
+            )}
             idle={isIdle}
           />
 
           <div className="w-full flex flex-col gap-2" data-testid="breakdown-legend">
             {active.map((row) => (
-              <LegendRow key={row.id} row={row} total={total} t={t} />
+              <LegendRow key={row.id} row={row} total={unknown ? null : total} t={t} />
             ))}
             {/* « Autre » is the unmetered part, often the largest: a full row,
               last, saying what it is (spec 197, FR-E3.2). */}
@@ -316,7 +332,7 @@ function LegendRow({
   t,
 }: {
   row: SubmeterRow;
-  /** Spec 179 — null for a separate-supply row: no whole, so no share. */
+  /** Null without a whole, so no share: a separate supply (spec 179), a silent battery. */
   total: number | null;
   t: Translate;
 }) {
@@ -369,10 +385,11 @@ function buildAriaLabel(
   t: Translate,
   rows: SubmeterRow[],
   other: number,
-  total: number,
+  /** Null when the house's consumption is unknown. */
+  total: number | null,
   hasMainMeter: boolean,
 ): string {
-  const parts = [formatPower(total, POWER)];
+  const parts = [total === null ? t("energy.live.headline.unknown") : formatPower(total, POWER)];
   for (const r of rows) {
     if (r.power === null) {
       // A screen reader gets the same answer the sighted reader does: this row
@@ -386,9 +403,10 @@ function buildAriaLabel(
       if (why) parts.push(`${r.name} ${why}`);
       continue;
     }
-    parts.push(`${r.name} ${formatPercent(sharePercent(r.power, total) ?? 0)}`);
+    const share = total === null ? null : formatPercent(sharePercent(r.power, total) ?? 0);
+    parts.push(`${r.name} ${share ?? formatPower(r.power, POWER)}`);
   }
-  if (hasMainMeter && other > 0) {
+  if (hasMainMeter && total !== null && other > 0) {
     const pct = sharePercent(other, total);
     if (pct !== null) parts.push(`${t("energy.live.breakdown.other")} ${formatPercent(pct)}`);
   }
