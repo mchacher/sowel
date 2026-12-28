@@ -44,7 +44,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Feat (devices): **« Measures only » on a device's page** (spec 263, #1633). None of its commands can be bound any more: a plug that measures a freezer can no longer cut it.
 - Feat (ui): **new icons** for audio, home batteries and inverters (spec 260, #1595). An icon you had already picked for a UPS now shows on a computer too.
 - New community plugin: **Smart Life / Tuya** (#1590), by @luca95b, for metering plugs and thermostats.
-- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The second kind gets its own token when it is installed (spec 269, #1639): it can only read the equipments and the zones and send them commands, and it is revoked when you uninstall the service. Sowel's backup then holds that token, so keep your backups private. The services you have do not change.
+- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The second kind gets its own token when it is installed (spec 269, #1639, #1650): it can only read the equipments and the zones and send them commands, and it is revoked when you uninstall the service. Sowel's backup then holds that token, so keep your backups private. The services you have do not change.
 
 **Fixed**
 
@@ -67,6 +67,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Fix (energy): the hour repeated in October has its own point (#1603).
 - Fix (zones): a room's figures follow at once when a device goes offline or an equipment moves (#1468).
 - Fix (ui): an offline equipment steps back in grey instead of red (#1588), and a newly found device shows without reloading the page (#1597).
+- Fix (services): when a service does not start, **its passwords no longer show in the error message**, nor in Sowel's logs (#1650).
 - Perf: the energy pages of a home with many meters ask InfluxDB up to five times less (#1636), and the first page loads less code (#1637).
 
 **For plugin authors**
