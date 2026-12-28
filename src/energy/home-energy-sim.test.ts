@@ -5,6 +5,10 @@
  * and records the reference of today's code. The recordings in
  * `__fixtures__/home-sim/` must not move: a change there is a change for every
  * house without a battery (AC1).
+ *
+ * Moved once, on purpose: `three-loads`, by spec 270. The recording held the
+ * defect it corrects (the pump stopped twice for the heater, and the car granted
+ * for nine minutes on the watts meant for it).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

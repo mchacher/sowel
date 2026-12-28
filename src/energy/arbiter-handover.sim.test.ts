@@ -47,22 +47,28 @@ describe("a load that keeps drawing after its stop", () => {
   /** The small load runs from 8:00; at 10:00 the sun covers the big one alone. */
   const SUN = spare([8, 900], [10, 2100]);
 
+  // Without a reading nor a declared delay, the arbiter cannot know (spec 270).
   it.each([
-    ["with its shutdown delay declared", 1500],
-    ["with no shutdown delay declared", 0],
-  ])("20 minutes, %s: the big load starts, the small one does not loop", (_name, releaseDelayS) => {
-    const house = sim({
-      solarW: SUN,
-      loads: [HIGH, { id: "low", watts: 550, inertiaS: 1200, profile: { releaseDelayS } }],
-    });
-    house.runUntil(14).stop();
-    expect(revoked(house)).toEqual(["low"]);
-    expect(house.runs("low")).toHaveLength(1);
-    expect(house.runs("high")).toHaveLength(1);
-    // Two minutes of hold, twenty of tail, then the average and its own hold.
-    expect(starts(house, "high")[0]).toBeGreaterThan(10 + 20 * MIN);
-    expect(starts(house, "high")[0]).toBeLessThan(10 + 30 * MIN);
-  });
+    ["with its shutdown delay declared", 1500, false],
+    ["with no shutdown delay declared", 0, false],
+    ["without a power reading, its delay declared", 1500, true],
+  ])(
+    "20 minutes, %s: the big load starts, the small one does not loop",
+    (_n, delayS, unmetered) => {
+      const low = { id: "low", watts: 550, inertiaS: 1200, unmetered };
+      const house = sim({
+        solarW: SUN,
+        loads: [HIGH, { ...low, profile: { releaseDelayS: delayS } }],
+      });
+      house.runUntil(14).stop();
+      expect(revoked(house)).toEqual(["low"]);
+      expect(house.runs("low")).toHaveLength(1);
+      expect(house.runs("high")).toHaveLength(1);
+      // Two minutes of hold, twenty of tail, then the average and its own hold.
+      expect(starts(house, "high")[0]).toBeGreaterThan(10 + 20 * MIN);
+      expect(starts(house, "high")[0]).toBeLessThan(10 + 30 * MIN);
+    },
+  );
 });
 
 describe("an average day", () => {
@@ -348,6 +354,54 @@ describe("a load that follows a budget", () => {
     h.runUntil(12).stop();
     expect(revoked(h)).toEqual([]);
     expect(h.runs("car")).toHaveLength(1);
+  });
+});
+
+describe("a load that follows a budget, above the two others", () => {
+  const CAR: SimLoadOptions = {
+    id: "car",
+    type: "ev_charger",
+    watts: 3680,
+    modulation: { minW: 1380, maxW: 3680, stepW: 230 },
+  };
+  const house = (solarW: (h: number) => number) =>
+    sim({
+      solarW,
+      loads: [CAR, { id: "high", watts: 700, wants: from(10) }, { id: "low", watts: 800 }],
+    });
+
+  it("does not take the watts kept for the waiting one", () => {
+    const h = house(spare([8, 2500]));
+    h.runUntil(14).stop();
+    expect(revoked(h)).toEqual(["low"]);
+    expect(starts(h, "high")).toHaveLength(1);
+    expect(starts(h, "high")[0]).toBeLessThan(10 + 8 * MIN);
+  });
+
+  it("takes them once the wait has failed, and nothing is stopped again", () => {
+    let stoppedAt = Infinity;
+    const h: HomeEnergySim = house((now) => spare([8, 2500])(now) - (now < stoppedAt ? 0 : 300));
+    h.runUntil(10.1, (now) => {
+      if (stoppedAt === Infinity && revoked(h).length > 0) stoppedAt = now;
+    });
+    const kept = h.loadDrawW("car");
+    h.runUntil(14).stop();
+    expect(h.loadDrawW("car")).toBeGreaterThan(kept + 400);
+    expect(h.runs("high")).toEqual([]);
+    expect(revoked(h)).toEqual(["low"]);
+  });
+
+  it("is still turned down, and released, when the sun goes during the wait", () => {
+    let stoppedAt = Infinity;
+    const h: HomeEnergySim = house(
+      (now) => spare([8, 2500], [10.1, 1000])(now) - (now < stoppedAt ? 0 : 1000),
+    );
+    h.runUntil(10.1, (now) => {
+      if (stoppedAt === Infinity && revoked(h).length > 0) stoppedAt = now;
+    });
+    expect(h.loadDrawW("car")).toBeLessThan(1400);
+    h.runUntil(11).stop();
+    expect(revoked(h, "surplus-deficit")).toEqual(["car"]);
   });
 });
 

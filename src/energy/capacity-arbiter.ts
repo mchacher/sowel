@@ -2466,7 +2466,9 @@ export class CapacityArbiter {
         // The hold only counts once the previous change has settled: counted
         // during it, the meter EMA still shows part of the last step as
         // surplus, and the raise overshot and came back (review).
-        if (settling || this.battery?.reading.offline) mod.raiseSince = null;
+        // Spec 270: nor with the watts kept for the claim loads were stopped
+        // for, whatever this one's rank: they are not a surplus.
+        if (settling || this.handover || this.battery?.reading.offline) mod.raiseSince = null;
         else {
           mod.raiseSince ??= now;
           if (now - mod.raiseSince >= holdMs) next = budgetOnGrid(mod.range, ideal);
