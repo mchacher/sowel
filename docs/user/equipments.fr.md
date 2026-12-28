@@ -60,6 +60,8 @@ Une prise qui **ne mesure rien** compte comme un module, comme une applique sur 
 
 ## Types d'équipements
 
+Sowel a une liste fermée de types. Chaque équipement de la maison en a un, qui décide des commandes affichées et des données attendues. La [page des contrats](../technical/data-model/contracts.md) détaille ce que chaque type lit et accepte.
+
 ### Familles { #families }
 
 Chaque type appartient à une **famille** : ce sur quoi l'équipement agit ou ce qu'il mesure. La vue d'une pièce regroupe les équipements par famille, une section chacune, qui porte son nom, et la famille colore le titre de la section et le carré de l'icône de l'équipement.

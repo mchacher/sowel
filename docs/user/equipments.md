@@ -60,7 +60,7 @@ A plug that **measures nothing** counts as a module, like a wall lamp on its own
 
 ## Equipment types
 
-Sowel ships a closed catalogue of equipment types. Every equipment in your home is one of these, and the type drives both the UI controls and the expected data shape.
+Sowel ships a closed catalogue of equipment types. Every equipment in your home is one of these, and the type drives both the UI controls and the expected data shape. The [contracts page](../technical/data-model/contracts.md) lists everything each type reads and accepts.
 
 ### Families { #families }
 

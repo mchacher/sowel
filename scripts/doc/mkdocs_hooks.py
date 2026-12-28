@@ -70,6 +70,11 @@ def _method_cell(content):
     )
 
 
+def _breakable(name):
+    """A name too long for its column breaks after an underscore, not anywhere."""
+    return name.replace("_", "_<wbr>")
+
+
 def _table(match):
     html = match.group(0)
     names = [_text(cell) for cell in HEAD_CELL.findall(html)]
@@ -86,9 +91,9 @@ def _table(match):
             if method:
                 return f"<td{attributes} data-bare>{method}</td>"
             content = CODE.sub(
-                lambda code: f'<code class="sowel-long">{code.group(1)}</code>'
+                lambda code: f'<code class="sowel-long">{_breakable(code.group(1))}</code>'
                 if len(code.group(1)) > LONG_NAME
-                else code.group(0),
+                else f"<code>{_breakable(code.group(1))}</code>",
                 content,
             )
             label = f' data-label="{label}"' if label else ""
