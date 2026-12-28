@@ -7,7 +7,7 @@
  * parent page subscribes to.
  */
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
@@ -101,7 +101,14 @@ export function LiveSubmeterBreakdown({
   const hasStale = !unknown && rows.some((r) => r.unknown === "stale");
 
   const isIdle = unknown || total < IDLE_THRESHOLD_W;
-  const idleLabel = t(unknown ? "energy.live.headline.unknown" : "energy.live.breakdown.houseIdle");
+  const idleLabel = unknown ? (
+    // On two lines: longer than the hole of the ring.
+    <span className="block w-20 sm:w-24 text-caption sm:text-small">
+      {t("energy.live.headline.unknown")}
+    </span>
+  ) : (
+    t("energy.live.breakdown.houseIdle")
+  );
   // Spec 197 (FR-E3.2) — the appliances at 0 W fold into one line; the
   // donut follows the list, so its segments are the active rows then Autre.
   const { active, stopped } = splitStoppedRows(partitionRows);
@@ -247,7 +254,7 @@ function Donut({
   idle,
 }: {
   segments: DonutSegment[];
-  totalLabel: string;
+  totalLabel: ReactNode;
   totalUnit: string | null;
   ariaLabel: string;
   idle: boolean;
