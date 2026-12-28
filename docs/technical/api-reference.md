@@ -249,7 +249,7 @@ An order that failed because its integration was down is sent again if the integ
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 
-**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light.
+**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light, on when one of them is; a channel whose device is offline does not count, unless all are (spec 266).
 
 **Gates** driven by a single impulse get it only when the known state says it moves them the requested way, so they need a state sensor. After an impulse from any source (tile, recipe, order), another one through an intent waits 60 s. The lock starts with the order, holds if the send fails and survives a restart. A gate whose trigger has its own open and close values takes them directly.
 
@@ -318,6 +318,14 @@ An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it
 
 The field is absent the rest of the time.
 
+### A light on several modules (spec 266)
+
+`POST /equipments/:id/orders/:alias` drives the one binding it names. To switch a light bound to several modules as a whole, send an intent (`turn_on`, `turn_off`, `toggle`) or a zone order, or one order per binding of category `toggle_power`, as the interface does.
+
+An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light: a device that measures and neither dims nor colours, beside one that dims or colours, or beside a relay that measures nothing. The interface and the recipe helpers do not count it as a module. When it is the light's first `toggle_power` order, they send that order alone, as for a light with one device. Zone orders and intents drive it in every case. The field is absent the rest of the time.
+
+`allLightsBrightness` takes its value on the scale of each light's first dimmer. The light's other dimmers get the same proportion of their own.
+
 ### Equipment status (spec 116)
 
 `GET /equipments` and `GET /equipments/:id` include two derived fields:
@@ -326,7 +334,7 @@ The field is absent the rest of the time.
   - `offline`: every bound device is `offline`, OR the equipment has no device bindings.
   - `degraded`: at least one device is `offline`, OR at least one streaming binding (`power`, `temperature`, etc.) has not been refreshed within its category timeout. A device's own `battery` and internal `temperature_device` are not judged on freshness (#1242): they arrive with other events or on change only, so their age says nothing about the equipment.
   - `online`: everything healthy.
-- `statusReason?: { offlineDevices: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
+- `statusReason?: { offlineDevices: string[]; offlineDeviceIds?: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
 
 Each entry of `dataBindings[]` also gains `stale: boolean`. Only streaming categories ever flip to `true`; event-based categories (motion, contact_door, action, on_off_state, shutter_position, etc.) are always `false`.
 

@@ -143,7 +143,10 @@ describe.each(SURFACES)("offline tile, %s", (_surface, mobile) => {
   });
 
   it.each(["online", "degraded"] as const)("%s: the ordinary tile, which switches", (status) => {
-    const tile = show(make("light_onoff", { status })).querySelector(".card") as HTMLElement;
+    // One relay: a light with several is sent an order for each (spec 266).
+    const orderBindings = make("light_onoff").orderBindings.slice(0, 1);
+    const light = make("light_onoff", { status, orderBindings });
+    const tile = show(light).querySelector(".card") as HTMLElement;
     expect(screen.queryByText("Disconnected")).toBeNull();
     expect(tile.className).not.toContain(OFFLINE_CARD);
     fireEvent.click(tile);

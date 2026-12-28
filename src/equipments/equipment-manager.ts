@@ -35,6 +35,7 @@ import type {
   AnnexOrderDispatcher,
   AnnexOrderResult,
 } from "../shared/types.js";
+import { METERING_CATEGORIES } from "../shared/constants.js";
 import { maskPrivateValue } from "../shared/private-values.js";
 import {
   computeBindingCandidates,
@@ -44,7 +45,14 @@ import {
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
-import { bindsOnOffOf, plugRelayAlias, withoutPlugRelay } from "../shared/own-on-off.js";
+import {
+  bindsOnOffOf,
+  LAMP_ORDERS,
+  markPlugOrders,
+  plugRelayAlias,
+  withoutPlugRelay,
+} from "../shared/own-on-off.js";
+import { dimmerSends } from "../shared/light-modules.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -243,6 +251,9 @@ export function isKnownEquipmentType(type: string): type is EquipmentType {
 // Equipment Manager
 // ============================================================
 
+const sqlList = (words: ReadonlySet<string>): string =>
+  [...words].map((word) => `'${word}'`).join(", ");
+
 export class EquipmentManager {
   private db: Database.Database;
   private logger: Logger;
@@ -414,6 +425,14 @@ export class EquipmentManager {
            JOIN devices d ON d.id = dd.device_id
            WHERE db.equipment_id = ? AND d.measures_only = 1)`,
       ),
+      // Spec 266 — what a light's device is, whatever the equipment binds of it.
+      lightDevice: this.db.prepare(
+        `SELECT
+           EXISTS (SELECT 1 FROM device_data WHERE device_id = @id AND type = 'number'
+                   AND category IN (${sqlList(METERING_CATEGORIES)})) AS measures,
+           EXISTS (SELECT 1 FROM device_orders WHERE device_id = @id
+                   AND category IN (${sqlList(LAMP_ORDERS)})) AS dims`,
+      ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
       ),
@@ -472,6 +491,10 @@ export class EquipmentManager {
         "SELECT COUNT(*) as count FROM equipments WHERE zone_id = ?",
       ),
 
+      // Spec 266 — the bindings of an equipment come back by alias. Whoever takes
+      // « the first one » relies on it: this is the order SQLite followed through
+      // the index of the UNIQUE constraint, before it was written here.
+
       // DataBinding
       insertDataBinding: this.db.prepare(
         `INSERT INTO data_bindings (id, equipment_id, device_data_id, alias, category_override)
@@ -480,10 +503,10 @@ export class EquipmentManager {
       deleteDataBinding: this.db.prepare("DELETE FROM data_bindings WHERE id = ?"),
       getDataBindingById: this.db.prepare("SELECT * FROM data_bindings WHERE id = ?"),
       getDataBindingsByEquipment: this.db.prepare(
-        "SELECT * FROM data_bindings WHERE equipment_id = ?",
+        "SELECT * FROM data_bindings WHERE equipment_id = ? ORDER BY alias, rowid",
       ),
       getDataBindingsByDeviceData: this.db.prepare(
-        "SELECT * FROM data_bindings WHERE device_data_id = ?",
+        "SELECT * FROM data_bindings WHERE device_data_id = ? ORDER BY rowid",
       ),
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
@@ -496,7 +519,8 @@ export class EquipmentManager {
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
-         WHERE db.equipment_id = ?`,
+         WHERE db.equipment_id = ?
+         ORDER BY db.alias, db.rowid`,
       ),
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
       setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
@@ -522,12 +546,13 @@ export class EquipmentManager {
                 do2.type, do2.enum_values, do2.min_value, do2.max_value
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
-         WHERE ob.equipment_id = ?`,
+         WHERE ob.equipment_id = ?
+         ORDER BY ob.alias, ob.device_order_id, ob.rowid`,
       ),
       deleteOrderBinding: this.db.prepare("DELETE FROM order_bindings WHERE id = ?"),
       getOrderBindingById: this.db.prepare("SELECT * FROM order_bindings WHERE id = ?"),
       getOrderBindingsByEquipment: this.db.prepare(
-        "SELECT * FROM order_bindings WHERE equipment_id = ?",
+        "SELECT * FROM order_bindings WHERE equipment_id = ? ORDER BY alias, device_order_id, rowid",
       ),
       getOrderBindingsWithDetails: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
@@ -538,7 +563,8 @@ export class EquipmentManager {
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
-         WHERE ob.equipment_id = ?`,
+         WHERE ob.equipment_id = ?
+         ORDER BY ob.alias, ob.device_order_id, ob.rowid`,
       ),
       getOrderBindingsByAlias: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
@@ -550,7 +576,8 @@ export class EquipmentManager {
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
-         WHERE ob.equipment_id = ? AND ob.alias = ?`,
+         WHERE ob.equipment_id = ? AND ob.alias = ?
+         ORDER BY ob.device_order_id, ob.rowid`,
       ),
 
       // Raw data bindings with device_data values (for gate state derivation — no recursion)
@@ -558,7 +585,8 @@ export class EquipmentManager {
         `SELECT db.alias, dd.key, dd.category, dd.value
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
-         WHERE db.equipment_id = ?`,
+         WHERE db.equipment_id = ?
+         ORDER BY db.alias, db.rowid`,
       ),
 
       // Validation helpers
@@ -1656,13 +1684,19 @@ export class EquipmentManager {
     return equipment ? this.ordersOf(equipment) : [];
   }
 
-  /** Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off. */
+  /**
+   * Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off.
+   * Spec 266 — nor is the plug of a light one of its modules.
+   */
   private ordersOf(
     { id, type }: Equipment,
     dataBindings?: DataBindingWithValue[],
   ): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
-    const orders = rows.map(rowToOrderBindingWithDetails);
+    const orders = markPlugOrders(type, rows.map(rowToOrderBindingWithDetails), (deviceId) => {
+      const row = this.stmts.lightDevice.get({ id: deviceId }) as Record<string, number>;
+      return { measures: row.measures === 1, dims: row.dims === 1 };
+    });
     return withoutPlugRelay(
       type,
       orders,
@@ -2625,7 +2659,10 @@ export class EquipmentManager {
           const matching = orderBindings
             .filter((ob) => ob.category === mapping.orderCategory)
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
-          targets = mapping.everyChannel ? matching : matching.slice(0, 1);
+          // Spec 266 — each dimmer of a light takes the level on its own scale.
+          targets = mapping.everyChannel
+            ? matching
+            : matching.slice(0, 1).flatMap((first) => dimmerSends(details, first));
         }
 
         if (targets.length === 0) {

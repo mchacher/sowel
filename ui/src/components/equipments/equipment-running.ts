@@ -1,7 +1,7 @@
 import type { EquipmentWithDetails } from "../../types";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { isHeaterRunning, resolveHeaterState } from "../../lib/heater-contract";
-import { relayStateOn } from "./bindingUtils";
+import { isSwitchedOn } from "./bindingUtils";
 import { evChargerStateOf } from "./evChargerState";
 import { electricVehicleStateOf } from "./electricVehicleState";
 import { vmcSpeedOf } from "./vmcSpeed";
@@ -23,7 +23,7 @@ export function isRunning(equipment: EquipmentWithDetails): boolean {
     case "water_valve":
     case "pool_pump":
     case "water_heater":
-      return relayStateOn(bindings);
+      return isSwitchedOn(equipment);
     // Spec 217 — the comfort modes, or the relay off on a relay wiring. A relay
     // with no reading is unknown, so not running (#1331).
     case "heater":

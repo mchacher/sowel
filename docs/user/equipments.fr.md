@@ -38,7 +38,21 @@ Vous pouvez créer un équipement sans device et en lier un plus tard depuis la 
 
 Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctionnalités les plus puissantes de Sowel.
 
-**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les variégradue tous les trois.
+**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les fait varier tous les trois.
+
+Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est une seule lampe partout : sa page, sa ligne, sa tuile, le téléphone, les commandes de zone, les recettes et les assistants.
+
+- Elle est **allumée** dès qu'un module l'est. Un module hors ligne ne compte pas, sauf s'ils le sont tous.
+- Le bouton envoie le même ordre à chaque module. Si l'un ne répond pas, les autres basculent quand même, et Sowel lève pour lui son alarme « ordre non confirmé ».
+- Le curseur montre le niveau du premier variateur. Chacun des autres prend la même proportion de sa propre plage.
+
+Une **prise qui mesure**, liée avec une ampoule, n'est pas un de ses modules, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Une prise est un simple relais qui mesure ; ce qui varie ou change de couleur est toujours un module, même s'il mesure aussi. Quand une lampe n'a que des relais et qu'ils mesurent tous, ce sont tous des modules.
+
+- Quand c'est la prise qui est liée sous `state`, le bouton pilote la prise seule, quel que soit le nombre d'ampoules derrière elle, et la lampe est montrée allumée quand la prise l'est.
+- Quand c'est une ampoule qui est liée sous `state`, le bouton pilote les ampoules et ne touche pas à la prise. Avec deux ampoules, il pilote les deux.
+- L'action « tout éteindre » de la zone coupe la prise et les ampoules dans les deux cas.
+
+Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas.
 
 ---
 

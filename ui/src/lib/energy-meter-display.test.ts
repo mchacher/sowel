@@ -4,6 +4,7 @@ import {
   pickVoltageV,
   pickCurrentA,
   pickPowerFactor,
+  powerBindingOf,
   formatWatts,
 } from "./energy-meter-display";
 import type { DataBindingWithValue } from "../types";
@@ -35,6 +36,16 @@ describe("pickLivePowerW", () => {
       binding({ id: "b2", alias: "power", category: "power", value: 1257 }),
     ];
     expect(pickLivePowerW(bindings)).toBe(1257);
+  });
+
+  it("reads the one named `power`, not the half-hour average sorted before it (#1623)", () => {
+    const demand = binding({ alias: "demand_30min", value: 600 });
+    const power = binding({ id: "b2", alias: "power", value: 1500 });
+    expect(pickLivePowerW([demand, power])).toBe(1500);
+    expect(powerBindingOf([demand, power])).toBe(power);
+    expect(pickLivePowerW([demand])).toBe(600);
+    // A yes/no named `power`, without the category, is no power.
+    expect(powerBindingOf([binding({ category: "generic", value: true })])).toBeUndefined();
   });
 
   it("does not fall back on a `demand_5min` alias, which nothing produces", () => {

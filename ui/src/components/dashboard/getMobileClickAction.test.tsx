@@ -63,6 +63,29 @@ const widget: DashboardWidget = {
 };
 
 describe("getMobileClickAction", () => {
+  // #1623: a tap that found no reading always sent ON.
+  it.each(["light_onoff", "water_heater", "water_valve"] as const)(
+    "switches off a %s bound without a category",
+    (type) => {
+      const named = makeSwitch({ type });
+      const [reading] = named.dataBindings;
+      const lit = { ...reading, category: "generic", value: "ON" } as typeof reading;
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const tap = (dataBindings: (typeof reading)[]) =>
+        getMobileClickAction(widget, { ...named, dataBindings }, t, onExecuteOrder)!.run();
+      tap([lit]);
+      // Under a name of its own, but under the key of the order.
+      tap([{ ...lit, alias: "relay" }]);
+      expect(onExecuteOrder.mock.calls).toEqual([
+        ["sw-1", "state", "OFF"],
+        ["sw-1", "state", "OFF"],
+      ]);
+      // The key of another device says nothing of this one.
+      tap([{ ...lit, alias: "relay", deviceId: "other" }]);
+      expect(onExecuteOrder).toHaveBeenLastCalledWith("sw-1", "state", "ON");
+    },
+  );
+
   it("fires the descriptor toggle for an OFF switch (sends ON)", () => {
     const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
     const action = getMobileClickAction(widget, makeSwitch(), t, onExecuteOrder);

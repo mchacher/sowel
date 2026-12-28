@@ -105,6 +105,21 @@ describe("on / off", () => {
     expect(decide(light(false, false), "toggle")).toEqual(sends(["l1", true], ["l2", true]));
   });
 
+  it("a module that is offline, frozen on, does not hold the light on (spec 266)", () => {
+    const on = (n: number, point: object) =>
+      ({ ...point, deviceId: `d${n}`, deviceName: `Module ${n}` }) as never;
+    const light = equipment(
+      "light_onoff",
+      [
+        on(1, order("l1", "boolean", "toggle_power")),
+        on(2, order("l2", "boolean", "toggle_power")),
+      ],
+      [on(1, datum("l1", "on_off_state", false)), on(2, datum("l2", "on_off_state", true))],
+      { statusReason: { offlineDeviceIds: ["d2"] } },
+    );
+    expect(decide(light, "toggle")).toEqual(sends(["l1", true], ["l2", true]));
+  });
+
   it("the solar channel is the arbiter's: never the main on/off (spec 152)", () => {
     const solar = order("solar", "boolean", "solar_toggle");
     expect(names(equipment("water_heater", [solar]))).toEqual([]);

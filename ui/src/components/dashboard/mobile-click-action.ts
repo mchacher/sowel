@@ -1,6 +1,12 @@
 import type { TFunction } from "i18next";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  findDataByCategory,
+  findMainOnOffOrder,
+  findOrderByCategory,
+  readingBehind,
+} from "../equipments/bindingUtils";
+import { lightIsOn, sendAll, switchSends } from "../../lib/light-modules";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
 import { gateNeedsConfirm } from "./gate-confirm";
 import { needsDetailSheet, tileOpensPanel } from "./widget-utils";
@@ -129,23 +135,34 @@ function clickActionOf(
     // both exist, main wins (solar is managed from the detail sheet).
     const solarRaw = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
     const usingSolar = !mainRaw && !!solarRaw;
-    const chosenRaw = mainRaw ?? solarRaw;
+    // A light bound before the categories under another name: the order its tile drives.
+    const unnamed =
+      !mainRaw && type === "light_onoff" ? findMainOnOffOrder(equipment.orderBindings) : undefined;
+    const chosenRaw = mainRaw ?? solarRaw ?? unnamed;
     const stateBinding =
       chosenRaw && (chosenRaw.type === "enum" || chosenRaw.type === "boolean")
         ? chosenRaw
         : undefined;
     if (stateBinding) {
-      const stateCategory = usingSolar ? "solar_state" : "on_off_state";
-      const dataBinding = equipment.dataBindings.find((db) => db.category === stateCategory);
-      const isOn = dataBinding
-        ? dataBinding.value === true || dataBinding.value === "ON" || dataBinding.value === 1
-        : false;
+      // Without a category, by its name, then under the key of the order: a tap
+      // that finds no reading always sends ON (spec 266).
+      const dataBinding = usingSolar
+        ? findDataByCategory(equipment.dataBindings, ["solar_state"])
+        : (findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]) ??
+          readingBehind(stateBinding, equipment.dataBindings));
+      const reading = dataBinding?.value;
+      const isOn = lightIsOn(equipment) ?? (reading === true || reading === "ON" || reading === 1);
       return {
         kind: "toggle",
         run: () => {
           const onVal = stateBinding.enumValues?.find((v) => /^on$/i.test(v)) ?? "ON";
           const offVal = stateBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
-          void onExecuteOrder(equipment.id, stateBinding.alias, isOn ? offVal : onVal);
+          // As the tile: that unnamed order takes a yes/no when it is one.
+          const value = unnamed?.type === "boolean" ? !isOn : isOn ? offVal : onVal;
+          void sendAll(
+            switchSends(equipment, { alias: stateBinding.alias, value }, !isOn),
+            (alias, sent) => onExecuteOrder(equipment.id, alias, sent),
+          );
         },
       };
     }

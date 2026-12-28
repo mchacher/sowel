@@ -743,6 +743,8 @@ export type EquipmentStatus = "online" | "degraded" | "offline";
 
 export interface EquipmentStatusReason {
   offlineDevices: string[];
+  /** Their ids: two devices may share a name (spec 266). */
+  offlineDeviceIds?: string[];
   staleBindings: string[];
   offlineSince: string | null;
 }
@@ -815,6 +817,8 @@ export interface OrderBindingWithDetails extends OrderBinding {
   enumValues?: string[];
   unit?: string;
   missing?: MissingSource;
+  /** Spec 266 — an order of the plug that meters a light, not of one of its modules. */
+  ofPlug?: true;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */

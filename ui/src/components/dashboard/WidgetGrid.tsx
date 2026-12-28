@@ -17,7 +17,7 @@ import { GripVertical, X, Palette, SlidersHorizontal } from "lucide-react";
 import type { DashboardWidget, EquipmentWithDetails, ZoneWithChildren } from "../../types";
 import { EquipmentWidget } from "./EquipmentWidget";
 import { isRunning } from "../equipments/equipment-running";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import { countsAsLit, findOrderByCategory } from "../equipments/bindingUtils";
 import { ZoneWidget } from "./ZoneWidget";
 import { IconPicker } from "./IconPicker";
 import { BindingsPicker } from "./BindingsPicker";
@@ -639,8 +639,7 @@ export function MobileZoneCard({
     if (family === "lights") {
       let onCount = 0;
       for (const eq of filtered) {
-        const s = eq.dataBindings.find((b) => b.category === "on_off_state");
-        if (s && (s.value === true || s.value === "ON" || s.value === 1)) onCount++;
+        if (countsAsLit(eq)) onCount++;
       }
       const anyOn = onCount > 0;
       return {

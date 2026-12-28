@@ -3,7 +3,7 @@ import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { InfluxClient } from "../core/influx-client.js";
-import { parseReadingTime } from "../shared/reading-freshness.js";
+import { livePowerBindingOf, parseReadingTime } from "../shared/reading-freshness.js";
 import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/metering.js";
 import { energyPoint } from "./energy-point.js";
 
@@ -166,7 +166,8 @@ export class PowerSubmeterIntegrator {
     for (const eq of equipments) {
       if (!this.isPowerOnlySubmeter(eq.id)) continue;
       const bindings = this.equipmentManager.getDataBindingsWithValues(eq.id);
-      const powerBinding = bindings.find((b) => b.alias === "power" || b.category === "power");
+      // The live watts, which the events follow, not a half-hour average (spec 266).
+      const powerBinding = livePowerBindingOf(bindings);
       if (!powerBinding) continue;
       const value = powerBinding.value;
       if (typeof value !== "number" || !Number.isFinite(value)) continue;

@@ -5,9 +5,38 @@ import {
   resolveAlias,
   ORDER_CATEGORY_ALIASES,
 } from "./bindingUtils";
-import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
+import {
+  coverPositionBinding,
+  findDataByCategory,
+  findOrderByCategory,
+  namedPositionBinding,
+} from "./bindingUtils";
 import { computeBindingPlan, computeMissingBindings } from "./bindingUtils";
 import type { DataBindingWithValue, DeviceWithDetails, OrderBindingWithDetails } from "../../types";
+
+describe("a cover's position (#1623)", () => {
+  const reading = (alias: string, category: "shutter_position" | "generic") => ({
+    alias,
+    category,
+  });
+  const former = reading("shutter1_position", "generic");
+  const known = reading("shutter_position", "shutter_position");
+  const named = reading("position", "generic");
+
+  it("is found by its name when nothing has the category", () => {
+    for (const find of [coverPositionBinding, namedPositionBinding]) {
+      expect(find([former])).toBe(former);
+      expect(find([former, known])).toBe(known);
+      expect(find([former, named])).toBe(named);
+      expect(find([reading("other_position", "generic")])).toBeUndefined();
+    }
+  });
+
+  it("stays the one each surface picked when both exist", () => {
+    expect(coverPositionBinding([named, known])).toBe(known);
+    expect(namedPositionBinding([named, known])).toBe(named);
+  });
+});
 
 describe("findOrderByCategory", () => {
   it("matches the first binding by category", () => {

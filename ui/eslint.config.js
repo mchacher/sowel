@@ -7,6 +7,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import designClasses from "./eslint/design-classes.js";
 import chartColors from "./eslint/chart-colors.js";
 import displayText from "./eslint/display-text.js";
+import { noLocalCategoryLookup } from "./eslint/category-lookup.js";
 
 export default defineConfig([
   globalIgnores(["dist", "dev-dist"]),
@@ -104,6 +105,8 @@ export default defineConfig([
           message:
             'export * from "lucide-react" pulls every Lucide icon (#1187): re-export icons by name.',
         },
+        // Spec 266 (#1623) — one shared way to find a light's or a relay's point.
+        noLocalCategoryLookup,
       ],
     },
   },

@@ -136,6 +136,7 @@ export function EquipmentForm({
     const hasPac = selected.some((d) =>
       d.data.some((x) => x.category === "pool_water_temperature"),
     );
+    // eslint-disable-next-line no-restricted-syntax -- what a device has, no point is picked
     const hasRelay = selected.some((d) => d.data.some((x) => x.category === "on_off_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);

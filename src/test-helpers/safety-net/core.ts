@@ -255,6 +255,18 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON" and tasmotaRelay.power1="ON"',
+      'turnOffLights -> tasmotaRelay.power1="OFF" and z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'state_2="OFF" -> tasmotaRelay.power1="OFF"',
+      'state_2="ON" -> tasmotaRelay.power1="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mRelay.state="ON" and tasmotaRelay.power1="ON"',
       'allLightsOff -> z2mRelay.state="OFF" and tasmotaRelay.power1="OFF"',
@@ -269,6 +281,18 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two identical modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON" and z2mRelay#2.state="ON"',
+      'turnOffLights -> z2mRelay#2.state="OFF" and z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'state_2="OFF" -> z2mRelay#2.state="OFF"',
+      'state_2="ON" -> z2mRelay#2.state="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mRelay.state="ON" and z2mRelay#2.state="ON"',
       'allLightsOff -> z2mRelay.state="OFF" and z2mRelay#2.state="OFF"',
@@ -282,7 +306,296 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 123 W, then idle 123 W",
     energy: "not in the breakdown, no energy derived",
   },
+  "two bulbs behind their metering plug, the plug first": {
+    orders: [
+      "brightness=64 -> z2mDimmer.brightness=64",
+      'state="OFF" -> z2mPlugAlwaysOn.state="OFF"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF"',
+      "allLightsBrightness=64 -> z2mDimmer.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF"',
+      "set_brightness=25 -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> z2mDimmer.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "two bulbs beside their metering plug": {
+    orders: [
+      "brightness=64 -> z2mDimmer.brightness=64",
+      "brightness_2=64 -> z2mDimmer#2.brightness=64",
+      'state="OFF" -> z2mDimmer.state="OFF"',
+      'state="ON" -> z2mDimmer.state="ON"',
+      'state_2="OFF" -> z2mDimmer#2.state="OFF"',
+      'state_2="ON" -> z2mDimmer#2.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "allLightsBrightness=64 -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mPlugAlwaysOn.state="OFF" when on, z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mPlugAlwaysOn.state="ON" when off',
+      "set_brightness=25 -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'turnOffLights -> z2mDimmer#2.state="OFF" and z2mDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "dimmable light on three modules, the one that measures first": {
+    orders: [
+      "brightness=64 -> z2mMeteringDimmer.brightness=64",
+      "brightness_2=64 -> z2mDimmer.brightness=64",
+      "brightness_3=64 -> z2mDimmer#2.brightness=64",
+      'state="OFF" -> z2mMeteringDimmer.state="OFF"',
+      'state="ON" -> z2mMeteringDimmer.state="ON"',
+      'state_2="OFF" -> z2mDimmer.state="OFF"',
+      'state_2="ON" -> z2mDimmer.state="ON"',
+      'state_3="OFF" -> z2mDimmer#2.state="OFF"',
+      'state_3="ON" -> z2mDimmer#2.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mMeteringDimmer.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'allLightsOff -> z2mMeteringDimmer.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF"',
+      "allLightsBrightness=64 -> z2mMeteringDimmer.brightness=64 and z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mMeteringDimmer.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'turn_off -> z2mMeteringDimmer.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF"',
+      'toggle -> z2mMeteringDimmer.state="OFF" and z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" when on, z2mMeteringDimmer.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON" when off',
+      "set_brightness=25 -> z2mMeteringDimmer.brightness=64 and z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mMeteringDimmer.state="ON" and z2mDimmer.state="ON" and z2mDimmer#2.state="ON"',
+      'turnOffLights -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mMeteringDimmer.brightness=64 and z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64",
+    ],
+    zoneTotals: ["lightsOn 1, lightsTotal 1", "lightsTotal 1"],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "dimmable light on three modules, the one that measures last": {
+    orders: [
+      "brightness=64 -> z2mDimmer.brightness=64",
+      "brightness_2=64 -> z2mDimmer#2.brightness=64",
+      "brightness_3=64 -> z2mMeteringDimmer.brightness=64",
+      'state="OFF" -> z2mDimmer.state="OFF"',
+      'state="ON" -> z2mDimmer.state="ON"',
+      'state_2="OFF" -> z2mDimmer#2.state="OFF"',
+      'state_2="ON" -> z2mDimmer#2.state="ON"',
+      'state_3="OFF" -> z2mMeteringDimmer.state="OFF"',
+      'state_3="ON" -> z2mMeteringDimmer.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mMeteringDimmer.state="ON"',
+      'allLightsOff -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      "allLightsBrightness=64 -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64 and z2mMeteringDimmer.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mMeteringDimmer.state="ON"',
+      'turn_off -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      'toggle -> z2mDimmer.state="OFF" and z2mDimmer#2.state="OFF" and z2mMeteringDimmer.state="OFF" when on, z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mMeteringDimmer.state="ON" when off',
+      "set_brightness=25 -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64 and z2mMeteringDimmer.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mDimmer.state="ON" and z2mDimmer#2.state="ON" and z2mMeteringDimmer.state="ON"',
+      'turnOffLights -> z2mDimmer#2.state="OFF" and z2mMeteringDimmer.state="OFF" and z2mDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mDimmer.brightness=64 and z2mDimmer#2.brightness=64 and z2mMeteringDimmer.brightness=64",
+    ],
+    zoneTotals: ["lightsOn 1, lightsTotal 1", "lightsTotal 1"],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "bulb that measures, beside its metering plug": {
+    orders: [
+      "brightness=64 -> z2mMeteringDimmer.brightness=64",
+      'state="OFF" -> z2mMeteringDimmer.state="OFF"',
+      'state="ON" -> z2mMeteringDimmer.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mMeteringDimmer.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mMeteringDimmer.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "allLightsBrightness=64 -> z2mMeteringDimmer.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mMeteringDimmer.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mMeteringDimmer.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mMeteringDimmer.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "set_brightness=25 -> z2mMeteringDimmer.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mMeteringDimmer.state="ON"',
+      'turnOffLights -> z2mMeteringDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mMeteringDimmer.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "bulb that measures, behind its metering plug, the plug first": {
+    orders: [
+      "brightness=64 -> z2mMeteringDimmer.brightness=64",
+      'state="OFF" -> z2mPlugAlwaysOn.state="OFF"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mMeteringDimmer.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      "allLightsBrightness=64 -> z2mMeteringDimmer.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mMeteringDimmer.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mMeteringDimmer.state="OFF"',
+      "set_brightness=25 -> z2mMeteringDimmer.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> z2mMeteringDimmer.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "smart bulb beside its metering plug": {
+    orders: [
+      "brightness=64 -> z2mColorBulb.brightness=64",
+      'state="OFF" -> z2mColorBulb.state="OFF"',
+      'state="ON" -> z2mColorBulb.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mColorBulb.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "allLightsBrightness=64 -> z2mColorBulb.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mColorBulb.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "set_brightness=25 -> z2mColorBulb.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mColorBulb.state="ON"',
+      'turnOffLights -> z2mColorBulb.state="OFF"',
+      "setLightsBrightness(64) -> z2mColorBulb.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "smart bulb behind its metering plug, the plug first": {
+    orders: [
+      "brightness=64 -> z2mColorBulb.brightness=64",
+      'state="OFF" -> z2mPlugAlwaysOn.state="OFF"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mColorBulb.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      "allLightsBrightness=64 -> z2mColorBulb.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mColorBulb.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      "set_brightness=25 -> z2mColorBulb.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> z2mColorBulb.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "light on a relay beside a metering plug": {
+    orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
+    zoneOrders: [
+      'allLightsOn -> z2mRelay.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mRelay.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON"',
+      'turnOffLights -> z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "light on a relay beside a metering plug, the plug first": {
+    orders: ['state="OFF" -> z2mPlugAlwaysOn.state="OFF"'],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mRelay.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mRelay.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
   "dimmable light on two modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
+      'turnOffLights -> legrandDimmer.on="OFF" and z2mDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mDimmer.brightness=64 and legrandDimmer.brightness=25",
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
+      'allLightsOff -> z2mDimmer.state="OFF" and legrandDimmer.on="OFF"',
+      "allLightsBrightness=64 -> z2mDimmer.brightness=64 and legrandDimmer.brightness=25",
+    ],
+    orders: [
+      "brightness=64 -> z2mDimmer.brightness=64",
+      "brightness_2=25 -> legrandDimmer.brightness=25",
+      'state="OFF" -> z2mDimmer.state="OFF"',
+      'state="ON" -> z2mDimmer.state="ON"',
+      'state_2="OFF" -> legrandDimmer.on="OFF"',
+      'state_2="ON" -> legrandDimmer.on="ON"',
+    ],
     intents: [
       'turn_on -> z2mDimmer.state="ON" and legrandDimmer.on=true',
       'turn_off -> z2mDimmer.state="OFF" and legrandDimmer.on=false',
@@ -1198,6 +1511,10 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light bound before the order categories": {
+    orders: [
+      "on=false -> relayBeforeCategories.on=false",
+      "on=true -> relayBeforeCategories.on=true",
+    ],
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },
@@ -1223,6 +1540,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "shutter bound before the order categories": {
+    orders: [
+      "shutter_position=25 -> coverBeforeCategories.shutter_position=25",
+      'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+      'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+      'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+    ],
     intents: [
       'open -> coverBeforeCategories.shutter_state="OPEN"',
       'close -> coverBeforeCategories.shutter_state="CLOSE"',
@@ -1233,6 +1556,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "pool cover bound before the order categories": {
+    orders: [
+      "shutter_position=25 -> coverBeforeCategories.shutter_position=25",
+      'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+      'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+      'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+    ],
     intents: [
       'open -> coverBeforeCategories.shutter_state="OPEN"',
       'close -> coverBeforeCategories.shutter_state="CLOSE"',
@@ -1255,6 +1584,18 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 850 W, no energy derived",
   },
   "light on both channels of a relay": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mTwoRelays.state_l1="ON" and z2mTwoRelays.state_l2="ON"',
+      'turnOffLights -> z2mTwoRelays.state_l2="OFF" and z2mTwoRelays.state_l1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    orders: [
+      'state="OFF" -> z2mTwoRelays.state_l1="OFF"',
+      'state="ON" -> z2mTwoRelays.state_l1="ON"',
+      'state_2="OFF" -> z2mTwoRelays.state_l2="OFF"',
+      'state_2="ON" -> z2mTwoRelays.state_l2="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> z2mTwoRelays.state_l1="ON" and z2mTwoRelays.state_l2="ON"',
       'allLightsOff -> z2mTwoRelays.state_l1="OFF" and z2mTwoRelays.state_l2="OFF"',
@@ -1315,6 +1656,20 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 2100 W, 35 Wh derived in a minute",
   },
   "light on a Tasmota channel, created by the API": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> tasmotaFourRelays.power1="ON" and tasmotaFourRelays.power2="ON" and tasmotaFourRelays.power3="ON"',
+      'turnOffLights -> tasmotaFourRelays.power2="OFF" and tasmotaFourRelays.power3="OFF" and tasmotaFourRelays.power1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    orders: [
+      'power1="OFF" -> tasmotaFourRelays.power1="OFF"',
+      'power1="ON" -> tasmotaFourRelays.power1="ON"',
+      'power2="OFF" -> tasmotaFourRelays.power2="OFF"',
+      'power2="ON" -> tasmotaFourRelays.power2="ON"',
+      'power3="OFF" -> tasmotaFourRelays.power3="OFF"',
+      'power3="ON" -> tasmotaFourRelays.power3="ON"',
+    ],
     zoneOrders: [
       'allLightsOn -> tasmotaFourRelays.power1="ON" and tasmotaFourRelays.power2="ON" and tasmotaFourRelays.power3="ON"',
       'allLightsOff -> tasmotaFourRelays.power1="OFF" and tasmotaFourRelays.power2="OFF" and tasmotaFourRelays.power3="OFF"',
@@ -1333,6 +1688,18 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two modules, created by the API": {
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'power1="OFF" -> tasmotaRelay.power1="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'power1="ON" -> tasmotaRelay.power1="ON"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> tasmotaRelay.power1="ON" and z2mRelay.state="ON"',
+      'turnOffLights -> z2mRelay.state="OFF" and tasmotaRelay.power1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     zoneOrders: [
       'allLightsOn -> tasmotaRelay.power1="ON" and z2mRelay.state="ON"',
       'allLightsOff -> tasmotaRelay.power1="OFF" and z2mRelay.state="OFF"',
