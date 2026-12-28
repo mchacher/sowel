@@ -441,7 +441,7 @@ export class SetupRunner {
           run: async () => {
             if (!this.isDown(instanceId)) return;
             if (this.instance(instanceId)?.state === "stopped")
-              await this.deps.serviceManager.startInstance(instanceId);
+              await this.deps.serviceManager.startInstance(instanceId, this.userId);
             else
               await this.finish(
                 await this.deps.serviceManager.recreate(instanceId, {}, this.userId),

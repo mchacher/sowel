@@ -1271,11 +1271,12 @@ export class ServiceManager implements ServiceDataExporter {
 
   // ── Everyday actions ──────────────────────────────────────
 
-  startInstance(id: string): Promise<ServiceInstanceView> {
-    return this.act(id, "start", async (instance) => {
+  startInstance(id: string, userId?: string): Promise<ServiceInstanceView> {
+    const work = async (instance: ServiceInstance) => {
       this.store.update(id, { desired: "running" });
       await this.startContainer(instance);
-    });
+    };
+    return this.act(id, "start", work, userId);
   }
 
   stopInstance(id: string): Promise<ServiceInstanceView> {
@@ -1286,31 +1287,36 @@ export class ServiceManager implements ServiceDataExporter {
     });
   }
 
-  restartInstance(id: string): Promise<ServiceInstanceView> {
-    return this.act(id, "restart", async (instance) => {
+  restartInstance(id: string, userId?: string): Promise<ServiceInstanceView> {
+    const work = async (instance: ServiceInstance) => {
       this.store.update(id, { desired: "running" });
       // Stop then start, so a missing device is told as it is for a start.
       await this.docker.stop(instance.containerName);
       await this.startContainer(instance);
-    });
+    };
+    return this.act(id, "restart", work, userId);
   }
 
   private async act(
     id: string,
     action: string,
     work: (instance: ServiceInstance) => Promise<void>,
+    userId?: string,
   ): Promise<ServiceInstanceView> {
     const instance = this.require(id);
     this.requireDocker();
     this.requireSettled(instance);
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
+    // A start can make the container again, and its token with it.
+    this.actor = userId ?? null;
     this.undone.delete(id);
     try {
       await this.requireOwnContainer(instance);
       await work(instance);
     } finally {
       this.busy.delete(id);
+      this.actor = null;
       release();
       await this.refresh(id);
     }
@@ -2055,6 +2061,7 @@ export class ServiceManager implements ServiceDataExporter {
       view = this.get(id);
     } catch (err) {
       this.busy.delete(id);
+      this.actor = null;
       release();
       throw err;
     }
@@ -2106,6 +2113,7 @@ export class ServiceManager implements ServiceDataExporter {
         };
       } finally {
         this.busy.delete(id);
+        this.actor = null;
         release();
         await this.refresh(id);
       }

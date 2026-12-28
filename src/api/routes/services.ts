@@ -237,13 +237,13 @@ export function registerServiceRoutes(app: FastifyInstance, deps: ServiceRoutesD
   );
 
   const actions = {
-    start: (id: string) => serviceManager.startInstance(id),
+    start: (id: string, userId?: string) => serviceManager.startInstance(id, userId),
     stop: (id: string) => serviceManager.stopInstance(id),
-    restart: (id: string) => serviceManager.restartInstance(id),
+    restart: (id: string, userId?: string) => serviceManager.restartInstance(id, userId),
   };
   for (const [action, run] of Object.entries(actions)) {
     app.post<Id>(`${BASE}/instances/:id/${action}`, options, async (request) => {
-      const instance = await run(request.params.id);
+      const instance = await run(request.params.id, request.auth?.userId);
       audit(request, action, instance.id, { name: instance.name });
       return instance;
     });

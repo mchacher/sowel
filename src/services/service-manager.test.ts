@@ -1636,6 +1636,33 @@ describe("ServiceManager", () => {
       expect(tokens()).toHaveLength(1);
     });
 
+    it("a token made again by a restart belongs to who restarts, not to an earlier admin", async () => {
+      const third = (
+        await users.createUser({
+          username: "third",
+          displayName: "third",
+          password: "password-1234",
+          role: "admin",
+        })
+      ).id;
+      const op = await manager.install(
+        { serviceId: "mosquitto", name: "M", inputs: { lan: true } },
+        admin,
+      );
+      await op.done;
+      const id = op.instance.id;
+      await (
+        await manager.reconfigure(id, { name: "N" }, other)
+      ).done;
+      docker.portsTaken = true;
+      await expect(manager.restartInstance(id)).rejects.toMatchObject({ code: "port_taken" });
+      docker.portsTaken = false;
+      auth.deleteApiToken(tokens()[0].id, admin);
+
+      await manager.restartInstance(id, third);
+      expect(tokens()).toMatchObject([{ user_id: third }]);
+    });
+
     it("revokes it when the new version asks for none", async () => {
       const id = await install(other);
       entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
