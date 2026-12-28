@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, fireEvent, render, screen, userEvent } from "../../test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
 import { EquipmentWidget } from "./EquipmentWidget";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 
@@ -472,7 +472,7 @@ describe("EquipmentWidget", () => {
 
     it("switches from its button without opening the panel", async () => {
       const { onExecuteOrder, onOpenDetail } = setup();
-      await userEvent.click(screen.getByRole("button"));
+      await userEvent.click(screen.getByRole("button", { name: /Turn o/ }));
       expect(onExecuteOrder).toHaveBeenCalledTimes(1);
       expect(onOpenDetail).not.toHaveBeenCalled();
     });
@@ -1072,6 +1072,59 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
     await userEvent.click(screen.getAllByText(/°/)[0]);
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
+
+  describe("media player (spec 256)", () => {
+    function setup(editMode = false) {
+      const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+      const onOpenDetail = vi.fn();
+      const tv = {
+        ...makeEquipment(),
+        name: "TV",
+        type: "media_player",
+        dataBindings: [{ alias: "state", category: "on_off_state", type: "boolean", value: false }],
+        orderBindings: [
+          { alias: "state", category: "toggle_power", type: "boolean" },
+          { alias: "input_source", category: "set_input", type: "enum" },
+        ],
+      } as unknown as EquipmentWithDetails;
+      render(
+        <EquipmentWidget
+          widget={makeWidget()}
+          equipment={tv}
+          onExecuteOrder={onExecuteOrder}
+          onOpenDetail={editMode ? undefined : onOpenDetail}
+          editMode={editMode}
+        />,
+      );
+      return { onExecuteOrder, onOpenDetail };
+    }
+
+    it("opens the panel on a click, switches from its button, never both", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.click(screen.getByText("TV"));
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+      expect(onExecuteOrder.mock.calls.map((c) => c.slice(1))).toEqual([["state", true]]);
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the panel from the keyboard, with a button of its own", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup();
+      await userEvent.tab();
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Open the panel of TV");
+      await userEvent.keyboard("{Enter}");
+      expect(onOpenDetail).toHaveBeenCalledTimes(1);
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it("does nothing on a click in edit mode", async () => {
+      const { onExecuteOrder, onOpenDetail } = setup(true);
+      await userEvent.click(screen.getByText("TV"));
+      expect(onExecuteOrder).not.toHaveBeenCalled();
+      expect(onOpenDetail).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // #1621 — the tile took the first boolean order, in alphabetical order of the alias.
@@ -1140,5 +1193,116 @@ describe("EquipmentWidget — the order a relay tile sends", () => {
       orderBindings: [order("solar", "solar_toggle")] as EquipmentWithDetails["orderBindings"],
     });
     expect(sent).toEqual(["solar", false]);
+  });
+});
+
+describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () => {
+  const binding = (
+    equipmentId: string,
+    alias: string,
+    category: string,
+    value: unknown,
+    type = "number",
+  ) => ({
+    id: `db-${alias}`,
+    equipmentId,
+    deviceDataId: `dd-${alias}`,
+    alias,
+    deviceId: "dev",
+    deviceName: "Device",
+    key: alias,
+    type,
+    category,
+    value,
+    lastUpdated: "2026-01-01T00:00:00Z",
+    lastChanged: "2026-01-01T00:00:00Z",
+    stale: false,
+  });
+
+  const battery = () =>
+    makeEquipment({
+      id: "ups-1",
+      name: "Batterie maison",
+      type: "ups",
+      orderBindings: [],
+      dataBindings: [
+        binding("ups-1", "ups_status", "ups_status", "online", "string"),
+        binding("ups-1", "battery", "battery", 40),
+        binding("ups-1", "charging", "generic", true, "boolean"),
+      ] as EquipmentWithDetails["dataBindings"],
+    });
+
+  it("keeps the UPS type icon when nothing is picked", () => {
+    const { container } = render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "ups-1" })}
+        equipment={battery()}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    expect(container.querySelector("svg.lucide-battery-charging")).toBeTruthy();
+    expect(container.querySelector("svg[data-level]")).toBeNull();
+  });
+
+  it("draws the picked house battery with its live level and charge", async () => {
+    const { container } = render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "ups-1", icon: "house_battery" })}
+        equipment={battery()}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector("svg[data-level]")).toBeTruthy());
+    const svg = container.querySelector("svg[data-level]");
+    expect(svg?.getAttribute("data-level")).toBe("40");
+    expect(svg?.getAttribute("data-state")).toBe("charging");
+    // The tile still words the status and its rows beside the drawing.
+    expect(screen.getByText(/^40\s?%$/)).toBeTruthy();
+  });
+
+  it("hands the battery current down to the drawing", async () => {
+    const eq = battery();
+    eq.dataBindings.push(
+      binding(
+        "ups-1",
+        "battery_current",
+        "current",
+        -20,
+      ) as EquipmentWithDetails["dataBindings"][number],
+    );
+    const { container } = render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "ups-1", icon: "house_battery" })}
+        equipment={eq}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector("[data-part='flow']")).toBeTruthy());
+    const flow = container.querySelector("[data-part='flow']");
+    expect(flow?.getAttribute("data-direction")).toBe("down");
+    expect(container.querySelector("svg[data-level]")?.getAttribute("data-state")).toBe(
+      "discharging",
+    );
+  });
+
+  it("lights the picked receiver while the player is on", async () => {
+    const amp = makeEquipment({
+      id: "amp-1",
+      name: "Ampli Salon",
+      type: "media_player",
+      orderBindings: [],
+      dataBindings: [
+        binding("amp-1", "power", "on_off_state", true, "boolean"),
+      ] as EquipmentWithDetails["dataBindings"],
+    });
+    const { container } = render(
+      <EquipmentWidget
+        widget={makeWidget({ equipmentId: "amp-1", icon: "av_receiver" })}
+        equipment={amp}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector("[data-part='display']")).toBeTruthy());
+    expect(container.querySelector("svg.text-active")).toBeTruthy();
   });
 });

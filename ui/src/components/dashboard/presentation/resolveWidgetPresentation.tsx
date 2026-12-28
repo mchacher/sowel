@@ -12,7 +12,7 @@ import {
   toggleValues,
 } from "./resolve-helpers";
 import { mediaPlayerOnBinding } from "../../../lib/media-player-contract";
-import { findOrderByCategory } from "../../equipments/bindingUtils";
+import { findDataByCategory, findOrderByCategory } from "../../equipments/bindingUtils";
 
 // Spec 149 (issue #325) — single source of truth for a widget type's
 // icon/state/controls. Returns null for types not yet migrated: callers fall
@@ -37,7 +37,19 @@ function withCustomIcon(
   const custom = widget.icon ? CUSTOM_ICON_REGISTRY[widget.icon] : undefined;
   if (!custom) return presentation;
   const props = customIconProps(custom, { on: presentation.isActive });
-  return { ...presentation, icon: () => createElement(custom.component, props) };
+  const drawing = createElement(custom.component, props);
+  // Spec 260: on a computer the state sits beside the drawing. Next to a 120 px
+  // one, a media player's source (« HDMI 1 ») breaks in two.
+  const besideSource = custom.types.includes("media_player");
+  return {
+    ...presentation,
+    icon: (ctx) =>
+      besideSource && ctx.surface === "desktop" ? (
+        <div className="[&>svg]:size-22">{drawing}</div>
+      ) : (
+        drawing
+      ),
+  };
 }
 
 /** Build the single toggle control, or none when no togglable order exists. */
@@ -59,9 +71,15 @@ function resolveSwitch(equipment: EquipmentWithDetails, t: TFunction): WidgetPre
 
 function resolveMediaPlayer(equipment: EquipmentWithDetails, t: TFunction): WidgetPresentation {
   const powerBinding = mediaPlayerOnBinding(equipment.dataBindings);
-  const sourceBinding = equipment.dataBindings.find((b) => b.alias === "input_source");
+  // As the panel finds it: an older binding may carry a maker's key.
+  const sourceBinding = findDataByCategory(
+    equipment.dataBindings,
+    ["media_input"],
+    ["input_source"],
+  );
   const on = powerBinding?.value === true;
   const source = typeof sourceBinding?.value === "string" ? sourceBinding.value : null;
+  const channel = equipment.dataBindings.find((b) => b.category === "media_channel")?.value;
   // Category first (#932): an older TV binding may carry the alias `state`.
   const toggle = findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["power"]);
   return {
@@ -73,7 +91,10 @@ function resolveMediaPlayer(equipment: EquipmentWithDetails, t: TFunction): Widg
       />
     ),
     isActive: on,
-    state: { primary: on ? (source ?? t("controls.on")) : t("controls.off") },
+    state: {
+      primary: on ? source || t("controls.on") : t("controls.off"),
+      secondary: on && typeof channel === "string" && channel ? [channel] : undefined,
+    },
     controls: toggle
       ? [{ kind: "toggle", alias: toggle.alias, on, onValue: true, offValue: false }]
       : [],

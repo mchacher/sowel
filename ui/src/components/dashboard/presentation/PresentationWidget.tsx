@@ -59,7 +59,19 @@ export function PresentationWidget({
       {/* Zone 2: icon + state */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[104px] my-auto">
         <div />
-        {presentation.icon({ surface: "desktop" })}
+        {onOpenDetail ? (
+          // The tile's click, for a keyboard and a screen reader.
+          <button
+            type="button"
+            onClick={onOpenDetail}
+            aria-label={t("dashboard.openPanel", { name: label })}
+            className="rounded-sm cursor-pointer"
+          >
+            {presentation.icon({ surface: "desktop" })}
+          </button>
+        ) : (
+          presentation.icon({ surface: "desktop" })
+        )}
         <div className="flex flex-col items-start gap-1 pl-2">
           <span
             className={`text-caption font-medium px-2.5 py-0.5 rounded-full ${

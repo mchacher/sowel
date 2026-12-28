@@ -34,9 +34,9 @@ import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
+import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
-import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -120,12 +120,35 @@ const EnergyDataPanel = lazy(() =>
   })),
 );
 
+// Fetched when a car opens.
+const ElectricVehicleControl = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricVehicleControl")).then((m) => ({
+    default: m.ElectricVehicleControl,
+  })),
+);
+
+// Spec 256: fetched when a media player opens.
+const MediaPlayerSheet = lazy(() =>
+  importWithReload(() => import("../equipments/MediaPlayerSheet")).then((m) => ({
+    default: m.MediaPlayerSheet,
+  })),
+);
+
 // Fetched when a camera opens, like its page.
 const CameraPanel = lazy(() =>
   importWithReload(() => import("../equipments/CameraPanel")).then((m) => ({
     default: m.CameraPanel,
   })),
 );
+
+/**
+ * What a tap in passing must not reach: siren and spot light. Spec 261: the
+ * arrows, zoom, saved positions and detection switch stay, as on the page.
+ */
+const PASSING_TAP_EXCLUDED: ReadonlySet<string> = new Set([
+  "trigger_camera_siren",
+  "set_camera_light_mode",
+]);
 
 /** The camera's page without what a tap in passing must not reach: siren and spot light. */
 function CameraDetailContent({
@@ -143,7 +166,9 @@ function CameraDetailContent({
         dataBindings={equipment.dataBindings}
         orderBindings={
           equipment.enabled
-            ? equipment.orderBindings.filter((o) => o.category === "set_camera_monitoring")
+            ? equipment.orderBindings.filter(
+                (o) => o.category !== undefined && !PASSING_TAP_EXCLUDED.has(o.category),
+              )
             : []
         }
         equipmentId={equipment.id}
@@ -237,7 +262,9 @@ export function EquipmentDetailSheet({
                 ? shutterIsOpen
                 : isAppliance
                   ? applianceShownState(equipment.dataBindings) === "running"
-                  : isOn,
+                  : equipment.type === "media_player"
+                    ? mediaPlayerOnBinding(equipment.dataBindings)?.value === true
+                    : isOn,
           position: shutterPosition ?? undefined,
           level: shutterPosition !== null ? shutterLevel(shutterPosition) : undefined,
         }),
@@ -382,7 +409,15 @@ export function EquipmentDetailSheet({
 
   if (equipment.type === "camera") {
     return (
-      <BottomSheet open onClose={onClose} title={label} footer={pageLink} aside={aside}>
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        aside={aside}
+        // Spec 261: the saved positions would push the switches out of sight.
+        tall={equipment.orderBindings.some((o) => o.category === "go_to_camera_preset")}
+      >
         <div className="p-4">
           <Suspense fallback={<Loader2 size={16} className="animate-spin text-text-tertiary" />}>
             <CameraDetailContent equipment={equipment} onExecuteOrder={execOrder} />
@@ -403,7 +438,13 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          <Suspense
+            fallback={
+              <Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />
+            }
+          >
+            <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
         </div>
       </BottomSheet>
     );
@@ -458,6 +499,26 @@ export function EquipmentDetailSheet({
             <ApplianceDetails equipment={equipment} />
           </Suspense>
         </div>
+      </BottomSheet>
+    );
+  }
+
+  if (equipment.type === "media_player") {
+    return (
+      <BottomSheet
+        open
+        onClose={onClose}
+        title={label}
+        footer={pageLink}
+        icon={customIcon}
+        aside={aside}
+        tall
+      >
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <MediaPlayerSheet equipment={equipment} onExecuteOrder={execOrder} />
+        </Suspense>
       </BottomSheet>
     );
   }

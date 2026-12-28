@@ -81,6 +81,12 @@ export type DataCategory =
   // pattern as "action" for buttons — reacted to via equipment.data.changed,
   // no bespoke EventBus event.
   | "camera_detection"
+  // Spec 261 — the camera's saved positions: json, `[{ id, name }]`.
+  | "camera_presets"
+  // Spec 261 — whether the camera's own detection is on: a state, not a
+  // detection (camera_detection). Unlike camera_monitoring, false does not mean
+  // the camera is off: the picture stays.
+  | "camera_detection_enabled"
   // Spec 156 — UPS. `ups_status` is a closed, severity-ordered enum
   // (UPS_STATUS_VALUES); `battery_runtime` is the remaining autonomy in
   // seconds; `ups_load` is the output load as a percentage of nominal power.
@@ -170,6 +176,14 @@ export type OrderCategory =
   | "set_camera_monitoring"
   | "set_camera_light_mode"
   | "trigger_camera_siren"
+  // Spec 261 — one step of a camera that turns or zooms (values: CAMERA_MOVES,
+  // camera-contract.ts), its saved positions (text: an id, a name), and its own
+  // detection on or off.
+  | "move_camera"
+  | "go_to_camera_preset"
+  | "save_camera_preset"
+  | "delete_camera_preset"
+  | "set_camera_detection_enabled"
   // Spec 152 — solar force command channel: a second, dedicated on/off distinct
   // from the equipment's main on/off (`toggle_power`). Reserved
   // so the solar channel resolves independently (category-first) and never
@@ -701,6 +715,13 @@ export interface DataBindingWithValue extends DataBinding {
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
   freshnessBudgetMs?: number;
+  /** Spec 258: on a home battery, the device this reading comes from is offline. */
+  deviceOffline?: true;
+  /** Spec 258: a home battery's power that the other meters contradict: it counts nowhere. */
+  contradicted?: true;
+  /** Spec 258: that power may be an old one, and unread panels leave no proof: only
+   *  the arbiter does without it. */
+  suspect?: true;
 }
 
 export interface OrderBindingWithDetails extends OrderBinding {
@@ -2248,6 +2269,8 @@ export type EngineEvent =
       oldStatus: EquipmentStatus;
       newStatus: EquipmentStatus;
     }
+  // Spec 258: `deviceOffline` or `contradicted` changed on a reading of the home battery.
+  | { type: "equipment.home_battery.changed"; equipmentId: string }
   // Recipe events
   | { type: "recipe.instance.created"; instanceId: string; recipeId: string }
   | { type: "recipe.instance.removed"; instanceId: string; recipeId: string }

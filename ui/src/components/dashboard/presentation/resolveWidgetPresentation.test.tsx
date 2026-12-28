@@ -227,6 +227,36 @@ describe("resolveWidgetPresentation", () => {
       expect(resolveWidgetPresentation(makeWidget(), metered, t)!.isActive).toBe(true);
     });
 
+    it("finds the source by category, and says On when it is empty (spec 256)", () => {
+      const tv = makeTv();
+      Object.assign(tv.dataBindings[1], { alias: "source", category: "media_input" });
+      const primary = () => resolveWidgetPresentation(makeWidget(), tv, t)!.state.primary;
+      expect(primary()).toBe("HDMI 1");
+      tv.dataBindings[1].value = "";
+      expect(primary()).toBe("On");
+    });
+
+    it("adds the channel after the source, and drops both once off (spec 256)", () => {
+      const live = makeTv();
+      live.dataBindings.push(
+        dataBinding({
+          id: "db-c",
+          alias: "channel",
+          key: "channel",
+          type: "text",
+          category: "media_channel",
+          value: "5 Channel 5",
+        }),
+      );
+      const state = () => resolveWidgetPresentation(makeWidget(), live, t)!.state;
+      expect(state()).toEqual({ primary: "HDMI 1", secondary: ["5 Channel 5"] });
+      live.dataBindings[2].value = "";
+      expect(state().secondary).toBeUndefined();
+      live.dataBindings[2].value = "5 Channel 5";
+      live.dataBindings[0].value = false;
+      expect(state()).toEqual({ primary: "Off", secondary: undefined });
+    });
+
     it("falls back to ON when powered without a source, OFF otherwise", () => {
       const noSource = makeTv();
       noSource.dataBindings = noSource.dataBindings.filter((b) => b.alias !== "input_source");
@@ -299,6 +329,17 @@ describe("resolveWidgetPresentation", () => {
     it("renders the custom widget icon override instead of the type default", () => {
       const node = iconOf(makeWidget({ icon: "light_bulb" }), makeEquipment());
       expect(node.type).toBe(CUSTOM_ICON_REGISTRY.light_bulb.component);
+    });
+
+    it("sets the receiver smaller on a computer, beside its source, and no other drawing", () => {
+      const of = (icon: string, surface: "desktop" | "mobile-card") =>
+        resolveWidgetPresentation(makeWidget({ icon }), makeEquipment(), t)!.icon({
+          surface,
+        }) as { type: unknown };
+      expect(of("av_receiver", "desktop").type).toBe("div");
+      const receiver = CUSTOM_ICON_REGISTRY.av_receiver.component;
+      expect(of("av_receiver", "mobile-card").type).toBe(receiver);
+      expect(of("plug", "desktop").type).toBe(CUSTOM_ICON_REGISTRY.plug.component);
     });
 
     it("draws it from the equipment's state, not from the picker's preview", () => {
