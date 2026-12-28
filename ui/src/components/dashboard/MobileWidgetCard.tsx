@@ -53,7 +53,11 @@ import {
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  brightnessBindingOf,
+  findOrderByCategory,
+  relayStateBinding,
+} from "../equipments/bindingUtils";
 import {
   resolveSetpoint,
   setpointLevel,
@@ -340,9 +344,7 @@ function useMobileState(
   }
 
   if (isLight) {
-    const brightness = equipment.dataBindings.find(
-      (b) => b.alias === "brightness" || b.category === "light_brightness",
-    );
+    const brightness = brightnessBindingOf(equipment.dataBindings);
     // Issue #933 — the dimmer's declared range; Zigbee's only when none is declared.
     const scale = brightnessScale(
       findOrderByCategory(equipment.orderBindings, ["set_brightness"], ["brightness"]),
@@ -668,7 +670,7 @@ function useMobileState(
     // present, else the dedicated solar channel (solar_state) for a heater on
     // permanent mains. `isOn` (on_off_state only) would read OFF forever there.
     const channelState =
-      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state") ??
+      relayStateBinding(equipment.dataBindings) ??
       equipment.dataBindings.find(
         (db) => db.category === "solar_state" || db.alias === "solar_state",
       );

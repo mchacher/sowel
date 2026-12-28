@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { findDataByCategory, findOrderByCategory } from "./binding-resolver.js";
+import { EQUIPMENTS } from "../test-helpers/safety-net/cases.js";
+import { equipmentView } from "../test-helpers/safety-net/view.js";
+import { findDataByCategory, findOrderByCategory, pointsOf } from "./binding-lookup.js";
 
 describe("findOrderByCategory", () => {
   it("matches the first binding by category", () => {
@@ -111,5 +113,59 @@ describe("solar channel resolution (spec 152)", () => {
     ];
     expect(findDataByCategory(bindings, ["solar_state"], ["solar_state"])).toEqual(bindings[1]);
     expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
+  });
+});
+
+describe("pointsOf", () => {
+  const point = (alias: string, category?: string) => ({ alias, category });
+  const role = { categories: ["on"], aliases: ["state"], patterns: [/^relay\d$/] };
+
+  it("returns every point of the first step that has any, in list order", () => {
+    const list = [point("state"), point("b", "on"), point("relay1"), point("a", "on")];
+    expect(pointsOf(list, role)).toEqual([list[1], list[3]]);
+    expect(pointsOf([list[2], list[0]], role)).toEqual([list[0]]);
+    expect(pointsOf([list[2], point("relay2"), point("other")], role)).toHaveLength(2);
+    expect(pointsOf([point("other")], role)).toEqual([]);
+  });
+
+  /** The resolver of spec 110, as it was in the core and in the interface. */
+  function formerFind<T extends { alias: string; category?: string }>(
+    bindings: readonly T[],
+    categories: readonly string[],
+    aliases?: readonly string[],
+    patterns?: readonly RegExp[],
+  ): T | undefined {
+    const byCategory = bindings.find(
+      (b) => b.category !== undefined && categories.includes(b.category),
+    );
+    if (byCategory) return byCategory;
+    if (aliases && aliases.length > 0) {
+      const byAlias = bindings.find((b) => aliases.includes(b.alias));
+      if (byAlias) return byAlias;
+    }
+    if (patterns && patterns.length > 0) {
+      return bindings.find((b) => patterns.some((re) => re.test(b.alias)));
+    }
+    return undefined;
+  }
+
+  it("answers as the former resolver on every equipment of the net", () => {
+    for (const { name, type, bindings } of EQUIPMENTS) {
+      const { dataBindings, orderBindings } = equipmentView({ name, type }, bindings, "on");
+      for (const list of [dataBindings, orderBindings] as {
+        alias: string;
+        category?: string;
+      }[][]) {
+        const categories = [...new Set(list.flatMap((b) => b.category ?? [])), "absent"];
+        const aliases = [undefined, [], ["state"], ["position", "brightness"], ["power"]];
+        const patterns = [undefined, [], [/^shutter\d*_state$/], [/_\d+$/, /^o/]];
+        for (const category of categories)
+          for (const alias of aliases)
+            for (const pattern of patterns)
+              expect(
+                pointsOf(list, { categories: [category], aliases: alias, patterns: pattern })[0],
+              ).toBe(formerFind(list, [category], alias, pattern));
+      }
+    }
   });
 });

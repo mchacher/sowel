@@ -40,6 +40,7 @@ import {
   MEDIA_PLAYER_ORDER_CATEGORIES,
   mediaPlayerAlias,
 } from "../../lib/media-player-contract";
+import { findDataByCategory, findOrderByCategory } from "../../lib/binding-lookup";
 import { bindsOnOffOf, plugRelayAlias } from "../../lib/own-on-off";
 import { resolveHistorize } from "../../lib/history-defaults";
 
@@ -47,7 +48,8 @@ import { resolveHistorize } from "../../lib/history-defaults";
 // Read-side resolvers (category-first, alias fallback)
 // ============================================================
 
-/** Minimal binding shape the resolvers need. */
+export { findDataByCategory, findOrderByCategory };
+
 interface MinimalOrderBinding {
   alias: string;
   category?: OrderCategory;
@@ -55,49 +57,6 @@ interface MinimalOrderBinding {
 interface MinimalDataBinding {
   alias: string;
   category?: DataCategory;
-}
-
-/**
- * Find an order binding by category, with optional alias and regex fallbacks.
- *
- * Resolution order:
- *   1. First binding whose `category` is in `categories`.
- *   2. First binding whose `alias` is in `aliasFallbacks` (legacy
- *      compatibility for bindings that pre-date category typing).
- *   3. First binding whose `alias` matches any of `aliasPatterns` (e.g.
- *      `^shutter\d*_state$` for indexed channels).
- *
- * Always pass at least one category. The fallbacks are for migration —
- * once every plugin emits a category and every binding carries one,
- * fallbacks can be dropped.
- *
- * @example
- * const move = findOrderByCategory(
- *   eq.orderBindings,
- *   ["pool_cover_move", "shutter_move"],
- *   ["state"],
- *   [/^shutter\d*_state$/],
- * );
- * if (move) await onExecuteOrder(move.alias, "OPEN");
- */
-export function findOrderByCategory<T extends MinimalOrderBinding>(
-  bindings: readonly T[],
-  categories: readonly OrderCategory[],
-  aliasFallbacks?: readonly string[],
-  aliasPatterns?: readonly RegExp[],
-): T | undefined {
-  const byCategory = bindings.find(
-    (b) => b.category !== undefined && categories.includes(b.category),
-  );
-  if (byCategory) return byCategory;
-  if (aliasFallbacks && aliasFallbacks.length > 0) {
-    const byAlias = bindings.find((b) => aliasFallbacks.includes(b.alias));
-    if (byAlias) return byAlias;
-  }
-  if (aliasPatterns && aliasPatterns.length > 0) {
-    return bindings.find((b) => aliasPatterns.some((re) => re.test(b.alias)));
-  }
-  return undefined;
 }
 
 /**
@@ -120,27 +79,6 @@ export function findMainOnOffOrder<T extends MinimalOrderBinding & { type?: stri
         (b.type === "boolean" || (b.alias === "state" && b.type === "enum")),
     )
   );
-}
-
-/** Find a data binding by category, with the same fallback semantics. */
-export function findDataByCategory<T extends MinimalDataBinding>(
-  bindings: readonly T[],
-  categories: readonly DataCategory[],
-  aliasFallbacks?: readonly string[],
-  aliasPatterns?: readonly RegExp[],
-): T | undefined {
-  const byCategory = bindings.find(
-    (b) => b.category !== undefined && categories.includes(b.category),
-  );
-  if (byCategory) return byCategory;
-  if (aliasFallbacks && aliasFallbacks.length > 0) {
-    const byAlias = bindings.find((b) => aliasFallbacks.includes(b.alias));
-    if (byAlias) return byAlias;
-  }
-  if (aliasPatterns && aliasPatterns.length > 0) {
-    return bindings.find((b) => aliasPatterns.some((re) => re.test(b.alias)));
-  }
-  return undefined;
 }
 
 // ============================================================
@@ -961,16 +899,26 @@ export async function removeAllBindings(
   }
 }
 
+/** The on/off reading of a relay-style equipment: the first named `state` or of the category. */
+export const relayStateBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined => bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
+
+/** The brightness reading of a light: the first of that name or of the category. */
+export const brightnessBindingOf = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  bindings.find((b) => b.alias === "brightness" || b.category === "light_brightness");
+
 /**
- * Whether a relay-style equipment (light, heater, plug, valve, pump) is on: the
- * first binding with alias `state` or category `on_off_state`, `true` or « ON »
- * in any case. The controls and the row's tile (spec 208) read it here, so they
- * never disagree. False when there is no such binding.
+ * Whether a relay-style equipment (light, heater, plug, valve, pump) is on:
+ * `true` or « ON » in any case. The controls and the row's tile (spec 208) read
+ * it here, so they never disagree. False when there is no such binding.
  */
 export function relayStateOn(
   bindings: readonly (MinimalDataBinding & { value?: unknown })[],
 ): boolean {
-  const state = bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
+  const state = relayStateBinding(bindings);
   if (!state) return false;
   return state.value === true || String(state.value).toUpperCase() === "ON";
 }

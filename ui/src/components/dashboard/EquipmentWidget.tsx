@@ -46,9 +46,12 @@ import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import {
+  brightnessBindingOf,
   findDataByCategory,
   findMainOnOffOrder,
   findOrderByCategory,
+  relayStateBinding,
+  relayStateOn,
 } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -465,16 +468,9 @@ function LightEquipmentWidget({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOn = relayStateOn(equipment.dataBindings);
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =
     brightnessBinding && typeof brightnessBinding.value === "number"
       ? brightnessBinding.value
@@ -617,7 +613,7 @@ function WaterHeaterEquipmentWidget({
   const usingSolar = !mainToggle && !!solarToggle;
   const stateBinding = usingSolar
     ? findDataByCategory(equipment.dataBindings, ["solar_state"], ["solar_state"])
-    : equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state");
+    : relayStateBinding(equipment.dataBindings);
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
@@ -2006,12 +2002,7 @@ function WaterValveEquipmentWidget({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOpen = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOpen = relayStateOn(equipment.dataBindings);
 
   // #1621: a valve's boolean settings (auto-close on shortage) are orders too.
   const toggleBinding = findMainOnOffOrder(equipment.orderBindings);

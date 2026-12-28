@@ -29,7 +29,12 @@ import { isMeteringPlug } from "../../lib/metering";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  brightnessBindingOf,
+  findDataByCategory,
+  findOrderByCategory,
+  relayStateOn,
+} from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
@@ -916,7 +921,7 @@ function ZoneLightsDetail({
       }
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
-        const bb = eq.dataBindings.find((b) => b.category === "light_brightness");
+        const bb = findDataByCategory(eq.dataBindings, ["light_brightness"]);
         if (bb && typeof bb.value === "number") brightnessValues.push(bb.value);
       }
     }
@@ -1504,16 +1509,9 @@ function LightDetailContent({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOn = relayStateOn(equipment.dataBindings);
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =
     brightnessBinding && typeof brightnessBinding.value === "number"
       ? brightnessBinding.value

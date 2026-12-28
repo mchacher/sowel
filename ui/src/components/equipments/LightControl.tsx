@@ -4,7 +4,12 @@ import { Power } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { useShownOffline } from "./useShownOffline";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
-import { findOrderByCategory, findMainOnOffOrder, relayStateOn } from "./bindingUtils";
+import {
+  brightnessBindingOf,
+  findOrderByCategory,
+  findMainOnOffOrder,
+  relayStateOn,
+} from "./bindingUtils";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { formatPercent } from "../../lib/format";
 
@@ -26,9 +31,7 @@ export function LightControl({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
 
   const isOn = relayStateOn(equipment.dataBindings);
   // #1578: offline, the last state is not current: grey, and the button names its action.

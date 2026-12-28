@@ -2,7 +2,7 @@
 // Shared light helpers (used by Motion Light, Switch Light, etc.)
 // ============================================================
 
-import { findDataByCategory, findOrderByCategory } from "../../equipments/binding-resolver.js";
+import { findDataByCategory, findOrderByCategory } from "../../shared/binding-lookup.js";
 import { withCurrentNames } from "../../shared/legacy-on-off.js";
 import type { RecipeContext } from "./recipe.js";
 
