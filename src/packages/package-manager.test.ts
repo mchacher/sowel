@@ -484,6 +484,9 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
         expect(installed().manifest.version).toBe("1.0.0");
         rmSync(resolve(pluginsDir, "test-plugin"), { recursive: true });
         await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(/requires Sowel/);
+        await expect(manager.installFromGitHub(OLD_REPO, { confirmed: true })).rejects.toThrow(
+          /requires Sowel/,
+        );
         expect(existsSync(resolve(pluginsDir, "test-plugin"))).toBe(false);
       });
     });

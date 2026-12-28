@@ -400,6 +400,10 @@ export function registerPluginRoutes(app: FastifyInstance, deps: PluginsDeps): v
             message: err.message,
           });
         }
+        if (err instanceof Error && err.name === "SowelTooOldError") {
+          logger.warn({ repo, err }, "Install refused, Sowel is too old");
+          return reply.code(400).send({ error: err.message });
+        }
         logger.error({ err, repo }, "Failed to install package");
         return reply.code(500).send({
           error: err instanceof Error ? err.message : "Install failed",

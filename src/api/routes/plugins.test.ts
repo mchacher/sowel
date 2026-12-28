@@ -17,6 +17,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { createLogger } from "../../core/logger.js";
 import { registerPluginRoutes } from "./plugins.js";
 import { installValidationErrorHandler, validationAjvOptions } from "../error-handler.js";
+import { SowelTooOldError } from "../../packages/registry-types.js";
 import type { UserRole } from "../../shared/types.js";
 
 const logger = createLogger("silent").logger;
@@ -27,6 +28,8 @@ interface BuildOpts {
   personalSources?: string[];
   addSource?: (repo: string) => Promise<unknown>;
   removeSource?: (repo: string) => void;
+  /** Makes the update of an integration or of a recipe fail with this error. */
+  updateError?: Error;
   /** Integrations the OAuth callback can reach (spec 212). */
   integrations?: Record<string, unknown>;
 }
@@ -59,7 +62,8 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       calls.push(["refreshRegistryNow", o]);
       return { count: 1, source: "remote", checkedAt: null, skipped: false };
     },
-    getById: (id: string) => (id.startsWith("recipe-") ? { type: "recipe" } : undefined),
+    getById: (id: string) =>
+      id.startsWith("recipe-") ? { type: "recipe", manifest: { version: "1.0.0" } } : undefined,
     getCurrentVersion: () => "1.63.0",
     sources: new Map((opts.personalSources ?? []).map((r) => [r, {}])),
     listPersonalSources: () => [],
@@ -79,6 +83,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       },
       update: async (id: string, o?: unknown) => {
         calls.push(["pluginLoader.update", id, o]);
+        if (opts.updateError) throw opts.updateError;
         return { id, version: "1.0.1" };
       },
       uninstall: async (id: string) => void calls.push(["pluginLoader.uninstall", id]),
@@ -92,6 +97,7 @@ async function buildApp(opts: BuildOpts = {}): Promise<FastifyInstance> {
       },
       update: async (id: string, o?: unknown) => {
         calls.push(["recipeLoader.update", id, o]);
+        if (opts.updateError) throw opts.updateError;
       },
       enable: async (id: string) => void calls.push(["recipeLoader.enable", id]),
       stopInstances: (id: string) => void calls.push(["recipeLoader.stopInstances", id]),
@@ -360,6 +366,23 @@ describe("POST /api/v1/plugins/:id/update", () => {
       "pluginid",
       { confirmed: true, expectedSha256: "b".repeat(64) },
     ]);
+  });
+
+  it("400s an update that needs a newer Sowel, and says which one (#1654)", async () => {
+    const updateError = new SowelTooOldError("pluginid", ">=1.109.0", "1.63.0");
+    app = await buildApp({ updateError });
+    for (const url of [UPDATE, "/api/v1/plugins/recipe-x/update"]) {
+      const res = await app.inject({ method: "POST", url });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toContain("requires Sowel >= 1.109.0 (current: 1.63.0)");
+    }
+    expect(calls.map(([name]) => name)).toEqual(["pluginLoader.update", "recipeLoader.update"]);
+  });
+
+  it("still answers 500 to any other failed update", async () => {
+    app = await buildApp({ updateError: new Error("disk full") });
+    const res = await app.inject({ method: "POST", url: UPDATE });
+    expect(res.statusCode).toBe(500);
   });
 
   it("still accepts an explicit null for either optional field", async () => {

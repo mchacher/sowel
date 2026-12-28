@@ -453,6 +453,7 @@ export class PackageManager {
 
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as PluginManifest;
       this.validateManifest(manifest);
+      this.assertCompatible(manifest);
 
       // Check if already installed
       const existing = this.stmts.getById.get(manifest.id) as PackageRow | undefined;
