@@ -40,7 +40,7 @@ Quick reference for the `sowel-feature` skill. For the full workflow, see [SKILL
 | Plugin API types                      | `src/shared/plugin-api.ts`                 |
 | Plugin registry (source of truth)     | `plugins/registry.json`                    |
 
-**Everything is a plugin now**. There are no built-in integrations or recipes in `src/`. See [docs/technical/architecture.md § Plugin Architecture V2](../../../docs/technical/architecture.md#plugin-architecture-v2-current).
+**Everything is a plugin now**. There are no built-in integrations or recipes in `src/`. See [docs/technical/architecture/plugins.md](../../../docs/technical/architecture/plugins.md).
 
 ## Domain managers
 

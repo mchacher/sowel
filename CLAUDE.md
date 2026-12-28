@@ -167,7 +167,7 @@ Every integration plugin runs with scoped Proxies on its `PluginDeps` (`src/plug
 
 ### Authentication
 
-- Roles: `admin` > `standard` (`UserRole` in `src/shared/types.ts`). Passwords, JWT, API tokens, MFA: [architecture.md](docs/technical/architecture.md) (Authentication).
+- Roles: `admin` > `standard` (`UserRole` in `src/shared/types.ts`). Passwords, JWT, API tokens, MFA: [security.md](docs/technical/architecture/security.md).
 
 ### Frontend
 
@@ -187,7 +187,7 @@ Every integration plugin runs with scoped Proxies on its `PluginDeps` (`src/plug
 
 ### Log levels and files
 
-`fatal` crash imminent, `error` operation failed, `warn` self-recovering degradation, `info` one per business operation, `debug` troubleshooting, `trace` hot path (off in production). Guidance and log file location (`data/logs/`, daily rotation, kept 14 days): [architecture.md](docs/technical/architecture.md) (Logging).
+`fatal` crash imminent, `error` operation failed, `warn` self-recovering degradation, `info` one per business operation, `debug` troubleshooting, `trace` hot path (off in production). Guidance and log file location (`data/logs/`, daily rotation, kept 14 days): [operations.md](docs/technical/architecture/operations.md#logging).
 
 ## Design system
 
@@ -264,7 +264,7 @@ And one agent under `.claude/agents/`: **`sowel-reviewer`**, the read-only revie
 
 ## Energy monitoring notes
 
-Energy data flows through 3 InfluxDB buckets: `sowel` (raw, 7d) → `sowel-energy-hourly` (2y) → `sowel-energy-daily` (10y). Downsampling tasks are created automatically on startup. Key gotchas documented in [docs/technical/architecture.md](docs/technical/architecture.md#influxdb):
+Energy data flows through 3 InfluxDB buckets: `sowel` (raw, 7d) → `sowel-energy-hourly` (2y) → `sowel-energy-daily` (10y). Downsampling tasks are created automatically on startup. Key gotchas documented in [docs/technical/architecture/storage.md](docs/technical/architecture/storage.md#influxdb):
 
 - `aggregateWindow` must use `timeSrc: "_start"` to avoid a +1h offset
 - Day boundaries use local midnight (assumes correct TZ — see spec 061)
@@ -279,6 +279,6 @@ Long prose belongs in the spec, the PR body or the release notes, never in the t
 ## When in doubt
 
 1. **Grep `docs/specs-index.md` first** (one row per spec) for the topic, to see if there's already a spec for what you're about to do — then open only the matching `specs/NNN-*/` folders. Don't read the whole index
-2. **Read the relevant architecture section** in `docs/technical/architecture.md`
+2. **Read the relevant architecture section** in `docs/technical/architecture.md`, or its detailed page under `docs/technical/architecture/`
 3. **Grep for similar patterns** in the codebase before inventing
 4. **Ask the user** if requirements are unclear — never assume
