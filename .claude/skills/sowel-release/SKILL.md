@@ -45,6 +45,18 @@ npm run validate
 Run it rather than a hand-picked subset — the two checks people forget,
 `typecheck:tests` (#834) and `format:check`, both fail the pull request.
 
+Then the upgrade trial, from the last release to this commit (one to two minutes,
+see `scripts/upgrade-trial/README.md`):
+
+```bash
+git fetch --tags && npm run test:upgrade
+```
+
+The `upgrade-trial` job of `release.yml` runs it again on the tag, and a red one
+stops the release before any image is built. Found here, it costs a pull request
+instead of a new tag. A difference made on purpose is announced in
+`scripts/upgrade-trial/expected.json`, and is worth a line in the release notes.
+
 **ALL must pass with ZERO errors.** If any check fails, STOP and fix before proceeding.
 
 > **CHECK**: On up-to-date main, clean tree, all checks pass.
@@ -128,7 +140,7 @@ Note: `scripts/release.sh` predates the main protection ruleset (it commits and 
 After pushing the tag, GitHub Actions will:
 
 1. Verify release notes anchors and that no shipped spec still reads `Unreleased` (fails fast if either is missing — recovery: fix it, amend, `git tag -f v<version> && git push --force origin v<version>`)
-2. Run CI checks (typecheck, lint, tests)
+2. Run CI checks (typecheck, lint, tests) and the upgrade trial from the previous release
 3. Build Docker images (amd64 + arm64) in parallel and push `ghcr.io/mchacher/sowel:<version>` and `:<version>-arm64`
 4. Promote the two into one multi-arch `:<version>`, then point `:latest` at it
 5. Create the GitHub Release with changelog
