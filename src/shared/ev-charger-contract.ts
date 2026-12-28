@@ -16,6 +16,8 @@
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
 
+import { contractNames } from "./equipment-contracts.js";
+
 /**
  * The vehicle as the charger sees it on its pilot line (IEC 61851):
  * A → `disconnected`; B → `connected` (plugged in, not drawing: waiting,
@@ -46,7 +48,7 @@ export const EV_CHARGER_ALIASES = {
 
 export const EV_VEHICLE_STATE_CATEGORY = "ev_vehicle_state";
 export const EV_CHARGE_CURRENT_CATEGORY = "ev_charge_current";
-export const EV_SESSION_ENERGY_CATEGORY = "ev_session_energy";
+export const EV_SESSION_ENERGY_CATEGORY = "session_energy";
 export const SET_EV_CHARGE_CURRENT_CATEGORY = "set_ev_charge_current";
 
 /**
@@ -54,22 +56,7 @@ export const SET_EV_CHARGE_CURRENT_CATEGORY = "set_ev_charge_current";
  * namespaces are disjoint). This is how a device's points become the
  * charger's aliases, whatever the plugin calls its keys.
  */
-export const EV_CHARGER_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  // Start / stop: the state the charger reports, and the command.
-  appliance_state: EV_CHARGER_ALIASES.state,
-  on_off_state: EV_CHARGER_ALIASES.state,
-  toggle_power: EV_CHARGER_ALIASES.state,
-  [EV_VEHICLE_STATE_CATEGORY]: EV_CHARGER_ALIASES.vehicle,
-  power: EV_CHARGER_ALIASES.power,
-  energy: EV_CHARGER_ALIASES.energy,
-  [EV_CHARGE_CURRENT_CATEGORY]: EV_CHARGER_ALIASES.chargeCurrent,
-  [SET_EV_CHARGE_CURRENT_CATEGORY]: EV_CHARGER_ALIASES.chargeCurrent,
-  [EV_SESSION_ENERGY_CATEGORY]: EV_CHARGER_ALIASES.sessionEnergy,
-  current: EV_CHARGER_ALIASES.current,
-  voltage: EV_CHARGER_ALIASES.voltage,
-  temperature: EV_CHARGER_ALIASES.temperature,
-  temperature_device: EV_CHARGER_ALIASES.temperature,
-};
+export const EV_CHARGER_CATEGORY_ALIASES = contractNames("ev_charger", true);
 
 export interface EvChargerCoreEntry {
   alias: string;

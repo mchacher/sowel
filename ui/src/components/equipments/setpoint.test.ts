@@ -107,8 +107,8 @@ describe("resolveSetpoint", () => {
     const s = resolveSetpoint(
       eq({
         type: "pool_heat_pump",
-        data: [{ alias: "target_temp", value: 28, category: "pool_temperature_setpoint" }],
-        orders: [{ alias: "set_target", category: "set_pool_temperature_setpoint" }],
+        data: [{ alias: "target_temp", value: 28, category: "setpoint" }],
+        orders: [{ alias: "set_target", category: "set_setpoint" }],
       }),
     );
     expect(s.value).toBe(28);

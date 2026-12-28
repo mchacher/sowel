@@ -105,7 +105,7 @@ function makeHouse(o: HouseOptions = {}) {
   const addBattery = () =>
     add("battery", "home_battery", [
       binding("p_dc", "battery_power", 5 * 60_000),
-      { ...binding("soc", "home_battery_level"), value: 55 },
+      { ...binding("soc", "battery_level"), value: 55 },
     ]);
   if (o.battery !== false) addBattery();
 

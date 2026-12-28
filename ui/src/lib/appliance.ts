@@ -104,7 +104,7 @@ export function cycleRemaining(bindings: readonly DataBindingWithValue[]): strin
 }
 
 export function cycleEnergyKwh(bindings: readonly DataBindingWithValue[]): number | null {
-  return numberOf(point(bindings, "cycle_energy"));
+  return numberOf(point(bindings, "session_energy", "cycle_energy"));
 }
 
 export function cycleWaterLitres(bindings: readonly DataBindingWithValue[]): number | null {

@@ -27,25 +27,17 @@ type SetpointEquipment = Pick<EquipmentWithDetails, "type" | "dataBindings" | "o
 /**
  * A thermostat's setpoint is its core `setpoint` alias (spec 177: the core is
  * alias-based, and a vendor extra may carry a `setpoint` category of its own).
- * A pool heat pump is read category first, `pool_temperature_setpoint` before
- * the generic one, then the conventional alias (spec 110). Bounds and step come
+ * A pool heat pump is read category first, then by the conventional alias
+ * (spec 110). Bounds and step come
  * from the order, else 16–30 °C (10–30 °C for the pool) by 0.5.
  */
 export function resolveSetpoint(equipment: SetpointEquipment): ResolvedSetpoint {
   const isPool = equipment.type === "pool_heat_pump";
   const data = isPool
-    ? findDataByCategory(
-        equipment.dataBindings,
-        ["pool_temperature_setpoint", "setpoint"],
-        ["setpoint"],
-      )
+    ? findDataByCategory(equipment.dataBindings, ["setpoint"], ["setpoint"])
     : equipment.dataBindings.find((b) => b.alias === "setpoint");
   const order = isPool
-    ? findOrderByCategory(
-        equipment.orderBindings,
-        ["set_pool_temperature_setpoint", "set_setpoint"],
-        ["setpoint"],
-      )
+    ? findOrderByCategory(equipment.orderBindings, ["set_setpoint"], ["setpoint"])
     : equipment.orderBindings.find((o) => o.alias === "setpoint");
   return {
     value: typeof data?.value === "number" ? data.value : null,

@@ -155,7 +155,7 @@ const night = (batteryW: number, gridW = 0) => {
 
 describe.each(["on", "off", "absent"] as const)("a false power, the arbiter %s", (arbiterIs) => {
   beforeEach(() => {
-    add("home_battery", { victron: { P: "battery_power", SOC: "home_battery_level" } });
+    add("home_battery", { victron: { P: "battery_power", SOC: "battery_level" } });
   });
 
   it("is refused by every reader at once, and trusted again once it moves", async () => {
@@ -202,7 +202,7 @@ describe.each(["on", "off", "absent"] as const)("a false power, the arbiter %s",
 describe("what the verdict rests on", () => {
   let battery: string;
   beforeEach(() => {
-    battery = add("home_battery", { victron: { P: "battery_power", SOC: "home_battery_level" } });
+    battery = add("home_battery", { victron: { P: "battery_power", SOC: "battery_level" } });
   });
   const lying = () => night(2000);
   const byType = (type: EquipmentType) => equipments.getAll().find((e) => e.type === type)!.id;
@@ -411,7 +411,7 @@ describe("what the verdict rests on", () => {
 describe("a battery read on two devices", () => {
   beforeEach(() => {
     add("home_battery", {
-      victron: { SOC: "home_battery_level" },
+      victron: { SOC: "battery_level" },
       cable: { P: "battery_power" },
     });
   });

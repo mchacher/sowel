@@ -141,7 +141,7 @@ describe("ActivityBuffer", () => {
     it("flags a momentary order (wake) so the UI names the action, not ON", () => {
       h.addEquipment(mkEquipment("car", "Rafale", "zone-garage"));
       h.addOrderBindings("car", [
-        { alias: "wake", category: "ev_wake" },
+        { alias: "wake", category: "wake" },
         { alias: "charge_limit", category: "set_ev_charge_limit" },
       ]);
       h.bus.emit({
@@ -163,7 +163,7 @@ describe("ActivityBuffer", () => {
       const limit = messages.find(
         (m) => m.template === "order.executed" && m.params.alias === "charge_limit",
       )!;
-      expect(wake).toMatchObject({ template: "order.executed", params: { momentary: "ev_wake" } });
+      expect(wake).toMatchObject({ template: "order.executed", params: { momentary: "wake" } });
       expect(limit.template === "order.executed" && limit.params.momentary).toBeFalsy();
     });
 

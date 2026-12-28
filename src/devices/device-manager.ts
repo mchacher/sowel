@@ -27,7 +27,7 @@ import type {
 import { isPrivateCategory } from "../shared/private-values.js";
 import { PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
-import { currentCategory, currentOrderCategory } from "../shared/legacy-on-off.js";
+import { currentCategory, currentOrderCategory } from "../shared/former-names.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { normalizeValue } from "../shared/value-normalization.js";
 import { logDeclarationFindings } from "./declaration-log.js";

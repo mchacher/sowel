@@ -10,6 +10,7 @@
  * TypeScript, bundled by the UI.
  */
 
+import { contractNames } from "./equipment-contracts.js";
 import { BUDGET_LEARNING_MS, parseReadingTime } from "./reading-freshness.js";
 
 export const HOME_BATTERY_ALIASES = {
@@ -22,14 +23,10 @@ export const HOME_BATTERY_ALIASES = {
 /** Not `power`: that category would make the battery a consumption submeter. */
 export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
-export const HOME_BATTERY_LEVEL_CATEGORY = "home_battery_level";
+export const HOME_BATTERY_LEVEL_CATEGORY = "battery_level";
 
 /** Category → contract alias. A `power` is that of a meter on the battery's cable. */
-export const HOME_BATTERY_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  [HOME_BATTERY_POWER_CATEGORY]: HOME_BATTERY_ALIASES.power,
-  power: HOME_BATTERY_ALIASES.power,
-  [HOME_BATTERY_LEVEL_CATEGORY]: HOME_BATTERY_ALIASES.level,
-};
+export const HOME_BATTERY_CATEGORY_ALIASES = contractNames("home_battery", true);
 
 /** Identity: a device is a home battery when it reports a battery power. */
 export function isHomeBatteryDevice(data: readonly { category?: string | null }[]): boolean {

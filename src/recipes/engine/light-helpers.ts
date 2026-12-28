@@ -3,7 +3,7 @@
 // ============================================================
 
 import { findDataByCategory, findOrderByCategory } from "../../shared/binding-lookup.js";
-import { withCurrentNames } from "../../shared/legacy-on-off.js";
+import { withCurrentNames } from "../../shared/former-names.js";
 import { dimmerSends, lightIsOn, switchSends, type Send } from "../../shared/light-modules.js";
 import type { RecipeContext } from "./recipe.js";
 

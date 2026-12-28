@@ -66,7 +66,7 @@ const MEASUREMENT_CATEGORIES = new Set<string>([
   "wind",
   "battery",
   "battery_power",
-  "home_battery_level",
+  "battery_level",
 ]);
 
 // Categories that benefit from the min/max envelope at 1h / 1d resolution.
@@ -123,7 +123,6 @@ export const CATEGORY_UNITS: Record<string, string> = {
   temperature_soil: "°C",
   temperature_device: "°C",
   temperature_other: "°C",
-  pool_water_temperature: "°C",
   humidity: "%",
   humidity_outdoor: "%",
   humidity_soil: "%",
@@ -132,13 +131,13 @@ export const CATEGORY_UNITS: Record<string, string> = {
   luminosity: "lx",
   cycle_progress: "%",
   cycle_remaining_time: "min",
-  cycle_energy: "kWh",
+  session_energy: "kWh",
   cycle_water: "L",
   power: "W",
   energy: "kWh",
   voltage: "V",
   battery_power: "W",
-  home_battery_level: "%",
+  battery_level: "%",
   current: "A",
   battery: "%",
   noise: "dB",

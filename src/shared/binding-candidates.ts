@@ -23,6 +23,7 @@
  */
 
 import type { DataCategory, DataType, EquipmentType, OrderCategory } from "./types.js";
+import { isPoolHeatPumpDevice } from "./pool-heat-pump.js";
 import { isThermostatDevice } from "./thermostat-contract.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
 import {
@@ -52,6 +53,7 @@ const DOOR_END_STATE_WORDS = new Set(["CLOSED", "OPENING", "CLOSING", "FAULT"]);
  * spec 141 reads).
  */
 export function isDoorEndStateData(data: CandidateData, moveOrderKeys: readonly string[]): boolean {
+  if (data.category === "opening_state") return true;
   if (data.category === "shutter_position") return false;
   if (data.enumValues && data.enumValues.length > 0) {
     return data.enumValues.some(
@@ -586,12 +588,10 @@ export function computeBindingCandidates(
     }
 
     case "pool_heat_pump": {
-      // Hybrid: PAC device (exposing pool_water_temperature) → single "all" candidate.
+      // Hybrid: the heat pump itself → single "all" candidate.
       // ON/OFF relay device (e.g. Sonoff 4CH driving filtration) → one candidate per channel
       //   so the user can pick the relay of the filtration pump.
-      const isPac = deviceData.some((d) => d.category === "pool_water_temperature");
-      if (isPac) {
-        if (deviceData.length === 0 && deviceOrders.length === 0) return [];
+      if (isPoolHeatPumpDevice(deviceData, deviceOrders)) {
         return [
           {
             id: "all",
@@ -881,6 +881,13 @@ export function inferDataBindingCategory(
   ) {
     return HOME_BATTERY_POWER_CATEGORY;
   }
+  // Spec 271: one name for two things, that only the type tells apart.
+  if (equipmentType === "pool_heat_pump" && deviceCategory === "appliance_state") {
+    return "operation_mode";
+  }
+  if (OPENING_TYPES.has(equipmentType) && alias === "state" && deviceCategory === "generic") {
+    return "opening_state";
+  }
   if (deviceCategory === "temperature") {
     if (alias === "setpoint") return "setpoint";
     return NOT_ROOM_TEMPERATURE[equipmentType] ?? null;
@@ -888,8 +895,13 @@ export function inferDataBindingCategory(
   return null;
 }
 
-/** The overrides a plain `temperature` may be given above, and only those. */
-export const MEASURE_OVERRIDES: ReadonlySet<string> = new Set<DataCategory>([
+/** Whose end state the older plugins declare `generic`. */
+const OPENING_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(["door", "window"]);
+
+/** The overrides given above that follow the device: the startup repair keeps them right. */
+export const FOLLOWING_OVERRIDES: ReadonlySet<string> = new Set<DataCategory>([
+  "operation_mode",
+  "opening_state",
   "setpoint",
   "temperature_water",
   "temperature_device",

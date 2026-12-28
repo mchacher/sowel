@@ -21,7 +21,7 @@ function equipment(orders: string[], readings: { alias?: string; category?: stri
 
 describe("isTimedCommandEligible (spec 174 FR-11)", () => {
   it("accepts an impulse gate: the command, and the contact that reads it", () => {
-    const gate = equipment(["command"], [{ alias: "state", category: "gate_state" }]);
+    const gate = equipment(["command"], [{ alias: "state", category: "opening_state" }]);
     expect(isTimedCommandEligible(gate, "command")).toBe(true);
   });
 
@@ -36,13 +36,13 @@ describe("isTimedCommandEligible (spec 174 FR-11)", () => {
   });
 
   it("refuses an order the equipment does not carry", () => {
-    const gate = equipment(["command"], [{ alias: "state", category: "gate_state" }]);
+    const gate = equipment(["command"], [{ alias: "state", category: "opening_state" }]);
     expect(isTimedCommandEligible(gate, "open")).toBe(false);
   });
 
   it("falls back to the configured alias, and answers false with nothing to judge", () => {
     const gate = {
-      ...equipment(["command"], [{ alias: "state", category: "gate_state" }]),
+      ...equipment(["command"], [{ alias: "state", category: "opening_state" }]),
       timedCommand: { alias: "command" },
     };
     expect(isTimedCommandEligible(gate)).toBe(true);
@@ -97,14 +97,14 @@ describe("hasTimedCommandCandidate", () => {
   it("is what a surface asks before any configuration exists", () => {
     // isTimedCommandEligible answers about ONE named order and would say no on
     // an equipment nobody has configured yet, which is every equipment at first.
-    const gate = equipment(["command"], [{ alias: "state", category: "gate_state" }]);
+    const gate = equipment(["command"], [{ alias: "state", category: "opening_state" }]);
     expect(isTimedCommandEligible(gate)).toBe(false);
     expect(hasTimedCommandCandidate(gate)).toBe(true);
   });
 
   it("is false when no order on the equipment could be armed", () => {
     expect(hasTimedCommandCandidate(equipment(["state"], [{ category: "power" }]))).toBe(false);
-    expect(hasTimedCommandCandidate(equipment([], [{ category: "gate_state" }]))).toBe(false);
+    expect(hasTimedCommandCandidate(equipment([], [{ category: "opening_state" }]))).toBe(false);
   });
 });
 

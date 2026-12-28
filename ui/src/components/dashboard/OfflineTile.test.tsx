@@ -35,7 +35,7 @@ const DATA = [
   ["power", "power", 1234],
   ["temperature", "temperature", 21.5],
   ["position", "shutter_position", 40],
-  ["gate_state", "gate_state", "closed"],
+  ["gate_state", "opening_state", "closed"],
   ["occupancy", "motion", true],
   ["battery", "battery", 9],
 ] as const;

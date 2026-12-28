@@ -848,7 +848,7 @@ describe("home battery candidates (spec 258)", () => {
       n("grid", "power"),
       n("pv", "power"),
       n("bat", "battery_power"),
-      n("soc", "home_battery_level"),
+      n("soc", "battery_level"),
       n("energy_in", "energy"),
       n("cycles", "generic"),
     );
@@ -863,14 +863,14 @@ describe("home battery candidates (spec 258)", () => {
         type: "boolean",
       }).map((c) => c.dataKeys),
     ).toEqual([["power_a"], ["power_b"]]);
-    expect(of(n("power", "power"), n("soc", "home_battery_level"))[0].dataKeys).toEqual([
+    expect(of(n("power", "power"), n("soc", "battery_level"))[0].dataKeys).toEqual([
       "power",
       "soc",
     ]);
   });
 
   it("takes a level beside a meter, and nothing from a device that knows no battery", () => {
-    expect(of(n("soc", "home_battery_level"), n("t", "temperature_device"))[0].dataKeys).toEqual([
+    expect(of(n("soc", "battery_level"), n("t", "temperature_device"))[0].dataKeys).toEqual([
       "soc",
       "t",
     ]);

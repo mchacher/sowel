@@ -58,9 +58,7 @@ describe("orderDetail", () => {
     const pac = equipment("thermostat", [{ alias: "setpoint", category: "set_setpoint" }]);
     expect(say(pac, "setpoint", 17)).toMatch(/^Consigne 17[.,]0\s°C$/);
     expect(say(pac, "setpoint", "19.5")).toMatch(/^Consigne 19[.,]5\s°C$/);
-    const pool = equipment("pool_heat_pump", [
-      { alias: "water", category: "set_pool_temperature_setpoint" },
-    ]);
+    const pool = equipment("pool_heat_pump", [{ alias: "water", category: "set_setpoint" }]);
     expect(say(pool, "water", 28)).toMatch(/^Consigne 28[.,]0\s°C$/);
     expect(say(pac, "setpoint", null)).toBe("setpoint = null");
   });

@@ -195,8 +195,6 @@ export const STREAMING_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCateg
   "battery_runtime",
   "ups_load",
   "setpoint",
-  "pool_water_temperature",
-  "pool_temperature_setpoint",
 ]);
 
 /**
@@ -274,8 +272,6 @@ export const STREAMING_TIMEOUT_MS: Partial<Record<DataCategory, number>> = {
   voc: 65 * 60 * 1000,
   noise: 65 * 60 * 1000,
   setpoint: 60 * 60 * 1000, // 1 h
-  pool_water_temperature: 65 * 60 * 1000,
-  pool_temperature_setpoint: 60 * 60 * 1000,
   // Spec 156 — UPS telemetry is not worth polling often (5 min is a sensible
   // plugin default), so the window has to survive a few missed polls.
   ups_status: 20 * 60 * 1000,

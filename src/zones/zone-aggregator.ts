@@ -20,6 +20,7 @@ import {
   classifyPowerReading,
   BUDGET_LEARNING_MS,
 } from "../shared/reading-freshness.js";
+import { waterFlowReading } from "../shared/water-flow.js";
 
 // ============================================================
 // Internal accumulator for aggregation (tracks sums + counts)
@@ -797,7 +798,7 @@ export class ZoneAggregator {
     const stateBinding = stateReading(bindings);
     if (stateBinding && isBooleanActive(stateBinding.value)) {
       acc.waterValvesOpen += 1;
-      const flowBinding = bindings.find((b) => b.alias === "flow");
+      const flowBinding = waterFlowReading(bindings);
       if (flowBinding && typeof flowBinding.value === "number") {
         acc.waterFlowSum += flowBinding.value;
         acc.waterFlowHasData = true;

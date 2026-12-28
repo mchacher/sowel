@@ -22,11 +22,18 @@ export type DataCategory =
   | "shutter_position"
   | "lock_state"
   | "battery"
+  // Spec 271: the charge of a battery that stores (a home's, a car's), never
+  // `battery`, a cell someone replaces (spec 143).
+  | "battery_level"
   | "power"
   | "energy"
+  // Spec 271: kWh since a cycle or a charge began. It starts again at each one:
+  // never the additive `energy`.
+  | "session_energy"
   | "voltage"
   | "current"
   | "water_leak"
+  | "water_flow"
   | "smoke"
   | "co2"
   | "voc"
@@ -34,12 +41,11 @@ export type DataCategory =
   | "rain"
   | "wind"
   | "action"
-  | "gate_state"
-  | "cover_state"
+  // Spec 271: whether a thing that opens is open: a gate, a pool cover, a door,
+  // a window. The words are the equipment's, compared without case.
+  | "opening_state"
   | "runtime_daily"
   | "weather_condition"
-  | "uv"
-  | "solar_radiation"
   | "setpoint"
   | "temperature_outdoor"
   | "temperature_device"
@@ -62,8 +68,6 @@ export type DataCategory =
   // state (states family, spec 144, stepped Arrêt/Marche); excluded from zone
   // measurement aggregation like every other actuator state.
   | "solar_state"
-  | "pool_water_temperature"
-  | "pool_temperature_setpoint"
   // Spec 120 — display equipment (generic-ish telemetry that displays
   // expose; some of these may be reused by other plugins later).
   | "firmware_version"
@@ -101,16 +105,12 @@ export type DataCategory =
   | "operation_mode"
   // Spec 182 — EV charger. `ev_vehicle_state` is a closed enum
   // (EV_VEHICLE_STATE_VALUES: IEC 61851 A/B/C); the charging current the
-  // charger is set to (A, not a measurement); energy since the vehicle was
-  // plugged in (kWh, resets each session — NOT the additive `energy`).
+  // charger is set to (A, not a measurement).
   | "ev_vehicle_state"
   | "ev_charge_current"
-  | "ev_session_energy"
-  // Spec 183 — electric vehicle. `ev_battery_level` is the TRACTION battery
-  // (%), deliberately not `battery` (a device battery, spec 143).
-  // `ev_charging_state` is a closed enum (EV_CHARGING_STATE_VALUES);
-  // `ev_reported_at` is when the car itself last reported (ISO string).
-  | "ev_battery_level"
+  // Spec 183 — electric vehicle. `ev_charging_state` is a closed enum
+  // (EV_CHARGING_STATE_VALUES); `ev_reported_at` is when the car itself last
+  // reported (ISO string).
   | "ev_range"
   | "ev_plugged"
   | "ev_charging_state"
@@ -121,22 +121,18 @@ export type DataCategory =
   // Spec 194 — the power the car says it charges at (W).
   | "ev_charge_power"
   // Spec 258 — home battery. `battery_power` is signed, positive while charging,
-  // and deliberately not `power` (a submeter); `home_battery_level` (%) is not
-  // `battery` (a cell someone replaces, spec 143).
+  // and deliberately not `power` (a submeter).
   | "battery_power"
-  | "home_battery_level"
   // Spec 217 — a heater's pilot-wire order. Closed enum, values in
   // PILOT_WIRE_MODES (heater-contract.ts).
   | "pilot_wire_mode"
   // Spec 234 — a motion sensor's detection sensitivity (enum, e.g. low/medium/high).
   | "motion_sensitivity"
   // Spec 246 — a machine that runs a cycle. Closed lists and meanings in
-  // cycle-machine-contract.ts. `cycle_energy` (kWh) and `cycle_water` (L)
-  // restart at each cycle: never the additive `energy`.
+  // cycle-machine-contract.ts. `cycle_water` (L) restarts at each cycle.
   | "cycle_phase"
   | "cycle_progress"
   | "cycle_remaining_time"
-  | "cycle_energy"
   | "cycle_water"
   | "appliance_door"
   | "generic";
@@ -148,6 +144,9 @@ export type OrderCategory =
   | "shutter_move"
   | "set_shutter_position"
   | "toggle_power"
+  // Spec 271: wake a display or a car, momentary, no value. The display takes
+  // back the level its user last chose, so a recipe need not know it (spec 122).
+  | "wake"
   | "set_setpoint"
   // Spec 177 — set a thermostat's operating mode (values: OPERATION_MODE_VALUES).
   | "set_operation_mode"
@@ -164,14 +163,9 @@ export type OrderCategory =
   | "media_key"
   | "pool_cover_move"
   | "pool_cover_position"
-  | "set_pool_temperature_setpoint"
   // Spec 120 — display equipment.
   | "set_language"
   | "set_display_brightness"
-  // Spec 122 — display wake action. No value: the firmware restores its
-  // own last user-chosen brightness. Used by presence-driven recipes so
-  // the recipe does not need to know the user's preferred level.
-  | "display_wake"
   // Spec 133 — camera equipment.
   | "set_camera_monitoring"
   | "set_camera_light_mode"
@@ -192,9 +186,7 @@ export type OrderCategory =
   // Spec 182 — set an EV charger's charging current (A, bounded by the
   // order's min/max). Not `set_setpoint`: that is the thermostat identity.
   | "set_ev_charge_current"
-  // Spec 183 — electric vehicle: wake it and start a charge (momentary, no
-  // value), and set the charge limit the car applies by itself (%).
-  | "ev_wake"
+  // Spec 183 — electric vehicle: start a charge (momentary, no value), and set the charge limit the car applies by itself (%).
   | "ev_charge_start"
   // Spec 184 — read the car's latest report now (momentary, never wakes it).
   | "ev_refresh"

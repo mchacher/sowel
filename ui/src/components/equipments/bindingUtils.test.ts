@@ -184,20 +184,13 @@ describe("awning equipment type relevance", () => {
     expect(isRelevantData("shutter_position", "shutter")).toBe(true);
     expect(isRelevantData("on_off_state", "awning")).toBe(false);
   });
-
-  it("treats awning the same as shutter for relevant orders (position/state/target_position)", () => {
-    expect(isRelevantOrder("position", "awning")).toBe(true);
-    expect(isRelevantOrder("state", "awning")).toBe(true);
-    expect(isRelevantOrder("target_position", "awning")).toBe(true);
-    expect(isRelevantOrder("color", "awning")).toBe(false);
-  });
 });
 
 describe("water_valve equipment type relevance", () => {
   // water_valve is key-driven (NOT candidate-based): a Zigbee valve like the
   // SONOFF SWV exposes its open/close as a boolean `toggle_power` `state` order
   // (which the candidate path, enum ON/OFF only, ignores), plus rich telemetry.
-  // The legacy RELEVANT_DATA/RELEVANT_ORDERS path must cover the full surface so
+  // Its contract and its order keys must cover the full surface so
   // the valve is proposed AND fully bound (state + flow + battery + irrigation).
   it("accepts the SONOFF SWV data: state (on_off_state), battery and generic (flow/irrigation/status)", () => {
     expect(isRelevantData("on_off_state", "water_valve")).toBe(true);
@@ -225,13 +218,6 @@ describe("gate equipment type relevance (blind single-button RTS gate)", () => {
   // A Somfy RTS gate (via somfyrts2mqtt) is blind: no contact-sensor data, only
   // a `gate_trigger` order. GateControl drives the equipment through the
   // `command` alias, so every path must land on that alias for such a gate.
-  it("auto-binds the gate_trigger order (legacy whitelist path)", () => {
-    expect(isRelevantOrder("gate_trigger", "gate")).toBe(true);
-    // R1..R4 relay gates and an already-standard `command` order still bind.
-    expect(isRelevantOrder("command", "gate")).toBe(true);
-    expect(isRelevantOrder("R1", "gate")).toBe(true);
-  });
-
   it("manual binding (no category) resolves gate_trigger to the command alias", () => {
     // AddBindingModal calls resolveAlias(key, type) without a category, so the
     // fallback STANDARD_ALIASES must map gate_trigger → command.
@@ -274,12 +260,12 @@ describe("order aliases the surfaces read (issue #932)", () => {
 });
 
 describe("water_heater equipment type (spec 135)", () => {
-  it("on/off relay state is relevant, so is optional temperature/power/energy", () => {
+  it("its on/off reading is relevant, so is optional temperature/power/energy", () => {
     expect(isRelevantData("on_off_state", "water_heater")).toBe(true);
     expect(isRelevantData("temperature", "water_heater")).toBe(true);
     expect(isRelevantData("power", "water_heater")).toBe(true);
     expect(isRelevantData("energy", "water_heater")).toBe(true);
-    expect(isRelevantOrder("state", "water_heater")).toBe(true);
+    expect(isRelevantOrder("relay", "water_heater", "toggle_power")).toBe(true);
   });
 
   it("aliases a temperature reading to water_temperature (kept out of zone avg)", () => {
@@ -374,7 +360,7 @@ describe("computeBindingPlan: home battery (spec 258)", () => {
   const clamp = device("clamp", ["power_a", "power"], ["power_b", "power"], ["energy", "energy"]);
 
   it("reads the chosen channel of the meter, and the level of the maker's device", () => {
-    const maker = device("maker", ["soc", "home_battery_level"], ["cycles", "generic"]);
+    const maker = device("maker", ["soc", "battery_level"], ["cycles", "generic"]);
     expect(plan(maker, clamp)).toEqual([
       ["maker.soc", "battery_level"],
       ["maker.cycles", "cycles"],
@@ -383,7 +369,7 @@ describe("computeBindingPlan: home battery (spec 258)", () => {
   });
 
   it("reads one power when both give one: the meter's", () => {
-    const maker = device("maker", ["p", "battery_power"], ["soc", "home_battery_level"]);
+    const maker = device("maker", ["p", "battery_power"], ["soc", "battery_level"]);
     expect(plan(maker, clamp)).toEqual([
       ["maker.soc", "battery_level"],
       ["clamp.power_b", "battery_power"],
@@ -879,12 +865,12 @@ describe("ev_charger auto-binding (spec 182)", () => {
     id: "dev-ev",
     name: "dé EV Charger",
     data: [
-      { id: "d1", key: "charge", category: "appliance_state", type: "boolean" },
+      { id: "d1", key: "charge", category: "on_off_state", type: "boolean" },
       { id: "d2", key: "vehicleState", category: "ev_vehicle_state", type: "enum" },
       { id: "d3", key: "power", category: "power", type: "number" },
       { id: "d4", key: "energy", category: "energy", type: "number" },
       { id: "d5", key: "currentSetpoint", category: "ev_charge_current", type: "number" },
-      { id: "d6", key: "sessionEnergy", category: "ev_session_energy", type: "number" },
+      { id: "d6", key: "sessionEnergy", category: "session_energy", type: "number" },
       { id: "d7", key: "current", category: "current", type: "number" },
       { id: "d8", key: "voltage", category: "voltage", type: "number" },
       { id: "d9", key: "temperature", category: "temperature_device", type: "number" },
@@ -980,7 +966,7 @@ describe("electric_vehicle auto-binding (spec 183)", () => {
     name: "Rafale",
     data: [
       { id: "d0", key: "range", category: "generic", type: "number" },
-      { id: "d1", key: "batteryLevel", category: "ev_battery_level", type: "number" },
+      { id: "d1", key: "batteryLevel", category: "battery_level", type: "number" },
       { id: "d2", key: "batteryAutonomy", category: "ev_range", type: "number" },
       { id: "d3", key: "plugStatus", category: "ev_plugged", type: "boolean" },
       { id: "d4", key: "chargingStatus", category: "ev_charging_state", type: "enum" },
@@ -988,7 +974,7 @@ describe("electric_vehicle auto-binding (spec 183)", () => {
       { id: "d6", key: "fuelAutonomy", category: "generic", type: "number" },
     ],
     orders: [
-      { id: "o1", key: "lights", category: "ev_wake", type: "boolean" },
+      { id: "o1", key: "lights", category: "wake", type: "boolean" },
       { id: "o5", key: "readNow", category: "ev_refresh", type: "boolean" },
       { id: "o4", key: "chargeStart", category: "ev_charge_start", type: "boolean" },
       {

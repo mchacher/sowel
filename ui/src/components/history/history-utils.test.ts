@@ -60,8 +60,7 @@ describe("familyOf", () => {
   it("does NOT force cover/gate/lock onto the 0/1 state axis (they can be multi-value; #434 index-encodes them)", () => {
     // Excluded on purpose: a cover's OPEN/CLOSED/STOP is index 0/1/2, which a
     // two-label [0,1] axis would clip and mislabel. They chart as numeric.
-    expect(familyOf("cover_state")).toBeNull();
-    expect(familyOf("gate_state")).toBeNull();
+    expect(familyOf("opening_state")).toBeNull();
     expect(familyOf("lock_state")).toBeNull();
   });
 
@@ -241,7 +240,7 @@ describe("measurementUnits", () => {
   });
 
   it("treats categories with no declared unit as one unitless quantity", () => {
-    expect(measurementUnits(["cover_state", "gate_state"])).toEqual([""]);
+    expect(measurementUnits(["opening_state", "lock_state"])).toEqual([""]);
   });
 });
 

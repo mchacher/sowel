@@ -75,7 +75,7 @@ describe("ApplianceDetails", () => {
     show(
       ["state", "appliance_state", "running"],
       ["energy", "energy", 250],
-      ["cycle_energy", "cycle_energy", 0.7],
+      ["cycle_energy", "session_energy", 0.7],
     );
     expect(screen.queryByText("Energy")).toBeNull();
     expect(screen.getByText("Energy of the cycle")).toBeTruthy();

@@ -419,7 +419,7 @@ describe("EquipmentManager", () => {
         name: "Battery",
         dataKeys: [
           { key: "battery_power", type: "number", category: "battery_power", value: "-800" },
-          { key: "battery_level", type: "number", category: "home_battery_level", value: "60" },
+          { key: "battery_level", type: "number", category: "battery_level", value: "60" },
         ],
       });
       const zone = zoneManager.create({ name: "Cellar" });
@@ -431,7 +431,7 @@ describe("EquipmentManager", () => {
       const bindings = manager.getDataBindingsWithValues(eq.id);
       const budgetOf = (c: string) => bindings.find((b) => b.category === c)?.freshnessBudgetMs;
       expect(budgetOf("battery_power")).toBe(BUDGET_FLOOR_MS);
-      expect(budgetOf("home_battery_level")).toBeUndefined();
+      expect(budgetOf("battery_level")).toBeUndefined();
     });
 
     it("budgets power bindings only", () => {
@@ -1644,7 +1644,7 @@ describe("EquipmentManager", () => {
           // A vendor point whose key equals a contract alias, listed first:
           // the contract point must still win the alias.
           { key: "vehicle", type: "text", category: "generic" },
-          { key: "charge", type: "boolean", category: "appliance_state" },
+          { key: "charge", type: "boolean", category: "on_off_state" },
           { key: "vehicleState", type: "enum", category: "ev_vehicle_state" },
           { key: "watts", type: "number", category: "power" },
           { key: "temperature", type: "number", category: "temperature" },
@@ -1717,7 +1717,7 @@ describe("EquipmentManager", () => {
             { key: "status", type: "enum", category: "appliance_state" },
             { key: "programPhase", type: "enum", category: "cycle_phase" },
             { key: "left", type: "number", category: "cycle_remaining_time" },
-            { key: "eco_kwh", type: "number", category: "cycle_energy" },
+            { key: "eco_kwh", type: "number", category: "session_energy" },
             { key: "signal_door", type: "enum", category: "appliance_door" },
             { key: "detergent_level_1", type: "number", category: "generic" },
           ],
@@ -1902,7 +1902,7 @@ describe("EquipmentManager", () => {
         dataKeys: [
           // A maker point whose key equals a contract alias, listed first.
           { key: "range", type: "number", category: "generic" },
-          { key: "batteryLevel", type: "number", category: "ev_battery_level" },
+          { key: "batteryLevel", type: "number", category: "battery_level" },
           { key: "batteryAutonomy", type: "number", category: "ev_range" },
           { key: "plugStatus", type: "boolean", category: "ev_plugged" },
           { key: "chargingStatus", type: "enum", category: "ev_charging_state" },
@@ -1912,7 +1912,7 @@ describe("EquipmentManager", () => {
           { key: "fuelAutonomy", type: "number", category: "generic" },
         ],
         orderKeys: [
-          { key: "lights", type: "boolean", category: "ev_wake" },
+          { key: "lights", type: "boolean", category: "wake" },
           { key: "chargeStart", type: "boolean", category: "ev_charge_start" },
           { key: "setSoc", type: "number", category: "set_ev_charge_limit" },
           { key: "readNow", type: "boolean", category: "ev_refresh" },
@@ -1972,7 +1972,7 @@ describe("EquipmentManager", () => {
         name: "Pack",
         dataKeys: [
           { key: "power", type: "number", category: "battery_power" },
-          { key: "electricLevel", type: "number", category: "home_battery_level" },
+          { key: "electricLevel", type: "number", category: "battery_level" },
           { key: "cycles", type: "number", category: "generic" },
         ],
         orderKeys: [{ key: "outputLimit", type: "number" }],
@@ -2013,12 +2013,12 @@ describe("EquipmentManager", () => {
       it("gives the battery its power, and the maker's device its level", () => {
         const maker = seedDevice(db, {
           name: "Pack",
-          dataKeys: [n("p", "battery_power"), n("soc", "home_battery_level")],
+          dataKeys: [n("p", "battery_power"), n("soc", "battery_level")],
         });
         // The meter wins, whatever the order.
         expect(bound(create("home_battery", [maker.deviceId, clamp().deviceId]))).toEqual([
           ["power", "battery_power", "battery_power"],
-          ["soc", "battery_level", "home_battery_level"],
+          ["soc", "battery_level", "battery_level"],
         ]);
       });
 
@@ -2035,7 +2035,7 @@ describe("EquipmentManager", () => {
       });
 
       it("creates nothing without a power", () => {
-        const { deviceId } = seedDevice(db, { dataKeys: [n("soc", "home_battery_level")] });
+        const { deviceId } = seedDevice(db, { dataKeys: [n("soc", "battery_level")] });
         expect(() => create("home_battery", [deviceId])).toThrow(
           "None of these devices measures a battery's power",
         );
@@ -2487,7 +2487,7 @@ describe("EquipmentManager", () => {
         manager.addDataBinding(eq.id, dataIds[1], "contact_2");
         const read = manager
           .getDataBindingsWithValues(eq.id)
-          .find((b) => b.category === "gate_state")?.value;
+          .find((b) => b.category === "opening_state")?.value;
         expect(read).toBe(state);
       },
     );
@@ -2506,7 +2506,7 @@ describe("EquipmentManager", () => {
       );
       contacts.forEach(({ dataIds }, i) => manager.addDataBinding(eq.id, dataIds[0]!, `c${i}`));
       const state = () =>
-        manager.getDataBindingsWithValues(eq.id).find((b) => b.category === "gate_state")?.value;
+        manager.getDataBindingsWithValues(eq.id).find((b) => b.category === "opening_state")?.value;
       const gone = (deviceId: string) =>
         db.prepare("UPDATE devices SET missing_since = datetime('now') WHERE id = ?").run(deviceId);
       expect(state()).toBe("open");

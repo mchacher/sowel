@@ -37,9 +37,9 @@ export const CATEGORY_DEFAULTS_ON: ReadonlySet<string> = new Set([
   "current",
   "shutter_position",
   "battery",
-  // Spec 258 — home battery power (signed) and level.
+  // Spec 258 — home battery power (signed), and the level of a home's or a car's.
   "battery_power",
-  "home_battery_level",
+  "battery_level",
   // Spec 231 — the states that explain a room (presence, lights and heaters,
   // openings), drawn as bands in the room history sheet. Booleans and enums
   // are written on change only, so the volume they add is small.

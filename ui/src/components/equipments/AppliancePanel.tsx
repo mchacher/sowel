@@ -75,7 +75,7 @@ export function ApplianceDetails({ equipment }: AppliancePanelProps) {
   if (remaining) add("remaining", t("category.cycle_remaining_time"), remaining);
   if (door) add("door", t("appliance.door"), t(`appliance.door.${door}`, { defaultValue: door }));
   if (cycleEnergy !== null)
-    add("cycleEnergy", t("category.cycle_energy"), formatEnergy(cycleEnergy));
+    add("cycleEnergy", t("appliance.cycleEnergy"), formatEnergy(cycleEnergy));
   if (water !== null) add("cycleWater", t("category.cycle_water"), formatWithUnit(water, "L"));
   const watts = bindings.find((b) => b.alias === "power")?.value;
   if (!isOff && typeof watts === "number") add("power", t("category.power"), formatPower(watts));

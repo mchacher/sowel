@@ -63,7 +63,7 @@ function makeGate(gateState: string | null = "closed"): EquipmentWithDetails {
             deviceName: "Portail",
             key: "state",
             type: "text",
-            category: "gate_state",
+            category: "opening_state",
             value: gateState,
             lastUpdated: "2026-01-01T00:00:00Z",
             lastChanged: "2026-01-01T00:00:00Z",

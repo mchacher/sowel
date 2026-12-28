@@ -111,7 +111,7 @@ describe("gateConfirmTexts", () => {
   it("says what the tap will do from each state, in French", async () => {
     const withState = (value: unknown) =>
       equip({
-        dataBindings: [{ alias: "state", category: "gate_state", value }],
+        dataBindings: [{ alias: "state", category: "opening_state", value }],
       } as unknown as Partial<EquipmentWithDetails>);
     await i18n.changeLanguage("fr");
     try {
@@ -166,7 +166,7 @@ describe("gateConfirmTexts", () => {
   it("reads the state by category, and anything but open/closed as unknown", () => {
     const withState = (value: unknown) =>
       equip({
-        dataBindings: [{ alias: "contact", category: "gate_state", value }],
+        dataBindings: [{ alias: "contact", category: "opening_state", value }],
       } as unknown as Partial<EquipmentWithDetails>);
     expect(gateStateOf(withState("open"))).toBe("open");
     expect(gateStateOf(withState("closed"))).toBe("closed");

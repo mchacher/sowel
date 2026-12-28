@@ -348,21 +348,21 @@ Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.th
 
 An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract.ts`, imported by the binding code, the type metadata and every charger surface (the spec 177 pattern). Each core point is identified by its **category**, never by a plugin key; auto-binding turns the category into the contract alias.
 
-| Alias            | Side         | Category                                               | Unit | Meaning                                                     |
-| ---------------- | ------------ | ------------------------------------------------------ | ---- | ----------------------------------------------------------- |
-| `state`          | data + order | `on_off_state` (or `appliance_state`) / `toggle_power` | —    | Charging enabled; start / stop                              |
-| `vehicle`        | data         | `ev_vehicle_state`                                     | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
-| `power`          | data         | `power`                                                | W    | Live power delivered                                        |
-| `energy`         | data         | `energy`                                               | Wh   | Additive increments, for the energy history                 |
-| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current`          | A    | Charging current setpoint; the order's `min`/`max` bound it |
-| `session_energy` | data         | `ev_session_energy`                                    | kWh  | Energy since the vehicle was plugged in (resets)            |
-| `current`        | data         | `current`                                              | A    | Measured current                                            |
-| `voltage`        | data         | `voltage`                                              | V    | Measured voltage                                            |
+| Alias            | Side         | Category                                      | Unit | Meaning                                                     |
+| ---------------- | ------------ | --------------------------------------------- | ---- | ----------------------------------------------------------- |
+| `state`          | data + order | `on_off_state` / `toggle_power`               | —    | Charging enabled; start / stop                              |
+| `vehicle`        | data         | `ev_vehicle_state`                            | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
+| `power`          | data         | `power`                                       | W    | Live power delivered                                        |
+| `energy`         | data         | `energy`                                      | Wh   | Additive increments, for the energy history                 |
+| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current` | A    | Charging current setpoint; the order's `min`/`max` bound it |
+| `session_energy` | data         | `session_energy`                              | kWh  | Energy since the vehicle was plugged in (resets)            |
+| `current`        | data         | `current`                                     | A    | Measured current                                            |
+| `voltage`        | data         | `voltage`                                     | V    | Measured voltage                                            |
 
 A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data or a `set_ev_charge_current` order; then, marked _metered only_, any other device with a `power` reading (spec 193, `isMeteredChargerDevice`). A charger bound without a `vehicle` point is a **metered charger**: its sessions follow its power (500 W, 30 minutes). Both creation paths — the UI and `POST /api/v1/equipments` with `deviceIds` (`createWithAutoBindings`) — bind the contract points first, under their contract alias; a vendor point whose key equals a contract alias cannot take it. The charger's temperature binds as `charger_temperature`, out of the zone average. `generic` data points bind as extras, shown on the detail page; other categorised points and configuration orders are opt-in. Three rules bind the plugin:
 
 - **`set_ev_charge_current` is not `set_setpoint`** — that is the thermostat identity; reusing it would offer the charger as a thermostat.
-- **`ev_session_energy` is not `energy`** — `energy` is an additive delta; a per-session counter there would be summed into nonsense. Publish increments under `energy`, the session total under `ev_session_energy`.
+- **`session_energy` is not `energy`** — `energy` is an additive delta; a per-session counter there would be summed into nonsense. Publish increments under `energy`, the session total under `session_energy`.
 - **Declare `valueOn` / `valueOff` on the start/stop order** — Sowel's on/off surfaces send `"ON"` / `"OFF"`, mapped to the device's wire values only when it declares them.
 
 For the arbiter, `ev_charger` defaults to **deferrable**, 10 min on / 5 min off; its `power` binding is the live draw and its `state` binding the on/off state.
@@ -373,7 +373,7 @@ An `electric_vehicle` (battery-electric or plug-in hybrid) is defined by `src/sh
 
 | Alias            | Side         | Category                                  | Unit | Meaning                                                                         |
 | ---------------- | ------------ | ----------------------------------------- | ---- | ------------------------------------------------------------------------------- |
-| `battery_level`  | data         | `ev_battery_level`                        | %    | Traction battery (not `battery`, the device-battery category)                   |
+| `battery_level`  | data         | `battery_level`                           | %    | Traction battery (not `battery`, the device-battery category)                   |
 | `range`          | data         | `ev_range`                                | km   | Electric range                                                                  |
 | `plugged`        | data         | `ev_plugged`                              | —    | A cable is connected to the car                                                 |
 | `charging_state` | data         | `ev_charging_state`                       | —    | `unplugged`, `idle`, `scheduled`, `waiting`, `charging`, `completed`, `error`   |
@@ -381,12 +381,12 @@ An `electric_vehicle` (battery-electric or plug-in hybrid) is defined by `src/sh
 | `at_home`        | data         | `ev_at_home`                              | —    | At the home location (no coordinates are ever published)                        |
 | `mileage`        | data         | `ev_mileage`                              | km   | Odometer                                                                        |
 | `charge_limit`   | data + order | `ev_charge_limit` / `set_ev_charge_limit` | %    | The limit the car applies by itself; set it where allowed                       |
-| `wake`           | order        | `ev_wake`                                 | —    | Wake the car (momentary); the plugin chooses the means                          |
+| `wake`           | order        | `wake`                                    | —    | Wake the car (momentary); the plugin chooses the means                          |
 | `charge_start`   | order        | `ev_charge_start`                         | —    | Start a charge (momentary), where the maker allows it                           |
 | `refresh`        | order        | `ev_refresh`                              | —    | Read the car's latest report now (momentary, spec 184); never wakes the car     |
 | `charge_power`   | data         | `ev_charge_power`                         | W    | The power the car says it charges at, optional (spec 194: tells two cars apart) |
 
-Spec 191 builds charge sessions on these two contracts: the charger's `vehicle`, `power` and `energy`, and the car's `plugged`, `charging_state`, `battery_level`, `at_home`, `reported_at` and `mileage` (see the [data model index](../data-model.md#ev-charge-sessions-spec-191)). A device is offered for an `electric_vehicle` when it declares `ev_battery_level`. A vehicle is never a submeter (`NON_SUBMETER_TYPES`), never a flexible load and never carries a timed command: the charger (spec 182) measures and is the load. Fuel and climate values of a plug-in hybrid are extras.
+Spec 191 builds charge sessions on these two contracts: the charger's `vehicle`, `power` and `energy`, and the car's `plugged`, `charging_state`, `battery_level`, `at_home`, `reported_at` and `mileage` (see the [data model index](../data-model.md#ev-charge-sessions-spec-191)). A device is offered for an `electric_vehicle` when it declares `ev_range`, `ev_plugged` or `ev_charging_state`. A vehicle is never a submeter (`NON_SUBMETER_TYPES`), never a flexible load and never carries a timed command: the charger (spec 182) measures and is the load. Fuel and climate values of a plug-in hybrid are extras.
 
 ### Heater contract (spec 217) { #2g-heater-contract-spec-217 }
 
@@ -411,7 +411,7 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 | `phase`          | `cycle_phase`          | `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` |
 | `progress`       | `cycle_progress`       | %                                                                                                                     |
 | `remaining_time` | `cycle_remaining_time` | min                                                                                                                   |
-| `cycle_energy`   | `cycle_energy`         | kWh since the start of the cycle                                                                                      |
+| `cycle_energy`   | `session_energy`       | kWh since the start of the cycle                                                                                      |
 | `cycle_water`    | `cycle_water`          | L since the start of the cycle                                                                                        |
 | `door`           | `appliance_door`       | `open`, `closed`; not counted by the zone                                                                             |
 | `on`             | `on_off_state`         | the machine's own on/off, never the relay of its plug (`src/shared/own-on-off.ts`)                                    |
@@ -423,14 +423,14 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 
 `src/shared/home-battery-contract.ts` says what a `home_battery` reports. Both points are bound by category, whatever their key:
 
-| Alias           | Category             | Unit | Meaning                             |
-| --------------- | -------------------- | ---- | ----------------------------------- |
-| `battery_power` | `battery_power`      | W    | Signed, **positive while charging** |
-| `battery_level` | `home_battery_level` | %    | State of charge, optional           |
+| Alias           | Category        | Unit | Meaning                             |
+| --------------- | --------------- | ---- | ----------------------------------- |
+| `battery_power` | `battery_power` | W    | Signed, **positive while charging** |
+| `battery_level` | `battery_level` | %    | State of charge, optional           |
 
 - It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
 - A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.
-- `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
+- `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
 - One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
 - An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
 - A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
@@ -510,11 +510,11 @@ Computed entries appear in `EquipmentWithDetails.computedData` and can be refere
 
 A few values no device reports are injected at read time into `dataBindings` itself, so recipes, surfaces and pickers read them as ordinary bindings. Their id starts with `virtual:`:
 
-| Id                                    | Equipment                                 | Alias / category              | Historized |
-| ------------------------------------- | ----------------------------------------- | ----------------------------- | ---------- |
-| `virtual:gate_state:<id>`             | `gate`                                    | `state` / `gate_state`        | no         |
-| `virtual:cover_state:<id>`            | `pool_cover`                              | `cover_state` / `cover_state` | no         |
-| `virtual:recipe:<instanceId>:<alias>` | the equipment of a recipe slot (spec 214) | declared by the recipe        | yes        |
+| Id                                    | Equipment                                 | Alias / category                | Historized |
+| ------------------------------------- | ----------------------------------------- | ------------------------------- | ---------- |
+| `virtual:gate_state:<id>`             | `gate`                                    | `state` / `opening_state`       | no         |
+| `virtual:cover_state:<id>`            | `pool_cover`                              | `cover_state` / `opening_state` | no         |
+| `virtual:recipe:<instanceId>:<alias>` | the equipment of a recipe slot (spec 214) | declared by the recipe          | yes        |
 
 The recipe ones live in memory (`src/equipments/recipe-outputs.ts`) from the instance's start to its stop, `null` until the recipe publishes; a device binding with the same alias wins. Each publish that changes the value emits `equipment.data.changed`. See [recipe development](../recipe-development.md#publishing-data-on-an-equipment-spec-214).
 

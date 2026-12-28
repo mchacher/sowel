@@ -493,7 +493,7 @@ describe("CompactEquipmentCard — state in the row icon (#1163)", () => {
   const gate = (state: "open" | "closed" | null) =>
     makeEquipment("gate", [], {
       name: "Porte Garage",
-      dataBindings: state ? [dataBinding("state", state, { category: "gate_state" })] : [],
+      dataBindings: state ? [dataBinding("state", state, { category: "opening_state" })] : [],
       orderBindings: [orderBinding("command", { category: "gate_trigger" })],
     });
 

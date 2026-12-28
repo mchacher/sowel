@@ -9,9 +9,11 @@ import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isMediaPlayerDevice } from "../../lib/media-player-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
-import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
+import { TYPE_LABELS } from "./equipment-type-meta";
 import { bindsOnOffOf, hasOwnOnOff } from "../../lib/own-on-off";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
+import { EQUIPMENT_CONTRACTS } from "../../lib/equipment-contracts";
+import { isPoolHeatPumpDevice } from "../../../../src/shared/pool-heat-pump";
 
 // Which equipment a device can become: asked by type when an equipment is
 // created, and by device when one arrives (spec 243).
@@ -31,7 +33,6 @@ const EQUIPMENT_TYPE_DATA_KEYS: Partial<Record<EquipmentType, string[]>> = {
   // a `setpoint` data category or a `set_setpoint` order category, never the
   // raw Panasonic key `targetTemperature` this used to require.
   weather_forecast: ["j1_condition"],
-  water_valve: ["flow", "irrigation_capacity", "irrigation_duration", "irrigation_interval"],
   // Pool equipments are key-driven because vendor data categories are noisy
   // (Tasmota emits category="generic" for relays and "position" for shutters).
   // Match on common relay / shutter keys so multi-channel devices appear.
@@ -55,7 +56,7 @@ const WATER_VALVE_MARKERS = new Set([
 ]);
 
 export function looksLikeWaterValve(device: Pick<Described, "data">): boolean {
-  return device.data.some((d) => WATER_VALVE_MARKERS.has(d.key));
+  return device.data.some((d) => d.category === "water_flow" || WATER_VALVE_MARKERS.has(d.key));
 }
 
 /** Can this device make an equipment of this type? */
@@ -82,9 +83,10 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
       data.some((d) => d.key === "volume" || d.key === "input_source")
     );
   }
+  if (type === "water_valve") return looksLikeWaterValve(device);
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
-  const categories = EQUIPMENT_TYPE_CATEGORIES[type];
+  const categories = EQUIPMENT_CONTRACTS[type].offeredFor;
   if (!categories?.length || data.some((d) => categories.includes(d.category))) return true;
   // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
   return (
@@ -94,6 +96,9 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
     bindsOnOffOf(type, device, [device])
   );
 }
+
+/** A relay wired to a gate: its order says so. */
+const isGateRelay = (d: Described) => !!d.orders?.some((o) => o.category === "gate_trigger");
 
 const RELAY: EquipmentType[] = ["switch", "light_onoff", "heater", "water_heater"];
 
@@ -106,6 +111,9 @@ const GUESSES: [
   EquipmentType[],
   (d: Described, has: (...c: DataCategory[]) => boolean) => boolean,
 ][] = [
+  // Before the thermostat, whose setpoint it shares, and the machines, whose state
+  // its older plugins borrow (#1506).
+  [["pool_heat_pump"], (d) => isPoolHeatPumpDevice(d.data, d.orders ?? [])],
   [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
   [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
@@ -117,13 +125,22 @@ const GUESSES: [
   [["weather_forecast"], (d) => isCompatibleDevice("weather_forecast", d)],
   [["display"], (_, has) => has("display_brightness")],
   [["water_valve"], (d) => looksLikeWaterValve(d)],
-  [["pool_heat_pump"], (_, has) => has("pool_water_temperature")],
   [["heater"], (_, has) => has("pilot_wire_mode")],
   [["shutter", "awning"], (_, has) => has("shutter_position")],
   [["light_color"], (_, has) => has("light_color")],
   [["light_dimmable"], (_, has) => has("light_brightness")],
+  [["gate"], isGateRelay],
   // Spec 264 — a TV's on/off is its own, and a reading nothing switches is no relay.
-  [RELAY, (d, has) => has("on_off_state") && !hasOwnOnOff(d) && !!d.orders?.length],
+  // Nor is a charger one, or the contact that opens a gate (spec 271).
+  [
+    RELAY,
+    (d, has) =>
+      has("on_off_state") &&
+      !!d.orders?.length &&
+      !hasOwnOnOff(d) &&
+      !isEvChargerDevice(d.data, d.orders) &&
+      !isGateRelay(d),
+  ],
   [["button"], (_, has) => has("action")],
   [["weather"], (_, has) => has("rain", "wind")],
   [["sensor"], (d) => isCompatibleDevice("sensor", d)],

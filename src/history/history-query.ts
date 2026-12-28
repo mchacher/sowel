@@ -315,8 +315,10 @@ export function applyDiscreteBoundaries(
  * Build a Flux query that returns min/max alongside mean for aggregated data.
  * When querying a downsampled bucket (hourly/daily), reads pre-computed mean/min/max fields.
  * When querying the raw bucket (fallback), computes aggregation on the fly.
+ * `group()` before the sort: a zone or a category that changed starts a new
+ * series (both are tags), and each would be sorted on its own.
  */
-function buildAggregatedFluxQuery(params: {
+export function buildAggregatedFluxQuery(params: {
   bucket: string;
   baseBucket: string;
   equipmentId: string;
@@ -341,6 +343,7 @@ function buildAggregatedFluxQuery(params: {
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "mean" or r._field == "min" or r._field == "max")
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> group()
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
   }
@@ -361,8 +364,29 @@ max = data |> aggregateWindow(every: ${every}, fn: max, createEmpty: false) |> s
 
 union(tables: [mean, min, max])
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> group()
   |> sort(columns: ["_time"])
   |> limit(n: 500)`;
+}
+
+/** The hour, or the day, in which a series took over from another has a point of each: one of both. */
+export function onePointPerTime(points: readonly HistoryPoint[]): HistoryPoint[] {
+  const result: HistoryPoint[] = [];
+  for (const point of points) {
+    const last = result.at(-1);
+    if (!last || Date.parse(last.time) !== Date.parse(point.time)) {
+      result.push(point);
+      continue;
+    }
+    const all = [last, point];
+    result[result.length - 1] = {
+      time: last.time,
+      value: (last.value + point.value) / 2,
+      min: Math.min(...all.map((p) => p.min ?? p.value)),
+      max: Math.max(...all.map((p) => p.max ?? p.value)),
+    };
+  }
+  return result;
 }
 
 /**
@@ -617,6 +641,7 @@ export async function queryHistory(
           }
         }
       }
+      points.splice(0, points.length, ...onePointPerTime(points));
     }
   } catch (err) {
     logger.error(

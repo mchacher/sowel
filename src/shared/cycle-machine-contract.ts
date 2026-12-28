@@ -10,6 +10,7 @@
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
 
+import { contractData, contractNames } from "./equipment-contracts.js";
 import type { DataCategory } from "./types.js";
 
 /**
@@ -52,18 +53,7 @@ export const APPLIANCE_DOOR_VALUES = ["open", "closed"] as const;
 export const CYCLE_MACHINE_ON_ALIAS = "on";
 
 /** Category → contract alias, whatever the plugin calls its keys. */
-export const CYCLE_MACHINE_CATEGORY_ALIASES: Readonly<Record<string, string>> = {
-  appliance_state: "state",
-  on_off_state: CYCLE_MACHINE_ON_ALIAS,
-  cycle_phase: "phase",
-  cycle_progress: "progress",
-  cycle_remaining_time: "remaining_time",
-  cycle_energy: "cycle_energy",
-  cycle_water: "cycle_water",
-  appliance_door: "door",
-  power: "power",
-  energy: "energy",
-};
+export const CYCLE_MACHINE_CATEGORY_ALIASES = contractNames("washing_machine", true);
 
 /** The categories only such a machine reports. */
 export const CYCLE_MACHINE_CATEGORIES = [
@@ -71,7 +61,6 @@ export const CYCLE_MACHINE_CATEGORIES = [
   "cycle_phase",
   "cycle_progress",
   "cycle_remaining_time",
-  "cycle_energy",
   "cycle_water",
   "appliance_door",
 ] as const satisfies readonly DataCategory[];
@@ -82,13 +71,7 @@ export const CYCLE_MACHINE_CATEGORIES = [
  * And no order at all, whatever the device
  * offers: nobody should cut a machine from its tile or from a mode.
  */
-export const CYCLE_MACHINE_DATA_CATEGORIES: readonly DataCategory[] = [
-  ...CYCLE_MACHINE_CATEGORIES,
-  "on_off_state",
-  "generic",
-  "energy",
-  "power",
-];
+export const CYCLE_MACHINE_DATA_CATEGORIES = contractData("washing_machine");
 
 /** The contract alias of a point, `undefined` for one the contract does not name. */
 export function cycleMachineAlias(category: string): string | undefined {

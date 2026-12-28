@@ -416,6 +416,7 @@ Specs are grouped by theme and annotated with status:
 | 268 | One table of categories, and a check of declarations     | 🟡     | One table says the type, unit, direction and values of each category (`category-table.ts`); discovery logs what a plugin declares outside it, converts and refuses nothing; the docs reference is written from it (#1625). Shipped in v1.109.0.                    |
 | 269 | An assistant token for a service that calls Sowel        | 🟡     | A `sowelApi` catalog service gets `{{sowel.token}}`: an assistant token made at install, kept across updates, revoked at uninstall. Shipped in v1.109.0.                                                                                                           |
 | 270 | The arbiter's handover between two loads                 | ✅     | A load is stopped for a higher one only after the engage hold, once, and no more than needed; the freed watts are kept for it until it starts or a deadline passes, then nothing is stopped for it for 30 minutes (#1619).                                         |
+| 271 | One contract per equipment type, fewer categories        | 🟡     | One table gives the roles and categories of the 34 types (`equipment-contracts.ts`); categories go from 123 to 115, former names translated for plugins, recipes, boxes and backups; no role renamed (#1506). Amends 245, 264. Unreleased.                         |
 
 ---
 
