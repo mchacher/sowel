@@ -221,6 +221,9 @@ export function isKnownEquipmentType(type: string): type is EquipmentType {
 const sqlList = (words: ReadonlySet<string>): string =>
   [...words].map((word) => `'${word}'`).join(", ");
 
+const acceptsStop = (values: readonly string[] | undefined): boolean =>
+  !values?.length || values.some((v) => v.toUpperCase() === "STOP");
+
 export class EquipmentManager {
   private db: Database.Database;
   private logger: Logger;
@@ -2717,13 +2720,15 @@ export class EquipmentManager {
           const order = heaterModeOrder(state, orderBindings, resolvedValue);
           targets = order ? [order] : [];
         } else {
-          const matching = orderBindings
-            .filter((ob) => ob.category === mapping.orderCategory)
+          const matching = orderBindings.filter((ob) => ob.category === mapping.orderCategory);
+          const sends = (mapping.everyChannel ? matching : matching.slice(0, 1))
+            // #1642 — a motor that lists its commands without STOP cannot stop.
+            .filter((ob) => resolvedValue !== "STOP" || acceptsStop(ob.enumValues))
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
           // Spec 266 — each dimmer of a light takes the level on its own scale.
           targets = mapping.everyChannel
-            ? matching
-            : matching.slice(0, 1).flatMap((first) => dimmerSends(details, first));
+            ? sends
+            : sends.flatMap((first) => dimmerSends(details, first));
         }
 
         if (targets.length === 0) {
@@ -2736,7 +2741,7 @@ export class EquipmentManager {
             },
             mapping.heaterMode
               ? "Zone order skipped — heater cannot take this mode"
-              : "Zone order skipped — no matching order category",
+              : "Zone order skipped — no order that takes it",
           );
           continue;
         }

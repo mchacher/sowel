@@ -135,6 +135,26 @@ describe("MobileWidgetCard", () => {
     expect(screen.queryByText("OFF")).toBeNull();
   });
 
+  // #1642: one dash when nothing was ever reported, none beside a reading.
+  it.each([
+    [[null], "–"],
+    [[null, null], "–"],
+    [[21, null], "21"],
+  ])("shows a sensor whose readings are %j as %s", (values, shown) => {
+    const sensor = makeEquipment({
+      type: "sensor",
+      dataBindings: values.map((value, i) => ({
+        id: `b${i}`,
+        alias: `t${i}`,
+        category: "temperature",
+        value,
+      })) as unknown as EquipmentWithDetails["dataBindings"],
+    });
+    render(<MobileWidgetCard widget={widget} equipment={sensor} />);
+    // The whole line: a dash beside the reading would not match.
+    expect(screen.getByText(shown)).toBeTruthy();
+  });
+
   it("understands an explicit OPEN string on a contact sensor", () => {
     const door = makeEquipment({
       id: "se-2",

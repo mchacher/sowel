@@ -93,7 +93,7 @@ In the **Home** view, each zone displays a **status header** with aggregated dat
 - **Humidity** pill (e.g., "45%")
 - **Motion** pill with duration ("Motion" or "Calm 15min")
 - **Lights** count pill (e.g., "2/5"); a light with several channels counts once, lit when any of its channels is on
-- **Shutters** count pill (e.g., "1/3")
+- **Shutters** count pill (e.g., "1/3"); a shutter with two motors counts once, open when either motor is
 - **Doors** count pill for motorised doors (e.g., "1/2"), apart from the door contact alert
 - **Windows** count pill for motorised windows (e.g., "1/5"), apart from the window contact alert
 - **Alert** pills for open doors/windows, water leaks, smoke

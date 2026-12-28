@@ -63,8 +63,8 @@ interface ZoneAggregatedData {
   lightsOn: number; // COUNT(on), light equipments only, category=on_off_state
   lightsTotal: number; // COUNT(all light equipments)
   shuttersOpen: number; // COUNT(open), category=shutter_position, type=shutter ONLY
-  shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY
-  averageShutterPosition: number | null; // AVG of shutter_position (%) on shutters only
+  shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY; one with two motors counts once, open when one motor is
+  averageShutterPosition: number | null; // AVG of shutter_position (%) on shutters only, one value per motor
   // Awnings (type=awning) and pool covers (type=pool_cover) share the
   // shutter_position category but are intentionally NOT aggregated at the
   // zone level — their dashboard widgets compute their own counts locally.
@@ -125,6 +125,8 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 | `allThermostatsPowerOff` | thermostat                               | `toggle_power`           | `false`                  |
 | `allThermostatsSetpoint` | thermostat                               | `set_setpoint`           | from request body (°C)   |
 | `allHeatersMode`         | heater                                   | per wiring (spec 218)    | from request body (mode) |
+
+The three `Stop` orders skip an equipment whose order lists its values without `STOP`: such a motor cannot stop midway.
 
 `allHeatersMode` takes one of the six pilot-wire modes (anything else answers 400). Each heater's order comes from `heaterModeOrder` (`src/shared/heater-contract.ts`): a pilot module gets `set_pilot_wire_mode` when it accepts the mode, a relay gets its toggle OFF for `comfort` and ON for `eco`, and any other heater is skipped (neither executed nor an error).
 

@@ -171,8 +171,8 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           'Thermostat | Controls | 19.5 | °C | Other settings (5) >> auto: mode="auto"; heat: mode="heat"; off: mode="off"; Temperature setpoint: decrease: temperature_setpoint=20; Temperature setpoint: increase: temperature_setpoint=21',
           'Thermostat | Controls | 19.5 | °C | Other settings (5) >> auto: mode="auto"; heat: mode="heat"; off: mode="off"; Temperature setpoint: decrease: temperature_setpoint=16; Temperature setpoint: increase: temperature_setpoint=17',
         ],
-        zone: "Room | 19.5° >> Turn on: allThermostatsPowerOn",
-        zoneSheet: "Room | 19.5 °C | Turn on >> Turn on: allThermostatsPowerOn",
+        zone: "Room | 19.5°",
+        zoneSheet: "Room | 19.5 °C",
       },
       "coop door, created by the API": {
         tile: '– >> Open: door="OPEN"; Stop: door="STOP"; Close: door="CLOSE"',
@@ -362,114 +362,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           "– | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
       },
     },
-  },
-  {
-    issue: "#1642",
-    today:
-      "The zone tile of the lights takes every dimmer for a 0 to 254 one: a light at 40 % reads 16 %, and a quarter of the slider sends 64 to a lamp that counts in percent.",
-    expected: "Each lamp's own scale, as its own surfaces do.",
-    surfaces: {
-      "dimmable Legrand light": {
-        zone: "Room | [40] | 16 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [40] | 16% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [40] | 16% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-      "dimmable ESPHome light": {
-        zone: "Room | [50] | 20 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-      "dimmable ESPHome light, created by the API": {
-        zone: "Room | [50] | 20 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today:
-      "A zone offers « Turn on » to thermostats that have no switch, and sends STOP to a shutter that has none.",
-    expected: "A zone offers and sends what its equipments accept.",
-    surfaces: {
-      "thermostat without a switch": {
-        zone: [
-          "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
-          "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
-        ],
-        zoneSheet: [
-          "Room | 19.5 °C | Target | 21.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21; Turn on: allThermostatsPowerOn",
-          "Room | 19.5 °C | Target | 17.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17; Turn on: allThermostatsPowerOn",
-        ],
-      },
-      "thermostat without a switch, beside a plug": {
-        zone: [
-          "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
-          "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
-        ],
-        zoneSheet: [
-          "Room | 19.5 °C | Target | 21.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21; Turn on: allThermostatsPowerOn",
-          "Room | 19.5 °C | Target | 17.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17; Turn on: allThermostatsPowerOn",
-        ],
-      },
-      "radiator valve": {
-        zone: "Room | – >> Turn on: allThermostatsPowerOn",
-        zoneSheet: "Room | – | Turn on >> Turn on: allThermostatsPowerOn",
-      },
-    },
-    core: {
-      "Legrand shutter": {
-        zoneOrders: [
-          'allShuttersOpen -> legrandShutter.state="OPEN"',
-          'allShuttersStop -> legrandShutter.state="STOP"',
-          'allShuttersClose -> legrandShutter.state="CLOSE"',
-        ],
-      },
-      "Legrand shutter, created by the API": {
-        zoneOrders: [
-          'allShuttersOpen -> legrandShutter.state="OPEN"',
-          'allShuttersStop -> legrandShutter.state="STOP"',
-          'allShuttersClose -> legrandShutter.state="CLOSE"',
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today: "A shutter bound to two motors counts as two shutters in its zone.",
-    expected: "It counts as one.",
-    core: {
-      "shutter on the second motor of a Tasmota, created by the API": {
-        zoneTotals: [
-          "shuttersOpen 2, shuttersTotal 2, averageShutterPosition 55",
-          "shuttersTotal 2",
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today:
-      "The phone's card of a sensor that never reported is empty; every other surface shows a dash.",
-    expected: "The dash, as on the computer's tile (#1631).",
-    surfaces: {
-      "smoke detector that never reported": { phone: ", open details" },
-      "leak detector that never reported": { phone: ", open details" },
-      "opening sensor that never reported": { phone: ", open details" },
-      "motion sensor that never reported": { phone: ", open details" },
-    },
-  },
-  {
-    issue: "#1642",
-    today: "The zone page's row of a television that is on and names no source shows nothing.",
-    expected: "On, as on every other surface.",
-    surfaces: { "television that only switches": { row: ["", "Off"] } },
   },
 ];
 

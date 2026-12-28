@@ -728,6 +728,10 @@ export const CORE: Record<string, CoreTable> = {
       'state="CLOSE" -> legrandShutter.state="CLOSE"',
       "position=25 -> legrandShutter.target_position=25",
     ],
+    zoneOrders: [
+      'allShuttersOpen -> legrandShutter.state="OPEN"',
+      'allShuttersClose -> legrandShutter.state="CLOSE"',
+    ],
     intents: [
       'open -> legrandShutter.state="OPEN"',
       'close -> legrandShutter.state="CLOSE"',
@@ -1871,12 +1875,17 @@ export const CORE: Record<string, CoreTable> = {
     ],
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
+    zoneTotals: ["shuttersOpen 1, shuttersTotal 1, averageShutterPosition 55", "shuttersTotal 1"],
   },
   "Legrand shutter, created by the API": {
     orders: [
       'state="OPEN" -> legrandShutter.state="OPEN"',
       'state="CLOSE" -> legrandShutter.state="CLOSE"',
       "target_position=25 -> legrandShutter.target_position=25",
+    ],
+    zoneOrders: [
+      'allShuttersOpen -> legrandShutter.state="OPEN"',
+      'allShuttersClose -> legrandShutter.state="CLOSE"',
     ],
     intents: [
       'open -> legrandShutter.state="OPEN"',

@@ -32,7 +32,10 @@ function thermostat(id: string, setpoint: number): EquipmentWithDetails {
       { alias: "temperature", value: 19 },
       { alias: "setpoint", value: setpoint },
     ],
-    orderBindings: [{ alias: "setpoint", deviceId: "dev-1", min: 16, max: 30 }],
+    orderBindings: [
+      { alias: "power", category: "toggle_power", deviceId: "dev-1" },
+      { alias: "setpoint", deviceId: "dev-1", min: 16, max: 30 },
+    ],
   } as unknown as EquipmentWithDetails;
 }
 
@@ -184,6 +187,29 @@ describe("zone heating with heaters", () => {
     render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={[thermostat("a", 20), eq]} />);
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(api.executeZoneOrder).toHaveBeenCalledWith("z1", "allThermostatsPowerOn", undefined);
+  });
+});
+
+// #1642 — the on/off button only when it reaches a thermostat, as the core finds its order.
+describe("zone heating on/off", () => {
+  const withOrders = (orderBindings: object[]) =>
+    ({ ...thermostat("t", 20), orderBindings }) as unknown as EquipmentWithDetails;
+  const power = { alias: "power", category: "toggle_power", deviceId: "d" };
+
+  it.each([
+    ["no switch", [], false],
+    ["a switch", [power], true],
+    ["the switch of a device that is gone", [{ ...power, missing: "device" }], false],
+  ])("%s", (_n, orders, offered) => {
+    const equipments = [withOrders(orders)];
+    const button = () => screen.queryByRole("button", { name: "Turn on" });
+    const tile = render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={equipments} />);
+    expect(button() !== null).toBe(offered);
+    tile.unmount();
+    render(
+      <ZoneDetailSheet widget={WIDGET} zone={ZONE} equipments={equipments} onClose={vi.fn()} />,
+    );
+    expect(button() !== null).toBe(offered);
   });
 });
 

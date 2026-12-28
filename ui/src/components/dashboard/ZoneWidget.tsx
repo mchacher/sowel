@@ -16,13 +16,9 @@ import type {
   WidgetFamily,
 } from "../../types";
 import { executeZoneOrder, executeEquipmentOrder } from "../../api";
-import {
-  countsAsLit,
-  findDataByCategory,
-  findOrderByCategory,
-  relayStateBinding,
-} from "../equipments/bindingUtils";
+import { findOrderByCategory, relayStateBinding } from "../equipments/bindingUtils";
 import { allSupportStop } from "../../lib/binding-utils";
+import { brightnessPercent } from "../../lib/brightness";
 import { stateReading } from "../../lib/own-on-off";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -39,6 +35,8 @@ import {
 } from "./WidgetIcons";
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { shutterLevel } from "./widget-icons";
+import { dimZone, zoneLights } from "./zone-lights";
+import { zoneHasThermostatSwitch } from "./zone-orders";
 import { SENSOR_ALERT_LABELS, summarizeZoneSensors } from "./zone-sensors";
 import { ZoneSensorsIcon } from "./ZoneSensorsIcon";
 import { booleanSensorTone } from "../equipments/sensorUtils";
@@ -240,44 +238,16 @@ function ZoneLightsWidget({
   const { t } = useTranslation();
   const slider = useSliderOverride();
 
-  const { onCount, allDimmable, avgBrightness } = useMemo(() => {
-    let on = 0;
-    let dimmableCount = 0;
-    const brightnessValues: number[] = [];
-
-    for (const eq of filteredEquipments) {
-      if (countsAsLit(eq)) on++;
-      if (eq.type === "light_dimmable" || eq.type === "light_color") {
-        dimmableCount++;
-        const brightnessBinding = findDataByCategory(eq.dataBindings, ["light_brightness"]);
-        if (brightnessBinding && typeof brightnessBinding.value === "number") {
-          brightnessValues.push(brightnessBinding.value);
-        }
-      }
-    }
-
-    const avg =
-      brightnessValues.length > 0
-        ? Math.round(brightnessValues.reduce((a, b) => a + b, 0) / brightnessValues.length)
-        : null;
-
-    return {
-      onCount: on,
-      allDimmable: filteredEquipments.length > 0 && dimmableCount === filteredEquipments.length,
-      avgBrightness: avg,
-    };
-  }, [filteredEquipments]);
+  const summary = useMemo(() => zoneLights(filteredEquipments), [filteredEquipments]);
+  const { onCount, allDimmable, scale, avgBrightness } = summary;
 
   const anyOn = onCount > 0;
   const displayBrightness = slider.displayValue(avgBrightness);
   const brightnessPct =
-    displayBrightness !== null ? Math.round((displayBrightness / 254) * 100) : null;
+    displayBrightness !== null ? brightnessPercent(displayBrightness, scale) : null;
 
   const handleBrightnessCommit = () =>
-    slider.onCommit((v) => {
-      onCommand("allLightsBrightness", v);
-      return Promise.resolve();
-    });
+    slider.onCommit((v) => dimZone(filteredEquipments, summary, v, onCommand));
 
   return (
     <ZoneWidgetCard label={label} empty={filteredEquipments.length === 0}>
@@ -290,8 +260,8 @@ function ZoneLightsWidget({
             <>
               <input
                 type="range"
-                min={0}
-                max={254}
+                min={scale.min}
+                max={scale.max}
                 value={displayBrightness}
                 onPointerDown={slider.onStart}
                 onChange={(e) => slider.onChange(Number(e.target.value))}
@@ -701,8 +671,9 @@ function ZoneHeatingWidget({
   // which drives the thermostats' on/off button.
   const warm = anyOn || filteredEquipments.some((eq) => eq.type === "heater" && isRunning(eq));
 
-  // Spec 218 — the heaters' mode menu, and the on/off button for thermostats only.
-  const hasThermostats = filteredEquipments.some((eq) => eq.type === "thermostat");
+  // Spec 218 — the heaters' mode menu, and the on/off button for thermostats only,
+  // when one of them has a switch.
+  const canSwitch = zoneHasThermostatSwitch(filteredEquipments);
   const heaters = useMemo(
     () =>
       zoneHeaterModes(
@@ -743,7 +714,7 @@ function ZoneHeatingWidget({
             </span>
           )}
           <div className="flex items-center gap-1">
-            {hasThermostats && (
+            {canSwitch && (
               <button
                 onClick={() =>
                   onCommand(anyOn ? "allThermostatsPowerOff" : "allThermostatsPowerOn")
