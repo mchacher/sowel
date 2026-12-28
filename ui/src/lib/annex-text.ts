@@ -35,6 +35,7 @@ const DETAILS: Record<string, string> = {
 /** Texts that carry a value: the prefix, the key, the name of the value. */
 const PREFIXED: [RegExp, string, string][] = [
   [/^No answer from (.+)$/, "annexes.error.noAnswer", "address"],
+  [/^The name (.+) was not found: try the box's IP address$/, "annexes.error.nameNotFound", "name"],
   [/^No Solite box answers at (.+)$/, "annexes.error.notSolite", "address"],
   [/^The box refused the pairing request \(HTTP (\d+)\)$/, "annexes.error.pairRefused", "status"],
   [/^Annex limit reached \((\d+)\)$/, "annexes.error.limit", "max"],

@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import dns from "node:dns";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import type Database from "better-sqlite3";
 import { createLogger } from "../core/logger.js";
 import { EventBus } from "../core/event-bus.js";
@@ -286,17 +287,18 @@ describe("AnnexManager (spec 230, slice A)", () => {
     const { annex } = await manager.attach(attachInput(box));
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
     expect(box.liveSockets).toBe(1);
+    const lookup = vi.spyOn(dns, "lookup");
+    const connections = box.connections;
     const updated = manager.update(annex.id, {
       address: box.address.replace("127.0.0.1", "localhost"),
     });
     expect(updated.address).toContain("localhost");
     // The address itself, not a number of connections: a link that reconnected
     // on its own would make the count right for the wrong reason, or never right.
-    await waitFor(
-      () => box.acceptedHosts.some((host) => host?.startsWith("localhost:")),
-      3000,
-      () => box.acceptedHosts,
-    );
+    // The socket goes to the IPv4 address of the name (#1374): the lookup shows the name.
+    await waitFor(() => lookup.mock.calls.some(([host]) => host === "localhost"));
+    lookup.mockRestore();
+    await waitFor(() => box.connections > connections);
     await waitFor(() => manager.getById(annex.id)?.status === "connected");
     await waitFor(
       () => box.liveSockets === 1,

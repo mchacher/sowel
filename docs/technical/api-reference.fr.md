@@ -814,6 +814,7 @@ Les refus du boîtier sont traduits, jamais en 401 (qui fermerait la session de 
 | 411, 413, 415                                                             | 502 `The box refused the pairing request (HTTP <n>)`                                            |
 | 503 `Safe mode: the engine is stopped` (un boîtier plus ancien seulement) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
 | Pas de réponse en 5 s, connexion refusée                                  | 502 `No answer from <address>`                                                                  |
+| Le nom du boîtier ne donne aucune adresse IPv4 en 5 s                     | 502 `The name <host> was not found: try the box's IP address`                                   |
 | Autre chose                                                               | 502 `No Solite box answers at <address>`                                                        |
 
 Une neuvième annexe reçoit 409 `Annex limit reached (8)`. Événements, sur le topic `system` :

@@ -129,6 +129,7 @@ interface Annex {
 | 411, 413, 415 (review fix 9)                                                                                         | 502 `The box refused the pairing request (HTTP <n>)`                                            |
 | 503 `Safe mode: the engine is stopped` (review fix 9; an older box only, one with Solite PR #183 pairs in safe mode) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
 | No answer in 5 s, connection refused                                                                                 | 502 `No answer from <address>`                                                                  |
+| The box's name gives no IPv4 address in 5 s (#1374; this time is apart from the 5 s above)                           | 502 `The name <host> was not found: try the box's IP address`                                   |
 | Anything else (not JSON, 404, another 400)                                                                           | 502 `No Solite box answers at <address>`                                                        |
 
 `PUT /api/v1/annexes/:id` (admin) `{ address?, name?, parentZoneId? }`: a new address is tried at
@@ -137,7 +138,9 @@ once; a new name renames the grafted zone and a new parent moves it, once it exi
 
 ### FR3 — The connection (slice A)
 
-One client per annex, Sowel to the box.
+One client per annex, Sowel to the box. A box is IPv4 only and does not answer an IPv6 question:
+its name is resolved in IPv4 only, before each request and each connection, and Sowel calls the IP
+address found (#1374). A name not found leaves the annex `unreachable`, with the text of FR2.
 
 - **Live**: `GET <address>/ws`, the token in the `Authorization: Bearer` header. After the box's
   `connected` message, Sowel subscribes to the topics it needs (`system` in slice A; `devices`,

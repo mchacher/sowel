@@ -19,6 +19,11 @@ describe("annex texts", () => {
     expect(annexErrorText(new ApiError(502, "No answer from http://192.168.1.42"), t)).toBe(
       'annexes.error.noAnswer{"address":"http://192.168.1.42"}',
     );
+    // #1374: the lookup of the box's name failed.
+    const nameNotFound = "The name solite-b5a42c.local was not found: try the box's IP address";
+    const inWords = 'annexes.error.nameNotFound{"name":"solite-b5a42c.local"}';
+    expect(annexErrorText(new ApiError(502, nameNotFound), t)).toBe(inWords);
+    expect(annexDetailText(nameNotFound, t)).toBe(inWords);
     expect(annexErrorText(new ApiError(409, "Annex limit reached (8)"), t)).toBe(
       'annexes.error.limit{"max":"8"}',
     );
@@ -57,6 +62,11 @@ describe("annex texts", () => {
     expect(annexDetailText("Connection lost (code 1006)", t)).toBe(
       'annexes.detail.lost{"code":"1006"}',
     );
+  });
+
+  it("suggests the IP address in both languages when the name is not found (#1374)", () => {
+    expect((en as Record<string, string>)["annexes.error.nameNotFound"]).toContain("IP address");
+    expect((fr as Record<string, string>)["annexes.error.nameNotFound"]).toContain("adresse IP");
   });
 
   it("has every annex key in both languages, without a middle dot or an em dash", () => {
