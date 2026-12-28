@@ -7,11 +7,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-zigbee2mqtt",
-    "version": "2.13.1",
+    "version": "2.14.0",
     "tags": ["zigbee", "mqtt", "z2m", "sensors", "lights", "switches"],
-    "sowelVersion": ">=1.102.0",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "879178d5b97b1778ba0404189b800cc8dabbf75d3defbf49368e27943b9f09f6",
+    "sha256": "9346266fb500cb22749e5d9cf41b648cf06348209da6303a109642439358a2ce",
     "connection": {
       "name": {
         "en": "Zigbee",
@@ -168,11 +168,11 @@
     "icon": "Radio",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-lora2mqtt",
-    "version": "2.4.2",
+    "version": "2.5.0",
     "tags": ["lora", "mqtt", "iot", "sensors"],
-    "sowelVersion": ">=1.102.0",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "d23347607fcbec7dad42c6897082dbaf621a1a1eaddcecbfce9a51e4db3e3507",
+    "sha256": "5518cd8d0a70c7c75724e5aa6819dcbd0aef5ef696013a342592821743d01217",
     "connection": {
       "name": {
         "en": "LoRa",
@@ -266,11 +266,11 @@
     "icon": "Power",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-tasmota",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "tags": ["tasmota", "sonoff", "mqtt", "switch", "shutter"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "59efceb66b53b164f754cd17696ce0ef0021af6098e28027affb1f61914667f5",
+    "sha256": "5322589fc4c14bc3af390c2f9c4c1e4cc4de0aabea2652d27e1fa9dfdf848d89",
     "connection": {
       "name": {
         "en": "Tasmota",
@@ -367,11 +367,11 @@
     "icon": "AirVent",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-panasonic-cc",
-    "version": "2.3.3",
+    "version": "2.4.0",
     "tags": ["panasonic", "ac", "heating", "cooling", "comfort-cloud"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "446d4e8d220a38d5de607317be83b04e14c201f1beefd60edeb65ae2777e1cd7",
+    "sha256": "e29eb7ad32d0a5c9f10095de844b43d2622108bbb06da27369914c988030a125",
     "connection": {
       "name": {
         "en": "Panasonic air conditioning",
@@ -451,11 +451,11 @@
     "icon": "Flame",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-mcz-maestro",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "tags": ["mcz", "pellet", "stove", "heating"],
-    "sowelVersion": ">=1.2.12",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "a91329646dddc5200268cb226a8b4edc508ea5c9998151e42b1a637667961986",
+    "sha256": "b0f6cb504e240bc5e6c92763ab32c16c2e3badc0064e47d7796c6a3f96100625",
     "connection": {
       "name": {
         "en": "MCZ stove",
@@ -1005,11 +1005,11 @@
     "icon": "Smartphone",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-smartthings",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "tags": ["samsung", "smartthings", "tv", "washer", "appliance"],
-    "sowelVersion": ">=1.102.0",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "222430c516dddb881a3dcc2dd90d8abe953fd76df9d209aa1dd8776d2e5e30b5",
+    "sha256": "f2adda017bb734a197d1539ba29f20fa424dc06f413ee97375015ca57d8ee1f0",
     "connection": {
       "name": {
         "en": "Samsung SmartThings",
@@ -1232,7 +1232,7 @@
     "icon": "Eye",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-state-watch",
-    "version": "3.2.0",
+    "version": "3.2.1",
     "tags": ["automation", "monitoring", "alarm", "state"],
     "i18n": {
       "fr": {
@@ -1242,7 +1242,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "612e1e95f56437a796525ff9beeffb5c3abe18f9353aa7df091c45c6f931a9ce"
+    "sha256": "8a83d68db896d7b6233593f53c7cca5d21dc07dabf8eb9d3b78b9754b693d3fb"
   },
   {
     "id": "appliance-cycle",
@@ -1379,7 +1379,7 @@
     "icon": "Droplets",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-watering",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "tags": ["watering", "irrigation", "garden", "rain", "automation"],
     "i18n": {
       "fr": {
@@ -1389,7 +1389,7 @@
     },
     "sowelVersion": ">=1.8.0",
     "owner": "mchacher",
-    "sha256": "c8081bc98df0ba2ef5cfa65b7a86bea49921fee9b8d23ff730dcfa0ca95de5d2"
+    "sha256": "6e90f14e745a23351a40170c930adb1793b545cb5d20f66fb129a038445763f5"
   },
   {
     "id": "pool-pump-schedule",
@@ -1947,7 +1947,7 @@
     "icon": "CalendarClock",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-schedule-on-off",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "tags": ["schedule", "timer", "on-off", "sunrise", "sunset", "automation"],
     "i18n": {
       "fr": {
@@ -1957,7 +1957,7 @@
     },
     "sowelVersion": ">=1.23.0",
     "owner": "mchacher",
-    "sha256": "6f6f3b6d955860935e4d01d285863c54b408af3b871a8025d095b95eef9accea"
+    "sha256": "669c6f9300147d2734b2d253d780ced3cfd535b91866eec74c7bedd2814b4059"
   },
   {
     "id": "auto-off",
@@ -1968,7 +1968,7 @@
     "icon": "Timer",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-auto-off",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "tags": ["automation", "timer", "heater", "light", "switch"],
     "i18n": {
       "fr": {
@@ -1978,7 +1978,7 @@
     },
     "sowelVersion": ">=1.35.0",
     "owner": "mchacher",
-    "sha256": "236364426eb031c79c439ddaa1c31bcbb7abc7b4879faeda3296350d155790f3"
+    "sha256": "87f1c06f5104e2d980b3bc53b5575ba9febdaff7eb4f0600e0da1dce1b002c0f"
   },
   {
     "id": "sunbath-shutters",
@@ -2351,11 +2351,11 @@
     "icon": "House",
     "author": "mchacher",
     "repo": "mchacher/sowel-plugin-simulator",
-    "version": "0.4.1",
+    "version": "0.5.0",
     "tags": ["demo", "simulator", "showroom", "testing", "screenshots"],
-    "sowelVersion": ">=1.68.0",
+    "sowelVersion": ">=1.109.0",
     "owner": "mchacher",
-    "sha256": "51f4b1fccb5c87c5bb1648fd8322cdddd551c3e72d56d7a55111b689fe1c3c5b",
+    "sha256": "ce53f329d855e870da30b28b6b32bcf728078e6e8cb0be27889d1ab7ab5a0a85",
     "connection": {
       "name": {
         "en": "Simulated house",
