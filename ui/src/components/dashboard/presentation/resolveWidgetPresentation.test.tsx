@@ -331,6 +331,17 @@ describe("resolveWidgetPresentation", () => {
       expect(node.type).toBe(CUSTOM_ICON_REGISTRY.light_bulb.component);
     });
 
+    it("sets the receiver smaller on a computer, beside its source, and no other drawing", () => {
+      const of = (icon: string, surface: "desktop" | "mobile-card") =>
+        resolveWidgetPresentation(makeWidget({ icon }), makeEquipment(), t)!.icon({
+          surface,
+        }) as { type: unknown };
+      expect(of("av_receiver", "desktop").type).toBe("div");
+      const receiver = CUSTOM_ICON_REGISTRY.av_receiver.component;
+      expect(of("av_receiver", "mobile-card").type).toBe(receiver);
+      expect(of("plug", "desktop").type).toBe(CUSTOM_ICON_REGISTRY.plug.component);
+    });
+
     it("draws it from the equipment's state, not from the picker's preview", () => {
       // The compressor's previewProps are `{ on: false }` and the plug's are
       // `{ on: true }`: rendering those froze the drawing on every tile, which

@@ -202,13 +202,13 @@ export type UpsIconState = {
   discharging: boolean;
   severity: UpsSeverity;
   on: boolean;
-  /** Battery current in A, + charging, − discharging (alias `battery_current`, spec 259). */
+  /** Battery current in A, + charging, − discharging (optional reading `battery_current`). */
   currentA: number | null;
   /** Rated current in the direction of the flow, for the arrow's scale. */
   ratedCurrentA: number;
 };
 
-/** Below this battery current, either way, the battery is resting (spec 259's « 0 A »). */
+/** Below this battery current, either way, the battery is resting. */
 const BATTERY_CURRENT_DEADBAND_A = 0.1;
 /** Scale of the flow arrow when the battery reports no rated current. */
 const DEFAULT_RATED_CURRENT_A = 100;
@@ -217,15 +217,15 @@ export function upsIconState(equipment: EquipmentWithDetails): UpsIconState {
   const bindings = equipment.dataBindings;
   const readings = readUpsBindings(bindings);
   const { status } = upsStatusOf(equipment);
-  // Read by alias, as spec 259 does: the `current` category alone does not
-  // say whether it is the battery's current or the output's.
+  // Read by alias: the `current` category alone does not say whether it is the
+  // battery's current or the output's.
   const currentA = num(byAlias(bindings, "battery_current"));
   const onBattery = isOnBattery(status);
 
   // The current's sign, when there is one, beats the `charging` flag: a home
   // battery feeding the house on mains discharges with its status `online`.
-  // It also beats the status, as in spec 259: on battery, solar behind the
-  // inverter can still charge it.
+  // It also beats the status: on battery, solar behind the inverter can still
+  // charge it.
   let discharging: boolean;
   let charging: boolean;
   if (currentA !== null) {

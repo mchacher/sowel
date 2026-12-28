@@ -99,7 +99,12 @@ import {
   upsStatusKey,
   upsStatusOf,
 } from "../equipments/upsStatus";
-import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import {
+  HOME_BATTERY_COLOR,
+  homeBatteryIconState,
+  homeBatteryWords,
+  readHomeBattery,
+} from "../../lib/home-battery";
 import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 
 interface MobileWidgetCardProps {
@@ -696,16 +701,19 @@ function useMobileState(
       ? t("reading.ago", { age: formatRelative(battery.reportedAt, t) })
       : null;
     const detail = [age, words.level].filter(Boolean).join(", ");
+    const typeIcon = (
+      <HomeBatteryIcon
+        battery={battery}
+        size={96}
+        strokeWidth={1.2}
+        style={{ color: HOME_BATTERY_COLOR }}
+      />
+    );
+    const icon = renderWidgetIconWithState(widget.icon, typeIcon, homeBatteryIconState(battery));
     return {
-      icon: renderWidgetStateIcon(
-        widget.icon,
-        <HomeBatteryIcon
-          battery={battery}
-          size={96}
-          strokeWidth={1.2}
-          style={{ color: HOME_BATTERY_COLOR }}
-        />,
-      ),
+      // Spec 260: a picked drawing, set smaller. At its 120 px it would run over
+      // the zone and the two lines.
+      icon: icon === typeIcon ? icon : <div className="[&>svg]:size-20">{icon}</div>,
       stateLines: [],
       footer: (
         <>

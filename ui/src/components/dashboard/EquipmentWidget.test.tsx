@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, fireEvent, render, screen, userEvent } from "../../test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "../../test-utils";
 import { EquipmentWidget } from "./EquipmentWidget";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
 
@@ -1244,7 +1244,7 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
     expect(container.querySelector("svg[data-level]")).toBeNull();
   });
 
-  it("draws the picked house battery with its live level and charge", () => {
+  it("draws the picked house battery with its live level and charge", async () => {
     const { container } = render(
       <EquipmentWidget
         widget={makeWidget({ equipmentId: "ups-1", icon: "house_battery" })}
@@ -1252,6 +1252,7 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
         onExecuteOrder={vi.fn()}
       />,
     );
+    await waitFor(() => expect(container.querySelector("svg[data-level]")).toBeTruthy());
     const svg = container.querySelector("svg[data-level]");
     expect(svg?.getAttribute("data-level")).toBe("40");
     expect(svg?.getAttribute("data-state")).toBe("charging");
@@ -1259,7 +1260,7 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
     expect(screen.getByText(/^40\s?%$/)).toBeTruthy();
   });
 
-  it("hands the battery current down to the drawing", () => {
+  it("hands the battery current down to the drawing", async () => {
     const eq = battery();
     eq.dataBindings.push(
       binding(
@@ -1276,6 +1277,7 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
         onExecuteOrder={vi.fn()}
       />,
     );
+    await waitFor(() => expect(container.querySelector("[data-part='flow']")).toBeTruthy());
     const flow = container.querySelector("[data-part='flow']");
     expect(flow?.getAttribute("data-direction")).toBe("down");
     expect(container.querySelector("svg[data-level]")?.getAttribute("data-state")).toBe(
@@ -1283,14 +1285,14 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
     );
   });
 
-  it("lights the picked receiver while the player is on", () => {
+  it("lights the picked receiver while the player is on", async () => {
     const amp = makeEquipment({
       id: "amp-1",
       name: "Ampli Salon",
       type: "media_player",
       orderBindings: [],
       dataBindings: [
-        binding("amp-1", "power", "light_state", true, "boolean"),
+        binding("amp-1", "power", "on_off_state", true, "boolean"),
       ] as EquipmentWithDetails["dataBindings"],
     });
     const { container } = render(
@@ -1300,7 +1302,7 @@ describe("EquipmentWidget — picked icons for audio and energy (spec 260)", () 
         onExecuteOrder={vi.fn()}
       />,
     );
-    expect(container.querySelector("[data-part='display']")).toBeTruthy();
+    await waitFor(() => expect(container.querySelector("[data-part='display']")).toBeTruthy());
     expect(container.querySelector("svg.text-active")).toBeTruthy();
   });
 });

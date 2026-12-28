@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, userEvent } from "../../test-utils";
+import { render, screen, userEvent, waitFor } from "../../test-utils";
 import i18n from "../../i18n";
 import { MobileWidgetCard } from "./MobileWidgetCard";
 import type { DashboardWidget, EquipmentWithDetails } from "../../types";
@@ -450,10 +450,11 @@ describe("MobileWidgetCard — picked house battery (spec 260)", () => {
       ] as EquipmentWithDetails["dataBindings"],
     });
 
-  it("draws the battery with its charge, discharging while on battery", () => {
+  it("draws the battery with its charge, discharging while on battery", async () => {
     const { container } = render(
       <MobileWidgetCard widget={{ ...widget, icon: "house_battery" }} equipment={ups()} />,
     );
+    await waitFor(() => expect(container.querySelector("svg[data-level]")).toBeTruthy());
     const svg = container.querySelector("svg[data-level]");
     expect(svg?.getAttribute("data-level")).toBe("55");
     expect(svg?.getAttribute("data-state")).toBe("discharging");
