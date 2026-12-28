@@ -1504,6 +1504,26 @@ describe("ServiceManager", () => {
       fresh.stop();
     });
 
+    it("refuses when Sowel's bridge network has no gateway", async () => {
+      docker.self_ = { ...docker.self_!, gateway: null };
+      const id = await hostBroker();
+      expect(() => address(manager, id)).toThrow(/does not know yet/);
+    });
+
+    it("asks again when Docker hangs on the first question at start", async () => {
+      docker.self_ = { ...docker.self_!, gateway: "172.18.0.1" };
+      const id = await hostBroker();
+      const fresh = make();
+      vi.useFakeTimers();
+      let asked = 0;
+      docker.self = () =>
+        ++asked === 1 ? new Promise<never>(() => {}) : Promise.resolve(docker.self_);
+      void fresh.start();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(address(fresh, id)).toBe("mqtt://172.18.0.1:1883");
+      fresh.stop();
+    });
+
     it("keeps refusing, and carries on, when Docker does not answer about itself", async () => {
       const id = await hostBroker();
       const fresh = make();

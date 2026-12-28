@@ -228,8 +228,6 @@ export class ServiceManager implements ServiceDataExporter {
   async start(): Promise<void> {
     if (this.deps.shadowMode) return;
     if (this.timer) return;
-    // The proxy needs the host's address before the first request.
-    if (this.docker.isAvailable()) await this.refreshHost();
     for (const instance of this.store.list()) {
       // The API answers before this runs: an operation may already be at work.
       if (this.busy.has(instance.id)) continue;
@@ -1085,10 +1083,13 @@ export class ServiceManager implements ServiceDataExporter {
     );
   }
 
-  /** The host as Sowel sees it: its network's gateway, or itself on the host network. */
+  /**
+   * The host as Sowel sees it: its network's gateway, or itself on the host
+   * network. A bridge network without a gateway gives none: there, 127.0.0.1
+   * is Sowel's own container.
+   */
   private learnHost(self: Awaited<ReturnType<DockerHost["self"]>>): void {
-    this.hostAddress =
-      self && self.networkMode !== "host" && self.gateway ? self.gateway : "127.0.0.1";
+    this.hostAddress = self && self.networkMode !== "host" ? self.gateway : "127.0.0.1";
   }
 
   private async refreshHost(): Promise<void> {
