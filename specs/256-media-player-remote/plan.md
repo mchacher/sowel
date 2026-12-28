@@ -65,6 +65,11 @@
 | `MediaPlayerControls`        | Volume from −80 to −15 dB by 0.5; without a unit                   | « −30.5 dB », stops at −15; bare number                          |
 | `MediaPlayerControls`        | TV off                                                             | Power and source act, the rest is disabled                       |
 | `MediaPlayerControls`        | A level set while muted; the same when the level fails             | Level, then unmute; no unmute                                    |
+| `MediaPlayerControls`        | Mute pressed after a tap on +; the unmute itself fails             | Mute kept; level kept, reason shown                              |
+| `MediaPlayerControls`        | Offline with a source, a level and a mute                          | None shown as current                                            |
+| `MediaPlayerControls`        | On/off still unknown; step of 0.25 without a unit                  | Controls usable, channel shown; « 18.25 »                        |
+| `MediaPlayerControls`        | A metering plug beside the TV                                      | The state and the order of the TV                                |
+| `BottomSheet`                | Drag down with the content scrolled; at its top                    | Stays open; closes                                               |
 | `MediaPlayerControls`        | Two digits in a row; a key waiting behind one that fails           | One after the other; dropped                                     |
 | `MediaPlayerControls`        | An unknown key in `enumValues`                                     | Not shown                                                        |
 | `MediaPlayerControls`        | Samsung TV bound before this spec                                  | Power, five sources, mute                                        |

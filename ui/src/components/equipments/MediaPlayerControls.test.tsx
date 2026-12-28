@@ -159,6 +159,34 @@ describe("MediaPlayerControls: what is shown", () => {
       ["state", true],
     ]);
   });
+
+  it.each([
+    ["not reported yet", [{ ...on, value: null }]],
+    ["never reported", []],
+  ])("on/off %s: the controls act, with the source and the channel", (_name, state) => {
+    show(
+      [...state, data("media_input", "TV"), data("media_channel", "5 Channel 5")],
+      [power, keys("ok")],
+    );
+    expect(screen.getByText("TV – 5 Channel 5")).toBeTruthy();
+    expect(screen.queryByText("Off")).toBeNull();
+    expect(button("OK").disabled).toBe(false);
+  });
+
+  it("follows the TV, not the metering plug beside it", async () => {
+    const { send } = show(
+      [
+        { ...on, alias: "state_2", deviceId: "plug", value: true },
+        { ...on, deviceId: "tv", value: false },
+        { ...data("media_input", "TV"), deviceId: "tv" },
+        { ...data("power", 80), deviceId: "plug" },
+      ],
+      [power, order("state_2", "toggle_power")],
+    );
+    expect(screen.getByText("Off")).toBeTruthy();
+    await userEvent.click(button("Turn on"));
+    expect(send.mock.calls).toEqual([["state", true]]);
+  });
 });
 
 describe("MediaPlayerControls: source", () => {
@@ -258,6 +286,45 @@ describe("MediaPlayerControls: volume", () => {
       ["mute", false],
     ];
     expect(send.mock.calls).toEqual(expected.slice(0, sent.length));
+  });
+
+  it("keeps a mute pressed right after a tap on +", async () => {
+    const sound = (muted: boolean) => [on, data("media_volume", 18), data("media_mute", muted)];
+    const { send, update } = show(sound(false), [
+      order("volume", "set_volume"),
+      order("mute", "toggle_mute"),
+    ]);
+    fireEvent.click(button("Volume up"));
+    fireEvent.click(button("Mute"));
+    update(sound(true)); // reported before the level leaves
+    await waitFor(() => expect(send).toHaveBeenCalledWith("volume", 19), { timeout: 2_000 });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(send.mock.calls).toEqual([
+      ["mute", true],
+      ["volume", 19],
+    ]);
+  });
+
+  it("keeps the new level when only the unmute fails, and says why", async () => {
+    const send = vi.fn(async (alias: string) => {
+      if (alias === "mute") throw new ApiError(503, "The TV refused");
+    });
+    show(
+      [on, data("media_volume", 18), data("media_mute", true)],
+      [order("volume", "set_volume"), order("mute", "toggle_mute")],
+      send as never,
+    );
+    fireEvent.click(button("Volume up"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("The TV refused"), {
+      timeout: 2_000,
+    });
+    expect(screen.getByText("19")).toBeTruthy();
+  });
+
+  it("does not round a fine step without a unit", () => {
+    show([on, data("media_volume", 18)], [order("volume", "set_volume", { step: 0.25 })]);
+    fireEvent.click(button("Volume up"));
+    expect(screen.getByText("18.25")).toBeTruthy();
   });
 
   it("goes by half decibels up to the maximum, with the unit", () => {
@@ -368,5 +435,27 @@ describe("the panel of the tile", () => {
     expect(screen.getByText("Disconnected")).toBeTruthy();
     expect(screen.queryByText("TV – ")).toBeNull();
     expect(screen.getAllByText("TV")).toHaveLength(1); // the title
+  });
+
+  it("offline: the last source, level and mute are not shown as current", () => {
+    render(
+      <MediaPlayerControls
+        equipment={tv(
+          [on, data("media_input", "Netflix"), data("media_volume", 18), data("media_mute", true)],
+          [
+            source("TV", "Netflix"),
+            order("volume", "set_volume"),
+            order("mute", "toggle_mute"),
+            keys("ok"),
+          ],
+          { status: "offline" },
+        )}
+        onExecuteOrder={vi.fn()}
+      />,
+    );
+    expect(select().value).toBe("");
+    expect(screen.queryByText("18")).toBeNull();
+    expect(button("Mute")).toBeTruthy();
+    expect(button("OK").disabled).toBe(false);
   });
 });

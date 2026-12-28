@@ -1,6 +1,6 @@
 # Spec 256 — A remote control for media players
 
-- **Status**: accepted by the maintainer on #1589, implementation to start
+- **Status**: accepted by the maintainer on #1589; the model shipped there, the panel and the tile in the second pull request
 - **Issue**: #1552 (direction accepted by the maintainer on 2026-12-25; its three questions are answered here, for discussion)
 - **Amends**: spec 149 (a tap on a TV toggles its power)
 - **Related**: spec 044 (`media_player`), spec 196 (corner sign of a tap), spec 141 (order confirmation), specs 176 and 246 (on/off against watts, contract of a machine), spec 255 (a tile that opens a panel)
@@ -98,11 +98,11 @@ One dropdown lists the `enumValues` of the `set_input` order, in the plugin's or
 
 − and + around the current level, then mute. No slider: a stray touch must not make the volume jump. _(Question 2, with FR8.)_
 
-A level set while the sound is muted ends the mute: the level goes first, then the mute order.
+A level set while the sound is muted ends the mute: the level goes first, then the mute order. A mute pressed after the tap is kept.
 
 - With `set_volume`, the level moves at once and **one** order leaves after the last tap, as for a setpoint (spec 196).
 - Without it, `volume_up` and `volume_down` are sent, one per tap.
-- The level is shown with the order's `unit` when it declares one (« −30.5 dB »), and as a bare number otherwise. It is never rounded more than its `step`: elsewhere Sowel writes whole decibels. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.
+- The level is shown with the `unit` of the order, or else of the reading (« −30.5 dB »), and as a bare number when neither has one. It is never rounded more than its `step`: elsewhere Sowel writes whole decibels. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.
 - A maximum chosen by the user belongs to the plugin, which declares it as `max`.
 - The level shows only when it is reported. If it is not, the keys are used when the device has them.
 
@@ -142,21 +142,22 @@ A TV is on or off as a plug or a water heater is: one alias, `state`, for the re
 
 ## Acceptance Criteria
 
-- [ ] A TV with every order shows the whole panel; one with power and volume shows those two; one with power alone keeps its tap.
-- [ ] Computer and phone: the tile opens the panel and sends no order; its button sends one order and opens nothing.
-- [ ] Every source declared by the plugin can be chosen, also while the TV is off.
-- [ ] Five quick taps on + send one `set_volume` order; with keys only, five `volume_up`.
-- [ ] A failed key is sent once, raises no confirmation alarm and leaves no line in the activity feed.
-- [ ] A key or a volume ordered while the integration or the device is away is not sent when it comes back; a power order still is.
-- [ ] A TV bound with a metering plug: `state` is the TV's on/off, `power` the watts; the tile follows the first, metering reads the second, and an on/off order is confirmed, also when the TV itself reports the watts.
-- [ ] A new TV binds the points of the model and only those, the same from the UI and from the API.
-- [ ] A Samsung TV bound before this spec keeps its power, its five sources and its mute.
-- [ ] No brand in the contract, the categories, the keys or the panel.
-- [ ] Keyboard and screen reader: every key has a spoken name; the tile's two actions are two separate buttons, on a phone and on a computer.
+- [x] A TV with every order shows the whole panel; one with power and volume shows those two; one with power alone keeps its tap.
+- [x] Computer and phone: the tile opens the panel and sends no order; its button sends one order and opens nothing.
+- [x] Every source declared by the plugin can be chosen, also while the TV is off.
+- [x] Five quick taps on + send one `set_volume` order; with keys only, five `volume_up`.
+- [x] A failed key is sent once, raises no confirmation alarm and leaves no line in the activity feed.
+- [x] A key or a volume ordered while the integration or the device is away is not sent when it comes back; a power order still is.
+- [x] A TV bound with a metering plug: `state` is the TV's on/off, `power` the watts; the tile follows the first, metering reads the second, and an on/off order is confirmed, also when the TV itself reports the watts.
+- [x] A new TV binds the points of the model and only those, the same from the UI and from the API.
+- [x] A Samsung TV bound before this spec keeps its power, its five sources and its mute.
+- [x] No brand in the contract, the categories, the keys or the panel.
+- [x] Keyboard and screen reader: every key has a spoken name; the tile's two actions are two separate buttons, on a phone and on a computer.
 
 ## Edge Cases
 
-- **TV offline**: the tile and the panel say it, as for any equipment.
+- **TV offline**: the tile and the panel say it, as for any equipment. The panel shows no source, level or mute: the last ones known are not the current ones (#1578). A level is then not set from − and +.
+- **On/off not reported, or not yet**: the controls stay usable, and the panel shows the source and the channel.
 - **Integration disconnected**: the order fails and the panel says why.
 - **No source reported while on**: the state is « On », as today.
 - **An app opens on its own error**: the TV reports it as the current source, and Sowel shows it as such.

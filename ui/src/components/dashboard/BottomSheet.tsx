@@ -27,6 +27,7 @@ export function BottomSheet({
   tall = false,
 }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const dragStartY = useRef<number | null>(null);
   const dragCurrentY = useRef(0);
 
@@ -51,6 +52,9 @@ export function BottomSheet({
   }, [open, onClose]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    // A finger that scrolls the content back up is not closing the sheet.
+    const content = contentRef.current;
+    if (content && content.scrollTop > 0 && content.contains(e.target as Node)) return;
     dragStartY.current = e.touches[0].clientY;
   };
 
@@ -115,7 +119,9 @@ export function BottomSheet({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-5 pb-6">{children}</div>
+        <div ref={contentRef} className="flex-1 overflow-y-auto px-5 pb-6">
+          {children}
+        </div>
 
         {footer && <div className="border-t border-border-light px-5 py-1">{footer}</div>}
       </div>

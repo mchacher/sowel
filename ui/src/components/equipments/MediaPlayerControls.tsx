@@ -29,7 +29,7 @@ import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
 import { SetpointStepper } from "./SetpointStepper";
 import { useShownOffline } from "./useShownOffline";
 
-/** For a plugin that declares no list (SmartThings). */
+/** For a plugin that declares no list. */
 const DEFAULT_SOURCES = ["TV", "HDMI1", "HDMI2", "HDMI3", "HDMI4"];
 /** How long a source stays shown as chosen while the player does not report it. */
 const SOURCE_SETTLE_MS = 30_000;
@@ -98,6 +98,8 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
   const [keySet, setKeySet] = useState<"arrows" | "digits">("arrows");
   const failureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyQueue = useRef<Promise<boolean> | null>(null);
+  /** The level being set was tapped while muted, and mute was not pressed since. */
+  const endsMute = useRef(false);
   const commitDelay = useSetpointCommitDelay(equipment);
   const offline = useShownOffline(equipment);
 
@@ -123,11 +125,12 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
   const keyOrder = findOrderByCategory(orderBindings, ["media_key"]);
 
   const isOn = onBinding?.value === true;
-  // A player that does not say whether it is on keeps its controls.
-  const off = onBinding !== undefined && !isOn;
-  const muted = mute?.value === true;
-  const level = typeof volume?.value === "number" ? volume.value : null;
-  const currentSource = textOf(source?.value);
+  // A player that does not say whether it is on, or not yet, keeps its controls.
+  const off = onBinding?.value === false;
+  // #1578: offline, the last values known are not shown as the current ones.
+  const muted = !offline && mute?.value === true;
+  const level = !offline && typeof volume?.value === "number" ? volume.value : null;
+  const currentSource = offline ? "" : textOf(source?.value);
 
   const has = (key: MediaKey) => keyOrder?.enumValues?.includes(key) ?? false;
   const some = (keys: readonly (MediaKey | null)[]) => keys.some((k) => k !== null && has(k));
@@ -155,11 +158,11 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
     setBusy(null);
   };
 
-  /** A new level is meant to be heard: it ends the mute, once the level is set. */
+  /** A new level is meant to be heard: it ends the mute it was tapped in, once set. */
   const setVolume = async (alias: string, value: number) => {
     await exec(alias, value);
     // Its failure is written by `exec`, and is not one of the volume.
-    if (muted && muteOrder) await exec(muteOrder.alias, false).catch(() => {});
+    if (endsMute.current && muteOrder) await exec(muteOrder.alias, false).catch(() => {});
   };
 
   /**
@@ -210,15 +213,18 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
   const unit = volumeOrder?.unit ?? volume?.unit;
   // The rule of a unit may round what the step does not: dB and % are whole elsewhere.
   const formatVolume = (v: number) => {
-    if (!unit || step % 1 === 0) return formatWithUnit(v, unit);
+    if (step % 1 === 0) return formatWithUnit(v, unit);
+    if (!unit) return formatNumber(v);
     return unit === "%" ? formatPercent(v, { decimals: 2 }) : `${formatNumber(v)}\u00a0${unit}`;
   };
 
   const arrows = some(ARROWS);
   const digits = some(DIGITS);
   const shownSet = arrows && digits ? keySet : arrows ? "arrows" : "digits";
-  const state = isOn ? currentSource || t("controls.on") : t("controls.off");
-  const channelText = isOn ? textOf(channel?.value) : "";
+  const channelText = off ? "" : textOf(channel?.value);
+  const state = off
+    ? t("controls.off")
+    : [currentSource || (isOn && t("controls.on")), channelText].filter(Boolean).join(" – ");
   const picture = isOn ? textOf(pictureMode?.value) : "";
 
   return (
@@ -226,15 +232,13 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
       {(powerOrder || onBinding || source) && (
         <div className="flex items-center gap-3 min-h-11">
           <div className="flex-1 min-w-0">
-            {/* #1578: offline, the last state known is not shown as the current one. */}
-            {!offline && (onBinding || currentSource) && (
+            {!offline && state && (
               <span
                 className={`text-lead font-semibold wrap-anywhere ${
                   off ? "text-text-tertiary" : "text-text"
                 }`}
               >
-                {onBinding ? state : currentSource}
-                {channelText && ` – ${channelText}`}
+                {state}
               </span>
             )}
             {!offline && picture && (
@@ -250,7 +254,7 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
               disabled={busy === "power"}
               aria-label={t(isOn ? "controls.turnOff" : "controls.turnOn")}
               title={t(isOn ? "controls.turnOff" : "controls.turnOn")}
-              className={`${KEY_BUTTON} ${isOn ? "!border-active !text-active-ink !bg-active-bg" : ""}`}
+              className={`${KEY_BUTTON} ${isOn && !offline ? "!border-active !text-active-ink !bg-active-bg" : ""}`}
             >
               {busy === "power" ? (
                 <Loader2 size={18} className="animate-spin" />
@@ -276,21 +280,24 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
       {(volumeOrder || volumeKeys || muteOrder) && (
         <Row label={t("category.media_volume")}>
           {stepper ? (
-            <SetpointStepper
-              size="md"
-              value={level}
-              min={volumeOrder.min ?? 0}
-              max={volumeOrder.max ?? 100}
-              step={step}
-              formatValue={formatVolume}
-              label={t("category.media_volume")}
-              decreaseLabel={t("media.key.volume_down")}
-              increaseLabel={t("media.key.volume_up")}
-              debounceMs={commitDelay}
-              disabled={off}
-              errorLine={false}
-              onCommit={(v) => setVolume(volumeOrder.alias, v)}
-            />
+            // The tap itself is the stepper's: this only notes whether it was made while muted.
+            <div onClickCapture={() => (endsMute.current = muted)}>
+              <SetpointStepper
+                size="md"
+                value={level}
+                min={volumeOrder.min ?? 0}
+                max={volumeOrder.max ?? 100}
+                step={step}
+                formatValue={formatVolume}
+                label={t("category.media_volume")}
+                decreaseLabel={t("media.key.volume_down")}
+                increaseLabel={t("media.key.volume_up")}
+                debounceMs={commitDelay}
+                disabled={off}
+                errorLine={false}
+                onCommit={(v) => setVolume(volumeOrder.alias, v)}
+              />
+            </div>
           ) : (
             volumeKeys && (
               <div className="flex items-center gap-2">
@@ -307,7 +314,10 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
           {muteOrder && (
             <button
               type="button"
-              onClick={() => void toggle("mute", muteOrder.alias, !muted)}
+              onClick={() => {
+                endsMute.current = false;
+                void toggle("mute", muteOrder.alias, !muted);
+              }}
               disabled={off || busy === "mute"}
               aria-label={t(muted ? "media.unmute" : "media.mute")}
               title={t(muted ? "media.unmute" : "media.mute")}
