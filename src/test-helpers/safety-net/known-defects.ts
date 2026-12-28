@@ -171,8 +171,8 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           'Thermostat | Controls | 19.5 | °C | Other settings (5) >> auto: mode="auto"; heat: mode="heat"; off: mode="off"; Temperature setpoint: decrease: temperature_setpoint=20; Temperature setpoint: increase: temperature_setpoint=21',
           'Thermostat | Controls | 19.5 | °C | Other settings (5) >> auto: mode="auto"; heat: mode="heat"; off: mode="off"; Temperature setpoint: decrease: temperature_setpoint=16; Temperature setpoint: increase: temperature_setpoint=17',
         ],
-        zone: "Room | 19.5° >> Turn on: allThermostatsPowerOn",
-        zoneSheet: "Room | 19.5 °C | Turn on >> Turn on: allThermostatsPowerOn",
+        zone: "Room | 19.5°",
+        zoneSheet: "Room | 19.5 °C",
       },
       "coop door, created by the API": {
         tile: '– >> Open: door="OPEN"; Stop: door="STOP"; Close: door="CLOSE"',
@@ -360,54 +360,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         tile: "– | Target | 28.0° >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
         sheet:
           "– | Target | 28.0 °C | Open the page | › >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today:
-      "A zone offers « Turn on » to thermostats that have no switch, and sends STOP to a shutter that has none.",
-    expected: "A zone offers and sends what its equipments accept.",
-    surfaces: {
-      "thermostat without a switch": {
-        zone: [
-          "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
-          "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
-        ],
-        zoneSheet: [
-          "Room | 19.5 °C | Target | 21.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21; Turn on: allThermostatsPowerOn",
-          "Room | 19.5 °C | Target | 17.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17; Turn on: allThermostatsPowerOn",
-        ],
-      },
-      "thermostat without a switch, beside a plug": {
-        zone: [
-          "Room | 19.5° | Target | 21.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
-          "Room | 19.5° | Target | 17.0° >> Turn on: allThermostatsPowerOn; Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
-        ],
-        zoneSheet: [
-          "Room | 19.5 °C | Target | 21.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21; Turn on: allThermostatsPowerOn",
-          "Room | 19.5 °C | Target | 17.0 °C | Turn on >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17; Turn on: allThermostatsPowerOn",
-        ],
-      },
-      "radiator valve": {
-        zone: "Room | – >> Turn on: allThermostatsPowerOn",
-        zoneSheet: "Room | – | Turn on >> Turn on: allThermostatsPowerOn",
-      },
-    },
-    core: {
-      "Legrand shutter": {
-        zoneOrders: [
-          'allShuttersOpen -> legrandShutter.state="OPEN"',
-          'allShuttersStop -> legrandShutter.state="STOP"',
-          'allShuttersClose -> legrandShutter.state="CLOSE"',
-        ],
-      },
-      "Legrand shutter, created by the API": {
-        zoneOrders: [
-          'allShuttersOpen -> legrandShutter.state="OPEN"',
-          'allShuttersStop -> legrandShutter.state="STOP"',
-          'allShuttersClose -> legrandShutter.state="CLOSE"',
-        ],
       },
     },
   },

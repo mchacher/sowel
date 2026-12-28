@@ -1016,6 +1016,14 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Thermostat | Controls | 19.5 | °C | Target | Target | 17.0 °C | Other settings (3) >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17; auto: mode="auto"; heat: mode="heat"; off: mode="off"',
     ],
     zonePhone: "Room | 19.5° | , open details",
+    zone: [
+      "Room | 19.5° | Target | 21.0° >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
+      "Room | 19.5° | Target | 17.0° >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
+    ],
+    zoneSheet: [
+      "Room | 19.5 °C | Target | 21.0 °C >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
+      "Room | 19.5 °C | Target | 17.0 °C >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
+    ],
   },
   "Tuya thermostat": {
     tile: [
@@ -1083,6 +1091,14 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Thermostat | Controls | 19.5 | °C | Target | Target | 17.0 °C | Other settings (7) | Energy | Electrical metering | Power | 0 | W >> Lower the setpoint: setpoint=16.5; Raise the setpoint: setpoint=17; Turn on: child_lock=true; auto: mode="auto"; heat: mode="heat"; off: mode="off"; off: power_on_behavior="off"; on: power_on_behavior="on"; toggle: power_on_behavior="toggle"; previous: power_on_behavior="previous"; State: state=true',
     ],
     zonePhone: "Room | 19.5° | , open details",
+    zone: [
+      "Room | 19.5° | Target | 21.0° >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
+      "Room | 19.5° | Target | 17.0° >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
+    ],
+    zoneSheet: [
+      "Room | 19.5 °C | Target | 21.0 °C >> Lower the setpoint: allThermostatsSetpoint=20.5; Raise the setpoint: allThermostatsSetpoint=21",
+      "Room | 19.5 °C | Target | 17.0 °C >> Lower the setpoint: allThermostatsSetpoint=16.5; Raise the setpoint: allThermostatsSetpoint=17",
+    ],
   },
   "radiator valve": {
     tile: "–",
@@ -1098,6 +1114,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Thermostat | Controls | – | °C | Other settings (3) >> Occupied heating setpoint: decrease: occupied_heating_setpoint=6; Occupied heating setpoint: increase: occupied_heating_setpoint=7; off: system_mode="off"; auto: system_mode="auto"; heat: system_mode="heat"',
     ],
     zonePhone: "Room | , open details",
+    zone: "Room | –",
+    zoneSheet: "Room | –",
   },
   "heater on a relay": {
     tile: ['Eco >> Switch to comfort: state="OFF"', 'Comfort >> Switch to eco: state="ON"'],

@@ -126,6 +126,8 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 | `allThermostatsSetpoint` | thermostat                               | `set_setpoint`           | from request body (°C)   |
 | `allHeatersMode`         | heater                                   | per wiring (spec 218)    | from request body (mode) |
 
+The three `Stop` orders skip an equipment whose order lists its values without `STOP`: such a motor cannot stop midway.
+
 `allHeatersMode` takes one of the six pilot-wire modes (anything else answers 400). Each heater's order comes from `heaterModeOrder` (`src/shared/heater-contract.ts`): a pilot module gets `set_pilot_wire_mode` when it accepts the mode, a relay gets its toggle OFF for `comfort` and ON for `eco`, and any other heater is skipped (neither executed nor an error).
 
 ### 5 SQLite Schema

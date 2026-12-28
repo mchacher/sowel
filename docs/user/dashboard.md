@@ -72,14 +72,14 @@ This applies everywhere a single tap or click moves the gate: its Dashboard tile
 
 Displays aggregated data for an entire zone. You choose which **family** of data to show:
 
-| Family       | What it shows                                                                                                                                                                           |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Lights**   | Number of lights on / total, with a quick "all off" action                                                                                                                              |
-| **Shutters** | Number of shutters open / total, average position                                                                                                                                       |
-| **Awnings**  | Number of awnings extended / total, with retract, stop and extend for all the awnings of the zone and its sub-zones                                                                     |
-| **Windows**  | Number of windows open / total, with open, stop and close for all the windows of the zone and its sub-zones                                                                             |
-| **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when the zone has a thermostat |
-| **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                         |
+| Family       | What it shows                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Lights**   | Number of lights on / total, with a quick "all off" action; when they all dim, their average level and a slider that gives each one the same percentage                                                |
+| **Shutters** | Number of shutters open / total, average position                                                                                                                                                      |
+| **Awnings**  | Number of awnings extended / total, with retract, stop and extend for all the awnings of the zone and its sub-zones                                                                                    |
+| **Windows**  | Number of windows open / total, with open, stop and close for all the windows of the zone and its sub-zones                                                                                            |
+| **Heating**  | Average temperature, heating status; with heaters, their common mode (or « Mixed ») and a flame button to put them all in a mode; the on/off button only when a thermostat of the zone can be switched |
+| **Sensors**  | Average temperature and humidity, motion status; opens a panel with each sensor                                                                                                                        |
 
 Zone widgets give you a quick overview of an entire room.
 

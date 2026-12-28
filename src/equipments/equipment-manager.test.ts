@@ -2993,6 +2993,33 @@ describe("EquipmentManager", () => {
       });
     });
 
+    it.each([
+      ["shutter", "allShuttersStop"],
+      ["awning", "allAwningsStop"],
+      ["window", "allWindowsStop"],
+    ] as const)(
+      "a %s that lists its commands without STOP gets none (#1642)",
+      async (type, order) => {
+        const zone = zoneManager.create({ name: "Bureau" });
+        const cover = (name: string, enumValues?: string[]) => {
+          const { orderIds } = seedDevice(db, {
+            name,
+            orderKeys: [{ key: "state", category: "shutter_move", enumValues }],
+          });
+          const eq = manager.create({ name, type, zoneId: zone.id });
+          manager.addOrderBinding(eq.id, orderIds[0], "state");
+        };
+        cover("NoStop", ["OPEN", "CLOSE"]);
+        cover("Stops", ["OPEN", "CLOSE", "STOP"]);
+        cover("Undeclared");
+
+        mockPublished.length = 0;
+        const result = await manager.executeZoneOrder([zone.id], order);
+        expect(result).toEqual({ executed: 2, errors: 0 });
+        expect(mockPublished.map((m) => m.topic).join()).not.toContain("NoStop");
+      },
+    );
+
     it("allAwningsRetract maps to RF OPEN, allAwningsExtend to CLOSE", async () => {
       const zone = zoneManager.create({ name: "Terrasse2" });
       const awning = manager.create({ name: "Store2", type: "awning", zoneId: zone.id });

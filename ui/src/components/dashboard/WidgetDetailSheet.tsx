@@ -76,6 +76,7 @@ import {
 } from "./WidgetIcons";
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
 import { dimZone, zoneLights } from "./zone-lights";
+import { zoneHasThermostatSwitch } from "./zone-orders";
 import { summarizeZoneSensors } from "./zone-sensors";
 import { BottomSheet } from "./BottomSheet";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
@@ -1279,8 +1280,9 @@ function ZoneHeatingDetail({
   // which drives the thermostats' on/off button.
   const warm = anyOn || equipments.some((eq) => eq.type === "heater" && isRunning(eq));
 
-  // Spec 218 — every heater of the zone in one mode; on/off for thermostats only.
-  const hasThermostats = equipments.some((eq) => eq.type === "thermostat");
+  // Spec 218 — every heater of the zone in one mode; on/off for thermostats only,
+  // when one of them has a switch.
+  const canSwitch = zoneHasThermostatSwitch(equipments);
   const heaters = useMemo(
     () =>
       zoneHeaterModes(
@@ -1355,7 +1357,7 @@ function ZoneHeatingDetail({
         </div>
       )}
 
-      {hasThermostats && (
+      {canSwitch && (
         <button
           onClick={() => onCommand(anyOn ? "allThermostatsPowerOff" : "allThermostatsPowerOn")}
           disabled={commandLoading !== null}

@@ -37,6 +37,7 @@ import {
 import { WaterValveIcon } from "../icons/WaterValveIcon";
 import { shutterLevel } from "./widget-icons";
 import { dimZone, zoneLights } from "./zone-lights";
+import { zoneHasThermostatSwitch } from "./zone-orders";
 import { summarizeZoneSensors } from "./zone-sensors";
 import { booleanSensorTone } from "../equipments/sensorUtils";
 import { WidgetCard } from "./WidgetCard";
@@ -670,8 +671,9 @@ function ZoneHeatingWidget({
   // which drives the thermostats' on/off button.
   const warm = anyOn || filteredEquipments.some((eq) => eq.type === "heater" && isRunning(eq));
 
-  // Spec 218 — the heaters' mode menu, and the on/off button for thermostats only.
-  const hasThermostats = filteredEquipments.some((eq) => eq.type === "thermostat");
+  // Spec 218 — the heaters' mode menu, and the on/off button for thermostats only,
+  // when one of them has a switch.
+  const canSwitch = zoneHasThermostatSwitch(filteredEquipments);
   const heaters = useMemo(
     () =>
       zoneHeaterModes(
@@ -712,7 +714,7 @@ function ZoneHeatingWidget({
             </span>
           )}
           <div className="flex items-center gap-1">
-            {hasThermostats && (
+            {canSwitch && (
               <button
                 onClick={() =>
                   onCommand(anyOn ? "allThermostatsPowerOff" : "allThermostatsPowerOn")
