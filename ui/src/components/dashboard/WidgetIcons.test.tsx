@@ -6,21 +6,25 @@
  * frozen in the wrong state with nothing failing.
  */
 
-import { describe, it, expect } from "vitest";
-import { createElement } from "react";
-import { render } from "../../test-utils";
+import { describe, it, expect, vi } from "vitest";
+import { createElement, lazy } from "react";
+import { Zap } from "lucide-react";
+import { render, waitFor } from "../../test-utils";
 import {
   AirCompressorIcon,
-  AvReceiverIcon,
   GateWidgetIcon,
-  HouseBatteryIcon,
-  InverterChargerIcon,
   LightBulbIcon,
   PlugWidgetIcon,
   PoolCoverIcon,
   Printer3DIcon,
-  SpeakerIcon,
 } from "./WidgetIcons";
+import {
+  AvReceiverIcon,
+  HouseBatteryIcon,
+  InverterChargerIcon,
+  SpeakerIcon,
+} from "./AudioEnergyIcons";
+import { LazyDrawing } from "./LazyDrawing";
 import {
   CUSTOM_ICON_REGISTRY,
   customIconProps,
@@ -33,6 +37,13 @@ function svgOf(node: React.ReactElement): SVGSVGElement {
   const svg = container.querySelector("svg");
   expect(svg).toBeTruthy();
   return svg as SVGSVGElement;
+}
+
+/** The same, for a drawing of the registry that is fetched on demand (spec 260). */
+async function loadedSvgOf(node: React.ReactElement): Promise<SVGSVGElement> {
+  const { container } = render(node);
+  await waitFor(() => expect(container.querySelector("svg:not([data-part])")).toBeTruthy());
+  return container.querySelector("svg") as SVGSVGElement;
 }
 
 describe("Printer3DIcon", () => {
@@ -215,18 +226,55 @@ describe("audio and home energy drawings (spec 260)", () => {
   it("offers each drawing first on the equipment it is drawn for", () => {
     expect(CUSTOM_ICON_REGISTRY.av_receiver.types).toContain("media_player");
     expect(CUSTOM_ICON_REGISTRY.speaker.types).toContain("media_player");
-    expect(CUSTOM_ICON_REGISTRY.house_battery.types).toContain("ups");
+    expect(CUSTOM_ICON_REGISTRY.house_battery.types).toEqual(["home_battery", "ups"]);
     expect(CUSTOM_ICON_REGISTRY.inverter_charger.types).toEqual(
       expect.arrayContaining(["sensor", "ups"]),
     );
   });
 
-  it("renders every new picker thumbnail", () => {
+  it("renders every new picker thumbnail", async () => {
     for (const key of ["av_receiver", "speaker", "house_battery", "inverter_charger"]) {
       const entry = CUSTOM_ICON_REGISTRY[key];
-      const { container } = render(createElement(entry.component, entry.previewProps));
-      expect(container.querySelector("svg"), key).toBeTruthy();
+      const svg = await loadedSvgOf(createElement(entry.component, entry.previewProps));
+      expect(svg.getAttribute("class"), key).toContain("text-active");
     }
+  });
+});
+
+describe("a drawing fetched on demand (spec 260)", () => {
+  it("keeps its place while it loads, then draws", async () => {
+    let arrive: (m: { default: () => React.ReactElement }) => void = () => {};
+    const Late = lazy(
+      () => new Promise<{ default: () => React.ReactElement }>((r) => (arrive = r)),
+    );
+    const { container } = render(
+      <LazyDrawing failed={Zap}>
+        <Late />
+      </LazyDrawing>,
+    );
+    const waiting = container.querySelector("svg[data-part='loading']");
+    // The size of every drawing, so the tile does not jump.
+    expect(waiting?.getAttribute("width")).toBe("120");
+    expect(waiting?.getAttribute("height")).toBe("120");
+    arrive({ default: () => <svg data-late="yes" /> });
+    await waitFor(() => expect(container.querySelector("[data-late]")).toBeTruthy());
+    expect(container.querySelector("[data-part='loading']")).toBeNull();
+  });
+
+  it("shows a plain icon, not an error page, when it cannot be fetched", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Lost = lazy(() => Promise.reject(new Error("chunk gone")));
+    const { container } = render(
+      <div>
+        <LazyDrawing failed={Zap}>
+          <Lost />
+        </LazyDrawing>
+        <p>42 %</p>
+      </div>,
+    );
+    await waitFor(() => expect(container.querySelector("svg.lucide-zap")).toBeTruthy());
+    expect(container.textContent).toBe("42 %");
+    error.mockRestore();
   });
 });
 
@@ -251,16 +299,16 @@ describe("renderWidgetIconWithState (spec 260)", () => {
 });
 
 describe("house battery picked off a UPS (spec 260)", () => {
-  it("charges while the equipment it stands for is on", () => {
+  it("charges while the equipment it stands for is on", async () => {
     const on = renderWidgetStateIcon("house_battery", <PlugWidgetIcon on={true} />);
-    expect(svgOf(on).getAttribute("data-state")).toBe("charging");
+    expect((await loadedSvgOf(on)).getAttribute("data-state")).toBe("charging");
     const off = renderWidgetStateIcon("house_battery", <PlugWidgetIcon on={false} />);
-    expect(svgOf(off).getAttribute("data-state")).toBe("idle");
+    expect((await loadedSvgOf(off)).getAttribute("data-state")).toBe("idle");
   });
 
-  it("reads no charge from a cover's position", () => {
+  it("reads no charge from a cover's position", async () => {
     const icon = renderWidgetStateIcon("house_battery", <PoolCoverIcon position={40} />);
-    expect(svgOf(icon).hasAttribute("data-level")).toBe(false);
+    expect((await loadedSvgOf(icon)).hasAttribute("data-level")).toBe(false);
   });
 
   it("hands a cover drawing picked for a UPS no position from the charge", () => {
@@ -281,6 +329,24 @@ describe("house battery — charge in figures and current (spec 260, FR6)", () =
     const text = svg.querySelector("[data-part='level-text']");
     expect(text?.getAttribute("data-value")).toBe("31");
     expect(text?.textContent).toBe("31%");
+  });
+
+  it("writes the figure in ink, never in the amber or the red of the drawing", () => {
+    for (const props of [{ charging: true }, { discharging: true, severity: "error" }, {}]) {
+      const text = svgOf(<HouseBatteryIcon chargePct={64} {...props} />).querySelector("text");
+      expect(text?.getAttribute("class")).toBe("text-text");
+    }
+  });
+
+  it("sets 100 % smaller, so that it fits beside the rack", () => {
+    const sizes = (pct: number) =>
+      [...svgOf(<HouseBatteryIcon chargePct={pct} />).querySelectorAll("tspan")].map((s) =>
+        Number(s.getAttribute("font-size")),
+      );
+    expect(sizes(99)).toEqual([11, 7]);
+    // 99.6 is written 100.
+    expect(sizes(99.6)).toEqual(sizes(100));
+    expect(sizes(100)[0]).toBeLessThan(sizes(99)[0]);
   });
 
   it("writes no figure without a charge", () => {
