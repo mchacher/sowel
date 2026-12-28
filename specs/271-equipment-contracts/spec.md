@@ -61,6 +61,8 @@ Two points that measure the same thing share a category, unless one of these hol
 
 Added: `water_flow`, which Sowel recognised by the name `flow`. Removed: `uv` and `solar_radiation`, which no package of the registry publishes and nothing reads; a plugin that declares one gets `generic`.
 
+Some readings are recorded by default from now on, as the category they join already was: a pool's water and setpoint, a pool heat pump's mode, a car's level, a charger's on/off. The owner's own choice wins.
+
 `opening_state` compares its words without case. The values themselves do not change: a gate still says `open`, a pool cover `OPEN`.
 
 ### FR4: `appliance_state` has one meaning (#1506)
@@ -77,17 +79,17 @@ The contract says what identifies a type. `pool_heat_pump`: a setpoint and a wat
 
 The rule: **the update renames categories, never a role, and never adds or removes a binding.**
 
-| What reads a name                                                                          | What happens                                                                                          |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Modes, buttons, charts, notifications, MQTT publishers, timed commands (they store a role) | Nothing changes: no role is renamed                                                                   |
-| History (InfluxDB is read by equipment and role)                                           | Curves go on through the change. Past points keep their category. `energy` and `rain` are not touched |
-| Published plugins, not updated                                                             | Former names are translated when the device is declared                                               |
-| Published recipes, not updated                                                             | They are given the former names, according to the Sowel version their manifest asks for               |
-| Solite boxes, not updated                                                                  | Former names are translated when the box is mirrored                                                  |
-| A backup made by an older version                                                          | Repaired at startup, after the restore                                                                |
-| An updated plugin on an older Sowel                                                        | Not offered: its manifest asks for this version (#1654)                                               |
-| Going back to the previous version                                                         | Plugins declare their former names again; no table changes                                            |
-| An external program that reads categories from the API                                     | It must follow. Listed in the release notes                                                           |
+| What reads a name                                                                          | What happens                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modes, buttons, charts, notifications, MQTT publishers, timed commands (they store a role) | Nothing changes: no role is renamed                                                                                                                                                                                 |
+| History (InfluxDB is read by equipment and role)                                           | Curves go on through the change: the series are put together when they are read. Past points keep their category. `energy` and `rain` are not touched                                                               |
+| Published plugins, not updated                                                             | Former names are translated when the device is declared                                                                                                                                                             |
+| Published recipes, not updated                                                             | They are given the former names, according to the Sowel version their manifest asks for                                                                                                                             |
+| Solite boxes, not updated                                                                  | Former names are translated when the box is mirrored                                                                                                                                                                |
+| A backup made by an older version                                                          | Repaired at startup, after the restore                                                                                                                                                                              |
+| An updated plugin on an older Sowel                                                        | Not offered: its manifest asks for this version (#1654)                                                                                                                                                             |
+| Going back to the previous version                                                         | Plugins declare their former names again; no table changes. One exception: a pool heat pump's mode keeps its new name, so the surplus arbiter of that version tells whether the pump runs from the filtration relay |
+| An external program that reads categories from the API                                     | It must follow. Listed in the release notes                                                                                                                                                                         |
 
 ## Non-Goals, and why
 

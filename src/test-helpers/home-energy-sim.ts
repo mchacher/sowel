@@ -464,7 +464,7 @@ export class HomeEnergySim {
     this.storedWh = this.battery.soc * this.battery.capacityWh;
     this.addEquipment(id, "home_battery", [
       ["battery_power", "battery_power"],
-      ["battery_level", "home_battery_level"],
+      ["battery_level", "battery_level"],
     ]);
     this.bus.emit({
       type: "equipment.created",

@@ -116,7 +116,6 @@ export const ORDER_CATEGORY_ALIASES: Record<string, string> = {
   set_color_temp: "color_temp",
   set_color: "color",
   set_setpoint: "setpoint",
-  set_pool_temperature_setpoint: "setpoint",
   gate_trigger: "command",
 };
 
@@ -127,10 +126,7 @@ const DATA_CATEGORY_ALIASES: Record<string, string> = {
   light_color_temp: "color_temp",
   light_color: "color",
   setpoint: "setpoint",
-  pool_temperature_setpoint: "setpoint",
-  pool_water_temperature: "temperature",
   battery: "battery",
-  cover_state: "state",
 };
 
 /**

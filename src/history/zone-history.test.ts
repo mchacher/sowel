@@ -180,6 +180,19 @@ describe("selectZoneHistoryBindings", () => {
     expect(read(0)).not.toContain("AC.operationMode");
   });
 
+  it("leaves out the setpoint of a pool, no temperature of the room (spec 271)", () => {
+    const setpoint = () => [binding("setpoint", "setpoint", "number")];
+    const eqs = [
+      equipment("P", "pool_heat_pump", setpoint()),
+      equipment("T", "thermostat", setpoint()),
+      equipment("H", "heater", setpoint()),
+    ];
+    expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual([
+      "T.setpoint",
+      "H.setpoint",
+    ]);
+  });
+
   it("leaves out a mode on anything but a thermostat", () => {
     const eqs = [equipment("X", "sensor", [binding("operationMode", "operation_mode", "enum")])];
     expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);

@@ -253,7 +253,7 @@ describe("MobileWidgetCard — stale power readings (#839)", () => {
       name: "Rafale",
       type: "electric_vehicle",
       dataBindings: [
-        { alias: "battery_level", category: "ev_battery_level", value: 9, lastUpdated: agoIso(60) },
+        { alias: "battery_level", category: "battery_level", value: 9, lastUpdated: agoIso(60) },
         { alias: "range", category: "ev_range", value: 1, lastUpdated: agoIso(60) },
         {
           alias: "charging_state",
@@ -382,7 +382,7 @@ describe("MobileWidgetCard — vehicle report age (spec 196)", () => {
       dataBindings: [
         {
           alias: "battery_level",
-          category: "ev_battery_level",
+          category: "battery_level",
           value: 39,
           lastUpdated: agoIso(7200),
         },

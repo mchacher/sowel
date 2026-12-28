@@ -10,6 +10,7 @@ import type {
   EnergyLoadProfile,
   EngineEvent,
   Equipment,
+  EquipmentType,
 } from "../shared/types.js";
 
 // ============================================================
@@ -911,35 +912,40 @@ describe("capacity arbiter", () => {
     expect(h.arbiter.getPublicState().journal.map((j) => j.kind)).toContain("unclaimed-run-ended");
   });
 
-  // Spec 264 — two readings in one of the on/off categories: whose is the load's?
-  it.each([
+  // Specs 264 and 271: two readings that could say the load runs. Whose is the load's?
+  it.each<[string, EquipmentType, { alias: string; category: string; value: unknown }[], string]>([
     [
       "a pool heat pump: its mode, not the filtration relay",
+      "pool_heat_pump",
       [
-        { alias: "mode", category: "appliance_state", value: "ON" },
+        { alias: "mode", category: "operation_mode", value: "ON" },
         { alias: "filtration_state", category: "on_off_state", value: true },
       ],
       "mode",
     ],
     [
       "a charger: its own state, not the relay bound before it",
+      "ev_charger",
       [
         { alias: "relay", category: "on_off_state", value: true },
-        { alias: "state", category: "appliance_state", value: true },
+        { alias: "state", category: "on_off_state", value: true },
       ],
       "state",
     ],
     [
-      "a thermostat: its on/off, not the watts of its clamp",
+      "a thermostat: its on/off, not its mode nor the watts of its clamp",
+      "thermostat",
       [
+        { alias: "mode", category: "operation_mode", value: "ON" },
         { alias: "power", category: "power", value: 900 },
         { alias: "state", category: "on_off_state", value: true },
       ],
       "state",
     ],
-  ])("reads the run state of %s", (_, bindings, own) => {
+  ])("reads the run state of %s", (_, type, bindings, own) => {
     for (const alias of bindings.map((b) => b.alias)) {
       const h = makeHarness({ bindings: { pac: bindings } });
+      h.equipments.get("pac")!.type = type;
       h.feedMeter(-100);
       h.order("pac", true, { kind: "recipe", instanceId: "i1" });
       h.eventBus.emit({

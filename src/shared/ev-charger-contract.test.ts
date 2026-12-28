@@ -21,7 +21,6 @@ describe("EV charger contract (spec 182)", () => {
 
   it("maps every contract category to its alias", () => {
     expect(EV_CHARGER_CATEGORY_ALIASES).toMatchObject({
-      appliance_state: "state",
       on_off_state: "state",
       toggle_power: "state",
       ev_vehicle_state: "vehicle",
@@ -29,7 +28,7 @@ describe("EV charger contract (spec 182)", () => {
       energy: "energy",
       ev_charge_current: "charge_current",
       set_ev_charge_current: "charge_current",
-      ev_session_energy: "session_energy",
+      session_energy: "session_energy",
       current: "current",
       voltage: "voltage",
     });

@@ -11,6 +11,7 @@ import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
 import { btnPrimary, btnSecondary } from "../ui/buttons";
 import type { HomeBatteryChoice } from "./HomeBatteryDevices";
+import { isPoolHeatPumpDevice } from "../../../../src/shared/pool-heat-pump";
 
 const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "light_onoff", labelKey: "equipments.type.light_onoff" },
@@ -128,16 +129,14 @@ export function EquipmentForm({
   }, [type]);
 
   // For pool_heat_pump, both bindings are required:
-  //  - a device exposing pool_water_temperature (the PAC itself)
+  //  - the heat pump itself
   //  - a device exposing on_off_state — the relay driving the filtration pump,
   //    bound read-only so that the water temperature is only trusted while
   //    water is actually flowing through the PAC sensor.
   const poolHeatPumpValidation = useMemo(() => {
     if (type !== "pool_heat_pump") return { ok: true, hasPac: true, hasRelay: true };
     const selected = allDevices.filter((d) => selectedDeviceIds.includes(d.id));
-    const hasPac = selected.some((d) =>
-      d.data.some((x) => x.category === "pool_water_temperature"),
-    );
+    const hasPac = selected.some((d) => isPoolHeatPumpDevice(d.data, d.orders ?? []));
     // eslint-disable-next-line no-restricted-syntax -- what a device has, no point is picked
     const hasRelay = selected.some((d) => d.data.some((x) => x.category === "on_off_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };

@@ -178,7 +178,7 @@ describe("IntentService on the real EquipmentManager", () => {
     ],
     [
       "pool_heat_pump",
-      [{ key: "setpoint", type: "number", category: "set_pool_temperature_setpoint" }],
+      [{ key: "setpoint", type: "number", category: "set_setpoint" }],
       ["set_setpoint", 27],
       [{ setpoint: 27 }],
     ],

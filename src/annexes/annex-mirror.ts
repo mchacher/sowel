@@ -50,7 +50,7 @@ import type {
   PowerSource,
 } from "../shared/types.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
-import { currentCategory, currentOrderCategory } from "../shared/legacy-on-off.js";
+import { currentCategory, currentOrderCategory } from "../shared/former-names.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import { EQUIPMENT_FAMILIES } from "../shared/constants.js";
 import type { AnnexResponse } from "./annex-client.js";

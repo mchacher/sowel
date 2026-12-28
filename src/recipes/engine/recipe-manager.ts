@@ -45,9 +45,9 @@ import type { InfluxClient } from "../../core/influx-client.js";
 import { parseDuration, formatDuration } from "./duration.js";
 import {
   currentCategory,
-  legacyEquipmentView,
-  predatesOnOffState,
-} from "../../shared/legacy-on-off.js";
+  formerEquipmentView,
+  usesFormerNames,
+} from "../../shared/former-names.js";
 
 // ============================================================
 // Types
@@ -71,8 +71,8 @@ interface RunningInstance {
 
 export class RecipeManager {
   private registry = new Map<string, RegisteredRecipe>();
-  /** Recipes that read the on/off category under its former name (spec 264). */
-  private readonly legacyOnOff = new Set<string>();
+  /** Recipes that read former category names, with the version they ask for (specs 264, 271). */
+  private readonly formerReaders = new Map<string, string | undefined>();
   /** Spec 214 — the publishing token of each instance's current start. */
   private publishTokens = new Map<string, object>();
   private running = new Map<string, RunningInstance>();
@@ -184,10 +184,10 @@ export class RecipeManager {
       const invalid = checkPublishDeclaration(definition.publishes, equipmentSlots);
       if (invalid) throw new Error(`Recipe "${definition.id}" ${invalid}`);
     }
-    // Spec 264 — a recipe written for an older Sowel looks for the former name
-    // of the on/off category.
-    if (predatesOnOffState(meta.sowelVersion)) this.legacyOnOff.add(definition.id);
-    else this.legacyOnOff.delete(definition.id);
+    // A recipe written for an older Sowel looks for the names of its time.
+    if (usesFormerNames(meta.sowelVersion)) {
+      this.formerReaders.set(definition.id, meta.sowelVersion);
+    } else this.formerReaders.delete(definition.id);
     this.registry.set(definition.id, {
       info: {
         id: definition.id,
@@ -822,8 +822,8 @@ export class RecipeManager {
     const orderSource: OrderSource = { kind: "recipe", instanceId, recipeName, recipeId };
     return {
       eventBus: this.eventBus,
-      equipmentManager: this.legacyOnOff.has(recipeId)
-        ? legacyEquipmentView(this.equipmentManager)
+      equipmentManager: this.formerReaders.has(recipeId)
+        ? formerEquipmentView(this.equipmentManager, this.formerReaders.get(recipeId))
         : this.equipmentManager,
       zoneManager: this.zoneManager,
       zoneAggregator: this.zoneAggregator,

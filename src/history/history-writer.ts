@@ -41,7 +41,7 @@ const DEADBAND: Record<string, number> = {
   current: 0.05,
   battery: 1,
   battery_power: 5,
-  home_battery_level: 1,
+  battery_level: 1,
 };
 
 /** Minimum write interval in ms (default 30s). */

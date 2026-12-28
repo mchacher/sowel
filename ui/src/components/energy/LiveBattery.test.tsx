@@ -40,7 +40,7 @@ const battery = (w: number, level: number | null = 64, ageMs?: number) =>
       ["battery_power", "battery_power", w],
       ...(level === null
         ? []
-        : [["battery_level", "home_battery_level", level] as [string, string, number]]),
+        : [["battery_level", "battery_level", level] as [string, string, number]]),
     ],
     ageMs,
   );

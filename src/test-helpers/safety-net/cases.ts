@@ -473,7 +473,7 @@ export const CASES: readonly NetCase[] = [
     type: "door",
     devices: ["loraDoor"],
     bindings: {
-      data: ["state <- loraDoor.door (generic)"],
+      data: ["state <- loraDoor.door (generic, stored as opening_state)"],
       orders: ["state <- loraDoor.door (shutter_move)"],
     },
   },
@@ -484,7 +484,7 @@ export const CASES: readonly NetCase[] = [
     bindings: {
       data: [
         "position <- z2mShutter.position (shutter_position)",
-        "state <- z2mShutter.state (generic)",
+        "state <- z2mShutter.state (generic, stored as opening_state)",
       ],
       orders: [
         "position <- z2mShutter.position (set_shutter_position)",
@@ -1194,7 +1194,7 @@ export const CASES: readonly NetCase[] = [
     devices: ["mieleWasher"],
     bindings: {
       data: [
-        "cycle_energy <- mieleWasher.cycle_energy (cycle_energy)",
+        "cycle_energy <- mieleWasher.cycle_energy (session_energy)",
         "cycle_water <- mieleWasher.cycle_water (cycle_water)",
         "detergent_level_1 <- mieleWasher.detergent_level_1 (generic)",
         "detergent_level_2 <- mieleWasher.detergent_level_2 (generic)",
@@ -1293,13 +1293,13 @@ export const CASES: readonly NetCase[] = [
     pick: "power3",
     bindings: {
       data: [
-        "mode <- poolHeatPump.mode (appliance_state)",
+        "mode <- poolHeatPump.mode (appliance_state, stored as operation_mode)",
         "outdoor_temperature <- poolHeatPump.outdoor_temperature (temperature_outdoor)",
-        "setpoint <- poolHeatPump.setpoint (pool_temperature_setpoint)",
+        "setpoint <- poolHeatPump.setpoint (setpoint)",
         "state <- tasmotaFourRelays.power3 (on_off_state)",
-        "temperature <- poolHeatPump.water_temperature (pool_water_temperature)",
+        "temperature <- poolHeatPump.water_temperature (temperature_water)",
       ],
-      orders: ["setpoint <- poolHeatPump.setpoint (set_pool_temperature_setpoint)"],
+      orders: ["setpoint <- poolHeatPump.setpoint (set_setpoint)"],
     },
   },
   {
@@ -1320,7 +1320,7 @@ export const CASES: readonly NetCase[] = [
       orders: [
         "brightness <- energyDisplay.brightness (set_display_brightness)",
         "language <- energyDisplay.language (set_language)",
-        "wake <- energyDisplay.wake (display_wake)",
+        "wake <- energyDisplay.wake (wake)",
       ],
     },
   },
@@ -1416,7 +1416,7 @@ export const CASES: readonly NetCase[] = [
     devices: ["zendureBattery"],
     bindings: {
       data: [
-        "battery_level <- zendureBattery.battery_level (home_battery_level)",
+        "battery_level <- zendureBattery.battery_level (battery_level)",
         "battery_power <- zendureBattery.battery_power (battery_power)",
         "calibrating <- zendureBattery.calibrating (generic)",
         "min_level <- zendureBattery.min_level (generic)",
@@ -1452,8 +1452,8 @@ export const CASES: readonly NetCase[] = [
         "plugInAction <- depowCharger.plugInAction (generic)",
         "power <- depowCharger.power (power)",
         "sessionDuration <- depowCharger.sessionDuration (generic)",
-        "session_energy <- depowCharger.sessionEnergy (ev_session_energy)",
-        "state <- depowCharger.charge (appliance_state)",
+        "session_energy <- depowCharger.sessionEnergy (session_energy)",
+        "state <- depowCharger.charge (on_off_state)",
         "status <- depowCharger.status (generic)",
         "vehicle <- depowCharger.vehicle (ev_vehicle_state)",
         "voltage <- depowCharger.voltage (voltage)",
@@ -1471,7 +1471,7 @@ export const CASES: readonly NetCase[] = [
     bindings: {
       data: [
         "at_home <- renaultCar.at_home (ev_at_home)",
-        "battery_level <- renaultCar.battery_level (ev_battery_level)",
+        "battery_level <- renaultCar.battery_level (battery_level)",
         "charge_limit <- renaultCar.charge_limit (ev_charge_limit)",
         "charge_power <- renaultCar.charge_power (ev_charge_power)",
         "charging_state <- renaultCar.charging_state (ev_charging_state)",
@@ -1486,7 +1486,7 @@ export const CASES: readonly NetCase[] = [
         "charge_limit <- renaultCar.charge_limit (set_ev_charge_limit)",
         "charge_start <- renaultCar.charge_start (ev_charge_start)",
         "refresh <- renaultCar.refresh (ev_refresh)",
-        "wake <- renaultCar.wake (ev_wake)",
+        "wake <- renaultCar.wake (wake)",
       ],
     },
   },
@@ -1961,19 +1961,19 @@ export const INSTALLED: readonly NetEquipment[] = [
     type: "pool_heat_pump",
     bindings: {
       data: [
-        "mode <- poolHeatPump.mode (appliance_state)",
+        "mode <- poolHeatPump.mode (appliance_state, stored as operation_mode)",
         "outdoor_temperature <- poolHeatPump.outdoor_temperature (temperature_outdoor)",
         "power1 <- tasmotaFourRelays.power1 (on_off_state)",
         "power2 <- tasmotaFourRelays.power2 (on_off_state)",
         "power3 <- tasmotaFourRelays.power3 (on_off_state)",
-        "setpoint <- poolHeatPump.setpoint (pool_temperature_setpoint)",
-        "water_temperature <- poolHeatPump.water_temperature (pool_water_temperature)",
+        "setpoint <- poolHeatPump.setpoint (setpoint)",
+        "water_temperature <- poolHeatPump.water_temperature (temperature_water)",
       ],
       orders: [
         "power1 <- tasmotaFourRelays.power1 (toggle_power)",
         "power2 <- tasmotaFourRelays.power2 (toggle_power)",
         "power3 <- tasmotaFourRelays.power3 (toggle_power)",
-        "setpoint <- poolHeatPump.setpoint (set_pool_temperature_setpoint)",
+        "setpoint <- poolHeatPump.setpoint (set_setpoint)",
       ],
     },
   },

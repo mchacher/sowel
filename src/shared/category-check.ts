@@ -14,7 +14,8 @@ import {
   type OrderCategoryRule,
 } from "./category-table.js";
 import { ALIAS_DEFAULTS_OFF } from "./history-defaults.js";
-import { currentCategory, currentOrderCategory } from "./legacy-on-off.js";
+import { currentCategory, currentOrderCategory } from "./former-names.js";
+import { isPoolHeatPumpDevice } from "./pool-heat-pump.js";
 import { correctMeasureCategory } from "./measure-categories.js";
 import type { DataCategory, DataType } from "./types.js";
 import { isCategoryTypeMismatch } from "./value-normalization.js";
@@ -112,6 +113,8 @@ export function checkDeclaration(device: DeclaredDevice): DeclarationFinding[] {
     category: currentOrderCategory(o.category) as string | undefined,
   }));
 
+  // Its contract takes the maker's words, where a thermostat's has a closed list.
+  const anyMode = isPoolHeatPumpDevice(data, orders);
   const findings: DeclarationFinding[] = [];
   const add =
     (side: "data" | "order", point: DeclaredPoint) =>
@@ -135,7 +138,7 @@ export function checkDeclaration(device: DeclaredDevice): DeclarationFinding[] {
     }
     checkType(point, rule.types, found);
     checkUnit(point, rule, rule.tolerant, found);
-    checkValues(point, rule, found);
+    if (!(anyMode && point.category === "operation_mode")) checkValues(point, rule, found);
     const total = rule.counts === undefined ? undefined : TOTAL_ADDED_UP[rule.counts];
     if (
       total &&

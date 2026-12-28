@@ -89,7 +89,7 @@ export function evChargerStateOf(equipment: EquipmentWithDetails): EvChargerStat
   const data = equipment.dataBindings;
   const orders = equipment.orderBindings;
 
-  const stateData = findData(data, ["appliance_state", "on_off_state"], EV_CHARGER_ALIASES.state);
+  const stateData = findData(data, ["on_off_state"], EV_CHARGER_ALIASES.state);
   const toggle = findOrder(orders, ["toggle_power"], EV_CHARGER_ALIASES.state);
   const vehicleRaw = findData(data, [EV_VEHICLE_STATE_CATEGORY], EV_CHARGER_ALIASES.vehicle)?.value;
   const powerBinding = findData(data, ["power"], EV_CHARGER_ALIASES.power);

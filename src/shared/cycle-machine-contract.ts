@@ -61,7 +61,6 @@ export const CYCLE_MACHINE_CATEGORIES = [
   "cycle_phase",
   "cycle_progress",
   "cycle_remaining_time",
-  "cycle_energy",
   "cycle_water",
   "appliance_door",
 ] as const satisfies readonly DataCategory[];

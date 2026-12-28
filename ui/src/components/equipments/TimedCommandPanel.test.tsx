@@ -27,7 +27,7 @@ function gate(over: Partial<EquipmentWithDetails> = {}): EquipmentWithDetails {
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
     status: "online",
-    dataBindings: [{ id: "d1", alias: "state", category: "gate_state" }],
+    dataBindings: [{ id: "d1", alias: "state", category: "opening_state" }],
     // A sliding gate: one impulse order carrying no vocabulary at all.
     orderBindings: [{ id: "o1", alias: "command", enumValues: [] }],
     ...over,

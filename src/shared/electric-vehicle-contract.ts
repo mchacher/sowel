@@ -56,7 +56,7 @@ export const ELECTRIC_VEHICLE_ALIASES = {
   chargePower: "charge_power",
 } as const;
 
-export const EV_BATTERY_LEVEL_CATEGORY = "ev_battery_level";
+export const EV_BATTERY_LEVEL_CATEGORY = "battery_level";
 export const EV_RANGE_CATEGORY = "ev_range";
 export const EV_PLUGGED_CATEGORY = "ev_plugged";
 export const EV_CHARGING_STATE_CATEGORY = "ev_charging_state";
@@ -64,7 +64,7 @@ export const EV_REPORTED_AT_CATEGORY = "ev_reported_at";
 export const EV_AT_HOME_CATEGORY = "ev_at_home";
 export const EV_MILEAGE_CATEGORY = "ev_mileage";
 export const EV_CHARGE_LIMIT_CATEGORY = "ev_charge_limit";
-export const EV_WAKE_CATEGORY = "ev_wake";
+export const EV_WAKE_CATEGORY = "wake";
 export const EV_CHARGE_START_CATEGORY = "ev_charge_start";
 export const SET_EV_CHARGE_LIMIT_CATEGORY = "set_ev_charge_limit";
 export const EV_REFRESH_CATEGORY = "ev_refresh";
@@ -112,17 +112,20 @@ const CORE_ORDER_ALIASES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Identity: a device is an electric vehicle when it reports a traction-battery
- * level. Not `battery` — that is a device battery, watched by the low-battery
- * monitor (spec 143).
+ * Identity: a device is an electric vehicle when it says something only a car
+ * does. Not its battery's level: a home battery has one too.
  */
-export const ELECTRIC_VEHICLE_IDENTITY_DATA_CATEGORY = EV_BATTERY_LEVEL_CATEGORY;
+const ELECTRIC_VEHICLE_IDENTITY_CATEGORIES: ReadonlySet<string> = new Set([
+  EV_RANGE_CATEGORY,
+  EV_PLUGGED_CATEGORY,
+  EV_CHARGING_STATE_CATEGORY,
+]);
 
 export function isElectricVehicleDevice(
   data: readonly { category?: string | null }[],
   _orders: readonly { category?: string | null }[] = [],
 ): boolean {
-  return data.some((d) => d.category === ELECTRIC_VEHICLE_IDENTITY_DATA_CATEGORY);
+  return data.some((d) => ELECTRIC_VEHICLE_IDENTITY_CATEGORIES.has(d.category ?? ""));
 }
 
 /** Beyond this age the surfaces say how old the car's own report is (FR7). */

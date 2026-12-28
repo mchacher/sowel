@@ -11,10 +11,10 @@ Four pull requests in Sowel, in this order, each one releasable alone. The other
 
 ## Lot 2: categories and former names
 
-- [ ] `former-names.ts` generalises `legacy-on-off.ts`: in, by type, out, with one step per version
-- [ ] Types, category table and checker (FR3), startup repair
-- [ ] #1506 (FR4), recognition (FR5), every reader of the architecture's table
-- [ ] Guard test: no former name outside the translation file
+- [x] `former-names.ts` generalises `legacy-on-off.ts`: in, by type, out, with one step per version
+- [x] Types, category table and checker (FR3), startup repair
+- [x] #1506 (FR4), recognition (FR5), every reader of the architecture's table
+- [x] Guard test: no former name outside the translation file
 
 ## Lot 3: complete contracts (new bindings only)
 

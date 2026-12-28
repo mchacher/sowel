@@ -360,7 +360,7 @@ describe("computeBindingPlan: home battery (spec 258)", () => {
   const clamp = device("clamp", ["power_a", "power"], ["power_b", "power"], ["energy", "energy"]);
 
   it("reads the chosen channel of the meter, and the level of the maker's device", () => {
-    const maker = device("maker", ["soc", "home_battery_level"], ["cycles", "generic"]);
+    const maker = device("maker", ["soc", "battery_level"], ["cycles", "generic"]);
     expect(plan(maker, clamp)).toEqual([
       ["maker.soc", "battery_level"],
       ["maker.cycles", "cycles"],
@@ -369,7 +369,7 @@ describe("computeBindingPlan: home battery (spec 258)", () => {
   });
 
   it("reads one power when both give one: the meter's", () => {
-    const maker = device("maker", ["p", "battery_power"], ["soc", "home_battery_level"]);
+    const maker = device("maker", ["p", "battery_power"], ["soc", "battery_level"]);
     expect(plan(maker, clamp)).toEqual([
       ["maker.soc", "battery_level"],
       ["clamp.power_b", "battery_power"],
@@ -865,12 +865,12 @@ describe("ev_charger auto-binding (spec 182)", () => {
     id: "dev-ev",
     name: "dé EV Charger",
     data: [
-      { id: "d1", key: "charge", category: "appliance_state", type: "boolean" },
+      { id: "d1", key: "charge", category: "on_off_state", type: "boolean" },
       { id: "d2", key: "vehicleState", category: "ev_vehicle_state", type: "enum" },
       { id: "d3", key: "power", category: "power", type: "number" },
       { id: "d4", key: "energy", category: "energy", type: "number" },
       { id: "d5", key: "currentSetpoint", category: "ev_charge_current", type: "number" },
-      { id: "d6", key: "sessionEnergy", category: "ev_session_energy", type: "number" },
+      { id: "d6", key: "sessionEnergy", category: "session_energy", type: "number" },
       { id: "d7", key: "current", category: "current", type: "number" },
       { id: "d8", key: "voltage", category: "voltage", type: "number" },
       { id: "d9", key: "temperature", category: "temperature_device", type: "number" },
@@ -966,7 +966,7 @@ describe("electric_vehicle auto-binding (spec 183)", () => {
     name: "Rafale",
     data: [
       { id: "d0", key: "range", category: "generic", type: "number" },
-      { id: "d1", key: "batteryLevel", category: "ev_battery_level", type: "number" },
+      { id: "d1", key: "batteryLevel", category: "battery_level", type: "number" },
       { id: "d2", key: "batteryAutonomy", category: "ev_range", type: "number" },
       { id: "d3", key: "plugStatus", category: "ev_plugged", type: "boolean" },
       { id: "d4", key: "chargingStatus", category: "ev_charging_state", type: "enum" },
@@ -974,7 +974,7 @@ describe("electric_vehicle auto-binding (spec 183)", () => {
       { id: "d6", key: "fuelAutonomy", category: "generic", type: "number" },
     ],
     orders: [
-      { id: "o1", key: "lights", category: "ev_wake", type: "boolean" },
+      { id: "o1", key: "lights", category: "wake", type: "boolean" },
       { id: "o5", key: "readNow", category: "ev_refresh", type: "boolean" },
       { id: "o4", key: "chargeStart", category: "ev_charge_start", type: "boolean" },
       {

@@ -396,7 +396,7 @@ describe("the reconcile", () => {
       .prepare("SELECT alias FROM data_bindings WHERE equipment_id = ? ORDER BY alias")
       .all(gate.id) as { alias: string }[];
     expect(stored.map((r) => r.alias)).toEqual(["battery", "contact", "state", "voltage"]);
-    const virtual = gate.dataBindings.find((b) => b.category === "gate_state");
+    const virtual = gate.dataBindings.find((b) => b.category === "opening_state");
     expect(virtual?.deviceId).toBe("");
     expect(gate.orderBindings.map((b) => b.alias)).toEqual(["command"]);
   });

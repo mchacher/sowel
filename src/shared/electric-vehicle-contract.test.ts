@@ -26,7 +26,7 @@ describe("electric vehicle contract (spec 183)", () => {
 
   it("maps every contract category to its alias", () => {
     expect(ELECTRIC_VEHICLE_CATEGORY_ALIASES).toEqual({
-      ev_battery_level: "battery_level",
+      battery_level: "battery_level",
       ev_range: "range",
       ev_plugged: "plugged",
       ev_charging_state: "charging_state",
@@ -35,15 +35,18 @@ describe("electric vehicle contract (spec 183)", () => {
       ev_mileage: "mileage",
       ev_charge_limit: "charge_limit",
       set_ev_charge_limit: "charge_limit",
-      ev_wake: "wake",
+      wake: "wake",
       ev_charge_start: "charge_start",
       ev_refresh: "refresh",
       ev_charge_power: "charge_power",
     });
   });
 
-  it("recognises a car by its traction-battery level, not by a device battery", () => {
-    expect(isElectricVehicleDevice([{ category: "ev_battery_level" }])).toBe(true);
+  it("recognises a car by what only a car says, not by a level or a device battery", () => {
+    for (const category of ["ev_range", "ev_plugged", "ev_charging_state"]) {
+      expect(isElectricVehicleDevice([{ category }])).toBe(true);
+    }
+    expect(isElectricVehicleDevice([{ category: "battery_level" }])).toBe(false);
     expect(isElectricVehicleDevice([{ category: "battery" }, { category: "power" }])).toBe(false);
   });
 

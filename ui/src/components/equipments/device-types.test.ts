@@ -43,6 +43,40 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     ).toBe("light_color");
   });
 
+  it("knows what a relay or a setpoint belongs to (spec 271)", () => {
+    const pump = (mode: DataCategory, water: DataCategory) =>
+      suggestedTypes(
+        device(
+          [
+            ["water", water],
+            ["mode", mode],
+            ["setpoint", "setpoint"],
+          ],
+          [["setpoint", "set_setpoint"]],
+        ),
+      );
+    // #1506: today's plugin says `appliance_state`, as a washing machine does.
+    expect(pump("appliance_state", "temperature_water")[0]).toBe("pool_heat_pump");
+    expect(pump("operation_mode", "temperature_water")[0]).toBe("pool_heat_pump");
+    const boiler = device([
+      ["water", "temperature_water"],
+      ["room", "temperature"],
+      ["setpoint", "setpoint"],
+    ]);
+    expect(suggestedTypes(boiler)[0]).toBe("thermostat");
+    const gate = device([["R1", "on_off_state"]], [["R1", "gate_trigger"]]);
+    expect(suggestedTypes(gate)[0]).toBe("gate");
+    const charger = device(
+      [
+        ["charge", "on_off_state"],
+        ["vehicle", "ev_vehicle_state"],
+        ["power", "power"],
+      ],
+      [["charge", "toggle_power"]],
+    );
+    expect(suggestedTypes(charger).slice(0, 2)).toEqual(["ev_charger", "energy_meter"]);
+  });
+
   it("does not call a plug a colour lamp first, but still offers what fits", () => {
     const plug = device(
       [
@@ -72,7 +106,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
   it("offers a home battery first for a device that reports a battery's power", () => {
     const battery = device([
       ["battery_power", "battery_power"],
-      ["level", "home_battery_level"],
+      ["level", "battery_level"],
     ]);
     expect(suggestedTypes(battery)[0]).toBe("home_battery");
   });
@@ -83,7 +117,7 @@ describe("suggestedTypes (spec 243, FR9)", () => {
     const types = suggestedTypes(meter);
     expect(types[0]).toBe("energy_meter");
     expect(types).toContain("home_battery");
-    expect(suggestedTypes(device([["soc", "home_battery_level"]]))).not.toContain("home_battery");
+    expect(suggestedTypes(device([["soc", "battery_level"]]))).not.toContain("home_battery");
   });
 
   it("proposes something for a device that says nothing", () => {

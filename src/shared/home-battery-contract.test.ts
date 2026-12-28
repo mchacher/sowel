@@ -16,20 +16,20 @@ describe("home battery contract (spec 258)", () => {
     expect(HOME_BATTERY_CATEGORY_ALIASES).toEqual({
       battery_power: "battery_power",
       power: "battery_power",
-      home_battery_level: "battery_level",
+      battery_level: "battery_level",
     });
   });
 
   it("recognises a battery by its power, not by a level or a cell", () => {
     expect(isHomeBatteryDevice([{ category: "battery_power" }])).toBe(true);
-    expect(isHomeBatteryDevice([{ category: "home_battery_level" }])).toBe(false);
+    expect(isHomeBatteryDevice([{ category: "battery_level" }])).toBe(false);
     expect(isHomeBatteryDevice([{ category: "battery" }, { category: "power" }])).toBe(false);
   });
 
   it("reads the power of the meter the user added, else the battery's own", () => {
     const own = { data: [{ category: "battery_power", type: "number" }] };
     const meter = { data: [{ category: "power", type: "number" }] };
-    const level = { data: [{ category: "home_battery_level", type: "number" }] };
+    const level = { data: [{ category: "battery_level", type: "number" }] };
     const plug = { data: [{ category: "power", type: "boolean" }] };
     expect(homeBatteryPowerDevice([level, own, meter])).toBe(meter);
     expect(homeBatteryPowerDevice([level, own])).toBe(own);
@@ -41,7 +41,7 @@ describe("home battery contract (spec 258)", () => {
     expect(homeBatteryValue(battery, "battery_power", 1900)).toBe(-1900);
     expect(homeBatteryValue(battery, "battery_power", 0)).toBe(0);
     expect(homeBatteryValue(battery, "battery_power", null)).toBeNull();
-    expect(homeBatteryValue(battery, "home_battery_level", 60)).toBe(60);
+    expect(homeBatteryValue(battery, "battery_level", 60)).toBe(60);
     expect(homeBatteryValue({ ...battery, invertDirection: false }, "battery_power", 1900)).toBe(
       1900,
     );
@@ -51,7 +51,7 @@ describe("home battery contract (spec 258)", () => {
 
   it("records both by default", () => {
     expect(resolveHistorize(null, "battery_power", "battery_power")).toBe(true);
-    expect(resolveHistorize(null, "battery_level", "home_battery_level")).toBe(true);
+    expect(resolveHistorize(null, "battery_level", "battery_level")).toBe(true);
   });
 
   it("is at rest under 5 W", () => {
@@ -75,10 +75,7 @@ describe("home battery contract (spec 258)", () => {
         lastUpdated: at,
         lastChanged: "2026-06-18 09:00:00Z",
       });
-      const dataBindings = [
-        of("p_dc", "battery_power", power),
-        of("soc", "home_battery_level", level),
-      ];
+      const dataBindings = [of("p_dc", "battery_power", power), of("soc", "battery_level", level)];
       return readHomeBattery({ status, dataBindings }, now);
     };
 
@@ -110,7 +107,7 @@ describe("home battery contract (spec 258)", () => {
             status: "degraded",
             dataBindings: [
               of("battery_power", 900, meterOffline),
-              of("home_battery_level", 42, batteryOffline),
+              of("battery_level", 42, batteryOffline),
             ],
           },
           now,

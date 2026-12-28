@@ -85,7 +85,7 @@ describe("formatBooleanSensor", () => {
 describe("a mirrored home battery", () => {
   const bindings = [
     { id: "p", alias: "battery_power", category: "battery_power", value: -1140, unit: "W" },
-    { id: "l", alias: "battery_level", category: "home_battery_level", value: 8, unit: "%" },
+    { id: "l", alias: "battery_level", category: "battery_level", value: 8, unit: "%" },
   ] as unknown as DataBindingWithValue[];
 
   it("shows its power and its level, with their names", () => {

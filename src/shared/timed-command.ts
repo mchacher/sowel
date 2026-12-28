@@ -32,8 +32,7 @@ import type { DataCategory } from "./types.js";
  */
 export const TIMED_STATE_CATEGORIES: ReadonlySet<string> = new Set<DataCategory>([
   "on_off_state",
-  "gate_state",
-  "cover_state",
+  "opening_state",
   "lock_state",
   "appliance_state",
 ]);

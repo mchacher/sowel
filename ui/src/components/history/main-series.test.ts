@@ -34,7 +34,10 @@ describe("mainHistoryAlias", () => {
     );
     expect(mainHistoryAlias("shutter", [b("position", "shutter_position")])).toBe("position");
     expect(
-      mainHistoryAlias("electric_vehicle", [b("range", "distance"), b("battery_level", "battery")]),
+      mainHistoryAlias("electric_vehicle", [
+        b("range", "distance"),
+        b("battery_level", "battery_level"),
+      ]),
     ).toBe("battery_level");
     expect(
       mainHistoryAlias("pool_heat_pump", [

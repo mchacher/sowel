@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { resolve } from "node:path";
 import declarations from "../../../../src/shared/__fixtures__/plugin-declarations.json";
-import { currentCategory, currentOrderCategory } from "../../../../src/shared/legacy-on-off";
+import { currentCategory, currentOrderCategory } from "../../../../src/shared/former-names";
 import type { DataType, DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { computeBindingPlan } from "./bindingUtils";
 import { isCompatibleDevice, suggestedTypes } from "./device-types";

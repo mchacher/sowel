@@ -28,10 +28,10 @@ function charger(data: D[], orders: O[] = []): EquipmentWithDetails {
 // The tuya plugin v0.2.0 shape: contract categories under its own keys.
 const full = charger(
   [
-    { alias: "state", category: "appliance_state", value: true },
+    { alias: "state", category: "on_off_state", value: true },
     { alias: "vehicle", category: "ev_vehicle_state", value: "charging" },
     { alias: "power", category: "power", value: 1680 },
-    { alias: "session_energy", category: "ev_session_energy", value: 5.2 },
+    { alias: "session_energy", category: "session_energy", value: 5.2 },
     { alias: "charge_current", category: "ev_charge_current", value: 8 },
     { alias: "current", category: "current", value: 7.4 },
     { alias: "voltage", category: "voltage", value: 227 },
@@ -61,7 +61,7 @@ describe("evChargerStateOf (spec 182)", () => {
     const s = evChargerStateOf(
       charger(
         [
-          { alias: "etat_borne", category: "appliance_state", value: false },
+          { alias: "etat_borne", category: "on_off_state", value: false },
           { alias: "voiture", category: "ev_vehicle_state", value: "connected" },
         ],
         [{ alias: "courant", category: "set_ev_charge_current", type: "number", min: 6, max: 32 }],

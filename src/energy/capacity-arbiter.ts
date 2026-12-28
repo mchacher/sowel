@@ -2872,11 +2872,18 @@ export class CapacityArbiter {
    */
   private isStateAlias(equipmentId: string, alias: string): boolean {
     const bindings = this.equipments.getDataBindingsWithValues(equipmentId);
+    const type = this.equipments.getById(equipmentId)?.type;
+    // What the load says of itself: a machine's state, a charger's on/off, the
+    // mode of a pool heat pump.
+    const isOwn = ({ category }: { category: string }) =>
+      category === "appliance_state" ||
+      (type === "ev_charger" && category === "on_off_state") ||
+      (type === "pool_heat_pump" && category === "operation_mode");
     const stateBinding =
-      // A charger's or a machine's own state, not the relay of a plug beside it.
-      bindings.find((b) => b.alias === "state" && b.category === "appliance_state") ??
+      // Its own state, not the relay of a plug beside it.
+      bindings.find((b) => b.alias === "state" && isOwn(b)) ??
       // eslint-disable-next-line no-restricted-syntax -- whichever of the two comes first, on purpose
-      bindings.find((b) => b.category === "appliance_state" || b.category === "on_off_state") ??
+      bindings.find((b) => isOwn(b) || b.category === "on_off_state") ??
       bindings.find((b) => b.alias === "state") ??
       bindings.find((b) => b.alias === "power" && isBooleanState(b.value));
     return stateBinding?.alias === alias;

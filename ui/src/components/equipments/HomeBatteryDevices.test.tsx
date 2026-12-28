@@ -81,7 +81,7 @@ describe("HomeBatteryDevices", () => {
   });
 
   it("wants a power, and says so once something is chosen", () => {
-    devices({ level: ["home_battery_level", 60] });
+    devices({ level: ["battery_level", 60] });
     show([]).unmount();
     expect(last()).toBeNull();
     show(["level"]);

@@ -23,7 +23,7 @@ export const HOME_BATTERY_ALIASES = {
 /** Not `power`: that category would make the battery a consumption submeter. */
 export const HOME_BATTERY_POWER_CATEGORY = "battery_power";
 /** Not `battery`: that is a cell someone replaces, watched by spec 143. */
-export const HOME_BATTERY_LEVEL_CATEGORY = "home_battery_level";
+export const HOME_BATTERY_LEVEL_CATEGORY = "battery_level";
 
 /** Category → contract alias. A `power` is that of a meter on the battery's cable. */
 export const HOME_BATTERY_CATEGORY_ALIASES = contractNames("home_battery", true);

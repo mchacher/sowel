@@ -533,7 +533,7 @@ describe("HistoryWriter — data a recipe publishes (spec 214)", () => {
               {
                 id: `virtual:gate_state:${GATE_ID}`,
                 alias: "state",
-                category: "gate_state",
+                category: "opening_state",
                 type: "enum",
                 historize: null,
               },

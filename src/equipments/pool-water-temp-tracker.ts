@@ -132,7 +132,7 @@ export class PoolWaterTempTracker {
         alias: "effective_water_temperature",
         value,
         unit: "°C",
-        category: "pool_water_temperature",
+        category: "temperature_water",
         lastUpdated: new Date().toISOString(),
       },
     ];
@@ -247,11 +247,7 @@ type Reading = Pick<
  * and the mode decides. A reading without a device is a recipe's, not a relay.
  */
 export function poolWaterSources(bindings: readonly Reading[]) {
-  const water = findDataByCategory(
-    bindings,
-    ["pool_water_temperature", "temperature_water"],
-    ["temperature"],
-  );
+  const water = findDataByCategory(bindings, ["temperature_water"], ["temperature"]);
   const relays = pointsOf<DataCategory, Reading>(bindings, { categories: ["on_off_state"] }).filter(
     (b) => b.deviceId !== "" && b.deviceId !== water?.deviceId,
   );
@@ -260,7 +256,7 @@ export function poolWaterSources(bindings: readonly Reading[]) {
     filtration:
       findDataByCategory(bindings, [], ["filtration_state"]) ??
       (relays.length === 1 ? relays[0] : undefined),
-    mode: findDataByCategory(bindings, ["appliance_state"], ["mode"]),
+    mode: findDataByCategory(bindings, ["operation_mode"], ["mode"]),
   };
 }
 

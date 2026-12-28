@@ -277,7 +277,7 @@ describe("gate", () => {
   const explicit = order("command", "enum", "gate_trigger", values("OPEN", "CLOSE", "STOP"));
   const sensed = (state: unknown, sensor: object = {}) => [
     datum("contact", "contact_door", true, { deviceName: "Sensor", ...sensor }),
-    datum("state", "gate_state", state, { deviceId: "" }),
+    datum("state", "opening_state", state, { deviceId: "" }),
   ];
 
   it("explicit values drive it, whatever the state", () => {
@@ -305,7 +305,7 @@ describe("gate", () => {
   });
 
   it("an impulse gate no sensor watches has no intent", () => {
-    const virtual = datum("state", "gate_state", "unknown", { deviceId: "" });
+    const virtual = datum("state", "opening_state", "unknown", { deviceId: "" });
     expect(names(equipment("gate", [impulse], [virtual]))).toEqual([]);
     const reed = datum("RS1", "generic", 1);
     expect(names(equipment("gate", [impulse], [virtual, reed]))).toEqual(["open", "close"]);
@@ -317,7 +317,7 @@ describe("gate", () => {
       equipment(
         "gate",
         [impulse],
-        [...data, datum("state", "gate_state", "closed", { deviceId: "" })],
+        [...data, datum("state", "opening_state", "closed", { deviceId: "" })],
       );
     const contact = (value: unknown, extra = {}) => datum("contact", "contact_door", value, extra);
     expect(decide(gate(contact(true)), "open")).toMatchObject({ kind: "send" });

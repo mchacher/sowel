@@ -41,7 +41,9 @@ function gate(
     updatedAt: "2026-01-01T00:00:00Z",
     status: "online",
     dataBindings:
-      state === null ? [] : [{ id: "d1", alias: "contact", category: "gate_state", value: state }],
+      state === null
+        ? []
+        : [{ id: "d1", alias: "contact", category: "opening_state", value: state }],
     orderBindings: [{ id: "o1", alias: "relay", category: "gate_trigger", enumValues }],
     ...rest,
   } as unknown as EquipmentWithDetails;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { legacyEquipmentView } from "../../shared/legacy-on-off.js";
+import { formerEquipmentView } from "../../shared/former-names.js";
 import { isAnyLightOn, setLightsBrightness, turnOffLights, turnOnLights } from "./light-helpers.js";
 import type { RecipeContext } from "./recipe.js";
 
@@ -65,7 +65,7 @@ function context(equipment: object, legacy = false) {
     return { success: true };
   });
   const ctx = {
-    equipmentManager: legacy ? legacyEquipmentView(manager as never) : manager,
+    equipmentManager: legacy ? formerEquipmentView(manager as never, undefined) : manager,
     dispatchOrder,
     log: vi.fn(),
   } as unknown as RecipeContext;

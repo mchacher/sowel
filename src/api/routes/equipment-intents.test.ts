@@ -28,7 +28,7 @@ const gate = {
   orderBindings: [{ alias: "command", type: "enum", category: "gate_trigger", enumValues: ["T"] }],
   dataBindings: [
     { alias: "contact", key: "contact", category: "contact_door", value: false, deviceId: "d" },
-    { alias: "state", key: "gate_state", category: "gate_state", value: "open", deviceId: "" },
+    { alias: "state", key: "gate_state", category: "opening_state", value: "open", deviceId: "" },
   ],
 };
 const all: Record<string, typeof lamp | typeof gate> = { lamp, gate };

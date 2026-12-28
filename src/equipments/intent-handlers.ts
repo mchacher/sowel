@@ -21,6 +21,7 @@ import type {
   PlainIntent,
 } from "../shared/types.js";
 import { findDataByCategory, findOrderByCategory, pointsOf } from "../shared/binding-lookup.js";
+import { gateStateReading } from "../shared/gate-state.js";
 
 // ============================================================
 // Spec 239 — what each equipment type can be asked, and the orders each intent
@@ -253,14 +254,15 @@ const isImpulse = (trigger: OrderBindingWithDetails): boolean =>
 export const isGateImpulse = (orders: Orders, alias: string): boolean =>
   orders.some((o) => o.alias === alias && isGateTrigger(o) && isImpulse(o));
 
-/** The physical readings behind the virtual `gate_state`: reed switches and contacts. */
+/** The physical readings behind the state Sowel computes: reed switches and contacts. */
 const gateSensors = (data: Data) =>
   data.filter(
     (d) => d.deviceId !== "" && (d.category === "contact_door" || d.key.startsWith("RS")),
   );
 
 /**
- * The gate state, or null when it cannot be trusted. `gate_state` alone is not
+ * The gate state, or null when it cannot be trusted. The computed
+ * state alone is not
  * enough before an impulse: it keeps the last word of a dead sensor, and reads
  * « open » from two contacts that disagree.
  */
@@ -271,7 +273,7 @@ function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachabl
   }
   const contacts = sensors.filter((d) => d.category === "contact_door");
   if (new Set(contacts.map((d) => d.value)).size > 1) return null;
-  const state = dataBindings.find((d) => d.category === "gate_state")?.value;
+  const state = gateStateReading(dataBindings)?.value;
   return state === "open" || state === "closed" ? state : null;
 }
 
@@ -339,11 +341,7 @@ const brightness: Resolver = ({ orderBindings }) => {
 const setpoint: Resolver = ({ type, orderBindings }) => {
   const order =
     type === "pool_heat_pump"
-      ? findOrderByCategory(
-          orderBindings,
-          ["set_pool_temperature_setpoint", "set_setpoint"],
-          ["setpoint"],
-        )
+      ? findOrderByCategory(orderBindings, ["set_setpoint"], ["setpoint"])
       : contractOrder(orderBindings, "setpoint", "set_setpoint");
   if (!order) return [];
   return [

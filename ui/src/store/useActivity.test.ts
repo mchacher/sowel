@@ -10,7 +10,7 @@ const order = (name: string, ts: number): ActivityItem =>
     zoneId: "z",
     message: {
       template: "order.executed",
-      params: { equipmentName: name, alias: "wake", value: "ON", momentary: "ev_wake" },
+      params: { equipmentName: name, alias: "wake", value: "ON", momentary: "wake" },
     },
   }) as ActivityItem;
 
@@ -19,7 +19,7 @@ describe("coalesce", () => {
     const merged = coalesce(order("Rafale", 1000), order("Megane", 1200));
     expect(merged?.message).toMatchObject({
       template: "order.executed.multi",
-      params: { count: 2, momentary: "ev_wake" },
+      params: { count: 2, momentary: "wake" },
     });
   });
 });

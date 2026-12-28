@@ -35,11 +35,11 @@ describe("decideActive", () => {
 const PAC = "heat pump";
 const water = {
   alias: "temperature",
-  category: "pool_water_temperature",
+  category: "temperature_water",
   deviceId: PAC,
   value: 26,
 };
-const mode = { alias: "mode", category: "appliance_state", deviceId: PAC, value: "SMART" };
+const mode = { alias: "mode", category: "operation_mode", deviceId: PAC, value: "SMART" };
 const relay = (alias: string, value = "OFF", deviceId = "relays") => ({
   alias,
   category: "on_off_state",

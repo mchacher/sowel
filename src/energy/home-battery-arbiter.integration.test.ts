@@ -96,7 +96,7 @@ beforeEach(() => {
   // Declared while the arbiter runs, under names that are not the contract's.
   const [power, level] = device("victron", [
     { key: "P", category: "battery_power" },
-    { key: "SOC", category: "home_battery_level" },
+    { key: "SOC", category: "battery_level" },
   ]);
   batteryId = create("Battery", "home_battery");
   equipments.addDataBinding(batteryId, power!, "p_dc");

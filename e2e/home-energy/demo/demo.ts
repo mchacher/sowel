@@ -311,7 +311,7 @@ async function openHouse(withBattery: boolean, port: number, other: number): Pro
     await writeEnergyHistory(stack, points, ids, zone.id, DAYS);
     const category: Record<string, string> = {
       battery_power: "battery_power",
-      battery_level: "home_battery_level",
+      battery_level: "battery_level",
     };
     await stack.write(
       "sowel",

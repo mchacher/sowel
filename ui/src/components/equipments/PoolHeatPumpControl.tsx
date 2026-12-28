@@ -38,7 +38,7 @@ export function PoolHeatPumpWaterTemp({
 
 /** The pump's reported mode, or nothing when it reports none. */
 export function PoolHeatPumpModeBadge({ equipment }: { equipment: EquipmentWithDetails }) {
-  const mode = findDataByCategory(equipment.dataBindings, ["appliance_state"], ["mode"])?.value;
+  const mode = findDataByCategory(equipment.dataBindings, ["operation_mode"], ["mode"])?.value;
   if (typeof mode !== "string" || !mode) return null;
   return (
     <span
