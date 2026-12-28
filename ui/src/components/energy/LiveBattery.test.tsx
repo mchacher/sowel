@@ -272,6 +272,19 @@ describe("Live with a home battery", () => {
     expect(node("bottom").textContent).toContain("640");
   });
 
+  it.each([
+    ["contradicted", /Battery: reading ignored/, "The meters contradict the battery"],
+    ["deviceOffline", /Battery: no connection/, "No reading from the battery"],
+  ] as const)("leaves a %s power out of the house, and says why", (flag, banner, sentence) => {
+    const bat = battery(1900);
+    bat.dataBindings[0][flag] = true;
+    live(grid(2500), sun(0), bat);
+    expect(node("focal").textContent).toMatch(/2\.5\s?kW/); // not 600 W
+    expect(node("bottom").textContent).not.toMatch(/1\.9/);
+    expect(screen.getByText(banner)).toBeTruthy();
+    expect(headline()).toContain(sentence);
+  });
+
   it("names the battery in the banner when it goes silent, at rest too", () => {
     const { unmount } = live(grid(12), sun(0), battery(-640, 64, 25 * 60_000));
     expect(screen.getByRole("status").textContent).toMatch(/^Battery: no reading received for 25/);

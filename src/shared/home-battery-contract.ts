@@ -151,14 +151,17 @@ export interface HomeBatteryReading {
   alias: string | null;
   /** Last reported power, signed watts, + charging. */
   powerW: number | null;
-  /** Percent held to 0..100, null when the battery does not report it. */
+  /** Percent held to 0..100, null when the battery does not report it, or lost it alone. */
   level: number | null;
   /** Epoch ms of the last power report. */
   reportedAt: number | null;
   /** Epoch ms of the last power report that differed from the one before. */
   changedAt: number | null;
+  /** The device the power is read from is offline, whatever the level's is. */
   offline: boolean;
-  /** False once `powerW` no longer stands for now (silent or offline). */
+  /** The last power is recent, and the other meters say that it is false. */
+  contradicted: boolean;
+  /** False once `powerW` no longer stands for now (silent, offline or contradicted). */
   fresh: boolean;
 }
 
@@ -173,6 +176,8 @@ export function readHomeBattery(
       lastUpdated: string | null;
       lastChanged?: string | null;
       freshnessBudgetMs?: number;
+      deviceOffline?: boolean;
+      contradicted?: boolean;
     }[];
   } | null,
   now: number,
@@ -180,28 +185,34 @@ export function readHomeBattery(
 ): HomeBatteryReading {
   const of = (category: string) => equipment?.dataBindings.find((b) => b.category === category);
   const power = of(HOME_BATTERY_POWER_CATEGORY);
-  const level = of(HOME_BATTERY_LEVEL_CATEGORY)?.value;
+  const level = of(HOME_BATTERY_LEVEL_CATEGORY);
   const powerW = homeBatteryWatts(power?.value);
   const reportedAt = parseReadingTime(power?.lastUpdated);
-  const offline = equipment?.status === "offline";
+  // The device that gives the power decides, not the equipment's other one.
+  const offline = equipment?.status === "offline" || power?.deviceOffline === true;
+  // Alone, a lost level would pass for today's. With the power, it has its age.
+  const levelPct = level?.deviceOffline && !offline ? null : level?.value;
+  const recent = isHomeBatteryReadingFresh({
+    value: powerW,
+    reportedAt,
+    budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
+    now,
+    offline,
+    offlineGraceMs,
+  });
+  const contradicted = recent && power?.contradicted === true;
   return {
     alias: power?.alias ?? null,
     powerW,
     level:
-      typeof level === "number" && Number.isFinite(level)
-        ? Math.max(0, Math.min(100, level))
+      typeof levelPct === "number" && Number.isFinite(levelPct)
+        ? Math.max(0, Math.min(100, levelPct))
         : null,
     reportedAt,
     changedAt: parseReadingTime(power?.lastChanged),
     offline,
-    fresh: isHomeBatteryReadingFresh({
-      value: powerW,
-      reportedAt,
-      budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
-      now,
-      offline,
-      offlineGraceMs,
-    }),
+    contradicted,
+    fresh: recent && !contradicted,
   };
 }
 

@@ -18,6 +18,7 @@ import { EventBus } from "../core/event-bus.js";
 import type { InfluxClient, Point } from "../core/influx-client.js";
 import type { SettingsManager } from "../core/settings-manager.js";
 import { CapacityArbiter } from "../energy/capacity-arbiter.js";
+import { HomeBatteryWatch } from "../energy/home-battery-watch.js";
 import { HomeBatteryIntegrator } from "../energy/home-battery-integrator.js";
 import { SelfConsumptionWriter } from "../energy/self-consumption-writer.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
@@ -57,6 +58,8 @@ export interface SimBatteryOptions {
   silent?: { fromH: number; toH: number }[];
   /** Its device is offline while silent. */
   offlineWhenSilent?: boolean;
+  /** Power and level come from two devices, and this one alone is silent. */
+  silentPart?: "power" | "level";
 }
 
 export interface SimLoadOptions {
@@ -147,7 +150,7 @@ type SimEquipment = {
   createdAt: string;
   updatedAt: string;
   energyProfile?: EnergyLoadProfile;
-  status: "online" | "offline";
+  status: "online" | "degraded" | "offline";
 };
 
 interface SimBinding {
@@ -160,6 +163,8 @@ interface SimBinding {
   lastUpdated: string | null;
   lastChanged: string | null;
   freshnessBudgetMs: number | undefined;
+  deviceOffline?: true;
+  contradicted?: true;
   historize: null;
 }
 
@@ -221,6 +226,7 @@ export class HomeEnergySim {
   readonly bus = new EventBus(silentLogger);
   readonly journal: ArbiterDecision[] = [];
   readonly points: StoredPoint[] = [];
+  readonly watch: HomeBatteryWatch;
   readonly arbiter: CapacityArbiter;
   readonly history: HistoryWriter;
   readonly batteryEnergy: HomeBatteryIntegrator;
@@ -241,7 +247,8 @@ export class HomeEnergySim {
   private readonly stepS: number;
   private readonly startS: number;
   private readonly acc = new Map<string, { wh: number; lastW: number | null }>();
-  private battery: (Required<Omit<SimBatteryOptions, "gridCharge">> & SimBatteryOptions) | null =
+  private battery:
+    (Required<Omit<SimBatteryOptions, "gridCharge" | "silentPart">> & SimBatteryOptions) | null =
     null;
   private storedWh = 0;
   private wanted: { atS: number; w: number }[] = [];
@@ -270,6 +277,12 @@ export class HomeEnergySim {
       getByIdWithDetails: (id: string) => {
         const eq = this.equipments.get(id);
         return eq ? { ...eq, dataBindings: this.bindings.get(id) ?? [], orderBindings: [] } : null;
+      },
+      setContradictedHomeBattery: (id: string | null) => {
+        for (const [equipmentId, bindings] of this.bindings) {
+          const power = bindings.find((b) => b.category === "battery_power");
+          if (power) power.contradicted = equipmentId === id ? true : undefined;
+        }
       },
       setEnergyProfileLearned: (id: string, learned: EnergyLoadProfile["learned"]) => {
         const eq = this.equipments.get(id);
@@ -316,8 +329,14 @@ export class HomeEnergySim {
       set: (k: string, v: string) => void this.settings.set(k, v),
     } as unknown as SettingsManager;
 
-    // Same order as src/index.ts: the arbiter, then the history writer, the
-    // battery integrator, the household writer.
+    // Same order as src/index.ts: the battery's watch, the arbiter, then the
+    // history writer, the battery integrator, the household writer.
+    this.watch = new HomeBatteryWatch(
+      this.bus,
+      settingsManager,
+      this.equipmentManager,
+      silentLogger,
+    );
     this.arbiter = new CapacityArbiter(
       this.bus,
       settingsManager,
@@ -351,6 +370,7 @@ export class HomeEnergySim {
       this.history.getTariffClassifier(),
       silentLogger,
     );
+    this.watch.start();
     this.arbiter.start();
     this.history.init();
     this.batteryEnergy.start();
@@ -438,6 +458,7 @@ export class HomeEnergySim {
       wanderW: opts.wanderW ?? 50,
       silent: opts.silent ?? [],
       offlineWhenSilent: opts.offlineWhenSilent ?? false,
+      silentPart: opts.silentPart,
       gridCharge: opts.gridCharge,
     };
     this.storedWh = this.battery.soc * this.battery.capacityWh;
@@ -490,6 +511,7 @@ export class HomeEnergySim {
     // First: nothing happens in the house after the last step.
     this.batteryEnergy.stop();
     this.opts.advance(180_000);
+    this.watch.stop();
     this.arbiter.stop();
     this.household.destroy();
     this.history.destroy();
@@ -656,15 +678,32 @@ export class HomeEnergySim {
     const b = this.battery;
     if (!b) return;
     const silent = b.silent.some((s) => this.hour >= s.fromH && this.hour < s.toH);
-    const eq = this.equipments.get(b.id as string)!;
-    eq.status = silent && b.offlineWhenSilent ? "offline" : "online";
+    const [powerSilent, levelSilent] = ["level", "power"].map((o) => silent && b.silentPart !== o);
+    this.setOffline(b.id, powerSilent && b.offlineWhenSilent, levelSilent && b.offlineWhenSilent);
     const meter = { gain: BATTERY_GAIN, ...m.battery };
-    if (silent || !this.due(meter)) return;
-    const last = this.bindings.get(b.id as string)![0].value;
+    if (!this.due(meter)) return;
+    if (powerSilent) {
+      if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
+      return;
+    }
+    const last = this.bindings.get(b.id)![0].value;
     const w = this.isFrozen(meter) ? last : Math.round(batteryW * meter.gain);
     if (meter.onChange && last === w) return;
-    this.publish(b.id as string, "battery_power", w);
-    this.publish(b.id as string, "battery_level", Math.round(this.levelPct));
+    this.publish(b.id, "battery_power", w);
+    if (!levelSilent) this.publish(b.id, "battery_level", Math.round(this.levelPct));
+  }
+
+  /** The battery's devices, as the engine shows them on its bindings. */
+  private setOffline(id: string, power: boolean, level: boolean): void {
+    const [powerBinding, levelBinding] = this.bindings.get(id)!;
+    if (powerBinding.deviceOffline === (power || undefined)) {
+      if (levelBinding.deviceOffline === (level || undefined)) return;
+    }
+    powerBinding.deviceOffline = power || undefined;
+    levelBinding.deviceOffline = level || undefined;
+    this.equipments.get(id)!.status =
+      power && level ? "offline" : power || level ? "degraded" : "online";
+    this.bus.emit({ type: "device.status_changed", deviceId: id } as never);
   }
 
   private isFrozen(m: SimMeterOptions): boolean {

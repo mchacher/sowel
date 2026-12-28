@@ -76,6 +76,7 @@ import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
+  HOME_BATTERY_POWER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
   isHomeBatteryPower,
@@ -253,6 +254,7 @@ export class EquipmentManager {
   private timedActionProvider: TimedActionProvider | null = null;
   /** Spec 230 (FR11) — where an order on an annex's equipment goes; null until set at start. */
   private annexOrders: AnnexOrderDispatcher | null = null;
+  private contradictedHomeBattery: string | null = null;
 
   /** Gate equipments with a pending command — state is "unknown" until next sensor update */
   private pendingToggles = new Set<string>();
@@ -309,6 +311,11 @@ export class EquipmentManager {
    */
   setAnnexOrderDispatcher(dispatcher: AnnexOrderDispatcher): void {
     this.annexOrders = dispatcher;
+  }
+
+  /** Spec 258: the battery whose power the other meters contradict (`HomeBatteryWatch`). */
+  setContradictedHomeBattery(equipmentId: string | null): void {
+    this.contradictedHomeBattery = equipmentId;
   }
 
   /** Register a provider that supplies computed data entries for equipments. */
@@ -459,7 +466,8 @@ export class EquipmentManager {
       ),
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
-                dd.device_id, d.name as device_name, d.integration_id, dd.key, dd.type,
+                dd.device_id, d.name as device_name, d.status as device_status, d.integration_id,
+                dd.key, dd.type,
                 COALESCE(db.user_category, db.category_override, dd.category) as category,
                 COALESCE(db.category_override, dd.category) as default_category, db.user_category,
                 dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed
@@ -1257,6 +1265,15 @@ export class EquipmentManager {
     const bindings = rows.map((row) => {
       const binding = rowToDataBindingWithValue(row);
       binding.value = homeBatteryValue(equipment, binding.category, binding.value);
+      if (equipment?.type === "home_battery") {
+        if (row.device_status === "offline") binding.deviceOffline = true;
+        if (
+          binding.category === HOME_BATTERY_POWER_CATEGORY &&
+          this.contradictedHomeBattery === equipmentId
+        ) {
+          binding.contradicted = true;
+        }
+      }
       return binding;
     });
 
@@ -3027,6 +3044,7 @@ interface DataBindingJoinRow {
   historize: number | null;
   device_id: string;
   device_name: string;
+  device_status: string;
   /** Spec 175 — carried by the same join, so the budget costs no extra query. */
   integration_id: string;
   key: string;

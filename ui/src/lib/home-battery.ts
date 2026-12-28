@@ -66,7 +66,8 @@ export function homeBatteryWords(
 } {
   const level = b.level === null ? null : formatPercent(b.level);
   if (b.powerW === null || b.state === null || !b.fresh) {
-    const age = b.powerW === null ? "" : formatRelative(b.reportedAt, t);
+    // The age of a contradicted reading would say that it is a good one.
+    const age = b.powerW === null || b.contradicted ? "" : formatRelative(b.reportedAt, t);
     return {
       state: t(b.reportedAt === null ? "homeBattery.never" : "homeBattery.silent"),
       power: null,

@@ -20,7 +20,7 @@
 import "../../i18n/energy";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Clock, Snowflake, WifiOff } from "lucide-react";
+import { Clock, Snowflake, TriangleAlert, WifiOff } from "lucide-react";
 import { splitHomeFlows, type HomeFlows } from "../../../../src/shared/home-flows";
 import {
   HOME_BATTERY_COLOR,
@@ -59,6 +59,7 @@ import {
   BALANCE_THRESHOLD_W,
   BALANCE_THRESHOLD_BATTERY_W,
   type LiveHeadline,
+  type LiveHeadlineStale,
 } from "./live-headline";
 import type { FlowHeadline, FlowLinkSpec, FlowNodeSpec, FlowShareBar } from "../flow/flow-geometry";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
@@ -236,7 +237,9 @@ function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
         : "energy.live.sourceOffline"
       : entry.mode === "frozen"
         ? "energy.live.sourceFrozen"
-        : "energy.live.sourceStale";
+        : entry.mode === "contradicted"
+          ? "energy.live.sourceContradicted"
+          : "energy.live.sourceStale";
   return (
     <div
       className={`mb-4 flex items-center gap-2 rounded-md border px-4 py-3 text-small ${
@@ -250,6 +253,8 @@ function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
         <WifiOff size={16} strokeWidth={1.75} />
       ) : entry.mode === "frozen" ? (
         <Snowflake size={16} strokeWidth={1.75} />
+      ) : entry.mode === "contradicted" ? (
+        <TriangleAlert size={16} strokeWidth={1.75} />
       ) : (
         <Clock size={16} strokeWidth={1.75} />
       )}
@@ -360,7 +365,7 @@ function LiveDiagram({
       ? {
           source: staleEntry.source as "grid" | "solar",
           since: staleEntry.since,
-          mode: staleEntry.mode,
+          mode: staleEntry.mode as LiveHeadlineStale["mode"],
         }
       : null,
   });
@@ -374,7 +379,13 @@ function LiveDiagram({
           balance,
           solarPower !== null,
           t,
-          !silent ? null : battery.reportedAt === null ? "batteryNever" : "batterySilent",
+          !silent
+            ? null
+            : battery.contradicted
+              ? "batteryContradicted"
+              : battery.reportedAt === null
+                ? "batteryNever"
+                : "batterySilent",
           house === null && battery !== null,
         )}
         ariaLabel={
@@ -600,7 +611,7 @@ function buildHeadline(
   hasSolar: boolean,
   t: Translate,
   /** Why the battery says nothing, null while it reports. */
-  silent: "batterySilent" | "batteryNever" | null,
+  silent: "batterySilent" | "batteryNever" | "batteryContradicted" | null,
   houseUnknown: boolean,
 ): FlowHeadline {
   const neutral = h.kind === "unknown";

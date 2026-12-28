@@ -56,6 +56,8 @@
   "energy.live.headline.unknown": "Batterie sans mesure",
   "energy.live.headline.sentence.batterySilent": "La batterie ne donne plus de mesure : la consommation affichée n'est pas sûre.",
   "energy.live.headline.sentence.batteryNever": "La batterie n'a pas encore donné de mesure : la consommation affichée n'est pas sûre.",
+  "energy.live.headline.sentence.batteryContradicted": "Les compteurs contredisent la batterie : la consommation affichée n'est pas sûre.",
+  "energy.live.sourceContradicted": "{{source}} : mesure écartée, les autres compteurs la contredisent. Le sens de la batterie est peut-être inversé.",
   "arbiter.position": "{{name}}, position {{n}} sur {{total}}",
   "arbiter.surplusContextBattery": "La batterie prend {{power}} de ce surplus.",
   "arbiter.sticker.noSurplus": "Pas de surplus",

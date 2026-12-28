@@ -58,9 +58,10 @@ export interface LiveStalenessEntry {
   /**
    * `offline` when the meter's device dropped, `stale` when nothing has
    * arrived for a while, `frozen` when readings keep arriving but the value
-   * itself stopped moving.
+   * itself stopped moving. `contradicted`, for the battery alone (spec 258),
+   * when the other meters say that its reading is false.
    */
-  mode: "stale" | "offline" | "frozen";
+  mode: "stale" | "offline" | "frozen" | "contradicted";
   /**
    * Timestamp this entry dates from. Null only for a meter offline since we
    * never knew when — the caller then drops the duration from the sentence.
@@ -122,9 +123,10 @@ function judgeMeter(
  * No `frozen` verdict: a battery charging at its limit repeats one value for hours.
  */
 function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry | null {
-  const { powerW, fresh, reportedAt } = readHomeBattery(eq, now);
+  const { powerW, fresh, reportedAt, offline, contradicted } = readHomeBattery(eq, now);
   if (fresh) return null;
-  if (eq.status === "offline") {
+  if (contradicted) return { source: "battery", mode: "contradicted", since: reportedAt };
+  if (offline) {
     return {
       source: "battery",
       mode: "offline",
@@ -147,7 +149,12 @@ function judgeBattery(eq: EquipmentWithDetails, now: number): LiveStalenessEntry
  * stopped moving is actively misleading, where a late one is merely late.
  * Within one mode, the oldest wins.
  */
-const RANK: Record<LiveStalenessEntry["mode"], number> = { offline: 2, frozen: 1, stale: 0 };
+const RANK: Record<LiveStalenessEntry["mode"], number> = {
+  offline: 2,
+  contradicted: 1,
+  frozen: 1,
+  stale: 0,
+};
 
 function worse(a: LiveStalenessEntry, b: LiveStalenessEntry): LiveStalenessEntry {
   if (a.mode !== b.mode) return RANK[a.mode] > RANK[b.mode] ? a : b;

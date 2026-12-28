@@ -1,0 +1,273 @@
+/**
+ * Spec 258: a battery power that is lost or false, and every reader of it, on
+ * the real EquipmentManager and SQLite. The simulated days are in
+ * home-battery-arbiter.sim.test.ts and home-energy-sim.test.ts.
+ */
+import Fastify from "fastify";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type Database from "better-sqlite3";
+import { registerEquipmentRoutes } from "../api/routes/equipments.js";
+import { EventBus } from "../core/event-bus.js";
+import type { InfluxClient, Point } from "../core/influx-client.js";
+import { createLogger } from "../core/logger.js";
+import { DeviceManager } from "../devices/device-manager.js";
+import { EquipmentManager } from "../equipments/equipment-manager.js";
+import { createMigratedTestDb } from "../test-helpers/migrations.js";
+import { ZoneManager } from "../zones/zone-manager.js";
+import type { EquipmentType, EquipmentWithDetails } from "../shared/types.js";
+import { CapacityArbiter } from "./capacity-arbiter.js";
+import { HomeBatteryIntegrator } from "./home-battery-integrator.js";
+import { HomeBatteryWatch } from "./home-battery-watch.js";
+
+const logger = createLogger("silent").logger;
+const INTEGRATION = "zigbee2mqtt";
+
+let db: Database.Database;
+let bus: EventBus;
+let devices: DeviceManager;
+let equipments: EquipmentManager;
+let stops: (() => void)[];
+let changes: number;
+
+/** An equipment on one device per entry, each with its readings. */
+function add(type: EquipmentType, parts: Record<string, Record<string, string>>): string {
+  const zoneId = db.prepare("SELECT id FROM zones WHERE name = 'Cellar'").pluck().get() as string;
+  const id = equipments.create({ name: type, type, zoneId } as never).id;
+  for (const [name, data] of Object.entries(parts)) {
+    db.prepare(
+      `INSERT INTO devices (id, mqtt_base_topic, mqtt_name, name, source, status, integration_id, source_device_id)
+       VALUES (@name, @name, @name, @name, @i, 'online', @i, @name)`,
+    ).run({ name, i: INTEGRATION });
+    for (const [key, category] of Object.entries(data)) {
+      db.prepare(
+        "INSERT INTO device_data (id, device_id, key, type, category) VALUES (?, ?, ?, 'number', ?)",
+      ).run(`${name}:${key}`, name, key, category);
+      equipments.addDataBinding(id, `${name}:${key}`, key);
+    }
+  }
+  return id;
+}
+
+const report = (device: string, payload: Record<string, number>) =>
+  devices.updateDeviceData(INTEGRATION, device, payload);
+const setStatus = (device: string, status: "online" | "offline") =>
+  devices.updateDeviceStatus(INTEGRATION, device, status);
+
+/** What every ten seconds brings, for `seconds`. */
+function run(seconds: number, each: () => void): void {
+  for (let s = 0; s < seconds; s += 10) {
+    each();
+    vi.advanceTimersByTime(10_000);
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
+  vi.setSystemTime(new Date("2026-06-18T22:00:00Z"));
+  db = createMigratedTestDb();
+  // SQLite keeps its own clock: stamp the readings with the test's.
+  db.function("test_now", () => new Date().toISOString());
+  db.exec(`CREATE TRIGGER stamp AFTER UPDATE ON device_data BEGIN
+    UPDATE device_data SET last_updated = test_now(),
+      last_changed = CASE WHEN NEW.value IS OLD.value THEN OLD.last_changed ELSE test_now() END
+    WHERE id = NEW.id; END`);
+  bus = new EventBus(logger);
+  changes = 0;
+  bus.onType("equipment.home_battery.changed", () => void changes++);
+  devices = new DeviceManager(db, bus, logger);
+  equipments = new EquipmentManager(
+    db,
+    bus,
+    { getById: () => ({ getPollingInfo: () => null }), dispatchOrder: async () => {} } as never,
+    devices,
+    logger,
+  );
+  new ZoneManager(db, bus, logger).create({ name: "Cellar" });
+  add("main_energy_meter", { clamp: { power: "power" } });
+  add("energy_production_meter", { panels: { power: "power" } });
+  stops = [];
+});
+afterEach(() => {
+  for (const stop of stops) stop();
+  db.close();
+  vi.useRealTimers();
+});
+
+/** Every reader, started as src/index.ts does. */
+function start(arbiterIs: "on" | "off" | "absent") {
+  const settings = {
+    get: (k: string) => (k === "energy.arbiter.enabled" ? String(arbiterIs === "on") : undefined),
+    set: () => {},
+  } as never;
+  const watch = new HomeBatteryWatch(bus, settings, equipments, logger);
+  watch.start();
+  stops.push(() => watch.stop());
+  const arbiter =
+    arbiterIs === "absent" ? null : new CapacityArbiter(bus, settings, equipments, logger);
+  arbiter?.start();
+  stops.push(() => arbiter?.stop());
+  /** Minutes (epoch s) that have a stored charge. */
+  const charged = new Map<number, number>();
+  const influx = {
+    isConnected: () => true,
+    writePoint: (p: Point) => {
+      const { tags, fields, time } = p as unknown as {
+        tags: Record<string, string>;
+        fields: Record<string, string>;
+        time: string;
+      };
+      if (tags.alias === "charged") charged.set(Number(time), Number(fields.value_number));
+    },
+  } as unknown as InfluxClient;
+  const integrator = new HomeBatteryIntegrator(bus, equipments, influx, logger);
+  integrator.start();
+  stops.push(() => integrator.stop());
+
+  const listed = async () => {
+    const app = Fastify({ logger: false });
+    registerEquipmentRoutes(app, { equipmentManager: equipments, logger } as never);
+    const res = await app.inject({ method: "GET", url: "/api/v1/equipments?type=home_battery" });
+    await app.close();
+    return (res.json() as (EquipmentWithDetails & { powerReadingCurrent: boolean })[])[0]!;
+  };
+  return {
+    arbiter: () => arbiter?.getPublicState().battery ?? null,
+    current: async () => (await listed()).powerReadingCurrent,
+    listed,
+    storedSince: (at: number) => [...charged.keys()].filter((m) => m * 1000 >= at).length,
+  };
+}
+
+const night = (batteryW: number, gridW = 0) => {
+  report("panels", { power: 0 });
+  report("clamp", { power: gridW });
+  report("victron", { P: batteryW, SOC: 62 });
+};
+
+describe.each(["on", "off", "absent"] as const)("a false power, the arbiter %s", (arbiterIs) => {
+  beforeEach(() => {
+    add("home_battery", { victron: { P: "battery_power", SOC: "home_battery_level" } });
+  });
+
+  it("is refused by every reader at once, and trusted again once it moves", async () => {
+    const h = start(arbiterIs);
+    run(60, () => night(2000, 2300)); // charged from the grid
+    expect(await h.current()).toBe(true);
+    run(200, () => night(2000)); // the same charge, from nowhere
+    expect(changes).toBe(1);
+    expect(await h.current()).toBe(false);
+    expect((await h.listed()).dataBindings.find((b) => b.alias === "P")?.contradicted).toBe(true);
+    if (arbiterIs !== "absent") {
+      expect(h.arbiter()).toMatchObject({ fresh: false, contradicted: true, level: 62 });
+    }
+    vi.advanceTimersByTime(60_000);
+    const refusedAt = Date.now();
+    run(1200, () => night(2000));
+    expect(h.storedSince(refusedAt)).toBe(0);
+
+    run(200, () => night(-300));
+    expect(changes).toBe(2);
+    expect(await h.current()).toBe(true);
+    expect((await h.listed()).dataBindings.find((b) => b.alias === "P")).not.toHaveProperty(
+      "contradicted",
+    );
+    const trustedAt = Date.now();
+    run(300, () => night(-300));
+    expect(h.storedSince(trustedAt)).toBeGreaterThan(2);
+  });
+
+  it("stays refused through a silence of the battery", async () => {
+    const h = start(arbiterIs);
+    run(200, () => night(2000));
+    run(1200, () => {
+      report("panels", { power: 0 });
+      report("clamp", { power: 0 });
+    });
+    const back = Date.now();
+    run(300, () => night(2000));
+    expect(await h.current()).toBe(false);
+    expect(h.storedSince(back)).toBe(0);
+  });
+});
+
+describe("a battery read on two devices", () => {
+  beforeEach(() => {
+    add("home_battery", {
+      victron: { SOC: "home_battery_level" },
+      cable: { P: "battery_power" },
+    });
+  });
+  const both = () => {
+    report("panels", { power: 3000 });
+    report("clamp", { power: -900 });
+    report("cable", { P: 1800 });
+    report("victron", { SOC: 62 });
+  };
+
+  it("loses its power at once with the meter alone, after two minutes in the engine", async () => {
+    const h = start("on");
+    run(300, both);
+    const lost = Date.now();
+    setStatus("cable", "offline");
+    expect(changes).toBe(1);
+    const listed = await h.listed();
+    expect(listed).toMatchObject({ status: "degraded", powerReadingCurrent: false });
+    expect(h.arbiter()).toMatchObject({ fresh: true, level: 62 }); // the grace
+    run(300, () => {
+      report("clamp", { power: -900 });
+      report("victron", { SOC: 62 });
+    });
+    expect(h.arbiter()).toMatchObject({ fresh: false, contradicted: false, level: 62 });
+    vi.advanceTimersByTime(60_000);
+    expect(h.storedSince(lost)).toBeLessThanOrEqual(3);
+
+    run(60, both);
+    expect(changes).toBe(2);
+    expect(await h.current()).toBe(true);
+  });
+
+  it("loses its level alone with its own device", async () => {
+    const h = start("on");
+    run(300, both);
+    const lost = Date.now();
+    setStatus("victron", "offline");
+    expect(changes).toBe(1);
+    run(600, () => {
+      report("panels", { power: 3000 });
+      report("clamp", { power: -900 });
+      report("cable", { P: 1800 });
+    });
+    expect(await h.current()).toBe(true);
+    expect(h.arbiter()).toMatchObject({ fresh: true, powerW: 1800, level: null });
+    expect(h.storedSince(lost)).toBeGreaterThan(8);
+  });
+});
+
+it("reads nothing in a house without a battery, and leaves its bindings as they were", () => {
+  const watch = new HomeBatteryWatch(bus, { get: () => undefined } as never, equipments, logger);
+  watch.start();
+  stops.push(() => watch.stop());
+  const reads = [
+    vi.spyOn(equipments, "getAll"),
+    vi.spyOn(equipments, "getById"),
+    vi.spyOn(equipments, "getByIdWithDetails"),
+  ];
+  const timers = vi.getTimerCount();
+  // What the bus brings, without the manager's own reads to pass it on.
+  const grid = equipments.getAll().find((e) => e.type === "main_energy_meter")!;
+  for (const spy of reads) spy.mockClear();
+  bus.emit({
+    type: "equipment.data.changed",
+    equipmentId: grid.id,
+    alias: "power",
+    value: 500,
+    previous: null,
+  });
+  bus.emit({ type: "equipment.updated", equipment: grid });
+  bus.emit({ type: "settings.changed", keys: ["energy.arbiter.enabled"] });
+  for (const spy of reads) expect(spy).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(timers);
+  setStatus("clamp", "offline");
+  expect(equipments.getDataBindingsWithValues(grid.id)[0]).not.toHaveProperty("deviceOffline");
+  expect(changes).toBe(0);
+});

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArbiterGainMeter } from "./arbiter-gain-meter.js";
 import type { SurplusSample } from "./arbiter-surplus-store.js";
 import { CapacityArbiter } from "./capacity-arbiter.js";
+import { HomeBatteryWatch } from "./home-battery-watch.js";
 import { EventBus } from "../core/event-bus.js";
 import type {
   ArbiterDecision,
@@ -42,6 +43,8 @@ interface Binding {
   lastUpdated: string | null;
   lastChanged: string | null;
   freshnessBudgetMs?: number;
+  deviceOffline?: true;
+  contradicted?: true;
 }
 
 interface HouseOptions {
@@ -112,20 +115,27 @@ function makeHouse(o: HouseOptions = {}) {
   const journal: ArbiterDecision[] = [];
   const samples: SurplusSample[] = [];
   const reads: string[] = [];
+  const settingsManager = { get: (k: string) => settings.get(k), set: () => {} } as never;
+  const manager = {
+    getById: (id: string) => equipments.get(id) ?? null,
+    getAll: () => [...equipments.values()],
+    getDataBindingsWithValues: (id: string) => bindings.get(id) ?? [],
+    getByIdWithDetails: (id: string) => {
+      reads.push(id);
+      const eq = equipments.get(id);
+      return eq ? { ...eq, dataBindings: bindings.get(id) ?? [], orderBindings: [] } : null;
+    },
+    setContradictedHomeBattery: (id: string | null) => {
+      const power = bindings.get("battery")?.[0];
+      if (power) power.contradicted = id === "battery" ? true : undefined;
+    },
+    setEnergyProfileLearned: () => {},
+  } as never;
+  new HomeBatteryWatch(bus, settingsManager, manager, logger).start();
   const arbiter = new CapacityArbiter(
     bus,
-    { get: (k: string) => settings.get(k), set: () => {} } as never,
-    {
-      getById: (id: string) => equipments.get(id) ?? null,
-      getAll: () => [...equipments.values()],
-      getDataBindingsWithValues: (id: string) => bindings.get(id) ?? [],
-      getByIdWithDetails: (id: string) => {
-        reads.push(id);
-        const eq = equipments.get(id);
-        return eq ? { ...eq, dataBindings: bindings.get(id) ?? [], orderBindings: [] } : null;
-      },
-      setEnergyProfileLearned: () => {},
-    } as never,
+    settingsManager,
+    manager,
     logger,
     false,
     {
@@ -656,7 +666,7 @@ describe("a disabled arbiter", () => {
     });
   });
 
-  it("starts from the battery's last power when it is enabled, without a past verdict", () => {
+  it("starts from the battery's last power when it is enabled, by the verdict that went on", () => {
     const h = makeHouse({ solarMeters: 1, settings: { "energy.arbiter.smoothingS": "60" } });
     for (let s = 0; s < 200; s += 10) {
       h.publish("solar0", "power", 0);
@@ -668,6 +678,11 @@ describe("a disabled arbiter", () => {
     });
     enable(h, false);
     h.hold(0, -900, 20);
+    expect(h.arbiter.getPublicState().battery).toMatchObject({ fresh: false, contradicted: true });
+    for (let s = 0; s < 130; s += 10) {
+      h.publish("solar0", "power", 0);
+      h.hold(0, -900, 10);
+    }
     expect(h.arbiter.getPublicState().battery).toMatchObject({ powerW: -900, fresh: true });
     enable(h, true);
     expect(h.arbiter.getPublicState()).toMatchObject({ state: "active", availableSurplusW: -900 });

@@ -30,16 +30,17 @@ export interface HouseReadings {
 /**
  * The charge exceeds the sun and the import, or a load runs at night on nothing.
  *
- * Without the sun, only the battery's own value can tell: a power that has not
- * moved by a watt for an hour. With it that rule is not used, since a battery at
- * its charge limit repeats one value for hours. 0 W is exempt, a true rest.
+ * When the sun is not known, it could be what is missing: the power must also not
+ * have moved by a watt for an hour. That alone proves nothing, since a battery at
+ * its limit, or charged from the grid, repeats one value for hours. 0 W is exempt,
+ * a true rest.
  */
 export function isImpossibleBatteryPower(r: HouseReadings): boolean {
-  if (r.solarW === null) {
-    return r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
-  }
-  const supplyW = Math.max(0, r.solarW) + Math.max(0, r.gridW) + Math.max(0, -r.batteryW);
-  const useW = Math.max(0, r.batteryW) + (r.solarW < NIGHT_SOLAR_W ? r.loadW : 0);
+  const frozen = r.batteryW !== 0 && r.unchangedMs !== null && r.unchangedMs > FROZEN_READING_MS;
+  if (r.solarW === null && !frozen) return false;
+  const solarW = Math.max(0, r.solarW ?? 0);
+  const supplyW = solarW + Math.max(0, r.gridW) + Math.max(0, -r.batteryW);
+  const useW = Math.max(0, r.batteryW) + (solarW < NIGHT_SOLAR_W ? r.loadW : 0);
   return useW > supplyW + MARGIN_W + MARGIN_SHARE * (supplyW + useW);
 }
 
