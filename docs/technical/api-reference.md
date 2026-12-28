@@ -322,7 +322,7 @@ The field is absent the rest of the time.
 
 `POST /equipments/:id/orders/:alias` drives the one binding it names. To switch a light bound to several modules as a whole, send an intent (`turn_on`, `turn_off`, `toggle`) or a zone order, or one order per binding of category `toggle_power`, as the interface does.
 
-An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light, beside a module that measures nothing. The interface and the recipe helpers do not count it as a module; zone orders and intents still drive it. The field is absent the rest of the time.
+An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light: a device that measures and neither dims nor colours, beside one that dims or colours, or beside a relay that measures nothing. The interface and the recipe helpers do not count it as a module. When it is the light's first `toggle_power` order, they send that order alone, as for a light with one device. Zone orders and intents drive it in every case. The field is absent the rest of the time.
 
 `allLightsBrightness` takes its value on the scale of each light's first dimmer. The light's other dimmers get the same proportion of their own.
 
@@ -334,7 +334,7 @@ An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the re
   - `offline`: every bound device is `offline`, OR the equipment has no device bindings.
   - `degraded`: at least one device is `offline`, OR at least one streaming binding (`power`, `temperature`, etc.) has not been refreshed within its category timeout. A device's own `battery` and internal `temperature_device` are not judged on freshness (#1242): they arrive with other events or on change only, so their age says nothing about the equipment.
   - `online`: everything healthy.
-- `statusReason?: { offlineDevices: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
+- `statusReason?: { offlineDevices: string[]; offlineDeviceIds?: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
 
 Each entry of `dataBindings[]` also gains `stale: boolean`. Only streaming categories ever flip to `true`; event-based categories (motion, contact_door, action, on_off_state, shutter_position, etc.) are always `false`.
 

@@ -47,7 +47,13 @@ They move to `surfaces.ts` and `core.ts` with their right value. No other line o
 ## A light on several modules
 
 - **What counts as a module**: a device's order of category `toggle_power` for the button, of category `set_brightness` and numeric for the slider, one per alias. Fewer than two, and nothing in this section applies: each screen keeps today's rule, first point included.
-- **A plug that meters is not a module.** When one switched device measures (`METERING_CATEGORIES`) and another measures nothing, the first is the plug of the light: an always-on relay, whose OFF would cut a smart bulb from the mains. When all of them measure, or none does, all are modules. The rule extends the one of spec 264 for players and thermostats (`own-on-off.ts`). It reads what the device declares, since the form binds a light to the plug's switch and never to its power. The orders are not touched: zone orders and intents drive the plug as today.
+- **A plug that meters is not a module.** The plug is a bare relay that measures (`METERING_CATEGORIES`), beside a device that dims or colours, or beside a relay that measures nothing: its OFF would cut a smart bulb from the mains.
+  - A device with a brightness or colour order is never the plug, even when it measures.
+  - Relays alone that all measure, or none, are all modules.
+  - A relay that measures nothing is a module, beside a bulb too: a dimmed ceiling lamp and a wall lamp are the case of #1626. A plug that only feeds a smart bulb is set to "Measures only" (spec 263), or not bound.
+  - **When the plug is the light's first switch, nothing in this section applies**, whatever the number of devices: one send, the state and the level of today. A plug that is off must still be turned on by the button.
+  - When it is not, the modules are driven without it.
+  - The rule is in `own-on-off.ts`, beside the one of spec 264 for players and thermostats. It reads what the device declares, since the form binds a light to the plug's switch and never to its power. Zone orders and intents drive the plug as today.
 - **What the button sends**: to the first module, what it sends today; to the others, their own word for on or off (`enumValues`), else `ON` or `OFF`, as the zone orders do. All get the same target, never each its opposite. The first module goes first on an ON and last on an OFF (see Risks).
 - **State**: on when one module is on. Two readings are left out: one that belongs to no module (that plug, or a device used for its measures only, spec 263), and one of a module that is offline, unless all are. A dead module frozen on `ON` would keep the light on, and its button could only send OFF.
 - **Brightness**: the slider keeps the scale of the first dimmer, and the value shown is that of the first dimmer. Each other dimmer gets the same proportion on its own scale: 64 of 254 gives 25 of 100. A value above the minimum never becomes the minimum, so a dimmed light does not go out.
@@ -69,21 +75,23 @@ They move to `surfaces.ts` and `core.ts` with their right value. No other line o
 
 ## Risks
 
-- **A real metering module beside a plain one** looks like that plug: such a light keeps today's behaviour, and its button drives the first module only.
+- **A real metering relay beside a plain one** looks like that plug. With two devices, the light keeps today's behaviour, and its button drives the first one only. The same goes for any number of devices when the metering relay comes first.
+- **A module that drops while another is already offline**: the equipment stays degraded, so the interface is not told, and may count its last state until the next full read. Not fixed here.
 - **A light created by the API on a module with four relays** holds the four: its button drives them all.
-- **Recipes that listen to the alias `state` only** (`switch-light`, `motion-light`, `state-trigger-light`): if the second module reports off last, their safety timer may stay armed, and later send one OFF too many, possibly to a light turned on again since. The OFF reaches the first module last, so the case is left to a module slow to report, to a zone order, and to a module turned off by hand. No light stays on because of it. A small fix in those packages would close it.
+- **Recipes that listen to the alias `state` only** (`switch-light`, `motion-light`, `state-trigger-light`): if the second module reports off last, their safety timer may stay armed, and later send one OFF too many, possibly to a light turned on again since. The OFF reaches the first module last, so the case is left to a module slow to report, to a zone order, and to a module turned off by hand. A small fix in those packages would close it.
+- **Recipes that send `state` themselves** switch the first module only. The button now turns both on, so these would leave the others lit: `auto-off` (fixed in its own repository, to release with Sowel 1.109.0), `schedule-on-off`, and `runtime-guard` if it watches a light.
 
 ## Decisions for the maintainer
 
 The option proposed was approved on 2026-12-28, D2 excepted, which is written as decided.
 
-| Question                                                                            | Retained                                                           | Instead                                                                               |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| D1. A light holding several channels of one device: does its button drive them all? | Yes, as "all lights off" and the intents do                        | Only modules on separate devices: the button and the zone would still disagree        |
-| D2. A light bound with its metering plug                                            | It behaves as today: the plug is not a module (decided 2026-12-28) | Driving the plug too would cut a smart bulb from the mains                            |
-| D3. Lights and covers without a category, in zone counts and zone orders            | Left out, as today                                                 | Include them: modes would drive relays they never touched                             |
-| D4. Equipments that exist with raw aliases, as the API created them                 | They stay as they are. New ones get the right names with #1624     | About twenty screens to change now                                                    |
-| D5. A module that is offline                                                        | Not counted in "is on"                                             | Counted: a dead module frozen on `ON` keeps the light on and stops the motion recipes |
+| Question                                                                            | Retained                                                                                                                               | Instead                                                                               |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| D1. A light holding several channels of one device: does its button drive them all? | Yes, as "all lights off" and the intents do                                                                                            | Only modules on separate devices: the button and the zone would still disagree        |
+| D2. A light bound with its metering plug                                            | It behaves as today: the plug is not a module (decided 2026-12-28; a bare relay only, and alone when it comes first, after the review) | Driving the plug too would cut a smart bulb from the mains                            |
+| D3. Lights and covers without a category, in zone counts and zone orders            | Left out, as today                                                                                                                     | Include them: modes would drive relays they never touched                             |
+| D4. Equipments that exist with raw aliases, as the API created them                 | They stay as they are. New ones get the right names with #1624                                                                         | About twenty screens to change now                                                    |
+| D5. A module that is offline                                                        | Not counted in "is on"                                                                                                                 | Counted: a dead module frozen on `ON` keeps the light on and stops the motion recipes |
 
 ## Acceptance criteria
 
@@ -91,7 +99,7 @@ The option proposed was approved on 2026-12-28, D2 excepted, which is written as
 - [x] AC2. `pointsOf(...)[0]` gives the answer of the two former resolvers on every case of the net.
 - [x] AC3. A light on two modules: one press sends one order to each, from the page, row, tile, sheet and phone, and through the recipe helpers.
 - [x] AC4. It shows on when only the second module is on, and off when the only module on is offline.
-- [x] AC4b. A light bound with its metering plug, in either order, shows and sends exactly what it does today, on every screen, in the recipe helpers, the zone orders and the intents.
+- [x] AC4b. A light of one bulb, measuring or not, bound with its metering plug, in either order, and a light of any number of bulbs bound after that plug, shows and sends exactly what it does today, on every screen, in the recipe helpers, the zone orders and the intents.
 - [x] AC5. A slider at 64 of 254 sends 25 to a dimmer of 0 to 100.
 - [x] AC6. One module refuses: the other is driven, and the screen shows the error.
 - [x] AC7. A zone order sends each module's order once, as today, and `allLightsBrightness` reaches every dimmer once.

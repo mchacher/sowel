@@ -46,7 +46,13 @@ Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est 
 - Le bouton envoie le même ordre à chaque module. Si l'un ne répond pas, les autres basculent quand même, et Sowel lève pour lui son alarme « ordre non confirmé ».
 - Le curseur montre le niveau du premier variateur. Chacun des autres prend la même proportion de sa propre plage.
 
-Une **prise qui mesure**, liée avec une ampoule, ne compte pas comme un deuxième module, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Le bouton d'une telle lampe pilote l'un des deux, celui lié sous `state`, tandis que l'action « tout éteindre » de la zone coupe les deux.
+Une **prise qui mesure**, liée avec une ampoule, n'est pas un de ses modules, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Une prise est un simple relais qui mesure ; ce qui varie ou change de couleur est toujours un module, même s'il mesure aussi. Quand une lampe n'a que des relais et qu'ils mesurent tous, ce sont tous des modules.
+
+- Quand c'est la prise qui est liée sous `state`, le bouton pilote la prise seule, quel que soit le nombre d'ampoules derrière elle, et la lampe est montrée allumée quand la prise l'est.
+- Quand c'est une ampoule qui est liée sous `state`, le bouton pilote les ampoules et ne touche pas à la prise. Avec deux ampoules, il pilote les deux.
+- L'action « tout éteindre » de la zone coupe la prise et les ampoules dans les deux cas.
+
+Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas.
 
 ---
 
