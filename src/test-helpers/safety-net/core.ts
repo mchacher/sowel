@@ -1406,11 +1406,7 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "water valve on a relay": {
-    orders: [
-      'state="OFF" -> tasmotaRelay.power1="OFF"',
-      'state={"power1":"ON","on_time":1860} -> tasmotaRelay.power1={"power1":"ON","on_time":1860}',
-      'state="ON" -> tasmotaRelay.power1="ON"',
-    ],
+    orders: ['state="OFF" -> tasmotaRelay.power1="OFF"', 'state="ON" -> tasmotaRelay.power1="ON"'],
     intents: [
       'turn_on -> tasmotaRelay.power1="ON"',
       'turn_off -> tasmotaRelay.power1="OFF"',
@@ -2018,7 +2014,6 @@ export const CORE: Record<string, CoreTable> = {
   "water valve on a relay, created by the API": {
     orders: [
       'power1="OFF" -> tasmotaRelay.power1="OFF"',
-      'power1={"power1":"ON","on_time":1860} -> tasmotaRelay.power1={"power1":"ON","on_time":1860}',
       'power1="ON" -> tasmotaRelay.power1="ON"',
     ],
     intents: [

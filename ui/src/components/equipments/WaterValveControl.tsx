@@ -95,7 +95,10 @@ export function WaterValveControl({
   // composite payload support added in plugin v1.2.0. No separate `duration`
   // alias binding is required: any z2m switch with on_time firmware support
   // (incl. SONOFF SWV) accepts it.
-  const hasTimedWatering = hasStateOrder;
+  // Spec 267 — no other plugin takes an object: Tasmota sends « [OBJECT OBJECT] »
+  // and the valve stays shut. z2m names an on/off `state`, or `state_<channel>`:
+  // the auto-watering recipe tells them apart by this same key.
+  const hasTimedWatering = !!stateOrderBinding && /^state(_|$)/.test(stateOrderBinding.key);
 
   /**
    * Compute the right ON/OFF payload for the state order.

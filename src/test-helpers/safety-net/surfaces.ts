@@ -1415,8 +1415,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     row: [' >> Close: state="OFF"', ' >> Open: state="ON"'],
     card: ['Water valve >> Close: state="OFF"', 'Water valve >> Open: state="ON"'],
     page: [
-      'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: state="OFF"; Water for 31 min: state={"power1":"ON","on_time":1860}',
-      'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: state="ON"; Water for 31 min: state={"power1":"ON","on_time":1860}',
+      'Water valve | Controls | Open >> Open: state="OFF"',
+      'Water valve | Controls | Closed >> Closed: state="ON"',
     ],
     zone: [
       'Room | 1 | / | 1 | Close all >> Close all: state="OFF"',
@@ -1881,8 +1881,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     row: [' >> Close: power1="OFF"', ' >> Open: power1="ON"'],
     card: ['Water valve >> Close: power1="OFF"', 'Water valve >> Open: power1="ON"'],
     page: [
-      'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: power1="OFF"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
-      'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: power1="ON"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
+      'Water valve | Controls | Open >> Open: power1="OFF"',
+      'Water valve | Controls | Closed >> Closed: power1="ON"',
     ],
     zonePhone: "Room | , open details",
     zoneSheet: "Room",
