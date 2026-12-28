@@ -415,6 +415,7 @@ Specs are grouped by theme and annotated with status:
 | 267 | One binding plan, held by the server                     | 🟡     | Creating an equipment or changing its devices is one transaction on the server, with the form's plan for the API too (`binding-plan.ts`); stored bindings are never renamed; a gate whose command is a setting shows a notice (#1624, #1642). Shipped in v1.109.0. |
 | 268 | One table of categories, and a check of declarations     | 🟡     | One table says the type, unit, direction and values of each category (`category-table.ts`); discovery logs what a plugin declares outside it, converts and refuses nothing; the docs reference is written from it (#1625). Shipped in v1.109.0.                    |
 | 269 | An assistant token for a service that calls Sowel        | 🟡     | A `sowelApi` catalog service gets `{{sowel.token}}`: an assistant token made at install, kept across updates, revoked at uninstall. Shipped in v1.109.0.                                                                                                           |
+| 270 | The arbiter's handover between two loads                 | 🟡     | A load is stopped for a higher one only after the engage hold, once, and no more than needed; the freed watts are kept for it until it starts or a deadline passes, then nothing is stopped for it for 30 minutes (#1619).                                         |
 
 ---
 

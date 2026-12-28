@@ -51,7 +51,7 @@ Three touchpoints, in increasing order of "you will probably never need this":
 
 ## Part 2: How it works, precisely
 
-_This section documents the actual algorithm and every setting, with the design decisions and their reasons. Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need), 258 (home battery) in the [specs index](../specs-index.md)._
+_This section documents the actual algorithm and every setting, with the design decisions and their reasons. Feature history: specs 140 (core arbiter), 148 (timeline), 158 (baseline metrics), 164 (granted-but-idle), 165 (one load state model), 166 (claimant-declared need), 258 (home battery), 270 (handover) in the [specs index](../specs-index.md)._
 
 ### Architecture
 
@@ -110,20 +110,29 @@ Every meter tick, the arbiter:
 
 **Loads that can follow a budget** (spec 185) — an EV charger can draw anywhere between 6 and 16 A. Its recipe declares that range instead of one power: it starts at the minimum, then the arbiter raises its budget when more surplus has held for a minute and lowers it at once when the surplus drops, and the recipe sets the charging current to match. Its _tolerated import_ only helps it start and stay at its minimum through a cloud; above the minimum it takes the real surplus, never the grid. On a deficit such a load is turned down before anything is switched off, and a load ranked above it can take what it holds above its minimum.
 
+**When a load takes the place of another** (spec 270). A big load waiting at the top of the list does not hold back a small one: the small one uses the surplus meanwhile. Once the surplus, with what lower loads would free, has been enough for the big one during the _engage hold_, the arbiter hands over:
+
+- It stops only what is needed, once: the lowest load that is enough alone, else several from the bottom of the list. A load inside its _min run_ is left alone.
+- It keeps the freed watts for the waiting load. Until that load starts, nothing placed below it starts, and the table says _giving way_. A load placed above it can still start.
+- It waits for the _shutdown delay_ of the stopped loads plus the _release hold_. The delay is not waited for once their own power reading shows they have stopped.
+- If the waiting load has still not started, or no longer asks, the watts go back to the others, and nothing is stopped for it again for 30 minutes.
+
+A water heater that keeps drawing for 20 minutes after its stop therefore delays the bigger load by those 20 minutes, but no longer starts again before it. Declare its _shutdown delay_: without it, the arbiter waits for the release hold only.
+
 Priority is strict and yours: the list on the Solar installation page, top first for grants, bottom first for sheds. Two load classes refine what a grant means: a **deferrable** load (pool pump, water heater) is switched on and off outright; a **comfort** load (a heat pump already running for the household) is never switched off by the arbiter: a grant only _boosts_ it, and a revoke returns it to its normal setpoint.
 
 ### Every setting, documented
 
 **Per load** (equipment page › Energy management):
 
-| Setting              | Default | What it does                                                                                                                                                                                                               |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Flexible load        | off     | Enrolls the equipment. Enabling changes nothing until the arbiter itself is on.                                                                                                                                            |
-| Nominal power (W)    | none    | The budget used until enough runs exist to learn the real draw. Required.                                                                                                                                                  |
-| Tolerated import (W) | 0       | How much grid import this load may ride through before the deficit clock starts. Non-zero for loads whose duty cycle dips (heat-pump compressors) or that must finish what they started (a pool pump running its UV lamp). |
-| Min run (min)        | 0       | Once granted, the load runs at least this long. Anti-short-cycle floor; also the knob that guarantees a minimum useful run (a pool pump that must filter 45 min to be worth starting).                                     |
-| Min rest (min)       | 0       | Once revoked, the load rests at least this long before the next grant.                                                                                                                                                     |
-| Shutdown delay (min) | global  | How long the load keeps drawing after a revoke before it actually stops, e.g. a thermodynamic water heater's 30-minute tail. The arbiter keeps budgeting that power instead of double-allocating it.                       |
+| Setting              | Default | What it does                                                                                                                                                                                                                                                    |
+| -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flexible load        | off     | Enrolls the equipment. Enabling changes nothing until the arbiter itself is on.                                                                                                                                                                                 |
+| Nominal power (W)    | none    | The budget used until enough runs exist to learn the real draw. Required.                                                                                                                                                                                       |
+| Tolerated import (W) | 0       | How much grid import this load may ride through before the deficit clock starts. Non-zero for loads whose duty cycle dips (heat-pump compressors) or that must finish what they started (a pool pump running its UV lamp).                                      |
+| Min run (min)        | 0       | Once granted, the load runs at least this long. Anti-short-cycle floor; also the knob that guarantees a minimum useful run (a pool pump that must filter 45 min to be worth starting).                                                                          |
+| Min rest (min)       | 0       | Once revoked, the load rests at least this long before the next grant.                                                                                                                                                                                          |
+| Shutdown delay (min) | global  | How long the load keeps drawing after a revoke before it actually stops, e.g. a thermodynamic water heater's 30-minute tail. The arbiter keeps budgeting that power instead of double-allocating it, and waits for it when another load takes this one's place. |
 
 **Global** (Administration › Solar installation › Surplus arbiter › Advanced thresholds):
 
