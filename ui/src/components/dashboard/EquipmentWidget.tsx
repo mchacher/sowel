@@ -65,7 +65,7 @@ import { SensorValues } from "../equipments/SensorValues";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
-import { pickLivePowerBinding } from "../../lib/energy-meter-display";
+import { pickLivePowerBinding, powerBindingOf } from "../../lib/energy-meter-display";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatRelative } from "../../lib/format-relative";
 import {
@@ -626,10 +626,7 @@ function WaterHeaterEquipmentWidget({
   const tempValue = typeof waterTemp?.value === "number" ? waterTemp.value : null;
   // #839 — a water heater is not a metering type, so its `stale` flag never
   // ages a power channel out. The reading is judged here instead.
-  const powerReading = resolvePowerReading(
-    equipment,
-    equipment.dataBindings.find((db) => db.category === "power"),
-  );
+  const powerReading = resolvePowerReading(equipment, powerBindingOf(equipment.dataBindings));
   const powerValue = powerReading.watts;
 
   const handleToggle = async () => {

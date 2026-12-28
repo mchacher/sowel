@@ -344,6 +344,25 @@ describe("PowerSubmeterIntegrator", () => {
     integ.stop();
   });
 
+  it("catches up on `power`, not on the average sorted before it (#1623)", () => {
+    const { equipmentManager, influxClient } = makeStubs();
+    vi.mocked(equipmentManager.getDataBindingsWithValues).mockReturnValue([
+      { alias: "demand_30min", category: "power", value: 100 },
+      { alias: "power", category: "power", value: 600 },
+    ] as unknown as ReturnType<EquipmentManager["getDataBindingsWithValues"]>);
+    let now = 1_700_000_000_000;
+    const integ = new PowerSubmeterIntegrator(db, bus, equipmentManager, influxClient, logger, {
+      now: () => now,
+      flushIntervalMs: 60_000,
+    });
+    integ.init();
+    integ.flushAll();
+    now += 60_000;
+    integ.flushAll();
+    const row = db.prepare("SELECT cumulative_wh AS wh FROM submeter_integrator_state").get();
+    expect((row as { wh: number }).wh).toBeCloseTo(10, 5);
+  });
+
   it("stops carrying the last watts of a silent clamp, and never credits the gap (#1621)", () => {
     const { equipmentManager, influxClient } = makeStubs();
     const start = 1_700_000_000_000;

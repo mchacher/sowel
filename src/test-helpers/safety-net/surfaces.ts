@@ -1023,7 +1023,16 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Energy Meter (sub-meter) | Energy | Electrical metering | Power | 0 | W",
     ],
   },
-  "main meter": { card: "Energy Meter (main)" },
+  "main meter": {
+    page: [
+      "Energy Meter (main) | Energy | Electrical metering | Power | 1.5 | kW",
+      "Energy Meter (main) | Energy | Electrical metering | Power | -300 | W",
+    ],
+    row: ["1.5 | kW", "-300 | W"],
+    phone: ["1.5 kW", "-300 W"],
+    tile: ["– | Today | 1.5 | kW", "– | Today | -300 | W"],
+    card: "Energy Meter (main)",
+  },
   "production meter": {
     tile: ["– | Today | 640 | W", "– | Today | 0 | W"],
     phone: ["640 W", "0 W"],

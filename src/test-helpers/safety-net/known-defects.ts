@@ -182,23 +182,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A meter that declares two powers shows its half-hour demand, 600 W, where the house draws 1500 W.",
-    expected: "The reading bound as `power` comes first.",
-    surfaces: {
-      "main meter": {
-        tile: ["– | Today | 600 | W", "– | Today | 200 | W"],
-        phone: ["600 W", "200 W"],
-        row: ["600 | W", "200 | W"],
-        page: [
-          "Energy Meter (main) | Energy | Electrical metering | Power | 600 | W",
-          "Energy Meter (main) | Energy | Electrical metering | Power | 200 | W",
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1623",
-    today:
       "A light bound without a category: a phone tap always switches it on, the zone neither counts it nor drives it, and under another name than `state` it is always shown off.",
     expected: "Each surface finds the reading and the order, category or not.",
     surfaces: {
