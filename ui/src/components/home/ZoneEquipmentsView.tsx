@@ -4,6 +4,7 @@ import {
   Droplet,
   Gauge,
   Lightbulb,
+  Loader2,
   Monitor,
   Thermometer,
   ToggleRight,
@@ -43,6 +44,8 @@ interface ZoneEquipmentsViewProps {
   equipments: EquipmentWithDetails[];
   onExecuteOrder: (equipmentId: string, alias: string, value: unknown) => Promise<void>;
   onAdd?: () => void;
+  /** What `onAdd` opens is on its way. */
+  adding?: boolean;
 }
 
 export function ZoneEquipmentsView({
@@ -50,11 +53,12 @@ export function ZoneEquipmentsView({
   equipments,
   onExecuteOrder,
   onAdd,
+  adding = false,
 }: ZoneEquipmentsViewProps) {
   const { t } = useTranslation();
 
   if (equipments.length === 0) {
-    return <EmptyZone zoneName={zoneName} onAdd={onAdd} />;
+    return <EmptyZone zoneName={zoneName} onAdd={onAdd} adding={adding} />;
   }
 
   const grouped = SECTIONS.map((section) => ({
@@ -90,7 +94,11 @@ export function ZoneEquipmentsView({
   );
 }
 
-function EmptyZone({ zoneName, onAdd }: { zoneName: string; onAdd?: () => void }) {
+function EmptyZone({
+  zoneName,
+  onAdd,
+  adding,
+}: Pick<ZoneEquipmentsViewProps, "zoneName" | "onAdd" | "adding">) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -102,8 +110,12 @@ function EmptyZone({ zoneName, onAdd }: { zoneName: string; onAdd?: () => void }
         {t("equipments.noEquipmentsMessage", { name: zoneName })}
       </p>
       {onAdd && (
-        <button onClick={onAdd} className={`${btnAdd} mt-4`}>
-          <Plus size={16} strokeWidth={2} />
+        <button onClick={onAdd} aria-busy={adding} className={`${btnAdd} mt-4`}>
+          {adding ? (
+            <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+          ) : (
+            <Plus size={16} strokeWidth={2} />
+          )}
           {t("equipments.createEquipment")}
         </button>
       )}
