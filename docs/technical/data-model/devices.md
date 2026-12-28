@@ -44,6 +44,7 @@ interface Device {
   powerSource: PowerSource; // Spec 143
   lastSeen: string | null; // ISO 8601
   annexId?: string; // Spec 230: an annex's device (integrationId "solite"); read-only
+  measuresOnly?: boolean; // Spec 263: readings used, commands never bound; absent when off
   rawExpose?: unknown; // Raw plugin-specific metadata
   createdAt: string;
   updatedAt: string;

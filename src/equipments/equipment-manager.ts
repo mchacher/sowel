@@ -391,8 +391,26 @@ export class EquipmentManager {
          JOIN devices d ON d.id = dd.device_id WHERE dd.id = ?`,
       ),
       deviceOfOrder: this.db.prepare(
-        `SELECT d.integration_id, d.source_device_id FROM device_orders do2
+        `SELECT d.integration_id, d.source_device_id, d.measures_only FROM device_orders do2
          JOIN devices d ON d.id = do2.device_id WHERE do2.id = ?`,
+      ),
+      // Spec 263 — the equipments that use a command of a device.
+      orderUsersOfDevice: this.db.prepare(
+        `SELECT DISTINCT e.id, e.name FROM order_bindings ob
+         JOIN device_orders do2 ON do2.id = ob.device_order_id
+         JOIN equipments e ON e.id = ob.equipment_id
+         WHERE do2.device_id = ? ORDER BY e.name`,
+      ),
+      deleteOrderBindingsOfDevice: this.db.prepare(
+        `DELETE FROM order_bindings
+         WHERE device_order_id IN (SELECT id FROM device_orders WHERE device_id = ?)`,
+      ),
+      measuresOnlyOrders: this.db.prepare(
+        `SELECT category, device_id AS deviceId FROM device_orders WHERE device_id IN (
+           SELECT dd.device_id FROM data_bindings db
+           JOIN device_data dd ON dd.id = db.device_data_id
+           JOIN devices d ON d.id = dd.device_id
+           WHERE db.equipment_id = ? AND d.measures_only = 1)`,
       ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
@@ -716,7 +734,9 @@ export class EquipmentManager {
 
       // Bind all device orders (commands)
       // Spec 258 — a home battery is read-only: it binds no order.
-      const bindsNoOrder = cycleMachine || input.type === "home_battery";
+      // Spec 263 — nor does any equipment from a device in measures only.
+      const bindsNoOrder =
+        cycleMachine || input.type === "home_battery" || device.measuresOnly === true;
       for (const order of bindsNoOrder ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
         if (
@@ -1553,8 +1573,12 @@ export class EquipmentManager {
     if (!this.stmts.checkDeviceOrderExists.get(deviceOrderId)) {
       throw new EquipmentError(`DeviceOrder not found: ${deviceOrderId}`, 404);
     }
-    const orderSource = this.stmts.deviceOfOrder.get(deviceOrderId) as DeviceSourceRow | undefined;
+    const orderSource = this.stmts.deviceOfOrder.get(deviceOrderId) as
+      (DeviceSourceRow & { measures_only: number }) | undefined;
     if (orderSource) this.refuseAnnexDevice(orderSource);
+    if (orderSource?.measures_only) {
+      throw new EquipmentError("Device in measures only: its commands cannot be bound", 409);
+    }
 
     // Compute category override based on equipment type + device order shape.
     const orderRow = this.stmts.getDeviceOrderById.get(deviceOrderId) as DeviceOrderRow | undefined;
@@ -1609,6 +1633,37 @@ export class EquipmentManager {
     this.emitEquipmentUpdated(equipmentId);
   }
 
+  /**
+   * Spec 263 — whether only the readings of a device are used. Turned on while
+   * its commands are bound, it removes these bindings when `removeOrderBindings`
+   * says so; otherwise it writes nothing and returns the equipments using them.
+   */
+  setDeviceMeasuresOnly(
+    deviceId: string,
+    on: boolean,
+    removeOrderBindings = false,
+  ): { id: string; name: string }[] {
+    const src = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
+    if (!src) throw new EquipmentError("Device not found", 404);
+    this.refuseAnnexDevice(src);
+
+    const users = on
+      ? (this.stmts.orderUsersOfDevice.all(deviceId) as { id: string; name: string }[])
+      : [];
+    if (users.length > 0 && !removeOrderBindings) return users;
+
+    this.db.transaction(() => {
+      if (on) this.stmts.deleteOrderBindingsOfDevice.run(deviceId);
+      this.deviceManager.setMeasuresOnly(deviceId, on);
+    })();
+    this.logger.info(
+      { deviceId, measuresOnly: on, unboundFrom: users.map((u) => u.id) },
+      "Device measures only changed",
+    );
+    for (const user of users) this.emitEquipmentUpdated(user.id);
+    return [];
+  }
+
   getOrderBindingsWithDetails(equipmentId: string): OrderBindingWithDetails[] {
     const equipment = this.getById(equipmentId);
     return equipment ? this.ordersOf(equipment) : [];
@@ -1621,7 +1676,13 @@ export class EquipmentManager {
   ): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
     const orders = rows.map(rowToOrderBindingWithDetails);
-    return withoutPlugRelay(type, orders, () => dataBindings ?? this.getDataBindingsWithValues(id));
+    return withoutPlugRelay(
+      type,
+      orders,
+      () => dataBindings ?? this.getDataBindingsWithValues(id),
+      () =>
+        this.stmts.measuresOnlyOrders.all(id) as { category: string | null; deviceId: string }[],
+    );
   }
 
   // ============================================================

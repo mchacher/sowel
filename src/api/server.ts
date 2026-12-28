@@ -398,7 +398,7 @@ export async function createServer(deps: ServerDeps) {
   registerMeRoutes(app, { authService, mfaService, userManager, auditLogger, logger });
   registerMfaRoutes(app, { authService, mfaService, userManager, auditLogger, logger });
   registerUserRoutes(app, { userManager, authService, mfaService, auditLogger, logger });
-  registerDeviceRoutes(app, { deviceManager, batteryMonitor, logger });
+  registerDeviceRoutes(app, { deviceManager, equipmentManager, batteryMonitor, logger });
   registerZoneRoutes(app, { zoneManager, zoneAggregator, equipmentManager, logger });
   registerEquipmentRoutes(app, {
     equipmentManager,
