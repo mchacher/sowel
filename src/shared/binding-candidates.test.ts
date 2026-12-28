@@ -98,8 +98,8 @@ describe("computeBindingCandidates", () => {
     expect(result).toHaveLength(1);
     expect(result[0].dataKeys).toEqual(["door"]);
     expect(result[0].orderKeys).toEqual(["cmd"]);
-    // A shutter on the same device does not take the word.
-    expect(computeBindingCandidates("shutter", datas, orders)[0].dataKeys).toEqual([]);
+    // A shutter on the same device takes its battery (spec 271), never the word.
+    expect(computeBindingCandidates("shutter", datas, orders)[0].dataKeys).toEqual(["battery"]);
   });
 
   it("door binds a word without enum when it carries the move order's key (spec 190)", () => {
@@ -289,7 +289,7 @@ describe("computeBindingCandidates", () => {
     expect(result.flatMap((c) => c.dataKeys)).not.toContain("power");
   });
 
-  it("light_onoff with power data → metering NOT attached (switch-only feature)", () => {
+  it("light_onoff with power data → metering attached (spec 271)", () => {
     const orders = [order("state", "enum", { enumValues: ["ON", "OFF"] })];
     const datas = [
       data("state", "enum", { category: "on_off_state" }),
@@ -297,7 +297,15 @@ describe("computeBindingCandidates", () => {
     ];
     const result = computeBindingCandidates("light_onoff", datas, orders);
     expect(result).toHaveLength(1);
-    expect(result[0].dataKeys).toEqual(["state"]);
+    expect(result[0].dataKeys).toEqual(["state", "power"]);
+  });
+
+  it("a battery beside two motors is neither's", () => {
+    const two = [order("shutter1_state", "enum"), order("shutter2_state", "enum")];
+    const battery = [data("battery", "number", { category: "battery" })];
+    const result = computeBindingCandidates("shutter", battery, two);
+    expect(result).toHaveLength(2);
+    expect(result.flatMap((c) => c.dataKeys)).toEqual([]);
   });
 
   // A Zigbee relay (Tuya WHD02) exposes on/off as a boolean `state` order

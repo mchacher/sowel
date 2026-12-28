@@ -5,6 +5,7 @@
 // ============================================================
 
 import type { EquipmentType } from "../../shared/types.js";
+import { completed } from "./added.js";
 import type { NetDeviceName } from "./devices.js";
 import type { Bindings } from "./view.js";
 
@@ -2103,7 +2104,7 @@ export const INSTALLED: readonly NetEquipment[] = [
   },
 ];
 
-export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
+export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED, ...completed(CASES)];
 
 /**
  * « New bindings available » on the equipment's page: points of its devices it

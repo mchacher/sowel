@@ -28,7 +28,7 @@ import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
-import { computeBindingPlan } from "../equipments/bindingUtils";
+import { computeBindingPlan, readingsOfOthers } from "../equipments/bindingUtils";
 import { suggestedTypes, takenTypes } from "../equipments/device-types";
 import { HomeBatteryDevices, type HomeBatteryChoice } from "../equipments/HomeBatteryDevices";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
@@ -125,7 +125,12 @@ export function PlaceDevice({
   // Without any of it, the equipment would show nothing and control nothing.
   const chosen: Record<string, string> = candidate ? { [id]: candidate.id } : {};
   const plan =
-    details && type ? computeBindingPlan([details], type, { candidateByDevice: chosen }) : [];
+    details && type
+      ? computeBindingPlan([details], type, {
+          candidateByDevice: chosen,
+          readElsewhere: readingsOfOthers(all),
+        })
+      : [];
   const isBattery = type === "home_battery";
   // Spec 258: one battery per house, and a level alone is no battery.
   const firstBattery =

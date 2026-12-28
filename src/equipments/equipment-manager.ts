@@ -72,7 +72,8 @@ import {
   type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
-import { computeBindingPlan, NOTHING_TO_BIND } from "../shared/binding-plan.js";
+import { computeBindingPlan, isCountedElsewhere, NOTHING_TO_BIND } from "../shared/binding-plan.js";
+import { isOwnUse } from "../shared/equipment-contracts.js";
 import { leftoverBindings, type NewBinding } from "./leftover-bindings.js";
 import type { Device, DeviceWithDetails, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
@@ -731,7 +732,14 @@ export class EquipmentManager {
       return [];
     });
     const candidateByDevice = this.channelsOf(type, devices, choice.channels ?? {}, exceptId);
-    let plan = computeBindingPlan(devices, type, { candidateByDevice });
+    // Spec 271: what another equipment counts is not counted here again.
+    const readElsewhere = new Set(
+      devices.flatMap(({ id, data }) => {
+        const keys = this.keysOfOthers(this.stmts.dataKeysOfOthers, id, exceptId);
+        return data.filter((d) => keys.has(d.key)).map((d) => d.id);
+      }),
+    );
+    let plan = computeBindingPlan(devices, type, { candidateByDevice, readElsewhere });
 
     // Spec 258 — the meter of a home battery feeds it alone: the rest goes on.
     const refused = devices
@@ -745,9 +753,17 @@ export class EquipmentManager {
         { type, keys: refused.map(({ device, data }) => `${device.name}.${data.key}`) },
         "Readings of the home battery's meter left out",
       );
-      plan = computeBindingPlan(devices, type, { candidateByDevice, skipSourceIds: refusedIds });
+      plan = computeBindingPlan(devices, type, {
+        candidateByDevice,
+        readElsewhere,
+        skipSourceIds: refusedIds,
+      });
     }
     if (choice.channels) return plan;
+    for (const device of devices) {
+      if (!isCountedElsewhere(device, readElsewhere)) continue;
+      for (const d of device.data) if (isOwnUse(type, d.category)) refusedIds.add(d.id);
+    }
     return [...plan, ...leftoverBindings(type, devices, plan, refusedIds)];
   }
 
