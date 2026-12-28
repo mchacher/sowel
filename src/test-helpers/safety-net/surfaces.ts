@@ -763,6 +763,12 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water Heater | Controls | On >> On: state="OFF"',
       'Water Heater | Controls | Off >> Off: state="ON"',
     ],
+    zone: [
+      "Room | 1 | / | 1 | Close all >> Close all: state=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "water heater on a metering plug": {
     like: "water heater",
@@ -772,6 +778,12 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water Heater | Controls | On | Energy | Electrical metering | Power | 60 | W | Voltage | 230 | V | Current | 0.3 | A >> On: state="OFF"',
       'Water Heater | Controls | Off | Energy | Electrical metering | Power | 0 | W | Voltage | 230 | V | Current | 0 | A >> Off: state="ON"',
     ],
+    zone: [
+      "Room | 1 | / | 1 | Close all >> Close all: state=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "weather station": {
     tile: ["Outdoor | 12.4°", "Outdoor | 3.0°"],
@@ -963,6 +975,12 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water valve | Controls | Open | 0.6 | m³/h | 90% | Normal | Duration | [10] | min | Water for 10 min >> Open: state="OFF"; Water for 31 min: state={"state":"ON","on_time":1860}',
       'Water valve | Controls | Closed | 90% | Normal | Duration | [10] | min | Water for 10 min >> Closed: state="ON"; Water for 31 min: state={"state":"ON","on_time":1860}',
     ],
+    zone: [
+      "Room | 1 | / | 1 | 0.6 | m³/h | Close all >> Close all: state=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "water valve on a relay": {
     tile: ["Open", "Closed"],
@@ -970,6 +988,9 @@ export const SURFACES: Record<string, SurfaceTable> = {
     row: "",
     card: "Water valve",
     page: "Water valve | Controls",
+    zone: ["Room | 1 | / | 1 | Close all", "Room | 0 | / | 1 | Close all"],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "pump of the pool": {
     tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
@@ -1134,6 +1155,9 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water Heater | Controls | Off | Solar | , | On >> Off: state="ON"; Solar, On: solar=false',
       'Water Heater | Controls | Off | Solar | , | Off >> Off: state="ON"; Solar, Off: solar=true',
     ],
+    zone: "Room | 0 | / | 1 | Close all",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "water heater on its solar relay only": {
     tile: ["On >> Turn off: solar=false", "Off >> Turn on: solar=true"],
@@ -1147,8 +1171,19 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Water Heater | Controls | Solar | , | On >> Solar, On: solar=false",
       "Water Heater | Controls | Solar | , | Off >> Solar, Off: solar=true",
     ],
+    zone: "Room | 0 | / | 1 | Close all",
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
-  "water heater with a temperature probe": { like: "water heater" },
+  "water heater with a temperature probe": {
+    like: "water heater",
+    tile: ['On | 21.5° >> Turn off: state="OFF"', 'Off | 19.0° >> Turn on: state="ON"'],
+    phone: [
+      'On – 21.5° | , toggle >> tap: state="OFF"',
+      'Off – 19.0° | , toggle >> tap: state="ON"',
+    ],
+    row: ['21.5° >> Turn off: state="OFF"', '19.0° >> Turn on: state="ON"'],
+  },
   "submeter on a clamp and a plug": { like: "submeter without an energy counter" },
   "light on two modules, created by the API": { like: "light on two modules" },
   "dimmable ESPHome light, created by the API": {
@@ -1291,6 +1326,12 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water valve | Controls | Open | 0.6 | m³/h | 90% | Duration | [10] | min | Water for 10 min >> Open: state="OFF"; Water for 31 min: state={"state":"ON","on_time":1860}',
       'Water valve | Controls | Closed | 90% | Duration | [10] | min | Water for 10 min >> Closed: state="ON"; Water for 31 min: state={"state":"ON","on_time":1860}',
     ],
+    zone: [
+      "Room | 1 | / | 1 | 0.6 | m³/h | Close all >> Close all: state=false",
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "water valve on a relay, created by the API": {
     tile: ['Open >> Turn off: power1="OFF"', 'Closed >> Turn on: power1="ON"'],
@@ -1301,6 +1342,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: power1="OFF"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
       'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: power1="ON"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
     ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
   },
   "pump of the pool, created by the API": {
     tile: 'Off >> Turn on: power1="ON"',

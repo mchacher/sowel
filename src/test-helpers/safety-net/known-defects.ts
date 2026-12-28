@@ -336,6 +336,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         card: 'Door >> Open: door="OPEN"; Stop: door="STOP"; Close: door="CLOSE"',
         page: 'Door | Controls | Open | Stop | Close >> Open: door="OPEN"; Stop: door="STOP"; Close: door="CLOSE"',
       },
+      "water valve on a relay, created by the API": { zone: "Room | 0 | / | 1 | Close all" },
       "pool heat pump, created by the API": {
         phone: ["– → 28.0° | , open details", "off | , open details"],
       },

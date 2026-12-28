@@ -26,7 +26,7 @@ import type {
 } from "../types";
 import type { Surface } from "../../../src/test-helpers/safety-net/surfaces";
 
-/** The family of zone tiles the dashboard offers for each type. The others have none. */
+/** The family of zone tiles that shows each type. The dashboard offers all but the water, which the API accepts. */
 const FAMILIES: Partial<Record<EquipmentType, WidgetFamily>> = {
   light_onoff: "lights",
   light_dimmable: "lights",
@@ -37,6 +37,8 @@ const FAMILIES: Partial<Record<EquipmentType, WidgetFamily>> = {
   thermostat: "heating",
   heater: "heating",
   sensor: "sensors",
+  water_valve: "water",
+  water_heater: "water",
 };
 
 /** Buttons that change the period shown, never the equipment. */

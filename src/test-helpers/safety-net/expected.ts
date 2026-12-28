@@ -65,15 +65,14 @@ export function expectedCore(name: string): CoreTable {
   );
 }
 
-/** `alias=value`, every command the equipment's own surfaces send. */
+/** `alias=value`, every command the surfaces send to the equipment itself, the zone orders aside. */
 export function expectedCommands(name: string): string[] {
   const commands = new Set<string>();
   for (const surfaces of Object.values(expectedSurfaces(name))) {
-    for (const [surface, line] of Object.entries(surfaces)) {
-      if (surface.startsWith("zone")) continue;
+    for (const line of Object.values(surfaces)) {
       for (const control of line.split(" >> ")[1]?.split("; ") ?? []) {
         const command = /: (\w+=.*)$/.exec(control)?.[1];
-        if (command) commands.add(command);
+        if (command && !/^all[A-Z]/.test(command)) commands.add(command);
       }
     }
   }

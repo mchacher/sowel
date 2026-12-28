@@ -1225,7 +1225,7 @@ export const INSTALLED: readonly NetEquipment[] = [
     bindings: {
       data: [
         "state <- z2mRelay.state (on_off_state)",
-        "temperature <- z2mClimate.temperature (temperature, stored as temperature_water)",
+        "water_temperature <- z2mClimate.temperature (temperature, stored as temperature_water)",
       ],
       orders: ["state <- z2mRelay.state (toggle_power)"],
     },

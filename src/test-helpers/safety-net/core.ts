@@ -780,7 +780,11 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "water heater": {
-    orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
+    orders: [
+      'state=false -> z2mRelay.state="OFF"',
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+    ],
     intents: [
       'turn_on -> z2mRelay.state="ON"',
       'turn_off -> z2mRelay.state="OFF"',
@@ -791,7 +795,11 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "water heater on a metering plug": {
-    orders: ['state="OFF" -> z2mPlug.state="OFF"', 'state="ON" -> z2mPlug.state="ON"'],
+    orders: [
+      'state=false -> z2mPlug.state="OFF"',
+      'state="OFF" -> z2mPlug.state="OFF"',
+      'state="ON" -> z2mPlug.state="ON"',
+    ],
     intents: [
       'turn_on -> z2mPlug.state="ON"',
       'turn_off -> z2mPlug.state="OFF"',
@@ -1144,7 +1152,11 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "water heater with a temperature probe": {
-    orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
+    orders: [
+      'state=false -> z2mRelay.state="OFF"',
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+    ],
     intents: [
       'turn_on -> z2mRelay.state="ON"',
       'turn_off -> z2mRelay.state="OFF"',
