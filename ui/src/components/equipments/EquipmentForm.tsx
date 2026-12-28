@@ -61,6 +61,19 @@ const NotifySwitch = lazy(() =>
   })),
 );
 
+export interface EquipmentFormData {
+  name: string;
+  type: EquipmentType;
+  zoneId: string;
+  selectedDeviceIds: string[];
+  /** For candidate-based types: deviceId → chosen candidate.id. */
+  candidateByDevice?: Record<string, string>;
+  /** Spec 251: a new camera whose detections notify. */
+  notifyDetections?: boolean;
+  /** Spec 258: a battery whose meter reads the other way round. */
+  invertDirection?: boolean;
+}
+
 interface EquipmentFormProps {
   title: string;
   initial?: {
@@ -70,18 +83,7 @@ interface EquipmentFormProps {
   };
   defaultZoneId?: string;
   zones: ZoneWithChildren[];
-  onSubmit: (data: {
-    name: string;
-    type: EquipmentType;
-    zoneId: string;
-    selectedDeviceIds: string[];
-    /** For candidate-based types: deviceId → chosen candidate.id. */
-    candidateByDevice?: Record<string, string>;
-    /** Spec 251: a new camera whose detections notify. */
-    notifyDetections?: boolean;
-    /** Spec 258: a battery whose meter reads the other way round. */
-    invertDirection?: boolean;
-  }) => Promise<void>;
+  onSubmit: (data: EquipmentFormData) => Promise<void>;
   onClose: () => void;
   boundDeviceIds?: Set<string>;
   /** Per-device set of device_order keys already bound on other equipments. */
@@ -230,6 +232,8 @@ export function EquipmentForm({
                     onChange={(e) => {
                       setType(e.target.value as EquipmentType);
                       setSelectedDeviceIds([]);
+                      // The channels of a type mean nothing for another.
+                      setCandidateByDevice({});
                     }}
                     className="w-full px-3 py-2 text-body border border-border bg-surface rounded-sm outline-none focus:border-primary transition-colors duration-150"
                     disabled={offeredOnEdit !== null && offeredOnEdit.length < 2}

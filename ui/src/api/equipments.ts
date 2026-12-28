@@ -35,6 +35,10 @@ export async function createEquipment(data: {
   icon?: string;
   description?: string;
   invertDirection?: boolean;
+  /** Spec 267 — bound with the equipment: all of it, or no equipment. */
+  deviceIds?: string[];
+  /** Device id to the channel picked. */
+  channels?: Record<string, string>;
 }): Promise<Equipment> {
   return fetchJSON<Equipment>(`${API_BASE}/equipments`, {
     method: "POST",
@@ -106,6 +110,20 @@ export async function getArbiterTimeline(
 
 export async function resumeArbiterEquipment(equipmentId: string): Promise<void> {
   await fetchJSON(`${API_BASE}/energy/arbiter/resume/${equipmentId}`, { method: "POST" });
+}
+
+/**
+ * Spec 267 — gives an equipment other devices, all its bindings at once.
+ * `channels`: device id to channel, for a device that has several.
+ */
+export async function replaceEquipmentDevices(
+  id: string,
+  choice: { deviceIds: string[]; channels: Record<string, string>; invertDirection?: boolean },
+): Promise<EquipmentWithDetails> {
+  return fetchJSON<EquipmentWithDetails>(`${API_BASE}/equipments/${id}/devices`, {
+    method: "PUT",
+    body: JSON.stringify(choice),
+  });
 }
 
 export async function deleteEquipment(id: string): Promise<void> {

@@ -608,6 +608,32 @@ export const CORE: Record<string, CoreTable> = {
   },
   "dimmable light on a two-channel dimmer": {
     orders: [
+      "brightness=64 -> z2mTwoDimmers.brightness_l2=64",
+      'state="OFF" -> z2mTwoDimmers.state_l2="OFF"',
+      'state="ON" -> z2mTwoDimmers.state_l2="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mTwoDimmers.state_l2="ON"',
+      'allLightsOff -> z2mTwoDimmers.state_l2="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mTwoDimmers.state_l2="ON"',
+      'turn_off -> z2mTwoDimmers.state_l2="OFF"',
+      'toggle -> z2mTwoDimmers.state_l2="OFF" when on, z2mTwoDimmers.state_l2="ON" when off',
+      "set_brightness=25 -> z2mTwoDimmers.brightness_l2=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mTwoDimmers.state_l2="ON"',
+      'turnOffLights -> z2mTwoDimmers.state_l2="OFF"',
+      "setLightsBrightness(64) -> z2mTwoDimmers.brightness_l2=64",
+    ],
+    zoneTotals: ["lightsOn 1, lightsTotal 1", "lightsTotal 1"],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "dimmable light on a two-channel dimmer, bound before 1.109": {
+    orders: [
       'state="OFF" -> z2mTwoDimmers.state_l2="OFF"',
       'state="ON" -> z2mTwoDimmers.state_l2="ON"',
     ],
@@ -840,6 +866,20 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 95 W, no energy derived",
   },
   "ESPHome relay": {
+    orders: [
+      'state="OFF" -> esphomeSwitch.rele_pompa="OFF"',
+      'state="ON" -> esphomeSwitch.rele_pompa="ON"',
+    ],
+    intents: [
+      'turn_on -> esphomeSwitch.rele_pompa="ON"',
+      'turn_off -> esphomeSwitch.rele_pompa="OFF"',
+      'toggle -> esphomeSwitch.rele_pompa="OFF" when on, esphomeSwitch.rele_pompa="ON" when off',
+    ],
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "ESPHome relay, bound before 1.109": {
     orders: ['state="ON" -> esphomeSwitch.rele_pompa="ON"'],
     intents: [
       'turn_on -> esphomeSwitch.rele_pompa="ON"',
@@ -1148,6 +1188,17 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 1000 W, no energy derived",
   },
   "heater on a Tasmota relay": {
+    orders: ['state="OFF" -> tasmotaRelay.power1="OFF"', 'state="ON" -> tasmotaRelay.power1="ON"'],
+    zoneOrders: ['allHeatersMode="eco" -> tasmotaRelay.power1="ON"'],
+    intents: [
+      'set_mode=comfort -> tasmotaRelay.power1="OFF"',
+      'set_mode=eco -> tasmotaRelay.power1="ON"',
+    ],
+    zoneTotals: "",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "heater on a Tasmota relay, bound before 1.109": {
     zoneTotals: "",
     arbiter: "unmanaged 123 W, then idle 123 W",
     energy: "not in the breakdown, no energy derived",
@@ -1355,6 +1406,17 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "water valve on a relay": {
+    orders: ['state="OFF" -> tasmotaRelay.power1="OFF"', 'state="ON" -> tasmotaRelay.power1="ON"'],
+    intents: [
+      'turn_on -> tasmotaRelay.power1="ON"',
+      'turn_off -> tasmotaRelay.power1="OFF"',
+      'toggle -> tasmotaRelay.power1="OFF" when on, tasmotaRelay.power1="ON" when off',
+    ],
+    zoneTotals: ["waterValvesOpen 1, waterValvesTotal 1", "waterValvesTotal 1"],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "water valve on a relay, bound before 1.109": {
     zoneTotals: ["waterValvesOpen 1, waterValvesTotal 1", "waterValvesTotal 1"],
     arbiter: "unmanaged 123 W, then idle 123 W",
     energy: "not in the breakdown, no energy derived",
@@ -1952,7 +2014,6 @@ export const CORE: Record<string, CoreTable> = {
   "water valve on a relay, created by the API": {
     orders: [
       'power1="OFF" -> tasmotaRelay.power1="OFF"',
-      'power1={"power1":"ON","on_time":1860} -> tasmotaRelay.power1={"power1":"ON","on_time":1860}',
       'power1="ON" -> tasmotaRelay.power1="ON"',
     ],
     intents: [

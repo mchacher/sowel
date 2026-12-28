@@ -26,6 +26,7 @@ import {
   turnOnLights,
 } from "../../recipes/engine/light-helpers.js";
 import type { RecipeContext } from "../../recipes/engine/recipe.js";
+import { computeBindingCandidates } from "../../shared/binding-candidates.js";
 import type {
   EquipmentIntent,
   EquipmentType,
@@ -67,7 +68,7 @@ const emptyDatabase = ((): (() => Database.Database) => {
 const written = (target: string, value: unknown) => `${target}=${JSON.stringify(value)}`;
 
 export class House {
-  private readonly db = emptyDatabase();
+  readonly db: Database.Database = emptyDatabase();
   readonly bus = new EventBus(logger);
   readonly devices = new DeviceManager(this.db, this.bus, logger);
   readonly zones = new ZoneManager(this.db, this.bus, logger);
@@ -127,21 +128,67 @@ export class House {
     return app;
   }
 
+  /** What the API answers: its status, and the equipment or the error. */
+  async request(method: "POST" | "PUT", url: string, payload: object) {
+    const response = await this.api().inject({ method, url: `/api/v1${url}`, payload });
+    const body = response.json() as EquipmentWithDetails & { error?: string };
+    return { status: response.statusCode, body };
+  }
+
   /** `POST /equipments` with the devices, and what it bound. */
-  async createByApi(name: string, type: EquipmentType): Promise<Bindings> {
+  async createByApi(
+    name: string,
+    type: EquipmentType,
+    channels?: Record<string, string>,
+  ): Promise<Bindings> {
     const deviceIds = this.names.map((device) => this.deviceId(device));
-    const response = await this.api().inject({
-      method: "POST",
-      url: "/api/v1/equipments",
-      payload: { name, type, zoneId: this.zoneId, deviceIds },
+    const { status, body } = await this.request("POST", "/equipments", {
+      name,
+      type,
+      zoneId: this.zoneId,
+      deviceIds,
+      ...(channels && { channels }),
     });
-    if (response.statusCode !== 201) throw new Error(response.body);
-    return this.bindingsOf(response.json() as EquipmentWithDetails);
+    if (status !== 201) throw new Error(body.error);
+    return this.bindingsOf(body);
+  }
+
+  /** The devices, and the channel picked on those that have it, as the interface sends them. */
+  choice(
+    type: EquipmentType,
+    pick = "",
+  ): { deviceIds: string[]; channels: Record<string, string> } {
+    const deviceIds = this.names.map((device) => this.deviceId(device));
+    const has = (id: string) => {
+      const { data, orders } = this.devices.getByIdWithDetails(id)!;
+      return computeBindingCandidates(type, data, orders).some((c) => c.id === pick);
+    };
+    return {
+      deviceIds,
+      channels: Object.fromEntries(deviceIds.filter(has).map((id) => [id, pick])),
+    };
+  }
+
+  /** The first channel of each device. */
+  firstChannels(type: EquipmentType): Record<string, string> {
+    return Object.fromEntries(
+      this.names.flatMap((name) => {
+        const { id, data, orders } = this.devices.getByIdWithDetails(this.deviceId(name))!;
+        const [first] = computeBindingCandidates(type, data, orders);
+        return first ? [[id, first.id]] : [];
+      }),
+    );
   }
 
   /** An equipment as it stands in an installation: created bare, then bound line by line. */
   install(name: string, type: EquipmentType, bindings: Bindings): string {
     const { id } = this.equipments.create({ name, type, zoneId: this.zoneId });
+    this.bind(id, bindings);
+    return id;
+  }
+
+  /** One request per point, as an interface before 1.109. */
+  bind(id: string, bindings: Bindings): void {
     for (const [kind, lines] of Object.entries(bindings) as [keyof Bindings, string[]][]) {
       for (const text of lines) {
         const { alias, device, key } = parseLine(text);
@@ -151,7 +198,6 @@ export class House {
         else this.equipments.addOrderBinding(id, source.id, alias);
       }
     }
-    return id;
   }
 
   /** What an equipment is bound to, in the notation of the tables. */

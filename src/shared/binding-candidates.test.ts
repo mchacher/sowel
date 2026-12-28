@@ -3,11 +3,14 @@ import {
   CANDIDATE_BASED_TYPES,
   bindingCandidatesOf,
   computeBindingCandidates,
+  gateCommandIsSetting,
   hasFreeCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
   type CandidateData,
 } from "./binding-candidates.js";
+import { EQUIPMENTS } from "../test-helpers/safety-net/cases.js";
+import { equipmentView } from "../test-helpers/safety-net/view.js";
 import type { DeviceData, DeviceOrder } from "./types.js";
 
 function order(
@@ -921,5 +924,32 @@ describe("bindingCandidatesOf — measures only (spec 263)", () => {
     expect(bindingCandidatesOf("pool_heat_pump", { ...relay, measuresOnly: true })).toEqual(
       bindingCandidatesOf("pool_heat_pump", relay),
     );
+  });
+});
+
+describe("a gate whose command writes a setting (spec 267)", () => {
+  const bound = (name: string) => {
+    const equipment = EQUIPMENTS.find((e) => e.name === name)!;
+    return equipmentView(equipment, equipment.bindings, "on").orderBindings;
+  };
+  const created = "gate on an ON/OFF relay, created by the API";
+
+  it("is told among every gate of the net", () => {
+    const gates = EQUIPMENTS.filter((e) => e.type === "gate").map((e) => e.name);
+    expect(gates.length).toBeGreaterThan(3);
+    expect(gates.filter((name) => gateCommandIsSetting(bound(name)))).toEqual([created]);
+  });
+
+  it("is told when `command` holds several orders, as before 1.0", () => {
+    const [setting] = bound(created).filter((o) => o.alias === "command");
+    const [relay] = bound(created).filter((o) => o.alias !== "command");
+    expect(gateCommandIsSetting([{ ...relay!, alias: "command" }, setting!])).toBe(true);
+  });
+
+  it("is not a gate made by hand on an unusual order, nor one with a relay elsewhere", () => {
+    const command = bound(created).find((o) => o.alias === "command")!;
+    const relay = bound(created).find((o) => o.alias !== "command")!;
+    expect(gateCommandIsSetting([command])).toBe(false);
+    expect(gateCommandIsSetting([command, { ...relay, deviceId: "another module" }])).toBe(false);
   });
 });

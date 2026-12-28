@@ -28,11 +28,7 @@ import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { useDevices } from "../../store/useDevices";
 import { useEquipments } from "../../store/useEquipments";
 import { useZones } from "../../store/useZones";
-import {
-  applyBindingPlan,
-  computeBindingPlan,
-  type PlannedBinding,
-} from "../equipments/bindingUtils";
+import { computeBindingPlan } from "../equipments/bindingUtils";
 import { suggestedTypes, takenTypes } from "../equipments/device-types";
 import { HomeBatteryDevices, type HomeBatteryChoice } from "../equipments/HomeBatteryDevices";
 import { TYPE_LABELS } from "../equipments/equipment-type-meta";
@@ -77,8 +73,8 @@ export function PlaceDevice({
   const [channel, setChannel] = useState("");
   const [batteryChoice, setBatteryChoice] = useState<HomeBatteryChoice | null>(null);
   const [another, setAnother] = useState(false);
-  /** The equipment made here, with what could not be connected to it yet. */
-  const [made, setMade] = useState<{ equipment: Equipment; left: PlannedBinding[] } | null>(null);
+  /** The equipment made here. */
+  const [made, setMade] = useState<Equipment | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
@@ -127,12 +123,9 @@ export function PlaceDevice({
       : [];
   const candidate = channels.find((c) => c.id === channel) ?? channels[0];
   // Without any of it, the equipment would show nothing and control nothing.
+  const chosen: Record<string, string> = candidate ? { [id]: candidate.id } : {};
   const plan =
-    details && type
-      ? computeBindingPlan([details], type, {
-          ...(candidate ? { candidateByDevice: { [id]: candidate.id } } : {}),
-        })
-      : [];
+    details && type ? computeBindingPlan([details], type, { candidateByDevice: chosen }) : [];
   const isBattery = type === "home_battery";
   // Spec 258: one battery per house, and a level alone is no battery.
   const firstBattery =
@@ -147,28 +140,10 @@ export function PlaceDevice({
     .map((d) => formatDataValue(d.value, d.unit))
     .join(", ");
 
-  /** One by one, to know which to try again. */
-  const connect = async (equipment: Equipment, wantedPlan: PlannedBinding[]) => {
-    const left: PlannedBinding[] = [];
-    for (const item of wantedPlan) {
-      const { failed } = await applyBindingPlan(equipment.id, [item]);
-      if (failed.length > 0) left.push(item);
-    }
-    setMade({ equipment, left });
-    await useEquipments.getState().fetchEquipments();
-  };
-
   // The list may not have it yet, or not be readable: it is there all the same.
   const shown: Equipment[] =
-    made && !equipments.some((e) => e.id === made.equipment.id)
-      ? [...equipments, made.equipment]
-      : equipments;
+    made && !equipments.some((e) => e.id === made.id) ? [...equipments, made] : equipments;
   if (shown.length > 0 && !another) {
-    const retry = async () => {
-      setSaving(true);
-      await connect(made!.equipment, made!.left);
-      setSaving(false);
-    };
     return (
       <div className="flex items-start gap-3 py-3">
         <CircleCheck size={18} strokeWidth={1.5} className="text-success shrink-0 mt-0.5" />
@@ -181,20 +156,7 @@ export function PlaceDevice({
               </span>
             </p>
           ))}
-          {made && made.left.length > 0 && (
-            <p className="text-caption text-warning-ink">{t("connections.addDevice.partial")}</p>
-          )}
           <div className="flex flex-wrap gap-x-4 mt-1">
-            {made && made.left.length > 0 && (
-              <button
-                type="button"
-                className={btnText}
-                disabled={saving}
-                onClick={() => void retry()}
-              >
-                {t("common.retry")}
-              </button>
-            )}
             <Link to={`/equipments/${shown[0].id}`} className={btnText}>
               {t("connections.addDevice.open")}
             </Link>
@@ -239,10 +201,12 @@ export function PlaceDevice({
         name: name.trim(),
         type,
         zoneId,
+        deviceIds: [id],
+        channels: chosen,
         ...(isBattery && batteryChoice?.invertDirection && { invertDirection: true }),
       });
       // From here it exists: whatever fails next, the form must not offer it again.
-      setMade({ equipment, left: plan });
+      setMade(equipment);
       onRoom(zoneId);
       setAnother(false);
       if (isRawName(device.name)) {
@@ -252,7 +216,7 @@ export function PlaceDevice({
           .updateDeviceName(id, name.trim())
           .catch(() => {});
       }
-      await connect(equipment, plan);
+      await useEquipments.getState().fetchEquipments();
     } catch (err) {
       setError(apiErrorText(err, t));
     }

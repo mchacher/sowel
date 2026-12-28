@@ -1580,13 +1580,10 @@ describe("EquipmentManager", () => {
       expect(data.temperature).toBe("charger_temperature");
       expect(data.status).toBe("status");
       // The vendor point named `vehicle` cannot take the alias from the
-      // contract point; its own key is that alias, so it is left unbound.
-      expect(data.vehicle).toBeUndefined();
-      expect(orders).toEqual({
-        charge: "state",
-        current: "charge_current",
-        plugInAction: "plugInAction",
-      });
+      // contract point: it is numbered, as the form does (spec 267).
+      expect(data.vehicle).toBe("vehicle_2");
+      // A setting of the charger is no longer bound, as in the form.
+      expect(orders).toEqual({ charge: "state", current: "charge_current" });
     });
 
     it.each([true, false])(
@@ -1848,8 +1845,8 @@ describe("EquipmentManager", () => {
         socTarget: "charge_limit",
         fuelAutonomy: "fuelAutonomy",
       });
-      // The maker point named `range` could not take the alias from the contract.
-      expect(data.range).toBeUndefined();
+      // The maker point named `range` cannot take the alias from the contract.
+      expect(data.range).toBe("range_2");
       // `charge_limit` is both a data and an order alias: separate tables.
       expect(orders).toEqual({
         lights: "wake",
@@ -2074,9 +2071,75 @@ describe("EquipmentManager", () => {
 
       // Nor by a type change.
       const sensor = manager.create({ name: "Capteur", type: "sensor", zoneId: zone.id });
-      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(EquipmentError);
+      const pack = seedDevice(db, {
+        dataKeys: [{ key: "p", type: "number", category: "battery_power" }],
+      });
+      manager.addDataBinding(sensor.id, pack.dataIds[0], "p");
+      expect(() => manager.update(sensor.id, { type: "home_battery" })).toThrow(
+        "A home battery already exists: Autre",
+      );
       manager.delete(other.id);
       expect(manager.update(sensor.id, { type: "home_battery" })!.type).toBe("home_battery");
+    });
+
+    describe("a change of type that a creation would refuse (spec 267)", () => {
+      const make = (type: EquipmentType, name: string = type) =>
+        manager.create({ name, type, zoneId: zoneManager.create({ name: `Z ${name}` }).id });
+      const refusal = (id: string, type: EquipmentType): string => {
+        const before = manager.getById(id);
+        try {
+          manager.update(id, { type, name: "Autre nom" });
+        } catch (err) {
+          expect(manager.getById(id)).toEqual(before);
+          return `${(err as EquipmentError).status} ${(err as EquipmentError).message}`;
+        }
+        return "accepted";
+      };
+
+      it.each([
+        ["main_energy_meter", "409 A main energy meter already exists"],
+        ["energy_production_meter", "409 A production energy meter already exists"],
+      ] as const)("a second %s", (type, message) => {
+        const first = make(type);
+        const other = make("energy_meter");
+        expect(refusal(other.id, type)).toBe(message);
+        // Two of them already, as some installations may have: the present type is accepted.
+        db.prepare("UPDATE equipments SET type = ? WHERE id = ?").run(type, other.id);
+        expect(manager.update(other.id, { type, name: "Deux" })!.name).toBe("Deux");
+        manager.delete(other.id);
+        manager.delete(first.id);
+        expect(manager.update(make("sensor").id, { type })!.type).toBe(type);
+      });
+
+      it("a home battery without the power of one, or on a meter another equipment reads", () => {
+        const clamp = seedDevice(db, {
+          dataKeys: [{ key: "power", type: "number", category: "power" }],
+        });
+        const meter = make("energy_meter");
+        const none =
+          "400 This equipment does not read a battery's power. Create a home battery from the device that measures it instead.";
+        expect(refusal(meter.id, "home_battery")).toBe(none);
+        const binding = manager.addDataBinding(meter.id, clamp.dataIds[0], "power");
+        // Under this name it would stay a consumption.
+        expect(refusal(meter.id, "home_battery")).toBe(none);
+        manager.removeDataBinding(meter.id, binding.id);
+        manager.addDataBinding(meter.id, clamp.dataIds[0], "battery_power");
+        const other = make("switch", "Prise");
+        manager.addDataBinding(other.id, clamp.dataIds[0], "power");
+        expect(refusal(meter.id, "home_battery")).toBe(
+          "409 This meter already feeds an equipment: Prise",
+        );
+        manager.delete(other.id);
+        expect(manager.update(meter.id, { type: "home_battery" })!.type).toBe("home_battery");
+      });
+
+      it("accepts the others as before", () => {
+        make("main_energy_meter");
+        const plug = make("switch");
+        for (const type of ["electric_vehicle", "gate", "energy_meter", "sensor"] as const) {
+          expect(manager.update(plug.id, { type })!.type).toBe(type);
+        }
+      });
     });
 
     it("never keeps an energy profile on a home battery (spec 258)", () => {

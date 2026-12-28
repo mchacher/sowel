@@ -201,5 +201,9 @@
   "media.key.channel_down": "Previous channel",
   "media.key.volume_up": "Volume up",
   "media.key.volume_down": "Volume down",
-  "media.mute": "Mute"
+  "media.mute": "Mute",
+  "equipments.gateCommand.title": "This command does not move the gate",
+  "equipments.gateCommand.repair": "It changes a setting of the module instead. To repair it, choose the gate's device again. The modes, recipes and buttons that use this gate will then really move it. Check them first.",
+  "equipments.gateCommand.ask": "It changes a setting of the module instead. An administrator can repair it.",
+  "equipments.changeDeviceNothing": "This equipment can use nothing of what you chose. Nothing was changed. Choose another device."
 }

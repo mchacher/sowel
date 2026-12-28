@@ -464,6 +464,39 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
   },
   "dimmable light on a two-channel dimmer": {
+    tile: [
+      '[254] | 100 | % >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100 | % >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    phone: "100% | , open details",
+    sheet: [
+      '[254] | 100% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+      '[254] | 100% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
+    ],
+    row: [
+      '[254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      'Light (Dimmable) | [254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [254] | 100% >> On: state="OFF"; slider: brightness=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [254] | 100% >> Off: state="ON"; slider: brightness=64',
+    ],
+    // The zone finds a brightness by its category, which the plugin does not give.
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "dimmable light on a two-channel dimmer, bound before 1.109": {
     tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
     phone: ["On | , open details", "Off | , open details"],
     sheet: [
@@ -745,7 +778,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Plug or relay | Controls | Off | Energy | Electrical metering | Power | 0 | W | Voltage | 230 | V | Current | 0 | A >> Off: state="ON"',
     ],
   },
-  "ESPHome relay": { like: "first channel of a Tasmota" },
+  "ESPHome relay": { like: "relay with a metering clamp" },
+  "ESPHome relay, bound before 1.109": { like: "first channel of a Tasmota" },
   "motion sensor": {
     tile: ["120 lx | Detected | 1 s", "40 lx | Clear"],
     phone: ["120 lx – Detected | , open details", "40 lx – Clear | , open details"],
@@ -1089,7 +1123,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zoneSheet:
       'Room | – | All heaters | Comfort | Eco | Frost protection | Off >> Comfort: allHeatersMode="comfort"; Eco: allHeatersMode="eco"; Frost protection: allHeatersMode="frost_protection"; Off: allHeatersMode="off"',
   },
-  "heater on a Tasmota relay": {
+  "heater on a Tasmota relay": { like: "heater on a relay" },
+  "heater on a Tasmota relay, bound before 1.109": {
     like: "heater on a relay",
     tile: ["Eco", "Comfort"],
     sheet: ["Eco | Open the page | ›", "Comfort | Open the page | ›"],
@@ -1375,6 +1410,22 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zoneSheet: "Room",
   },
   "water valve on a relay": {
+    tile: ['Open >> Turn off: state="OFF"', 'Closed >> Turn on: state="ON"'],
+    phone: ['Open | , toggle >> tap: state="OFF"', 'Closed | , toggle >> tap: state="ON"'],
+    row: [' >> Close: state="OFF"', ' >> Open: state="ON"'],
+    card: ['Water valve >> Close: state="OFF"', 'Water valve >> Open: state="ON"'],
+    page: [
+      'Water valve | Controls | Open >> Open: state="OFF"',
+      'Water valve | Controls | Closed >> Closed: state="ON"',
+    ],
+    zone: [
+      'Room | 1 | / | 1 | Close all >> Close all: state="OFF"',
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
+  },
+  "water valve on a relay, bound before 1.109": {
     tile: ["Open", "Closed"],
     phone: ["Open", "Closed"],
     row: "",
@@ -1830,8 +1881,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     row: [' >> Close: power1="OFF"', ' >> Open: power1="ON"'],
     card: ['Water valve >> Close: power1="OFF"', 'Water valve >> Open: power1="ON"'],
     page: [
-      'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: power1="OFF"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
-      'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: power1="ON"; Water for 31 min: power1={"power1":"ON","on_time":1860}',
+      'Water valve | Controls | Open >> Open: power1="OFF"',
+      'Water valve | Controls | Closed >> Closed: power1="ON"',
     ],
     zonePhone: "Room | , open details",
     zoneSheet: "Room",
