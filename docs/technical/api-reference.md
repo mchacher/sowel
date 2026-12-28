@@ -201,7 +201,7 @@ A device its integration no longer announces is kept, `offline`, while an equipm
 - A pool heat pump listens to the relay of the filtration pump: the one a `pool_pump` switches, or the first one.
 
 - **Settings are not bound** (`power_on_behavior`, `child_lock`). Add one with `POST /api/v1/equipments/:id/order-bindings` if you need it.
-- **Without `channels`**, what the form does not know how to use is bound too, under its own key: a clamp beside a relay, a module without categories, the orders and the measures of the plug behind a heater or a valve. A gate on a cover's module gets its open and close order as `command`. With `channels`, even empty, you get exactly what the form gives.
+- **Without `channels`**, what the form does not know how to use is bound too, under its own key: a clamp beside a relay, a module without categories, the orders and the measures of the plug behind a heater or a valve. A gate on a cover's module gets its open and close order as `command`. Before 1.109 it could be the position: a number sent to `command` no longer sets it, send it to the order that carries the position (`position`, `shutter_position`). A module with two motors gives no `command`, since nothing says which one is the gate: use the order of the motor. With `channels`, even empty, you get exactly what the form gives.
 - `POST` ignores an unknown device. `PUT` answers 404 for it, 400 when the devices give nothing this equipment can use, and 409 on an equipment of a Solite.
 - `PUT` replaces every binding, so custom aliases and history choices are lost.
 

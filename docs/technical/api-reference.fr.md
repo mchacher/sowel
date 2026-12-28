@@ -169,7 +169,7 @@ Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un 
 - Une pompe à chaleur de piscine écoute le relais de la pompe de filtration : celui qu'une `pool_pump` commande, ou le premier.
 
 - **Les réglages ne sont pas liés** (`power_on_behavior`, `child_lock`). Ajoutez-en un avec `POST /api/v1/equipments/:id/order-bindings` si vous en avez besoin.
-- **Sans `channels`**, ce que le formulaire ne sait pas utiliser est lié aussi, sous sa propre clé : une pince à côté d'un relais, un module sans catégories, les ordres et les mesures de la prise derrière un radiateur ou une vanne. Un portail sur un module de volet reçoit son ordre d'ouverture et de fermeture sous `command`. Avec `channels`, même vide, vous obtenez exactement ce que donne le formulaire.
+- **Sans `channels`**, ce que le formulaire ne sait pas utiliser est lié aussi, sous sa propre clé : une pince à côté d'un relais, un module sans catégories, les ordres et les mesures de la prise derrière un radiateur ou une vanne. Un portail sur un module de volet reçoit son ordre d'ouverture et de fermeture sous `command`. Avant la 1.109, ce pouvait être la position : un nombre envoyé à `command` ne la règle plus, envoyez-le à l'ordre qui porte la position (`position`, `shutter_position`). Un module à deux moteurs ne donne pas de `command`, car rien ne dit lequel est le portail : utilisez l'ordre du moteur. Avec `channels`, même vide, vous obtenez exactement ce que donne le formulaire.
 - `POST` ignore un appareil inconnu. `PUT` répond alors 404, 400 quand les appareils n'offrent rien d'utilisable à cet équipement, et 409 sur un équipement d'un Solite.
 - `PUT` remplace toutes les liaisons : les alias personnalisés et les choix d'historique sont perdus.
 
