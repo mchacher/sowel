@@ -613,22 +613,7 @@ export class EquipmentManager {
       throw new EquipmentError(`Invalid equipment type: ${input.type}`, 400);
     }
 
-    // Only one main_energy_meter allowed
-    if (input.type === "main_energy_meter") {
-      const existing = this.getAll().find((eq) => eq.type === "main_energy_meter");
-      if (existing) {
-        throw new EquipmentError("A main energy meter already exists", 409);
-      }
-    }
-
-    // Only one energy_production_meter allowed
-    if (input.type === "energy_production_meter") {
-      const existing = this.getAll().find((eq) => eq.type === "energy_production_meter");
-      if (existing) {
-        throw new EquipmentError("A production energy meter already exists", 409);
-      }
-    }
-
+    this.refuseSecondReferenceMeter(input.type);
     if (input.type === "home_battery") this.refuseSecondHomeBattery();
 
     // Validate zone exists
@@ -997,6 +982,12 @@ export class EquipmentManager {
 
     const enabled = input.enabled ?? existing.enabled === 1;
     if (newType === "home_battery" && enabled) this.refuseSecondHomeBattery(id);
+    // Spec 267 — what a creation refuses, a change of type refuses too. Only a
+    // real change: a client may send back the type the equipment has.
+    if (input.type !== undefined && input.type !== existing.type) {
+      this.refuseSecondReferenceMeter(input.type);
+      if (input.type === "home_battery") this.refuseTurningIntoBattery(id);
+    }
 
     this.stmts.updateEquipment.run({
       id,
@@ -1127,15 +1118,49 @@ export class EquipmentManager {
    * another equipment too, by its power or its energy counter, the charge would
    * count as something the house uses.
    */
-  private refuseSharedBatteryMeter(type: EquipmentType, deviceDataId: string): void {
-    const other = this.otherReader(type, deviceDataId);
+  private refuseSharedBatteryMeter(
+    type: EquipmentType,
+    deviceDataId: string,
+    exceptId?: string,
+  ): void {
+    const other = this.otherReader(type, deviceDataId, exceptId);
     if (other) {
       throw new EquipmentError(`This meter already feeds an equipment: ${other.name}`, 409);
     }
   }
 
-  /** Who reads the same cable, for a battery an equipment that is not one, and the reverse. */
-  private otherReader(type: EquipmentType, deviceDataId: string): Equipment | null {
+  /** The house has one main meter, and one production meter. */
+  private refuseSecondReferenceMeter(type: EquipmentType): void {
+    if (type !== "main_energy_meter" && type !== "energy_production_meter") return;
+    if (!this.getAll().some((eq) => eq.type === type)) return;
+    const name = type === "main_energy_meter" ? "main" : "production";
+    throw new EquipmentError(`A ${name} energy meter already exists`, 409);
+  }
+
+  /** Spec 267 — an equipment becomes a home battery with the power of one, that no other reads. */
+  private refuseTurningIntoBattery(id: string): void {
+    const rows = this.stmts.getDataBindingsByEquipment.all(id) as DataBindingRow[];
+    const isPower = ({ alias, device_data_id }: DataBindingRow) =>
+      (this.inferDataCategory("home_battery", alias, device_data_id) ??
+        this.stmts.deviceDataCategory.get(device_data_id)) === HOME_BATTERY_POWER_CATEGORY;
+    if (!rows.some(isPower)) {
+      throw new EquipmentError(
+        "This equipment does not read a battery's power. Create a home battery from the device that measures it instead.",
+        400,
+      );
+    }
+    for (const row of rows) this.refuseSharedBatteryMeter("home_battery", row.device_data_id, id);
+  }
+
+  /**
+   * Who reads the same cable, for a battery an equipment that is not one, and the
+   * reverse. `exceptId`: the equipment asking, when it reads it already.
+   */
+  private otherReader(
+    type: EquipmentType,
+    deviceDataId: string,
+    exceptId?: string,
+  ): Equipment | null {
     const data = this.stmts.dataOfSameDevice.all(deviceDataId) as {
       id: string;
       category: string;
@@ -1151,6 +1176,7 @@ export class EquipmentManager {
     for (const { id } of meterReadings(data, power)) {
       const readers = this.stmts.getDataBindingsByDeviceData.all(id) as DataBindingRow[];
       for (const { equipment_id } of readers) {
+        if (equipment_id === exceptId) continue;
         const other = this.getById(equipment_id);
         if (other && (other.type === "home_battery") !== (type === "home_battery")) return other;
       }
