@@ -442,6 +442,8 @@ Recipe packages reach shared utilities through `ctx.helpers` (the `RecipeHelpers
 
 The light helpers treat a light bound to several modules as one light (spec 266): it is on when one of its modules is, and every module is driven. `setLightsBrightness()` takes a value on the scale of the light's first dimmer, and the others get the same proportion of theirs. On an OFF, the first module goes last: a recipe that listens to the light's `state` finds the other modules off already. A recipe that sends its own orders reaches only the alias it names.
 
+These helpers return at once, before the outcome of the orders is known: the array `turnOnLights()` and `turnOffLights()` return names only the lights without an on/off order. When an order is refused or cannot be sent, Sowel writes it in the instance's log at level `error`, one line per module, for example `Living room (Ceiling relay, state_2) could not be turned on: Device timeout`. The other modules are still driven, and your recipe has nothing to log for it.
+
 `getSunlight(): { sunrise, sunset, isDaylight }` returns the current sun times (`"HH:MM"`, spec 023 offsets applied). Pair it with the `sunlight.changed` event to re-sync across days; fields are `null` when sun times are not yet computed or no home coordinates are configured.
 
 ### `getTariff()` — off-peak hours, read-only
