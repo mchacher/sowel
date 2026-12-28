@@ -4,8 +4,7 @@
 // `published` takes a device from the declarations recorded for the category
 // table (spec 268). The others are not recorded there: copied from a plugin's
 // own discovery code, `from` says where, in the versions published on
-// 2026-12-28. Former category names included (`light_state`, `light_toggle`:
-// packages released before Sowel 1.109.0 still send them).
+// 2026-12-28, under the category names of Sowel 1.110.0.
 //
 // Pure data, no import that runs: the interface's tests load this file too.
 // ============================================================
@@ -91,7 +90,7 @@ const TASMOTA = "tasmota 1.2.0, src/tasmota-parser.ts buildDiscoveredDevice";
 
 const z2mState = (key = "state"): [NetData, NetOrder] => [
   bool(key, "on_off_state", ON_OFF),
-  order(key, "boolean", "light_toggle", ON_OFF),
+  order(key, "boolean", "toggle_power", ON_OFF),
 ];
 const [stateData, stateOrder] = z2mState();
 const [l1Data, l1Order] = z2mState("state_l1");
@@ -104,7 +103,7 @@ const powerOnBehavior: [NetData, NetOrder] = [
 ];
 const tasmotaRelay = (n: number): [NetData, NetOrder] => [
   word(`power${n}`, "on_off_state", ["ON", "OFF"]),
-  order(`power${n}`, "enum", "light_toggle", { enumValues: ["ON", "OFF"] }),
+  order(`power${n}`, "enum", "toggle_power", { enumValues: ["ON", "OFF"] }),
 ];
 const tasmotaShutter = (name: string): { data: NetData[]; orders: NetOrder[] } => ({
   data: [num(`${name}_position`, "shutter_position", "%")],
@@ -488,7 +487,7 @@ export const DEVICES = {
   loraRelay: {
     from: `${LORA}, node with a declared category`,
     data: [word("R1", "on_off_state")],
-    orders: [order("R1", "enum", "light_toggle", { enumValues: ["ON", "OFF"] })],
+    orders: [order("R1", "enum", "toggle_power", { enumValues: ["ON", "OFF"] })],
     on: { R1: "ON" },
     off: { R1: "OFF" },
   },
@@ -700,11 +699,11 @@ export const DEVICES = {
   esphomeLight: {
     from: "esphome 0.2.0, src/esphome-map.ts describeEntity (Light)",
     data: [
-      bool("luce_studio", "light_state"),
+      bool("luce_studio", "on_off_state"),
       num("luce_studio_brightness", "light_brightness", "%"),
     ],
     orders: [
-      order("luce_studio", "boolean", "light_toggle"),
+      order("luce_studio", "boolean", "toggle_power"),
       order("luce_studio_brightness", "number", "set_brightness", PERCENT),
     ],
     on: { luce_studio: true, luce_studio_brightness: 50 },
@@ -766,7 +765,7 @@ export const DEVICES = {
     from: "zendure (unreleased), src/report.ts READINGS",
     data: [
       num("battery_power", "battery_power", "W"),
-      num("battery_level", "home_battery_level", "%"),
+      num("battery_level", "battery_level", "%"),
       num("temperature", "temperature_device", "°C"),
       num("pack_power", "generic", "W"),
       num("min_level", "generic", "%"),

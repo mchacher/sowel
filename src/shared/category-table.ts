@@ -288,7 +288,7 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
   appliance_state: {
     types: ["enum", "text"],
     values: APPLIANCE_STATE_VALUES,
-    // Older plugins put a pool heat pump's program here: it is read as it is.
+    // A maker's word that Sowel does not know is shown as it is.
     tolerant: true,
     meaning: "What a machine is doing.",
   },

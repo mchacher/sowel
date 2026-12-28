@@ -74,7 +74,8 @@ export const RECORDED = {
  * the host program (see `_source` in the file): 8 devices, the root and 3
  * rooms (Atelier, Garage, and Cave inside Garage), 8 equipments among which a
  * gate (with its derived `state` binding), a main energy meter, an awning, a
- * shutter, a light and two sensors.
+ * shutter, a light and two sensors. Its categories were renamed since, as a box
+ * of today sends them (specs 264 and 271).
  */
 export interface BoxSnapshot {
   devices: Record<string, unknown>[];

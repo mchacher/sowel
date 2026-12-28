@@ -47,12 +47,6 @@ import {
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import {
-  currentCategory,
-  currentOrderCategory,
-  FORMER_DATA_NAMES,
-  FORMER_ORDER_NAMES,
-} from "../shared/former-names.js";
-import {
   LAMP_ORDERS,
   markPlugOrders,
   ownOnOffFirst,
@@ -1552,63 +1546,6 @@ export class EquipmentManager {
     })();
     if (repaired > 0)
       this.logger.info({ repaired }, "Temperature and humidity categories repaired");
-  }
-
-  /**
-   * Specs 264 and 271: gives the readings and orders stored under a former name
-   * their category, and drops the overrides that stood in for the on/off
-   * (`appliance_state` on a thermostat, `generic` on a washer or a TV). At each
-   * startup, for the update and for the restore of an older backup, and before
-   * `repairMeasureCategories`, which reads the names given here. No table and no
-   * alias changes, so the previous version can start again on the result. Goes
-   * with `former-names.ts`.
-   */
-  repairFormerNames(): void {
-    const repaired = this.db.transaction(() => {
-      let count = 0;
-      const rename = this.db.prepare(
-        "UPDATE device_data SET category = ? WHERE category = ? AND type = ?",
-      );
-      const kinds = this.db.prepare("SELECT DISTINCT category, type FROM device_data").all() as {
-        category: string;
-        type: DataType;
-      }[];
-      for (const { category, type } of kinds) {
-        const current = currentCategory(category, type);
-        if (current !== category) count += rename.run(current, category, type).changes;
-      }
-      count += this.db
-        .prepare(
-          `UPDATE data_bindings SET category_override = NULL
-           WHERE category_override IN ('appliance_state', 'generic')
-             AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
-        )
-        .run().changes;
-      const renamed = [
-        ...FORMER_DATA_NAMES.flatMap((former) => {
-          // No type here: these names say the same whatever it is.
-          const current = currentCategory(former, "text");
-          return [
-            ["data_bindings", "category_override", current, former],
-            ["data_bindings", "user_category", current, former],
-          ];
-        }),
-        ...FORMER_ORDER_NAMES.flatMap((former) => {
-          const current = currentOrderCategory(former);
-          return [
-            ["device_orders", "category", current, former],
-            ["order_bindings", "category_override", current, former],
-          ];
-        }),
-      ];
-      for (const [table, column, current, former] of renamed) {
-        count += this.db
-          .prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`)
-          .run(current, former).changes;
-      }
-      return count;
-    })();
-    if (repaired > 0) this.logger.info({ repaired }, "Former category names repaired");
   }
 
   /**

@@ -111,8 +111,7 @@ const GUESSES: [
   EquipmentType[],
   (d: Described, has: (...c: DataCategory[]) => boolean) => boolean,
 ][] = [
-  // Before the thermostat, whose setpoint it shares, and the machines, whose state
-  // its older plugins borrow (#1506).
+  // Before the thermostat, whose setpoint it shares.
   [["pool_heat_pump"], (d) => isPoolHeatPumpDevice(d.data, d.orders ?? [])],
   [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
   [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],

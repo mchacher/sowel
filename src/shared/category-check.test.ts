@@ -169,34 +169,43 @@ describe("checkDeclaration (spec 268)", () => {
     });
 
     it("is fine with the state under another key, or a machine's state", () => {
-      for (const category of ["on_off_state", "appliance_state"]) {
-        expect(
-          found({ data: [{ key: "run", type: "boolean", category }], orders: [toggle] }),
-        ).toEqual([]);
+      for (const [type, category] of [
+        ["boolean", "on_off_state"],
+        ["enum", "appliance_state"],
+      ]) {
+        expect(found({ data: [{ key: "run", type, category }], orders: [toggle] })).toEqual([]);
       }
     });
   });
 
-  it("takes the names from before Sowel 1.109.0 as discovery does", () => {
+  it("corrects a device's own temperature as discovery does (spec 245)", () => {
+    expect(
+      checkDeclaration({
+        data: [{ key: "device_temperature", type: "boolean", category: "temperature" }],
+      }).map((f) => f.category),
+    ).toEqual(["temperature_device"]);
+  });
+
+  it("does not know the names dropped after specs 264 and 271 (#1615)", () => {
     expect(
       found({
         data: [
           { key: "state", type: "boolean", category: "light_state" },
           { key: "power", type: "boolean", category: "power" },
-          { key: "device_temperature", type: "number", category: "temperature", unit: "°C" },
         ],
-        orders: [
-          { key: "state", type: "boolean", category: "light_toggle" },
-          { key: "power", type: "boolean", category: "valve_toggle" },
-        ],
+        orders: [{ key: "state", type: "boolean", category: "light_toggle" }],
       }),
-    ).toEqual([]);
+    ).toEqual([
+      "error data state: unknown_category",
+      "error data power: type",
+      "error order state: unknown_category",
+    ]);
   });
 
   it("leaves the declaration as it is", () => {
     const device = Object.freeze({
       data: Object.freeze([
-        Object.freeze({ key: "state", type: "boolean", category: "light_state", unit: "x" }),
+        Object.freeze({ key: "state", type: "boolean", category: "on_off_state", unit: "x" }),
       ]),
     });
     const before = JSON.stringify(device);
@@ -211,8 +220,8 @@ describe("checkDeclaration (spec 268)", () => {
  * way of declaring a point, among the 4824 that Zigbee2MQTT knows.
  *
  * All 25 integrations of that day are here, with the one recipe that publishes a
- * reading. A new line below is a false warning in somebody's log, or a plugin
- * to fix.
+ * reading, under the category names of Sowel 1.110.0. A new line below is a
+ * false warning in somebody's log, or a plugin to fix.
  */
 describe("the published plugins", () => {
   const plugins = JSON.parse(
@@ -253,7 +262,6 @@ describe("the published plugins", () => {
   it("notes what is outside the contract and works", () => {
     expect(known("notice")).toEqual([
       "apsystems, micro-inverter: data signal (unit)",
-      "polytropic_master, heat pump: data mode (value)",
       "renault, car: data reported_at (unknown_type)",
       "simulator, metered_appliance: data state (value)",
       "simulator, simulation: order sim.ghost (unknown_type)",

@@ -43,11 +43,6 @@ import { isAnyLightOn, turnOnLights, turnOffLights, setLightsBrightness } from "
 import { createRecipeHistory } from "./recipe-history.js";
 import type { InfluxClient } from "../../core/influx-client.js";
 import { parseDuration, formatDuration } from "./duration.js";
-import {
-  currentCategory,
-  formerEquipmentView,
-  usesFormerNames,
-} from "../../shared/former-names.js";
 
 // ============================================================
 // Types
@@ -71,8 +66,6 @@ interface RunningInstance {
 
 export class RecipeManager {
   private registry = new Map<string, RegisteredRecipe>();
-  /** Recipes that read former category names, with the version they ask for (specs 264, 271). */
-  private readonly formerReaders = new Map<string, string | undefined>();
   /** Spec 214 — the publishing token of each instance's current start. */
   private publishTokens = new Map<string, object>();
   private running = new Map<string, RunningInstance>();
@@ -171,10 +164,7 @@ export class RecipeManager {
    * Register an external recipe from a recipe package.
    * Wraps the RecipeDefinition factory into the internal RegisteredRecipe format.
    */
-  registerExternal(
-    definition: RecipeDefinition,
-    meta: { icon?: string; sowelVersion?: string } = {},
-  ): void {
+  registerExternal(definition: RecipeDefinition, meta: { icon?: string } = {}): void {
     // Spec 214 — a declaration the core cannot honour keeps the recipe out,
     // rather than failing on every instance later.
     if (definition.publishes && definition.publishes.length > 0) {
@@ -184,10 +174,6 @@ export class RecipeManager {
       const invalid = checkPublishDeclaration(definition.publishes, equipmentSlots);
       if (invalid) throw new Error(`Recipe "${definition.id}" ${invalid}`);
     }
-    // A recipe written for an older Sowel looks for the names of its time.
-    if (usesFormerNames(meta.sowelVersion)) {
-      this.formerReaders.set(definition.id, meta.sowelVersion);
-    } else this.formerReaders.delete(definition.id);
     this.registry.set(definition.id, {
       info: {
         id: definition.id,
@@ -198,12 +184,7 @@ export class RecipeManager {
           ? { actions: definition.actions }
           : {}),
         ...(definition.publishes && definition.publishes.length > 0
-          ? {
-              publishes: definition.publishes.map((p) => ({
-                ...p,
-                category: currentCategory(p.category, p.type),
-              })),
-            }
+          ? { publishes: definition.publishes }
           : {}),
         // Spec 169 — carried verbatim, and only when declared: its absence is
         // what tells the Dashboard this recipe is not pinnable.
@@ -822,9 +803,7 @@ export class RecipeManager {
     const orderSource: OrderSource = { kind: "recipe", instanceId, recipeName, recipeId };
     return {
       eventBus: this.eventBus,
-      equipmentManager: this.formerReaders.has(recipeId)
-        ? formerEquipmentView(this.equipmentManager, this.formerReaders.get(recipeId))
-        : this.equipmentManager,
+      equipmentManager: this.equipmentManager,
       zoneManager: this.zoneManager,
       zoneAggregator: this.zoneAggregator,
       logger: this.logger.child({ instanceId }),

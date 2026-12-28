@@ -8,7 +8,6 @@
 // ============================================================
 
 import { METERING_CATEGORIES } from "../../shared/constants.js";
-import { currentCategory, currentOrderCategory } from "../../shared/former-names.js";
 import type {
   ComputedDataEntry,
   DataBindingWithValue,
@@ -132,7 +131,7 @@ export function deviceView(
         deviceId: name,
         key: d.key,
         type: d.type,
-        category: currentCategory(d.category, d.type),
+        category: d.category as DataCategory,
         value: storedValue(name, d.key, state),
         unit: d.unit,
         lastUpdated: now,
@@ -144,7 +143,7 @@ export function deviceView(
         deviceId: name,
         key: o.key,
         type: o.type,
-        category: currentOrderCategory(o.category),
+        category: o.category as OrderCategory | undefined,
         min: o.min,
         max: o.max,
         ...(o.step !== undefined ? { step: o.step } : {}),
@@ -297,7 +296,7 @@ export function equipmentView(
     ],
     orderBindings: markPlugOrders(equipment.type, orders.sort(byAlias), (device) => ({
       measures: declarationOf(device).data.some((d) =>
-        METERING_CATEGORIES.has(currentCategory(d.category, d.type)),
+        METERING_CATEGORIES.has(d.category as DataCategory),
       ),
       dims: declarationOf(device).orders.some((o) => LAMP_ORDERS.has(o.category ?? "")),
     })),

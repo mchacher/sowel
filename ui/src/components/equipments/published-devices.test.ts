@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import { resolve } from "node:path";
 import declarations from "../../../../src/shared/__fixtures__/plugin-declarations.json";
-import { currentCategory, currentOrderCategory } from "../../../../src/shared/former-names";
-import type { DataType, DeviceData, DeviceOrder, EquipmentType } from "../../types";
+import type { DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { computeBindingPlan } from "./bindingUtils";
 import { isCompatibleDevice, suggestedTypes } from "./device-types";
 import { TYPE_LABELS } from "./equipment-type-meta";
@@ -31,13 +30,9 @@ const stored = (name: string, d: Declared) => ({
   data: d.data.map((x) => ({
     ...x,
     id: x.key,
-    category: currentCategory(x.category ?? "generic", x.type as DataType),
+    category: x.category ?? "generic",
   })) as unknown as DeviceData[],
-  orders: (d.orders ?? []).map((x) => ({
-    ...x,
-    id: x.key,
-    category: currentOrderCategory(x.category),
-  })) as unknown as DeviceOrder[],
+  orders: (d.orders ?? []).map((x) => ({ ...x, id: x.key })) as unknown as DeviceOrder[],
 });
 
 it("the published devices become the same equipments, with the same bindings", async () => {

@@ -50,7 +50,6 @@ import type {
   PowerSource,
 } from "../shared/types.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
-import { currentCategory, currentOrderCategory } from "../shared/former-names.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import { EQUIPMENT_FAMILIES } from "../shared/constants.js";
 import type { AnnexResponse } from "./annex-client.js";
@@ -253,10 +252,7 @@ function parseDevice(raw: unknown): BoxDevice | null {
     data.push({
       key,
       type,
-      category: currentCategory(
-        correctMeasureCategory(key, (str(d.category) ?? "generic") as DataCategory),
-        type,
-      ),
+      category: correctMeasureCategory(key, (str(d.category) ?? "generic") as DataCategory),
       unit: optStr(d.unit),
       value: d.value,
     });
@@ -270,7 +266,7 @@ function parseDevice(raw: unknown): BoxDevice | null {
     orders.push({
       key,
       type,
-      category: currentOrderCategory(str(o.category)),
+      category: str(o.category),
       min: num(o.min),
       max: num(o.max),
       step: num(o.step),

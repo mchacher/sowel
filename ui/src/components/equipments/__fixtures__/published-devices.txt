@@ -200,11 +200,10 @@ vmc: low <- power (on_off_state, H); > low <- power (toggle_power)
 weather: insideTemperature (temperature, H); outsideTemperature (temperature_outdoor, H)
 
 # polytropic_master, heat pump
-suggested: pool_heat_pump, thermostat, washing_machine, appliance, sensor, weather
-appliance, washing_machine: state <- mode (appliance_state)
-pool_heat_pump: temperature <- water_temperature (temperature_water, H); outdoor_temperature (temperature_outdoor, H); mode (appliance_state); setpoint (setpoint, H); > setpoint (set_setpoint)
+suggested: pool_heat_pump, thermostat, sensor, weather
+pool_heat_pump: temperature <- water_temperature (temperature_water, H); outdoor_temperature (temperature_outdoor, H); mode (operation_mode, H); setpoint (setpoint, H); > setpoint (set_setpoint)
 sensor: water_temperature (temperature_water, H)
-thermostat: outsideTemperature <- outdoor_temperature (temperature_outdoor, H); setpoint (setpoint, H); > setpoint (set_setpoint)
+thermostat: outsideTemperature <- outdoor_temperature (temperature_outdoor, H); operationMode <- mode (operation_mode, H); setpoint (setpoint, H); > setpoint (set_setpoint)
 weather: outdoor_temperature (temperature_outdoor, H)
 
 # renault, car

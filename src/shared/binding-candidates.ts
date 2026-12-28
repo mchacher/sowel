@@ -881,10 +881,7 @@ export function inferDataBindingCategory(
   ) {
     return HOME_BATTERY_POWER_CATEGORY;
   }
-  // Spec 271: one name for two things, that only the type tells apart.
-  if (equipmentType === "pool_heat_pump" && deviceCategory === "appliance_state") {
-    return "operation_mode";
-  }
+  // Spec 271: the plugin sees a motor, only the type tells it moves a door.
   if (OPENING_TYPES.has(equipmentType) && alias === "state" && deviceCategory === "generic") {
     return "opening_state";
   }
@@ -895,7 +892,7 @@ export function inferDataBindingCategory(
   return null;
 }
 
-/** Whose end state the older plugins declare `generic`. */
+/** Whose end state the plugin declares `generic`: it does not know what the motor moves. */
 const OPENING_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(["door", "window"]);
 
 /** The overrides given above that follow the device: the startup repair keeps them right. */

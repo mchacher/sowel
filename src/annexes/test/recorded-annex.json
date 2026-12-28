@@ -22,7 +22,7 @@
           "id": "887961e6-2fc8-4f3e-a870-7195b8e8d680",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": false,
           "lastUpdated": "2026-12-03T00:05:03.444Z"
         }
@@ -33,7 +33,7 @@
           "id": "5d9dfb0f-971d-441a-b77c-2b49d14ba9f3",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle",
+          "category": "toggle_power",
           "valueOn": "ON",
           "valueOff": "OFF"
         }
@@ -60,7 +60,7 @@
           "id": "2fb4f846-98e0-4bba-92b8-0e3b500d57c9",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": true,
           "lastUpdated": "2026-12-03T00:05:03.444Z"
         }
@@ -71,7 +71,7 @@
           "id": "f2b62ba9-e208-49bc-bfb7-6c74ac5c8dec",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle",
+          "category": "toggle_power",
           "valueOn": "ON",
           "valueOff": "OFF"
         }
@@ -192,7 +192,7 @@
           "id": "1c792a9e-42de-431f-b2ec-11d5ec18fd7f",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": true,
           "lastUpdated": "2026-12-03T00:05:13.446Z"
         },
@@ -243,7 +243,7 @@
           "id": "ab6126fb-899e-4823-bb6c-499926bcc69a",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle",
+          "category": "toggle_power",
           "valueOn": "ON",
           "valueOff": "OFF"
         }
@@ -465,7 +465,7 @@
           "deviceName": "PLG01 2054",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": true,
           "lastUpdated": "2026-12-03T00:05:13.446Z",
           "lastChanged": "2026-12-03T00:05:13.446Z",
@@ -546,7 +546,7 @@
           "deviceName": "PLG01 2054",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle"
+          "category": "toggle_power"
         }
       ],
       "status": "online",
@@ -659,7 +659,7 @@
           "deviceName": "ZBMINIR2 2050",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": false,
           "lastUpdated": "2026-12-03T00:05:03.444Z",
           "lastChanged": "2026-12-03T00:05:03.444Z",
@@ -676,7 +676,7 @@
           "deviceName": "ZBMINIR2 2050",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle"
+          "category": "toggle_power"
         }
       ],
       "status": "online"
@@ -699,7 +699,7 @@
           "deviceName": "",
           "key": "gate_state",
           "type": "enum",
-          "category": "gate_state",
+          "category": "opening_state",
           "value": "closed",
           "lastUpdated": "2026-12-03T00:05:27.571Z",
           "lastChanged": "2026-12-03T00:05:27.571Z",
@@ -714,7 +714,7 @@
           "deviceName": "ZBMINIR2 2051",
           "key": "state",
           "type": "boolean",
-          "category": "light_state",
+          "category": "on_off_state",
           "value": true,
           "lastUpdated": "2026-12-03T00:05:03.444Z",
           "lastChanged": "2026-12-03T00:05:03.444Z",
@@ -778,7 +778,7 @@
           "deviceName": "ZBMINIR2 2051",
           "key": "state",
           "type": "boolean",
-          "category": "light_toggle"
+          "category": "toggle_power"
         }
       ],
       "status": "online"

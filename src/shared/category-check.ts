@@ -14,7 +14,6 @@ import {
   type OrderCategoryRule,
 } from "./category-table.js";
 import { ALIAS_DEFAULTS_OFF } from "./history-defaults.js";
-import { currentCategory, currentOrderCategory } from "./former-names.js";
 import { isPoolHeatPumpDevice } from "./pool-heat-pump.js";
 import { correctMeasureCategory } from "./measure-categories.js";
 import type { DataCategory, DataType } from "./types.js";
@@ -41,7 +40,7 @@ export interface DeclarationFinding {
   level: FindingLevel;
   side: "data" | "order";
   key: string;
-  /** The category as Sowel stores it, former names translated (spec 264). */
+  /** The category as Sowel stores it. */
   category: string | undefined;
   message: string;
 }
@@ -100,18 +99,12 @@ function orderRule(category: string): OrderCategoryRule | undefined {
 const quoted = (words: readonly string[]) => words.map((w) => `"${w}"`).join(", ");
 
 export function checkDeclaration(device: DeclaredDevice): DeclarationFinding[] {
-  // The same translation as at discovery: a former name is not a mistake.
+  // The same correction as at discovery (spec 245).
   const data = (device.data ?? []).map((d) => ({
     ...d,
-    category: currentCategory(
-      correctMeasureCategory(d.key, d.category as DataCategory),
-      d.type as DataType,
-    ) as string | undefined,
+    category: correctMeasureCategory(d.key, d.category as DataCategory) as string | undefined,
   }));
-  const orders = (device.orders ?? []).map((o) => ({
-    ...o,
-    category: currentOrderCategory(o.category) as string | undefined,
-  }));
+  const orders = device.orders ?? [];
 
   // Its contract takes the maker's words, where a thermostat's has a closed list.
   const anyMode = isPoolHeatPumpDevice(data, orders);

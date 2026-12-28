@@ -23,7 +23,7 @@ const heatPump = (shown: number | null) =>
     status: "online",
     dataBindings: [
       { id: "t", alias: "temperature", category: "temperature_water", value: 10.5 },
-      { id: "m", alias: "mode", category: "appliance_state", value: "SMART" },
+      { id: "m", alias: "mode", category: "operation_mode", value: "SMART" },
     ],
     orderBindings: [],
     computedData: [{ alias: "effective_water_temperature", value: shown, unit: "°C" }],
