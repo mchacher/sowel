@@ -23,6 +23,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - **Vos propres scripts sur l'API** : une lampe, une prise ou une pompe donne maintenant son état sous `on_off_state` au lieu de `light_state`, et reçoit l'ordre `toggle_power` au lieu de `light_toggle` (spec 264).
 - **Une serrure Zigbee ajoutée comme prise garde sa liaison**, et « Éteindre » la déverrouille. Retirez cette liaison à la main. Le prochain plugin Zigbee2MQTT ne propose plus une serrure comme prise.
 - **Une TV liée à une prise de mesure** : regardez ses **Commandes**, car `state` peut être la prise et couper son courant. La page [Équipements](user/equipments.md) dit comment la retirer.
+- **Une lampe derrière un relais ESPHome ou Smart Life** suit maintenant les ordres « toutes les lumières », comme les autres (spec 264).
 - **Une lampe liée à plusieurs modules, ou à plusieurs voies d'un relais, est maintenant commandée en entier** (#1626). Une prise qui ne mesure rien, liée avec une ampoule connectée, compte comme l'un d'eux, donc « Éteindre » la coupe : activez « Mesures seules » sur sa page. Les recettes « Minuterie » et « Programmation horaire » ne commandent encore que le premier module, jusqu'à leur prochaine version.
 - **Revenir à une version plus ancienne** supprime les appareils absents à ce moment-là, avec leurs liaisons. Gardez la sauvegarde faite avant la mise à jour.
 
@@ -53,6 +54,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Fix (interface) : **un détecteur de fumée ou de fuite qui n'a jamais rien envoyé affiche un tiret** (#1632) au lieu de « OK ».
 - Fix (interface) : **les tuiles des vannes et des chauffe-eau commandent la bonne chose** (#1628). Sur ordinateur, un clic pouvait changer un réglage de la vanne au lieu de l'ouvrir.
 - Fix (interface) : **un portail à deux contacts est ouvert dès que l'un des deux l'est**, et fermé seulement quand les deux le disent (#1628). Un portail avec ouvrir, fermer et stop mais sans contact n'a plus de bouton actif sur la page de la pièce : passez par sa fiche ou sa tuile.
+- La marche et l'arrêt des lave-linge, sèche-linge, thermostats et poêles sont maintenant gardés dans l'historique par défaut, comme ceux des lampes (spec 264).
 - Fix (interface) : les courbes des contacts n'inversent plus ouvert et fermé (#1628).
 - Fix (énergie) : **la puissance en direct d'un compteur Legrand est celle affichée et utilisée pour le surplus**, et non plus sa moyenne sur une demi-heure, et un compteur qui ne répond plus est compté pendant une heure au plus (#1628, #1645).
 - Fix (équipements) : quand une intégration revient après une coupure, **un ordre resté en attente ne déclenche plus de fausse alerte** (#1589), par exemple sur un thermostat dont une pince mesure la consommation.

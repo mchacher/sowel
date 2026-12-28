@@ -23,6 +23,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - **Your own scripts on the API**: a lamp, a plug or a pump now reports its on/off as `on_off_state` instead of `light_state`, and takes the order `toggle_power` instead of `light_toggle` (spec 264).
 - **A Zigbee lock added as a plug keeps its binding**, and « Turn off » unlocks it. Remove that binding by hand. The next Zigbee2MQTT plugin no longer offers a lock as a plug.
 - **A TV with a metering plug bound to it**: look at its **Commands**, since `state` may be the plug and cut its power. The [Equipments](user/equipments.md) page says how to remove it.
+- **A lamp behind an ESPHome or Smart Life relay** is now switched by the « all lights » orders, like the others (spec 264).
 - **A light bound to several modules, or to several channels of a relay, is now driven whole** (#1626). A plug that does not measure, bound with a smart bulb, counts as one of them, so « Turn off » cuts it: turn on « Measures only » on its page. The « Auto-off timer » and « Schedule On/Off » recipes still switch the first module only, until their next version.
 - **Going back to an older version** deletes the devices that are missing at that moment, with their bindings. Keep the backup made before the update.
 
@@ -53,6 +54,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Fix (ui): **a smoke or leak detector that never reported shows a dash** (#1632) instead of « OK ».
 - Fix (ui): **the tiles of water valves and water heaters switch the right thing** (#1628). On a computer, a click could change a setting of the valve instead of opening it.
 - Fix (ui): **a gate with two contacts is open as soon as one of them is**, and closed only when both say so (#1628). A gate with open, close and stop but no contact has no active button on the room page any more: use its own page or its tile.
+- The on/off of washers, dryers, thermostats and stoves is now kept in the history by default, like that of lamps (spec 264).
 - Fix (ui): the curves of contacts no longer swap open and closed (#1628).
 - Fix (energy): **the live power of a Legrand meter is the one shown and used for the surplus**, no longer its half-hour average, and a meter that stopped answering is counted for an hour at most (#1628, #1645).
 - Fix (equipments): when an integration comes back after an outage, **an order that was waiting no longer raises a false alarm** (#1589), for instance on a thermostat whose consumption is measured by a clamp.
