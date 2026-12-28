@@ -40,6 +40,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 **Corrections**
 
 - Fix (appareils) : **un appareil renommé dans Zigbee2MQTT garde ses équipements** (spec 265, #1638), et un appareil utilisé n'est plus supprimé quand son intégration ne le liste plus. Il s'affiche hors ligne jusqu'à son retour. Une liaison qui ne reçoit plus rien le dit au bout d'un jour.
+- Fix (équipements) : **un portail ne bouge plus tout seul** (#1638). Un appui sur un portail commandé par un simple relais, pendant que ce relais était hors ligne, pouvait partir à son retour, jusqu'à une heure plus tard.
 - Fix (interface) : **un détecteur de fumée ou de fuite qui n'a jamais rien envoyé affiche un tiret** (#1632) au lieu de « OK ».
 - Fix (interface) : **les tuiles des vannes et des chauffe-eau commandent la bonne chose** (#1628). Sur ordinateur, un clic pouvait changer un réglage de la vanne au lieu de l'ouvrir.
 - Fix (interface) : **un portail à deux contacts est ouvert dès que l'un des deux l'est**, et fermé seulement quand les deux le disent (#1628). Un portail avec ouvrir, fermer et stop mais sans contact n'a plus de bouton actif sur la page de la pièce : passez par sa fiche ou sa tuile.
