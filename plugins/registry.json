@@ -3349,11 +3349,11 @@
     "icon": "Plug",
     "author": "luca95b",
     "repo": "luca95b/sowel-plugin-smart-life",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "tags": ["tuya", "smart-life", "cloud", "local", "plug", "thermostat", "energy"],
     "sowelVersion": ">=1.102.1",
     "owner": "luca95b",
-    "sha256": "80f228ade0469c63038524e69584b1ccce72e60d75981a603d2ec8227193d4fc",
+    "sha256": "82fa4d4309068a3d55fca1c308f44b6ff07eec4d88a0e9369b4ea4672b7b2f77",
     "connection": {
       "name": {
         "en": "Smart Life / Tuya",
