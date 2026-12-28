@@ -366,35 +366,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1642",
     today:
-      "The zone tile of the lights takes every dimmer for a 0 to 254 one: a light at 40 % reads 16 %, and a quarter of the slider sends 64 to a lamp that counts in percent.",
-    expected: "Each lamp's own scale, as its own surfaces do.",
-    surfaces: {
-      "dimmable Legrand light": {
-        zone: "Room | [40] | 16 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [40] | 16% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [40] | 16% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-      "dimmable ESPHome light": {
-        zone: "Room | [50] | 20 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-      "dimmable ESPHome light, created by the API": {
-        zone: "Room | [50] | 20 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        zoneSheet: [
-          "Room | 1 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-          "Room | 0 | / | 1 | lights | [50] | 20% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1642",
-    today:
       "A zone offers « Turn on » to thermostats that have no switch, and sends STOP to a shutter that has none.",
     expected: "A zone offers and sends what its equipments accept.",
     surfaces: {

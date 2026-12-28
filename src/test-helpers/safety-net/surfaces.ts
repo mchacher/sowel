@@ -114,6 +114,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Light (Dimmable) | Controls | Off | Brightness | [40] | 40% >> Off: state="ON"; slider: brightness=25',
     ],
     zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zone: "Room | [40] | 40 | % >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [40] | 40% | All lights on | All lights off >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [40] | 40% | All lights on | All lights off >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
   },
   "dimmable ESPHome light": {
     tile: [
@@ -138,6 +143,11 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Light (Dimmable) | Controls | Off | Brightness | [50] | 50% >> Off: state="ON"; slider: brightness=25',
     ],
     zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zone: "Room | [50] | 50 | % >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [50] | 50% | All lights on | All lights off >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [50] | 50% | All lights on | All lights off >> slider: allLightsBrightness=25; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
   },
   "colour light": {
     tile: [

@@ -31,9 +31,7 @@ import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import {
   brightnessBindingOf,
-  countsAsLit,
   coverPositionBinding,
-  findDataByCategory,
   findOrderByCategory,
   isSwitchedOn,
 } from "../equipments/bindingUtils";
@@ -77,6 +75,7 @@ import {
   PoolCoverIcon,
 } from "./WidgetIcons";
 import { CUSTOM_ICON_REGISTRY, customIconProps, shutterLevel } from "./widget-icons";
+import { dimZone, zoneLights } from "./zone-lights";
 import { summarizeZoneSensors } from "./zone-sensors";
 import { BottomSheet } from "./BottomSheet";
 import { resolveWidgetPresentation } from "./presentation/resolveWidgetPresentation";
@@ -912,39 +911,16 @@ function ZoneLightsDetail({
   const { t } = useTranslation();
   const slider = useSliderOverride();
 
-  const { onCount, allDimmable, avgBrightness } = useMemo(() => {
-    let on = 0;
-    let dimmableCount = 0;
-    const brightnessValues: number[] = [];
-    for (const eq of equipments) {
-      if (countsAsLit(eq)) on++;
-      if (eq.type === "light_dimmable" || eq.type === "light_color") {
-        dimmableCount++;
-        const bb = findDataByCategory(eq.dataBindings, ["light_brightness"]);
-        if (bb && typeof bb.value === "number") brightnessValues.push(bb.value);
-      }
-    }
-    const avg =
-      brightnessValues.length > 0
-        ? Math.round(brightnessValues.reduce((a, b) => a + b, 0) / brightnessValues.length)
-        : null;
-    return {
-      onCount: on,
-      allDimmable: equipments.length > 0 && dimmableCount === equipments.length,
-      avgBrightness: avg,
-    };
-  }, [equipments]);
+  const summary = useMemo(() => zoneLights(equipments), [equipments]);
+  const { onCount, allDimmable, scale, avgBrightness } = summary;
 
   const anyOn = onCount > 0;
   const displayBrightness = slider.displayValue(avgBrightness);
   const brightnessPct =
-    displayBrightness !== null ? Math.round((displayBrightness / 254) * 100) : null;
+    displayBrightness !== null ? brightnessPercent(displayBrightness, scale) : null;
 
   const handleBrightnessCommit = () =>
-    slider.onCommit((v) => {
-      onCommand("allLightsBrightness", v);
-      return Promise.resolve();
-    });
+    slider.onCommit((v) => dimZone(equipments, summary, v, onCommand));
 
   if (equipments.length === 0) return null;
 
@@ -962,8 +938,8 @@ function ZoneLightsDetail({
         <div className="flex items-center gap-3">
           <input
             type="range"
-            min={0}
-            max={254}
+            min={scale.min}
+            max={scale.max}
             value={displayBrightness}
             onPointerDown={slider.onStart}
             onChange={(e) => slider.onChange(Number(e.target.value))}

@@ -6,6 +6,7 @@
 export {
   ZIGBEE_BRIGHTNESS_SCALE,
   brightnessPercent,
+  brightnessRaw,
   brightnessScale,
 } from "../../../src/shared/brightness";
 export type { BrightnessScale } from "../../../src/shared/brightness";
