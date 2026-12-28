@@ -745,7 +745,10 @@ export const CASES: readonly NetCase[] = [
     name: "heater on a Tasmota relay",
     type: "heater",
     devices: ["tasmotaRelay"],
-    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+    bindings: {
+      data: ["state <- tasmotaRelay.power1 (on_off_state)"],
+      orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+    },
   },
   {
     name: "water heater",
@@ -1135,7 +1138,10 @@ export const CASES: readonly NetCase[] = [
     name: "water valve on a relay",
     type: "water_valve",
     devices: ["tasmotaRelay"],
-    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+    bindings: {
+      data: ["state <- tasmotaRelay.power1 (on_off_state)"],
+      orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+    },
   },
   {
     name: "pump of the pool",
@@ -1882,6 +1888,16 @@ export const INSTALLED: readonly NetEquipment[] = [
       ],
     },
   },
+  {
+    name: "heater on a Tasmota relay, bound before 1.109",
+    type: "heater",
+    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+  },
+  {
+    name: "water valve on a relay, bound before 1.109",
+    type: "water_valve",
+    bindings: { data: ["state <- tasmotaRelay.power1 (on_off_state)"], orders: [] },
+  },
 ];
 
 export const EQUIPMENTS: readonly NetEquipment[] = [...CASES, ...INSTALLED];
@@ -1920,5 +1936,13 @@ export const OFFERED_BINDINGS: Record<string, Bindings> = {
   "air conditioner beside its metering plug, created by the API": {
     data: ["power_2 <- z2mPlug.power (power)"],
     orders: [],
+  },
+  "heater on a Tasmota relay, bound before 1.109": {
+    data: [],
+    orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
+  },
+  "water valve on a relay, bound before 1.109": {
+    data: [],
+    orders: ["state <- tasmotaRelay.power1 (toggle_power)"],
   },
 };

@@ -402,22 +402,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   },
   {
     issue: "#1642",
-    today:
-      "A valve or a heater on a Tasmota relay gets its reading and no order: it cannot be commanded.",
-    expected: "The order is bound as `state`.",
-    uiPlans: {
-      "heater on a Tasmota relay": {
-        data: ["state <- tasmotaRelay.power1 (on_off_state)"],
-        orders: [],
-      },
-      "water valve on a relay": {
-        data: ["state <- tasmotaRelay.power1 (on_off_state)"],
-        orders: [],
-      },
-    },
-  },
-  {
-    issue: "#1642",
     today: "A Zigbee module with two motors: nothing is bound.",
     expected: "The form offers its two motors.",
     uiPlans: { "shutter on a two-motor Zigbee module": { data: [], orders: [] } },

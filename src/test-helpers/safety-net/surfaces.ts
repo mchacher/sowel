@@ -981,7 +981,8 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zoneSheet:
       'Room | – | All heaters | Comfort | Eco | Frost protection | Off >> Comfort: allHeatersMode="comfort"; Eco: allHeatersMode="eco"; Frost protection: allHeatersMode="frost_protection"; Off: allHeatersMode="off"',
   },
-  "heater on a Tasmota relay": {
+  "heater on a Tasmota relay": { like: "heater on a relay" },
+  "heater on a Tasmota relay, bound before 1.109": {
     like: "heater on a relay",
     tile: ["Eco", "Comfort"],
     sheet: ["Eco | Open the page | ›", "Comfort | Open the page | ›"],
@@ -1267,6 +1268,22 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zoneSheet: "Room",
   },
   "water valve on a relay": {
+    tile: ['Open >> Turn off: state="OFF"', 'Closed >> Turn on: state="ON"'],
+    phone: ['Open | , toggle >> tap: state="OFF"', 'Closed | , toggle >> tap: state="ON"'],
+    row: [' >> Close: state="OFF"', ' >> Open: state="ON"'],
+    card: ['Water valve >> Close: state="OFF"', 'Water valve >> Open: state="ON"'],
+    page: [
+      'Water valve | Controls | Open | Duration | [10] | min | Water for 10 min >> Open: state="OFF"; Water for 31 min: state={"power1":"ON","on_time":1860}',
+      'Water valve | Controls | Closed | Duration | [10] | min | Water for 10 min >> Closed: state="ON"; Water for 31 min: state={"power1":"ON","on_time":1860}',
+    ],
+    zone: [
+      'Room | 1 | / | 1 | Close all >> Close all: state="OFF"',
+      "Room | 0 | / | 1 | Close all",
+    ],
+    zonePhone: "Room | , open details",
+    zoneSheet: "Room",
+  },
+  "water valve on a relay, bound before 1.109": {
     tile: ["Open", "Closed"],
     phone: ["Open", "Closed"],
     row: "",

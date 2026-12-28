@@ -128,3 +128,25 @@ describe("the brightness of a dimmer with several channels", () => {
     ]);
   });
 });
+
+describe("a heater or a valve on a relay", () => {
+  it.each(["heater", "water_valve"] as const)("%s: takes the only on/off order", (type) => {
+    expect(orders(type, device({ relay_x: "toggle_power", setting: undefined }))).toEqual([
+      "state <- relay_x",
+    ]);
+  });
+
+  it.each(["heater", "water_valve"] as const)("%s: chooses none of several", (type) => {
+    expect(orders(type, device({ power1: "toggle_power", power2: "toggle_power" }))).toEqual([]);
+    expect(orders(type, device({ state: "toggle_power", power2: "toggle_power" }))).toEqual([
+      "state <- state",
+    ]);
+  });
+
+  it("leaves a pilot-wire module as it is", () => {
+    const wire = deviceView("z2mPilotWire");
+    const relay = { ...wire.orders[0]!, id: "relay", key: "power1", category: "toggle_power" };
+    const withRelay = { ...wire, orders: [...wire.orders, relay as DeviceOrder] };
+    expect(orders("heater", withRelay)).toEqual(orders("heater", wire));
+  });
+});

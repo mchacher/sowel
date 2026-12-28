@@ -716,10 +716,16 @@ export function computeBindingPlan(
         resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category),
       );
     }
+    // Spec 267 — a heater or a valve on a relay takes its on/off order whatever
+    // its key (Tasmota's `power1`). With several, nothing says which one.
+    const onOffOrders = device.orders.filter((o) => o.category === "toggle_power");
+    const takesOnlyOnOff =
+      (equipmentType === "heater" || equipmentType === "water_valve") && onOffOrders.length === 1;
     for (const order of contractFirst(device.orders)) {
       const relevant = pilot
         ? pilot.orderKeys.includes(order.key)
-        : isRelevantOrder(order.key, equipmentType, order.category);
+        : isRelevantOrder(order.key, equipmentType, order.category) ||
+          (takesOnlyOnOff && order === onOffOrders[0]);
       if (!relevant) continue;
       // Spec 264 — the plug's relay never takes the alias of the machine's own order.
       const plugRelay =
