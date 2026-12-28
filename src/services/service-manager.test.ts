@@ -1592,6 +1592,21 @@ describe("ServiceManager", () => {
       expect(tokens()).toHaveLength(1);
     });
 
+    it("has one live token, the one given, when an update replacing a deleted one is undone", async () => {
+      const id = await install(other);
+      const first = given();
+      auth.deleteApiToken(tokens()[0].id, other);
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      failNextStart();
+      await (
+        await manager.update(id, {}, admin)
+      ).done;
+      expect(manager.get(id).version).not.toBe("99.0.0");
+      expect(tokens()).toHaveLength(1);
+      expect(given()).not.toBe(first);
+      expect(auth.verifyApiToken(given())?.userId).toBe(admin);
+    });
+
     it("revokes it when the new version asks for none", async () => {
       const id = await install(other);
       entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
