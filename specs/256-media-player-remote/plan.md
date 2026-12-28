@@ -64,6 +64,7 @@
 | `MediaPlayerControls`        | Five taps on + with `set_volume`; with keys only                   | One order; five                                                  |
 | `MediaPlayerControls`        | Volume from −80 to −15 dB by 0.5; without a unit                   | « −30.5 dB », stops at −15; bare number                          |
 | `MediaPlayerControls`        | TV off                                                             | Power and source act, the rest is disabled                       |
+| `MediaPlayerControls`        | A level set while muted; the same when the level fails             | Level, then unmute; no unmute                                    |
 | `MediaPlayerControls`        | Two digits in a row; a key waiting behind one that fails           | One after the other; dropped                                     |
 | `MediaPlayerControls`        | An unknown key in `enumValues`                                     | Not shown                                                        |
 | `MediaPlayerControls`        | Samsung TV bound before this spec                                  | Power, five sources, mute                                        |

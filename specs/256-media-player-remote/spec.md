@@ -98,6 +98,8 @@ One dropdown lists the `enumValues` of the `set_input` order, in the plugin's or
 
 − and + around the current level, then mute. No slider: a stray touch must not make the volume jump. _(Question 2, with FR8.)_
 
+A level set while the sound is muted ends the mute: the level goes first, then the mute order.
+
 - With `set_volume`, the level moves at once and **one** order leaves after the last tap, as for a setpoint (spec 196).
 - Without it, `volume_up` and `volume_down` are sent, one per tap.
 - The level is shown with the order's `unit` when it declares one (« −30.5 dB »), and as a bare number otherwise. It is never rounded more than its `step`: elsewhere Sowel writes whole decibels. Negative values and half steps work: an AV receiver goes from −80 dB up by 0.5.

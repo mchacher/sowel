@@ -326,7 +326,7 @@ TV, barre de son, ampli AV, ou autre appareil multimédia (par ex. TV Samsung Sm
 La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md) portent la même télécommande. Elle ne montre que ce que l'appareil et son plugin proposent.
 
 - **Source** : une seule liste pour les entrées et les applications. Vous pouvez en choisir une TV éteinte, si son plugin sait l'allumer.
-- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV.
+- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV. Changer le niveau pendant que le son est coupé rétablit le son.
 - **Flèches / Chiffres** : le sélecteur choisit les touches affichées. La TV reçoit les chiffres dans l'ordre où vous les pressez.
 - Une touche est envoyée une seule fois. Si la TV ne l'a pas reçue, Sowel dit pourquoi et ne la renvoie jamais plus tard, pas plus qu'un volume : un chiffre en retard changerait de chaîne. Les touches ne laissent aucune ligne dans le fil d'activité.
 

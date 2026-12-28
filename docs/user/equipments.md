@@ -225,7 +225,7 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 The page of the equipment and the panel of its [dashboard tile](dashboard.md) hold the same remote control. It shows only what the device and its plugin offer.
 
 - **Source**: one list for the inputs and the apps. You can pick one while the TV is off, if its plugin can turn it on.
-- **Volume**: − and + move the level at once, and one order leaves after your last tap. The level is in the unit of the device, « 18 » on a TV, « -30.5 dB » on an AV receiver.
+- **Volume**: − and + move the level at once, and one order leaves after your last tap. The level is in the unit of the device, « 18 » on a TV, « -30.5 dB » on an AV receiver. Changing the level while the sound is muted turns the sound back on.
 - **Arrows / Digits**: the switch chooses which keys are shown. The TV gets the digits in the order you press them.
 - A key is sent once. If the TV did not get it, Sowel says why and never sends it later, nor a volume: a late digit would change the channel. Keys leave no line in the activity feed.
 

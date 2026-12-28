@@ -155,6 +155,13 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
     setBusy(null);
   };
 
+  /** A new level is meant to be heard: it ends the mute, once the level is set. */
+  const setVolume = async (alias: string, value: number) => {
+    await exec(alias, value);
+    // Its failure is written by `exec`, and is not one of the volume.
+    if (muted && muteOrder) await exec(muteOrder.alias, false).catch(() => {});
+  };
+
   /**
    * One order per press, in the order of the presses: « 1 » then « 2 » must not
    * reach the player as « 21 ». A failure drops those waiting behind it, since a
@@ -282,7 +289,7 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
               debounceMs={commitDelay}
               disabled={off}
               errorLine={false}
-              onCommit={(v) => exec(volumeOrder.alias, v)}
+              onCommit={(v) => setVolume(volumeOrder.alias, v)}
             />
           ) : (
             volumeKeys && (

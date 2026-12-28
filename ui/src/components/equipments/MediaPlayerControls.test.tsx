@@ -241,6 +241,25 @@ describe("MediaPlayerControls: volume", () => {
     await waitFor(() => expect(send.mock.calls).toEqual([["volume", 19]]));
   });
 
+  it.each([
+    ["ends the mute once the level is set", vi.fn(async () => {}), ["volume", "mute"]],
+    ["keeps the mute when the level fails", vi.fn().mockRejectedValue(new Error()), ["volume"]],
+  ])("a new level while muted %s", async (_name, send, sent) => {
+    show(
+      [on, data("media_volume", 18), data("media_mute", true)],
+      [order("volume", "set_volume"), order("mute", "toggle_mute")],
+      send,
+    );
+    fireEvent.click(button("Volume up"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(sent.length));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    const expected = [
+      ["volume", 19],
+      ["mute", false],
+    ];
+    expect(send.mock.calls).toEqual(expected.slice(0, sent.length));
+  });
+
   it("goes by half decibels up to the maximum, with the unit", () => {
     const db = order("volume", "set_volume", { min: -80, max: -30, step: 0.5, unit: "dB" });
     show([on, data("media_volume", -31)], [db]);
