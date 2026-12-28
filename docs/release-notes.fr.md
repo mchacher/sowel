@@ -22,17 +22,23 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Rien n'est à mettre à jour en même temps que Sowel : vos plugins et vos recettes continuent de marcher tels quels. De nouvelles versions de plusieurs d'entre eux suivent celle-ci, dans **Connexions** et **Recettes**.
 - **Vos propres scripts sur l'API** : une lampe, une prise ou une pompe donne maintenant son état sous `on_off_state` au lieu de `light_state`, et reçoit l'ordre `toggle_power` au lieu de `light_toggle` (spec 264).
 - **Une serrure Zigbee ajoutée comme prise garde sa liaison**, et « Éteindre » la déverrouille. Retirez cette liaison à la main. Le prochain plugin Zigbee2MQTT ne propose plus une serrure comme prise.
+- **Une TV liée à une prise de mesure** : regardez ses **Commandes**, car `state` peut être la prise et couper son courant. La page [Équipements](user/equipments.md) dit comment la retirer.
 - **Revenir à une version plus ancienne** supprime les appareils absents à ce moment-là, avec leurs liaisons. Gardez la sauvegarde faite avant la mise à jour.
 
 **Nouveautés**
 
-- Feat (énergie) : **batterie domestique, en bêta** (spec 258, #1593). Ajoutez-la comme équipement, à partir de ses propres mesures ou d'un compteur séparé.
-  - La page En direct montre sa charge ou sa décharge, avec son niveau. Consommation, Production, Coûts et Bilan la comptent à part, et les économies qu'elle apporte ont leur tuile.
-  - Elle prend une place dans les priorités du surplus : les charges placées au-dessus démarrent avant qu'elle soit pleine, celles du dessous attendent ce qu'elle laisse. Sowel ne la pilote pas.
-  - Elle a été testée sur une maison simulée. Comparez les chiffres avec l'application de votre batterie les premiers jours, et dites-nous ce qui ne correspond pas.
+- Feat (énergie) : **la batterie domestique, en bêta** (spec 258, #1593).
+  - **En bêta, c'est-à-dire** : elle a été testée sur une maison simulée. Comparez les chiffres avec l'application de votre batterie les premiers jours, et dites-nous sur [#1593](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
+  - **Il faut une mesure de sa puissance** : un plugin qui lit votre batterie, ou un compteur sur son câble, comme une pince. Vous pouvez prendre les deux : le compteur donne la puissance, la batterie son niveau. Aucun plugin officiel ne lit encore une batterie, le [guide des plugins](technical/plugin-development.md) dit quoi publier.
+  - **Avec un compteur**, sa mesure doit passer en négatif quand le courant change de sens, et arriver environ chaque minute. Sowel vous demande ce que fait la batterie pour connaître le sens, et vous pouvez l'inverser ensuite.
+  - **Les pages d'énergie** : la page En direct montre sa charge ou sa décharge, avec son niveau. Consommation, Production, Coûts et Bilan la comptent à part. La charge n'est plus comptée comme de la consommation, et la facture reste ce que vous achetez au réseau.
+  - **Recharge d'une voiture** : la part venue de la batterie est affichée à part du soleil.
+  - **Priorités du surplus** : les charges placées au-dessus de la batterie peuvent démarrer avant qu'elle soit pleine, celles du dessous attendent ce qu'elle laisse. Sowel la place juste avant la voiture, donc ce qui suit la voiture passe aussi après la batterie : vérifiez cette place. Sowel ne la pilote pas.
+  - **Une mesure impossible** au vu des autres compteurs sort des chiffres, et Sowel vous dit quoi vérifier. Chaque panneau doit donc avoir son compteur de production.
+  - **Limite connue** : l'afficheur mural `sowel-energy-display` ne connaît pas encore la batterie. Sa consommation et son autonomie sont fausses quand elle se charge ou se décharge, et l'écran de la journée compte comme acheté ce qu'elle fournit.
 - Feat (interface) : **une télécommande pour la TV et les autres lecteurs** (spec 256, #1589, #1618). La tuile l'ouvre : source, volume, chaîne, flèches ou chiffres, lecture, selon ce que l'appareil permet. Le bouton marche/arrêt reste sur la tuile. Une touche qui a attendu plus de 3 secondes n'est pas envoyée.
 - Feat (interface) : **orienter une caméra, zoomer, rejoindre ses positions enregistrées, couper sa propre détection** (spec 261, #1596), quand son plugin le propose.
-- Feat (équipements) : **les fenêtres motorisées** (spec 257, #1592), comme les Velux, comptées et commandées à part des volets. La tuile des stores peut de nouveau être ajoutée à l'accueil.
+- Feat (équipements) : **les fenêtres motorisées** (spec 257, #1592), comme les Velux, comptées et commandées à part des volets. Si vous aviez déclaré une fenêtre en volet, passez-la en « Fenêtre » depuis sa fiche : les ordres « tous les volets » ne la toucheront plus. La tuile des stores peut de nouveau être ajoutée à l'accueil.
 - Feat (appareils) : **« Mesures seules » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
 - Feat (interface) : **de nouvelles icônes** pour l'audio, les batteries et les onduleurs (spec 260, #1595). Une icône déjà choisie pour un onduleur s'affiche maintenant sur ordinateur aussi.
 - Nouveau plugin de la communauté : **Smart Life / Tuya** (#1590), par @luca95b, pour les prises de mesure et les thermostats.
@@ -46,6 +52,8 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Fix (interface) : **un portail à deux contacts est ouvert dès que l'un des deux l'est**, et fermé seulement quand les deux le disent (#1628). Un portail avec ouvrir, fermer et stop mais sans contact n'a plus de bouton actif sur la page de la pièce : passez par sa fiche ou sa tuile.
 - Fix (interface) : les courbes des contacts n'inversent plus ouvert et fermé (#1628).
 - Fix (énergie) : **la puissance en direct d'un compteur Legrand est celle utilisée pour le surplus**, et un compteur qui ne répond plus est compté pendant une heure au plus (#1628).
+- Fix (équipements) : quand une intégration revient après une coupure, **un ordre resté en attente ne déclenche plus de fausse alerte** (#1589), par exemple sur un thermostat dont une pince mesure la consommation.
+- Fix (interface) : dans l'ordre de priorité du surplus, les flèches sont plus faciles à toucher et s'utilisent au clavier, et les noms ne sont plus coupés sur téléphone (#1608).
 - Fix (énergie) : l'heure répétée en octobre a son propre point (#1603).
 - Fix (zones) : les chiffres d'une pièce suivent tout de suite quand un appareil se déconnecte ou qu'un équipement change de place (#1468).
 - Fix (interface) : un équipement hors ligne s'efface en gris au lieu de rouge (#1588), et un nouvel appareil s'affiche sans recharger la page (#1597).
@@ -54,7 +62,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 **Pour les auteurs de plugins**
 
 - Une table dit ce que veut dire chaque catégorie, son type et son unité, dans [Devices](technical/data-model/devices.md) (spec 268, #1635). À la découverte, Sowel écrit dans les logs ce qui n'y correspond pas. Il ne refuse rien.
-- Docs : [Énergie](user/energy.md), [Équipements](user/equipments.md) et [Appareils](user/devices.md).
+- Docs : [Énergie](user/energy.md), [Équipements](user/equipments.md), [Appareils](user/devices.md) et [Développement de plugins](technical/plugin-development.md).
 - Merci à @luca95b (#1589, #1590, #1597, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) et @computingify (#1468).
 
 ---
