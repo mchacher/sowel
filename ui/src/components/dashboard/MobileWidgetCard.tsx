@@ -570,21 +570,20 @@ function useMobileState(
             .map((alias) => allSensorBindings.find((b) => b.alias === alias))
             .filter((b): b is (typeof allSensorBindings)[number] => !!b)
         : allSensorBindings;
-    const lines: string[] = [];
-    for (const b of sensorBindings.slice(0, 2)) {
-      if (b.value !== null && b.value !== undefined) {
-        // Category-driven like the desktop SensorValues (#315, #325): a
-        // boolean-category value goes through the category-aware formatter
-        // whatever its runtime type, so a string "ON"/"OFF" contact renders
-        // the same localized label as a real boolean instead of raw text.
-        lines.push(
-          isBooleanSensorCategory(b.category)
-            ? formatBooleanSensor(b.category, b.value, t)
-            : formatSensorValue(b.value, b.unit ?? undefined, t),
-        );
-      }
-    }
-    return { icon: sensorIcon, stateLines: lines };
+    // Category-driven like the desktop SensorValues (#315, #325): a
+    // boolean-category value goes through the category-aware formatter
+    // whatever its runtime type, so a string "ON"/"OFF" contact renders
+    // the same localized label as a real boolean instead of raw text.
+    const lines = sensorBindings
+      .slice(0, 2)
+      .map((b) =>
+        isBooleanSensorCategory(b.category)
+          ? formatBooleanSensor(b.category, b.value, t)
+          : formatSensorValue(b.value, b.unit ?? undefined, t),
+      );
+    // One dash when none has reported (#1642), as on the computer's tile.
+    const said = lines.filter((line) => line !== EMPTY);
+    return { icon: sensorIcon, stateLines: said.length > 0 ? said : lines.slice(0, 1) };
   }
 
   if (isWeatherForecast) {

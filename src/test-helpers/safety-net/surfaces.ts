@@ -849,6 +849,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zone: "Room | Room, | – | , open details",
     zonePhone: "Room | , open details",
     zoneSheet: "Room | –",
+    phone: "– | , open details",
   },
   "leak detector": {
     tile: ["Leak!", "OK"],
@@ -874,6 +875,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zone: "Room | Room, | – | , open details",
     zonePhone: "Room | , open details",
     zoneSheet: "Room | –",
+    phone: "– | , open details",
   },
   "opening sensor that never reported": {
     tile: "–",
@@ -884,6 +886,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zone: "Room | Room, | – | , open details",
     zonePhone: "Room | , open details",
     zoneSheet: "Room | –",
+    phone: "– | , open details",
   },
   "motion sensor that never reported": {
     tile: "–",
@@ -894,6 +897,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
     zone: "Room | Room, | – | , open details",
     zonePhone: "Room | , open details",
     zoneSheet: "Room | –",
+    phone: "– | , open details",
   },
   "climate sensor": {
     tile: ["48% | 21.5°", "55% | 19.0°"],
