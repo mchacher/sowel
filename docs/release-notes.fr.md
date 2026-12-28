@@ -44,7 +44,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Feat (appareils) : **« Mesures seules » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
 - Feat (interface) : **de nouvelles icônes** pour l'audio, les batteries et les onduleurs (spec 260, #1595). Une icône déjà choisie pour un onduleur s'affiche maintenant sur ordinateur aussi.
 - Nouveau plugin de la communauté : **Smart Life / Tuya** (#1590), par @luca95b, pour les prises de mesure et les thermostats.
-- Feat (services) : un service qui tourne sur le réseau de la machine, ou qui appelle l'API de Sowel, peut maintenant entrer au catalogue (spec 240, #1459). Le second reçoit son propre jeton à l'installation (spec 269, #1639) : il ne peut que lire les équipements et les zones et leur envoyer des commandes, et il est révoqué quand vous désinstallez le service. La sauvegarde de Sowel contient alors ce jeton, gardez donc vos sauvegardes privées. Les services que vous avez ne changent pas.
+- Feat (services) : un service qui tourne sur le réseau de la machine, ou qui appelle l'API de Sowel, peut maintenant entrer au catalogue (spec 240, #1459). Le second reçoit son propre jeton à l'installation (spec 269, #1639, #1650) : il ne peut que lire les équipements et les zones et leur envoyer des commandes, et il est révoqué quand vous désinstallez le service. La sauvegarde de Sowel contient alors ce jeton, gardez donc vos sauvegardes privées. Les services que vous avez ne changent pas.
 
 **Corrections**
 
@@ -67,6 +67,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Fix (énergie) : l'heure répétée en octobre a son propre point (#1603).
 - Fix (zones) : les chiffres d'une pièce suivent tout de suite quand un appareil se déconnecte ou qu'un équipement change de place (#1468).
 - Fix (interface) : un équipement hors ligne s'efface en gris au lieu de rouge (#1588), et un nouvel appareil s'affiche sans recharger la page (#1597).
+- Fix (services) : quand un service ne démarre pas, **ses mots de passe ne s'affichent plus dans le message d'erreur**, ni dans les logs de Sowel (#1650).
 - Perf : les pages d'énergie d'une maison qui a beaucoup de compteurs interrogent InfluxDB jusqu'à cinq fois moins (#1636), et la première page charge moins de code (#1637).
 
 **Pour les auteurs de plugins**
