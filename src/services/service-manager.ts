@@ -34,6 +34,7 @@ import {
   LABEL_NAME,
   LABEL_SERVICE,
   LABEL_SOWEL_ID,
+  LABEL_TOKEN_ID,
   resolveInputs,
   templateValues,
   volumeName,
@@ -188,6 +189,16 @@ export interface ServiceManagerDeps {
   >;
 }
 
+/** Shorter, a password typed by hand would hide ordinary words of a log. */
+const MIN_HIDDEN_LENGTH = 4;
+
+/** Does an entry ask for an API token (spec 269)? */
+const wantsToken = ({ sowelApi, env, files }: ServiceManifest): boolean =>
+  sowelApi === true &&
+  [...Object.values(env), ...files.map((f) => f.content)].some((text) =>
+    placeholdersOf(text).includes("sowel.token"),
+  );
+
 /** A published port answers on the host's loopback when bound to every address or to 127.0.0.1 (spec 240). */
 const onLoopback = (hostIp?: string): boolean =>
   !hostIp || ["0.0.0.0", "::", "127.0.0.1"].includes(hostIp);
@@ -286,6 +297,7 @@ export class ServiceManager implements ServiceDataExporter {
         }
       }
       await this.restoreAll();
+      await this.renewTokens();
     }
     await this.reconcile();
   }
@@ -1030,6 +1042,7 @@ export class ServiceManager implements ServiceDataExporter {
       sowelUrl,
       this.sowelToken(instance),
     );
+    const tokenId = this.require(instance.id).secrets[SOWEL_TOKEN_ID];
     const spec = buildContainerSpec({
       manifest,
       image: imageRef(instance.entry, instance.entry.digest),
@@ -1038,6 +1051,7 @@ export class ServiceManager implements ServiceDataExporter {
       values,
       placement,
     });
+    if (tokenId) spec.Labels = { ...spec.Labels, [LABEL_TOKEN_ID]: tokenId };
     const id = await this.docker.createContainer(spec);
     const files = [];
     for (const file of buildFiles(manifest, values)) {
@@ -1052,12 +1066,7 @@ export class ServiceManager implements ServiceDataExporter {
    * one it holds while it works, else a new one once the old is revoked.
    */
   private sowelToken({ id, name, entry }: ServiceInstance): string | undefined {
-    const { manifest } = entry;
-    const wanted =
-      manifest.sowelApi &&
-      [...Object.values(manifest.env), ...manifest.files.map((f) => f.content)].some((text) =>
-        placeholdersOf(text).includes("sowel.token"),
-      );
+    const wanted = wantsToken(entry.manifest);
     const held = this.require(id).secrets[SOWEL_TOKEN];
     if (wanted && held && this.deps.tokens?.holdsAssistantToken(held)) return held;
     this.revokeToken(id);
@@ -1086,6 +1095,39 @@ export class ServiceManager implements ServiceDataExporter {
     if (!secrets?.[SOWEL_TOKEN_ID]) return;
     this.deps.tokens?.deleteApiToken(secrets[SOWEL_TOKEN_ID], secrets[SOWEL_TOKEN_USER]);
     this.store.update(id, { secrets: serviceSecrets(secrets) });
+  }
+
+  /** Was this container made with the token the instance holds now? */
+  private hasItsToken(id: string, inspect: Pick<Dockerode.ContainerInspectInfo, "Config">) {
+    return inspect.Config.Labels?.[LABEL_TOKEN_ID] === this.require(id).secrets[SOWEL_TOKEN_ID];
+  }
+
+  /**
+   * A restored database may be older than a container left in place: the token it
+   * was given is then unknown here, and one revoked since may be valid again.
+   * That one is revoked, and the container made again with a new one.
+   *
+   * A token somebody deleted is another matter: it is replaced at the next start
+   * asked for, not behind their back.
+   */
+  private async renewTokens(): Promise<void> {
+    for (const instance of this.store.list()) {
+      const { id, containerName, entry, rollback, stateReason } = instance;
+      // Cut short, it waits for the admin's Retry, which makes a new container.
+      if (!wantsToken(entry.manifest) || rollback || stateReason === "interrupted") continue;
+      try {
+        const inspect = await this.docker.inspect(containerName);
+        if (!inspect || !this.owns(inspect, instance) || this.busy.has(id)) continue;
+        if (this.hasItsToken(id, inspect)) continue;
+        this.logger.warn({ instanceId: id }, "Service with an unknown token, container made again");
+        this.revokeToken(id);
+        await (
+          await this.recreate(id)
+        ).done;
+      } catch (err) {
+        this.logger.error({ err, instanceId: id }, "Token of a service not renewed");
+      }
+    }
   }
 
   /** Settings from elsewhere, with the token the instance holds now. */
@@ -1208,17 +1250,36 @@ export class ServiceManager implements ServiceDataExporter {
 
   private async startContainer(instance: ServiceInstance): Promise<void> {
     this.restarts.clear(instance.id);
+    if (wantsToken(instance.entry.manifest)) {
+      const made = await this.docker.inspect(instance.containerName);
+      const held = this.require(instance.id).secrets[SOWEL_TOKEN];
+      const works =
+        made &&
+        this.hasItsToken(instance.id, made) &&
+        this.deps.tokens?.holdsAssistantToken(held ?? "");
+      if (made && !works) {
+        // Its environment and files are written once: only a new container gets another token.
+        this.logger.warn({ instanceId: instance.id }, "Service token dead, container made again");
+        this.revokeToken(instance.id);
+        await this.remakeContainer(instance);
+      }
+    }
     await this.startOrExplain(instance);
     if (!hasClosedPort(await this.docker.inspect(instance.containerName))) return;
     // Only a new container opens it; the data are in the volumes.
     this.logger.warn({ instanceId: instance.id }, "Service port closed, container made again");
+    await this.remakeContainer(instance);
+    await this.startOrExplain(instance);
+  }
+
+  /** The same service in a new container, not started. */
+  private async remakeContainer(instance: ServiceInstance): Promise<void> {
     const place = await this.placement();
     // Cut short from here, the container may lack its files: a restart of Sowel
     // must find it interrupted, not merely stopped.
     this.setState(instance.id, "updating", null);
     await this.removeOwnContainer(instance);
     await this.createContainer(instance, place);
-    await this.startOrExplain(instance);
   }
 
   private async startOrExplain(instance: ServiceInstance): Promise<void> {
@@ -1266,11 +1327,24 @@ export class ServiceManager implements ServiceDataExporter {
       await new Promise((r) => setTimeout(r, this.deps.healthPollMs ?? HEALTH_POLL_MS));
     }
     const container = (await this.docker.client()).getContainer(instance.containerName);
-    const tail = await this.docker.logTail(container);
+    const tail = await this.docker.logTail(container, this.hiddenTexts(instance.id));
     throw new ServiceError(409, "not_healthy", tail ? `${why}: ${tail}` : why);
   }
 
   // ── Everyday actions ──────────────────────────────────────
+
+  /** The passwords and the token a service was given: its log may repeat them. */
+  private hiddenTexts(id: string): string[] {
+    const instance = this.require(id);
+    const { [SOWEL_TOKEN]: token, ...others } = instance.secrets;
+    const given = this.capabilitiesFor(instance);
+    const required = instance.entry.manifest.requires.flatMap(({ capability, fields }) =>
+      fields.filter((f) => f.secret).map((f) => given[capability]?.[f.key]),
+    );
+    return [token, ...Object.values(serviceSecrets(others)), ...required].filter(
+      (text): text is string => (text?.length ?? 0) >= MIN_HIDDEN_LENGTH,
+    );
+  }
 
   startInstance(id: string, userId?: string): Promise<ServiceInstanceView> {
     const work = async (instance: ServiceInstance) => {
@@ -2008,6 +2082,8 @@ export class ServiceManager implements ServiceDataExporter {
       work: async (step) => {
         await step("remove", async () => {
           await this.removeOwnContainer(instance);
+          // Nothing uses it from here, whether or not the rest succeeds.
+          this.revokeToken(id);
           if (options.deleteData) {
             for (const volume of manifest.volumes) {
               const name = volumeName(instance.containerName, volume.name);
@@ -2017,7 +2093,6 @@ export class ServiceManager implements ServiceDataExporter {
               }
             }
           }
-          this.revokeToken(id);
           this.store.delete(id);
           await rm(this.snapshotOf(id), { recursive: true, force: true });
           await this.forgetRestore(id);

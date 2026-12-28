@@ -570,7 +570,11 @@ export class DockerHost {
    * Best effort: an unreadable log — or one the daemon never hands over — must
    * not mask the failure it was meant to explain.
    */
-  async logTail(container: Pick<Dockerode.Container, "logs">): Promise<string> {
+  async logTail(
+    container: Pick<Dockerode.Container, "logs">,
+    /** Texts that must not leave the log, such as passwords. */
+    hidden: string[] = [],
+  ): Promise<string> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const raw = (await Promise.race([
@@ -583,7 +587,12 @@ export class DockerHost {
         }),
       ])) as unknown as Buffer;
 
-      return demuxDockerLogs(Buffer.from(raw))
+      // Before the cut below, which could leave the start of one.
+      const text = hidden.reduce(
+        (log, secret) => log.replaceAll(secret, "***"),
+        demuxDockerLogs(Buffer.from(raw)),
+      );
+      return text
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean)

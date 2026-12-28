@@ -17,7 +17,7 @@ import { createMigratedTestDb } from "../test-helpers/migrations.js";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import type { EngineEvent, ServiceCatalogEntry } from "../shared/types.js";
-import type { DockerHost } from "./docker-host.js";
+import { DockerHost as RealDockerHost, type DockerHost } from "./docker-host.js";
 import { OperationLock } from "./operation-lock.js";
 import type { ServiceCatalog } from "./service-catalog.js";
 import { LogRingBuffer } from "../core/log-buffer.js";
@@ -1686,6 +1686,139 @@ describe("ServiceManager", () => {
       await install(other);
       expect(manager.list()).toEqual([]);
       expect(tokens()).toEqual([]);
+    });
+
+    it("revokes it at uninstall, even when a volume cannot be removed", async () => {
+      const id = await install(other);
+      docker.removeVolume = async () => {
+        throw new Error("volume is in use");
+      };
+      await (
+        await manager.uninstall(id, { deleteData: true, confirmName: "M" })
+      ).done;
+      expect(manager.get(id).state).toBe("error");
+      expect(tokens()).toEqual([]);
+    });
+
+    it.each(["restart", "stop then start"])("a %s replaces a dead token", async (how) => {
+      const id = await install(other);
+      const first = given();
+      auth.deleteApiToken(tokens()[0].id, other);
+      if (how === "restart") await manager.restartInstance(id, admin);
+      else {
+        await manager.stopInstance(id);
+        await manager.startInstance(id, admin);
+      }
+      expect(manager.get(id).state).toBe("running");
+      expect(given()).not.toBe(first);
+      expect(auth.verifyApiToken(given())?.userId).toBe(admin);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("a restart keeps the container while its token works", async () => {
+      const id = await install(other);
+      const before = docker.containers.get("sowel-mosquitto");
+      await manager.restartInstance(id, admin);
+      expect(docker.containers.get("sowel-mosquitto")).toBe(before);
+    });
+
+    const saveTables = () => {
+      const copies = ["api_tokens", "managed_service_instances"].map((table) => ({
+        table,
+        rows: db.prepare(`SELECT * FROM ${table}`).all() as Array<Record<string, unknown>>,
+      }));
+      return () => {
+        for (const { table, rows } of copies) {
+          db.prepare(`DELETE FROM ${table}`).run();
+          for (const row of rows) {
+            const keys = Object.keys(row);
+            db.prepare(
+              `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
+            ).run(...Object.values(row));
+          }
+        }
+      };
+    };
+    const restartSowel = async () => {
+      manager.stop();
+      manager = make({ tokens: auth });
+      await manager.start();
+    };
+
+    it.each([true, false])(
+      "an older database restored beside the container: a new token (running: %s)",
+      async (running) => {
+        const id = await install(other);
+        const revoked = given();
+        const goBackInTime = saveTables();
+        auth.deleteApiToken(tokens()[0].id, other);
+        await manager.restartInstance(id, other);
+        const unknown = given();
+        if (!running) await manager.stopInstance(id);
+
+        goBackInTime();
+        expect(auth.verifyApiToken(revoked)).not.toBeNull();
+        await restartSowel();
+
+        expect([revoked, unknown]).not.toContain(given());
+        expect(auth.verifyApiToken(revoked)).toBeNull();
+        expect(auth.verifyApiToken(given())?.scope).toBe("assistant");
+        expect(tokens()).toHaveLength(1);
+        expect(manager.get(id).state).toBe(running ? "running" : "stopped");
+      },
+    );
+
+    it("a database from before the version that uses a token", async () => {
+      asks();
+      const id = await install(other);
+      const goBackInTime = saveTables();
+      asks("{{sowel.token}}");
+      entries.find((e) => e.id === "mosquitto")!.version = "99.0.0";
+      await (
+        await manager.update(id, {}, other)
+      ).done;
+      const unknown = given();
+
+      goBackInTime();
+      mkdirSync(join(snapshotDir, "restore"), { recursive: true });
+      await restartSowel();
+
+      expect(manager.get(id)).toMatchObject({ version: "99.0.0", state: "running" });
+      expect(given()).not.toBe(unknown);
+      expect(auth.verifyApiToken(given())?.scope).toBe("assistant");
+    });
+
+    it("a start of Sowel does not bring back a token somebody deleted", async () => {
+      await install(other);
+      const first = given();
+      auth.deleteApiToken(tokens()[0].id, other);
+      await restartSowel();
+      expect(given()).toBe(first);
+      expect(tokens()).toEqual([]);
+    });
+
+    it("hides the token and the passwords a failing service wrote in its log", async () => {
+      const { manifest } = entries.find((e) => e.id === "mosquitto")!;
+      manifest.env = { TOKEN: "{{sowel.token}}", PASSWORD: "{{secrets.sowel}}" };
+      docker.onStart = (c) => {
+        c.status = "running";
+        c.health = "starting";
+        c.restarts = 99;
+      };
+      const real = new RealDockerHost(logger);
+      let written: string[] = [];
+      docker.logTail = (async (_: unknown, hidden: string[]) => {
+        written = envOf("sowel-mosquitto").map((line) => line.split("=")[1]);
+        const logs = async () => Buffer.from(`refused with ${written.join(" and ")}`);
+        return real.logTail({ logs } as never, hidden);
+      }) as never;
+      const op = await manager.install({ serviceId: "mosquitto", name: "M" }, other);
+      const failure = await op.failure;
+
+      expect(written).toHaveLength(2);
+      expect(failure?.message).toContain("refused with *** and ***");
+      const shown = JSON.stringify([failure, events, logs.query({})]);
+      for (const secret of written) expect(shown).not.toContain(secret);
     });
 
     it("shows it nowhere: views, list, revealed secrets, events, logs", async () => {
