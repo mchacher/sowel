@@ -164,15 +164,17 @@ All user management routes require admin role.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                       |
-| -------- | -------------------------------- | --------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                    |
-| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId? }`.                                        |
-| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                       |
-| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.           |
-| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                     |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                                                                                                                                                                                                                                           |
+| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) stops its commands from being bound. While some are bound, it answers 409 with `equipments: [{ id, name }]` and writes nothing, unless `removeOrderBindings: true` confirms their removal. |
+| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                                                                                                                                                                                                                                                |
+| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`.                                                                                                                                                                                                                          |
+| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.                                                                                                                                                                                                                                    |
+| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                                                                                                                                                                                                                                              |
+
+A device its integration no longer announces is kept, `offline`, while an equipment uses it: it then carries `missingSince` (ISO 8601). A data or an order the device has not announced for a day carries `missing: true` (spec 265).
 
 ---
 
@@ -243,7 +245,7 @@ The answer is 200 whatever the outcome, and `result` says which:
 | `unreachable`           | `failed`  | The integration or the device did not take the order                                   |
 | `invalid_order`         | `failed`  | The core rejected the order: the equipment's bindings need a look                      |
 
-An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is.
+An order that failed because its integration was down is sent again if the integration is back within 5 minutes, as for any order. A gate impulse never is, nor a media player's key or volume (spec 256).
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 
@@ -283,7 +285,7 @@ Rules worth knowing before calling it:
 - **A hand-revert ends it.** The mirror binding reporting the revert value disarms the window and sends nothing at the deadline.
 - **A revert that could not be sent alarms and stops.** It is never replayed: the engine cannot know whether sending it again would put the equipment back or act on it a second time.
 - `durationMs` is between 10 s and 24 h. An action and its revert **may carry the same value**: a sliding gate on a sequential impulse is opened and closed by one command.
-- **Not every equipment can be armed.** It must carry the order and a state reading tied to it (the order's own alias, or a reading in `light_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Without one, a revert done by hand could never end the window, so the call is refused with `400 TimedCommandNotEligible`.
+- **Not every equipment can be armed.** It must carry the order and a state reading tied to it (the order's own alias, or a reading in `on_off_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Without one, a revert done by hand could never end the window, so the call is refused with `400 TimedCommandNotEligible`.
 - **`value` and `revertValue` follow the order value rule** of `POST /equipments/:id/orders/:alias`, and both are checked when the action is armed: a revert the order would refuse answers 400 then, rather than failing at the deadline.
 - **An empty body arms the equipment's own configuration** (`timedCommand`), so a surface does not have to restate three values it does not own: `POST /equipments/:id/timed-action` with `{}`. `409` when nothing is configured.
 - `GET /equipments` and `GET /equipments/:id` carry `timedAction` while a window is running, with `expiresAt` as an ISO-8601 instant, and `timedCommand` when one is configured.
@@ -307,6 +309,15 @@ PUT /api/v1/equipments/eq-gate
 
 `null` clears it. An absent key leaves it untouched.
 
+### Bindings with nothing behind them (spec 265)
+
+An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it is bound to is no longer announced:
+
+- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`. It raises the alarm of an offline device, and is never sent again on its return.
+- `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
+
+The field is absent the rest of the time.
+
 ### Equipment status (spec 116)
 
 `GET /equipments` and `GET /equipments/:id` include two derived fields:
@@ -317,7 +328,7 @@ PUT /api/v1/equipments/eq-gate
   - `online`: everything healthy.
 - `statusReason?: { offlineDevices: string[]; staleBindings: string[]; offlineSince: string | null }` — present only when status ≠ `online`. Used by the UI tooltip.
 
-Each entry of `dataBindings[]` also gains `stale: boolean`. Only streaming categories ever flip to `true`; event-based categories (motion, contact_door, action, light_state, shutter_position, etc.) are always `false`.
+Each entry of `dataBindings[]` also gains `stale: boolean`. Only streaming categories ever flip to `true`; event-based categories (motion, contact_door, action, on_off_state, shutter_position, etc.) are always `false`.
 
 Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 175): how old that reading may be and still be drawn as a live measurement. It is derived from what the source actually does, not from the equipment's type — the median interval between its recent arrivals, or failing that the polling interval its integration declares — as `clamp(2.5 x cadence, 120 s, 30 min)`. A meter streaming at 1 Hz therefore carries 120 000 and a cloud poller on a 300 s cycle carries 750 000. The field is absent when the engine could not resolve it (a source that has not reported since the last restart, on an integration that declares no interval); a client reading it must then fall back to 10 minutes, never treat the reading as unbounded.
 
@@ -331,10 +342,10 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                            |
-| -------- | -------------------------------------------------- | ------------------------------------------------------ |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                   |
+| Method   | Path                                               | Description                                                                                                |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. 409 when the device is in measures only (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                                                                       |
 
 ### Camera media proxy (spec 133)
 
@@ -373,7 +384,7 @@ No separate auth scheme — these routes sit behind the same JWT/API-token middl
 
 `GET /api/v1/equipments?role=submeter` returns the consumption submeters, ordered clamps first, then metering relays, then other metered loads, each group by name, so a fixed-capacity client truncating the list keeps the meters that matter. `?type=energy_meter` is honoured as the same role for the energy display's older firmware.
 
-Each entry carries an extra field on this role only:
+Each entry carries an extra field, which only this role and the [home battery](#the-home-battery-reading) have:
 
 | Field                 | Meaning                                                                                                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -384,6 +395,48 @@ A client must consult it before drawing a segment. A reading past its budget is 
 Offline equipments stay in the list on purpose, so a client can render an "offline since" row, and they answer `false`: their last reading is not a live measurement however recent it is.
 
 The verdict comes from `classifyPowerReading` in `src/shared/reading-freshness.ts`, and the web UI's Live breakdown calls the same function, so the two surfaces cannot answer differently about one appliance.
+
+### The home battery reading
+
+In `GET /api/v1/equipments`, with or without `?type=home_battery`, a `home_battery` equipment (spec 258) carries `powerReadingCurrent` too. No other equipment does, and `GET /api/v1/equipments/:id` does not have it. It judges the binding of category `battery_power`, whichever device the power comes from. Read at 09:20 UTC, the battery of this example has been silent for eight minutes:
+
+| Value   | Meaning                                                                                                                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`  | The power may be drawn as a live measurement.                                                                                                                                            |
+| `false` | It may not: older than the `freshnessBudgetMs` of its binding, never dated, dated in the future, read on an offline device, contradicted by the other meters, or beyond 100 kW, a fault. |
+| `null`  | The battery has no numeric power reading, whatever its status.                                                                                                                           |
+
+```json
+{
+  "id": "3f0c…",
+  "type": "home_battery",
+  "status": "online",
+  "dataBindings": [
+    {
+      "alias": "battery_power",
+      "category": "battery_power",
+      "value": 1850,
+      "lastUpdated": "2026-12-28T09:12:04Z",
+      "freshnessBudgetMs": 120000
+    }
+  ],
+  "powerReadingCurrent": false
+}
+```
+
+A client that works out the house's consumption must leave the battery out when the value is not `true`, as the Live page does. A battery that repeats `0 W` at rest is current; one that stopped talking at `0 W` is not. When the power comes from a separate meter, that meter alone decides: offline, it makes the value `false` although the equipment is only `degraded`; while it reports, the value stays `true` even if the battery's own device is offline, and only the level is lost.
+
+The bindings of a `home_battery` say why, on every equipment route, and only then:
+
+| Field                 | Meaning                                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviceOffline: true` | The device this reading comes from is offline.                                                                                                                                                    |
+| `contradicted: true`  | On the power: the other meters say that it is false (`HomeBatteryWatch`), whether the surplus arbiter is on or off. It counts for nothing.                                                        |
+| `suspect: true`       | On the power: it has not moved for an hour while a production meter is silent or stuck, so nothing proves it false. Only the surplus arbiter does without it: `powerReadingCurrent` stays `true`. |
+
+The WebSocket event `equipment.home_battery.changed` (`equipmentId`) says that one of the first two has changed: read the equipment again.
+
+The rule is `readHomeBattery` in `src/shared/home-battery-contract.ts`, read by the Live page, the surplus arbiter and the stored energy too. The last two differ on one point: they keep the last power of an offline device for two minutes at most.
 
 ## Zones
 

@@ -1,10 +1,10 @@
 import type { EquipmentWithDetails } from "../../types";
-import { isBooleanActive } from "../equipments/sensorUtils";
+import { isBooleanActive, isBooleanKnown } from "../equipments/sensorUtils";
 
 export interface ZoneSensorsSummary {
   avgTemp: number | null;
   avgHumidity: number | null;
-  /** True as soon as one sensor detects motion; null when none can. */
+  /** True as soon as one sensor detects motion; null when none has said anything (#1631). */
   motion: boolean | null;
 }
 
@@ -24,7 +24,9 @@ export function summarizeZoneSensors(equipments: EquipmentWithDetails[]): ZoneSe
     bindings.flatMap((b) =>
       b.category === category && typeof b.value === "number" ? [b.value] : [],
     );
-  const motions = bindings.filter((b) => b.category === "motion");
+  const motions = bindings.filter(
+    (b) => b.category === "motion" && isBooleanKnown(b.category, b.value),
+  );
   return {
     avgTemp: average(numbers("temperature")),
     avgHumidity: average(numbers("humidity")),

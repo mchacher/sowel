@@ -25,10 +25,13 @@ import type {
   EngineEvent,
 } from "../shared/types.js";
 import { isPrivateCategory } from "../shared/private-values.js";
-import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
+import { PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
+import { currentCategory, currentOrderCategory } from "../shared/legacy-on-off.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
-import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
+import { normalizeValue } from "../shared/value-normalization.js";
+import { logDeclarationFindings } from "./declaration-log.js";
+import { isKeyGone } from "./key-announcement.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
 import {
   ANNEX_OWNED_STATUS,
@@ -49,7 +52,21 @@ function parseEnumValues(raw: string | null): string[] | null {
   }
 }
 
+/**
+ * Spec 265 — an address that says which device this is, whatever its name: an
+ * EUI-64 as Zigbee writes it, unique in the world. Integrations also put a
+ * topic, a remote's name or a node number in `ieeeAddress`; none of those tells
+ * a renamed device from another one, so none is used as an identity.
+ */
+function isStableAddress(address: string | null | undefined): address is string {
+  return !!address && /^0x(?!0{16}$|f{16}$)[0-9a-f]{16}$/i.test(address);
+}
+
 export interface DiscoveredDevice {
+  /**
+   * Hardware address. In the form `0x` + 16 hexadecimal digits it identifies the
+   * device across a rename (spec 265); in any other form it is only shown.
+   */
   ieeeAddress?: string;
   friendlyName: string;
   manufacturer?: string;
@@ -93,9 +110,9 @@ export class DeviceManager {
   // Prepared statements
   private stmts: ReturnType<typeof this.prepareStatements>;
   /** Warn-once dedupe for type-contract violations (spec 150), keyed
-   *  `coerce:<deviceId>:<key>` (runtime value) or `decl:<deviceId>:<key>`
-   *  (discovery declaration). Process-lifetime on purpose: chatty devices
-   *  would otherwise flood the log on every report. */
+   *  `coerce:<deviceId>:<key>` (runtime value) or `decl:…` (discovery
+   *  declaration, see declaration-log.ts). Process-lifetime on purpose: chatty
+   *  devices would otherwise flood the log on every report. */
   private typeWarnings = new Set<string>();
   /**
    * How often each device_data row actually reports (spec 175). Owned here
@@ -103,6 +120,21 @@ export class DeviceManager {
    * read by the freshness budget provider wired in `index.ts`.
    */
   readonly cadence = new ReadingCadenceTracker();
+  /**
+   * Spec 265 — what one announcement (a list of devices, read in one go) has
+   * displaced so far, to put it right when the device turns up further down the
+   * list. Emptied at the end of the list, by `endAnnouncement`: nothing that must
+   * outlive it is here, `devices.renamed_from` holds that.
+   */
+  private readonly displaced = {
+    /** By address and model: the used row whose name another device just took. */
+    replaced: new Map<string, { deviceId: string; sourceDeviceId: string }>(),
+    /** By device id: the status a device had before it left its name, null if missing. */
+    parked: new Map<string, DeviceRow["status"] | null>(),
+    ending: false,
+  };
+  /** Spec 265 — the last `announced_at` given: always growing, whatever the clock does. */
+  private lastAnnouncedAt: number;
 
   constructor(db: Database.Database, eventBus: EventBus, logger: Logger) {
     this.db = db;
@@ -110,6 +142,13 @@ export class DeviceManager {
     this.logger = logger.child({ module: "device-manager" });
     this.stmts = this.prepareStatements();
     this.writeMessage = this.buildWriteMessage();
+    this.lastAnnouncedAt = this.db
+      .prepare("SELECT COALESCE(MAX(announced_at), 0) FROM devices")
+      .pluck()
+      .get() as number;
+    // Spec 265 — a missing device is always offline. One that is not was brought
+    // back by an older version, which knows nothing of `missing_since`.
+    this.db.prepare("UPDATE devices SET missing_since = NULL WHERE status <> 'offline'").run();
   }
 
   private prepareStatements() {
@@ -118,20 +157,67 @@ export class DeviceManager {
         "SELECT * FROM devices WHERE integration_id = ? AND source_device_id = ?",
       ),
       insertDevice: this.db.prepare(
-        `INSERT INTO devices (id, integration_id, source_device_id, name, manufacturer, model, ieee_address, source, status, power_source, raw_expose)
-         VALUES (@id, @integrationId, @sourceDeviceId, @name, @manufacturer, @model, @ieeeAddress, @source, @status, @powerSource, @rawExpose)`,
+        `INSERT INTO devices (id, integration_id, source_device_id, name, manufacturer, model, ieee_address, source, status, power_source, raw_expose, announced_at)
+         VALUES (@id, @integrationId, @sourceDeviceId, @name, @manufacturer, @model, @ieeeAddress, @source, @status, @powerSource, @rawExpose, @announcedAt)`,
       ),
+      // Announced again: a device that was missing is not any more, and its status
+      // is as unknown as a new device's (spec 265).
       updateDeviceDiscovery: this.db.prepare(
         `UPDATE devices SET name = @name, manufacturer = @manufacturer, model = @model,
          ieee_address = @ieeeAddress, power_source = @powerSource, raw_expose = @rawExpose,
-         updated_at = datetime('now')
+         status = CASE WHEN missing_since IS NULL THEN status ELSE 'unknown' END,
+         missing_since = NULL, announced_at = @announcedAt, updated_at = datetime('now')
          WHERE id = @id`,
+      ),
+      findDevicesByAddress: this.db.prepare<[string, string, string]>(
+        "SELECT * FROM devices WHERE integration_id = ? AND ieee_address = ? AND model = ?",
+      ),
+      getDevicesByIntegration: this.db.prepare<[string]>(
+        "SELECT * FROM devices WHERE integration_id = ?",
+      ),
+      setDeviceSource: this.db.prepare(
+        `UPDATE devices SET settled_source_id = COALESCE(settled_source_id, source_device_id),
+         source_device_id = ?, name = ?, updated_at = datetime('now') WHERE id = ?`,
+      ),
+      findGoneHolders: this.db.prepare<[string, string]>(
+        `SELECT * FROM devices WHERE integration_id = ? AND missing_since IS NOT NULL
+          AND instr(source_device_id, ? || '#' || ieee_address) = 1`,
+      ),
+      settleSourceIds: this.db.prepare(
+        `UPDATE devices SET settled_source_id = NULL
+         WHERE integration_id = ? AND settled_source_id IS NOT NULL`,
+      ),
+      setDeviceMissing: this.db.prepare(
+        `UPDATE devices SET status = 'offline', missing_since = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+      ),
+      forgetSuccessors: this.db.prepare(
+        "UPDATE devices SET renamed_from = NULL WHERE renamed_from = ? AND ieee_address = ?",
+      ),
+      setRenamedFrom: this.db.prepare("UPDATE devices SET renamed_from = ? WHERE id = ?"),
+      getRenamedDevices: this.db.prepare<[string]>(
+        "SELECT * FROM devices WHERE integration_id = ? AND renamed_from IS NOT NULL",
+      ),
+      findSuccessors: this.db.prepare<[Pick<DeviceRow, "id" | "ieee_address" | "announced_at">]>(
+        `SELECT * FROM devices WHERE renamed_from = @id AND ieee_address = @ieee_address
+          AND announced_at > COALESCE(@announced_at, 0) ORDER BY announced_at DESC`,
+      ),
+      setDeviceHeard: this.db.prepare("UPDATE devices SET status = ?, last_seen = ? WHERE id = ?"),
+      isDeviceBound: this.db.prepare<[string, string]>(
+        `SELECT 1 FROM data_bindings b JOIN device_data dd ON dd.id = b.device_data_id
+          WHERE dd.device_id = ?
+         UNION ALL
+         SELECT 1 FROM order_bindings b JOIN device_orders o ON o.id = b.device_order_id
+          WHERE o.device_id = ? LIMIT 1`,
       ),
       updateDeviceName: this.db.prepare(
         "UPDATE devices SET name = ?, updated_at = datetime('now') WHERE id = ?",
       ),
       updateDeviceZone: this.db.prepare(
         "UPDATE devices SET zone_id = ?, updated_at = datetime('now') WHERE id = ?",
+      ),
+      updateDeviceMeasuresOnly: this.db.prepare(
+        "UPDATE devices SET measures_only = ?, updated_at = datetime('now') WHERE id = ?",
       ),
       updateDeviceStatus: this.db.prepare(
         "UPDATE devices SET status = ?, last_seen = datetime('now'), updated_at = datetime('now') WHERE id = ?",
@@ -153,17 +239,24 @@ export class DeviceManager {
         "SELECT * FROM device_data WHERE device_id = ? AND key = ?",
       ),
       insertDeviceData: this.db.prepare(
-        `INSERT INTO device_data (id, device_id, key, type, category, unit, enum_values, value_on, value_off)
-         VALUES (@id, @deviceId, @key, @type, @category, @unit, @enumValues, @valueOn, @valueOff)`,
+        `INSERT INTO device_data (id, device_id, key, type, category, unit, enum_values, value_on, value_off, announcement)
+         VALUES (@id, @deviceId, @key, @type, @category, @unit, @enumValues, @valueOn, @valueOff, @announcement)`,
       ),
       updateDeviceDataDef: this.db.prepare(
-        "UPDATE device_data SET type = ?, category = ?, unit = ?, enum_values = ?, value_on = ?, value_off = ? WHERE id = ?",
+        "UPDATE device_data SET type = ?, category = ?, unit = ?, enum_values = ?, value_on = ?, value_off = ?, announcement = 'announced' WHERE id = ?",
+      ),
+      setDataAnnouncement: this.db.prepare("UPDATE device_data SET announcement = ? WHERE id = ?"),
+      copyDataValue: this.db.prepare(
+        `UPDATE device_data SET last_changed = CASE WHEN value IS NOT @value THEN @lastChanged ELSE last_changed END,
+         value = @value, last_updated = @lastUpdated WHERE id = @id`,
       ),
       updateDeviceDataValue: this.db.prepare(
         "UPDATE device_data SET value = ?, last_updated = datetime('now'), last_changed = CASE WHEN value IS NOT ? OR category = 'action' THEN datetime('now') ELSE last_changed END WHERE id = ?",
       ),
       deleteDeviceDataById: this.db.prepare("DELETE FROM device_data WHERE id = ?"),
-      getDeviceDataIds: this.db.prepare("SELECT id, key FROM device_data WHERE device_id = ?"),
+      getDeviceDataIds: this.db.prepare(
+        "SELECT id, key, announcement FROM device_data WHERE device_id = ?",
+      ),
       countDataBindingsForDeviceData: this.db.prepare<[string]>(
         "SELECT COUNT(*) AS c FROM data_bindings WHERE device_data_id = ?",
       ),
@@ -171,14 +264,19 @@ export class DeviceManager {
         "SELECT * FROM device_orders WHERE device_id = ? AND key = ?",
       ),
       insertDeviceOrder: this.db.prepare(
-        `INSERT INTO device_orders (id, device_id, key, type, category, min_value, max_value, step_value, enum_values, unit, value_on, value_off)
-         VALUES (@id, @deviceId, @key, @type, @category, @min, @max, @step, @enumValues, @unit, @valueOn, @valueOff)`,
+        `INSERT INTO device_orders (id, device_id, key, type, category, min_value, max_value, step_value, enum_values, unit, value_on, value_off, announcement)
+         VALUES (@id, @deviceId, @key, @type, @category, @min, @max, @step, @enumValues, @unit, @valueOn, @valueOff, 'announced')`,
       ),
       updateDeviceOrderDef: this.db.prepare(
-        "UPDATE device_orders SET type = ?, category = ?, min_value = ?, max_value = ?, step_value = ?, enum_values = ?, unit = ?, value_on = ?, value_off = ? WHERE id = ?",
+        "UPDATE device_orders SET type = ?, category = ?, min_value = ?, max_value = ?, step_value = ?, enum_values = ?, unit = ?, value_on = ?, value_off = ?, announcement = 'announced' WHERE id = ?",
+      ),
+      setOrderAnnouncement: this.db.prepare(
+        "UPDATE device_orders SET announcement = ? WHERE id = ?",
       ),
       deleteDeviceOrderById: this.db.prepare("DELETE FROM device_orders WHERE id = ?"),
-      getDeviceOrderIds: this.db.prepare("SELECT id, key FROM device_orders WHERE device_id = ?"),
+      getDeviceOrderIds: this.db.prepare(
+        "SELECT id, key, announcement FROM device_orders WHERE device_id = ?",
+      ),
       countOrderBindingsForDeviceOrder: this.db.prepare<[string]>(
         "SELECT COUNT(*) AS c FROM order_bindings WHERE device_order_id = ?",
       ),
@@ -199,23 +297,9 @@ export class DeviceManager {
     source: DeviceSource,
     discovered: DiscoveredDevice,
   ): void {
-    const { deviceId, created } = this.upsertCore(integrationId, source, discovered, null);
-
-    if (created) {
-      const device = this.getById(deviceId);
-      if (device) {
-        this.logger.info(
-          {
-            deviceId,
-            name: discovered.friendlyName,
-            manufacturer: discovered.manufacturer,
-            model: discovered.model,
-          },
-          "Device discovered",
-        );
-        this.eventBus.emit({ type: "device.discovered", device });
-      }
-    }
+    const events: EngineEvent[] = [];
+    this.db.transaction(() => this.announce(integrationId, source, discovered, events))();
+    for (const event of events) this.eventBus.emit(event);
   }
 
   /** Set once the mirror's writer was handed out (spec 230). */
@@ -271,18 +355,21 @@ export class DeviceManager {
    * The writes of a discovery, in one transaction (a savepoint when the
    * caller already holds one). `name` set: the device takes it (the annex
    * mirror); null: a new device is named by its source id and an existing one
-   * keeps its name.
+   * keeps its name. `returned`: the device was missing (spec 265).
    */
   private upsertCore(
     integrationId: string,
     source: DeviceSource,
     discovered: DiscoveredDevice,
     name: string | null,
-  ): { deviceId: string; created: boolean } {
+  ): { deviceId: string; created: boolean; returned: boolean } {
     const existing = this.stmts.findDeviceBySource.get(integrationId, discovered.friendlyName) as
       DeviceRow | undefined;
-
     const deviceId = existing?.id ?? randomUUID();
+    logDeclarationFindings(this.logger, this.typeWarnings, integrationId, discovered);
+
+    const announcedAt = Math.max(Date.now(), this.lastAnnouncedAt + 1);
+    this.lastAnnouncedAt = announcedAt;
 
     const upsert = this.db.transaction(() => {
       if (existing) {
@@ -297,6 +384,7 @@ export class DeviceManager {
           // value rather than losing it — only an explicit declaration writes.
           powerSource: discovered.powerSource ?? existing.power_source ?? "unknown",
           rawExpose: discovered.rawExpose ? JSON.stringify(discovered.rawExpose) : null,
+          announcedAt,
         });
       } else {
         // Insert new device
@@ -312,6 +400,7 @@ export class DeviceManager {
           status: "unknown",
           powerSource: discovered.powerSource ?? "unknown",
           rawExpose: discovered.rawExpose ? JSON.stringify(discovered.rawExpose) : null,
+          announcedAt,
         });
       }
 
@@ -319,24 +408,14 @@ export class DeviceManager {
       const discoveredDataKeys = new Set(discovered.data.map((d) => d.key));
       for (const declared of discovered.data) {
         // Spec 245 — a plugin that predates it declares a chip's temperature as
-        // a room's.
+        // a room's. Spec 264 — or on/off under a former name.
         const d = {
           ...declared,
-          category: correctMeasureCategory(declared.key, declared.category),
+          category: currentCategory(
+            correctMeasureCategory(declared.key, declared.category),
+            declared.type,
+          ),
         };
-        // Spec 150 — flag declarations contradicting the category's canonical
-        // type (warn only; the row is created as declared).
-        const expectedType = CATEGORY_EXPECTED_TYPE[d.category];
-        if (expectedType && isCategoryTypeMismatch(expectedType, d.type, d.enumValues)) {
-          const warnKey = `decl:${deviceId}:${d.key}`;
-          if (!this.typeWarnings.has(warnKey)) {
-            this.typeWarnings.add(warnKey);
-            this.logger.warn(
-              { deviceId, key: d.key, category: d.category, declaredType: d.type, expectedType },
-              "Declared data type contradicts category contract",
-            );
-          }
-        }
         const existingData = this.stmts.findDeviceDataByDeviceAndKey.get(deviceId, d.key) as
           { id: string } | undefined;
         const enumJson = d.enumValues ? JSON.stringify(d.enumValues) : null;
@@ -365,26 +444,28 @@ export class DeviceManager {
             enumValues: enumJson,
             valueOn: onJson,
             valueOff: offJson,
+            announcement: "announced",
           });
         }
       }
       // Remove stale data entries no longer exposed by the device — but keep
       // rows currently bound to an equipment, otherwise a transient or partial
       // discovery announcement (e.g. plugin reconnect mid-boot) would cascade-
-      // delete equipment data bindings and leave equipments orphaned.
-      const existingDataRows = this.stmts.getDeviceDataIds.all(deviceId) as {
-        id: string;
-        key: string;
-      }[];
+      // delete equipment data bindings and leave equipments orphaned. The row
+      // says so (spec 265), so that the binding does not look alive.
+      const existingDataRows = this.stmts.getDeviceDataIds.all(deviceId) as KeyRow[];
       for (const row of existingDataRows) {
         if (discoveredDataKeys.has(row.key)) continue;
         const bound = this.stmts.countDataBindingsForDeviceData.get(row.id) as
           { c: number } | undefined;
         if (bound && bound.c > 0) {
-          this.logger.info(
-            { deviceId, dataId: row.id, key: row.key },
-            "Stale device data kept (bound to equipment)",
-          );
+          // A row from before migration 062: a key Sowel creates from a payload may
+          // never have been announced, and is alive.
+          const next =
+            row.announcement === null && PROPERTY_TO_CATEGORY[row.key]
+              ? "reports"
+              : this.stillUnannounced(deviceId, row);
+          if (next !== row.announcement) this.stmts.setDataAnnouncement.run(next, row.id);
           continue;
         }
         this.stmts.deleteDeviceDataById.run(row.id);
@@ -393,7 +474,9 @@ export class DeviceManager {
 
       // Sync Orders definitions: upsert by (device_id, key) to preserve stable IDs
       const discoveredOrderKeys = new Set(discovered.orders.map((o) => o.key));
-      for (const o of discovered.orders) {
+      for (const declared of discovered.orders) {
+        // Spec 264 — an older plugin's name for the on/off order.
+        const o = { ...declared, category: currentOrderCategory(declared.category) };
         const existingOrder = this.stmts.findDeviceOrderByDeviceAndKey.get(deviceId, o.key) as
           { id: string } | undefined;
         if (existingOrder) {
@@ -429,19 +512,14 @@ export class DeviceManager {
       // Remove stale order entries no longer exposed by the device — but keep
       // rows currently bound to an equipment (same rationale as for data
       // bindings above; see spec 109 for the pool-cover incident).
-      const existingOrderRows = this.stmts.getDeviceOrderIds.all(deviceId) as {
-        id: string;
-        key: string;
-      }[];
+      const existingOrderRows = this.stmts.getDeviceOrderIds.all(deviceId) as KeyRow[];
       for (const row of existingOrderRows) {
         if (discoveredOrderKeys.has(row.key)) continue;
         const bound = this.stmts.countOrderBindingsForDeviceOrder.get(row.id) as
           { c: number } | undefined;
         if (bound && bound.c > 0) {
-          this.logger.info(
-            { deviceId, orderId: row.id, key: row.key },
-            "Stale device order kept (bound to equipment)",
-          );
+          const next = this.stillUnannounced(deviceId, row);
+          if (next !== row.announcement) this.stmts.setOrderAnnouncement.run(next, row.id);
           continue;
         }
         this.stmts.deleteDeviceOrderById.run(row.id);
@@ -449,67 +527,527 @@ export class DeviceManager {
     });
 
     upsert();
-    return { deviceId, created: !existing };
+    return { deviceId, created: !existing, returned: !!existing?.missing_since };
+  }
+
+  // ============================================================
+  // Identity (spec 265)
+  // ============================================================
+
+  /**
+   * One device of an announcement. The name says which row it is, unless its
+   * address says better: the core sees the devices one by one, in any order.
+   */
+  private announce(
+    integrationId: string,
+    source: DeviceSource,
+    discovered: DiscoveredDevice,
+    events: EngineEvent[],
+  ): void {
+    const { ieeeAddress, model, friendlyName } = discovered;
+    let holder = this.stmts.findDeviceBySource.get(integrationId, friendlyName) as
+      DeviceRow | undefined;
+    if (
+      !isStableAddress(ieeeAddress) ||
+      !model ||
+      (holder && !isStableAddress(holder.ieee_address))
+    ) {
+      this.upsertAndTell(integrationId, source, discovered, events);
+      return;
+    }
+    if (holder?.ieee_address === ieeeAddress) {
+      const id = this.upsertAndTell(integrationId, source, discovered, events);
+      this.giveBack(id, integrationId, source, events);
+      return;
+    }
+
+    // The holder was a used device under its new name, still waiting to be settled.
+    // Another device has that name now: it is as if it had been settled.
+    if (holder) holder = this.settleHolder(holder, events);
+
+    const replaced = this.takeReplaced(integrationId, ieeeAddress, model);
+    const known = replaced ?? this.sameDeviceElsewhere(integrationId, discovered);
+    const successor = holder && this.successorOf(holder);
+
+    const newcomerIsUsed = known !== null && this.isBound(known.id);
+    if (holder && !successor && !newcomerIsUsed) {
+      this.replace(holder, integrationId, source, discovered, events);
+      // Its own rows, unused, are from now on names it had before this one.
+      const own = this.stmts.findDevicesByAddress.all(integrationId, ieeeAddress, model);
+      for (const { id } of own as DeviceRow[]) {
+        if (id !== holder.id && !this.isBound(id)) this.stmts.setRenamedFrom.run(holder.id, id);
+      }
+      return;
+    }
+
+    if (holder && successor) this.adoptSourceId(holder, successor, events);
+    else if (holder) this.leaveSourceId(holder);
+
+    const gone = newcomerIsUsed ? undefined : this.goneHolderOf(integrationId, friendlyName);
+    if (gone) {
+      this.replace(gone, integrationId, source, discovered, events);
+      return;
+    }
+
+    const backToItsName = known?.settled_source_id === friendlyName;
+    if (known && (holder || replaced || known.missing_since || backToItsName)) {
+      // Its former name went to another device, or is gone: nothing to wait for.
+      const newcomer = replaced ? this.announcementOf(replaced) : null;
+      this.moveTo(known, friendlyName, source, discovered, events);
+      if (newcomer) this.announce(integrationId, source, newcomer, events);
+      return;
+    }
+    const deviceId = this.upsertAndTell(integrationId, source, discovered, events);
+    // Only `removeStaleDevices` knows whether the former source id is gone: until
+    // then both may be present, and two present devices are never merged.
+    if (known) this.stmts.setRenamedFrom.run(known.id, deviceId);
   }
 
   /**
-   * Remove a device from DB when it disappears from an integration.
+   * A replacement: the newcomer takes the row of the name, and serves its
+   * equipments. Unless the former holder turns up further down the list, and takes
+   * them back.
    */
-  markRemoved(integrationId: string, sourceDeviceId: string): void {
-    const existing = this.stmts.findDeviceBySource.get(integrationId, sourceDeviceId) as
-      DeviceRow | undefined;
-    if (existing) {
-      this.stmts.deleteDevice.run(existing.id);
-      this.logger.warn(
-        { deviceId: existing.id, name: sourceDeviceId },
-        "Device removed — deleted from DB",
-      );
-      this.eventBus.emit({
-        type: "device.removed",
-        deviceId: existing.id,
-        deviceName: existing.name,
+  private replace(
+    holder: DeviceRow,
+    integrationId: string,
+    source: DeviceSource,
+    discovered: DiscoveredDevice,
+    events: EngineEvent[],
+  ): void {
+    const { friendlyName } = discovered;
+    if (this.isBound(holder.id)) {
+      this.displaced.replaced.set(identityKey(integrationId, holder.ieee_address, holder.model), {
+        deviceId: holder.id,
+        sourceDeviceId: friendlyName,
       });
+      this.endAnnouncementSoon();
+    }
+    this.stmts.setRenamedFrom.run(null, holder.id);
+    if (holder.source_device_id !== friendlyName) {
+      this.moveTo(holder, friendlyName, source, discovered, events);
+    } else {
+      this.upsertAndTell(integrationId, source, discovered, events);
     }
   }
 
   /**
-   * Remove all devices for an integration that are NOT in the active set.
-   * Called after processing device discovery to clean up stale DB entries.
+   * An unused row was announced again under its own name. The used row of the same
+   * device takes its place at once, when nothing is left to wait for: another device
+   * took its name in this list, or it goes back to the name it had.
+   */
+  private giveBack(
+    deviceId: string,
+    integrationId: string,
+    source: DeviceSource,
+    events: EngineEvent[],
+  ): void {
+    if (this.isBound(deviceId)) return;
+    const row = this.stmts.getDeviceById.get(deviceId) as DeviceRow;
+    if (!row.model) return;
+    const replaced = this.takeReplaced(integrationId, row.ieee_address!, row.model);
+    const newcomer = replaced ? this.announcementOf(replaced) : null;
+    const previous = this.stmts.getDeviceById.get(row.renamed_from) as DeviceRow | undefined;
+    const used =
+      replaced ??
+      (previous?.settled_source_id === row.source_device_id &&
+      previous.ieee_address === row.ieee_address &&
+      this.isBound(previous.id)
+        ? previous
+        : null);
+    if (used) this.adoptSourceId(used, row, events);
+    if (newcomer) this.announce(integrationId, source, newcomer, events);
+  }
+
+  /** The used device `holder` stands for, now under that name. Otherwise `holder`. */
+  private settleHolder(holder: DeviceRow, events: EngineEvent[]): DeviceRow {
+    if (!holder.renamed_from || this.isBound(holder.id)) return holder;
+    const previous = this.stmts.getDeviceById.get(holder.renamed_from) as DeviceRow | undefined;
+    if (!previous || !this.isBound(previous.id)) return holder;
+    if (this.successorOf(previous)?.id !== holder.id) return holder;
+    this.adoptSourceId(previous, holder, events);
+    return this.stmts.getDeviceById.get(previous.id) as DeviceRow;
+  }
+
+  /**
+   * The used device that had this name, left it to another one and was not seen
+   * since. The name is free again: whoever takes it replaces that device.
+   */
+  private goneHolderOf(integrationId: string, sourceDeviceId: string): DeviceRow | undefined {
+    const rows = this.stmts.findGoneHolders.all(integrationId, sourceDeviceId) as DeviceRow[];
+    const used = rows.filter((row) => this.isBound(row.id));
+    return used.length === 1 ? used[0] : undefined;
+  }
+
+  private upsertAndTell(
+    integrationId: string,
+    source: DeviceSource,
+    discovered: DiscoveredDevice,
+    events: EngineEvent[],
+  ): string {
+    const { deviceId, created, returned } = this.upsertCore(
+      integrationId,
+      source,
+      discovered,
+      null,
+    );
+    const device = this.getById(deviceId)!;
+    if (created) {
+      this.logger.info(
+        {
+          deviceId,
+          name: discovered.friendlyName,
+          manufacturer: discovered.manufacturer,
+          model: discovered.model,
+        },
+        "Device discovered",
+      );
+      events.push({ type: "device.discovered", device });
+    } else if (returned) {
+      this.logger.info({ deviceId, name: device.name }, "Missing device announced again");
+      events.push(statusChanged(device));
+    }
+    return deviceId;
+  }
+
+  /**
+   * The device already known with this address, under another source id. Null when
+   * several devices answer and not exactly one of them is used. The model counts: one Zigbee meter is two Sowel
+   * devices, one per channel, with one address and two models.
+   */
+  private sameDeviceElsewhere(
+    integrationId: string,
+    { ieeeAddress, model, friendlyName }: DiscoveredDevice,
+  ): DeviceRow | null {
+    const rows = this.stmts.findDevicesByAddress.all(
+      integrationId,
+      ieeeAddress!,
+      model!,
+    ) as DeviceRow[];
+    const known = rows.filter(
+      // A device still waiting to be recognised is not the one to go back to.
+      (row) => row.source_device_id !== friendlyName && (!row.renamed_from || this.isBound(row.id)),
+    );
+    if (known.length === 1) return known[0]!;
+    // A name left behind while a network is silent: the used row is the device.
+    const used = known.filter((row) => this.isBound(row.id));
+    return used.length === 1 ? used[0]! : null;
+  }
+
+  /** The used row another device took over earlier in this list, once. */
+  private takeReplaced(integrationId: string, address: string, model: string): DeviceRow | null {
+    const key = identityKey(integrationId, address, model);
+    const entry = this.displaced.replaced.get(key);
+    if (!entry) return null;
+    this.displaced.replaced.delete(key);
+    const row = this.stmts.getDeviceById.get(entry.deviceId) as DeviceRow | undefined;
+    if (row?.source_device_id !== entry.sourceDeviceId) return null;
+    // The newcomer replaces nobody: its own row, if it had one, is its row again.
+    this.stmts.forgetSuccessors.run(row.id, row.ieee_address);
+    return row;
+  }
+
+  /**
+   * The row this device was announced under since, waiting to be settled. Not one
+   * from before: a device that went back to its name is no longer the other.
+   */
+  private successorOf(row: DeviceRow): DeviceRow | undefined {
+    const { id, ieee_address, announced_at } = row;
+    const rows = this.stmts.findSuccessors.all({ id, ieee_address, announced_at }) as DeviceRow[];
+    // Missing: it lost that name too, and has none to give.
+    return rows.find((successor) => !successor.missing_since && !this.isBound(successor.id));
+  }
+
+  private isBound(deviceId: string): boolean {
+    return this.stmts.isDeviceBound.get(deviceId, deviceId) !== undefined;
+  }
+
+  /**
+   * Leaves the source id to another device: `<former source id>#<address>`, a name
+   * no integration knows. Hence missing at once, so that no order is sent to it.
+   */
+  private leaveSourceId(row: DeviceRow): void {
+    const base = `${row.source_device_id}#${row.ieee_address}`;
+    let id = base;
+    for (let n = 2; this.stmts.findDeviceBySource.get(row.integration_id, id); n++) {
+      id = `${base}#${n}`;
+    }
+    this.stmts.setDeviceSource.run(id, row.name, row.id);
+    this.displaced.parked.set(row.id, row.missing_since ? null : row.status);
+    if (!row.missing_since) this.stmts.setDeviceMissing.run(new Date().toISOString(), row.id);
+    this.endAnnouncementSoon();
+  }
+
+  /**
+   * `row` goes on under a new source id, as announced. `heard`: the row it was
+   * waiting under, which may know its status.
+   */
+  private moveTo(
+    row: DeviceRow,
+    sourceDeviceId: string,
+    source: DeviceSource,
+    discovered: DiscoveredDevice,
+    events: EngineEvent[],
+    heard?: DeviceRow,
+  ): void {
+    // A name nobody chose is the source id, and follows it.
+    const unnamed =
+      row.source_device_id === row.name ||
+      row.source_device_id.startsWith(`${row.name}#${row.ieee_address}`);
+    this.stmts.setDeviceSource.run(sourceDeviceId, unnamed ? sourceDeviceId : row.name, row.id);
+    this.upsertCore(row.integration_id, source, discovered, null);
+    // It left its name and found another one in the same list: it was never away.
+    const parked = this.displaced.parked.get(row.id);
+    this.displaced.parked.delete(row.id);
+    if (heard && heard.status !== "unknown") {
+      this.stmts.setDeviceHeard.run(heard.status, heard.last_seen, row.id);
+    } else if (parked) {
+      this.stmts.setDeviceHeard.run(parked, row.last_seen, row.id);
+    }
+
+    const device = this.getById(row.id)!;
+    this.logger.info(
+      {
+        deviceId: device.id,
+        name: device.name,
+        from: row.source_device_id,
+        to: device.sourceDeviceId,
+      },
+      "Device renamed in its integration, equipments kept",
+    );
+    events.push({ type: "device.discovered", device });
+    if (device.status !== (parked ?? row.status)) events.push(statusChanged(device));
+  }
+
+  /**
+   * The rows that may be a renamed device: they are, when the former source id is
+   * gone from `activeDeviceIds` and the new one is there.
+   */
+  private settleRenames(
+    integrationId: string,
+    activeDeviceIds: Set<string>,
+    events: EngineEvent[],
+  ): void {
+    for (const fresh of this.stmts.getRenamedDevices.all(integrationId) as DeviceRow[]) {
+      const previous = this.stmts.getDeviceById.get(fresh.renamed_from) as DeviceRow | undefined;
+      if (
+        previous?.integration_id !== integrationId ||
+        previous.ieee_address !== fresh.ieee_address ||
+        // Both announced: two devices, whatever the address says.
+        activeDeviceIds.has(previous.source_device_id) ||
+        // Already given to an equipment under its new id: that choice stands.
+        this.isBound(fresh.id)
+      ) {
+        this.stmts.setRenamedFrom.run(null, fresh.id);
+      } else if (activeDeviceIds.has(fresh.source_device_id)) {
+        this.adoptSourceId(previous, fresh, events);
+      }
+    }
+    this.stmts.settleSourceIds.run(integrationId);
+  }
+
+  /** `previous` goes on under the source id `fresh` was announced with. */
+  private adoptSourceId(previous: DeviceRow, fresh: DeviceRow, events: EngineEvent[]): void {
+    const announced = this.announcementOf(fresh);
+    const received = (this.stmts.getDeviceData.all(fresh.id) as DeviceDataRow[]).filter(
+      (row) => row.last_updated !== null,
+    );
+    this.stmts.deleteDevice.run(fresh.id);
+    events.push({ type: "device.removed", deviceId: fresh.id, deviceName: fresh.name });
+    this.moveTo(
+      previous,
+      fresh.source_device_id,
+      fresh.source as DeviceSource,
+      announced,
+      events,
+      fresh,
+    );
+
+    // What arrived under the new name while the removal was waiting for another
+    // network to answer.
+    for (const row of received) {
+      this.cadence.forget(row.id);
+      this.copyValue(previous.id, row, events);
+    }
+  }
+
+  private copyValue(deviceId: string, from: DeviceDataRow, events: EngineEvent[]): void {
+    const to = this.stmts.findDeviceDataByKey.get(deviceId, from.key) as DeviceDataRow | undefined;
+    if (!to) return; // never announced: created again by its next report
+    this.stmts.copyDataValue.run({
+      id: to.id,
+      value: from.value,
+      lastUpdated: from.last_updated,
+      lastChanged: from.last_changed,
+    });
+    // A button pressed a while ago must not start anything now.
+    if (to.value === from.value || from.value === null || to.category === "action") return;
+    events.push({
+      type: "device.data.updated",
+      deviceId,
+      deviceName: this.getById(deviceId)!.name,
+      dataId: to.id,
+      key: to.key,
+      value: JSON.parse(from.value),
+      previous: to.value !== null ? JSON.parse(to.value) : null,
+      timestamp: new Date().toISOString(),
+      ...(isPrivateCategory(to.category as DataCategory) && { private: true as const }),
+    });
+  }
+
+  /** What a device last announced, read back from its rows. */
+  private announcementOf(row: DeviceRow): DiscoveredDevice {
+    const listed = ({ announcement }: { announcement: string | null }) =>
+      announcement === "announced";
+    const data = (this.stmts.getDeviceData.all(row.id) as DeviceDataRow[]).filter(listed);
+    const orders = (this.stmts.getDeviceOrders.all(row.id) as DeviceOrderRow[]).filter(listed);
+    return {
+      friendlyName: row.source_device_id,
+      ieeeAddress: row.ieee_address ?? undefined,
+      manufacturer: row.manufacturer ?? undefined,
+      model: row.model ?? undefined,
+      // `unknown` is what an integration that says nothing leaves.
+      powerSource:
+        row.power_source === "unknown" ? undefined : (row.power_source as PowerSource | undefined),
+      rawExpose: row.raw_expose ? (JSON.parse(row.raw_expose) as unknown) : undefined,
+      data: data.map((d) => ({
+        key: d.key,
+        type: d.type as DataType,
+        category: d.category as DataCategory,
+        unit: d.unit ?? undefined,
+        enumValues: parseEnumValues(d.enum_values) ?? undefined,
+        valueOn: parseWireValue(d.value_on),
+        valueOff: parseWireValue(d.value_off),
+      })),
+      orders: orders.map((o) => ({
+        key: o.key,
+        type: o.type as DataType,
+        category: o.category ?? undefined,
+        min: o.min_value ?? undefined,
+        max: o.max_value ?? undefined,
+        step: o.step_value ?? undefined,
+        enumValues: parseEnumValues(o.enum_values) ?? undefined,
+        unit: o.unit ?? undefined,
+        valueOn: parseWireValue(o.value_on),
+        valueOff: parseWireValue(o.value_off),
+      })),
+    };
+  }
+
+  /** The list of devices is over when the plugin gives the hand back. */
+  private endAnnouncementSoon(): void {
+    if (this.displaced.ending) return;
+    this.displaced.ending = true;
+    queueMicrotask(() => {
+      this.displaced.ending = false;
+      if (this.db.open) this.endAnnouncement();
+    });
+  }
+
+  private endAnnouncement(): void {
+    this.displaced.replaced.clear();
+    for (const [deviceId, status] of this.displaced.parked) {
+      const row = this.stmts.getDeviceById.get(deviceId) as DeviceRow | undefined;
+      if (!row?.missing_since) continue;
+      this.eventBus.emit({ type: "device.discovered", device: rowToDevice(row) });
+      if (status) this.tellMissing(row);
+    }
+    this.displaced.parked.clear();
+  }
+
+  private tellMissing(row: DeviceRow): void {
+    this.logger.warn(
+      { deviceId: row.id, name: row.source_device_id },
+      "Device gone from its integration, kept offline (equipments use it)",
+    );
+    const before = this.displaced.parked.get(row.id) ?? row.status;
+    if (before === "offline") return;
+    this.eventBus.emit(statusChanged({ ...rowToDevice(row), status: "offline" }));
+  }
+
+  /**
+   * What to write on a bound key missing from an announcement: since when. Said
+   * once in the log, when it has lasted (see `isKeyGone`).
+   */
+  private stillUnannounced(deviceId: string, row: KeyRow): string {
+    if (row.announcement === null || row.announcement === "announced") {
+      return new Date().toISOString();
+    }
+    const warnKey = `gone:${row.id}`;
+    if (isKeyGone(row.announcement) && !this.typeWarnings.has(warnKey)) {
+      this.typeWarnings.add(warnKey);
+      this.logger.warn(
+        { deviceId, key: row.key, since: row.announcement },
+        "Device no longer announces a key an equipment uses, binding kept",
+      );
+    }
+    return row.announcement;
+  }
+
+  /**
+   * The integration no longer has this device. Deleting it would empty the
+   * equipments that use it, so such a device stays, offline, until it is announced
+   * again, no equipment uses it any more, or someone deletes it.
+   */
+  private retire(row: DeviceRow): void {
+    if (!this.isBound(row.id)) {
+      const dataIds = this.stmts.getDeviceDataIds.all(row.id) as KeyRow[];
+      this.stmts.deleteDevice.run(row.id);
+      for (const data of dataIds) this.cadence.forget(data.id);
+      this.logger.warn(
+        { deviceId: row.id, name: row.source_device_id },
+        "Device gone from its integration, deleted (no equipment uses it)",
+      );
+      this.eventBus.emit({ type: "device.removed", deviceId: row.id, deviceName: row.name });
+      return;
+    }
+    if (row.missing_since) return;
+    this.stmts.setDeviceMissing.run(new Date().toISOString(), row.id);
+    this.tellMissing(row);
+  }
+
+  /**
+   * A device its integration says is gone: deleted, or kept offline when an
+   * equipment uses it.
+   */
+  markRemoved(integrationId: string, sourceDeviceId: string): void {
+    const existing = this.stmts.findDeviceBySource.get(integrationId, sourceDeviceId) as
+      DeviceRow | undefined;
+    if (existing) this.retire(existing);
+  }
+
+  /**
+   * Settle the devices of an integration that are NOT in the active set: renamed,
+   * kept offline or deleted. Called after processing device discovery.
    */
   removeStaleDevices(integrationId: string, activeDeviceIds: Set<string>): void {
-    const allDevices = this.db
-      .prepare("SELECT id, source_device_id, name FROM devices WHERE integration_id = ?")
-      .all(integrationId) as { id: string; source_device_id: string; name: string }[];
+    const count = this.stmts.getDevicesByIntegration.all(integrationId).length;
 
     // Safety guard: refuse to purge all devices when the active set is empty
     // but devices exist in DB — this indicates a failed or empty discovery response
-    if (activeDeviceIds.size === 0 && allDevices.length > 0) {
+    if (activeDeviceIds.size === 0 && count > 0) {
       this.logger.warn(
-        { integrationId, existingCount: allDevices.length },
+        { integrationId, existingCount: count },
         "Skipping stale device cleanup — active set is empty, likely incomplete discovery",
       );
       return;
     }
 
-    for (const device of allDevices) {
-      if (!activeDeviceIds.has(device.source_device_id)) {
-        this.stmts.deleteDevice.run(device.id);
-        this.logger.warn(
-          { deviceId: device.id, name: device.source_device_id },
-          "Stale device cleaned up — not in integration device list",
-        );
-        this.eventBus.emit({
-          type: "device.removed",
-          deviceId: device.id,
-          deviceName: device.name,
-        });
-      }
+    const events: EngineEvent[] = [];
+    this.db.transaction(() => this.settleRenames(integrationId, activeDeviceIds, events))();
+    for (const event of events) this.eventBus.emit(event);
+    for (const device of this.stmts.getDevicesByIntegration.all(integrationId) as DeviceRow[]) {
+      if (!activeDeviceIds.has(device.source_device_id)) this.retire(device);
     }
+    this.endAnnouncement();
   }
 
   /**
    * Update device data values from an incoming data payload.
    * Emits events for each data change.
+   *
+   * Ignored for a device its integration no longer announces (spec 265): what
+   * still arrives is a message the broker kept, and nothing is alive behind it.
    */
   updateDeviceData(
     integrationId: string,
@@ -520,7 +1058,7 @@ export class DeviceManager {
   ): void {
     const device = this.stmts.findDeviceBySource.get(integrationId, sourceDeviceId) as
       DeviceRow | undefined;
-    if (!device) return;
+    if (!device || device.missing_since) return;
 
     // Issue #697 — one transaction per MESSAGE, not one per data point.
     //
@@ -651,6 +1189,7 @@ export class DeviceManager {
           // Auto-created from a raw payload: no expose to read the pair from.
           valueOn: null,
           valueOff: null,
+          announcement: "reports",
         });
         this.logger.info(
           { deviceId: device.id, key, category },
@@ -686,6 +1225,9 @@ export class DeviceManager {
       const previous = dataRow.value;
 
       this.stmts.updateDeviceDataValue.run(serialized, serialized, dataRow.id);
+      // It reports after all: this device does not announce everything it sends.
+      if (dataRow.announcement !== "announced" && dataRow.announcement !== "reports")
+        this.stmts.setDataAnnouncement.run("reports", dataRow.id);
       // Same instant the row's `last_updated` moves, so the observed cadence
       // describes exactly the arrivals freshness is judged against (spec 175).
       this.cadence.record(dataRow.id);
@@ -717,7 +1259,7 @@ export class DeviceManager {
   ): void {
     const device = this.stmts.findDeviceBySource.get(integrationId, sourceDeviceId) as
       DeviceRow | undefined;
-    if (!device) return;
+    if (!device || device.missing_since) return; // as for a value, above
 
     if (device.status !== status) {
       this.stmts.updateDeviceStatus.run(status, device.id);
@@ -860,6 +1402,14 @@ export class DeviceManager {
     return this.getById(id);
   }
 
+  /**
+   * Spec 263 — writes the choice only. `EquipmentManager.setDeviceMeasuresOnly`
+   * is the entry point: it owns the bindings the choice removes.
+   */
+  setMeasuresOnly(id: string, on: boolean): void {
+    this.stmts.updateDeviceMeasuresOnly.run(on ? 1 : 0, id);
+  }
+
   delete(id: string): boolean {
     const row = this.stmts.getDeviceById.get(id) as DeviceRow | undefined;
     if (row) this.refuseMirrored(row);
@@ -992,6 +1542,11 @@ interface DeviceRow {
   power_source: string | null;
   last_seen: string | null;
   raw_expose: string | null;
+  missing_since: string | null;
+  renamed_from: string | null;
+  announced_at: number | null;
+  settled_source_id: string | null;
+  measures_only: number;
   created_at: string;
   updated_at: string;
 }
@@ -1008,6 +1563,15 @@ interface DeviceDataRow {
   value_on: string | null;
   value_off: string | null;
   last_updated: string | null;
+  last_changed: string | null;
+  announcement: string | null;
+}
+
+/** A device_data or device_orders row, as the clean-up of a discovery reads it. */
+interface KeyRow {
+  id: string;
+  key: string;
+  announcement: string | null;
 }
 
 interface DeviceOrderRow {
@@ -1023,6 +1587,21 @@ interface DeviceOrderRow {
   unit: string | null;
   value_on: string | null;
   value_off: string | null;
+  announcement: string | null;
+}
+
+/** Spec 265 — what tells two devices apart, beside their source ids. */
+function identityKey(integrationId: string, address: string | null, model: string | null): string {
+  return [integrationId, address, model].join("|");
+}
+
+function statusChanged(device: Device): EngineEvent {
+  return {
+    type: "device.status_changed",
+    deviceId: device.id,
+    deviceName: device.name,
+    status: device.status,
+  };
 }
 
 /** Spec 236 — a declared step is stored only when it is a finite number > 0. */
@@ -1044,7 +1623,9 @@ function rowToDevice(row: DeviceRow): Device {
     status: row.status as Device["status"],
     powerSource: (row.power_source as PowerSource | null) ?? "unknown",
     lastSeen: toISOUtc(row.last_seen),
+    ...(row.missing_since ? { missingSince: row.missing_since } : {}),
     ...annexField(row),
+    ...(row.measures_only ? { measuresOnly: true } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
   };
@@ -1073,6 +1654,7 @@ function rowToDeviceData(row: DeviceDataRow): DeviceData {
     value,
     unit: row.unit ?? undefined,
     lastUpdated: toISOUtc(row.last_updated),
+    ...(isKeyGone(row.announcement) ? { missing: true as const } : {}),
   };
 }
 
@@ -1098,6 +1680,7 @@ function rowToDeviceOrder(row: DeviceOrderRow): DeviceOrder {
     unit: row.unit ?? undefined,
     valueOn: parseWireValue(row.value_on),
     valueOff: parseWireValue(row.value_off),
+    ...(isKeyGone(row.announcement) ? { missing: true as const } : {}),
   };
 }
 

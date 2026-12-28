@@ -1,10 +1,11 @@
 /** Spec 258: the battery's word, power and level, on the tile, the row and the page. */
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, render, screen, userEvent } from "../test-utils";
+import { cleanup, render, screen, userEvent, waitFor } from "../test-utils";
 import { updateEquipment } from "../api";
 import { EquipmentWidget } from "../components/dashboard/EquipmentWidget";
 import { MobileWidgetCard } from "../components/dashboard/MobileWidgetCard";
+import { IconPicker } from "../components/dashboard/IconPicker";
 import { getWidgetIcon } from "../components/dashboard/widget-icons";
 import { HomeBatteryDirection, HomeBatteryPanel } from "../components/equipments/HomeBatteryPanel";
 import { mainHistoryAlias } from "../components/history/main-series";
@@ -114,6 +115,35 @@ describe.each(Object.keys(SURFACES))("the home battery on the %s", (surface) => 
     expect(silent).not.toMatch(/1\.9|Charging/);
   });
 
+  it.each(Object.keys(SURFACES))(
+    "%s: shows neither a contradicted power nor its age",
+    (surface) => {
+      const lying = battery(1900, 64, { ageMin: 2 });
+      lying.dataBindings[0].contradicted = true;
+      const shown = text(surface, lying);
+      expect(shown).toContain("No reading");
+      expect(shown).toContain("64%");
+      expect(shown).not.toMatch(/1\.9|min/);
+      expect(shown.includes("the other meters contradict it")).toBe(surface === "page");
+    },
+  );
+
+  it("with its meter offline, keeps the level alone", () => {
+    const lost = battery(1900);
+    lost.status = "degraded";
+    lost.dataBindings[0].deviceOffline = true;
+    expect(text(surface, lost)).toMatch(/No reading.*64%/);
+    expect(text(surface, lost)).not.toMatch(/1\.9/);
+  });
+
+  it("with its own device offline, keeps the power", () => {
+    const lost = battery(1900);
+    lost.status = "degraded";
+    lost.dataBindings[1].deviceOffline = true;
+    expect(text(surface, lost)).toMatch(/1\.9/);
+    expect(text(surface, lost)).not.toContain("64%");
+  });
+
   it("is full at rest from 99.5 %, not while it still charges", () => {
     expect(text(surface, battery(0, 99.5))).toMatch(/Full.*100%/);
     expect(text(surface, battery(0, 99.4))).toContain("At rest");
@@ -144,6 +174,51 @@ describe("the battery's icon", () => {
     expect(bolt(battery(0))).toBe(false);
     expect(bolt(battery(1900, 64, { ageMin: 25 }))).toBe(false);
   });
+});
+
+describe.each([
+  ["tile", EquipmentWidget],
+  ["phone tile", MobileWidgetCard],
+])("the house battery drawing picked on the %s (spec 260)", (_surface, Tile) => {
+  const tile = (e: EquipmentWithDetails, icon?: string) =>
+    render(
+      <MemoryRouter>
+        <Tile widget={{ ...widget, icon }} equipment={e} onExecuteOrder={vi.fn()} />
+      </MemoryRouter>,
+    ).container;
+
+  it.each([
+    ["charging", battery(1900, 64), "charging", "64"],
+    ["discharging", battery(-1140, 81), "discharging", "81"],
+    ["at rest under 5 W", battery(-4, 100), "idle", "100"],
+    ["silent: its level, no direction", battery(1900, 64, { ageMin: 25 }), "idle", "64"],
+    ["without a level", battery(1900, null), "charging", null],
+  ])("follows the battery: %s", async (_name, e, state, level) => {
+    const container = tile(e, "house_battery");
+    await waitFor(() => expect(container.querySelector("svg[data-state]")).toBeTruthy());
+    const svg = container.querySelector("svg[data-state]")!;
+    expect(svg.getAttribute("data-state")).toBe(state);
+    expect(svg.getAttribute("data-level")).toBe(level);
+    expect(container.querySelector("svg.lucide")).toBeNull();
+  });
+
+  it("lights any other drawing while the battery works", () => {
+    expect(tile(battery(1900), "plug").querySelector("svg.text-active")).toBeTruthy();
+    expect(tile(battery(0), "plug").querySelector("svg.text-active")).toBeNull();
+  });
+
+  it("keeps its own icon when nothing, or nothing known, is picked", () => {
+    for (const icon of [undefined, "no_such_icon"]) {
+      const container = tile(battery(1900), icon);
+      expect(container.querySelector("svg.lucide-battery-charging")).toBeTruthy();
+      expect(container.querySelector("[data-part], svg[data-state]")).toBeNull();
+    }
+  });
+});
+
+it("offers the house battery first on a home battery (spec 260)", () => {
+  render(<IconPicker equipmentType="home_battery" onSelect={vi.fn()} onClose={vi.fn()} />);
+  expect(screen.getAllByRole("button")[0].title).toBe("Batterie maison");
 });
 
 describe("the home battery's page", () => {

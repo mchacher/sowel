@@ -47,6 +47,9 @@ export function DeviceDataTable({ data }: DeviceDataTableProps) {
             >
               <td className="py-2.5 px-3">
                 <span className="font-mono text-small text-text">{d.key}</span>
+                {d.missing && (
+                  <div className="text-micro text-warning-ink">{t("devices.keyMissing")}</div>
+                )}
               </td>
               <td className="py-2.5 px-3">
                 <CategoryBadge category={d.category} />
@@ -113,7 +116,7 @@ function getCategoryColor(category: string): string {
     temperature: "bg-border-light text-text-secondary",
     humidity: "bg-info/10 text-info-ink",
     motion: "bg-primary/10 text-primary",
-    light_state: "bg-active-bg text-active-ink",
+    on_off_state: "bg-active-bg text-active-ink",
     light_brightness: "bg-active-bg text-active-ink",
     battery: "bg-success/10 text-success",
     power: "bg-primary/10 text-primary",

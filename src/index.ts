@@ -76,6 +76,7 @@ import { CalendarManager } from "./modes/calendar-manager.js";
 import { ButtonActionManager } from "./buttons/button-action-manager.js";
 import { IntegrationRegistry } from "./integrations/integration-registry.js";
 import { EnergyAggregator } from "./energy/energy-aggregator.js";
+import { HomeBatteryWatch } from "./energy/home-battery-watch.js";
 import { HomeBatteryIntegrator } from "./energy/home-battery-integrator.js";
 import { SelfConsumptionWriter } from "./energy/self-consumption-writer.js";
 import { HistoryWriter } from "./history/history-writer.js";
@@ -299,6 +300,7 @@ async function main() {
     logger,
   );
   equipmentManager.repairMeasureCategories();
+  equipmentManager.repairOnOffCategories();
 
   // 9b. Create Pool Runtime Tracker (accumulates daily ON-time per pool_pump)
   const poolRuntimeTracker = new PoolRuntimeTracker(db, eventBus, equipmentManager, logger);
@@ -471,6 +473,16 @@ async function main() {
     logger,
     attachedBoxNames: () => annexManager.getAll().map((a) => a.boxName),
   });
+
+  // 11c-bis. Whether the home battery's power can be true (spec 258). Before its
+  // readers, the arbiter first: they then read the verdict of the same report.
+  const homeBatteryWatch = new HomeBatteryWatch(
+    eventBus,
+    settingsManager,
+    equipmentManager,
+    logger,
+  );
+  homeBatteryWatch.start();
 
   // 11d. Create Capacity Arbiter (spec 140) — single meter reader arbitrating
   // solar surplus between declared flexible loads. Default off; zero behavior
@@ -1210,6 +1222,11 @@ async function main() {
       historyWriter.destroy();
     } catch (err) {
       logger.error({ err }, "Error stopping history writer");
+    }
+    try {
+      homeBatteryWatch.stop();
+    } catch (err) {
+      logger.error({ err }, "Error stopping home battery watch");
     }
     try {
       // Before the household writer, which takes the battery's last minute.

@@ -90,9 +90,54 @@ describe("home battery contract (spec 258)", () => {
         reportedAt: Date.parse(at),
         changedAt: Date.parse(at) - 3_600_000,
         offline: false,
+        contradicted: false,
         fresh: true,
       });
       expect(read(-800, 42, "offline")).toMatchObject({ offline: true, fresh: false });
+    });
+
+    it("judges each reading by its own device", () => {
+      const of = (category: string, value: number, deviceOffline?: boolean) => ({
+        alias: category,
+        category,
+        value,
+        lastUpdated: at,
+        deviceOffline,
+      });
+      const two = (meterOffline: boolean, batteryOffline: boolean) =>
+        readHomeBattery(
+          {
+            status: "degraded",
+            dataBindings: [
+              of("battery_power", 900, meterOffline),
+              of("home_battery_level", 42, batteryOffline),
+            ],
+          },
+          now,
+        );
+      expect(two(true, false)).toMatchObject({ offline: true, fresh: false, level: 42 });
+      expect(two(false, true)).toMatchObject({ offline: false, fresh: true, level: null });
+    });
+
+    it("tells a contradicted power from a silent one", () => {
+      const power = (lastUpdated: string) =>
+        readHomeBattery(
+          {
+            status: "online",
+            dataBindings: [
+              {
+                alias: "p",
+                category: "battery_power",
+                value: 900,
+                lastUpdated,
+                contradicted: true,
+              },
+            ],
+          },
+          now,
+        );
+      expect(power(at)).toMatchObject({ contradicted: true, fresh: false, powerW: 900 });
+      expect(power("2026-06-18T09:00:00Z")).toMatchObject({ contradicted: false, fresh: false });
     });
 
     it("lends an offline battery its last power, to a caller that asks", () => {

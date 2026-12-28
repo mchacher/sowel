@@ -240,7 +240,7 @@ function ZoneLightsWidget({
     const brightnessValues: number[] = [];
 
     for (const eq of filteredEquipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "light_state");
+      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
       if (stateBinding) {
         const val = stateBinding.value;
         if (val === true || val === "ON" || val === 1) on++;
@@ -685,7 +685,7 @@ function ZoneHeatingWidget({
         // A submetered thermostat without a state binding (spec 176): read the
         // state's VALUE, its existence would paint the zone warm forever.
         const state = eq.dataBindings.find(
-          (b) => b.alias === "state" || b.category === "light_state",
+          (b) => b.alias === "state" || b.category === "on_off_state",
         );
         if (state?.value === true || state?.value === "ON") on = true;
       }
@@ -918,11 +918,7 @@ function ZoneWaterWidget({
           if (!isOpen) return;
           // Category-first resolver so close-all works on manually-bound
           // valves whose alias defaults to the device key (spec 110).
-          const order = findOrderByCategory(
-            eq.orderBindings,
-            ["valve_toggle", "light_toggle"],
-            ["state"],
-          );
+          const order = findOrderByCategory(eq.orderBindings, ["toggle_power"], ["state"]);
           if (!order) return;
           try {
             const offVal = order.enumValues?.find((v) => /^off$/i.test(v)) ?? false;

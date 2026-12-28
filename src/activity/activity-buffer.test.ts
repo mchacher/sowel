@@ -167,6 +167,40 @@ describe("ActivityBuffer", () => {
       expect(limit.template === "order.executed" && limit.params.momentary).toBeFalsy();
     });
 
+    it("leaves no line for a remote key, and one for a source (spec 256)", () => {
+      h.addEquipment(mkEquipment("tv", "TV", "zone-living"));
+      h.addOrderBindings("tv", [
+        { alias: "key", category: "media_key" },
+        { alias: "input_source", category: "set_input" },
+      ]);
+      for (const [orderAlias, value] of [
+        ["key", "volume_up"],
+        ["input_source", "HDMI 1"],
+      ]) {
+        h.bus.emit({ type: "equipment.order.executed", equipmentId: "tv", orderAlias, value });
+      }
+      expect(h.buffer.getItems().map((i) => i.message)).toMatchObject([
+        { params: { alias: "input_source" } },
+      ]);
+    });
+
+    it("leaves no line for a camera's step, and one for a deleted position (spec 261)", () => {
+      h.addEquipment(mkEquipment("cam", "Garden", "zone-living"));
+      h.addOrderBindings("cam", [
+        { alias: "ptz", category: "move_camera" },
+        { alias: "forget", category: "delete_camera_preset" },
+      ]);
+      for (const [orderAlias, value] of [
+        ["ptz", "left"],
+        ["forget", "3"],
+      ]) {
+        h.bus.emit({ type: "equipment.order.executed", equipmentId: "cam", orderAlias, value });
+      }
+      expect(h.buffer.getItems().map((i) => i.message)).toMatchObject([
+        { params: { alias: "forget", momentary: "delete_camera_preset" } },
+      ]);
+    });
+
     it("records equipment.order.executed without source (source undefined)", () => {
       h.addEquipment(mkEquipment("eq-1", "Light", "zone-living"));
       h.bus.emit({

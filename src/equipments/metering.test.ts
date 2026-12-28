@@ -8,7 +8,7 @@ import {
 
 const power = [{ alias: "power", category: "power", type: "number" }];
 const energy = [{ alias: "energy", category: "energy", type: "number" }];
-const state = [{ alias: "state", category: "light_state", type: "boolean" }];
+const state = [{ alias: "state", category: "on_off_state", type: "boolean" }];
 const battery = [{ alias: "battery", category: "battery", type: "number" }];
 // An on/off switch mis-categorised as `power` (Panasonic AC, media_player): a
 // STATE, not a measurement. Must not count as a metering channel (#523).
@@ -67,6 +67,10 @@ describe("metering helpers (spec 129 / #523)", () => {
     expect(isSubmeterEquipment("thermostat", [])).toBe(false);
     expect(isSubmeterEquipment("switch", state)).toBe(false);
     expect(isSubmeterEquipment("media_player", booleanPower)).toBe(false);
+    // Spec 256 — the same TV on a metering plug: its watts enrol it.
+    const onOff = { alias: "state", category: "on_off_state", type: "boolean" };
+    expect(isSubmeterEquipment("media_player", [onOff])).toBe(false);
+    expect(isSubmeterEquipment("media_player", [onOff, ...power])).toBe(true);
     // The real old-vs-new regression guard: under the OLD code a metering
     // `switch` with a boolean `power` was a submeter (no numeric gate); the
     // #523 numeric gate now excludes it.

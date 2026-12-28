@@ -132,15 +132,17 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                                 |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                               |
-| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId? }`.                                          |
-| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                           |
-| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                     |
-| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                         |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                               |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                                                                                                                                                                                                                                |
+| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) empêche de lier ses commandes. Si certaines sont liées, répond 409 avec `equipments: [{ id, name }]` sans rien écrire, sauf si `removeOrderBindings: true` confirme leur retrait. |
+| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                                                                                                                                                                                                                                         |
+| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`.                                                                                                                                                                                                               |
+| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                                                                                                                                                                                                                                   |
+| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                                                                                                                                                                                                                                       |
+
+Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus depuis un jour porte `missing: true` (spec 265).
 
 ---
 
@@ -211,7 +213,7 @@ La réponse est 200 dans tous les cas, et `result` dit lequel :
 | `unreachable`           | `failed`  | L'intégration ou l'appareil n'a pas pris l'ordre                                            |
 | `invalid_order`         | `failed`  | Le cœur a rejeté l'ordre : les liaisons de l'équipement sont à vérifier                     |
 
-Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais.
+Un ordre qui a échoué parce que son intégration était coupée repart si elle revient dans les 5 minutes, comme tout ordre. Une impulsion de portail, jamais, ni une touche ou un volume de lecteur multimédia (spec 256).
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 
@@ -251,7 +253,7 @@ Les règles à connaître avant d'appeler :
 - **Un retour fait à la main termine le créneau.** La mesure miroir qui annonce la valeur de retour désarme, et rien ne part à l'échéance.
 - **Un retour qui n'a pas pu partir lève une alerte et s'arrête.** Il n'est jamais rejoué : le moteur ne peut pas savoir si un second envoi remettrait l'équipement en place ou agirait une deuxième fois.
 - `durationMs` est compris entre 10 s et 24 h. Une action et son retour **peuvent porter la même valeur** : un portail coulissant à impulsion séquentielle s'ouvre et se ferme avec la même commande.
-- **Tous les équipements ne peuvent pas être armés.** Il faut l'ordre demandé et une mesure d'état qui lui est liée (l'alias de l'ordre lui-même, ou une mesure en `light_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Sans elle, un retour fait à la main ne pourrait jamais terminer le créneau : l'appel est refusé avec `400 TimedCommandNotEligible`.
+- **Tous les équipements ne peuvent pas être armés.** Il faut l'ordre demandé et une mesure d'état qui lui est liée (l'alias de l'ordre lui-même, ou une mesure en `on_off_state`, `gate_state`, `cover_state`, `lock_state`, `appliance_state`). Sans elle, un retour fait à la main ne pourrait jamais terminer le créneau : l'appel est refusé avec `400 TimedCommandNotEligible`.
 - **`value` et `revertValue` suivent la règle des valeurs d'ordre** de `POST /equipments/:id/orders/:alias`, et les deux sont vérifiées à l'armement : un retour que l'ordre refuserait répond 400 à ce moment-là, plutôt que d'échouer à l'échéance.
 - **Un corps vide arme la configuration de l'équipement** (`timedCommand`), pour qu'une surface n'ait pas à redire trois valeurs qui ne lui appartiennent pas : `POST /equipments/:id/timed-action` avec `{}`. `409` si rien n'est configuré.
 - `GET /equipments` et `GET /equipments/:id` portent `timedAction` pendant le créneau, avec `expiresAt` en ISO-8601, et `timedCommand` quand une commande est configurée.
@@ -285,10 +287,10 @@ PUT /api/v1/equipments/eq-gate
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                                |
-| -------- | -------------------------------------------------- | ---------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                    |
+| Method   | Path                                               | Description                                                                                                   |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. 409 si le device est en mesures seules (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                                                                       |
 
 ---
 
@@ -306,11 +308,20 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 
 `404` si l'équipement n'existe pas ou si la donnée n'y est pas liée, `400` si ce n'est pas une caméra, `409` si elle est hors ligne ou n'a pas encore d'adresse, `502` si l'image n'a pas pu être récupérée.
 
+### Les liaisons sans rien derrière (spec 265)
+
+Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce à quoi elle est liée n'est plus annoncé :
+
+- `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`. Il lève l'alarme d'un device hors ligne, et n'est jamais renvoyé à son retour.
+- `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
+
+Le champ est absent le reste du temps.
+
 ### Le rôle submeter (`?role=submeter`)
 
 `GET /api/v1/equipments?role=submeter` renvoie les sous-compteurs de consommation, ordonnés pinces d'abord, puis relais mesurants, puis autres charges mesurées, chaque groupe par nom : un client à capacité fixe qui tronque la liste garde ainsi les compteurs qui comptent. `?type=energy_meter` est honoré comme le même rôle, pour les firmwares plus anciens de l'afficheur d'énergie.
 
-Chaque entrée porte un champ supplémentaire, sur ce rôle uniquement :
+Chaque entrée porte un champ supplémentaire, que seuls ce rôle et la [batterie domestique](#la-mesure-de-la-batterie-domestique) ont :
 
 | Champ                 | Signification                                                                                                                                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -323,6 +334,48 @@ Les liaisons de catégorie `power` portent ce `freshnessBudgetMs: number` sur to
 Les équipements hors-ligne restent dans la liste volontairement, pour qu'un client puisse afficher une ligne « hors-ligne depuis », et ils répondent `false` : leur dernière mesure n'est pas une mesure en direct, si récente soit-elle.
 
 Le verdict vient de `classifyPowerReading` dans `src/shared/reading-freshness.ts`, et la décomposition Live de l'UI web appelle la même fonction : les deux surfaces ne peuvent pas répondre différemment à propos d'un même appareil.
+
+### La mesure de la batterie domestique
+
+Dans `GET /api/v1/equipments`, avec ou sans `?type=home_battery`, un équipement `home_battery` (spec 258) porte aussi `powerReadingCurrent`. Aucun autre équipement ne l'a, et `GET /api/v1/equipments/:id` ne le donne pas. Il juge la liaison de catégorie `battery_power`, quel que soit l'appareil d'où vient la puissance. Lue à 9 h 20 UTC, la batterie de cet exemple se tait depuis huit minutes :
+
+| Valeur  | Signification                                                                                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`  | La puissance peut être affichée comme une mesure en direct.                                                                                                                                                                 |
+| `false` | Elle ne le peut pas : plus ancienne que le `freshnessBudgetMs` de sa liaison, sans date, datée dans le futur, lue sur un appareil hors-ligne, contredite par les autres compteurs, ou au-delà de 100 kW, qui est un défaut. |
+| `null`  | La batterie n'a pas de mesure de puissance numérique, quel que soit son statut.                                                                                                                                             |
+
+```json
+{
+  "id": "3f0c…",
+  "type": "home_battery",
+  "status": "online",
+  "dataBindings": [
+    {
+      "alias": "battery_power",
+      "category": "battery_power",
+      "value": 1850,
+      "lastUpdated": "2026-12-28T09:12:04Z",
+      "freshnessBudgetMs": 120000
+    }
+  ],
+  "powerReadingCurrent": false
+}
+```
+
+Un client qui calcule la consommation de la maison doit laisser la batterie de côté quand la valeur n'est pas `true`, comme le fait la page Live. Une batterie au repos qui répète `0 W` est à jour ; une batterie qui s'est tue à `0 W` ne l'est pas. Quand la puissance vient d'un compteur séparé, c'est lui seul qui décide : hors-ligne, il donne `false` alors que l'équipement n'est que `degraded` ; tant qu'il répond, la valeur reste `true` même si l'appareil de la batterie est hors-ligne, et seul le niveau est perdu.
+
+Les liaisons d'un `home_battery` disent pourquoi, sur toutes les routes équipements, et seulement dans ce cas :
+
+| Champ                 | Signification                                                                                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviceOffline: true` | L'appareil d'où vient cette mesure est hors-ligne.                                                                                                                                                                           |
+| `contradicted: true`  | Sur la puissance : les autres compteurs disent qu'elle est fausse (`HomeBatteryWatch`), que l'arbitre de surplus soit activé ou non. Elle ne compte alors plus nulle part.                                                   |
+| `suspect: true`       | Sur la puissance : elle n'a pas bougé depuis une heure et un compteur de production est muet ou bloqué, donc rien ne prouve qu'elle est fausse. Seul l'arbitre de surplus s'en passe : `powerReadingCurrent` reste à `true`. |
+
+L'événement WebSocket `equipment.home_battery.changed` (`equipmentId`) dit que l'un des deux premiers a changé : relisez l'équipement.
+
+La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue aussi par la page Live, l'arbitre de surplus et l'énergie enregistrée. Ces deux derniers diffèrent sur un point : ils gardent la dernière puissance d'un appareil hors-ligne deux minutes au plus.
 
 ## Zones
 

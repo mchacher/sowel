@@ -42,7 +42,7 @@ export const CATEGORY_DEFAULTS_ON: ReadonlySet<string> = new Set([
   // openings), drawn as bands in the room history sheet. Booleans and enums
   // are written on change only, so the volume they add is small.
   "motion",
-  "light_state",
+  "on_off_state",
   "pilot_wire_mode",
   "contact_door",
   "contact_window",

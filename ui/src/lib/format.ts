@@ -599,7 +599,15 @@ export function formatRawValue(value: unknown): string {
   if (value === null || value === undefined) return EMPTY;
   // The server keeps it, a camera address for one (PRIVATE_VALUE, #1528).
   if (value === "[private]") return i18n.t("devices.privateValue");
-  return String(value);
+  const text = String(value);
+  if (typeof value !== "object" || !text.includes("[object")) return text;
+  // A list of named things, a camera's saved positions (spec 261): their names.
+  const names = Array.isArray(value)
+    ? value.map((v) => (v as { name?: unknown } | null)?.name)
+    : [];
+  return names.length > 0 && names.every((n) => typeof n === "string" && n !== "")
+    ? names.join(", ")
+    : JSON.stringify(value);
 }
 
 /**

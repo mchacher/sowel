@@ -10,6 +10,7 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { DeviceManager } from "../devices/device-manager.js";
+import { isKeyGone } from "../devices/key-announcement.js";
 import { toISOUtc } from "../core/database.js";
 import type {
   Equipment,
@@ -25,6 +26,7 @@ import type {
   OrderBindingWithDetails,
   DataType,
   DataCategory,
+  MissingSource,
   OrderCategory,
   OrderSource,
   SolarProfile,
@@ -41,6 +43,8 @@ import {
   MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
+import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
+import { bindsOnOffOf, plugRelayAlias, withoutPlugRelay } from "../shared/own-on-off.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -50,7 +54,7 @@ import {
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
 import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
-import { RETRY_CHANNEL } from "./order-confirmation-tracker.js";
+import { PRESS_ORDER_CATEGORIES, RETRY_CHANNEL } from "./order-confirmation-tracker.js";
 import {
   HEATER_CATEGORY_ALIASES,
   heaterModeOrder,
@@ -64,14 +68,22 @@ import {
   cycleMachineAlias,
   isCycleMachine,
 } from "../shared/cycle-machine-contract.js";
+import {
+  MEDIA_PLAYER_CATEGORY_ALIASES,
+  MEDIA_PLAYER_DATA_CATEGORIES,
+  MEDIA_PLAYER_ORDER_CATEGORIES,
+  mediaPlayerAlias,
+} from "../shared/media-player-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
 import {
   HOME_BATTERY_CATEGORY_ALIASES,
+  HOME_BATTERY_POWER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
   isHomeBatteryPower,
   meterReadings,
+  type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
@@ -92,7 +104,7 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 258):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256, 258):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -102,6 +114,7 @@ const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string,
   heater: HEATER_CATEGORY_ALIASES,
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
   appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
+  media_player: MEDIA_PLAYER_CATEGORY_ALIASES,
 };
 
 /** A function that returns computed data entries for a given equipment. */
@@ -244,6 +257,7 @@ export class EquipmentManager {
   private timedActionProvider: TimedActionProvider | null = null;
   /** Spec 230 (FR11) — where an order on an annex's equipment goes; null until set at start. */
   private annexOrders: AnnexOrderDispatcher | null = null;
+  private homeBatteryVerdict: { equipmentId: string } & HomeBatteryVerdict = { equipmentId: "" };
 
   /** Gate equipments with a pending command — state is "unknown" until next sensor update */
   private pendingToggles = new Set<string>();
@@ -300,6 +314,11 @@ export class EquipmentManager {
    */
   setAnnexOrderDispatcher(dispatcher: AnnexOrderDispatcher): void {
     this.annexOrders = dispatcher;
+  }
+
+  /** Spec 258: what the other meters say of the battery's power (`HomeBatteryWatch`). */
+  setHomeBatteryVerdict(equipmentId: string, verdict: HomeBatteryVerdict): void {
+    this.homeBatteryVerdict = { equipmentId, ...verdict };
   }
 
   /** Register a provider that supplies computed data entries for equipments. */
@@ -374,8 +393,26 @@ export class EquipmentManager {
          JOIN devices d ON d.id = dd.device_id WHERE dd.id = ?`,
       ),
       deviceOfOrder: this.db.prepare(
-        `SELECT d.integration_id, d.source_device_id FROM device_orders do2
+        `SELECT d.integration_id, d.source_device_id, d.measures_only FROM device_orders do2
          JOIN devices d ON d.id = do2.device_id WHERE do2.id = ?`,
+      ),
+      // Spec 263 — the equipments that use a command of a device.
+      orderUsersOfDevice: this.db.prepare(
+        `SELECT DISTINCT e.id, e.name FROM order_bindings ob
+         JOIN device_orders do2 ON do2.id = ob.device_order_id
+         JOIN equipments e ON e.id = ob.equipment_id
+         WHERE do2.device_id = ? ORDER BY e.name`,
+      ),
+      deleteOrderBindingsOfDevice: this.db.prepare(
+        `DELETE FROM order_bindings
+         WHERE device_order_id IN (SELECT id FROM device_orders WHERE device_id = ?)`,
+      ),
+      measuresOnlyOrders: this.db.prepare(
+        `SELECT category, device_id AS deviceId FROM device_orders WHERE device_id IN (
+           SELECT dd.device_id FROM data_bindings db
+           JOIN device_data dd ON dd.id = db.device_data_id
+           JOIN devices d ON d.id = dd.device_id
+           WHERE db.equipment_id = ? AND d.measures_only = 1)`,
       ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
@@ -450,10 +487,12 @@ export class EquipmentManager {
       ),
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
-                dd.device_id, d.name as device_name, d.integration_id, dd.key, dd.type,
+                dd.device_id, d.name as device_name, d.status as device_status, d.integration_id,
+                dd.key, dd.type,
                 COALESCE(db.user_category, db.category_override, dd.category) as category,
                 COALESCE(db.category_override, dd.category) as default_category, db.user_category,
-                dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed
+                dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed,
+                d.missing_since, dd.announcement
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
@@ -495,7 +534,7 @@ export class EquipmentManager {
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
-                do2.enum_values, do2.unit
+                do2.enum_values, do2.unit, d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -506,7 +545,8 @@ export class EquipmentManager {
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
-                do2.enum_values, do2.unit, do2.value_on, do2.value_off
+                do2.enum_values, do2.unit, do2.value_on, do2.value_off,
+                d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -601,13 +641,13 @@ export class EquipmentManager {
       input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
     const equipment = this.create(input);
 
-    for (const deviceId of input.deviceIds) {
+    const devices = input.deviceIds.flatMap((deviceId) => {
       const device = this.deviceManager.getByIdWithDetails(deviceId);
-      if (!device) {
-        this.logger.warn({ deviceId }, "Device not found for auto-binding");
-        continue;
-      }
-
+      if (device) return [device];
+      this.logger.warn({ deviceId }, "Device not found for auto-binding");
+      return [];
+    });
+    for (const device of devices) {
       // Spec 153 — a VMC maps its two on/off relay channels to fixed roles
       // `low` (first channel) and `high` (second) so the speed controller can
       // resolve them; the generic per-key aliasing would collapse both to the
@@ -642,8 +682,10 @@ export class EquipmentManager {
       // and no order. A name already taken is numbered, as the UI does, so a
       // maker's point is never lost.
       const cycleMachine = isCycleMachine(input.type);
+      // Spec 256 — so does a media player, with the orders its contract lists.
+      const mediaPlayer = input.type === "media_player";
       const bindWithFallback = (bind: (alias: string) => void, alias: string, key: string) => {
-        if (cycleMachine) {
+        if (cycleMachine || mediaPlayer) {
           for (let n = 1; n <= 9; n++) {
             try {
               bind(n === 1 ? alias : `${alias}_${n}`);
@@ -678,24 +720,45 @@ export class EquipmentManager {
         if (pilot && !pilot.dataKeys.includes(data.key)) continue;
         if (batteryData && !batteryData.has(data.id)) continue;
         if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
+        if (mediaPlayer && !MEDIA_PLAYER_DATA_CATEGORIES.includes(data.category)) continue;
+        // Spec 264 — not the relay of the plug that meters it.
+        if (data.category === "on_off_state" && !bindsOnOffOf(input.type, device, devices)) {
+          continue;
+        }
         const alias =
           vmcAlias[data.key] ??
           (cycleMachine
-            ? cycleMachineAlias(data.category, data.type)
-            : contractAlias(data.category)) ??
+            ? cycleMachineAlias(data.category)
+            : mediaPlayer
+              ? mediaPlayerAlias(data.category)
+              : contractAlias(data.category)) ??
           data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
       }
 
       // Bind all device orders (commands)
       // Spec 258 — a home battery is read-only: it binds no order.
-      const bindsNoOrder = cycleMachine || input.type === "home_battery";
+      // Spec 263 — nor does any equipment from a device in measures only.
+      const bindsNoOrder =
+        cycleMachine || input.type === "home_battery" || device.measuresOnly === true;
       for (const order of bindsNoOrder ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
+        if (
+          mediaPlayer &&
+          !(order.category && MEDIA_PLAYER_ORDER_CATEGORIES.includes(order.category))
+        ) {
+          continue;
+        }
         const alias =
           input.type === "gate"
             ? "command"
-            : (vmcAlias[order.key] ?? contractAlias(order.category) ?? order.key);
+            : (vmcAlias[order.key] ??
+              (mediaPlayer &&
+              order.category === "toggle_power" &&
+              !bindsOnOffOf(input.type, device, devices)
+                ? plugRelayAlias(input.type)
+                : contractAlias(order.category)) ??
+              order.key);
         bindWithFallback((a) => this.addOrderBinding(equipment.id, order.id, a), alias, order.key);
       }
     }
@@ -732,10 +795,17 @@ export class EquipmentManager {
 
   getByIdWithDetails(id: string): EquipmentWithDetails | null {
     const equipment = this.getById(id);
-    if (!equipment) return null;
+    return equipment && this.withDetails(equipment);
+  }
 
-    const dataBindings = this.getDataBindingsWithValues(id);
-    const orderBindings = this.getOrderBindingsWithDetails(id);
+  getAllWithDetails(): EquipmentWithDetails[] {
+    return this.getAll().map((equipment) => this.withDetails(equipment));
+  }
+
+  private withDetails(equipment: Equipment): EquipmentWithDetails {
+    const { id } = equipment;
+    const dataBindings = this.dataBindingsOf(id, equipment);
+    const orderBindings = this.ordersOf(equipment, dataBindings);
     const computedData = this.getComputedData(id);
     const timedAction = this.getTimedAction(id);
     const cameraDetection = equipment.type === "camera" ? this.getCameraDetection(id) : null;
@@ -759,34 +829,6 @@ export class EquipmentManager {
       ...(timedAction !== null ? { timedAction } : {}),
       ...(cameraDetection ? { cameraDetection } : {}),
     };
-  }
-
-  getAllWithDetails(): EquipmentWithDetails[] {
-    const equipments = this.getAll();
-    return equipments.map((eq) => {
-      const dataBindings = this.getDataBindingsWithValues(eq.id);
-      const orderBindings = this.getOrderBindingsWithDetails(eq.id);
-      const computedData = this.getComputedData(eq.id);
-      const timedAction = this.getTimedAction(eq.id);
-      const cameraDetection = eq.type === "camera" ? this.getCameraDetection(eq.id) : null;
-      const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
-      const { status, reason } = deriveEquipmentStatus(
-        dataBindings,
-        devicesByBindingId,
-        Date.now(),
-        eq.type,
-      );
-      return {
-        ...eq,
-        dataBindings,
-        orderBindings,
-        status,
-        ...(reason !== null ? { statusReason: reason } : {}),
-        ...(computedData.length > 0 ? { computedData } : {}),
-        ...(timedAction !== null ? { timedAction } : {}),
-        ...(cameraDetection ? { cameraDetection } : {}),
-      };
-    });
   }
 
   /** Spec 251: the kinds this camera reports and its last detection; null when it reports none. */
@@ -1191,7 +1233,7 @@ export class EquipmentManager {
     this.refuseSharedBatteryMeter(equipment.type, deviceDataId);
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
-    // solar_state so it never collides with the main on/off light_state.
+    // solar_state so it never collides with the main on/off.
     const categoryOverride = this.inferDataCategory(equipment.type, alias, deviceDataId);
 
     const id = randomUUID();
@@ -1222,11 +1264,26 @@ export class EquipmentManager {
   }
 
   getDataBindingsWithValues(equipmentId: string): DataBindingWithValue[] {
+    return this.dataBindingsOf(equipmentId, this.getById(equipmentId));
+  }
+
+  /** `equipment` null: the bindings of an equipment that is gone. */
+  private dataBindingsOf(equipmentId: string, equipment: Equipment | null): DataBindingWithValue[] {
     const rows = this.stmts.getDataBindingsWithValues.all(equipmentId) as DataBindingJoinRow[];
-    const equipment = this.getById(equipmentId);
     const bindings = rows.map((row) => {
       const binding = rowToDataBindingWithValue(row);
       binding.value = homeBatteryValue(equipment, binding.category, binding.value);
+      if (equipment?.type === "home_battery") {
+        if (row.device_status === "offline") binding.deviceOffline = true;
+        const verdict = this.homeBatteryVerdict;
+        if (
+          binding.category === HOME_BATTERY_POWER_CATEGORY &&
+          verdict.equipmentId === equipmentId
+        ) {
+          if (verdict.contradicted) binding.contradicted = true;
+          if (verdict.suspect) binding.suspect = true;
+        }
+      }
       return binding;
     });
 
@@ -1277,7 +1334,7 @@ export class EquipmentManager {
       // the rest would invite wiring it into the spec 116 windows, which spec
       // 175 deliberately leaves alone. A home battery's power answers to the
       // same budget (spec 258).
-      if (binding.category === "power" || binding.category === "battery_power") {
+      if (binding.category === "power" || binding.category === HOME_BATTERY_POWER_CATEGORY) {
         binding.freshnessBudgetMs = this.resolvePowerBudget(
           binding,
           integrationByBindingId.get(binding.id),
@@ -1411,6 +1468,50 @@ export class EquipmentManager {
   }
 
   /**
+   * Spec 264 — gives the on/off readings and orders stored under a former name
+   * the one category, and drops the overrides that stood in for it (`appliance_state`
+   * on a thermostat, `generic` on a washer or a TV). At each startup, for the
+   * update and for the restore of an older backup. Goes with
+   * `legacy-on-off.ts`.
+   */
+  repairOnOffCategories(): void {
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const rename = this.db.prepare(
+        "UPDATE device_data SET category = ? WHERE category = ? AND type = ?",
+      );
+      const kinds = this.db.prepare("SELECT DISTINCT category, type FROM device_data").all() as {
+        category: string;
+        type: DataType;
+      }[];
+      for (const { category, type } of kinds) {
+        const current = currentCategory(category, type);
+        if (current !== category) count += rename.run(current, category, type).changes;
+      }
+      count += this.db
+        .prepare(
+          `UPDATE data_bindings SET category_override = NULL
+           WHERE category_override IN ('appliance_state', 'generic')
+             AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
+        )
+        .run().changes;
+      for (const former of FORMER_TOGGLES) {
+        const current = currentOrderCategory(former);
+        for (const [table, column] of [
+          ["device_orders", "category"],
+          ["order_bindings", "category_override"],
+        ]) {
+          count += this.db
+            .prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`)
+            .run(current, former).changes;
+        }
+      }
+      return count;
+    })();
+    if (repaired > 0) this.logger.info({ repaired }, "On/off categories repaired");
+  }
+
+  /**
    * Spec 245 — what the owner says a temperature or a humidity measures: a probe
    * in a freezer is not the room's air, and only they know. `null` goes back to
    * what the device declares.
@@ -1459,8 +1560,12 @@ export class EquipmentManager {
     if (!this.stmts.checkDeviceOrderExists.get(deviceOrderId)) {
       throw new EquipmentError(`DeviceOrder not found: ${deviceOrderId}`, 404);
     }
-    const orderSource = this.stmts.deviceOfOrder.get(deviceOrderId) as DeviceSourceRow | undefined;
+    const orderSource = this.stmts.deviceOfOrder.get(deviceOrderId) as
+      (DeviceSourceRow & { measures_only: number }) | undefined;
     if (orderSource) this.refuseAnnexDevice(orderSource);
+    if (orderSource?.measures_only) {
+      throw new EquipmentError("Device in measures only: its commands cannot be bound", 409);
+    }
 
     // Compute category override based on equipment type + device order shape.
     const orderRow = this.stmts.getDeviceOrderById.get(deviceOrderId) as DeviceOrderRow | undefined;
@@ -1515,9 +1620,56 @@ export class EquipmentManager {
     this.emitEquipmentUpdated(equipmentId);
   }
 
+  /**
+   * Spec 263 — whether only the readings of a device are used. Turned on while
+   * its commands are bound, it removes these bindings when `removeOrderBindings`
+   * says so; otherwise it writes nothing and returns the equipments using them.
+   */
+  setDeviceMeasuresOnly(
+    deviceId: string,
+    on: boolean,
+    removeOrderBindings = false,
+  ): { id: string; name: string }[] {
+    const src = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
+    if (!src) throw new EquipmentError("Device not found", 404);
+    this.refuseAnnexDevice(src);
+
+    const users = on
+      ? (this.stmts.orderUsersOfDevice.all(deviceId) as { id: string; name: string }[])
+      : [];
+    if (users.length > 0 && !removeOrderBindings) return users;
+
+    this.db.transaction(() => {
+      if (on) this.stmts.deleteOrderBindingsOfDevice.run(deviceId);
+      this.deviceManager.setMeasuresOnly(deviceId, on);
+    })();
+    this.logger.info(
+      { deviceId, measuresOnly: on, unboundFrom: users.map((u) => u.id) },
+      "Device measures only changed",
+    );
+    for (const user of users) this.emitEquipmentUpdated(user.id);
+    return [];
+  }
+
   getOrderBindingsWithDetails(equipmentId: string): OrderBindingWithDetails[] {
-    const rows = this.stmts.getOrderBindingsWithDetails.all(equipmentId) as OrderBindingJoinRow[];
-    return rows.map(rowToOrderBindingWithDetails);
+    const equipment = this.getById(equipmentId);
+    return equipment ? this.ordersOf(equipment) : [];
+  }
+
+  /** Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off. */
+  private ordersOf(
+    { id, type }: Equipment,
+    dataBindings?: DataBindingWithValue[],
+  ): OrderBindingWithDetails[] {
+    const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
+    const orders = rows.map(rowToOrderBindingWithDetails);
+    return withoutPlugRelay(
+      type,
+      orders,
+      () => dataBindings ?? this.getDataBindingsWithValues(id),
+      () =>
+        this.stmts.measuresOnlyOrders.all(id) as { category: string | null; deviceId: string }[],
+    );
   }
 
   // ============================================================
@@ -1968,6 +2120,13 @@ export class EquipmentManager {
       this.logger.warn({ deviceId: binding.device_id }, "Device not found for order dispatch");
       return null;
     }
+    // Spec 265 — sent, it would go to a name nobody answers to and count as done.
+    // Not the integration's failure: its alarm is left alone.
+    if (device.missingSince) {
+      const error = `Device "${device.name}" is no longer announced by its integration`;
+      this.logger.warn({ equipmentId: equipment.id, alias, deviceId: device.id }, error);
+      return { dispatched: false, error };
+    }
 
     const integration = this.integrationRegistry.getById(device.integrationId);
     if (!integration) {
@@ -1994,6 +2153,9 @@ export class EquipmentManager {
         equipment,
         alias,
       },
+      // Spec 256 — a key pressed again 2 s late is another press, and so is a
+      // camera's step (spec 261).
+      binding.category && PRESS_ORDER_CATEGORIES.has(binding.category) ? 1 : 2,
     );
 
     this.updateOrderAlarms(device.integrationId, dispatched, {
@@ -2125,10 +2287,11 @@ export class EquipmentManager {
     orderKey: string,
     dispatchValue: unknown,
     ctx: { equipment: Equipment; alias: string },
+    maxAttempts: number,
   ): Promise<{ dispatched: boolean; lastError?: string }> {
     const { equipment, alias } = ctx;
     let lastError: string | undefined;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await this.integrationRegistry.dispatchOrder(
           device.integrationId,
@@ -2150,7 +2313,7 @@ export class EquipmentManager {
         return { dispatched: true, lastError };
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
-        if (attempt < 2) {
+        if (attempt < maxAttempts) {
           this.logger.warn(
             { err, equipmentId: equipment.id, alias, deviceId: device.id, attempt },
             "Order dispatch failed, retrying in 2s",
@@ -2366,13 +2529,13 @@ export class EquipmentManager {
   > = {
     allLightsOn: {
       types: ["light_onoff", "light_dimmable", "light_color"],
-      orderCategory: "light_toggle",
+      orderCategory: "toggle_power",
       value: "ON",
       everyChannel: true,
     },
     allLightsOff: {
       types: ["light_onoff", "light_dimmable", "light_color"],
-      orderCategory: "light_toggle",
+      orderCategory: "toggle_power",
       value: "OFF",
       everyChannel: true,
     },
@@ -2446,17 +2609,20 @@ export class EquipmentManager {
 
         // Find the order binding by category
         const details = this.getByIdWithDetails(eq.id);
-        if (!details || details.orderBindings.length === 0) continue;
+        if (!details) continue;
+        // Spec 265 — a device that is gone takes no part, as when it was deleted.
+        const orderBindings = details.orderBindings.filter((ob) => ob.missing !== "device");
+        if (orderBindings.length === 0) continue;
 
         let targets: { alias: string; value: unknown }[];
         if (mapping.heaterMode && isPilotWireMode(resolvedValue)) {
           // Spec 218 — a relay takes comfort / eco only, a pilot module the
           // modes it accepts; any other heater is left as it is.
-          const state = resolveHeaterState(details.dataBindings, details.orderBindings);
-          const order = heaterModeOrder(state, details.orderBindings, resolvedValue);
+          const state = resolveHeaterState(details.dataBindings, orderBindings);
+          const order = heaterModeOrder(state, orderBindings, resolvedValue);
           targets = order ? [order] : [];
         } else {
-          const matching = details.orderBindings
+          const matching = orderBindings
             .filter((ob) => ob.category === mapping.orderCategory)
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
           targets = mapping.everyChannel ? matching : matching.slice(0, 1);
@@ -2529,43 +2695,25 @@ export class EquipmentManager {
       value: string | null;
     }[];
 
-    // Strategy 1: LoRa reed switches (key starts with RS)
-    const rsRows = rows.filter((r) => r.key.startsWith("RS"));
-    if (rsRows.length > 0) {
-      for (const r of rsRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === "unknown") return "unknown";
-        // RS=0/false → open (no contact)
-        if (v === 0 || v === false) return "open";
+    // LoRa reed switches (key starts with RS), else Zigbee contact sensors.
+    const reeds = rows.filter((r) => r.key.startsWith("RS"));
+    const contacts = reeds.length > 0 ? reeds : rows.filter((r) => r.category === "contact_door");
+    const leaves = contacts.map((r) => {
+      let v: unknown = r.value;
+      try {
+        v = r.value === null ? null : JSON.parse(r.value);
+      } catch {
+        // Stored raw: read as is.
       }
-      return "closed";
-    }
-
-    // Strategy 2: Zigbee contact sensor
-    const contactRows = rows.filter((r) => r.category === "contact_door");
-    if (contactRows.length > 0) {
-      for (const r of contactRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === true) return "closed";
-        if (v === false) return "open";
-      }
-    }
-
-    return "unknown";
+      const contact = String(v).toLowerCase();
+      if (contact === "false" || contact === "0") return "open";
+      if (contact === "true" || contact === "1") return "closed";
+      return "unknown";
+    });
+    // One open leaf opens the gate; it is closed only when every leaf says so (#1621).
+    if (leaves.includes("open")) return "open";
+    if (leaves.length === 0 || leaves.includes("unknown")) return "unknown";
+    return "closed";
   }
 
   /** Build a virtual DataBindingWithValue for gate state. */
@@ -2958,6 +3106,7 @@ interface DataBindingJoinRow {
   historize: number | null;
   device_id: string;
   device_name: string;
+  device_status: string;
   /** Spec 175 — carried by the same join, so the budget costs no extra query. */
   integration_id: string;
   key: string;
@@ -2971,6 +3120,16 @@ interface DataBindingJoinRow {
   enum_values: string | null;
   last_updated: string | null;
   last_changed: string | null;
+  missing_since: string | null;
+  announcement: string | null;
+}
+
+/** Spec 265 — what is gone behind a binding, if anything. */
+function missingSource(row: { missing_since: string | null; announcement: string | null }): {
+  missing?: MissingSource;
+} {
+  if (row.missing_since) return { missing: "device" };
+  return isKeyGone(row.announcement) ? { missing: "key" } : {};
 }
 
 interface OrderBindingJoinRow {
@@ -2991,6 +3150,8 @@ interface OrderBindingJoinRow {
   // Selected by getOrderBindingsByAlias only (order dispatch path).
   value_on?: string | null;
   value_off?: string | null;
+  missing_since: string | null;
+  announcement: string | null;
 }
 
 interface DeviceOrderRow {
@@ -3170,6 +3331,7 @@ function rowToDataBindingWithValue(row: DataBindingJoinRow): DataBindingWithValu
     lastUpdated: toISOUtc(row.last_updated),
     lastChanged: toISOUtc(row.last_changed),
     stale: false, // annotated downstream by getDataBindingsWithValues (spec 116)
+    ...missingSource(row),
   };
 }
 
@@ -3197,6 +3359,7 @@ function rowToOrderBindingWithDetails(row: OrderBindingJoinRow): OrderBindingWit
     ...(row.step_value !== null ? { step: row.step_value } : {}),
     enumValues,
     unit: row.unit ?? undefined,
+    ...missingSource(row),
   };
 }
 

@@ -32,6 +32,7 @@ import {
   type EnergyReadCtx,
   findEnergyEquipmentId,
   findProductionEquipmentId,
+  findProductionSources,
   getServerTz,
   loadEnergyPoints,
   loadPricedPoints,
@@ -306,8 +307,6 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
       return reply.status(404).send({ error: "No energy equipment configured" });
     }
 
-    const productionEquipmentId = findProductionEquipmentId(equipmentManager);
-
     const config = influxClient.getConfig();
     const client = influxClient.getClient();
     if (!config || !client) {
@@ -327,7 +326,14 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
 
       const versions = tariffVersions.all();
       const { points, pricingPoints } = await loadPricedPoints(
-        { client, org: config.org, equipmentManager, equipmentId, productionEquipmentId, versions },
+        {
+          client,
+          org: config.org,
+          equipmentManager,
+          equipmentId,
+          production: findProductionSources(equipmentManager),
+          versions,
+        },
         buckets,
         from,
         to,
@@ -414,7 +420,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
             equipmentManager,
             equipmentId: mainEquipmentId,
             // The rate needs consumption only: skip the production reads.
-            productionEquipmentId: null,
+            production: null,
             versions: tariffVersions.all(),
           },
           buckets,
@@ -446,6 +452,14 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
       // the page collide.
       const separateSupply: SubmeterSeries[] = [];
       const sortedSeparate = [...separateEquipments].sort((a, b) => a.id.localeCompare(b.id));
+      const separateSeries = await loadSubmeterSeries(
+        db,
+        buckets,
+        sortedSeparate,
+        from,
+        to,
+        resolution,
+      );
       for (let i = 0; i < sortedSeparate.length; i++) {
         const eq = sortedSeparate[i];
         separateSupply.push({
@@ -453,7 +467,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
           name: eq.name,
           color: pickPaletteColor(submeters.length + i),
           colorIndex: submeters.length + i,
-          points: await loadSubmeterSeries(db, buckets, eq.id, from, to, resolution),
+          points: separateSeries.get(eq.id) ?? [],
           cost: 0,
         });
       }
@@ -504,7 +518,6 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
     if (!equipmentId) {
       return reply.status(404).send({ error: "No energy equipment configured" });
     }
-    const productionEquipmentId = findProductionEquipmentId(equipmentManager);
 
     const config = influxClient.getConfig();
     const client = influxClient.getClient();
@@ -527,9 +540,20 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
       org: config.org,
       equipmentManager,
       equipmentId,
-      productionEquipmentId,
+      production: findProductionSources(equipmentManager),
       versions,
     };
+
+    // Which days have data is told by the consumption. The production is read
+    // too when these days also price a month (spec 202).
+    const loadCoverage = (bucket: string, from: Date, to: Date) =>
+      loadEnergyPoints(
+        { ...ctx, production: monthlyNeedsDaily(versions, from, to) ? ctx.production : null },
+        [bucket],
+        from,
+        to,
+        "1d",
+      );
 
     try {
       const ref = bilanReferenceRange(period as BilanPeriod, from, config.bucket);
@@ -539,8 +563,8 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
         loadEnergyPoints(ctx, buckets, from, to, resolution),
         loadEnergyPoints(ctx, [ref.bucket], ref.from, ref.to, ref.resolution),
         // Year: which months are complete, from the daily data of both years.
-        period === "year" ? loadEnergyPoints(ctx, [bucket], from, to, "1d") : null,
-        period === "year" ? loadEnergyPoints(ctx, [ref.bucket], ref.from, ref.to, "1d") : null,
+        period === "year" ? loadCoverage(bucket, from, to) : null,
+        period === "year" ? loadCoverage(ref.bucket, ref.from, ref.to) : null,
         submeterEquipments.length > 0
           ? loadUsagePartition(ctx, buckets, submeterEquipments, equipmentId, from, to, resolution)
           : null,
@@ -600,7 +624,7 @@ export function registerEnergyRoutes(app: FastifyInstance, deps: EnergyDeps): vo
         now: Date.now(),
         tariffConfigured: prices.hp > 0 || prices.hc > 0,
         prices,
-        hasProduction: productionEquipmentId !== null,
+        hasProduction: ctx.production !== null,
         points,
         totals,
         reference,

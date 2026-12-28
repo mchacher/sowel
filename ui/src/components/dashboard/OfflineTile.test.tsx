@@ -31,7 +31,7 @@ const SURFACES = [
 
 // One value and one order of each kind, so that every type has something to show and to send.
 const DATA = [
-  ["state", "light_state", true],
+  ["state", "on_off_state", true],
   ["power", "power", 1234],
   ["temperature", "temperature", 21.5],
   ["position", "shutter_position", 40],
@@ -40,10 +40,10 @@ const DATA = [
   ["battery", "battery", 9],
 ] as const;
 const ORDERS = [
-  ["state", "light_toggle", "boolean"],
+  ["state", "toggle_power", "boolean"],
   ["power", "toggle_power", "boolean"],
   ["command", "gate_trigger", "enum"],
-  ["valve", "valve_toggle", "boolean"],
+  ["valve", "toggle_power", "boolean"],
 ] as const;
 
 function make(type: EquipmentType, over: Partial<EquipmentWithDetails> = {}) {
@@ -237,7 +237,6 @@ describe("the panel says what its tile says (#1585)", () => {
     "main_energy_meter",
     "energy_production_meter",
     "solar_panel",
-    "media_player",
     "water_valve",
     "pool_pump",
     "display",

@@ -7,12 +7,14 @@ import type {
   DataBindingWithValue,
   DataType,
   Equipment,
+  OrderCategory,
   OrderOutcomeExpected,
   OrderOutcomeStatus,
   OrderSource,
 } from "../shared/types.js";
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
+import { CAMERA_PRESET_ORDER_CATEGORIES } from "../shared/camera-contract.js";
 import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
 
 // ============================================================
@@ -104,6 +106,28 @@ export const LATE_OUTCOME_GRACE_MS = 300_000;
  */
 export const WAKE_DELIVERED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
   "set_motion_sensitivity",
+]);
+/**
+ * Order categories that are a press, not a state: a remote key (spec 256), one
+ * step of a camera and its saved positions (spec 261). Sent once: never tried
+ * again after a failure, never held for a device or an integration that comes
+ * back, never followed. The first attempt may have worked, and a press that
+ * arrives minutes late does what nobody asks for any more.
+ */
+export const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set<OrderCategory>([
+  "media_key",
+  "move_camera",
+  ...CAMERA_PRESET_ORDER_CATEGORIES,
+]);
+/**
+ * Spec 256 — order categories never sent again late, whether the integration
+ * connects or the device comes back: a late digit changes the channel, a late
+ * step turns the camera, and the volume must not move by itself. A volume is
+ * still confirmed.
+ */
+const NEVER_REPLAYED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
+  ...PRESS_ORDER_CATEGORIES,
+  "set_volume",
 ]);
 /** The device key a fault reason is read from (spec 188 O3). */
 const FAULT_REASON_KEY = "why";
@@ -489,15 +513,11 @@ export class OrderConfirmationTracker {
     // Spec 234 — a battery sensor's setting reaches it at its next wake-up,
     // minutes or hours later, and the plugin keeps it until then: there is no
     // outcome to wait for here, and one alarm per sensor would be noise.
-    const wakeSetting = this.equipmentManager
-      .getOrderBindingsWithDetails(equipmentId)
-      .some(
-        (b) =>
-          b.alias === alias &&
-          b.category !== undefined &&
-          WAKE_DELIVERED_ORDER_CATEGORIES.has(b.category),
-      );
-    if (wakeSetting) {
+    // Nor is there one for a press: a remote key (spec 256), a camera's step.
+    if (
+      this.orderIsOneOf(equipmentId, alias, WAKE_DELIVERED_ORDER_CATEGORIES) ||
+      this.orderIsOneOf(equipmentId, alias, PRESS_ORDER_CATEGORIES)
+    ) {
       retirePrevious();
       if (previous?.alarmRaised) this.resolveAlarm(previous, "superseded by an exempt order");
       return;
@@ -529,7 +549,10 @@ export class OrderConfirmationTracker {
       unconfirmed: false,
       alarmRaised: previous?.alarmRaised ?? false,
       ...(previous?.alarmWording !== undefined ? { alarmWording: previous.alarmWording } : {}),
-      retried: false,
+      // Counted as already sent again: it never will be (spec 256, spec 188 O9).
+      retried:
+        this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
+        this.isGateImpulse(this.equipmentManager.getById(equipmentId), value),
       offlineAtDispatch: this.allTargetsOffline(deviceIds),
       redispatchTtlMs: REDISPATCH_TTL_MS,
       neverDispatched: false,
@@ -601,9 +624,15 @@ export class OrderConfirmationTracker {
     this.emitOutcome(previous, "stopped");
   }
 
-  /** O9 — a gate impulse, whatever the gate state: never replayed. */
-  private isGatePulse(equipment: Equipment | null | undefined, value: unknown): boolean {
-    return equipment?.type === "gate" && stateWord(value) === "PULSE";
+  /**
+   * O9 — a gate impulse, whatever the gate state: never replayed. A relay
+   * behind a gate takes `ON`, `true` or no value at all, and each one is an
+   * impulse: only OPEN and CLOSE say where the gate must end.
+   */
+  private isGateImpulse(equipment: Equipment | null | undefined, value: unknown): boolean {
+    if (equipment?.type !== "gate") return false;
+    const word = stateWord(value);
+    return word !== "OPEN" && word !== "CLOSE";
   }
 
   /**
@@ -997,7 +1026,8 @@ export class OrderConfirmationTracker {
    * `646` on every order and alarmed 15 times out of 15 (issue #901).
    *
    * Order of preference:
-   *   1. a binding on the very device the order was sent to;
+   *   1. a binding on the very device the order was sent to, unless it is a
+   *      number and the order a boolean: a device may report its own watts;
    *   2. the established cross-device binding, when it could report the value;
    *   3. the ordered device's own data under the order key, which is where a
    *      cloud thermostat publishes the state nobody bound;
@@ -1012,7 +1042,10 @@ export class OrderConfirmationTracker {
   ): { mirror?: DataBindingWithValue; deviceMirror?: { deviceId: string; key: string } } {
     const candidates = bindings.filter((b) => b.alias === alias);
 
-    const onTarget = candidates.find((b) => deviceIds.includes(b.deviceId));
+    const isOnOff = typeof normalizeValue(value) === "boolean";
+    const onTarget = candidates.find(
+      (b) => deviceIds.includes(b.deviceId) && !(isOnOff && b.type === "number"),
+    );
     if (onTarget) return { mirror: onTarget };
 
     const crossDevice = candidates.find((b) => mirrorCanReport(value, b.type));
@@ -1370,6 +1403,18 @@ export class OrderConfirmationTracker {
     if (this.isAnnexEquipment(equipmentId)) return;
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
+    // Spec 265 — refused because its integration no longer announces the device.
+    // Same alarm as an offline one, and never replayed: what comes back under
+    // this name may be another module, and nothing must move by itself.
+    if (
+      deviceIds.length > 0 &&
+      deviceIds.every((id) => this.deviceManager.getById(id)?.missingSince)
+    ) {
+      this.handleOrderExecuted(equipmentId, alias, value, source);
+      const refused = this.pending.get(`${equipmentId}:${alias}`);
+      if (refused) refused.retried = true;
+      return;
+    }
     const unreachable = integrationIds.filter(
       (id) => this.integrationRegistry.getById(id)?.getStatus() !== "connected",
     );
@@ -1394,12 +1439,15 @@ export class OrderConfirmationTracker {
     // an order that could neither confirm nor move the cover (a STOP). Past its
     // window, a new OPEN / CLOSE takes over, as in spec 141: a stale entry must
     // not block every later hold.
-    const mirror = bindings.find((b) => b.alias === alias);
-    const confirmable = mirror !== undefined && isConfirmableValue(value, mirror.enumValues);
+    const { mirror, deviceMirror } = this.resolveMirror(bindings, alias, value, deviceIds, targets);
+    const confirmable =
+      (mirror !== undefined || deviceMirror !== undefined) &&
+      isConfirmableValue(value, mirror?.enumValues);
     const word = stateWord(value);
     const coverMove = word === "OPEN" || word === "CLOSE";
     if (
-      this.isGatePulse(equipment, value) ||
+      this.isGateImpulse(equipment, value) ||
+      this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
       (previous &&
         previous.kind !== "mirror" &&
         (previous.timer !== null || (!confirmable && !coverMove)))
@@ -1444,7 +1492,8 @@ export class OrderConfirmationTracker {
     }
 
     // Already in the ordered state: the command being lost changes nothing.
-    if (confirmable && mirror && valuesMatch(value, mirror.value)) {
+    const current = mirror ? mirror.value : this.readDeviceValue(deviceMirror);
+    if (confirmable && valuesMatch(value, current)) {
       if (previous?.alarmRaised) this.resolveAlarm(previous, "state finally confirmed");
       return;
     }
@@ -1476,6 +1525,7 @@ export class OrderConfirmationTracker {
       confirmable,
       deviceIds,
       integrationIds,
+      ...(deviceMirror !== undefined ? { deviceMirror } : {}),
       source,
       kind: "mirror",
     };
@@ -1498,6 +1548,17 @@ export class OrderConfirmationTracker {
       entry.timer = null;
       this.markUnconfirmed(entry, "integration_disconnected");
     }, DISCONNECTED_ALARM_GRACE_MS);
+  }
+
+  /** Whether an order of the equipment is of one of these categories. */
+  private orderIsOneOf(
+    equipmentId: string,
+    alias: string,
+    categories: ReadonlySet<string>,
+  ): boolean {
+    return this.equipmentManager
+      .getOrderBindingsWithDetails(equipmentId)
+      .some((b) => b.alias === alias && b.category !== undefined && categories.has(b.category));
   }
 
   /** Spec 188 O9 — hold a door order that never reached its integration. */

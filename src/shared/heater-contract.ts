@@ -74,7 +74,7 @@ export function resolveHeaterState(
           : PILOT_WIRE_MODES,
     };
   }
-  const relay = data.find((d) => d.alias === "state" || d.category === "light_state");
+  const relay = data.find((d) => d.alias === "state" || d.category === "on_off_state");
   return { wiring: "relay", mode: relayMode(relay?.value), modes: RELAY_MODES };
 }
 
@@ -125,13 +125,10 @@ interface HeaterModeOrderBinding {
   enumValues?: readonly string[] | null;
 }
 
-const RELAY_TOGGLE_CATEGORIES = ["toggle_power", "light_toggle"];
-
 /** The on/off order of a relay heater: by category, then the `state` alias. */
 export function relayToggle<T extends HeaterModeOrderBinding>(orders: readonly T[]): T | undefined {
   return (
-    orders.find((o) => o.category != null && RELAY_TOGGLE_CATEGORIES.includes(o.category)) ??
-    orders.find((o) => o.alias === "state")
+    orders.find((o) => o.category === "toggle_power") ?? orders.find((o) => o.alias === "state")
   );
 }
 

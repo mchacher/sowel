@@ -416,6 +416,8 @@ The `ctx` object injected into `validate()` and `createInstance()` provides:
 
 Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: only the former tells Sowel which recipe sent the order, so the Activity feed can name it (issue #1122).
 
+On or off is the category `on_off_state` on every equipment, lamps included, and the order that switches it is `toggle_power` (spec 264). Before Sowel 1.109.0 a relay had `light_state` and `light_toggle`, a pool pump `pool_pump_toggle`. A recipe whose manifest does not ask for `"sowelVersion": ">=1.109.0"` still reads those names from `equipmentManager`, so an older recipe keeps working: once you ask for 1.109.0, read the current ones. On a thermostat or a media player bound with a metering plug, the plug's order has no category: `toggle_power` is the equipment's own.
+
 ### Today's extremes of a thermometer (spec 211)
 
 Every thermometer carries today's minimum and maximum as computed data, `<alias>_min_today` and `<alias>_max_today` (°C), read like any other value of the equipment. They reset at local midnight and are absent until the first sample of the day.

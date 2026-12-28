@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { DeviceError, type DeviceManager } from "../../devices/device-manager.js";
+import { EquipmentError, type EquipmentManager } from "../../equipments/equipment-manager.js";
+import { usableOrders } from "../../shared/binding-candidates.js";
 import type { BatteryMonitor } from "../../devices/battery-monitor.js";
 import type { Logger } from "../../core/logger.js";
 import { maskPrivateReadings } from "../../shared/private-values.js";
@@ -8,21 +10,29 @@ import { maskPrivateReadings } from "../../shared/private-values.js";
 // nor `zoneId` (`name === undefined && zoneId === undefined`), including a
 // body-less request (`request.body ?? {}` -> {}). `anyOf` on the two fields
 // reproduces that exactly: at least one must be present, and a null/absent body
-// fails `type: object`. Values stay unconstrained (old passed them through).
+// fails `type: object`. Values stay unconstrained (old passed them through),
+// except the two booleans of spec 263.
 const updateDeviceBodySchema = {
   type: "object",
-  anyOf: [{ required: ["name"] }, { required: ["zoneId"] }],
+  properties: {
+    name: { type: "string" },
+    zoneId: { type: ["string", "null"] },
+    measuresOnly: { type: "boolean" },
+    removeOrderBindings: { type: "boolean" },
+  },
+  anyOf: [{ required: ["name"] }, { required: ["zoneId"] }, { required: ["measuresOnly"] }],
 };
 
 interface DevicesDeps {
   deviceManager: DeviceManager;
+  equipmentManager: EquipmentManager;
   /** Spec 143 — absent in shadow mode, where the monitor does not run. */
   batteryMonitor?: BatteryMonitor;
   logger: Logger;
 }
 
 export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): void {
-  const { deviceManager, batteryMonitor } = deps;
+  const { deviceManager, equipmentManager, batteryMonitor } = deps;
 
   // GET /api/v1/devices — List all devices with current data
   app.get("/api/v1/devices", async () => {
@@ -46,17 +56,35 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
     return { ...device, data: maskPrivateReadings(device.data) };
   });
 
-  // PUT /api/v1/devices/:id — Update device (name, zoneId)
+  // PUT /api/v1/devices/:id — Update device (name, zoneId, measuresOnly)
   app.put<{
     Params: { id: string };
-    Body: { name?: string; zoneId?: string | null };
+    Body: {
+      name?: string;
+      zoneId?: string | null;
+      measuresOnly?: boolean;
+      removeOrderBindings?: boolean;
+    };
   }>(
     "/api/v1/devices/:id",
     { schema: { body: updateDeviceBodySchema } },
     async (request, reply) => {
-      const { name, zoneId } = request.body;
+      const { name, zoneId, measuresOnly, removeOrderBindings } = request.body;
 
       try {
+        // Spec 263 — first, so that a refusal leaves the whole request unwritten.
+        if (measuresOnly !== undefined) {
+          const equipments = equipmentManager.setDeviceMeasuresOnly(
+            request.params.id,
+            measuresOnly,
+            removeOrderBindings,
+          );
+          if (equipments.length > 0) {
+            return reply
+              .code(409)
+              .send({ error: "Commands of this device are bound to equipments", equipments });
+          }
+        }
         const device = deviceManager.update(request.params.id, { name, zoneId });
         if (!device) {
           return reply.code(404).send({ error: "Device not found" });
@@ -64,7 +92,9 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
         return device;
       } catch (err) {
         // Spec 230 — an annex's device: 409 `Managed by the annex …`.
-        if (err instanceof DeviceError) return reply.code(err.status).send({ error: err.message });
+        if (err instanceof DeviceError || err instanceof EquipmentError) {
+          return reply.code(err.status).send({ error: err.message });
+        }
         throw err;
       }
     },
@@ -101,7 +131,7 @@ export function registerDeviceRoutes(app: FastifyInstance, deps: DevicesDeps): v
 
     for (const device of allDevices) {
       const stateKeys = device.data.map((d) => d.key);
-      const commandKeys = device.orders.map((o) => o.key);
+      const commandKeys = usableOrders(device).map((o) => o.key);
 
       if (eqType === "gate") {
         // Gate needs at least state or command capability

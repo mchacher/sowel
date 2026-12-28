@@ -85,24 +85,25 @@ Le bus d'événements est un `EventEmitter` typé qui utilise les unions discrim
 
 ### Types d'événements
 
-| Event                             | Payload                                                        | Quand                                       |
-| --------------------------------- | -------------------------------------------------------------- | ------------------------------------------- |
-| `device.discovered`               | `device: Device`                                               | Nouveau device trouvé                       |
-| `device.removed`                  | `deviceId, deviceName`                                         | Device supprimé                             |
-| `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                              |
-| `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                     |
-| `equipment.data.changed`          | `equipmentId, key, value, previous`                            | Donnée liée modifiée                        |
-| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Ordre validé, sur le point de partir        |
-| `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Ordre dispatché                             |
-| `zone.data.changed`               | `zoneId, key, value, previous`                                 | Donnée agrégée modifiée                     |
-| `system.started`                  | --                                                             | Démarrage moteur terminé                    |
-| `system.integration.connected`    | `integrationId`                                                | Intégration connectée                       |
-| `system.integration.disconnected` | `integrationId`                                                | Intégration déconnectée                     |
-| `settings.changed`                | `keys`                                                         | Réglages mis à jour                         |
-| `mode.activated`                  | mode details                                                   | Mode activé                                 |
-| `mode.deactivated`                | mode details                                                   | Mode désactivé                              |
-| `recipe.state_changed`            | instance details                                               | État de recette modifié                     |
-| `activity.added`                  | `item: ActivityItem`                                           | Nouvel item d'activité bufferisé (spec 101) |
+| Event                             | Payload                                                        | Quand                                        |
+| --------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| `device.discovered`               | `device: Device`                                               | Nouveau device, ou device renommé (spec 265) |
+| `device.removed`                  | `deviceId, deviceName`                                         | Device supprimé                              |
+| `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                               |
+| `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                      |
+| `equipment.data.changed`          | `equipmentId, key, value, previous`                            | Donnée liée modifiée                         |
+| `equipment.home_battery.changed`  | `equipmentId`                                                  | Mesure de batterie perdue, fausse ou revenue |
+| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Ordre validé, sur le point de partir         |
+| `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Ordre dispatché                              |
+| `zone.data.changed`               | `zoneId, key, value, previous`                                 | Donnée agrégée modifiée                      |
+| `system.started`                  | --                                                             | Démarrage moteur terminé                     |
+| `system.integration.connected`    | `integrationId`                                                | Intégration connectée                        |
+| `system.integration.disconnected` | `integrationId`                                                | Intégration déconnectée                      |
+| `settings.changed`                | `keys`                                                         | Réglages mis à jour                          |
+| `mode.activated`                  | mode details                                                   | Mode activé                                  |
+| `mode.deactivated`                | mode details                                                   | Mode désactivé                               |
+| `recipe.state_changed`            | instance details                                               | État de recette modifié                      |
+| `activity.added`                  | `item: ActivityItem`                                           | Nouvel item d'activité bufferisé (spec 101)  |
 
 ---
 
@@ -216,7 +217,7 @@ Les réglages d'intégration sont stockés en SQLite dans `settings` sous `integ
 
 #### Livraison des ordres quand une intégration est injoignable
 
-Un ordre envoyé vers une intégration déconnectée n'atteint jamais le fil. Plutôt que d'être jeté avec une ligne de log, il est retenu par le tracker de confirmation d'ordre (spec 141) et rejoué **une fois** quand cette intégration se connecte, dans une fenêtre courte : une commande planifiée rejouée longtemps après son créneau serait pire que celle qui a été perdue. L'appelant reçoit toujours la même erreur qu'avant.
+Un ordre envoyé vers une intégration déconnectée n'atteint jamais le fil. Plutôt que d'être jeté avec une ligne de log, il est retenu par le tracker de confirmation d'ordre (spec 141) et rejoué **une fois** quand cette intégration se connecte, dans une fenêtre courte : une commande planifiée rejouée longtemps après son créneau serait pire que celle qui a été perdue. L'appelant reçoit toujours la même erreur qu'avant. Les impulsions de portail (spec 188), les touches d'une télécommande (`media_key`), un volume (`set_volume`, spec 256), les pas d'une caméra (`move_camera`) et les ordres sur ses positions mémorisées (spec 261) ne sont jamais renvoyés.
 
 Les instances de recettes sont la raison pour laquelle cela se produisait à chaque redémarrage : elles démarrent tout à la fin du boot, derrière une attente bornée sur la connexion des intégrations, car une instance évalue et envoie des ordres dès son démarrage. L'attente est plafonnée pour qu'une intégration cloud injoignable ne bloque pas tous les automatismes, et ce qui passe malgré tout est rattrapé par la rétention décrite ci-dessus. L'API et la liste des recettes n'attendent pas ; seul l'état des instances en cours d'exécution attend.
 
@@ -320,7 +321,7 @@ Deux conséquences à connaître :
 
 #### Avec une batterie domestique (spec 258)
 
-Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou quand l'appareil est hors ligne, les minutes n'ont pas de point. 0 W ne fait pas exception, et une puissance au-delà de 100 kW n'est pas un relevé (`isHomeBatteryReadingFresh`) : elle est ignorée, avec un seul avertissement, et le dernier bon relevé reste valable. Quand l'horloge saute de plus de 30 minutes, l'intégration repart du relevé suivant.
+Le `HomeBatteryIntegrator` transforme la puissance de la batterie (positive en charge) en `charged` et `discharged`, un point de chaque par minute sur la batterie. La puissance est linéaire entre deux relevés, coupée à chaque minute et à chaque changement de signe. Le dernier relevé est maintenu tant qu'il reste dans son délai de fraîcheur ; au-delà, ou deux minutes après la perte de l'appareil qui donne la puissance, les minutes n'ont pas de point. Il en va de même d'une puissance que les autres compteurs contredisent : `HomeBatteryWatch` (`src/energy/home-battery-watch.ts`) la contrôle à chaque mesure de la batterie et du compteur réseau, arbitre activé ou non, et l'equipment manager pose le verdict sur la liaison, où chaque lecteur le trouve par `readHomeBattery`. Quand un compteur de production est muet ou bloqué, il n'y a pas de preuve : une puissance de batterie figée est seulement `suspect`, et l'arbitre est seul à l'ignorer. 0 W ne fait pas exception, et une puissance au-delà de 100 kW n'est pas un relevé (`isHomeBatteryReadingFresh`) : elle est ignorée, avec un seul avertissement, et le dernier bon relevé reste valable. Quand l'horloge saute de plus de 30 minutes, l'intégration repart du relevé suivant.
 
 Le `SelfConsumptionWriter` lit alors trois entrées, et `splitHomeFlows` (`src/shared/home-flows.ts`) partage la minute : la maison prend d'abord le soleil, puis la batterie, puis le réseau ; la batterie prend le soleil restant, puis le réseau. Aucun autre code ne partage une énergie ou une puissance mesurée entre les sources : les sessions de recharge et la page En direct appellent la même fonction.
 

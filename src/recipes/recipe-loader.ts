@@ -162,7 +162,10 @@ export class RecipeLoader {
 
     const definition = factory();
     // The icon lives in the package manifest, not in the definition (spec 198).
-    const icon = this.packageManager.getById(recipeId)?.manifest.icon;
-    this.recipeManager.registerExternal(definition, { icon });
+    const manifest = this.packageManager.getById(recipeId)?.manifest;
+    this.recipeManager.registerExternal(definition, {
+      icon: manifest?.icon,
+      sowelVersion: manifest?.sowelVersion,
+    });
   }
 }

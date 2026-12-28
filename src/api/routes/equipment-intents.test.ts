@@ -15,10 +15,10 @@ const lamp = {
   enabled: true,
   status: "online",
   orderBindings: [
-    { alias: "state", type: "boolean", category: "light_toggle" },
+    { alias: "state", type: "boolean", category: "toggle_power" },
     { alias: "brightness", type: "number", category: "set_brightness" },
   ],
-  dataBindings: [{ alias: "state", category: "light_state", value: "ON" }],
+  dataBindings: [{ alias: "state", category: "on_off_state", value: "ON" }],
 };
 const gate = {
   id: "gate",

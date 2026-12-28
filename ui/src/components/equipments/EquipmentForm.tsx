@@ -49,7 +49,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
 
-// Their texts stay out of the first load, which holds this form (#1187).
+// Each brings texts of its own: fetched only for the types that show it.
 const HomeBatteryDevices = lazy(() =>
   importWithReload(() => import("./HomeBatteryDevices")).then((m) => ({
     default: m.HomeBatteryDevices,
@@ -127,7 +127,7 @@ export function EquipmentForm({
 
   // For pool_heat_pump, both bindings are required:
   //  - a device exposing pool_water_temperature (the PAC itself)
-  //  - a device exposing light_state — the relay driving the filtration pump,
+  //  - a device exposing on_off_state — the relay driving the filtration pump,
   //    bound read-only as `filtration_state` so the computed water temp is
   //    only trusted while water is actually flowing through the PAC sensor.
   const poolHeatPumpValidation = useMemo(() => {
@@ -136,7 +136,7 @@ export function EquipmentForm({
     const hasPac = selected.some((d) =>
       d.data.some((x) => x.category === "pool_water_temperature"),
     );
-    const hasRelay = selected.some((d) => d.data.some((x) => x.category === "light_state"));
+    const hasRelay = selected.some((d) => d.data.some((x) => x.category === "on_off_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);
 

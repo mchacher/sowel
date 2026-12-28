@@ -25,6 +25,8 @@ export interface SetpointStepperProps {
    * beside it (#1129).
    */
   valueStyle?: "compact" | "full";
+  /** Replaces the unit's own rule, when it rounds more than the step does (a volume in dB). */
+  formatValue?: (value: number) => string;
   onCommit: (value: number) => Promise<void>;
   disabled?: boolean;
   /** What is set, for the accessible names: « Consigne », « Courant de charge ». */
@@ -85,6 +87,7 @@ export function SetpointStepper({
   unit,
   size,
   valueStyle = size === "sm" ? "compact" : "full",
+  formatValue = (v) => formatWithUnit(v, unit, { style: valueStyle }),
   onCommit,
   disabled = false,
   label,
@@ -129,7 +132,7 @@ export function SetpointStepper({
   };
 
   const buttonClass = `${BUTTON[size]} flex items-center justify-center transition-colors cursor-pointer active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed`;
-  const text = shown === null ? "–" : formatWithUnit(shown, unit, { style: valueStyle });
+  const text = shown === null ? "–" : formatValue(shown);
 
   return (
     <div className={`flex flex-col items-center ${className}`}>

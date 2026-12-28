@@ -22,6 +22,7 @@ import {
   type BarTotals,
   type StackPart,
 } from "./consumption-bars";
+import { capitalizeFirst } from "../../lib/capitalize";
 
 interface EnergyBarChartProps {
   points: EnergyPoint[];
@@ -77,7 +78,7 @@ function aggregateDay(points: EnergyPoint[], locale: string): ChartDatum[] {
 function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
   const byDay = new Map<string, BarTotals>();
   for (const p of points) {
-    const key = localDateKey(new Date(p.time));
+    const key = localDateStr(new Date(p.time));
     const a = byDay.get(key) ?? emptyBar();
     addPoint(a, p);
     byDay.set(key, a);
@@ -92,7 +93,7 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(monday);
     day.setDate(day.getDate() + i);
-    const key = localDateKey(day);
+    const key = localDateStr(day);
     return {
       label: capitalizeFirst(day.toLocaleDateString(locale, { weekday: "short", day: "numeric" })),
       tooltipLabel: capitalizeFirst(
@@ -112,7 +113,7 @@ function aggregateWeek(points: EnergyPoint[], locale: string, dateStr?: string):
 function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string): ChartDatum[] {
   const byDay = new Map<string, BarTotals>();
   for (const p of points) {
-    const key = localDateKey(new Date(p.time));
+    const key = localDateStr(new Date(p.time));
     const a = byDay.get(key) ?? emptyBar();
     addPoint(a, p);
     byDay.set(key, a);
@@ -125,7 +126,7 @@ function aggregateMonth(points: EnergyPoint[], locale: string, dateStr?: string)
 
   return Array.from({ length: daysInMonth }, (_, i) => {
     const day = new Date(year, month, i + 1);
-    const key = localDateKey(day);
+    const key = localDateStr(day);
     return {
       label: String(i + 1),
       tooltipLabel: capitalizeFirst(
@@ -161,14 +162,6 @@ function aggregateYear(points: EnergyPoint[], locale: string, dateStr?: string):
       ...barFigures(accs[i]),
     };
   });
-}
-
-function localDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function capitalizeFirst(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function buildChartData(

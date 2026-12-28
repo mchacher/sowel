@@ -582,6 +582,7 @@ function MobileEquipmentTile({
       onClick={click?.run}
       tapKind={click?.kind}
       editMode={editMode}
+      onExecuteOrder={(alias, value) => onExecuteOrder(equipment.id, alias, value)}
     />
   );
 }
@@ -638,7 +639,7 @@ export function MobileZoneCard({
     if (family === "lights") {
       let onCount = 0;
       for (const eq of filtered) {
-        const s = eq.dataBindings.find((b) => b.category === "light_state");
+        const s = eq.dataBindings.find((b) => b.category === "on_off_state");
         if (s && (s.value === true || s.value === "ON" || s.value === 1)) onCount++;
       }
       const anyOn = onCount > 0;

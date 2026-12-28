@@ -55,7 +55,11 @@ Pure: the balance and its two sides (`balanceOf`), what is available on a side (
 
 ### `src/energy/battery-plausibility.ts`
 
-Whether the battery's power can be true next to the other meters: `isImpossibleBatteryPower` (pure) and `BatteryPlausibility`, the verdict over time (two minutes to refuse, a changed value to trust again). The arbiter feeds it at each sample of the battery, never without one.
+Whether the battery's power can be true next to the other meters: `isImpossibleBatteryPower` and `isFrozenBatteryPower` (pure), and `BatteryPlausibility`, the verdict over time (two minutes to refuse, a changed value to trust again). `HomeBatteryWatch` feeds it.
+
+### `src/energy/home-battery-watch.ts`
+
+The one verdict on the battery's power (#1629). It listens to the battery, the grid meter and the settings, checks at each report of the battery and of the grid meter with what the bindings of the panels and the loads hold then, and has no timer. It keeps two `BatteryPlausibility`: `proof`, which every reader follows, and `doubt`, which also moves when the panels cannot be read and which the arbiter alone follows. It starts before the arbiter and the integrator, which then read the verdict at the same report, and does nothing in a house without a battery. It hands the verdict to the equipment manager (`setHomeBatteryVerdict`), which puts `contradicted` (proved) and `suspect` (doubted) on the power binding, next to `deviceOffline`, read from the join that already gives the bindings. `readHomeBattery` turns them into `fresh`, `offline` and `level` for the arbiter (which passes `cautious` to leave a suspect power out), the integrator, `powerReadingCurrent` and the screens. `equipment.home_battery.changed` tells the integrator and the open pages when `contradicted` or `deviceOffline` changes: the equipment's status does not move when it was `degraded` already.
 
 ### `src/shared/home-battery-rank.ts`
 
@@ -104,6 +108,8 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 `battery_charged` is read by alias, not by equipment id, so that a battery deleted or replaced keeps its past.
 
 `POST` and `PUT /equipments` answer 409 for a second enabled battery.
+
+`GET /equipments` gives each `home_battery` a `powerReadingCurrent` (`true`, `false`, or `null` without a numeric power), like the submeter feed (#832), so that a wall display stops counting a battery that went silent. It is `readHomeBattery().fresh`, the rule of the Live page, without the engine's offline grace. `GET /equipments/:id` does not have it, as for a submeter. No other equipment changes. _Added after slice J._
 
 ## Every reader of the grid meter
 

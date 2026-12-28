@@ -5,7 +5,9 @@ import type { EquipmentType } from "../../types";
 import { getDevices, type DeviceWithData } from "../../api";
 import {
   CANDIDATE_BASED_TYPES,
+  bindingCandidatesOf,
   computeBindingCandidates,
+  usableOrders,
   type BindingCandidate,
 } from "../../lib/binding-candidates";
 import { freeCandidates } from "../../lib/binding-utils";
@@ -85,6 +87,8 @@ export function DeviceSelector({
     if (!isCandidateBased) return new Map<string, BindingCandidate[]>();
     const map = new Map<string, BindingCandidate[]>();
     for (const d of availableDevices) {
+      // Spec 263: the plan's own channels, commands included, or a relay in
+      // measures only would silently get the first channel's readings.
       const all = computeBindingCandidates(equipmentType, d.data, d.orders ?? []);
       map.set(
         d.id,
@@ -106,17 +110,18 @@ export function DeviceSelector({
 
   let compatible: DeviceWithData[] = availableDevices.filter((d) =>
     isCandidateBased
-      ? (candidatesByDevice.get(d.id)?.length ?? 0) > 0
+      ? (candidatesByDevice.get(d.id)?.length ?? 0) > 0 &&
+        bindingCandidatesOf(equipmentType, d).length > 0
       : isCompatibleDevice(equipmentType, d),
   );
   // Exclude smart water valves from light/switch creation flows so they don't
-  // pollute the list (their `state` is misclassified as `light_state`).
+  // pollute the list (they report `on_off_state` like any relay).
   if (equipmentType === "light_onoff" || equipmentType === "switch") {
     compatible = compatible.filter((device) => !looksLikeWaterValve(device));
   }
   // Spec 193 — the real chargers, then the energy meters.
   if (equipmentType === "ev_charger") {
-    const own = compatible.filter((d) => isEvChargerDevice(d.data, d.orders ?? []));
+    const own = compatible.filter((d) => isEvChargerDevice(d.data, usableOrders(d)));
     compatible = [...own, ...compatible.filter((d) => !own.includes(d))];
   }
 
@@ -270,7 +275,7 @@ export function DeviceSelector({
                       {device.name}
                     </span>
                     {equipmentType === "ev_charger" &&
-                      isMeteredChargerDevice(device.data, device.orders ?? []) && (
+                      isMeteredChargerDevice(device.data, usableOrders(device)) && (
                         <span className="text-micro font-medium text-text-secondary bg-border-light rounded-full px-2 py-0.5 ml-2">
                           {t("deviceSelector.meteredOnly")}
                         </span>

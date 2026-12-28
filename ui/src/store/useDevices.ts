@@ -22,6 +22,8 @@ interface DevicesState {
   updateDeviceDataValue: (deviceId: string, key: string, value: unknown, timestamp: string) => void;
   updateDeviceHeartbeat: (deviceId: string, timestamp: string) => void;
   updateDeviceName: (deviceId: string, name: string) => Promise<void>;
+  /** Spec 263 — refused with the equipments using its commands, unless their removal is confirmed. */
+  setMeasuresOnly: (deviceId: string, on: boolean, removeOrderBindings?: boolean) => Promise<void>;
 }
 
 /** One read for a burst of discoveries. */
@@ -117,6 +119,18 @@ export const useDevices = create<DevicesState>((set, get) => ({
       return {
         devices: { ...state.devices, [deviceId]: { ...device, lastSeen: timestamp } },
       };
+    });
+  },
+
+  setMeasuresOnly: async (deviceId, on, removeOrderBindings) => {
+    await updateDevice(deviceId, {
+      measuresOnly: on,
+      ...(removeOrderBindings ? { removeOrderBindings } : {}),
+    });
+    set((s) => {
+      const device = s.devices[deviceId];
+      if (!device) return s;
+      return { devices: { ...s.devices, [deviceId]: { ...device, measuresOnly: on } } };
     });
   },
 

@@ -22,11 +22,11 @@ function heater(over: object = {}): EquipmentWithDetails {
 const pilot = (value: unknown, over: object = {}) =>
   heater({
     dataBindings: [
-      { id: "d-0", alias: "state", category: "light_state", value: false },
+      { id: "d-0", alias: "state", category: "on_off_state", value: false },
       { id: "d-1", alias: "wire", category: "pilot_wire_mode", value },
     ],
     orderBindings: [
-      { id: "o-0", alias: "state", category: "light_toggle", type: "boolean" },
+      { id: "o-0", alias: "state", category: "toggle_power", type: "boolean" },
       {
         id: "o-1",
         alias: "wire",
@@ -78,8 +78,8 @@ describe("HeaterControl — relay", () => {
   ])("keeps its Comfort / Eco toggle: relay %s", async (value, name, sent) => {
     const send = vi.fn().mockResolvedValue(undefined);
     const relay = heater({
-      dataBindings: [{ id: "d", alias: "state", category: "light_state", value }],
-      orderBindings: [{ id: "o", alias: "state", category: "light_toggle", type: "boolean" }],
+      dataBindings: [{ id: "d", alias: "state", category: "on_off_state", value }],
+      orderBindings: [{ id: "o", alias: "state", category: "toggle_power", type: "boolean" }],
     });
     render(<HeaterControl equipment={relay} onExecuteOrder={send} />);
     await userEvent.click(screen.getByRole("button", { name }));
@@ -91,12 +91,12 @@ describe("HeaterControl — relay", () => {
 describe("HeaterControl — relay without a reading", () => {
   const relay = (value: unknown) =>
     heater({
-      dataBindings: [{ id: "d-0", alias: "state", category: "light_state", value }],
+      dataBindings: [{ id: "d-0", alias: "state", category: "on_off_state", value }],
       orderBindings: [
         {
           id: "o-0",
           alias: "state",
-          category: "light_toggle",
+          category: "toggle_power",
           type: "enum",
           enumValues: ["ON", "OFF"],
         },

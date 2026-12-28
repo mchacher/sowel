@@ -40,7 +40,7 @@ function eq(
   };
 }
 
-const state = (value: unknown) => binding("state", value, "light_state");
+const state = (value: unknown) => binding("state", value, "on_off_state");
 
 describe("isRunning (spec 208)", () => {
   it("follows the on/off state of a light", () => {

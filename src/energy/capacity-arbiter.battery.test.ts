@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArbiterGainMeter } from "./arbiter-gain-meter.js";
 import type { SurplusSample } from "./arbiter-surplus-store.js";
 import { CapacityArbiter } from "./capacity-arbiter.js";
+import { HomeBatteryWatch } from "./home-battery-watch.js";
 import { EventBus } from "../core/event-bus.js";
+import type { HomeBatteryVerdict } from "../shared/home-battery-contract.js";
 import type {
   ArbiterDecision,
   CapacityClaimHandle,
@@ -42,6 +44,9 @@ interface Binding {
   lastUpdated: string | null;
   lastChanged: string | null;
   freshnessBudgetMs?: number;
+  deviceOffline?: true;
+  contradicted?: boolean;
+  suspect?: boolean;
 }
 
 interface HouseOptions {
@@ -112,20 +117,29 @@ function makeHouse(o: HouseOptions = {}) {
   const journal: ArbiterDecision[] = [];
   const samples: SurplusSample[] = [];
   const reads: string[] = [];
+  const settingsManager = { get: (k: string) => settings.get(k), set: () => {} } as never;
+  const manager = {
+    getById: (id: string) => equipments.get(id) ?? null,
+    getAll: () => [...equipments.values()],
+    getDataBindingsWithValues: (id: string) => bindings.get(id) ?? [],
+    setHomeBatteryVerdict: (id: string, verdict: HomeBatteryVerdict) => {
+      const power = bindings.get(id)?.[0];
+      if (power) Object.assign(power, { contradicted: false, suspect: false }, verdict);
+    },
+    setEnergyProfileLearned: () => {},
+  };
+  const spied = {
+    ...manager,
+    getDataBindingsWithValues: (id: string) => {
+      reads.push(id);
+      return manager.getDataBindingsWithValues(id);
+    },
+  };
+  new HomeBatteryWatch(bus, settingsManager, manager as never, logger).start();
   const arbiter = new CapacityArbiter(
     bus,
-    { get: (k: string) => settings.get(k), set: () => {} } as never,
-    {
-      getById: (id: string) => equipments.get(id) ?? null,
-      getAll: () => [...equipments.values()],
-      getDataBindingsWithValues: (id: string) => bindings.get(id) ?? [],
-      getByIdWithDetails: (id: string) => {
-        reads.push(id);
-        const eq = equipments.get(id);
-        return eq ? { ...eq, dataBindings: bindings.get(id) ?? [], orderBindings: [] } : null;
-      },
-      setEnergyProfileLearned: () => {},
-    } as never,
+    settingsManager,
+    spied as never,
     logger,
     false,
     {
@@ -166,12 +180,17 @@ function makeHouse(o: HouseOptions = {}) {
     equipments,
     events,
     samples,
-    /** Equipments read whole, in order. */
+    /** Equipments whose values the arbiter read, in order. */
     reads,
     addBattery,
     announce,
     publish,
     battery: (watts: number) => publish("battery", "p_dc", watts),
+    /** Its only device leaves the network, or comes back. */
+    batteryOffline: (offline = true) => {
+      equipments.get("battery")!.status = offline ? "offline" : "online";
+      for (const b of bindings.get("battery")!) b.deviceOffline = offline || undefined;
+    },
     /** Grid and battery at these watts for `seconds`, reported every 10 s. */
     hold(gridW: number, batteryW: number | null, seconds: number) {
       for (let s = 0; s < seconds; s += 10) {
@@ -442,7 +461,7 @@ describe("the battery's readings", () => {
     const heater = h.claim("heater");
     h.hold(-2500, 0, HOLD_S);
     expect(heater.status()).toBe("granted");
-    h.equipments.get("battery")!.status = "offline";
+    h.batteryOffline();
     h.hold(-2500, null, 110);
     expect(heater.status()).toBe("granted");
     expect(h.arbiter.getPublicState().state).toBe("active");
@@ -461,7 +480,7 @@ describe("the battery's readings", () => {
     h.publish("car", "power", budget);
     const heater = h.claim("heater");
     h.battery(0);
-    h.equipments.get("battery")!.status = "offline";
+    h.batteryOffline();
     h.hold(-4000, null, 100);
     h.publish("car", "power", budget);
     expect(car.budgetW!()).toBe(budget);
@@ -470,7 +489,7 @@ describe("the battery's readings", () => {
     expect(waiting?.engageAtIso).toBeUndefined();
     h.hold(400, null, 10);
     expect(car.budgetW!()).toBeLessThan(budget);
-    h.equipments.get("battery")!.status = "online";
+    h.batteryOffline(false);
     h.hold(-4000, 0, HOLD_S + 20); // the engage hold starts over
     expect(heater.status()).toBe("granted");
   });
@@ -656,7 +675,7 @@ describe("a disabled arbiter", () => {
     });
   });
 
-  it("starts from the battery's last power when it is enabled, without a past verdict", () => {
+  it("starts from the battery's last power when it is enabled, by the verdict that went on", () => {
     const h = makeHouse({ solarMeters: 1, settings: { "energy.arbiter.smoothingS": "60" } });
     for (let s = 0; s < 200; s += 10) {
       h.publish("solar0", "power", 0);
@@ -668,6 +687,11 @@ describe("a disabled arbiter", () => {
     });
     enable(h, false);
     h.hold(0, -900, 20);
+    expect(h.arbiter.getPublicState().battery).toMatchObject({ fresh: false, contradicted: true });
+    for (let s = 0; s < 130; s += 10) {
+      h.publish("solar0", "power", 0);
+      h.hold(0, -900, 10);
+    }
     expect(h.arbiter.getPublicState().battery).toMatchObject({ powerW: -900, fresh: true });
     enable(h, true);
     expect(h.arbiter.getPublicState()).toMatchObject({ state: "active", availableSurplusW: -900 });
@@ -949,9 +973,9 @@ describe("the smoothed battery power", () => {
   it("starts over when the battery comes back, at whatever power", () => {
     const h = makeHouse({ settings });
     h.hold(0, 2500, 60);
-    h.equipments.get("battery")!.status = "offline";
+    h.batteryOffline();
     h.hold(0, null, 130);
-    h.equipments.get("battery")!.status = "online";
+    h.batteryOffline(false);
     h.battery(-1000);
     expect(h.arbiter.getPublicState().availableSurplusW).toBe(-1000);
   });

@@ -86,7 +86,7 @@ export function ZoneAggregationPills({ data, zoneId, historyEnabled }: ZoneAggre
     const names = data.unavailableEquipmentNamesByCategory?.[cat as never] as string[] | undefined;
     return names && names.length > 0 ? names : undefined;
   };
-  const offlineLights = unavail("light_state");
+  const offlineLights = unavail("on_off_state");
   const offlineShutters = unavail("shutter_position");
 
   // ── Cluster 1: Sensors (passive measurement) ────────────────

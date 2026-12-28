@@ -853,7 +853,7 @@ class MyDevicePlugin implements IntegrationPlugin {
         manufacturer: "My Company",
         model: "Sensor v2",
         data: [
-          { key: "temperature", type: "number", category: "temperature", unit: "C" },
+          { key: "temperature", type: "number", category: "temperature", unit: "°C" },
           { key: "humidity", type: "number", category: "humidity", unit: "%" },
         ],
         orders: [],
@@ -979,7 +979,7 @@ deviceManager.upsertFromDiscovery(
 
 ```typescript
 interface DiscoveredDevice {
-  ieeeAddress?: string; // Optional hardware address (for Zigbee devices)
+  ieeeAddress?: string; // Optional hardware address; 0x + 16 hex digits identifies the device across a rename
   friendlyName: string; // Unique device name -- used as sourceDeviceId for data updates
   manufacturer?: string; // Device manufacturer
   model?: string; // Device model
@@ -988,8 +988,8 @@ interface DiscoveredDevice {
     // Data points this device exposes
     key: string; // Data point key (e.g. "temperature", "j1_condition")
     type: string; // "number" | "boolean" | "text" | "enum"
-    category: string; // "temperature" | "humidity" | "motion" | "battery" | etc.
-    unit?: string; // Unit of measurement (e.g. "C", "%", "km/h")
+    category: string; // What it means: see the category reference
+    unit?: string; // Unit of measurement (e.g. "°C", "%", "km/h")
   }[];
   orders: {
     // Commands this device accepts
@@ -1001,7 +1001,7 @@ interface DiscoveredDevice {
     //               the dimmer's scale in the UI; Zigbee's 0–254 only when none is declared (#933)
     step?: number; // For numeric orders: resolution, > 0 (e.g. 0.1 for a setpoint); setpoint steppers use it, else 0.5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
-    unit?: string; // Unit (e.g. "C")
+    unit?: string; // Unit (e.g. "°C")
     valueOn?: string | number | boolean; // For boolean orders: wire value for true (e.g. "ON")
     valueOff?: string | number | boolean; // For boolean orders: wire value for false (e.g. "OFF")
   }[];
@@ -1010,13 +1010,34 @@ interface DiscoveredDevice {
 
 **Boolean orders and wire values.** If the device does not accept JSON booleans on the wire (Zigbee2MQTT `binary` exposes expect `"ON"`/`"OFF"`, some locks expect `"LOCK"`/`"UNLOCK"`), declare `valueOn`/`valueOff` at discovery time. The core order dispatcher then maps boolean-ish values (`true`/`false`, `"on"`/`"off"`, `"true"`/`"false"`, `1`/`0`, and the wire values themselves case-insensitively) onto the declared wire representation before calling your `executeOrder()`, which can stay a pass-through. Orders without `valueOn`/`valueOff` receive the caller's value untouched.
 
+**Categories** (spec 268). The category says what a point means, and Sowel reads it on its category's terms: type, unit, direction and values are listed in the [category reference](data-model/devices.md#data-categories). Sowel converts nothing: convert to the unit of the reference in your plugin. These rules are easy to miss:
+
+- **A contact is `true` when it is closed.** `contact_door` and `contact_window` say that the contact is made, as Zigbee does. If your protocol says `true` for open, invert it.
+- **A position of 100 is a fully open shutter, 0 is a fully closed one**, for `shutter_position` and for the order `set_shutter_position`, and the same for a door, a window or a pool cover. If your protocol counts how far it is closed, publish `100 - value` and convert the order back. An awning at 100 is extended, and its motor goes the other way: `OPEN` retracts it, to 0, and `CLOSE` extends it, to 100.
+- **`energy` is an increment in Wh**: the energy since your previous report, never the meter's total. Sowel adds the reports up. Keep the last total you read and publish the difference. When a counter that can only rise goes down, it was reset: publish nothing and start again from the new total. Give the total itself the category `generic` if it is worth showing, or the keys `energy_forward` (imported) and `energy_reverse` (exported) under `energy`, the only two totals Sowel accepts there.
+- **`power` and `energy` are signed on a grid meter**: positive when the house imports, negative when it exports. With two counters, publish the import's difference minus the export's. With one net counter that runs backwards when the house exports, a decrease is an export: publish it as a negative `energy`, and take only a fall no export could explain for a reset. A production meter publishes what it produces as positive.
+- **A brightness in % needs its range**: declare `min: 0` and `max: 100` on the `set_brightness` order. Sowel reads the level on the order's scale, and on 0 to 254 when the order gives none, so 100 % would show as 39 %.
+
+When it discovers a device, Sowel checks the declaration against the reference and only logs it, once per point: a warning when it ignores the point or reads it wrong, a `debug` line when the point is outside the reference and still works. Nothing is refused or changed.
+
 **Pilot-wire modules** (spec 217). A module that carries the order of a French pilot wire publishes it as an `enum` data point of category `pilot_wire_mode` and an `enum` order of category `set_pilot_wire_mode`, whatever the key. Translate your protocol's values to `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, in the payloads, the orders and `enumValues`, and declare only the modes the module accepts. A plain relay on a pilot wire stays a relay: Sowel owns its ON = eco convention.
 
 **Temperature and humidity** (spec 245). `temperature` and `humidity` mean the air inside a room, and nothing else: the zone averages every reading of these two categories, whatever its key. Declare anything else under its own category: `temperature_outdoor`, `temperature_water`, `temperature_soil`, `temperature_device` (a chip, an inverter), `humidity_outdoor`, `humidity_soil`. Use `temperature_other` or `humidity_other` when none fits. When your protocol does not say where the probe is, declare `temperature`: the owner can correct it on the equipment's page.
 
+**On or off** (spec 264). Whatever the equipment (a lamp, a relay, a pump, a TV, an air conditioner), on or off is `on_off_state`, the order that switches it is `toggle_power`, and `power` is always a number of watts. Before Sowel 1.109.0, a relay was `light_state` and `light_toggle`, and some devices published a boolean `power`: Sowel still renames them when it discovers a device, so an older plugin keeps working. A plugin that publishes `on_off_state` must declare `"sowelVersion": ">=1.109.0"`, because an older Sowel does not know that name.
+
 **Machines that run a cycle** (spec 246). A washing machine, a dryer or a dishwasher publishes `appliance_state`, `cycle_phase`, `cycle_progress` (%), `cycle_remaining_time` (min), `cycle_energy` (kWh) and `cycle_water` (L), both counted from the start of the cycle, and `appliance_door` (`open` / `closed`), whatever the keys. Translate your protocol's words to the closed lists and declare them in `enumValues`: `off`, `ready`, `running`, `paused`, `finished`, `interrupted`, `failure` for the state; `none`, `pre_wash`, `soak`, `wash`, `rinse`, `rinse_hold`, `drain`, `spin`, `anti_crease`, `steam`, `drying`, `other` for the phase. Never use `energy` for the cycle's own total, nor `contact_door` for its door: Sowel adds up the first and counts the second as an open door of the zone. What only your maker has (programs, spin speed, detergent levels) stays `generic`, and the panel lists it.
 
+**Media players** (spec 256). A TV, a soundbar or an AV receiver publishes, by category and whatever the keys: `on_off_state` (a boolean, never `power`, which is watts), `media_input`, `media_volume`, `media_mute` and `media_channel` (a text ready to show, empty when not on live TV); and the orders `toggle_power`, `set_input`, `set_volume`, `toggle_mute` and `media_key`. Declare only what the device has.
+
+- **Sources**: list in the `enumValues` of `set_input` the names a person reads (« HDMI 1 », « Netflix »), inputs and apps together, each name once, and report the current source with the same name. Follow its changes rather than reading it once after an order: a TV may still name the previous source for several seconds, so do not publish that one again meanwhile.
+- **Volume**: declare `min`, `max`, `step` and `unit` on `set_volume`; 0 to 100 by 1 when you declare none. A maximum the owner sets in your settings is the `max`.
+- **Keys**: `enumValues` of `media_key` holds those the device supports, among `up`, `down`, `left`, `right`, `ok`, `back`, `home`, `play`, `pause`, `rewind`, `fast_forward`, `channel_up`, `channel_down`, `volume_up`, `volume_down`, `digit_0` to `digit_9`. Sowel shows no other. An order is one press; Sowel sends it once and never late, so do not queue it either.
+- **Off is not offline**: keep the device online in standby as long as you can turn it on, even when it stops answering. When a source is ordered while it is off, turn it on, wait for it, then open the source, and fail the order if it does not answer in time.
+
 **Camera detections** (spec 250). Write a data point of category `camera_detection` once per detection, never as a state: each write notifies, even when the value is the same as before. Do not send the last known detection again at each poll or at start. The kinds Sowel words are `person` (or `human`), `animal`, `vehicle` and `movement` (or `motion`). List in `enumValues` those the camera can report: its page offers them to choose what notifies (spec 251), and offers all four when you list none.
+
+**Moving cameras** (spec 261). A camera that turns or zooms declares an `enum` order of category `move_camera`, whatever its key. Its values are `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out`; one order is one small step (pick a step that a few presses take across the camera's range), never a start without a stop. List in `enumValues` what the camera accepts: the page draws an arrow per direction, and the `+` / `−` send `zoom_in` / `zoom_out` only when both are listed (otherwise they zoom the picture in the browser). The core does not check the value against `enumValues`: refuse one you do not know. Sowel sends a move and an order on a saved position once, and never late, so do not queue them either. Saved positions are a `json` data point of category `camera_presets`, `[{ "id": "1", "name": "Gate" }]` in the order to show, and three `text` orders: `go_to_camera_preset` (value: an id), `save_camera_preset` (value: a name, 1 to 32 characters; save the current view, then publish the new list) and `delete_camera_preset` (value: an id; publish the new list). Make the names you publish distinct (two « Untitled » become « Untitled 1 », « Untitled 2 »). A camera that turns its own detection on and off apart from itself declares a `boolean` data point of category `camera_detection_enabled` and a `boolean` order of category `set_camera_detection_enabled`: the page shows a second switch that never hides the picture. Do not mix it up with `camera_detection` above, which is one detection, an event that notifies; `camera_detection_enabled` is a state, whether the camera looks for anything at all. Keep `camera_monitoring` for the camera itself (off hides the picture). All of them bind when the camera is created.
 
 **Solar panels** (spec 125). A `solar_panel` equipment is one panel. When your device carries one panel (a micro-inverter), declare `power`, `energy`, `voltage`, `current` and `temperature_device` by category: Sowel binds one reading of each, whatever the keys. The device must report a numeric `power` and declare no order: with an order, it is not offered as a panel. If it reports both sides of the inverter, name the voltages and currents `dc_…` and `ac_…`: the panel shows the DC side. When one device carries several panels, prefix each panel's keys with its channel, `ch1_power`, `ch2_power`…, and call the shared temperature `inverter_temp`.
 
@@ -1044,8 +1065,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "°C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "°C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5
@@ -1061,7 +1082,9 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 
 - `friendlyName` becomes the `source_device_id` in the database. It must match the `sourceDeviceId` argument used in `updateDeviceData()`.
 - Call `upsertFromDiscovery()` on every poll cycle -- it is idempotent (creates on first call, updates metadata on subsequent calls).
-- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment.
+- Include all data points and orders in the `DiscoveredDevice` definition. Entries missing from a later discovery are dropped **unless an equipment is bound to them**, which are kept so a transient discovery gap cannot silently unbind a user's equipment, and shown as no longer announced after a day (spec 265), unless the value still arrives.
+- `ieeeAddress` in the form `0x` + 16 hexadecimal digits (a Zigbee address) is the identity of the device: announced under a new `friendlyName` with the same address and the same `model`, while the former name is absent from `removeStaleDevices()`, it keeps its id, its data and its equipments (spec 265). Use this form only for an address that belongs to this one device. Two devices that share an address must differ by their `model`. Any other form (a MAC, a serial, a topic) is only shown.
+- `removeStaleDevices()` and `markRemoved()` delete a device only when no equipment uses it. Otherwise the device stays `offline`, and `updateDeviceData()` and `updateDeviceStatus()` do nothing for it until `upsertFromDiscovery()` announces it again.
 - A data point added in a later version reaches `device_data` but **not** the equipments already bound to that device: auto-binding runs only when an equipment is created. Owners pick the new values up from the equipment's Bindings section. Say so in your release notes. Renaming a key is worse than adding one, since the old binding keeps pointing at a row nothing updates any more: add alongside and deprecate.
 
 ---

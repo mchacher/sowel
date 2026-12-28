@@ -75,8 +75,8 @@ describe("evChargerStateOf (spec 182)", () => {
   it("reads a relay modelled as a charger: on/off only", () => {
     const s = evChargerStateOf(
       charger(
-        [{ alias: "state", category: "light_state", value: "ON" }],
-        [{ alias: "state", category: "light_toggle", type: "boolean" }],
+        [{ alias: "state", category: "on_off_state", value: "ON" }],
+        [{ alias: "state", category: "toggle_power", type: "boolean" }],
       ),
     );
     expect(s.on).toBe(true);

@@ -14,6 +14,7 @@ import type {
 } from "../shared/types.js";
 import { ORDER_OUTCOME_ALARM_SOURCE } from "../equipments/order-outcome-messages.js";
 import { EV_MOMENTARY_ORDER_CATEGORIES } from "../shared/electric-vehicle-contract.js";
+import { CAMERA_PRESET_ORDER_CATEGORIES } from "../shared/camera-contract.js";
 
 interface GetItemsOptions {
   zoneId?: string | null;
@@ -21,6 +22,11 @@ interface GetItemsOptions {
   limit?: number;
 }
 
+/** Orders whose line names the action: their value is no state (« ON », an id). */
+const MOMENTARY_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
+  ...EV_MOMENTARY_ORDER_CATEGORIES,
+  ...CAMERA_PRESET_ORDER_CATEGORIES,
+]);
 const MAX_ITEMS = 2000;
 // Zones remembered for alarms still raised. Far above any realistic count of
 // standing alarms; only there so an alarm that never resolves cannot grow the
@@ -189,7 +195,11 @@ export class ActivityBuffer {
     if (event.partOf !== undefined) return;
     const equipment = this.equipmentManager.getById(event.equipmentId);
     if (!equipment) return;
-    const momentary = this.momentaryCategory(event.equipmentId, event.orderAlias);
+    const category = this.orderCategory(event.equipmentId, event.orderAlias);
+    // A few presses of a remote key (spec 256) or of a camera's arrows (spec 261)
+    // would push out the useful lines.
+    if (category === "media_key" || category === "move_camera") return;
+    const momentary = category && MOMENTARY_ORDER_CATEGORIES.has(category);
     this.push(
       "order",
       equipment.zoneId ?? null,
@@ -199,20 +209,18 @@ export class ActivityBuffer {
           equipmentName: equipment.name,
           alias: event.orderAlias,
           value: formatValue(event.value),
-          ...(momentary ? { momentary } : {}),
+          ...(momentary ? { momentary: category } : {}),
         },
       },
       { source: event.source },
     );
   }
 
-  /** The category of a momentary order (wake, refresh…), else undefined. */
-  private momentaryCategory(equipmentId: string, alias: string): string | undefined {
+  private orderCategory(equipmentId: string, alias: string): string | undefined {
     try {
-      const category = this.equipmentManager
+      return this.equipmentManager
         .getOrderBindingsWithDetails(equipmentId)
         .find((b) => b.alias === alias)?.category;
-      return category && EV_MOMENTARY_ORDER_CATEGORIES.has(category) ? category : undefined;
     } catch {
       return undefined;
     }
