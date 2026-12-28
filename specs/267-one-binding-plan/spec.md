@@ -137,4 +137,4 @@ The equipments behind B6, B7 and B8 stay in the net under a new name ("bound bef
 - [x] AC5. A change of device that would bind nothing answers 400 and changes nothing.
 - [x] AC6. The notice appears on the one gate of the net that needs it, on no other equipment, and starting Sowel writes nothing.
 - [x] AC7. Only the lines listed above move in the net.
-- [ ] AC8. The first load of the interface stays within its budget.
+- [x] AC8. The first load of the interface stays within its budget.
