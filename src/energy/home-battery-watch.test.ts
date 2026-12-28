@@ -279,7 +279,7 @@ describe("what the verdict rests on", () => {
 
   it("ends when the settings choose another grid meter", async () => {
     const other = add("energy_meter", { garage: { power: "power" } });
-    let chosen: string | undefined;
+    let chosen = "";
     const settings = {
       get: (k: string) => (k.endsWith("meterEquipmentId") ? chosen : undefined),
     } as never;
