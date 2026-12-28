@@ -285,6 +285,15 @@ describe("formatDataValue — numbers by their unit's rule", () => {
     expect(formatRawValue("[private]")).toBe("Kept by Sowel");
     expect(formatRawValue(true)).toBe("true");
     expect(formatRawValue(null)).toBe("–");
+    expect(
+      formatRawValue([
+        { id: "1", name: "Gate" },
+        { id: "2", name: "Path" },
+      ]),
+    ).toBe("Gate, Path");
+    expect(formatRawValue([{ id: "1", name: "" }])).toBe('[{"id":"1","name":""}]');
+    expect(formatRawValue({ a: 1 })).toBe('{"a":1}');
+    expect(formatRawValue(["person", "animal"])).toBe("person,animal");
     await i18n.changeLanguage("fr");
     expect(formatDataValue("[private]")).toBe("Gardée par Sowel");
   });

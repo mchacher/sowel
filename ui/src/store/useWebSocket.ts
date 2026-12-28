@@ -571,10 +571,12 @@ function handleEvent(event: EngineEvent): void {
     // Spec 174 — the window opening, closing or failing changes what every
     // surface must draw, and it is not an equipment.updated: the row is not
     // touched, only the deadline it carries.
+    // Spec 258: whether a battery's reading counts comes with the equipment too.
     case "equipment.timed_action.armed":
     case "equipment.timed_action.reverted":
     case "equipment.timed_action.disarmed":
     case "equipment.timed_action.failed":
+    case "equipment.home_battery.changed":
       useEquipments.getState().handleEquipmentUpdated();
       break;
     // Spec 188 — the status line of the equipment's last tracked order.

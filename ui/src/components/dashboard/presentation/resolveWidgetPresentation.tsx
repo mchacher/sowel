@@ -37,7 +37,19 @@ function withCustomIcon(
   const custom = widget.icon ? CUSTOM_ICON_REGISTRY[widget.icon] : undefined;
   if (!custom) return presentation;
   const props = customIconProps(custom, { on: presentation.isActive });
-  return { ...presentation, icon: () => createElement(custom.component, props) };
+  const drawing = createElement(custom.component, props);
+  // Spec 260: on a computer the state sits beside the drawing. Next to a 120 px
+  // one, a media player's source (« HDMI 1 ») breaks in two.
+  const besideSource = custom.types.includes("media_player");
+  return {
+    ...presentation,
+    icon: (ctx) =>
+      besideSource && ctx.surface === "desktop" ? (
+        <div className="[&>svg]:size-22">{drawing}</div>
+      ) : (
+        drawing
+      ),
+  };
 }
 
 /** Build the single toggle control, or none when no togglable order exists. */

@@ -794,7 +794,7 @@ class MyDevicePlugin implements IntegrationPlugin {
         manufacturer: "My Company",
         model: "Sensor v2",
         data: [
-          { key: "temperature", type: "number", category: "temperature", unit: "C" },
+          { key: "temperature", type: "number", category: "temperature", unit: "°C" },
           { key: "humidity", type: "number", category: "humidity", unit: "%" },
         ],
         orders: [],
@@ -928,8 +928,8 @@ interface DiscoveredDevice {
     // Data points this device exposes
     key: string; // Data point key (e.g. "temperature", "j1_condition")
     type: string; // "number" | "boolean" | "text" | "enum"
-    category: string; // "temperature" | "humidity" | "motion" | "battery" | etc.
-    unit?: string; // Unit of measurement (e.g. "C", "%", "km/h")
+    category: string; // What it means: see the category reference
+    unit?: string; // Unit of measurement (e.g. "°C", "%", "km/h")
   }[];
   orders: {
     // Commands this device accepts
@@ -941,10 +941,20 @@ interface DiscoveredDevice {
     //               l'échelle du variateur dans l'UI ; 0–254 (Zigbee) seulement s'il n'en déclare pas (#933)
     step?: number; // Ordres numériques : résolution, > 0 (ex. 0.1 pour une consigne) ; les steppers de consigne l'utilisent, sinon 0,5 (spec 236)
     enumValues?: string[]; // For enum orders: allowed values
-    unit?: string; // Unit (e.g. "C")
+    unit?: string; // Unit (e.g. "°C")
   }[];
 }
 ```
+
+**Catégories** (spec 268). La catégorie dit ce qu'une donnée signifie, et Sowel la lit selon les règles de sa catégorie : type, unité, sens et valeurs sont dans la [référence des catégories](data-model/devices.md#data-categories) (en anglais). Sowel ne convertit rien : convertissez dans l'unité de la référence, dans votre plugin. Ces règles sont faciles à manquer :
+
+- **Un contact vaut `true` quand il est fermé.** `contact_door` et `contact_window` disent que le contact est établi, comme en Zigbee. Si votre protocole envoie `true` pour ouvert, inversez.
+- **Une position de 100 est un volet entièrement ouvert, 0 un volet entièrement fermé**, pour `shutter_position` comme pour l'ordre `set_shutter_position`. Il en va de même pour une porte, une fenêtre ou un volet de piscine. Si votre protocole compte la fermeture, publiez `100 - valeur` et convertissez l'ordre en retour. Un store banne à 100 est déployé, et son moteur va dans l'autre sens : `OPEN` le rétracte, vers 0, et `CLOSE` le déploie, vers 100.
+- **`energy` est un incrément en Wh** : l'énergie depuis votre envoi précédent, jamais le total du compteur. Sowel additionne les envois. Gardez le dernier total lu et publiez la différence. Quand un compteur qui ne peut que monter baisse, il a été remis à zéro : ne publiez rien et repartez du nouveau total. Donnez au total lui-même la catégorie `generic` s'il mérite d'être montré, ou les clés `energy_forward` (importé) et `energy_reverse` (exporté) sous `energy`, les deux seuls totaux que Sowel y accepte.
+- **`power` et `energy` sont signés sur un compteur réseau** : positifs quand la maison importe, négatifs quand elle exporte. Avec deux compteurs, publiez la différence de l'import moins celle de l'export. Avec un seul compteur net, qui recule quand la maison exporte, une baisse est un export : publiez-la comme une `energy` négative, et ne prenez pour une remise à zéro qu'une chute qu'aucun export n'explique. Un compteur de production publie ce qu'il produit en positif.
+- **Une luminosité en % a besoin de son échelle** : déclarez `min: 0` et `max: 100` sur l'ordre `set_brightness`. Sowel lit le niveau sur l'échelle de l'ordre, et de 0 à 254 quand l'ordre n'en donne pas : 100 % s'afficherait 39 %.
+
+Quand il découvre un appareil, Sowel compare la déclaration à la référence et se contente de l'écrire dans les logs, une fois par donnée : un avertissement quand il ignore la donnée ou la lit de travers, une ligne `debug` quand elle sort de la référence et fonctionne quand même. Rien n'est refusé ni modifié.
 
 **Modules fil pilote** (spec 217). Un module qui porte l'ordre d'un fil pilote le publie comme une donnée `enum` de catégorie `pilot_wire_mode` et un ordre `enum` de catégorie `set_pilot_wire_mode`, quelle que soit la clé. Traduisez les valeurs de votre protocole vers `comfort`, `comfort_minus_1`, `comfort_minus_2`, `eco`, `frost_protection`, `off`, dans les payloads, les ordres et `enumValues`, et ne déclarez que les modes acceptés par le module. Un simple relais sur un fil pilote reste un relais : la convention ON = éco appartient à Sowel.
 
@@ -962,6 +972,8 @@ interface DiscoveredDevice {
 - **Éteint n'est pas hors ligne** : gardez l'appareil en ligne en veille tant que vous savez l'allumer, même quand il ne répond plus. Quand une source est demandée appareil éteint, allumez-le, attendez-le, puis ouvrez la source, et faites échouer l'ordre s'il ne répond pas à temps.
 
 **Détections des caméras** (spec 250). Écrivez une donnée de catégorie `camera_detection` une fois par détection, jamais comme un état : chaque écriture notifie, même si la valeur est la même que la précédente. Ne renvoyez pas la dernière détection connue à chaque lecture ni au démarrage. Les types que Sowel sait nommer sont `person` (ou `human`), `animal`, `vehicle` et `movement` (ou `motion`). Listez dans `enumValues` ceux que la caméra peut signaler : sa page les propose pour choisir ce qui notifie (spec 251), et propose les quatre si vous n'en listez aucun.
+
+**Caméras qui bougent** (spec 261). Une caméra qui pivote ou zoome déclare un ordre `enum` de catégorie `move_camera`, quelle que soit sa clé. Ses valeurs sont `up`, `down`, `left`, `right`, `zoom_in`, `zoom_out` ; un ordre est un petit pas (choisissez un pas tel que quelques appuis parcourent la course de la caméra), jamais un départ sans arrêt. Listez dans `enumValues` ce que la caméra accepte : la page dessine une flèche par direction, et `+` / `−` envoient `zoom_in` / `zoom_out` seulement si les deux sont listés (sinon ils zooment l'image dans le navigateur). Le cœur ne vérifie pas la valeur contre `enumValues` : refusez celle que vous ne connaissez pas. Sowel envoie un mouvement et un ordre sur une position mémorisée une seule fois, et jamais en retard : ne les mettez pas en file non plus. Les positions mémorisées sont une donnée `json` de catégorie `camera_presets`, `[{ "id": "1", "name": "Portail" }]` dans l'ordre d'affichage, et trois ordres `text` : `go_to_camera_preset` (valeur : un id), `save_camera_preset` (valeur : un nom, de 1 à 32 caractères ; mémorisez la vue actuelle, puis publiez la nouvelle liste) et `delete_camera_preset` (valeur : un id ; publiez la nouvelle liste). Rendez distincts les noms que vous publiez (deux « Sans titre » deviennent « Sans titre 1 », « Sans titre 2 »). Une caméra qui active et coupe sa propre détection à part d'elle-même déclare une donnée `boolean` de catégorie `camera_detection_enabled` et un ordre `boolean` de catégorie `set_camera_detection_enabled` : la page montre un second interrupteur qui ne masque jamais l'image. Ne la confondez pas avec `camera_detection` ci-dessus, qui est une détection, un évènement qui notifie ; `camera_detection_enabled` est un état, qui dit si la caméra cherche quelque chose. Gardez `camera_monitoring` pour la caméra elle-même (coupée, l'image est masquée). Tous se lient à la création de la caméra.
 
 **Panneaux solaires** (spec 125). Un équipement `solar_panel` est un seul panneau. Quand votre appareil porte un panneau (un micro-onduleur), déclarez `power`, `energy`, `voltage`, `current` et `temperature_device` par catégorie : Sowel lie une mesure de chacune, quelles que soient les clés. L'appareil doit envoyer une `power` numérique et ne déclarer aucun ordre : avec un ordre, il n'est pas proposé comme panneau. S'il mesure les deux côtés de l'onduleur, nommez les tensions et courants `dc_…` et `ac_…` : le panneau montre le côté continu. Quand un appareil porte plusieurs panneaux, préfixez les clés de chacun par son canal, `ch1_power`, `ch2_power`…, et appelez la température commune `inverter_temp`.
 
@@ -987,8 +999,8 @@ const WEATHER_DISCOVERED_DEVICE: DiscoveredDevice = {
   model: "Forecast API",
   data: [
     { key: "j1_condition", type: "enum", category: "weather_condition" },
-    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "C" },
-    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "C" },
+    { key: "j1_temp_min", type: "number", category: "temperature_outdoor", unit: "°C" },
+    { key: "j1_temp_max", type: "number", category: "temperature_outdoor", unit: "°C" },
     { key: "j1_rain_prob", type: "number", category: "rain", unit: "%" },
     { key: "j1_wind_gusts", type: "number", category: "wind", unit: "km/h" },
     // ... j2 through j5

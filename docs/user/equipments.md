@@ -143,7 +143,7 @@ A shutter, an awning, a door and a window can be switched into one another from 
 | **Weather Forecast** | Day-by-day forecast cards (J+1 to J+5)                                                                 | weather condition, temperature min/max, rain probability, wind gusts                                                                                                                                                                                                |
 | **Button or remote** | Not directly controlled (used as trigger)                                                              | action events (single press, double press, long press)                                                                                                                                                                                                              |
 
-The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon.
+The generic **Sensor** type adapts its display automatically. Boolean sensors (motion, contact, water leak, smoke) get appropriate badges; numeric sensors get values with the right unit and icon. A sensor that has not reported yet shows a dash (–), never "OK" or "Closed": a smoke or leak sensor that keeps showing one has not been heard since it was added.
 
 **What the sensor measures.** An equipment that reads the temperature or the humidity of a room has a **What the sensor measures** row in its Configuration card (admins only). It says **Air of the room** by default, and the reading counts in the zone's average. Pick **Outdoors**, **Water**, **Soil**, **The device itself** or **Something else** (a freezer, a closed box) to take it out.
 
@@ -166,8 +166,8 @@ A **home battery** stores electricity for the whole house: it charges on the sun
 
 - **Expected data:** power, positive while charging and negative while discharging; level in %. A battery that does not report its level works without it.
 - **Two ways to measure it.** Its own integration (the battery, or its hybrid inverter), or a **separate meter** on its cable, such as a clamp. You can take both on one battery: the meter then gives the power, the battery its level, and the page says which device the power is read from.
-- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. The surplus arbiter pauses too when the meters contradict the battery, usually in the evening, and says that the direction may be reversed.
-- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped.
+- **Check the direction once**, on the equipment's page, while the battery charges or discharges: if its own app says the opposite, the house's consumption is wrong with it. Press **Reverse the direction** in the Configuration card. What is stored from then on is right; what was stored before stays as it was. When the meters contradict the battery, usually in the evening, its power is ignored everywhere, the stored energy included, the surplus arbiter pauses, and the page says so. Compare with the battery's own app before you reverse anything: panels without a production meter, or another wrong meter, give the same message, and reversing a right direction would spoil what is stored.
+- **A battery that goes silent** reads **No reading**, with the age of its last reading instead of a power, and keeps its last level. This holds at rest too: 0 W that is no longer reported may be a plugin that stopped. With a separate meter, the power goes when the meter is offline, and the level alone when the battery's own device is.
 
 **With a separate meter.** Pick the meter in the list of devices when you create the battery. Sowel shows what it reads now and asks what the battery is doing: a clamp reads positive or negative depending on how it was mounted. If the battery is at rest, or if you do not know, create it all the same and check the direction later. Three things to know:
 
@@ -273,9 +273,9 @@ Pool equipments work with the **Pool Pump Schedule** recipe (daily runtime tied 
 
 ### Cameras
 
-| Type       | Controls                                                          | Expected data                                                            |
-| ---------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Camera** | Live view, snapshot refresh, monitoring on/off, spot light, siren | snapshot, live stream, monitoring state, spot light mode, last detection |
+| Type       | Controls                                                                                                                       | Expected data                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **Camera** | Live view, snapshot refresh, monitoring on/off, detection by the camera on/off, spot light, siren, move, zoom, saved positions | snapshot, live stream, monitoring state, detection by the camera, spot light mode, last detection, saved positions |
 
 The **Camera** type is vendor-agnostic — any camera plugin that reports the
 right data can bind to it. None of these are required; the detail page only
@@ -286,6 +286,39 @@ Whether a given camera shows a live stream, lets you toggle monitoring, or repor
 
 Live view and snapshots are proxied through Sowel's backend — your browser
 never talks to the camera directly, and never learns its network address.
+
+#### Detection by the camera
+
+When the camera can turn its own detection on and off, its page has a **Detection by the camera**
+switch next to the monitoring one. Unlike monitoring, turning it off keeps the picture: the camera
+still films, it just stops looking for movement, people or animals, and its maker's app stops
+alerting you. Like the monitoring switch, it is bound when the camera is created, and it moves at
+once, then waits for the camera to confirm. It shows « unknown » when the camera does not say whether
+it is on.
+
+Do not confuse it with **Receive notifications** (see [Be notified of a detection](#be-notified-of-a-detection)),
+which only chooses what Sowel tells your phones. The two are linked: with its detection off, the camera
+may no longer report anything to Sowel, and Sowel's own notifications for this camera stop too.
+
+#### Move, zoom and saved positions
+
+A camera that turns shows arrows on the edges of its picture, live or not: each press turns it one
+small step that way, and the picture is read again a second later. Only the directions the camera
+accepts have an arrow. While a move runs, the arrows wait, so that presses do not pile up. A press the
+camera could not follow is not tried again later: the camera never turns on its own minutes after.
+
+The `−` and `+` buttons in the corner zoom. When the camera zooms by itself, they ask it to. Otherwise
+Sowel enlarges the picture on your screen, ×2 then ×4: drag it to look at another part. This zoom
+sends nothing to the camera and goes back to ×1 when the camera is turned off.
+
+When the camera remembers positions, they are listed under the picture: press one and the camera goes
+there. **Save this view** keeps the current view under a name (32 characters at most); **Edit** shows
+a × to delete a position, after a confirmation. These are the camera's own positions, the ones its
+maker's app shows too.
+
+Creating a camera from a device that can do this binds the moves and the positions with the picture;
+for a camera created before, add them from its page ("Add binding"). Arrows, zoom and positions are
+hidden while monitoring is off.
 
 #### The Cameras page
 

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import "../../i18n/equipment";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type Hls from "hls.js";
 import { Camera, CameraOff, RefreshCw, Video, VideoOff, Siren, Lightbulb } from "lucide-react";
@@ -21,6 +22,20 @@ import { CameraOffNotice } from "../cameras/CameraOffNotice";
 import { useCameraMonitoring } from "../cameras/useCameraMonitoring";
 import { CameraNotify } from "../cameras/CameraNotify";
 import { detectionLabel } from "../../lib/cameras";
+import {
+  cameraHasOpticalZoom,
+  cameraMoveDirections,
+  cameraPresets,
+  clampPan,
+  nextZoom,
+  DIGITAL_ZOOM_LEVELS,
+  type CameraDirection,
+  type PanOffset,
+} from "../../lib/camera-move";
+import type { CameraMove } from "../../lib/camera-contract";
+import { CameraMoveArrows } from "../cameras/CameraMoveArrows";
+import { CameraZoom } from "../cameras/CameraZoom";
+import { CameraPresets } from "../cameras/CameraPresets";
 
 interface CameraPanelProps {
   dataBindings: DataBindingWithValue[];
@@ -40,6 +55,10 @@ interface CameraPanelProps {
 }
 
 const SNAPSHOT_REFRESH_MS = 30_000;
+// Spec 261 — after a step or a zoom the picture is read again this much later,
+// and after going to a saved position (a longer move) this much.
+const MOVE_REFRESH_MS = 1_000;
+const PRESET_REFRESH_MS = 3_000;
 // How long to wait for the first frame before treating live view as
 // failed, even if neither hls.js nor the <video> element raised an
 // error — added 2026-08-04 after live view stayed on an indefinite black
@@ -87,6 +106,14 @@ export function CameraPanel({
   const lightModeOrder = orderByCategory.get("set_camera_light_mode");
   const sirenOrder = orderByCategory.get("trigger_camera_siren");
   const detectionBinding = dataByCategory.get("camera_detection");
+  // Spec 261 — moving, zooming, saved positions.
+  const moveOrder = orderByCategory.get("move_camera");
+  const presetsBinding = dataByCategory.get("camera_presets");
+  const goToPresetOrder = orderByCategory.get("go_to_camera_preset");
+  const savePresetOrder = orderByCategory.get("save_camera_preset");
+  const deletePresetOrder = orderByCategory.get("delete_camera_preset");
+  const ownDetectionBinding = dataByCategory.get("camera_detection_enabled");
+  const ownDetectionOrder = orderByCategory.get("set_camera_detection_enabled");
   // Bound, or read for the notifications: either way the house asked for it.
   const lastDetection = detectionBinding
     ? { value: detectionBinding.value, at: detectionBinding.lastUpdated }
@@ -106,12 +133,61 @@ export function CameraPanel({
   });
   const note = failure ?? (monitoring.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
 
+  // Spec 261 — arrows, optical zoom and positions share one busy state, so that
+  // presses do not pile up behind a slow cloud; a success reads a fresh picture.
+  const [busy, setBusy] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  const send = async (alias: string, value: unknown, refreshAfterMs: number) => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await onExecuteOrder(alias, value);
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = setTimeout(() => setRefreshTick((n) => n + 1), refreshAfterMs);
+    } catch (err) {
+      if (!annexId) setFailure(apiErrorText(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cameraOff = monitoringBinding?.value === false;
+
+  // Spec 261 (FR6b) — the detection the camera does itself: its own switch, which
+  // never hides the picture. Like monitoring, it shows the value asked until the camera
+  // reports it (a polled camera answers with its next poll).
+  const ownDetection = useCameraMonitoring(ownDetectionBinding?.value, async (on) => {
+    if (!ownDetectionOrder) return;
+    setFailure(null);
+    try {
+      await onExecuteOrder(ownDetectionOrder.alias, on);
+    } catch (err) {
+      if (!annexId) setFailure(apiErrorText(err, t));
+      throw err;
+    }
+  });
+  const shownNote = note ?? (ownDetection.unconfirmed ? t("cameras.monitoring.unconfirmed") : null);
+  const ownDetectionLabel = t(
+    ownDetection.known ? "cameras.detectionEnabled.label" : "cameras.detectionEnabled.unknown",
+  );
+  const move: CameraMoveControls | undefined = moveOrder
+    ? {
+        directions: cameraMoveDirections(moveOrder.enumValues),
+        opticalZoom: cameraHasOpticalZoom(moveOrder.enumValues),
+        busy,
+        onMove: (value) => void send(moveOrder.alias, value, MOVE_REFRESH_MS),
+      }
+    : undefined;
+
   const hasAnything =
     hasSnapshot ||
     hasStream ||
     monitoringBinding ||
     lightModeBinding ||
     sirenOrder ||
+    ownDetectionOrder ||
     detectionBinding;
 
   if (!hasAnything) {
@@ -143,13 +219,34 @@ export function CameraPanel({
           monitoring={
             typeof monitoringBinding?.value === "boolean" ? monitoringBinding.value : undefined
           }
+          move={move}
+          refreshTick={refreshTick}
+        />
+      )}
+
+      {goToPresetOrder && presetsBinding && !cameraOff && (
+        <CameraPresets
+          presets={cameraPresets(presetsBinding.value)}
+          busy={busy}
+          onGo={(id) => void send(goToPresetOrder.alias, id, PRESET_REFRESH_MS)}
+          onSave={
+            savePresetOrder
+              ? (name) => void send(savePresetOrder.alias, name, MOVE_REFRESH_MS)
+              : undefined
+          }
+          onDelete={
+            deletePresetOrder
+              ? (id) => void send(deletePresetOrder.alias, id, MOVE_REFRESH_MS)
+              : undefined
+          }
         />
       )}
 
       {(monitoringOrder ||
         monitoring.known ||
         (lightModeOrder && lightModeBinding) ||
-        sirenOrder) && (
+        sirenOrder ||
+        ownDetectionOrder) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(monitoringOrder || monitoring.known) && (
             <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small">
@@ -163,6 +260,17 @@ export function CameraPanel({
                 />
               )}
               <CameraMonitoringState monitoring={monitoring} />
+            </div>
+          )}
+
+          {ownDetectionOrder && (
+            <div className="flex items-center gap-3 min-h-10 sm:min-h-8 text-small text-text-secondary">
+              <Switch
+                checked={ownDetection.on}
+                onChange={ownDetection.toggle}
+                label={ownDetectionLabel}
+              />
+              <span aria-hidden="true">{ownDetectionLabel}</span>
             </div>
           )}
 
@@ -193,9 +301,9 @@ export function CameraPanel({
         </div>
       )}
 
-      {note && (
+      {shownNote && (
         <p role="status" className="text-caption text-warning-ink">
-          {note}
+          {shownNote}
         </p>
       )}
 
@@ -225,12 +333,25 @@ export function CameraPanel({
   );
 }
 
+/** Spec 261 — what a camera that moves offers, and how to ask it. */
+interface CameraMoveControls {
+  directions: CameraDirection[];
+  /** The camera zooms by itself: `+` / `−` send `zoom_in` / `zoom_out`. */
+  opticalZoom: boolean;
+  busy: boolean;
+  onMove: (value: CameraMove) => void;
+}
+
 interface CameraViewProps {
   equipmentId: string;
   hasSnapshot: boolean;
   hasStream: boolean;
   /** Undefined when the camera does not report it. */
   monitoring?: boolean;
+  /** Spec 261 — absent when the camera does not move. */
+  move?: CameraMoveControls;
+  /** Spec 261 — each change asks for a fresh snapshot. */
+  refreshTick?: number;
 }
 
 /**
@@ -240,7 +361,14 @@ interface CameraViewProps {
  * to stay polite on bandwidth — matches spec 133's "no server-side
  * transcoding, revisit if a vendor needs it" stance.
  */
-function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraViewProps) {
+function CameraView({
+  equipmentId,
+  hasSnapshot,
+  hasStream,
+  monitoring,
+  move,
+  refreshTick = 0,
+}: CameraViewProps) {
   const { t } = useTranslation();
   const [live, setLive] = useState(false);
   const [liveError, setLiveError] = useState(false);
@@ -257,6 +385,59 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
   // ends the live view too, which must not stay on its last frame.
   const off = monitoring === false;
   if (off && live) setLive(false);
+
+  // Spec 261 — a fresh snapshot after a move (the live view shows it by itself).
+  const seenRefresh = useRef(refreshTick);
+  useEffect(() => {
+    if (refreshTick === seenRefresh.current) return;
+    seenRefresh.current = refreshTick;
+    if (!live) refreshSnapshot();
+  }, [refreshTick, live, refreshSnapshot]);
+
+  // Spec 261 — digital zoom, in the browser, when the camera does not zoom.
+  const [zoom, setZoom] = useState<number>(DIGITAL_ZOOM_LEVELS[0]);
+  const [pan, setPan] = useState<PanOffset>({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; from: PanOffset } | null>(null);
+  if (off && zoom !== 1) {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }
+  const zoomBy = (step: 1 | -1) => {
+    if (move?.opticalZoom) {
+      move.onMove(step === 1 ? "zoom_in" : "zoom_out");
+      return;
+    }
+    const level = nextZoom(zoom, step);
+    setZoom(level);
+    setPan((p) => clampPan(p, level));
+  };
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || (e.target as HTMLElement).closest("button")) return;
+    drag.current = { x: e.clientX, y: e.clientY, from: pan };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    setPan(
+      clampPan(
+        {
+          x: start.from.x + (e.clientX - start.x) / box.width,
+          y: start.from.y + (e.clientY - start.y) / box.height,
+        },
+        zoom,
+      ),
+    );
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
+  const zoomStyle =
+    zoom > 1
+      ? { transform: `translate(${pan.x * 100}%, ${pan.y * 100}%) scale(${zoom})` }
+      : undefined;
 
   useEffect(() => {
     if (!live || !videoRef.current) return;
@@ -357,9 +538,21 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
     };
   }, [equipmentId, live, liveRetryTick]);
 
+  const showsPicture = live ? !liveError : !off && !!snapshotUrl;
+
   return (
     <div className="space-y-2">
-      <div className="relative bg-black rounded-sm overflow-hidden aspect-video flex items-center justify-center">
+      <div
+        className={`relative bg-black rounded-sm overflow-hidden aspect-video flex items-center justify-center ${
+          zoom > 1 ? "touch-none cursor-grab" : ""
+        }`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        // The finger moves the picture: a sheet around it must not follow it down.
+        onTouchStart={zoom > 1 ? (e) => e.stopPropagation() : undefined}
+      >
         {live ? (
           liveError ? (
             <div className="flex flex-col items-center gap-2 px-4 text-center">
@@ -382,12 +575,19 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
               muted
               playsInline
               className="w-full h-full object-contain"
+              style={zoomStyle}
             />
           )
         ) : off ? (
           <CameraOffNotice last={lastPicture} />
         ) : snapshotUrl ? (
-          <img src={snapshotUrl} alt="" className="w-full h-full object-contain" />
+          <img
+            src={snapshotUrl}
+            alt=""
+            draggable={false}
+            className="w-full h-full object-contain"
+            style={zoomStyle}
+          />
         ) : snapshotError ? (
           <div className="flex flex-col items-center gap-2 px-4 text-center">
             <CameraOff size={28} strokeWidth={1.5} className="text-white/40" />
@@ -403,6 +603,20 @@ function CameraView({ equipmentId, hasSnapshot, hasStream, monitoring }: CameraV
           <CameraLastPicture src={lastPicture} />
         ) : (
           <Camera size={28} strokeWidth={1.5} className="text-white/40" />
+        )}
+        {showsPicture && move && move.directions.length > 0 && (
+          <CameraMoveArrows directions={move.directions} busy={move.busy} onMove={move.onMove} />
+        )}
+        {showsPicture && (
+          <CameraZoom
+            level={move?.opticalZoom ? null : zoom}
+            canOut={move?.opticalZoom ? true : zoom > 1}
+            canIn={
+              move?.opticalZoom ? true : zoom < DIGITAL_ZOOM_LEVELS[DIGITAL_ZOOM_LEVELS.length - 1]
+            }
+            busy={move?.opticalZoom ? move.busy : false}
+            onZoom={zoomBy}
+          />
         )}
       </div>
 

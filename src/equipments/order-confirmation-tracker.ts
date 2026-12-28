@@ -7,12 +7,14 @@ import type {
   DataBindingWithValue,
   DataType,
   Equipment,
+  OrderCategory,
   OrderOutcomeExpected,
   OrderOutcomeStatus,
   OrderSource,
 } from "../shared/types.js";
 import { ORDER_OUTCOME_ALARM_SOURCE, wordOrderOutcomeAlarm } from "./order-outcome-messages.js";
 import { isOrderOutcomeTracked } from "../shared/order-outcome-tracking.js";
+import { CAMERA_PRESET_ORDER_CATEGORIES } from "../shared/camera-contract.js";
 import { EV_CHARGER_ALIASES } from "../shared/ev-charger-contract.js";
 
 // ============================================================
@@ -105,14 +107,28 @@ export const LATE_OUTCOME_GRACE_MS = 300_000;
 export const WAKE_DELIVERED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
   "set_motion_sensitivity",
 ]);
-/** Spec 256 — a remote key is a press, not a state: never followed either. */
-const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set(["media_key"]);
+/**
+ * Order categories that are a press, not a state: a remote key (spec 256), one
+ * step of a camera and its saved positions (spec 261). Sent once: never tried
+ * again after a failure, never held for a device or an integration that comes
+ * back, never followed. The first attempt may have worked, and a press that
+ * arrives minutes late does what nobody asks for any more.
+ */
+export const PRESS_ORDER_CATEGORIES: ReadonlySet<string> = new Set<OrderCategory>([
+  "media_key",
+  "move_camera",
+  ...CAMERA_PRESET_ORDER_CATEGORIES,
+]);
 /**
  * Spec 256 — order categories never sent again late, whether the integration
- * connects or the device comes back: a late digit changes the channel, and the
- * volume must not move by itself. A volume is still confirmed.
+ * connects or the device comes back: a late digit changes the channel, a late
+ * step turns the camera, and the volume must not move by itself. A volume is
+ * still confirmed.
  */
-const NEVER_REPLAYED_ORDER_CATEGORIES: ReadonlySet<string> = new Set(["media_key", "set_volume"]);
+const NEVER_REPLAYED_ORDER_CATEGORIES: ReadonlySet<string> = new Set([
+  ...PRESS_ORDER_CATEGORIES,
+  "set_volume",
+]);
 /** The device key a fault reason is read from (spec 188 O3). */
 const FAULT_REASON_KEY = "why";
 /** Fault reasons the UI words itself (spec 188 O6); others are shown raw. */
@@ -497,7 +513,7 @@ export class OrderConfirmationTracker {
     // Spec 234 — a battery sensor's setting reaches it at its next wake-up,
     // minutes or hours later, and the plugin keeps it until then: there is no
     // outcome to wait for here, and one alarm per sensor would be noise.
-    // Nor is there one for a remote key (spec 256).
+    // Nor is there one for a press: a remote key (spec 256), a camera's step.
     if (
       this.orderIsOneOf(equipmentId, alias, WAKE_DELIVERED_ORDER_CATEGORIES) ||
       this.orderIsOneOf(equipmentId, alias, PRESS_ORDER_CATEGORIES)
