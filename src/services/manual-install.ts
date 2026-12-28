@@ -22,6 +22,9 @@ export interface ManualInstall {
   provides: Array<{ capability: string; values: Record<string, string> }>;
 }
 
+/** What `{{sowel.url}}` becomes when nobody knows where Sowel answers: the admin fills it in. */
+export const SOWEL_URL_TO_FILL = "<sowel-url>";
+
 /** `$` starts a variable in a compose file; doubled, it is itself. */
 const quote = (text: string): string => JSON.stringify(text.replaceAll("$", "$$$$"));
 
@@ -33,6 +36,8 @@ export function buildManualInstall(
   entry: ServiceCatalogEntry,
   given: Record<string, unknown>,
   external: Record<string, Record<string, string>>,
+  /** Sowel's address as the admin reached it, if known (spec 240). */
+  sowelUrl = SOWEL_URL_TO_FILL,
 ): ManualInstall {
   const { manifest } = entry;
   const name = `sowel-${entry.id}`;
@@ -42,7 +47,13 @@ export function buildManualInstall(
     inputs: resolveInputs(manifest, given),
     secrets: generateSecrets(manifest),
   };
-  const values = templateValues(instance, external, (port) => `${name}:${port}`, manifest);
+  const values = templateValues(
+    instance,
+    external,
+    (port) => `${name}:${port}`,
+    manifest,
+    sowelUrl,
+  );
   const files = buildFiles(manifest, values).map((file) => ({
     target: file.path,
     path: `./${entry.id}/${file.path.split("/").pop()}`,

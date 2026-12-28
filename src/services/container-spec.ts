@@ -85,8 +85,10 @@ export function templateValues(
   capabilities: Record<string, Record<string, string>>,
   address: (port: number) => string,
   manifest: ServiceManifest,
+  sowelUrl?: string,
 ): TemplateValues {
   const values: TemplateValues = { "instance.id": instance.id, "instance.name": instance.name };
+  if (manifest.sowelApi && sowelUrl !== undefined) values["sowel.url"] = sowelUrl;
   for (const { port } of manifest.ports) values[`instance.address.${port}`] = address(port);
   for (const [key, value] of Object.entries(instance.inputs)) {
     values[`inputs.${key}`] = String(value);
