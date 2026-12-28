@@ -20,7 +20,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 **Before you update**
 
 - Nothing has to be updated together with Sowel: your plugins and recipes keep working as they are. New versions of several of them follow this one, in **Connections** and **Recipes**.
-- **Your own scripts on the API**: a lamp, a plug or a pump now reports its on/off as `on_off_state` instead of `light_state`, and takes the order `toggle_power` instead of `light_toggle` (spec 264).
+- **Your own scripts on the API**: a lamp, a plug or a pump now reports its on/off as `on_off_state` instead of `light_state`, and takes the order `toggle_power` instead of `light_toggle` (spec 264). An equipment created with `POST /equipments` and `deviceIds` now gets the names of the form (`state`, not `power1`), one channel, and no setting (spec 267). Read the names in the answer, and remove the step that adds `state` by hand: it now answers 409. The new field `channels` picks the channel. The equipments you already have keep their names.
 - **A Zigbee lock added as a plug keeps its binding**, and « Turn off » unlocks it. Remove that binding by hand. The next Zigbee2MQTT plugin no longer offers a lock as a plug.
 - **A TV with a metering plug bound to it**: look at its **Commands**, since `state` may be the plug and cut its power. The [Equipments](user/equipments.md) page says how to remove it.
 - **A lamp behind an ESPHome or Smart Life relay** is now switched by the « all lights » orders, like the others (spec 264).
@@ -51,6 +51,10 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Fix (equipments): **a gate no longer moves by itself** (#1638). A press made while the gate's relay or its integration was disconnected could be sent when it came back, minutes later, up to an hour for a plain relay.
 - Fix (equipments): **a light on several modules is one light** (spec 266, #1645). It shows on when one of them is, and its button, its slider and the recipes drive them all. Before, they reached the first one only. A light bound with its metering plug behaves as before.
 - Fix (ui): lights, shutters, water heaters and valves added long ago show their state or position on their own screens (#1645).
+- Fix (equipments): **creating an equipment or changing its device is all or nothing** (spec 267, #1624). If something fails, no half equipment is left, and Sowel says why. « Change device » refuses a device this equipment cannot use, where it used to leave the equipment empty.
+- Fix (equipments): **a gate whose command changes a setting of its module says so on its page**, with the button that repairs it (#1624). This only concerns a gate created through the API on some Zigbee relays. Check the modes and recipes that use it first: once repaired, they really move it. If one of them moves the gate with the order `state`, make it send `command` instead.
+- Fix (equipments): a new heater or valve on a relay gets its on/off order whatever its name, and a dimmer with two channels keeps to its own (#1624).
+- Fix (ui): « Water for N min » shows only on Zigbee valves, the only ones that understand it (#1624).
 - Fix (ui): **a smoke or leak detector that never reported shows a dash** (#1632) instead of « OK ».
 - Fix (ui): **the tiles of water valves and water heaters switch the right thing** (#1628). On a computer, a click could change a setting of the valve instead of opening it.
 - Fix (ui): **a gate with two contacts is open as soon as one of them is**, and closed only when both say so (#1628). A gate with open, close and stop but no contact has no active button on the room page any more: use its own page or its tile.
