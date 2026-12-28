@@ -5,6 +5,7 @@ import {
   findMainOnOffOrder,
   findOrderByCategory,
   readingBehind,
+  waterHeaterChannel,
 } from "../equipments/bindingUtils";
 import { lightIsOn, sendAll, switchSends } from "../../lib/light-modules";
 import { isCycleMachine } from "../../lib/cycle-machine-contract";
@@ -129,16 +130,12 @@ function clickActionOf(
     // Spec 196 — the desktop tile already refuses a disabled light; the phone
     // used to toggle it anyway.
     if (!equipment.enabled) return undefined;
+    const heater = type === "water_heater" ? waterHeaterChannel(equipment) : undefined;
     const mainRaw = findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
-    // Spec 152 — a water heater on permanent mains carries only a "solar"
-    // channel; with no main on/off, the single mobile tap toggles solar. When
-    // both exist, main wins (solar is managed from the detail sheet).
-    const solarRaw = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
-    const usingSolar = !mainRaw && !!solarRaw;
-    // A light bound before the categories under another name: the order its tile drives.
+    // Bound before the categories under another name: the order the tile drives.
     const unnamed =
-      !mainRaw && type === "light_onoff" ? findMainOnOffOrder(equipment.orderBindings) : undefined;
-    const chosenRaw = mainRaw ?? solarRaw ?? unnamed;
+      !mainRaw && type !== "water_valve" ? findMainOnOffOrder(equipment.orderBindings) : undefined;
+    const chosenRaw = heater ? heater.order : (mainRaw ?? unnamed);
     const stateBinding =
       chosenRaw && (chosenRaw.type === "enum" || chosenRaw.type === "boolean")
         ? chosenRaw
@@ -146,19 +143,26 @@ function clickActionOf(
     if (stateBinding) {
       // Without a category, by its name, then under the key of the order: a tap
       // that finds no reading always sends ON (spec 266).
-      const dataBinding = usingSolar
-        ? findDataByCategory(equipment.dataBindings, ["solar_state"])
-        : (findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]) ??
-          readingBehind(stateBinding, equipment.dataBindings));
+      const dataBinding =
+        findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]) ??
+        readingBehind(stateBinding, equipment.dataBindings);
       const reading = dataBinding?.value;
-      const isOn = lightIsOn(equipment) ?? (reading === true || reading === "ON" || reading === 1);
+      const isOn =
+        heater?.isOn ??
+        lightIsOn(equipment) ??
+        (reading === true || reading === "ON" || reading === 1);
       return {
         kind: "toggle",
         run: () => {
           const onVal = stateBinding.enumValues?.find((v) => /^on$/i.test(v)) ?? "ON";
           const offVal = stateBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
           // As the tile: that unnamed order takes a yes/no when it is one.
-          const value = unnamed?.type === "boolean" ? !isOn : isOn ? offVal : onVal;
+          const value =
+            stateBinding === unnamed && stateBinding.type === "boolean"
+              ? !isOn
+              : isOn
+                ? offVal
+                : onVal;
           void sendAll(
             switchSends(equipment, { alias: stateBinding.alias, value }, !isOn),
             (alias, sent) => onExecuteOrder(equipment.id, alias, sent),

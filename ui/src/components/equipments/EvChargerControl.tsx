@@ -16,6 +16,7 @@ import {
 } from "../../lib/format";
 import { SetpointStepper } from "./SetpointStepper";
 import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
+import { shownStatus } from "../../lib/shown-status";
 
 interface EvChargerControlProps {
   equipment: EquipmentWithDetails;
@@ -51,7 +52,7 @@ export function EvChargerControl({ equipment, onExecuteOrder }: EvChargerControl
   const hasReading = s.chargeCurrentA !== null;
   const commitDelay = useSetpointCommitDelay(equipment);
 
-  const usable = equipment.enabled && equipment.status !== "offline";
+  const usable = equipment.enabled && shownStatus(equipment) !== "offline";
   const order = s.chargeCurrentOrder;
   const deviceA = hasReading ? s.chargeCurrentA : lastSentA;
 

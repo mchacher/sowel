@@ -49,10 +49,9 @@ import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import {
   brightnessBindingOf,
   coverPositionBinding,
-  findDataByCategory,
   findMainOnOffOrder,
   findOrderByCategory,
-  relayStateBinding,
+  waterHeaterChannel,
   isSwitchedOn,
   relayStateOn,
 } from "../equipments/bindingUtils";
@@ -134,6 +133,7 @@ import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
+import { shownStatus } from "../../lib/shown-status";
 
 interface EquipmentWidgetProps {
   widget: DashboardWidget;
@@ -232,8 +232,8 @@ function EquipmentWidgetBody({
       />
     );
 
-  // Spec 149 — migrated types render their presentation descriptor through the
-  // shared shell; a null descriptor falls through to the legacy per-type path.
+  // Spec 149 — three types render their presentation descriptor through the
+  // shared shell; a null descriptor falls through to the per-type widgets below.
   const presentation = resolveWidgetPresentation(widget, equipment, t);
   if (presentation)
     return (
@@ -533,18 +533,20 @@ function LightEquipmentWidget({
         <div className="flex items-center gap-2 pl-2">
           {isDimmable && brightness !== null ? (
             <>
-              <input
-                type="range"
-                min={scale.min}
-                max={scale.max}
-                value={brightness}
-                onPointerDown={slider.onStart}
-                onChange={(e) => slider.onChange(Number(e.target.value))}
-                onMouseUp={handleBrightnessCommit}
-                onTouchEnd={handleBrightnessCommit}
-                className="h-[60px] slider-active slider-slim slider-vertical"
-                style={{ writingMode: "vertical-lr", direction: "rtl" }}
-              />
+              {equipment.enabled && (
+                <input
+                  type="range"
+                  min={scale.min}
+                  max={scale.max}
+                  value={brightness}
+                  onPointerDown={slider.onStart}
+                  onChange={(e) => slider.onChange(Number(e.target.value))}
+                  onMouseUp={handleBrightnessCommit}
+                  onTouchEnd={handleBrightnessCommit}
+                  className="h-[60px] slider-active slider-slim slider-vertical"
+                  style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                />
+              )}
               <div className="flex items-baseline gap-0.5">
                 <span className="text-lead font-semibold text-text tabular-nums leading-none">
                   {brightnessPct}
@@ -613,18 +615,7 @@ function WaterHeaterEquipmentWidget({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
 
-  // Main relay first; solar only when it is the sole channel (spec 152), as on
-  // the phone. The state is read on the channel the press commands (#1621).
-  const mainToggle = findMainOnOffOrder(equipment.orderBindings);
-  const solarToggle = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
-  const toggleBinding = mainToggle ?? solarToggle;
-  const usingSolar = !mainToggle && !!solarToggle;
-  const stateBinding = usingSolar
-    ? findDataByCategory(equipment.dataBindings, ["solar_state"], ["solar_state"])
-    : relayStateBinding(equipment.dataBindings);
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const { order: toggleBinding, isOn } = waterHeaterChannel(equipment);
 
   const hasToggle = !!toggleBinding;
 
@@ -1037,7 +1028,7 @@ function ThermostatEquipmentWidget({
       </div>
 
       {/* Zone 3: Setpoint controls */}
-      {setpointOrder && setpoint.value !== null && (
+      {setpointOrder && setpoint.value !== null && equipment.enabled && (
         <SetpointStepper
           size="md"
           valueStyle="compact"
@@ -1706,7 +1697,7 @@ function EvChargerEquipmentWidget({
 }) {
   const s = evChargerStateOf(equipment);
   // An offline charger offers no toggle: the order would only fail.
-  const usable = equipment.enabled && equipment.status !== "offline";
+  const usable = equipment.enabled && shownStatus(equipment) !== "offline";
   const watts = s.power.watts;
   const charging = s.vehicle === "charging" || (watts !== null && watts > 0);
   return (

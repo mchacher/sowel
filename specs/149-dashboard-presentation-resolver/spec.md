@@ -45,6 +45,17 @@ This spec is **phase 1 of an incremental, type-by-type migration** (per the migr
   - divergence 2: desktop gate widget renders the per-enum action buttons when `enumValues.length > 1` (same actions as `GateDetailContent`);
   - divergence 3: the mobile sensor card normalizes string booleans (`"ON"`, `"OFF"`, `"OPEN"`, `"CLOSED"`, …) through the same category-aware formatter as real booleans.
 
+## Decision of 2026-12-28: no later phases
+
+The resolver stays for `switch`, `media_player` and `pool_pump`. The other types are not migrated, and #325 is closed.
+
+- **Most defects had another cause.** Of 36 differences between screens fixed since July 2026, about 22 were a screen that did not call a function that already existed.
+- **The descriptor only covers the dashboard.** About half of those differences involve the panel, the zone row, the equipment page or the zone tiles.
+- **One state module per type is enough.** The types built that way (UPS, EV charger, car, door, window, home battery) had no difference in state or in the orders sent.
+- **The equipment safety net** (`src/test-helpers/safety-net/`) now records what every screen shows and sends, and requires a case for each type.
+
+For a new type: put its state in one shared module, call it from every screen, and add its case to the net. What follows is the plan as it was written.
+
 ## Out of scope (later phases)
 
 - Migrating the other ~12 types (light, shutter/awning, thermostat, heater, gate, sensor, weather, energy meter, appliance, water valve, water heater, pool cover, camera, solar).

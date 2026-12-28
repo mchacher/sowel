@@ -630,9 +630,9 @@ export const SURFACES: Record<string, SurfaceTable> = {
     tile: "–",
     phone: ", open details",
     sheet: "Open the page | ›",
-    row: "Disconnected",
+    row: "",
     card: "Shutter | , No bindings",
-    page: "Disconnected | Shutter | Controls",
+    page: "Shutter | Controls",
     zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
     zonePhone: "Room | , open details",
     zoneSheet:

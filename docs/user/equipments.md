@@ -537,11 +537,12 @@ reload shows nothing until the next order.
 
 ### Disabling an equipment
 
-A disabled equipment behaves as if it weren't there for the engine, while staying visible in the admin UI:
+A disabled equipment behaves as if it weren't there for the engine, while staying visible:
 
 | Where                        | Disabled equipment         |
 | ---------------------------- | -------------------------- |
-| Home view                    | Hidden                     |
+| Home view                    | Shown, without controls    |
+| Dashboard and its own page   | Shown, without controls    |
 | [Zone aggregation](zones.md) | Excluded                   |
 | Recipes                      | Not triggered              |
 | Mode impacts                 | Skipped                    |

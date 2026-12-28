@@ -59,7 +59,7 @@ import {
   coverPositionBinding,
   namedPositionBinding,
   findOrderByCategory,
-  relayStateBinding,
+  waterHeaterChannel,
 } from "../equipments/bindingUtils";
 import {
   resolveSetpoint,
@@ -336,8 +336,8 @@ function useMobileState(
     isOn,
   } = useEquipmentState(equipment);
 
-  // Spec 149 — migrated types read the presentation descriptor; a null
-  // descriptor falls through to the legacy per-type branches below.
+  // Spec 149 — three types read the presentation descriptor; a null descriptor
+  // falls through to the per-type branches below.
   const presentation = resolveWidgetPresentation(widget, equipment, t);
   if (presentation) {
     return {
@@ -664,17 +664,7 @@ function useMobileState(
   if (equipment.type === "water_heater") {
     const waterTemp = equipment.dataBindings.find((db) => db.alias === "water_temperature");
     const tempValue = typeof waterTemp?.value === "number" ? waterTemp.value : null;
-    // Spec 152 — reflect the bound channel: the main on/off (on_off_state) when
-    // present, else the dedicated solar channel (solar_state) for a heater on
-    // permanent mains. `isOn` (on_off_state only) would read OFF forever there.
-    const channelState =
-      relayStateBinding(equipment.dataBindings) ??
-      equipment.dataBindings.find(
-        (db) => db.category === "solar_state" || db.alias === "solar_state",
-      );
-    const heaterOn = channelState
-      ? channelState.value === true || String(channelState.value).toUpperCase() === "ON"
-      : false;
+    const { isOn: heaterOn } = waterHeaterChannel(equipment);
     return {
       icon: renderWidgetStateIcon(widget.icon, <WaterHeaterIcon on={heaterOn} />),
       stateLines: [

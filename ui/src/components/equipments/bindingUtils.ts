@@ -4,6 +4,7 @@ import type {
   DataCategory,
   DeviceWithDetails,
   EquipmentWithDetails,
+  OrderBindingWithDetails,
   OrderCategory,
 } from "../../types";
 import {
@@ -147,7 +148,7 @@ export function relayStateOn(
 }
 
 const saysOn = (reading?: { value?: unknown }): boolean =>
-  reading?.value === true || String(reading?.value).toUpperCase() === "ON";
+  reading?.value === true || reading?.value === 1 || String(reading?.value).toUpperCase() === "ON";
 
 /**
  * The reading of the channel an order drives: same device, same key. The last
@@ -159,6 +160,31 @@ export const readingBehind = (
   readings: readonly DataBindingWithValue[],
 ): DataBindingWithValue | undefined =>
   order && readings.find((d) => d.deviceId === order.deviceId && d.key === order.key);
+
+/**
+ * The channel a water heater's tile shows and switches, and its reading: the main
+ * relay, or the solar one when it is alone (spec 152). Without any order, the
+ * reading there is. The computer and the phone both ask here, so what is shown is
+ * always what a press changes.
+ */
+export function waterHeaterChannel({
+  dataBindings,
+  orderBindings,
+}: Pick<EquipmentWithDetails, "dataBindings" | "orderBindings">): {
+  order: OrderBindingWithDetails | undefined;
+  isOn: boolean;
+} {
+  const solar = findOrderByCategory(orderBindings, ["solar_toggle"], ["solar"]);
+  // An unnamed yes/no may be a setting of the relay: the solar order goes first.
+  const main =
+    findOrderByCategory(orderBindings, ["toggle_power"], ["state"]) ??
+    (solar ? undefined : findMainOnOffOrder(orderBindings));
+  const order = main ?? solar;
+  const mainReading = relayStateBinding(dataBindings);
+  const solarReading = findDataByCategory(dataBindings, ["solar_state"], ["solar_state"]);
+  const named = main ? mainReading : order ? solarReading : (mainReading ?? solarReading);
+  return { order, isOn: saysOn(named ?? readingBehind(order, dataBindings)) };
+}
 
 type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings" | "statusReason">;
 

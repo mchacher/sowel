@@ -12,6 +12,7 @@ import { formatWithUnit } from "../../lib/format";
 import { SetpointStepper } from "./SetpointStepper";
 import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
 import { btnSecondarySm } from "../ui/buttons";
+import { shownStatus } from "../../lib/shown-status";
 
 /** A car reports minutes after an order: the sent limit is held this long at most. */
 const CHARGE_LIMIT_SETTLE_MS = 15 * 60_000;
@@ -51,7 +52,7 @@ export function ElectricVehicleControl({ equipment, onExecuteOrder }: ElectricVe
   const [busy, setBusy] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
   const commitDelay = useSetpointCommitDelay(equipment);
-  const usable = equipment.enabled && equipment.status !== "offline";
+  const usable = equipment.enabled && shownStatus(equipment) !== "offline";
 
   const send = async (
     key: string,

@@ -75,7 +75,7 @@ export function MotionSensitivityPanel({ equipment }: { equipment: EquipmentWith
           value={state.selected ?? ""}
           onChange={(v) => void pick(v)}
           label={t("equipments.motionSensitivity.title")}
-          disabled={sending}
+          disabled={sending || !equipment.enabled}
           fill
         />
         {sending && <Loader2 size={12} className="animate-spin text-text-tertiary" />}

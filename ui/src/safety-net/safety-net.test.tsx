@@ -12,7 +12,7 @@
 // ============================================================
 
 import i18n from "i18next";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CASES, EQUIPMENTS } from "../../../src/test-helpers/safety-net/cases";
 import {
   expectedOffer,
@@ -25,6 +25,8 @@ import {
   formatLine,
   parseLine,
 } from "../../../src/test-helpers/safety-net/view";
+import { useAuth } from "../store/useAuth";
+import type { User } from "../types";
 import { boundByForm, boundByOffer } from "./binding";
 import { answerApi, surfacesOf } from "./surfaces";
 
@@ -93,5 +95,24 @@ describe("what each surface shows and sends", () => {
     expect({ on: await look("on", derived?.[0]), off: await look("off", derived?.[1]) }).toEqual(
       expectedSurfaces(name),
     );
+  });
+
+  // A rule, not a table: the core refuses every order of a disabled equipment,
+  // so a control that sends one can only fail. The orders of a whole zone
+  // (`allLightsOff`) go to the others. An administrator's page has more controls.
+  it.each(EQUIPMENTS)("$name, disabled, sends nothing", async (equipment) => {
+    vi.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+    useAuth.setState({ user: { role: "admin" } as User });
+    onTestFinished(() => useAuth.setState({ user: null }));
+    const view = equipmentView(equipment, equipment.bindings, "on", equipment.derived?.[0]);
+    const sent = Object.entries(await surfacesOf({ ...view, enabled: false })).flatMap(
+      ([surface, line]) =>
+        (line.split(" >> ")[1]?.split("; ") ?? [])
+          .filter(
+            (control) => !/: all[A-Z]\w*(=.*)?$/.test(control) && !control.endsWith(": nothing"),
+          )
+          .map((control) => `${surface}, ${control}`),
+    );
+    expect(sent).toEqual([]);
   });
 });

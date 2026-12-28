@@ -862,8 +862,9 @@ function ZoneWaterWidget({
   const { t } = useTranslation();
   const [closingAll, setClosingAll] = useState(false);
 
-  const { openCount, totalCount, totalFlow } = useMemo(() => {
+  const { openCount, canClose, totalCount, totalFlow } = useMemo(() => {
     let open = 0;
+    let closable = false;
     let flow = 0;
     let hasFlow = false;
     for (const eq of filteredEquipments) {
@@ -871,6 +872,7 @@ function ZoneWaterWidget({
       const isOpen = stateBinding?.value === true || stateBinding?.value === "ON";
       if (isOpen) {
         open++;
+        closable ||= eq.enabled;
         const flowBinding = eq.dataBindings.find((b) => b.alias === "flow");
         if (flowBinding && typeof flowBinding.value === "number") {
           flow += flowBinding.value;
@@ -880,6 +882,7 @@ function ZoneWaterWidget({
     }
     return {
       openCount: open,
+      canClose: closable,
       totalCount: filteredEquipments.length,
       totalFlow: hasFlow ? Math.round(flow * 100) / 100 : null,
     };
@@ -894,7 +897,7 @@ function ZoneWaterWidget({
         filteredEquipments.map(async (eq) => {
           const stateBinding = stateReading(eq.dataBindings);
           const isOpen = stateBinding?.value === true || stateBinding?.value === "ON";
-          if (!isOpen) return;
+          if (!isOpen || !eq.enabled) return;
           // Category-first resolver so close-all works on manually-bound
           // valves whose alias defaults to the device key (spec 110).
           const order = findOrderByCategory(eq.orderBindings, ["toggle_power"], ["state"]);
@@ -939,7 +942,7 @@ function ZoneWaterWidget({
       <div className="flex justify-center gap-3 mt-auto pt-1">
         <button
           onClick={handleCloseAll}
-          disabled={closingAll || !anyOpen}
+          disabled={closingAll || !canClose}
           className="px-3 h-10 flex items-center justify-center rounded-sm transition-all duration-150 cursor-pointer border border-border bg-surface text-text-secondary text-caption font-medium hover:border-text-tertiary hover:text-text hover:bg-border-light active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
           title={t("water.closeAll")}
         >
