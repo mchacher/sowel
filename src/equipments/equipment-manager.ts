@@ -52,7 +52,7 @@ import {
 } from "./vmc-controller.js";
 import { deriveEquipmentStatus, isStaleBinding } from "./equipment-status.js";
 import { resolveFreshnessBudget } from "../shared/reading-freshness.js";
-import { RETRY_CHANNEL } from "./order-confirmation-tracker.js";
+import { PRESS_ORDER_CATEGORIES, RETRY_CHANNEL } from "./order-confirmation-tracker.js";
 import {
   HEATER_CATEGORY_ALIASES,
   heaterModeOrder,
@@ -2078,8 +2078,9 @@ export class EquipmentManager {
         equipment,
         alias,
       },
-      // Spec 256 — a key pressed again 2 s late is another press.
-      binding.category === "media_key" ? 1 : 2,
+      // Spec 256 — a key pressed again 2 s late is another press, and so is a
+      // camera's step (spec 261).
+      binding.category && PRESS_ORDER_CATEGORIES.has(binding.category) ? 1 : 2,
     );
 
     this.updateOrderAlarms(device.integrationId, dispatched, {
