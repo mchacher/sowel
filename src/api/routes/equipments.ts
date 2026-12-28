@@ -227,9 +227,6 @@ const addOrderBindingBodySchema = {
  * Spec 258: whether a home battery's power may be drawn as a live measurement,
  * null when it has none. `fresh` is the rule of the Live page; a number it does
  * not believe is `false`, not `null`.
- *
- * The arbiter's cross-check against the other meters is left out, as on the Live
- * page: `GET /energy/arbiter` gives it as `battery.contradicted`.
  */
 function homeBatteryReadingCurrent(eq: EquipmentWithDetails, now: number): boolean | null {
   const power = eq.dataBindings.find((b) => b.category === HOME_BATTERY_POWER_CATEGORY);
