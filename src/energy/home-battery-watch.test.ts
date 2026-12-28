@@ -246,6 +246,99 @@ describe("what the verdict rests on", () => {
     expect(await h.current()).toBe(false);
   });
 
+  it("keeps its proof beside an inverter that reads a few constant watts all night", async () => {
+    const h = start("off");
+    const standby = () => {
+      report("panels", { power: 3 });
+      report("clamp", { power: 0 });
+      report("victron", { P: 2000, SOC: 62 });
+    };
+    run(200, standby);
+    vi.advanceTimersByTime(60_000);
+    const from = Date.now();
+    run(3 * 3600, standby);
+    expect(await h.current()).toBe(false);
+    expect(h.storedSince(from)).toBe(0);
+  });
+
+  it.each([
+    ["panels", "garage"],
+    ["garage", "panels"],
+  ])("drops a proof given while %s was stuck, with %s silent since", async (stuck, silent) => {
+    // Panels behind a submeter read as a negative draw.
+    const garage = add("energy_meter", { garage: { power: "power" } });
+    equipments.update(garage, { localProduction: true } as never);
+    const sun = (of: string) => report(of, { power: of === "garage" ? -400 : 400 });
+    const h = start("off");
+    const day = () => {
+      sun(stuck);
+      report("clamp", { power: -900 });
+      report("victron", { P: 2000, SOC: 62 });
+    };
+    run(600, () => {
+      sun(silent);
+      day();
+    });
+    expect(await h.current()).toBe(false);
+    run(3700, day);
+    expect(await h.current()).toBe(true);
+  });
+
+  it("starts over with a new clamp on the same grid meter", async () => {
+    const h = start("off");
+    run(200, lying); // a true charge, and a clamp that reads 0
+    expect(await h.current()).toBe(false);
+    const grid = byType("main_energy_meter");
+    equipments.removeDataBinding(grid, equipments.getDataBindingsWithValues(grid)[0]!.id);
+    bind(grid, { clamp2: { power: "power" } });
+    expect(await h.current()).toBe(true);
+    run(600, () => {
+      report("panels", { power: 0 });
+      report("clamp2", { power: 2300 });
+      report("victron", { P: 2000, SOC: 62 });
+    });
+    expect(await h.current()).toBe(true);
+    expect(changes).toBe(2);
+  });
+
+  it("starts over once the missing production meter is declared", async () => {
+    equipments.delete(byType("energy_production_meter"));
+    const h = start("off");
+    const sun = () => {
+      report("clamp", { power: -900 });
+      report("victron", { P: 2000, SOC: 62 });
+    };
+    run(3900, sun);
+    expect(await h.current()).toBe(false);
+    add("energy_production_meter", { roof: { power: "power" } });
+    expect(await h.current()).toBe(true);
+    run(600, () => {
+      report("roof", { power: 3300 });
+      sun();
+    });
+    expect(await h.current()).toBe(true);
+    expect(changes).toBe(2);
+  });
+
+  it("reads the loads only when their draw can judge: at night", () => {
+    const load = add("pool_pump", { pump: { power: "power" } });
+    equipments.update(load, {
+      energyProfile: { class: "deferrable", nominalPowerW: 1000 },
+    } as never);
+    start("absent");
+    const reads = vi.spyOn(equipments, "getDataBindingsWithValues");
+    const loadReads = () => reads.mock.calls.filter(([id]) => id === load).length;
+    report("panels", { power: 3000 });
+    report("victron", { P: 2000, SOC: 62 });
+    reads.mockClear();
+    report("clamp", { power: -900 });
+    expect(loadReads()).toBe(0);
+    report("panels", { power: 0 });
+    reads.mockClear();
+    report("clamp", { power: 2300 });
+    expect(loadReads()).toBeGreaterThan(0);
+  });
+
   it("starts over with another source of the power, at rest and steady", async () => {
     const h = start("off");
     run(200, lying);

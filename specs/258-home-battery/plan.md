@@ -168,8 +168,9 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 | home-battery-integrator       | Direction turned between two readings                          | The minute counts on the right side, whole                             |
 | capacity-arbiter              | Direction turned on a contradicted battery                     | Trusted again at the next reading                                      |
 | home-battery-watch            | True charge at its limit, panels' meter stuck or silent        | Stored whole and shown; the arbiter alone waits                        |
-| home-battery-watch            | Another source of the power, grid meter replaced or gone       | No verdict left, the pages are told                                    |
+| home-battery-watch            | Another source of the power, a meter added, replaced or gone   | No verdict left, the pages are told                                    |
 | home-battery-watch            | Grid meter or panels' meter silent after a proof               | The verdict stands                                                     |
+| home-battery-watch            | Inverter at 3 W all night                                      | Read as a night: the verdict stands                                    |
 | HomeBatteryDevices (UI)       | Meter positive or negative, each answer, at rest, silent       | The right direction, or no question                                    |
 | annex-mirror                  | Annex box with a `home_battery`                                | Mirrored as `sensor`, not a submeter                                   |
 | metering                      | `home_battery` with a stray `power` binding                    | Not a submeter                                                         |

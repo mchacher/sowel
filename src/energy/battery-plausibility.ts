@@ -12,7 +12,7 @@ import { FROZEN_READING_MS } from "../shared/reading-freshness.js";
 const MARGIN_W = 200;
 const MARGIN_SHARE = 0.05;
 /** Under this the sun is down: what a load draws comes from the grid or the battery. */
-const NIGHT_SOLAR_W = 50;
+export const NIGHT_SOLAR_W = 50;
 /** How long the meters must keep saying it, each with a report past this delay. */
 const CONFIRM_MS = 120_000;
 
