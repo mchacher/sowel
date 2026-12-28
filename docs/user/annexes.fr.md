@@ -14,7 +14,7 @@ Seul un **admin** peut rattacher, modifier ou retirer un Solite.
 
 ## Rattacher un Solite
 
-1. Sur Solite : **Réglages > Lien avec Sowel > Rattacher à Sowel**. Solite affiche son adresse et
+1. Sur Solite : **Administration > Sowel > Rattacher à Sowel**. Solite affiche son adresse et
    un code d'appairage à 6 chiffres, valable 5 minutes.
 2. Dans Sowel : **Administration > Solite > Rattacher un Solite**.
 3. Saisissez l'**adresse** du Solite (son adresse IP sur votre réseau, `192.168.1.42`, ou son
@@ -50,18 +50,18 @@ arrive avec une version ultérieure de Solite. Saisir l'adresse marche toujours.
 
 En cas de problème, le formulaire le dit :
 
-| Message                                                   | Que faire                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------- |
-| Code d'appairage invalide                                 | Vérifiez le code, ou demandez-en un nouveau à Solite (5 minutes). |
-| Solite n'a pas encore de compte                           | Créez d'abord le compte de Solite, sur Solite.                    |
-| Ce Solite est déjà rattaché à un Sowel                    | Détachez-le d'abord sur Solite.                                   |
-| Trop de tentatives, réessayez dans 1 minute               | Patientez une minute.                                             |
-| Solite refuse cette adresse                               | Utilisez son adresse IP plutôt qu'un nom.                         |
-| Solite a refusé le nom de la maison ou l'adresse de Sowel | Raccourcissez le nom de la maison (Réglages), puis réessayez.     |
-| Solite est en mode sans échec et refuse le rattachement   | Mettez Solite à jour, ou redémarrez-le, puis rattachez-le.        |
-| Pas de réponse de l'adresse                               | Vérifiez l'adresse, que Solite est allumé et sur votre réseau.    |
-| Le nom est introuvable                                    | Utilisez l'adresse IP de Solite plutôt que son nom.               |
-| Aucun Solite ne répond à l'adresse                        | Autre chose répond à cette adresse : vérifiez-la.                 |
+| Message                                                   | Que faire                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Code d'appairage invalide                                 | Vérifiez le code, ou demandez-en un nouveau à Solite (5 minutes).              |
+| Solite n'a pas encore de compte                           | Créez d'abord le compte de Solite, sur Solite.                                 |
+| Ce Solite est déjà rattaché à un Sowel                    | Détachez-le d'abord sur Solite.                                                |
+| Trop de tentatives, réessayez dans 1 minute               | Patientez une minute.                                                          |
+| Solite refuse cette adresse                               | Utilisez son adresse IP plutôt qu'un nom.                                      |
+| Solite a refusé le nom de la maison ou l'adresse de Sowel | Raccourcissez le nom de la maison (Administration > Logement), puis réessayez. |
+| Solite est en mode sans échec et refuse le rattachement   | Mettez Solite à jour, ou redémarrez-le, puis rattachez-le.                     |
+| Pas de réponse de l'adresse                               | Vérifiez l'adresse, que Solite est allumé et sur votre réseau.                 |
+| Le nom est introuvable                                    | Utilisez l'adresse IP de Solite plutôt que son nom.                            |
+| Aucun Solite ne répond à l'adresse                        | Autre chose répond à cette adresse : vérifiez-la.                              |
 
 Un mauvais code ne vous déconnecte jamais de Sowel.
 
@@ -196,7 +196,7 @@ nouvelle version.
 
 La mise à jour elle-même se fait sur Solite : Sowel n'y installe rien. Sowel ne sait que ce que
 Solite sait : Solite cherche seul ses nouvelles versions et celles de ses recettes (sa vérification
-automatique, dans Réglages > Version sur Solite). Seul un admin voit ces mises à jour.
+automatique, dans Administration > Version sur Solite). Seul un admin voit ces mises à jour.
 
 ## Modifier et retirer
 

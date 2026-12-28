@@ -13,7 +13,7 @@ Only an **admin** can attach, change or remove a Solite.
 
 ## Attaching a Solite
 
-1. On Solite: **Settings > Link with Sowel > Attach to Sowel**. Solite shows its address and a
+1. On Solite: **Administration > Sowel > Attach to Sowel**. Solite shows its address and a
    pairing code of 6 digits, valid 5 minutes.
 2. In Sowel: **Administration > Solite > Attach a Solite**.
 3. Type the Solite's **address** (its IP address on your network, `192.168.1.42`, or its name,
@@ -47,18 +47,18 @@ later version of Solite. Typing the address always works.
 
 If something goes wrong, the form says what:
 
-| Message                                           | What to do                                                 |
-| ------------------------------------------------- | ---------------------------------------------------------- |
-| Invalid pairing code                              | Check the code, or ask Solite for a new one (5 minutes).   |
-| Solite has no account yet                         | Create Solite's account on Solite first.                   |
-| This Solite is already attached to a Sowel        | Detach it on Solite first.                                 |
-| Too many attempts, retry in 1 minute              | Wait a minute.                                             |
-| Solite refuses this address                       | Use its IP address instead of a name.                      |
-| Solite refused the home's name or Sowel's address | Shorten the home's name (Settings), then try again.        |
-| Solite is in safe mode and refuses the pairing    | Update Solite, or restart it, then attach it.              |
-| No answer from the address                        | Check the address, that Solite is on, and on your network. |
-| The name was not found                            | Use Solite's IP address instead of its name.               |
-| No Solite answers at the address                  | Something else answers there: check the address.           |
+| Message                                           | What to do                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| Invalid pairing code                              | Check the code, or ask Solite for a new one (5 minutes).             |
+| Solite has no account yet                         | Create Solite's account on Solite first.                             |
+| This Solite is already attached to a Sowel        | Detach it on Solite first.                                           |
+| Too many attempts, retry in 1 minute              | Wait a minute.                                                       |
+| Solite refuses this address                       | Use its IP address instead of a name.                                |
+| Solite refused the home's name or Sowel's address | Shorten the home's name (Administration > Property), then try again. |
+| Solite is in safe mode and refuses the pairing    | Update Solite, or restart it, then attach it.                        |
+| No answer from the address                        | Check the address, that Solite is on, and on your network.           |
+| The name was not found                            | Use Solite's IP address instead of its name.                         |
+| No Solite answers at the address                  | Something else answers there: check the address.                     |
 
 A wrong code never logs you out of Sowel.
 
@@ -182,7 +182,7 @@ the link opens and every hour, and at once when Solite announces a new release.
 
 The update itself is made on Solite: Sowel installs nothing there. Sowel only knows what Solite
 knows: Solite looks for its releases and its recipes' new versions on its own (its automatic check,
-in Settings > Version on Solite). Only an admin sees these updates.
+in Administration > Version on Solite). Only an admin sees these updates.
 
 ## Changing and removing
 
