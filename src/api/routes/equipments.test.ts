@@ -1452,3 +1452,96 @@ describe("POST /equipments with a direction (spec 258)", () => {
     expect(seen).toEqual([expect.objectContaining({ invertDirection: true })]);
   });
 });
+
+// A wall display reads this list and works out the house's consumption from it:
+// a battery gone silent must say so, by the Live page's own rule.
+describe("GET /api/v1/equipments: a home battery's reading (spec 258)", () => {
+  const MIN = 60_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const power = (value: unknown, lastUpdated: string | null, freshnessBudgetMs?: number) => ({
+    alias: "battery_power",
+    category: "battery_power",
+    type: "number",
+    value,
+    lastUpdated,
+    freshnessBudgetMs,
+  });
+  const level = (lastUpdated: string) => ({
+    alias: "battery_level",
+    category: "home_battery_level",
+    type: "number",
+    value: 60,
+    lastUpdated,
+  });
+  const battery = (dataBindings: FixtureEq["dataBindings"], status = "online"): FixtureEq => ({
+    id: "b",
+    name: "Batterie",
+    type: "home_battery",
+    status,
+    dataBindings,
+  });
+
+  async function get(fixture: FixtureEq[], query = "") {
+    const app = Fastify({ logger: false, ajv: validationAjvOptions });
+    registerEquipmentRoutes(app, {
+      equipmentManager: makeManager(fixture),
+      logger: createLogger("silent").logger,
+    });
+    await app.ready();
+    const res = await app.inject({ method: "GET", url: `/api/v1/equipments${query}` });
+    await app.close();
+    return res;
+  }
+
+  it.each<[string, FixtureEq, boolean | null]>([
+    ["a recent power", battery([power(1850, ago(30_000), 2 * MIN)]), true],
+    ["a battery that repeats 0 W at rest", battery([power(0, ago(30_000), 2 * MIN)]), true],
+    ["a power past its budget", battery([power(1850, ago(3 * MIN), 2 * MIN)]), false],
+    ["0 W past its budget", battery([power(0, ago(3 * MIN), 2 * MIN)]), false],
+    // A cloud polled every 300 s: its budget is 750 s, the same age is current.
+    ["a slow source within its budget", battery([power(1850, ago(12 * MIN), 750_000)]), true],
+    ["a slow source past its budget", battery([power(1850, ago(13 * MIN), 750_000)]), false],
+    ["no budget yet, 9 min", battery([power(1850, ago(9 * MIN))]), true],
+    ["no budget yet, 11 min", battery([power(1850, ago(11 * MIN))]), false],
+    ["an offline battery", battery([power(1850, ago(1000), 2 * MIN)], "offline"), false],
+    ["a power no battery has", battery([power(250_000, ago(1000), 2 * MIN)]), false],
+    ["a power without a date", battery([power(1850, null, 2 * MIN)]), false],
+    ["a battery that never reported", battery([power(null, null)]), null],
+    ["a level alone", battery([level(ago(1000))]), null],
+    ["no binding", battery([], "offline"), null],
+    // The power of a separate meter, the level of the battery's own device.
+    [
+      "a silent meter beside a talking battery",
+      battery([level(ago(1000)), power(1850, ago(3 * MIN), 2 * MIN)]),
+      false,
+    ],
+    [
+      "a talking meter beside a lost battery",
+      battery([level(ago(60 * MIN)), power(1850, ago(1000), 2 * MIN)], "degraded"),
+      true,
+    ],
+  ])("%s", async (_case, eq, expected) => {
+    for (const query of ["", "?type=home_battery"]) {
+      const [read] = (await get([eq], query)).json();
+      expect(read).toHaveProperty("powerReadingCurrent", expected);
+    }
+  });
+
+  it("changes no other equipment, and nothing in a house without a battery", async () => {
+    const others: FixtureEq[] = [
+      { id: "1", name: "Lampe", type: "light_onoff", status: "online", dataBindings: [] },
+      {
+        id: "2",
+        name: "Compteur",
+        type: "main_energy_meter",
+        status: "online",
+        dataBindings: [{ ...power(400, ago(1000)), alias: "power", category: "power" }],
+      },
+      // A battery's reading on something else: an annex mirrors it as a sensor.
+      { ...battery([power(1850, ago(1000))]), id: "3", type: "sensor" },
+    ];
+    expect((await get(others)).body).toBe(JSON.stringify(others));
+    const listed = (await get([...others, battery([power(1850, ago(1000))])])).json();
+    expect(listed.slice(0, 3)).toEqual(JSON.parse(JSON.stringify(others)));
+  });
+});

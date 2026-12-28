@@ -105,6 +105,8 @@ Migration numbers are taken when each slice is written: 058 is used, and 057 is 
 
 `POST` and `PUT /equipments` answer 409 for a second enabled battery.
 
+`GET /equipments` gives each `home_battery` a `powerReadingCurrent` (`true`, `false`, or `null` without a numeric power), like the submeter feed (#832), so that a wall display stops counting a battery that went silent. It is `readHomeBattery().fresh`, the rule of the Live page, without the engine's offline grace nor the arbiter's cross-check. `GET /equipments/:id` does not have it, as for a submeter. No other equipment changes. _Added after slice J._
+
 ## Every reader of the grid meter
 
 Checked one by one, so that none is forgotten.
