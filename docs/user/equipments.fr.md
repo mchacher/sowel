@@ -622,7 +622,7 @@ jusqu'au prochain ordre.
 
 Un équipement désactivé :
 
-- N'apparaît pas dans la vue Maison
+- Reste affiché dans la vue Maison, sur le tableau de bord et sur sa page, mais sans commande
 - Est exclu de l'[agrégation de zone](zones.md)
 - Ne déclenche pas les recettes ni les impacts de mode
 - Reste consultable et modifiable

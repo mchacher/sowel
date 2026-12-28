@@ -157,7 +157,12 @@ function clickActionOf(
           const onVal = stateBinding.enumValues?.find((v) => /^on$/i.test(v)) ?? "ON";
           const offVal = stateBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
           // As the tile: that unnamed order takes a yes/no when it is one.
-          const value = unnamed?.type === "boolean" ? !isOn : isOn ? offVal : onVal;
+          const value =
+            stateBinding === unnamed && stateBinding.type === "boolean"
+              ? !isOn
+              : isOn
+                ? offVal
+                : onVal;
           void sendAll(
             switchSends(equipment, { alias: stateBinding.alias, value }, !isOn),
             (alias, sent) => onExecuteOrder(equipment.id, alias, sent),

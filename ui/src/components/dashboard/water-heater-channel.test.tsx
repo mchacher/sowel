@@ -44,6 +44,15 @@ describe("a water heater's channel", () => {
     ["both channels, only solar on", [SOLAR_ON], [SOLAR, MAINS], "Off", "state", "ON"],
     ["no order, solar on", [SOLAR_ON], [], "On", undefined, undefined],
     [
+      "solar order beside a setting of the relay",
+      [SOLAR_ON],
+      [order("child_lock"), SOLAR],
+      "On",
+      "solar",
+      "OFF",
+    ],
+    ["a reading that says 1", [reading("state", "on_off_state", 1)], [MAINS], "On", "state", "OFF"],
+    [
       "bound before the categories, under the device's name",
       [reading("relay1", "generic", true)],
       [order("relay1")],

@@ -133,6 +133,7 @@ import { doorWordPill, isDoorLike } from "../equipments/door-pill";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 import { gateActionOf, gateStateOf, gateValueLabel } from "./gate-confirm";
 import { doorState, isDoorOpenForCount } from "../../../../src/shared/door-state";
+import { shownStatus } from "../../lib/shown-status";
 
 interface EquipmentWidgetProps {
   widget: DashboardWidget;
@@ -1696,7 +1697,7 @@ function EvChargerEquipmentWidget({
 }) {
   const s = evChargerStateOf(equipment);
   // An offline charger offers no toggle: the order would only fail.
-  const usable = equipment.enabled && equipment.status !== "offline";
+  const usable = equipment.enabled && shownStatus(equipment) !== "offline";
   const watts = s.power.watts;
   const charging = s.vehicle === "charging" || (watts !== null && watts > 0);
   return (

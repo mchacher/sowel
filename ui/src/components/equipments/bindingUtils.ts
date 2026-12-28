@@ -148,7 +148,7 @@ export function relayStateOn(
 }
 
 const saysOn = (reading?: { value?: unknown }): boolean =>
-  reading?.value === true || String(reading?.value).toUpperCase() === "ON";
+  reading?.value === true || reading?.value === 1 || String(reading?.value).toUpperCase() === "ON";
 
 /**
  * The reading of the channel an order drives: same device, same key. The last
@@ -174,8 +174,12 @@ export function waterHeaterChannel({
   order: OrderBindingWithDetails | undefined;
   isOn: boolean;
 } {
-  const main = findMainOnOffOrder(orderBindings);
-  const order = main ?? findOrderByCategory(orderBindings, ["solar_toggle"], ["solar"]);
+  const solar = findOrderByCategory(orderBindings, ["solar_toggle"], ["solar"]);
+  // An unnamed yes/no may be a setting of the relay: the solar order goes first.
+  const main =
+    findOrderByCategory(orderBindings, ["toggle_power"], ["state"]) ??
+    (solar ? undefined : findMainOnOffOrder(orderBindings));
+  const order = main ?? solar;
   const mainReading = relayStateBinding(dataBindings);
   const solarReading = findDataByCategory(dataBindings, ["solar_state"], ["solar_state"]);
   const named = main ? mainReading : order ? solarReading : (mainReading ?? solarReading);
