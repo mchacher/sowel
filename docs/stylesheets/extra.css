@@ -1041,3 +1041,8 @@ html .md-typeset :is(.admonition, details) > :last-child {
 .md-typeset h1 .headerlink {
   display: none;
 }
+
+/* The "zero or more" ring of a relation is filled with white by Mermaid. */
+.md-typeset .sowel-diagram .marker circle {
+  fill: var(--sowel-surface);
+}
