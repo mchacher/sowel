@@ -211,6 +211,20 @@ function gateFeedbackKeys(deviceData: readonly CandidateData[]): string[] {
 }
 
 /**
+ * The on/off command a brightness goes with, by its name: `state_l2` for
+ * `brightness_l2`, `luce_a` for `luce_a_brightness` (the longest name wins).
+ * Undefined when nothing says so: a lone `brightness` beside two channels.
+ */
+export function onOffOfBrightness(key: string, onOffKeys: readonly string[]): string | undefined {
+  const without = (word: string, k: string) => k.replace(word, "").replace(/^_|_$/g, "");
+  const twins = onOffKeys.filter(
+    (k) => k.includes("state") && without("state", k) === without("brightness", key),
+  );
+  if (twins.length === 1) return twins[0];
+  return onOffKeys.filter((k) => key.startsWith(`${k}_`)).sort((a, b) => b.length - a.length)[0];
+}
+
+/**
  * Build binding candidates for an equipment type against a device's data/orders.
  */
 export function computeBindingCandidates(
@@ -377,7 +391,10 @@ export function computeBindingCandidates(
       // and the Zigbee boolean toggle_power shape — same isOnOffOrder rule as
       // switch/light_onoff (a boolean-state dimmable bulb previously yielded
       // zero candidates here).
+      // Spec 267 — with several channels, a brightness goes to the one of its
+      // name only; one that belongs to nobody stays with all of them.
       const candidates: BindingCandidate[] = [];
+      const onOffKeys = deviceOrders.filter(isOnOffOrder).map((o) => o.key);
       const brightnessOrders = deviceOrders.filter((o) => o.key.includes("brightness"));
       const colorTempOrders = deviceOrders.filter(
         (o) => o.key.includes("color_temp") || o.key.includes("color_temperature"),
@@ -392,6 +409,8 @@ export function computeBindingCandidates(
         const matchingData = deviceData.find((d) => d.key === o.key);
         if (matchingData) dataKeys.push(matchingData.key);
         for (const b of brightnessOrders) {
+          const owner = onOffKeys.length > 1 ? onOffOfBrightness(b.key, onOffKeys) : undefined;
+          if (owner !== undefined && owner !== o.key) continue;
           orderKeys.push(b.key);
           const bd = deviceData.find((d) => d.key === b.key);
           if (bd) dataKeys.push(bd.key);

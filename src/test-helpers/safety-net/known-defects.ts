@@ -401,26 +401,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "#1624",
-    today:
-      "A dimmer with two channels loses its brightness: the plan names it `brightness_l2`, which nothing reads.",
-    expected: "The brightness of the chosen channel is bound as `brightness`.",
-    uiPlans: {
-      "dimmable light on a two-channel dimmer": {
-        data: [
-          "brightness_l1 <- z2mTwoDimmers.brightness_l1 (generic)",
-          "brightness_l2 <- z2mTwoDimmers.brightness_l2 (generic)",
-          "state <- z2mTwoDimmers.state_l2 (on_off_state)",
-        ],
-        orders: [
-          "brightness_l1 <- z2mTwoDimmers.brightness_l1 (no category)",
-          "brightness_l2 <- z2mTwoDimmers.brightness_l2 (no category)",
-          "state <- z2mTwoDimmers.state_l2 (toggle_power)",
-        ],
-      },
-    },
-  },
-  {
     issue: "#1642",
     today:
       "A valve or a heater on a Tasmota relay gets its reading and no order: it cannot be commanded.",

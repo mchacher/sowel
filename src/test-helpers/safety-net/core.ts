@@ -410,6 +410,32 @@ export const CORE: Record<string, CoreTable> = {
   },
   "dimmable light on a two-channel dimmer": {
     orders: [
+      "brightness=64 -> z2mTwoDimmers.brightness_l2=64",
+      'state="OFF" -> z2mTwoDimmers.state_l2="OFF"',
+      'state="ON" -> z2mTwoDimmers.state_l2="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mTwoDimmers.state_l2="ON"',
+      'allLightsOff -> z2mTwoDimmers.state_l2="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mTwoDimmers.state_l2="ON"',
+      'turn_off -> z2mTwoDimmers.state_l2="OFF"',
+      'toggle -> z2mTwoDimmers.state_l2="OFF" when on, z2mTwoDimmers.state_l2="ON" when off',
+      "set_brightness=25 -> z2mTwoDimmers.brightness_l2=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mTwoDimmers.state_l2="ON"',
+      'turnOffLights -> z2mTwoDimmers.state_l2="OFF"',
+      "setLightsBrightness(64) -> z2mTwoDimmers.brightness_l2=64",
+    ],
+    zoneTotals: ["lightsOn 1, lightsTotal 1", "lightsTotal 1"],
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "dimmable light on a two-channel dimmer, bound before 1.109": {
+    orders: [
       'state="OFF" -> z2mTwoDimmers.state_l2="OFF"',
       'state="ON" -> z2mTwoDimmers.state_l2="ON"',
     ],

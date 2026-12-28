@@ -323,6 +323,39 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
   },
   "dimmable light on a two-channel dimmer": {
+    tile: [
+      '[254] | 100 | % >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100 | % >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    phone: "100% | , open details",
+    sheet: [
+      '[254] | 100% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+      '[254] | 100% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
+    ],
+    row: [
+      '[254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    card: [
+      'Light (Dimmable) | [254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      'Light (Dimmable) | [254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    page: [
+      'Light (Dimmable) | Controls | On | Brightness | [254] | 100% >> On: state="OFF"; slider: brightness=64',
+      'Light (Dimmable) | Controls | Off | Brightness | [254] | 100% >> Off: state="ON"; slider: brightness=64',
+    ],
+    // The zone finds a brightness by its category, which the plugin does not give.
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "dimmable light on a two-channel dimmer, bound before 1.109": {
     tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
     phone: ["On | , open details", "Off | , open details"],
     sheet: [

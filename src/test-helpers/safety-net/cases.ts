@@ -268,13 +268,11 @@ export const CASES: readonly NetCase[] = [
     pick: "state_l2",
     bindings: {
       data: [
-        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (generic)",
-        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (generic)",
+        "brightness <- z2mTwoDimmers.brightness_l2 (generic)",
         "state <- z2mTwoDimmers.state_l2 (on_off_state)",
       ],
       orders: [
-        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (no category)",
-        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (no category)",
+        "brightness <- z2mTwoDimmers.brightness_l2 (no category)",
         "state <- z2mTwoDimmers.state_l2 (toggle_power)",
       ],
     },
@@ -1866,6 +1864,22 @@ export const INSTALLED: readonly NetEquipment[] = [
     bindings: {
       data: ["state <- samsungTv.power (on_off_state)"],
       orders: ["state <- samsungTv.power (toggle_power)"],
+    },
+  },
+  {
+    name: "dimmable light on a two-channel dimmer, bound before 1.109",
+    type: "light_dimmable",
+    bindings: {
+      data: [
+        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (generic)",
+        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (generic)",
+        "state <- z2mTwoDimmers.state_l2 (on_off_state)",
+      ],
+      orders: [
+        "brightness_l1 <- z2mTwoDimmers.brightness_l1 (no category)",
+        "brightness_l2 <- z2mTwoDimmers.brightness_l2 (no category)",
+        "state <- z2mTwoDimmers.state_l2 (toggle_power)",
+      ],
     },
   },
 ];

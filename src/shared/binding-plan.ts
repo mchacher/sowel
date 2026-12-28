@@ -13,6 +13,7 @@ import {
   CANDIDATE_BASED_TYPES,
   computeBindingCandidates,
   isDoorEndStateData,
+  onOffOfBrightness,
 } from "./binding-candidates.js";
 import {
   CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -653,6 +654,15 @@ export function computeBindingPlan(
             )
           : null;
 
+      // Spec 267 — the brightness of one channel of a dimmer (`brightness_l2`)
+      // has no category of its own, and the light only reads `brightness`.
+      const channels = candidates.map((c) => c.id);
+      const isChannelBrightness = (key: string): boolean =>
+        (equipmentType === "light_dimmable" || equipmentType === "light_color") &&
+        channels.length > 1 &&
+        key.includes("brightness") &&
+        onOffOfBrightness(key, channels) === chosen.id;
+
       for (const data of contractFirst(device.data)) {
         if (!allowedData.has(data.key)) continue;
         if (powerDevice && device !== powerDevice && isHomeBatteryPower(data)) continue;
@@ -667,7 +677,9 @@ export function computeBindingPlan(
           vmcAlias?.[data.key] ??
             (doorWord
               ? "state"
-              : resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category)),
+              : isChannelBrightness(data.key)
+                ? "brightness"
+                : resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category)),
         );
       }
       for (const order of device.orders) {
@@ -676,7 +688,9 @@ export function computeBindingPlan(
           device,
           order,
           vmcAlias?.[order.key] ??
-            resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category),
+            (isChannelBrightness(order.key)
+              ? "brightness"
+              : resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category)),
         );
       }
       return;
