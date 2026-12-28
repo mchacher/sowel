@@ -25,7 +25,7 @@
 
 ## DeviceSelector Filtering
 
-- **By category** (`EQUIPMENT_TYPE_CATEGORIES`): when data category is specific (e.g., `light_state`)
+- **By category** (`EQUIPMENT_TYPE_CATEGORIES`): when data category is specific (e.g., `on_off_state`)
 - **By data keys** (`EQUIPMENT_TYPE_DATA_KEYS`): when category is too broad (e.g., `generic`). Use specific keys.
 
 ## Zone Info Card (CompactEquipmentCard.tsx)

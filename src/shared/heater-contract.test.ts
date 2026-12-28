@@ -8,7 +8,7 @@ import {
   zoneHeaterModes,
 } from "./heater-contract.js";
 
-const relay = (value: unknown) => ({ alias: "state", category: "light_state", value });
+const relay = (value: unknown) => ({ alias: "state", category: "on_off_state", value });
 const mode = (value: unknown) => ({
   alias: "pilot_wire_mode",
   category: "pilot_wire_mode",
@@ -85,7 +85,7 @@ describe("pilotWireBindingKeys (spec 217)", () => {
     expect(
       pilotWireBindingKeys(
         [
-          { key: "state", category: "light_state" },
+          { key: "state", category: "on_off_state" },
           { key: "temperature", category: "temperature" },
           { key: "power", category: "power" },
           { key: "energy", category: "energy" },
@@ -101,7 +101,7 @@ describe("pilotWireBindingKeys (spec 217)", () => {
   });
 
   it("is null for a relay", () => {
-    expect(pilotWireBindingKeys([{ key: "state", category: "light_state" }], [])).toBeNull();
+    expect(pilotWireBindingKeys([{ key: "state", category: "on_off_state" }], [])).toBeNull();
   });
 });
 

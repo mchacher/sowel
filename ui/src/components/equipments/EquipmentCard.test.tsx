@@ -11,7 +11,7 @@ const READINGS: Partial<Record<EquipmentType, object[]>> = {
     { alias: "temperature", category: "temperature", value: 21.5, unit: "°C" },
     { alias: "battery", category: "battery", value: 9, unit: "%" },
   ],
-  light_onoff: [{ alias: "state", category: "light_state", value: true }],
+  light_onoff: [{ alias: "state", category: "on_off_state", value: true }],
 };
 const TOGGLE = {
   id: "o",

@@ -60,7 +60,7 @@ interface ZoneAggregatedData {
   openWindows: number; // COUNT(open), category=contact_window
   waterLeak: boolean; // OR, category=water_leak
   smoke: boolean; // OR, category=smoke
-  lightsOn: number; // COUNT(on), category=light_state
+  lightsOn: number; // COUNT(on), light equipments only, category=on_off_state
   lightsTotal: number; // COUNT(all light equipments)
   shuttersOpen: number; // COUNT(open), category=shutter_position, type=shutter ONLY
   shuttersTotal: number; // COUNT(all shutter equipments), type=shutter ONLY
@@ -92,7 +92,7 @@ interface ZoneAggregatedData {
   displaysTotal: number;
   // Spec 116 / #1134 — offline equipments are left out of the values above and
   // listed here instead, once per equipment, keyed by the category they would
-  // have fed. Same rule as the values: an offline pool pump with a light_state
+  // have fed. Same rule as the values: an offline pool pump with an on_off_state
   // binding is not an unavailable light, a pool cover not a shutter.
   unavailableEquipmentsByCategory: Partial<Record<DataCategory, number>>;
   unavailableEquipmentNamesByCategory: Partial<Record<DataCategory, string[]>>; // sorted names

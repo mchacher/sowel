@@ -148,7 +148,7 @@ const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
   const order = findOrderByCategory(orderBindings, ON_OFF_CATEGORIES, ["state"]);
   return onOff(one(order), relayValues, () => {
     const reading =
-      findDataByCategory(dataBindings, ["light_state"], ["state"]) ??
+      findDataByCategory(dataBindings, ["on_off_state"], ["state"]) ??
       // Some integrations publish the reading uncategorised, under the order's own key.
       dataBindings.find((d) => d.deviceId === order?.deviceId && d.key === order.key);
     return isOn(reading?.value);
@@ -160,7 +160,7 @@ const lightOnOff: Resolver = (eq) => {
   const channels = eq.orderBindings.filter((o) => o.category === "light_toggle");
   if (channels.length < 2) return relayOnOff(eq);
   return onOff(channels, relayValues, () =>
-    eq.dataBindings.some((d) => d.category === "light_state" && isOn(d.value)),
+    eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
   );
 };
 
@@ -178,7 +178,7 @@ const thermostatOnOff: Resolver = ({ orderBindings, dataBindings }) =>
       : dataBindings.some((d) => d.alias === "power" && d.value === true);
   });
 
-/** Its own on/off reading (spec 256), never a `state` that means something else. */
+/** Its own on/off reading (spec 256), whatever the aliases. */
 const mediaPlayerOnOff: Resolver = ({ orderBindings, dataBindings }) =>
   onOff(one(findOrderByCategory(orderBindings, ["toggle_power"], ["power"])), applianceValues, () =>
     isOn(mediaPlayerOnBinding(dataBindings)?.value),
@@ -439,6 +439,7 @@ const RESOLVERS: Readonly<Record<EquipmentType, readonly Resolver[]>> = {
   camera: [],
   display: [],
   electric_vehicle: [],
+  home_battery: [],
   energy_meter: [],
   energy_production_meter: [],
   main_energy_meter: [],

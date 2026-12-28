@@ -16,14 +16,18 @@ import { CHART_TICK_FONT, CHART_TOOLTIP_FONT } from "../../lib/chart-font";
 import { ENERGY_CHART_Y_AXIS_PX, xTickInterval } from "../../lib/chart-ticks";
 import { dateLocale } from "../../lib/locale";
 import type { BilanPeriod, BilanPoint } from "../../types";
-import { changeMarkerLayout, toData, type Datum } from "./bilan-chart-data";
+import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
+import { PART_EDGE } from "./battery-figures";
+import { batteryRange, changeMarkerLayout, toData, type Datum } from "./bilan-chart-data";
 import { formatEur } from "./format";
 import { TooltipSeriesRow } from "./TooltipSeriesRow";
 
 // Spec 200 (FR6) — the Bilan's cost bars: paid at peak, paid off-peak, and what
 // solar avoided on top. The year view adds the previous year's bill for the
 // same month as a dashed tick. Spec 205: a dashed marker where a price change
-// starts, on its day (month view) or its month (year view).
+// starts, on its day (month view) or its month (year view). Spec 258: what the
+// home battery saved, between the two. An hour or a day that charged it from the
+// grid costs more than it saves: its part then hangs below the zero line.
 
 const HP_COLOR = "var(--color-energy-hp)";
 const HC_COLOR = "var(--color-energy-hc)";
@@ -76,6 +80,7 @@ export function BilanChart({
   previousYear,
   changes = [],
   height = 260,
+  label,
 }: {
   points: BilanPoint[];
   period: BilanPeriod;
@@ -85,10 +90,14 @@ export function BilanChart({
   /** The previous year, for the year view's legend; null elsewhere. */
   previousYear: number | null;
   height?: number;
+  /** What the chart shows, and when, for a screen reader. */
+  label?: string;
 }) {
   const { t, i18n } = useTranslation();
   const locale = dateLocale(i18n.language);
   const data = useMemo(() => toData(points, period, locale), [points, period, locale]);
+  const battery = batteryRange(data);
+  const edge = battery.shown ? PART_EDGE : undefined;
   const [chartWidth, setChartWidth] = useState(0);
 
   const tickInterval = xTickInterval(period, data.length, chartWidth - ENERGY_CHART_Y_AXIS_PX);
@@ -102,7 +111,12 @@ export function BilanChart({
   return (
     <div>
       <ResponsiveContainer width="100%" height={height} onResize={(w) => setChartWidth(w)}>
-        <ComposedChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+        <ComposedChart
+          data={data}
+          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+          aria-label={label}
+          stackOffset={battery.negative ? "sign" : "none"}
+        >
           <CartesianGrid
             strokeDasharray="3 3"
             stroke="var(--color-border-light)"
@@ -123,6 +137,7 @@ export function BilanChart({
             width={70}
             domain={[0, "auto"]}
           />
+          {battery.negative && <ReferenceLine y={0} stroke="var(--color-border)" />}
           <Tooltip
             cursor={false}
             content={({ active, payload }) => {
@@ -150,6 +165,13 @@ export function BilanChart({
                     label={t("energy.bilan.chart.paidHc")}
                     value={formatEur(d.paidHc, locale)}
                   />
+                  {battery.shown && (
+                    <TooltipSeriesRow
+                      color={HOME_BATTERY_COLOR}
+                      label={t("energy.bilan.chart.batteryAvoided")}
+                      value={formatEur(d.batteryAvoided, locale)}
+                    />
+                  )}
                   {showAvoided && (
                     <TooltipSeriesRow
                       color={AVOIDED_COLOR}
@@ -171,6 +193,7 @@ export function BilanChart({
           <Bar
             dataKey="paidHp"
             stackId="cost"
+            stroke={edge}
             fill={HP_COLOR}
             maxBarSize={40}
             isAnimationActive={false}
@@ -178,14 +201,26 @@ export function BilanChart({
           <Bar
             dataKey="paidHc"
             stackId="cost"
+            stroke={edge}
             fill={HC_COLOR}
             maxBarSize={40}
+            isAnimationActive={false}
+          />
+          {/* Always mounted: a bar added later would stack above the sun's. */}
+          <Bar
+            dataKey="batteryAvoided"
+            stackId="cost"
+            stroke={edge}
+            fill={HOME_BATTERY_COLOR}
+            maxBarSize={40}
+            hide={!battery.shown}
             isAnimationActive={false}
           />
           {showAvoided && (
             <Bar
               dataKey="avoided"
               stackId="cost"
+              stroke={edge}
               fill={AVOIDED_COLOR}
               maxBarSize={40}
               radius={[2, 2, 0, 0]}
@@ -226,6 +261,9 @@ export function BilanChart({
       <div className="flex items-center justify-center gap-4 mt-3 text-small text-text-secondary flex-wrap">
         <LegendSwatch color={HP_COLOR} label={t("energy.bilan.chart.paidHp")} />
         <LegendSwatch color={HC_COLOR} label={t("energy.bilan.chart.paidHc")} />
+        {battery.shown && (
+          <LegendSwatch color={HOME_BATTERY_COLOR} label={t("energy.bilan.chart.batteryAvoided")} />
+        )}
         {showAvoided && (
           <LegendSwatch color={AVOIDED_COLOR} label={t("energy.bilan.chart.avoided")} />
         )}

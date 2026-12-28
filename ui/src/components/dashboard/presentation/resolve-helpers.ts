@@ -41,12 +41,12 @@ export function toggleValues(binding: OrderBindingWithDetails): {
 }
 
 /**
- * Relay-style ON state from the canonical `light_state` data binding
+ * Relay-style ON state from the `on_off_state` data binding
  * (category-first, `state` alias fallback — spec 110). Accepts the value
  * shapes seen across integrations: boolean, "ON"/"on", numeric 1.
  */
 export function isOnFromStateBinding(equipment: EquipmentWithDetails): boolean {
-  const binding = findDataByCategory(equipment.dataBindings, ["light_state"], ["state"]);
+  const binding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
   if (!binding) return false;
   return (
     binding.value === true ||

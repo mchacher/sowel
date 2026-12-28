@@ -91,7 +91,7 @@ describe("buildRoomLanes", () => {
     ),
     series(
       "Plafonnier",
-      "light_state",
+      "on_off_state",
       [
         [0, 0],
         [1440, 0],
@@ -100,7 +100,7 @@ describe("buildRoomLanes", () => {
     ),
     series(
       "Radiateur",
-      "light_state",
+      "on_off_state",
       [
         [0, 0],
         [1440, 0],
@@ -235,7 +235,7 @@ describe("bandIntervals", () => {
   it("reads a relay heater ON as eco and OFF as comfort (spec 217)", () => {
     const s = series(
       "Relais",
-      "light_state",
+      "on_off_state",
       [
         [0, 1],
         [60, 0],
@@ -366,7 +366,7 @@ describe("aggregateBands", () => {
     const l1 = band(
       series(
         "L1",
-        "light_state",
+        "on_off_state",
         [
           [0, 1],
           [100, 1],
@@ -377,7 +377,7 @@ describe("aggregateBands", () => {
     const l2 = band(
       series(
         "L2",
-        "light_state",
+        "on_off_state",
         [
           [0, 0],
           [50, 1],
@@ -451,7 +451,7 @@ describe("valueAtCursor", () => {
     const l1 = band(
       series(
         "L1",
-        "light_state",
+        "on_off_state",
         [
           [0, 1],
           [100, 1],
@@ -462,7 +462,7 @@ describe("valueAtCursor", () => {
     const l2 = band(
       series(
         "L2",
-        "light_state",
+        "on_off_state",
         [
           [60, 0],
           [100, 0],
@@ -546,7 +546,7 @@ describe("splitEmptyGroups", () => {
     result([
       series("T", "temperature", [[0, 19]]),
       series("PIR", "motion", [], { dataType: "boolean" }),
-      series("Lamp", "light_state", [[100, 1]], { type: "light_onoff", dataType: "boolean" }),
+      series("Lamp", "on_off_state", [[100, 1]], { type: "light_onoff", dataType: "boolean" }),
     ]),
     "lights",
   );

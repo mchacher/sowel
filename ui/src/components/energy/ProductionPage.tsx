@@ -1,3 +1,4 @@
+import "../../i18n/energy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -7,13 +8,15 @@ import { useAuth } from "../../store/useAuth";
 import { PeriodSelector } from "./PeriodSelector";
 import { ProductionBarChart } from "./ProductionBarChart";
 import { EnergyMobileNav } from "./EnergyMobileNav";
-import { displayedProductionTotalWh, hasProductionSplit } from "./productionTotal";
+import { displayedProductionTotalWh, hasProductionSplit, sunTotals } from "./productionTotal";
+import { HOME_BATTERY_COLOR } from "../../lib/home-battery";
 import { PvForecastPanel } from "../equipments/PvForecastPanel";
 import { PvHealthPanel } from "../equipments/PvHealthPanel";
 import { isActiveSolarProfile } from "../equipments/solarProfileValidation";
 import { formatWh } from "./format";
 import { canGoForward } from "../../store/useEnergy";
 import { dateLocale } from "../../lib/locale";
+import { formatDateLabel } from "../../lib/period-label";
 import { formatEnergy } from "../../lib/format";
 import type { PvForecastResponse } from "../../types";
 import { PeriodHeadline } from "./PeriodHeadline";
@@ -55,8 +58,13 @@ export function ProductionPage() {
     [meters],
   );
 
-  const hasProdData = history ? displayedProductionTotalWh(history.totals) > 0 : false;
-  const showSplit = history ? hasProductionSplit(history.totals) : false;
+  const sun = useMemo(
+    () => (history ? sunTotals(history.points, history.totals) : null),
+    [history],
+  );
+  const totalWh = sun ? displayedProductionTotalWh(sun.totals, sun.storedWh) : 0;
+  const hasProdData = totalWh > 0;
+  const showSplit = sun ? hasProductionSplit(sun.totals, sun.storedWh) : false;
 
   // Spec 197 (FR-E6.2) — the forecast panels already fetch each array's
   // curve; they hand it up instead of the page asking a second time.
@@ -96,9 +104,9 @@ export function ProductionPage() {
         <div className="card p-4 sm:p-6">
           {/* Spec 197 (FR-E6.2) — the card opens on what was produced, read
               against what was expected today when a forecast exists. */}
-          {history && (hasProdData || forecast) && (
+          {sun && (hasProdData || forecast) && (
             <PeriodHeadline
-              value={formatWh(displayedProductionTotalWh(history.totals), locale)}
+              value={formatWh(totalWh, locale)}
               context={
                 forecast
                   ? t("energy.headline.ofExpectedToday", {
@@ -110,12 +118,16 @@ export function ProductionPage() {
                 showSplit
                   ? [
                       t("energy.headline.selfConsumedWh", {
-                        value: formatWh(history.totals.total_autoconso, locale),
+                        value: formatWh(sun.totals.total_autoconso, locale),
                       }),
+                      sun.storedWh >= 1 &&
+                        t("energy.headline.toBattery", { value: formatWh(sun.storedWh, locale) }),
                       t("energy.headline.injected", {
-                        value: formatWh(history.totals.total_injection, locale),
+                        value: formatWh(sun.totals.total_injection, locale),
                       }),
-                    ].join("\u00a0– ")
+                    ]
+                      .filter(Boolean)
+                      .join("\u00a0– ")
                   : undefined
               }
               stale={loading}
@@ -128,11 +140,12 @@ export function ProductionPage() {
             date={date}
             height={350}
             floorKwh={forecast?.peakHourKwh}
+            label={`${t("energy.production")}, ${formatDateLabel(date, period, locale)}`}
           />
 
           {/* Legend — swatches and names only since spec 197: the figures
               are in the headline. */}
-          {history && hasProdData && showSplit && (
+          {sun && hasProdData && showSplit && (
             <div className="flex items-center justify-center gap-4 mt-3 text-small text-text-secondary flex-wrap">
               <span className="flex items-center gap-1.5">
                 <span
@@ -141,6 +154,15 @@ export function ProductionPage() {
                 />
                 {t("energy.autoconsumption")}
               </span>
+              {sun.storedWh >= 1 && (
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: HOME_BATTERY_COLOR }}
+                  />
+                  {t("energy.toBattery")}
+                </span>
+              )}
               <span className="flex items-center gap-1.5">
                 <span
                   className="inline-block w-2.5 h-2.5 rounded-full"

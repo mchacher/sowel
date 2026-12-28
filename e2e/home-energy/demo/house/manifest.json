@@ -1,0 +1,11 @@
+{
+  "id": "demo-house",
+  "type": "integration",
+  "name": "Maison de démonstration",
+  "version": "1.0.0",
+  "description": "A simulated house for the home battery demo (spec 258). Never published.",
+  "icon": "House",
+  "repo": "",
+  "author": "demo",
+  "apiVersion": 2
+}

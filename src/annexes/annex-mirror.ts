@@ -50,6 +50,7 @@ import type {
   PowerSource,
 } from "../shared/types.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
+import { currentCategory } from "../shared/legacy-on-off.js";
 import { SOLITE_INTEGRATION_ID } from "../shared/annex-ownership.js";
 import { EQUIPMENT_FAMILIES } from "../shared/constants.js";
 import type { AnnexResponse } from "./annex-client.js";
@@ -252,7 +253,10 @@ function parseDevice(raw: unknown): BoxDevice | null {
     data.push({
       key,
       type,
-      category: correctMeasureCategory(key, (str(d.category) ?? "generic") as DataCategory),
+      category: currentCategory(
+        correctMeasureCategory(key, (str(d.category) ?? "generic") as DataCategory),
+        type,
+      ),
       unit: optStr(d.unit),
       value: d.value,
     });
@@ -310,6 +314,15 @@ function flattenZones(raw: unknown[], out: BoxZone[] = []): BoxZone[] {
     if (Array.isArray(z.children)) flattenZones(z.children, out);
   }
   return out;
+}
+
+/** Spec 258: what is left of an annex battery once it can no longer pass for a submeter. */
+function withoutMetering(bindings: BoxBinding[], devices: Map<string, BoxDevice>): BoxBinding[] {
+  const metering = ["power", "energy"];
+  return bindings.filter((b) => {
+    const declared = devices.get(b.deviceId)?.data.find((d) => d.key === b.key)?.category;
+    return ![b.alias, b.userCategory ?? declared ?? ""].some((v) => metering.includes(v));
+  });
 }
 
 function parseBindings(raw: unknown): BoxBinding[] {
@@ -833,7 +846,12 @@ export class AnnexMirror {
         family: e.family,
         invertDirection: e.invertDirection,
         plugInHybrid: e.plugInHybrid,
-        dataBindings: this.resolveBindings(annexId, e.dataBindings, boxDevices, "data"),
+        dataBindings: this.resolveBindings(
+          annexId,
+          e.type === "home_battery" ? withoutMetering(e.dataBindings, boxDevices) : e.dataBindings,
+          boxDevices,
+          "data",
+        ),
         orderBindings: this.resolveBindings(annexId, e.orderBindings, boxDevices, "order").map(
           (b) => ({ deviceOrderId: b.deviceDataId, alias: b.alias }),
         ),
@@ -871,6 +889,9 @@ export class AnnexMirror {
   private mirroredType(boxType: string): EquipmentType {
     if (!isKnownEquipmentType(boxType)) return UNKNOWN_TYPE_FALLBACK;
     if (SINGLE_METER_TYPES.has(boxType)) return "energy_meter";
+    // Spec 258 — the annex's battery is not the house's. A `sensor` and not an
+    // `energy_meter`: that type counts as a submeter on its own.
+    if (boxType === "home_battery") return "sensor";
     return boxType;
   }
 

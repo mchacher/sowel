@@ -33,6 +33,8 @@ export const NON_SUBMETER_TYPES: ReadonlySet<string> = new Set([
   "energy_production_meter",
   "solar_panel",
   "electric_vehicle",
+  // Spec 258 — storage, neither consumption nor production.
+  "home_battery",
 ]);
 
 /** A meaningful, NUMERIC power/energy channel (#523): a boolean on/off reading

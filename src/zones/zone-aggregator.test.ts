@@ -201,14 +201,14 @@ describe("ZoneAggregator", () => {
         const eq = equipmentManager.create({ name, type, zoneId: pool.id });
         bindings.forEach(([key], i) => equipmentManager.addDataBinding(eq.id, dev.dataIds[i], key));
       };
-      offline("Spot Piscine", "light_onoff", [["state", "light_state"]]);
+      offline("Spot Piscine", "light_onoff", [["state", "on_off_state"]]);
       // Two channels of one light: one unavailable light, not two.
       offline("Guirlande", "light_onoff", [
-        ["state", "light_state"],
-        ["state_2", "light_state"],
+        ["state", "on_off_state"],
+        ["state_2", "on_off_state"],
       ]);
-      offline("Pompe Piscine", "pool_pump", [["state", "light_state"]]);
-      offline("PAC Piscine", "pool_heat_pump", [["state", "light_state"]]);
+      offline("Pompe Piscine", "pool_pump", [["state", "on_off_state"]]);
+      offline("PAC Piscine", "pool_heat_pump", [["state", "on_off_state"]]);
       offline("Volet Piscine", "pool_cover", [["position", "shutter_position"]]);
 
       aggregator.computeAll();
@@ -216,8 +216,8 @@ describe("ZoneAggregator", () => {
       for (const zoneId of [pool.id, parent.id]) {
         const data = aggregator.getByZoneId(zoneId);
         expect(data?.lightsTotal).toBe(0);
-        expect(data?.unavailableEquipmentsByCategory.light_state).toBe(2);
-        expect(data?.unavailableEquipmentNamesByCategory.light_state).toEqual([
+        expect(data?.unavailableEquipmentsByCategory.on_off_state).toBe(2);
+        expect(data?.unavailableEquipmentNamesByCategory.on_off_state).toEqual([
           "Guirlande",
           "Spot Piscine",
         ]);
@@ -229,7 +229,7 @@ describe("ZoneAggregator", () => {
       const zone = zoneManager.create({ name: "Salon" });
       const dev = seedDevice(db, {
         name: "Lampe",
-        dataKeys: [{ key: "state", category: "light_state", value: "true" }],
+        dataKeys: [{ key: "state", category: "on_off_state", value: "true" }],
       });
       db.prepare("UPDATE devices SET status = 'offline' WHERE id = ?").run(dev.deviceId);
       const eq = equipmentManager.create({ name: "Lampe A", type: "light_onoff", zoneId: zone.id });
@@ -246,9 +246,11 @@ describe("ZoneAggregator", () => {
           e.type === "zone.data.changed" && e.zoneId === zone.id,
       );
       expect(changed).toHaveLength(1);
-      expect(changed[0].aggregatedData.unavailableEquipmentsByCategory).toEqual({ light_state: 1 });
+      expect(changed[0].aggregatedData.unavailableEquipmentsByCategory).toEqual({
+        on_off_state: 1,
+      });
       expect(changed[0].aggregatedData.unavailableEquipmentNamesByCategory).toEqual({
-        light_state: ["Lampe B"],
+        on_off_state: ["Lampe B"],
       });
     });
 
@@ -665,7 +667,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Valve1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
           { key: "flow", type: "number", category: "generic", value: "1.5" },
         ],
       });
@@ -673,7 +675,7 @@ describe("ZoneAggregator", () => {
       const dev2 = seedDevice(db, {
         name: "Valve2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
           { key: "flow", type: "number", category: "generic", value: "0" },
         ],
       });
@@ -709,7 +711,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Valve1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
           { key: "flow", type: "number", category: "generic", value: "2.5" },
         ],
       });
@@ -894,20 +896,20 @@ describe("ZoneAggregator", () => {
       });
     });
 
-    it("counts lights on and total from light_state category", () => {
+    it("counts lights on and total from on_off_state category", () => {
       const zone = zoneManager.create({ name: "Salon" });
 
       const dev1 = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
         orderKeys: [{ key: "state", payloadKey: "state" }],
       });
       const dev2 = seedDevice(db, {
         name: "Light2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
         ],
         orderKeys: [{ key: "state", payloadKey: "state" }],
       });
@@ -935,13 +937,13 @@ describe("ZoneAggregator", () => {
           {
             key: "state_l1",
             type: "boolean",
-            category: "light_state",
+            category: "on_off_state",
             value: JSON.stringify("OFF"),
           },
           {
             key: "state_l2",
             type: "boolean",
-            category: "light_state",
+            category: "on_off_state",
             value: JSON.stringify("ON"),
           },
         ],
@@ -977,13 +979,13 @@ describe("ZoneAggregator", () => {
       const light = seedDevice(db, {
         name: "Light",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
       const solar = seedDevice(db, {
         name: "SolarRelay",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
 
@@ -1137,7 +1139,7 @@ describe("ZoneAggregator", () => {
       const dev1 = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
       const eq1 = equipmentManager.create({
@@ -1151,7 +1153,7 @@ describe("ZoneAggregator", () => {
       const dev2 = seedDevice(db, {
         name: "Light2",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("OFF") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("OFF") },
         ],
       });
       const eq2 = equipmentManager.create({
@@ -1463,7 +1465,7 @@ describe("ZoneAggregator", () => {
       const devLight = seedDevice(db, {
         name: "Light1",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: JSON.stringify("ON") },
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
         ],
       });
 
@@ -1525,6 +1527,16 @@ describe("ZoneAggregator", () => {
       return { dev, eq };
     }
 
+    it("leaves a home battery out, a stray power reading included (spec 258)", () => {
+      const zone = zoneManager.create({ name: "Garage" });
+      seedMeter(zone.id, { name: "Feed", watts: "39.4" });
+      seedMeter(zone.id, { name: "Batterie", watts: "2000", type: "home_battery" });
+
+      aggregator.computeAll();
+
+      expect(aggregator.getByZoneId(zone.id)?.powerTotal).toBe(39);
+    });
+
     it("sums one submeter's live power", () => {
       const zone = zoneManager.create({ name: "Gite" });
       seedMeter(zone.id, { name: "Feed", watts: "39.4" });
@@ -1583,7 +1595,7 @@ describe("ZoneAggregator", () => {
       const dev = seedDevice(db, {
         name: "Plug",
         dataKeys: [
-          { key: "state", type: "boolean", category: "light_state", value: "true" },
+          { key: "state", type: "boolean", category: "on_off_state", value: "true" },
           { key: "power", type: "number", category: "power", value: "62.5" },
         ],
       });

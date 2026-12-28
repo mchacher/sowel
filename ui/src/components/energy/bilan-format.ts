@@ -12,6 +12,7 @@ import type {
   TariffPrices,
 } from "../../types";
 import { formatCurrency, formatNumber, formatPercent } from "../../lib/format";
+import { houseImport, statedWh } from "./battery-figures";
 import { formatEur, formatWh } from "./format";
 import type { Translate } from "../../i18n/translate";
 
@@ -196,7 +197,7 @@ export function energyLabel(
 }
 
 export interface EnergyPart {
-  key: "hp" | "hc" | "solar";
+  key: "hp" | "hc" | "battery" | "solar";
   wh: number;
   label: string;
   value: string;
@@ -205,7 +206,12 @@ export interface EnergyPart {
 /**
  * The kWh column (FR3): the total, the parts of the bar (peak and off-peak
  * from the grid, then the solar used on site), and the sentence under them.
+ * The parts add up to the total.
  * Without production the solar part and its half of the sentence are left out.
+ *
+ * Spec 258: with a home battery, the part it gave back comes before the sun.
+ * What charged it from the grid is bought, but the house has not used it yet: it
+ * is in neither the total nor its parts, and the sentence says how much it was.
  */
 export function energyLines(
   energy: BilanEnergy,
@@ -214,19 +220,59 @@ export function energyLines(
   t: Translate,
 ): { total: string; parts: EnergyPart[]; sentence: string } {
   const gridWh = energy.gridHpWh + energy.gridHcWh;
+  // Every Wh given back is a part, or the others would not reach the total.
+  const givenBack = (energy.batteryWh ?? 0) > 0 ? energy.batteryWh! : null;
+  const bought = statedWh(energy.batteryFromGridWh);
   const part = (key: EnergyPart["key"], wh: number, label: string): EnergyPart => ({
     key,
     wh,
     label,
     value: formatWh(wh, locale),
   });
-  // Short labels: three columns fit a 390 px phone.
+  // Short labels: three columns fit a 390 px phone, four do with a battery.
   const parts = [
-    part("hp", energy.gridHpWh, t("energy.bilan.energy.peak")),
-    part("hc", energy.gridHcWh, t("energy.bilan.energy.offPeak")),
+    part(
+      "hp",
+      houseImport(energy.gridHpWh, energy.batteryFromGridHpWh),
+      t("energy.bilan.energy.peak"),
+    ),
+    part(
+      "hc",
+      houseImport(energy.gridHcWh, energy.batteryFromGridHcWh),
+      t("energy.bilan.energy.offPeak"),
+    ),
+    ...(givenBack !== null ? [part("battery", givenBack, t("energy.bilan.energy.battery"))] : []),
     ...(hasProduction ? [part("solar", energy.solarWh, t("energy.bilan.energy.solar"))] : []),
   ];
   const grid = formatWh(gridWh, locale);
+  if (givenBack !== null || bought !== null) {
+    // "Without the grid" is net of the charge: energy bought last night and
+    // used this evening was bought all the same.
+    const own = Math.max(0, energy.solarWh + (givenBack ?? 0) - (bought ?? 0));
+    const share = energy.consumedWh > 0 ? (own / energy.consumedWh) * 100 : 0;
+    const paid = [
+      t("energy.bilan.energy.fromGrid", { grid }),
+      ...(bought !== null
+        ? [t("energy.bilan.energy.forBattery", { wh: formatWh(bought, locale) })]
+        : []),
+    ].join(", ");
+    const said = [
+      ...(givenBack !== null
+        ? [t("energy.bilan.energy.givenBack", { wh: formatWh(givenBack, locale) })]
+        : []),
+      ...(hasProduction
+        ? [t("energy.bilan.energy.direct", { wh: formatWh(energy.solarWh, locale) })]
+        : []),
+    ].join(", ");
+    const free = hasProduction
+      ? t("energy.bilan.energy.withoutGrid", { said, share: formatPercent(share, { locale }) })
+      : said && `${said}.`;
+    return {
+      total: formatWh(energy.consumedWh, locale),
+      parts,
+      sentence: [`${paid}.`, free].filter(Boolean).join(" "),
+    };
+  }
   if (!hasProduction) {
     return { total: grid, parts, sentence: t("energy.bilan.energy.gridOnly", { grid }) };
   }

@@ -26,7 +26,7 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
       order("max_power", { category: undefined }), // config order, ignored
     ];
     const datas = [
-      data("state", { type: "boolean", category: "light_state", value: "ON" }),
+      data("state", { type: "boolean", category: "on_off_state", value: "ON" }),
       data("power", { category: "power", value: 42 }),
       data("energy", { category: "energy", value: 1.5 }),
       data("voltage", { category: "voltage", value: 238 }),
@@ -42,7 +42,7 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
 
   it("bare relay (state only) → no metering attached", () => {
     const orders = [order("state", { category: "light_toggle" })];
-    const datas = [data("state", { type: "boolean", category: "light_state", value: "OFF" })];
+    const datas = [data("state", { type: "boolean", category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("switch", datas, orders);
     expect(result[0].dataKeys).toEqual(["state"]);
   });
@@ -53,8 +53,8 @@ describe("computeBindingCandidates — metering switch (spec 129)", () => {
       order("state_right", { category: "light_toggle" }),
     ];
     const datas = [
-      data("state_left", { type: "boolean", category: "light_state" }),
-      data("state_right", { type: "boolean", category: "light_state" }),
+      data("state_left", { type: "boolean", category: "on_off_state" }),
+      data("state_right", { type: "boolean", category: "on_off_state" }),
       data("power", { category: "power", value: 10 }),
     ];
     const result = computeBindingCandidates("switch", datas, orders);
@@ -72,7 +72,7 @@ describe("computeBindingCandidates — light_onoff accepts boolean relays", () =
       order("state", { type: "boolean", category: "light_toggle" }),
       order("power_on_behavior", { type: "enum", enumValues: ["off", "previous", "on"] }),
     ];
-    const datas = [data("state", { type: "boolean", category: "light_state", value: "OFF" })];
+    const datas = [data("state", { type: "boolean", category: "on_off_state", value: "OFF" })];
     const result = computeBindingCandidates("light_onoff", datas, orders);
     expect(result).toHaveLength(1);
     expect(result[0].orderKeys).toEqual(["state"]);
@@ -81,7 +81,7 @@ describe("computeBindingCandidates — light_onoff accepts boolean relays", () =
 
   it("ON/OFF enum `state` still yields a candidate (Tasmota)", () => {
     const orders = [order("state", { type: "enum", enumValues: ["ON", "OFF"] })];
-    const datas = [data("state", { type: "enum", category: "light_state" })];
+    const datas = [data("state", { type: "enum", category: "on_off_state" })];
     const result = computeBindingCandidates("light_onoff", datas, orders);
     expect(result).toHaveLength(1);
   });

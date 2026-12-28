@@ -32,6 +32,7 @@ import {
   Power,
   Battery,
   BatteryCharging,
+  BatteryMedium,
   EvCharger,
   Signal,
   Wifi,
@@ -327,6 +328,7 @@ export const ICON_MAP: Record<string, LucideIcon> = {
   Power,
   Battery,
   BatteryCharging,
+  BatteryMedium,
   EvCharger,
   Signal,
   Wifi,
@@ -408,6 +410,7 @@ const EQUIPMENT_DEFAULT_ICONS: Partial<Record<EquipmentType, string>> = {
   display: "Monitor",
   vmc: "Fan",
   ups: "BatteryCharging",
+  home_battery: "BatteryMedium",
   ev_charger: "EvCharger",
   electric_vehicle: "Car",
 };

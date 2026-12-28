@@ -26,7 +26,7 @@ describe("isTimedCommandEligible (spec 174 FR-11)", () => {
   });
 
   it("accepts a light through its own mirror reading", () => {
-    const light = equipment(["state"], [{ alias: "state", category: "light_state" }]);
+    const light = equipment(["state"], [{ alias: "state", category: "on_off_state" }]);
     expect(isTimedCommandEligible(light, "state")).toBe(true);
   });
 

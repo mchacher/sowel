@@ -102,7 +102,7 @@ type DataCategory =
   | "luminosity"
   | "contact_door"
   | "contact_window"
-  | "light_state"
+  | "on_off_state" // on or off, a boolean, on any equipment, lamps included (spec 264)
   | "light_brightness"
   | "light_color_temp"
   | "light_color"

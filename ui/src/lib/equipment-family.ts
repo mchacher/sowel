@@ -68,6 +68,7 @@ export const TYPE_SECTION: Record<EquipmentType, SectionId> = {
   ups: "energy",
   ev_charger: "energy",
   electric_vehicle: "energy",
+  home_battery: "energy",
   // A camera observes; it commands nothing.
   sensor: "sensors",
   weather: "sensors",

@@ -1061,22 +1061,22 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
   let deviceStatus: "online" | "offline";
   let integrationStatus: "connected" | "disconnected";
   let executed: [string, unknown][];
-  /** What the TV itself publishes under `power`. */
+  /** Whether the TV says it is on, under its key `onoff`. */
   let tvPower: boolean;
   /** The device whose watts are bound as `power`: a plug, or the TV itself. */
   let wattsFrom: "plug" | "tv";
-  /** The key of the TV's on/off order; its reading is always `power`. */
+  /** The key of the TV's on/off order. */
   let orderKey: string;
 
   const equipmentManager = {
     getById: (id: string) => ({ id, name: "TV", type: "media_player" }),
     getDataBindingsWithValues: () => [
-      { alias: "on", key: "power", value: tvPower, type: "boolean", deviceId: "tv" },
+      { alias: "state", key: "onoff", value: tvPower, type: "boolean", deviceId: "tv" },
       { alias: "power", value: 80, type: "number", deviceId: wattsFrom },
       { alias: "volume", value: 10, type: "number", deviceId: "tv" },
     ],
     getOrderBindingsWithDetails: () => [
-      { alias: "power", key: orderKey, category: "toggle_power", deviceId: "tv" },
+      { alias: "state", key: orderKey, category: "toggle_power", deviceId: "tv" },
       { alias: "volume", key: "volume", category: "set_volume", deviceId: "tv" },
       { alias: "key", key: "key", category: "media_key", deviceId: "tv" },
     ],
@@ -1094,7 +1094,7 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
       sourceDeviceId: id,
     }),
     getDeviceDataValue: (_integration: string, id: string, key: string) =>
-      id === "tv" && key === "power" ? tvPower : null,
+      id === "tv" && key === "onoff" ? tvPower : null,
   } as unknown as DeviceManager;
 
   const integrationRegistry = {
@@ -1141,7 +1141,7 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
     integrationStatus = "connected";
     tvPower = false;
     wattsFrom = "plug";
-    orderKey = "power";
+    orderKey = "onoff";
     eventBus.on((event) => {
       emitted.push(event);
     });
@@ -1170,20 +1170,20 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
     integrationStatus = "disconnected";
     order("failed", "key", "digit_5");
     order("failed", "volume", 15);
-    order("failed", "power", true);
+    order("failed", "state", true);
     vi.advanceTimersByTime(5_000);
     comeBack();
-    expect(executed).toEqual([["power", true]]);
+    expect(executed).toEqual([["state", true]]);
   });
 
   it("sends neither a key nor a volume again when the TV comes back, only power", () => {
     deviceStatus = "offline";
     order("executed", "key", "digit_5");
     order("executed", "volume", 15);
-    order("executed", "power", true);
+    order("executed", "state", true);
     vi.advanceTimersByTime(600_000);
     comeBack();
-    expect(executed).toEqual([["power", true]]);
+    expect(executed).toEqual([["state", true]]);
   });
 
   it("still confirms a volume, and alarms when it never shows", () => {
@@ -1207,20 +1207,17 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
   const report = (value: boolean) => {
     tvPower = value;
     eventBus.emit({
-      type: "device.data.updated",
-      deviceId: "tv",
-      deviceName: "TV",
-      dataId: "dd-1",
-      key: "power",
+      type: "equipment.data.changed",
+      equipmentId: "eq-tv",
+      alias: "state",
       value,
       previous: !value,
-      timestamp: "2026-12-27T20:00:00Z",
-    } as EngineEvent);
+    });
   };
 
   describe.each([
-    ["power", "plug"],
-    ["power", "tv"],
+    ["onoff", "plug"],
+    ["onoff", "tv"],
     ["switch", "plug"],
     ["switch", "tv"],
   ] as const)("order key `%s`, watts from the %s", (key, source) => {
@@ -1231,31 +1228,31 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
 
     it("confirms power from the TV's on/off state, and alarms without it", () => {
       for (const value of [true, false]) {
-        order("executed", "power", value);
+        order("executed", "state", value);
         report(value);
         vi.advanceTimersByTime(120_000);
         expect(alarms()).toHaveLength(0);
       }
-      order("executed", "power", true);
+      order("executed", "state", true);
       vi.advanceTimersByTime(120_000);
       expect(alarms()).toHaveLength(1);
     });
 
     it("sends power again when the TV comes back", () => {
       deviceStatus = "offline";
-      order("executed", "power", true);
+      order("executed", "state", true);
       vi.advanceTimersByTime(600_000);
       comeBack();
-      expect(executed).toEqual([["power", true]]);
+      expect(executed).toEqual([["state", true]]);
     });
 
     it("confirms a held power order once replayed", async () => {
       integrationStatus = "disconnected";
-      order("failed", "power", true);
+      order("failed", "state", true);
       vi.advanceTimersByTime(5_000);
       comeBack();
-      expect(executed).toEqual([["power", true]]);
-      replayed("power", true);
+      expect(executed).toEqual([["state", true]]);
+      replayed("state", true);
       report(true);
       await vi.advanceTimersByTimeAsync(120_000);
       expect(alarms()).toHaveLength(0);
@@ -1263,7 +1260,7 @@ describe("OrderConfirmationTracker — media player (spec 256)", () => {
 
     it("alarms on a held power order while the integration stays away", () => {
       integrationStatus = "disconnected";
-      order("failed", "power", true);
+      order("failed", "state", true);
       vi.advanceTimersByTime(120_000);
       expect(alarms()).toHaveLength(1);
       report(true);

@@ -76,7 +76,7 @@ function rangesOf(queries: string[]): Array<[string, string]> {
 
 const power = [{ alias: "power", category: "power", value: 0 }];
 const energy = [{ alias: "energy", category: "energy", value: 100 }];
-const state = [{ alias: "state", category: "light_state", value: "ON" }];
+const state = [{ alias: "state", category: "on_off_state", value: "ON" }];
 
 function managerWith(
   equipments: Array<{ id: string; type: string; dataBindings: unknown[] }>,

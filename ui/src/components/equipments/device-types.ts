@@ -1,10 +1,13 @@
 import type { DataCategory, DeviceData, DeviceOrder, EquipmentType } from "../../types";
 import { CANDIDATE_BASED_TYPES, computeBindingCandidates } from "../../lib/binding-candidates";
+import { homeBatteryPowerDevice, isHomeBatteryDevice } from "../../lib/home-battery-contract";
 import { isElectricVehicleDevice } from "../../lib/electric-vehicle-contract";
 import { isEvChargerDevice, isMeteredChargerDevice } from "../../lib/ev-charger-contract";
 import { isMediaPlayerDevice } from "../../lib/media-player-contract";
 import { isThermostatDevice } from "../../lib/thermostat-contract";
 import { EQUIPMENT_TYPE_CATEGORIES, TYPE_LABELS } from "./equipment-type-meta";
+import { bindsOnOffOf, hasOwnOnOff } from "../../lib/own-on-off";
+import { isCycleMachine } from "../../lib/cycle-machine-contract";
 
 // Which equipment a device can become: asked by type when an equipment is
 // created, and by device when one arrives (spec 243).
@@ -50,6 +53,8 @@ export function looksLikeWaterValve(device: Pick<Described, "data">): boolean {
 /** Can this device make an equipment of this type? */
 export function isCompatibleDevice(type: EquipmentType, device: Described): boolean {
   const { data, orders = [] } = device;
+  // Spec 258: a level alone is no battery: it goes with a meter, in the form.
+  if (type === "home_battery" && !homeBatteryPowerDevice([device])) return false;
   if (CANDIDATE_BASED_TYPES.has(type)) {
     return computeBindingCandidates(type, data, orders).length > 0;
   }
@@ -72,7 +77,13 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   const keys = EQUIPMENT_TYPE_DATA_KEYS[type];
   if (keys) return data.some((d) => keys.includes(d.key));
   const categories = EQUIPMENT_TYPE_CATEGORIES[type];
-  return !categories?.length || data.some((d) => categories.includes(d.category));
+  if (!categories?.length || data.some((d) => categories.includes(d.category))) return true;
+  // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
+  return (
+    isCycleMachine(type) &&
+    data.some((d) => d.category === "on_off_state") &&
+    bindsOnOffOf(type, device, [device])
+  );
 }
 
 const RELAY: EquipmentType[] = ["switch", "light_onoff", "heater", "water_heater"];
@@ -89,6 +100,7 @@ const GUESSES: [
   [["thermostat"], (d) => isThermostatDevice(d.data, d.orders ?? [])],
   [["ev_charger"], (d) => isEvChargerDevice(d.data, d.orders ?? [])],
   [["electric_vehicle"], (d) => isElectricVehicleDevice(d.data, d.orders ?? [])],
+  [["home_battery"], (d) => isHomeBatteryDevice(d.data)],
   [["camera"], (_, has) => has("camera_snapshot_url", "camera_stream_url", "camera_monitoring")],
   [["ups"], (_, has) => has("ups_status")],
   [["media_player"], (d) => isMediaPlayerDevice(d.data, d.orders ?? [])],
@@ -101,7 +113,8 @@ const GUESSES: [
   [["shutter", "awning"], (_, has) => has("shutter_position")],
   [["light_color"], (_, has) => has("light_color")],
   [["light_dimmable"], (_, has) => has("light_brightness")],
-  [RELAY, (_, has) => has("light_state")],
+  // Spec 264 — a TV's on/off is its own, and a reading nothing switches is no relay.
+  [RELAY, (d, has) => has("on_off_state") && !hasOwnOnOff(d) && !!d.orders?.length],
   [["button"], (_, has) => has("action")],
   [["weather"], (_, has) => has("rain", "wind")],
   [["sensor"], (d) => isCompatibleDevice("sensor", d)],
@@ -117,4 +130,16 @@ export function suggestedTypes(device: Described): EquipmentType[] {
     (type) => !guessed.includes(type) && isCompatibleDevice(type, device),
   );
   return guessed.length + rest.length > 0 ? [...guessed, ...rest] : ["sensor"];
+}
+
+/** The types this house cannot have again. A disabled battery leaves its place. */
+export function takenTypes(
+  equipments: readonly { type: EquipmentType; enabled: boolean }[],
+): Set<EquipmentType> {
+  const has = (type: EquipmentType) => equipments.some((e) => e.type === type);
+  const taken = new Set<EquipmentType>(
+    (["main_energy_meter", "energy_production_meter"] as const).filter(has),
+  );
+  if (equipments.some((e) => e.type === "home_battery" && e.enabled)) taken.add("home_battery");
+  return taken;
 }

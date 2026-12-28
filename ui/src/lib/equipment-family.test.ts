@@ -25,6 +25,7 @@ const EXPECTED: Record<string, EquipmentType[]> = {
     "ups",
     "ev_charger",
     "electric_vehicle",
+    "home_battery",
   ],
   sensors: ["sensor", "weather", "weather_forecast", "camera"],
   media: ["media_player"],

@@ -10,6 +10,7 @@ import { flattenZonesWithPath, withoutAnnexZones } from "../../lib/zone-path";
 import { FIELD_LABEL } from "../ui/text-roles";
 import { apiErrorText } from "../../lib/api-error";
 import { btnPrimary, btnSecondary } from "../ui/buttons";
+import type { HomeBatteryChoice } from "./HomeBatteryDevices";
 
 const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "light_onoff", labelKey: "equipments.type.light_onoff" },
@@ -31,6 +32,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "energy_meter", labelKey: "equipments.type.energy_meter" },
   { value: "main_energy_meter", labelKey: "equipments.type.main_energy_meter" },
   { value: "energy_production_meter", labelKey: "equipments.type.energy_production_meter" },
+  { value: "home_battery", labelKey: "equipments.type.home_battery" },
   { value: "solar_panel", labelKey: "equipments.type.solar_panel" },
   { value: "media_player", labelKey: "equipments.type.media_player" },
   { value: "washing_machine", labelKey: "equipments.type.washing_machine" },
@@ -47,7 +49,12 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
 
-// Its texts stay out of the first load, which holds this form (#1187).
+// Their texts stay out of the first load, which holds this form (#1187).
+const HomeBatteryDevices = lazy(() =>
+  importWithReload(() => import("./HomeBatteryDevices")).then((m) => ({
+    default: m.HomeBatteryDevices,
+  })),
+);
 const NotifySwitch = lazy(() =>
   importWithReload(() => import("../cameras/CameraNotify")).then((m) => ({
     default: m.NotifySwitch,
@@ -72,6 +79,8 @@ interface EquipmentFormProps {
     candidateByDevice?: Record<string, string>;
     /** Spec 251: a new camera whose detections notify. */
     notifyDetections?: boolean;
+    /** Spec 258: a battery whose meter reads the other way round. */
+    invertDirection?: boolean;
   }) => Promise<void>;
   onClose: () => void;
   boundDeviceIds?: Set<string>;
@@ -103,6 +112,7 @@ export function EquipmentForm({
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
   const [candidateByDevice, setCandidateByDevice] = useState<Record<string, string>>({});
   const [notifyDetections, setNotifyDetections] = useState(false);
+  const [battery, setBattery] = useState<HomeBatteryChoice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<DeviceWithData[]>([]);
@@ -117,7 +127,7 @@ export function EquipmentForm({
 
   // For pool_heat_pump, both bindings are required:
   //  - a device exposing pool_water_temperature (the PAC itself)
-  //  - a device exposing light_state — the relay driving the filtration pump,
+  //  - a device exposing on_off_state — the relay driving the filtration pump,
   //    bound read-only as `filtration_state` so the computed water temp is
   //    only trusted while water is actually flowing through the PAC sensor.
   const poolHeatPumpValidation = useMemo(() => {
@@ -126,7 +136,7 @@ export function EquipmentForm({
     const hasPac = selected.some((d) =>
       d.data.some((x) => x.category === "pool_water_temperature"),
     );
-    const hasRelay = selected.some((d) => d.data.some((x) => x.category === "light_state"));
+    const hasRelay = selected.some((d) => d.data.some((x) => x.category === "on_off_state"));
     return { ok: hasPac && hasRelay, hasPac, hasRelay };
   }, [type, allDevices, selectedDeviceIds]);
 
@@ -164,6 +174,7 @@ export function EquipmentForm({
         selectedDeviceIds,
         candidateByDevice,
         ...(canDetect && notifyDetections && { notifyDetections: true }),
+        ...(type === "home_battery" && battery?.invertDirection && { invertDirection: true }),
       });
       onClose();
     } catch (err) {
@@ -178,6 +189,18 @@ export function EquipmentForm({
       e.preventDefault();
     }
   };
+
+  const deviceSelector = (
+    <DeviceSelector
+      equipmentType={type}
+      selectedDeviceIds={selectedDeviceIds}
+      onSelectionChange={setSelectedDeviceIds}
+      onCandidateChange={setCandidateByDevice}
+      boundDeviceIds={boundDeviceIds}
+      boundOrderKeysByDevice={boundOrderKeysByDevice}
+      boundDataKeysByDevice={boundDataKeysByDevice}
+    />
+  );
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
@@ -252,20 +275,24 @@ export function EquipmentForm({
               </>
             )}
 
-            {step === "devices" && (
+            {step === "devices" && type === "home_battery" && (
+              <Suspense fallback={null}>
+                <HomeBatteryDevices
+                  deviceIds={selectedDeviceIds}
+                  candidateByDevice={candidateByDevice}
+                  onChoice={setBattery}
+                >
+                  {deviceSelector}
+                </HomeBatteryDevices>
+              </Suspense>
+            )}
+
+            {step === "devices" && type !== "home_battery" && (
               <>
                 <p className="text-small text-text-secondary">
                   {t("equipments.form.deviceInstruction")}
                 </p>
-                <DeviceSelector
-                  equipmentType={type}
-                  selectedDeviceIds={selectedDeviceIds}
-                  onSelectionChange={setSelectedDeviceIds}
-                  onCandidateChange={setCandidateByDevice}
-                  boundDeviceIds={boundDeviceIds}
-                  boundOrderKeysByDevice={boundOrderKeysByDevice}
-                  boundDataKeysByDevice={boundDataKeysByDevice}
-                />
+                {deviceSelector}
                 {canDetect && (
                   <div className="border-t border-border-light pt-4">
                     <Suspense fallback={null}>
@@ -297,7 +324,13 @@ export function EquipmentForm({
                 <button
                   type="button"
                   onClick={handleCreate}
-                  disabled={!name.trim() || !zoneId || saving || !poolHeatPumpValidation.ok}
+                  disabled={
+                    !name.trim() ||
+                    !zoneId ||
+                    saving ||
+                    !poolHeatPumpValidation.ok ||
+                    (type === "home_battery" && battery === null)
+                  }
                   className={btnPrimary}
                 >
                   {saving ? t("common.creating") : initial ? t("common.save") : t("common.create")}

@@ -98,6 +98,8 @@ import {
   upsStatusKey,
   upsStatusOf,
 } from "../equipments/upsStatus";
+import { HOME_BATTERY_COLOR, homeBatteryWords, readHomeBattery } from "../../lib/home-battery";
+import { HomeBatteryIcon } from "../icons/HomeBatteryIcon";
 
 interface MobileWidgetCardProps {
   widget: DashboardWidget;
@@ -656,11 +658,11 @@ function useMobileState(
   if (equipment.type === "water_heater") {
     const waterTemp = equipment.dataBindings.find((db) => db.alias === "water_temperature");
     const tempValue = typeof waterTemp?.value === "number" ? waterTemp.value : null;
-    // Spec 152 — reflect the bound channel: the main on/off (light_state) when
+    // Spec 152 — reflect the bound channel: the main on/off (on_off_state) when
     // present, else the dedicated solar channel (solar_state) for a heater on
-    // permanent mains. `isOn` (light_state only) would read OFF forever there.
+    // permanent mains. `isOn` (on_off_state only) would read OFF forever there.
     const channelState =
-      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "light_state") ??
+      equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state") ??
       equipment.dataBindings.find(
         (db) => db.category === "solar_state" || db.alias === "solar_state",
       );
@@ -680,6 +682,42 @@ function useMobileState(
     return {
       icon: renderWidgetStateIcon(widget.icon, <WaterValveWidgetIcon open={isOn} />),
       stateLines: [isOn ? t("water.open") : t("water.closed")],
+    };
+  }
+
+  if (equipment.type === "home_battery") {
+    // Spec 258 — two short lines, as for a car: joined in one, « En décharge,
+    // 1,1 kW, 81 % » is cut off on a half-width card.
+    const battery = readHomeBattery(equipment, now);
+    const words = homeBatteryWords(battery, t);
+    // The age alone when silent: « mesure ancienne, il y a 16 min » is too long.
+    const age = words.outdated
+      ? t("reading.ago", { age: formatRelative(battery.reportedAt, t) })
+      : null;
+    const detail = [age, words.level].filter(Boolean).join(", ");
+    return {
+      icon: renderWidgetStateIcon(
+        widget.icon,
+        <HomeBatteryIcon
+          battery={battery}
+          size={96}
+          strokeWidth={1.2}
+          style={{ color: HOME_BATTERY_COLOR }}
+        />,
+      ),
+      stateLines: [],
+      footer: (
+        <>
+          <span className="text-caption font-semibold text-text tabular-nums truncate max-w-full">
+            {[words.state, words.power].filter(Boolean).join(" ")}
+          </span>
+          {detail && (
+            <span className="text-micro text-text-secondary tabular-nums truncate max-w-full">
+              {detail}
+            </span>
+          )}
+        </>
+      ),
     };
   }
 

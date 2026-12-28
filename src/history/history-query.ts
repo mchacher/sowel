@@ -210,7 +210,10 @@ from(bucket: "${bucket}")
   if (resolution === "raw") {
     // Raw data — higher limits for discrete state and power data over long ranges
     const limit = isDiscrete ? 2000 : 2500;
+    // One line whatever the category was: it is a tag, so a point renamed by an
+    // update starts a new series (spec 264).
     query += `
+  |> group()
   |> sort(columns: ["_time"])
   |> limit(n: ${limit})`;
   } else if (isRainLike(category)) {
@@ -263,6 +266,9 @@ export function buildLastBeforeQuery(params: {
   |> filter(fn: (r) => r.equipmentId == "${fluxStr(equipmentId)}")
   |> filter(fn: (r) => r.alias == "${fluxStr(alias)}")
   |> filter(fn: (r) => r._field == "value_number")
+  |> last()
+  |> group()
+  |> sort(columns: ["_time"])
   |> last()`;
 }
 

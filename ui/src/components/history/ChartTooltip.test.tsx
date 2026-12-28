@@ -26,7 +26,7 @@ const temp: TooltipSeries = {
 const state: TooltipSeries = {
   id: "eq2:state",
   alias: "state",
-  category: "light_state",
+  category: "on_off_state",
   deviceName: "Relay",
   sameCategoryCount: 1,
   equipmentName: "Chauffe-eau",

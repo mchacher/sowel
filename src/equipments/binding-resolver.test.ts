@@ -71,14 +71,14 @@ describe("findDataByCategory", () => {
 
   it("falls back to alias when category is missing", () => {
     const bindings = [{ alias: "state", category: undefined }];
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 
   it("prefers category over alias when both match (spec 110 invariant)", () => {
-    // A light_onoff bound through z2m: alias="state" and category="light_state".
+    // A light_onoff bound through z2m: alias="state" and category="on_off_state".
     // Both filters match; we must consistently pick the category-resolved one.
-    const bindings = [{ alias: "state", category: "light_state" as const }];
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    const bindings = [{ alias: "state", category: "on_off_state" as const }];
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 });
 
@@ -104,12 +104,12 @@ describe("solar channel resolution (spec 152)", () => {
     ).toBeUndefined();
   });
 
-  it("resolves solar_state data distinctly from the main light_state", () => {
+  it("resolves solar_state data distinctly from the main on_off_state", () => {
     const bindings = [
-      { alias: "state", category: "light_state" as const },
+      { alias: "state", category: "on_off_state" as const },
       { alias: "solar_state", category: "solar_state" as const },
     ];
     expect(findDataByCategory(bindings, ["solar_state"], ["solar_state"])).toEqual(bindings[1]);
-    expect(findDataByCategory(bindings, ["light_state"], ["state"])).toEqual(bindings[0]);
+    expect(findDataByCategory(bindings, ["on_off_state"], ["state"])).toEqual(bindings[0]);
   });
 });

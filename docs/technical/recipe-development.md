@@ -416,6 +416,8 @@ The `ctx` object injected into `validate()` and `createInstance()` provides:
 
 Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: only the former tells Sowel which recipe sent the order, so the Activity feed can name it (issue #1122).
 
+On or off is the category `on_off_state` on every equipment, lamps included (spec 264). It was `light_state` before Sowel 1.109.0. A recipe whose manifest does not ask for `"sowelVersion": ">=1.109.0"` still reads `light_state` from `equipmentManager`, so an older recipe keeps working: once you ask for 1.109.0, read `on_off_state`.
+
 ### Today's extremes of a thermometer (spec 211)
 
 Every thermometer carries today's minimum and maximum as computed data, `<alias>_min_today` and `<alias>_max_today` (°C), read like any other value of the equipment. They reset at local midnight and are absent until the first sample of the day.
@@ -492,7 +494,10 @@ Denials are typed: `not-profiled`, `equipment-already-claimed`,
 read-only snapshot (`enabled`, `availableSurplusW`, `grants`). `availableSurplusW`
 is the true signed grid balance in watts (positive = exporting/surplus, negative
 = importing/deficit), not a reservation total, so it dips as your own granted
-load draws.
+load draws. In a house with a home battery it is the battery's power minus the
+grid's: what charges the battery counts as surplus. A recipe that switches a load
+on this figure alone ignores the place the user gave the battery, and may take
+the sun meant for it. Claim capacity instead: the arbiter applies that order.
 
 Rules for authors (spec 140, enforced socially and audited by the core):
 

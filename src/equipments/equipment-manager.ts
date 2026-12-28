@@ -41,6 +41,8 @@ import {
   MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
+import { currentCategory } from "../shared/legacy-on-off.js";
+import { bindsOnOffOf } from "../shared/own-on-off.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -66,10 +68,20 @@ import {
 } from "../shared/cycle-machine-contract.js";
 import {
   MEDIA_PLAYER_CATEGORY_ALIASES,
+  MEDIA_PLAYER_DATA_CATEGORIES,
+  MEDIA_PLAYER_ORDER_CATEGORIES,
   mediaPlayerAlias,
 } from "../shared/media-player-contract.js";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../shared/ev-charger-contract.js";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../shared/electric-vehicle-contract.js";
+import {
+  HOME_BATTERY_CATEGORY_ALIASES,
+  homeBatteryPowerDevice,
+  homeBatteryValue,
+  isHomeBatteryPower,
+  meterReadings,
+} from "../shared/home-battery-contract.js";
+import { findHomeBattery } from "../shared/home-battery-rank.js";
 import type { Device, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
 import {
@@ -88,12 +100,13 @@ import {
 } from "./recipe-outputs.js";
 
 /**
- * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256):
+ * Equipment types whose contract binds points by category (specs 182, 183, 217, 246, 256, 258):
  * category → contract alias, applied first on auto-binding.
  */
 const CONTRACT_CATEGORY_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
   appliance: CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -144,6 +157,7 @@ const VALID_EQUIPMENT_TYPES: Set<string> = new Set([
   "ups",
   "ev_charger",
   "electric_vehicle",
+  "home_battery",
 ]);
 
 // ============================================================
@@ -156,6 +170,7 @@ interface CreateEquipmentInput {
   type: EquipmentType;
   icon?: string;
   description?: string;
+  invertDirection?: boolean;
 }
 
 interface UpdateEquipmentInput {
@@ -345,8 +360,9 @@ export class EquipmentManager {
     return {
       // Equipment CRUD
       insertEquipment: this.db.prepare(
-        `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled)
-         VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled)`,
+        `INSERT INTO equipments (id, name, zone_id, type, icon, description, enabled,
+           invert_direction)
+         VALUES (@id, @name, @zoneId, @type, @icon, @description, @enabled, @invertDirection)`,
       ),
       // Spec 230 — the annex mirror's rows.
       insertMirrorEquipment: this.db.prepare(
@@ -455,6 +471,10 @@ export class EquipmentManager {
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
       setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
       deviceDataCategory: this.db.prepare("SELECT category FROM device_data WHERE id = ?").pluck(),
+      dataOfSameDevice: this.db.prepare(
+        `SELECT id, category, type FROM device_data
+         WHERE device_id = (SELECT device_id FROM device_data WHERE id = ?)`,
+      ),
 
       // OrderBinding
       insertOrderBinding: this.db.prepare(
@@ -545,6 +565,8 @@ export class EquipmentManager {
       }
     }
 
+    if (input.type === "home_battery") this.refuseSecondHomeBattery();
+
     // Validate zone exists
     if (!this.stmts.checkZoneExists.get(input.zoneId)) {
       throw new EquipmentError(`Zone not found: ${input.zoneId}`, 404);
@@ -561,6 +583,7 @@ export class EquipmentManager {
       icon: input.icon ?? null,
       description: input.description ?? null,
       enabled: 1,
+      invertDirection: input.invertDirection ? 1 : 0,
     });
 
     const equipment = this.getById(id)!;
@@ -583,15 +606,17 @@ export class EquipmentManager {
       const src = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
       if (src) this.refuseAnnexDevice(src);
     }
+    const batteryData =
+      input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
     const equipment = this.create(input);
 
-    for (const deviceId of input.deviceIds) {
+    const devices = input.deviceIds.flatMap((deviceId) => {
       const device = this.deviceManager.getByIdWithDetails(deviceId);
-      if (!device) {
-        this.logger.warn({ deviceId }, "Device not found for auto-binding");
-        continue;
-      }
-
+      if (device) return [device];
+      this.logger.warn({ deviceId }, "Device not found for auto-binding");
+      return [];
+    });
+    for (const device of devices) {
       // Spec 153 — a VMC maps its two on/off relay channels to fixed roles
       // `low` (first channel) and `high` (second) so the speed controller can
       // resolve them; the generic per-key aliasing would collapse both to the
@@ -626,8 +651,7 @@ export class EquipmentManager {
       // and no order. A name already taken is numbered, as the UI does, so a
       // maker's point is never lost.
       const cycleMachine = isCycleMachine(input.type);
-      // Spec 256 — so does a media player: falling back to the key would give
-      // its on/off reading the alias `power`, which is watts.
+      // Spec 256 — so does a media player, with the orders its contract lists.
       const mediaPlayer = input.type === "media_player";
       const bindWithFallback = (bind: (alias: string) => void, alias: string, key: string) => {
         if (cycleMachine || mediaPlayer) {
@@ -663,21 +687,35 @@ export class EquipmentManager {
       // Bind all device data (sensors/state)
       for (const data of contractFirst(device.data)) {
         if (pilot && !pilot.dataKeys.includes(data.key)) continue;
+        if (batteryData && !batteryData.has(data.id)) continue;
         if (cycleMachine && !CYCLE_MACHINE_DATA_CATEGORIES.includes(data.category)) continue;
+        if (mediaPlayer && !MEDIA_PLAYER_DATA_CATEGORIES.includes(data.category)) continue;
+        // Spec 264 — not the relay of the plug that meters it.
+        if (data.category === "on_off_state" && !bindsOnOffOf(input.type, device, devices)) {
+          continue;
+        }
         const alias =
           vmcAlias[data.key] ??
           (cycleMachine
-            ? cycleMachineAlias(data.category, data.type)
+            ? cycleMachineAlias(data.category)
             : mediaPlayer
-              ? mediaPlayerAlias(data.category, data.type)
+              ? mediaPlayerAlias(data.category)
               : contractAlias(data.category)) ??
           data.key;
         bindWithFallback((a) => this.addDataBinding(equipment.id, data.id, a), alias, data.key);
       }
 
       // Bind all device orders (commands)
-      for (const order of cycleMachine ? [] : contractFirst(device.orders)) {
+      // Spec 258 — a home battery is read-only: it binds no order.
+      const bindsNoOrder = cycleMachine || input.type === "home_battery";
+      for (const order of bindsNoOrder ? [] : contractFirst(device.orders)) {
         if (pilot && !pilot.orderKeys.includes(order.key)) continue;
+        if (
+          mediaPlayer &&
+          !(order.category && MEDIA_PLAYER_ORDER_CATEGORIES.includes(order.category))
+        ) {
+          continue;
+        }
         const alias =
           input.type === "gate"
             ? "command"
@@ -872,6 +910,9 @@ export class EquipmentManager {
 
     const cameraNotify = this.resolveCameraNotify(id, newType, input.cameraNotify, existing);
 
+    const enabled = input.enabled ?? existing.enabled === 1;
+    if (newType === "home_battery" && enabled) this.refuseSecondHomeBattery(id);
+
     this.stmts.updateEquipment.run({
       id,
       cameraNotify,
@@ -883,8 +924,9 @@ export class EquipmentManager {
       enabled: input.enabled !== undefined ? (input.enabled ? 1 : 0) : existing.enabled,
       // Spec 183 FR5 — a vehicle is never a flexible load: the charger is.
       // Any profile is cleared, including one carried over from another type.
+      // Spec 258 — nor is a home battery: Sowel does not command it.
       energyProfile:
-        (input.type ?? existing.type) === "electric_vehicle"
+        newType === "electric_vehicle" || newType === "home_battery"
           ? null
           : input.energyProfile !== undefined
             ? input.energyProfile === null
@@ -968,6 +1010,73 @@ export class EquipmentManager {
     this.eventBus.emit({ type: "equipment.updated", equipment });
     this.emitUpdated(chargers);
     return equipment;
+  }
+
+  /**
+   * Spec 258: the ids of what these devices give a battery, the form's own rule
+   * (`computeBindingCandidates`, then one power for all). Refused without a
+   * power: such a battery would stop the arbiter and say nothing.
+   */
+  private homeBatteryData(deviceIds: readonly string[]): Set<string> {
+    const devices = deviceIds.flatMap((id) => this.deviceManager.getByIdWithDetails(id) ?? []);
+    const source = homeBatteryPowerDevice(devices);
+    if (!source) throw new EquipmentError("None of these devices measures a battery's power", 400);
+    const ids = new Set<string>();
+    for (const device of devices) {
+      // Of a meter with several powers, the first that is free.
+      const candidates = computeBindingCandidates("home_battery", device.data, []);
+      const isFree = (key: string) =>
+        !device.data.some((d) => d.key === key && this.otherReader("home_battery", d.id));
+      const keys = (candidates.find((c) => isFree(c.id)) ?? candidates[0])?.dataKeys ?? [];
+      for (const d of device.data) {
+        if (!keys.includes(d.key) || (device !== source && isHomeBatteryPower(d))) continue;
+        this.refuseSharedBatteryMeter("home_battery", d.id);
+        ids.add(d.id);
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Spec 258: the meter on the battery's cable feeds the battery alone. Bound to
+   * another equipment too, by its power or its energy counter, the charge would
+   * count as something the house uses.
+   */
+  private refuseSharedBatteryMeter(type: EquipmentType, deviceDataId: string): void {
+    const other = this.otherReader(type, deviceDataId);
+    if (other) {
+      throw new EquipmentError(`This meter already feeds an equipment: ${other.name}`, 409);
+    }
+  }
+
+  /** Who reads the same cable, for a battery an equipment that is not one, and the reverse. */
+  private otherReader(type: EquipmentType, deviceDataId: string): Equipment | null {
+    const data = this.stmts.dataOfSameDevice.all(deviceDataId) as {
+      id: string;
+      category: string;
+      type: string;
+    }[];
+    const power = data.find(
+      (d) =>
+        d.category === "power" &&
+        d.type === "number" &&
+        meterReadings(data, d).some((r) => r.id === deviceDataId),
+    );
+    if (!power) return null;
+    for (const { id } of meterReadings(data, power)) {
+      const readers = this.stmts.getDataBindingsByDeviceData.all(id) as DataBindingRow[];
+      for (const { equipment_id } of readers) {
+        const other = this.getById(equipment_id);
+        if (other && (other.type === "home_battery") !== (type === "home_battery")) return other;
+      }
+    }
+    return null;
+  }
+
+  /** Spec 258 — the energy model knows one home battery: a second enabled one is refused. */
+  private refuseSecondHomeBattery(exceptId?: string): void {
+    const other = findHomeBattery(this.getAll().filter((eq) => eq.id !== exceptId));
+    if (other) throw new EquipmentError(`A home battery already exists: ${other.name}`, 409);
   }
 
   /** Spec 193 — clear a vehicle from the chargers naming it; their ids. */
@@ -1103,9 +1212,10 @@ export class EquipmentManager {
     }
     const dataSource = this.stmts.deviceOfData.get(deviceDataId) as DeviceSourceRow | undefined;
     if (dataSource) this.refuseAnnexDevice(dataSource);
+    this.refuseSharedBatteryMeter(equipment.type, deviceDataId);
 
     // Spec 152 — a state binding added under the `solar_state` alias is tagged
-    // solar_state so it never collides with the main on/off light_state.
+    // solar_state so it never collides with the main on/off.
     const categoryOverride = this.inferDataCategory(equipment.type, alias, deviceDataId);
 
     const id = randomUUID();
@@ -1137,10 +1247,14 @@ export class EquipmentManager {
 
   getDataBindingsWithValues(equipmentId: string): DataBindingWithValue[] {
     const rows = this.stmts.getDataBindingsWithValues.all(equipmentId) as DataBindingJoinRow[];
-    const bindings = rows.map(rowToDataBindingWithValue);
+    const equipment = this.getById(equipmentId);
+    const bindings = rows.map((row) => {
+      const binding = rowToDataBindingWithValue(row);
+      binding.value = homeBatteryValue(equipment, binding.category, binding.value);
+      return binding;
+    });
 
     // Inject virtual gate state binding
-    const equipment = this.getById(equipmentId);
     if (equipment?.type === "gate") {
       const state = this.deriveGateState(equipmentId);
       bindings.unshift(this.buildGateStateBinding(equipmentId, state));
@@ -1185,8 +1299,9 @@ export class EquipmentManager {
       // And the freshness budget this reading answers to (spec 175). Power
       // only: it is the reading the four live surfaces judge, and annotating
       // the rest would invite wiring it into the spec 116 windows, which spec
-      // 175 deliberately leaves alone.
-      if (binding.category === "power") {
+      // 175 deliberately leaves alone. A home battery's power answers to the
+      // same budget (spec 258).
+      if (binding.category === "power" || binding.category === "battery_power") {
         binding.freshnessBudgetMs = this.resolvePowerBudget(
           binding,
           integrationByBindingId.get(binding.id),
@@ -1317,6 +1432,39 @@ export class EquipmentManager {
     })();
     if (repaired > 0)
       this.logger.info({ repaired }, "Temperature and humidity categories repaired");
+  }
+
+  /**
+   * Spec 264 — gives the on/off readings stored under a former name the one
+   * category, and drops the overrides that stood in for it (`appliance_state`
+   * on a thermostat, `generic` on a washer or a TV). At each startup, for the
+   * update and for the restore of an older backup. Goes with
+   * `legacy-on-off.ts`.
+   */
+  repairOnOffCategories(): void {
+    const repaired = this.db.transaction(() => {
+      let count = 0;
+      const rename = this.db.prepare(
+        "UPDATE device_data SET category = ? WHERE category = ? AND type = ?",
+      );
+      const kinds = this.db.prepare("SELECT DISTINCT category, type FROM device_data").all() as {
+        category: string;
+        type: DataType;
+      }[];
+      for (const { category, type } of kinds) {
+        const current = currentCategory(category, type);
+        if (current !== category) count += rename.run(current, category, type).changes;
+      }
+      count += this.db
+        .prepare(
+          `UPDATE data_bindings SET category_override = NULL
+           WHERE category_override IN ('appliance_state', 'generic')
+             AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
+        )
+        .run().changes;
+      return count;
+    })();
+    if (repaired > 0) this.logger.info({ repaired }, "On/off categories repaired");
   }
 
   /**
@@ -2716,6 +2864,14 @@ export class EquipmentManager {
 
     for (const binding of bindings) {
       const equipment = this.getById(binding.equipment_id);
+      const given = (v: unknown) =>
+        equipment?.type === "home_battery"
+          ? homeBatteryValue(
+              equipment,
+              binding.category_override ?? (this.stmts.deviceDataCategory.get(dataId) as string),
+              v,
+            )
+          : v;
 
       this.logger.trace(
         {
@@ -2742,8 +2898,8 @@ export class EquipmentManager {
         type: "equipment.data.changed",
         equipmentId: binding.equipment_id,
         alias: binding.alias,
-        value,
-        previous,
+        value: given(value),
+        previous: given(previous),
         ...(sourceTimestamp !== undefined && { sourceTimestamp }),
         ...(isPrivate && { private: true as const }),
       });

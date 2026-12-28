@@ -9,7 +9,7 @@ import { MediaPlayerControls } from "./MediaPlayerControls";
 
 // Spec 256 — the remote control of a media player.
 
-const on = { alias: "on", category: "generic", type: "boolean", value: true };
+const on = { alias: "state", category: "on_off_state", type: "boolean", value: true };
 const data = (category: string, value: unknown) => ({
   alias: category,
   category,
@@ -21,7 +21,7 @@ const order = (alias: string, category: string, over: object = {}) => ({
   category,
   ...over,
 });
-const power = order("power", "toggle_power");
+const power = order("state", "toggle_power");
 const keys = (...enumValues: string[]) => order("key", "media_key", { enumValues });
 const source = (...enumValues: string[]) => order("input_source", "set_input", { enumValues });
 
@@ -114,7 +114,7 @@ describe("MediaPlayerControls: what is shown", () => {
   it("a TV bound before the spec keeps its power, five sources and mute", async () => {
     const { send } = show(
       [
-        { alias: "power", category: "power", type: "boolean", value: true },
+        { alias: "power", category: "on_off_state", type: "boolean", value: true },
         data("media_input", "HDMI1"),
         data("media_mute", true),
       ],
@@ -156,7 +156,7 @@ describe("MediaPlayerControls: what is shown", () => {
     await userEvent.click(button("Turn on"));
     expect(send.mock.calls).toEqual([
       ["input_source", "Netflix"],
-      ["power", true],
+      ["state", true],
     ]);
   });
 });

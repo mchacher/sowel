@@ -15,6 +15,7 @@ import type {
 import { localDateStr } from "../shared/local-date.js";
 import type { ArbiterGainRow } from "./arbiter-gain-store.js";
 import { computeCost } from "./cost-calculator.js";
+import { gridSide, hasBatteryFigures } from "./pricing.js";
 
 // Spec 200 — the Energy Bilan, computed from what /energy/history and
 // /energy/by-usage already read. Pure: the route does the queries.
@@ -24,6 +25,10 @@ import { computeCost } from "./cost-calculator.js";
 // exactly into what was paid (its cost times the grid share) and what solar
 // avoided (its cost times the self-consumed share): bill + avoided is the sum
 // of the points' costs, by construction.
+//
+// Spec 258: with a home battery, a point is paid at its measured import, the
+// battery saves the value of what it gave less the price of its charge from the
+// grid, and the sun avoided the rest. The three add up to the point's cost.
 
 const DAY_MS = 86_400_000;
 /** A month compares only with this many days at most without data, in both
@@ -48,10 +53,18 @@ export interface PointSplit {
   share: number;
   /** The point's blended price, € per kWh. */
   rate: number;
+  /** Spec 258: only for a point with a home battery's figures. */
+  battery?: {
+    /** € it saved, net of its charge from the grid; can be negative. */
+    avoided: number;
+    /** Share of the consumption's cost paid to the grid when it was used. */
+    paidShare: number;
+  };
 }
 
 /** Split one history point into paid (grid) and avoided (solar) €. */
 export function splitPoint(p: EnergyPoint): PointSplit {
+  if (hasBatteryFigures(p)) return splitBatteryPoint(p);
   const conso = consumptionOf(p);
   if (conso <= 0) return { paidHp: 0, paidHc: 0, avoided: 0, share: 0, rate: 0 };
   // A meter skew can report more self-consumption than consumption: clamp.
@@ -66,11 +79,46 @@ export function splitPoint(p: EnergyPoint): PointSplit {
   };
 }
 
+/**
+ * Spec 258: the split of a point that carries a home battery's figures. The
+ * battery's part is measured at each tariff, so the sun's is what remains: the
+ * three are the same from hours, days or months.
+ */
+function splitBatteryPoint(p: EnergyPoint): PointSplit {
+  const conso = consumptionOf(p);
+  const paidHp = p.cost_grid_hp ?? 0;
+  const paidHc = p.cost_grid_hc ?? 0;
+  const paid = paidHp + paidHc;
+  const charge = p.cost_battery_from_grid ?? 0;
+  const saved = (p.cost_battery_to_house ?? 0) - charge;
+  return {
+    paidHp,
+    paidHc,
+    // Without sun, only the rounding of the four costs would be left.
+    avoided: p.autoconso > 0 ? Math.max(0, p.cost_total - paid - saved) : 0,
+    share: conso > 0 ? Math.min(1, Math.max(0, p.autoconso / conso)) : 0,
+    rate: conso > 0 ? (p.cost_total * 1000) / conso : 0,
+    battery: {
+      avoided: saved,
+      // What charged the battery is no meter's consumption: a usage pays its
+      // part of the import that went straight to the house.
+      paidShare: p.cost_total > 0 ? Math.min(1, Math.max(0, (paid - charge) / p.cost_total)) : 0,
+    },
+  };
+}
+
 /** Spec 207 — the Wh bought from the grid over these points: each point's
  *  consumption times its grid share (points carry the whole house, solar
- *  included). Never negative: the share is clamped. */
+ *  included), or its measured import with a home battery (spec 258). Never
+ *  negative: the share is clamped. */
 export function gridWhOf(points: EnergyPoint[]): number {
-  return points.reduce((s, p) => s + consumptionOf(p) * (1 - splitPoint(p).share), 0);
+  return points.reduce((s, p) => {
+    if (hasBatteryFigures(p)) {
+      const grid = gridSide(p);
+      return s + grid.hp + grid.hc;
+    }
+    return s + consumptionOf(p) * (1 - splitPoint(p).share);
+  }, 0);
 }
 
 /** What the grid cost over these points, €. */
@@ -232,7 +280,12 @@ export interface UsageSeries {
   points: EnergyByUsagePoint[];
 }
 
-/** Each meter's Wh priced and split per point, sorted by paid € (spec 200 FR7). */
+/**
+ * Each meter's Wh priced and split per point, sorted by paid € (spec 200 FR7).
+ * Spec 258: with a home battery, "avoided" is what the sun and the battery fed;
+ * the charge bought from the grid belongs to no usage, so the rows' paid adds
+ * up to the bill less that charge.
+ */
 export function usageRows(series: UsageSeries[], points: EnergyPoint[]): BilanUsageRow[] {
   const splits = points.map(splitPoint);
   const rows = series.map((s) => {
@@ -243,8 +296,9 @@ export function usageRows(series: UsageSeries[], points: EnergyPoint[]): BilanUs
       const sp = splits[i];
       if (!sp) return;
       wh += pt.wh;
-      paid += (pt.wh / 1000) * sp.rate * (1 - sp.share);
-      avoided += (pt.wh / 1000) * sp.rate * sp.share;
+      const paidShare = sp.battery?.paidShare ?? 1 - sp.share;
+      paid += (pt.wh / 1000) * sp.rate * paidShare;
+      avoided += (pt.wh / 1000) * sp.rate * (sp.battery ? 1 - paidShare : sp.share);
     });
     return {
       id: s.id,
@@ -339,6 +393,7 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
       paidHc: round4(sp.paidHc),
       avoided: round4(sp.avoided),
     };
+    if (sp.battery) point.batteryAvoided = round4(sp.battery.avoided);
     if (yearRef) {
       const prev = yearRef[i];
       // A partial month of the previous year is no reference: no tick.
@@ -363,6 +418,9 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
   else comparison = yearComparison(points, reference, coverage, now);
 
   const solarWh = solarWhOf(points);
+  // Spec 258: undefined without a battery's figures, and then no field at all.
+  const batteryWh = totals.total_battery_to_house;
+  const fromGridWh = totals.total_battery_from_grid ?? 0;
   return {
     period,
     from: input.from.toISOString(),
@@ -374,6 +432,13 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
     bill: { total: totals.cost_total, hp: totals.cost_hp, hc: totals.cost_hc },
     avoided: round4(points.reduce((s, p) => s + splitPoint(p).avoided, 0)),
     selfConsumedWh: Math.round(totals.total_autoconso),
+    ...(batteryWh !== undefined
+      ? {
+          batteryAvoided: round4(
+            points.reduce((s, p) => s + (splitPoint(p).battery?.avoided ?? 0), 0),
+          ),
+        }
+      : {}),
     points: bilanPoints,
     comparison,
     usage: usageRows(input.usage, points),
@@ -385,7 +450,17 @@ export function computeBilan(input: BilanInput): EnergyBilanResponse {
       gridHpWh: Math.round(totals.total_hp),
       gridHcWh: Math.round(totals.total_hc),
       solarWh: Math.round(solarWh),
-      consumedWh: Math.round(totals.total_hp + totals.total_hc + solarWh),
+      ...(batteryWh !== undefined
+        ? {
+            batteryWh: Math.round(batteryWh),
+            batteryFromGridWh: Math.round(fromGridWh),
+            batteryFromGridHpWh: Math.round(totals.total_battery_from_grid_hp ?? 0),
+            batteryFromGridHcWh: Math.round(totals.total_battery_from_grid_hc ?? 0),
+          }
+        : {}),
+      consumedWh: Math.round(
+        totals.total_hp + totals.total_hc + solarWh + (batteryWh ?? 0) - fromGridWh,
+      ),
     },
   };
 }

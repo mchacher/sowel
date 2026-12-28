@@ -38,7 +38,7 @@ export const BOOLEAN_CATEGORIES = new Set<string>([
   // appliance's derived run state (spec 213) declares four and charts like a
   // cover (see `isBooleanCategory`). An undeclared multi-value state (a
   // plugin that sends four values without saying so, #936) still clips.
-  "light_state",
+  "on_off_state",
   "appliance_state",
   // Spec 152 — the solar command channel state is a strictly binary ON/OFF.
   "solar_state",
@@ -65,6 +65,8 @@ const MEASUREMENT_CATEGORIES = new Set<string>([
   "current",
   "wind",
   "battery",
+  "battery_power",
+  "home_battery_level",
 ]);
 
 // Categories that benefit from the min/max envelope at 1h / 1d resolution.
@@ -135,6 +137,8 @@ export const CATEGORY_UNITS: Record<string, string> = {
   power: "W",
   energy: "kWh",
   voltage: "V",
+  battery_power: "W",
+  home_battery_level: "%",
   current: "A",
   battery: "%",
   noise: "dB",
@@ -233,7 +237,7 @@ export function booleanTickLabels(category: string): [string, string] {
       return ["analyse.bool.leak.dry", "analyse.bool.leak.wet"];
     case "smoke":
       return ["analyse.bool.smoke.clear", "analyse.bool.smoke.detected"];
-    case "light_state":
+    case "on_off_state":
     case "appliance_state":
     case "solar_state":
       return ["analyse.bool.power.off", "analyse.bool.power.on"];

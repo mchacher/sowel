@@ -8,7 +8,7 @@ import {
 
 const power = [{ alias: "power", category: "power", type: "number" }];
 const energy = [{ alias: "energy", category: "energy", type: "number" }];
-const state = [{ alias: "state", category: "light_state", type: "boolean" }];
+const state = [{ alias: "state", category: "on_off_state", type: "boolean" }];
 const battery = [{ alias: "battery", category: "battery", type: "number" }];
 // An on/off switch mis-categorised as `power` (Panasonic AC, media_player): a
 // STATE, not a measurement. Must not count as a metering channel (#523).
@@ -68,7 +68,7 @@ describe("metering helpers (spec 129 / #523)", () => {
     expect(isSubmeterEquipment("switch", state)).toBe(false);
     expect(isSubmeterEquipment("media_player", booleanPower)).toBe(false);
     // Spec 256 — the same TV on a metering plug: its watts enrol it.
-    const onOff = { alias: "on", category: "generic", type: "boolean" };
+    const onOff = { alias: "state", category: "on_off_state", type: "boolean" };
     expect(isSubmeterEquipment("media_player", [onOff])).toBe(false);
     expect(isSubmeterEquipment("media_player", [onOff, ...power])).toBe(true);
     // The real old-vs-new regression guard: under the OLD code a metering
@@ -93,6 +93,9 @@ describe("metering helpers (spec 129 / #523)", () => {
     // Spec 183 — a car never counts, even if a plugin publishes its power:
     // the charger measures that energy.
     expect(isSubmeterEquipment("electric_vehicle", power)).toBe(false);
+
+    // Spec 258 — a home battery stores: a stray power reading does not enrol it.
+    expect(isSubmeterEquipment("home_battery", power)).toBe(false);
 
     // The three exclusions: house total + production must never be submeters.
     expect(isSubmeterEquipment("main_energy_meter", power)).toBe(false);

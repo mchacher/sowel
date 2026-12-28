@@ -23,6 +23,7 @@ import { useAnnexes } from "../store/useAnnexes";
 import { annexInstancesOfZone } from "../lib/annex-automations";
 import { ActivityPanel } from "../components/zones/ActivityPanel";
 import { EquipmentForm } from "../components/equipments/EquipmentForm";
+import { takenTypes } from "../components/equipments/device-types";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
 import {
   buildBoundOrderKeysByDevice,
@@ -30,7 +31,7 @@ import {
   allSupportStop,
 } from "../lib/binding-utils";
 import { useWsSubscription } from "../hooks/useWsSubscription";
-import type { EquipmentType, ZoneWithChildren } from "../types";
+import type { ZoneWithChildren } from "../types";
 import { btnSecondary } from "../components/ui/buttons";
 
 export function HomePage() {
@@ -280,14 +281,7 @@ export function HomePage() {
           title={t("equipments.createEquipment")}
           defaultZoneId={zoneId}
           zones={tree}
-          excludeTypes={(() => {
-            const exclude = new Set<EquipmentType>();
-            if (equipments.some((eq) => eq.type === "main_energy_meter"))
-              exclude.add("main_energy_meter");
-            if (equipments.some((eq) => eq.type === "energy_production_meter"))
-              exclude.add("energy_production_meter");
-            return exclude;
-          })()}
+          excludeTypes={takenTypes(equipments)}
           boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
           boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
           onSubmit={async (data) => {
@@ -295,6 +289,7 @@ export function HomePage() {
               name: data.name,
               type: data.type,
               zoneId: data.zoneId,
+              invertDirection: data.invertDirection,
             });
             if (data.selectedDeviceIds.length > 0) {
               await autoCreateBindings(

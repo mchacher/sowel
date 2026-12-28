@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { getEvSessions, updateEquipment } from "../../../api";
+import { formatPercent } from "../../../lib/format";
 import { dateLocale } from "../../../lib/locale";
 import { useEquipments } from "../../../store/useEquipments";
 import { useEvSessions } from "../../../store/useEvSessions";
@@ -107,7 +108,21 @@ export function EvChargerSessionsSection({
         <div className="flex flex-col border-t border-border-light">
           {sessions.map((s) => {
             const chip = sessionChip(s);
-            const solarPct = s.energyWh > 0 ? Math.round((s.solarWh / s.energyWh) * 100) : 0;
+            const pct = (wh: number) => (s.energyWh > 0 ? Math.round((wh / s.energyWh) * 100) : 0);
+            const batteryPct = pct(s.batteryWh ?? 0);
+            const solarPct = pct(s.solarWh);
+            // Free energy, from the battery then the sun. A share of zero says
+            // nothing beside the other one.
+            const free = [
+              batteryPct > 0 &&
+                t("equipments.evSessions.batteryShare", {
+                  pct: formatPercent(batteryPct, { locale }),
+                }),
+              (solarPct > 0 || batteryPct === 0) &&
+                t("equipments.evSessions.solarShare", { pct: formatPercent(solarPct, { locale }) }),
+            ]
+              .filter(Boolean)
+              .join(", ");
             const chipClass =
               chip.kind === "vehicle"
                 ? "bg-primary-light text-primary"
@@ -133,7 +148,7 @@ export function EvChargerSessionsSection({
                         ? t("equipments.evSessions.how.energy")
                         : s.attributionSource === "auto"
                           ? t("equipments.evSessions.how.auto")
-                          : t("equipments.evSessions.solarShare", { pct: solarPct });
+                          : free;
             return (
               <div key={s.id} className="flex flex-col gap-1.5 py-2.5 border-b border-border-light">
                 <button
@@ -169,7 +184,7 @@ export function EvChargerSessionsSection({
                       >
                         {chipText}
                       </span>
-                      <span className="text-caption text-text-tertiary truncate">{how}</span>
+                      <span className="text-caption text-text-tertiary">{how}</span>
                     </div>
                     <span className="text-caption text-text-secondary tabular-nums whitespace-nowrap">
                       {energyLabel(s.energyWh, locale)}

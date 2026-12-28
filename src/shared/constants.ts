@@ -47,8 +47,8 @@ export const PROPERTY_TO_CATEGORY: Record<string, DataCategory> = {
   // Contact sensors
   contact: "contact_door", // Default to door; can be overridden per device
 
-  // Light state
-  state: "light_state", // context-dependent, refined by device type check
+  // On or off, a lamp or a relay
+  state: "on_off_state", // context-dependent, refined by device type check
 
   // Light brightness
   brightness: "light_brightness",
@@ -139,7 +139,7 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   contact_window: "boolean",
   water_leak: "boolean",
   smoke: "boolean",
-  light_state: "boolean",
+  on_off_state: "boolean",
   camera_monitoring: "boolean",
   media_mute: "boolean",
   temperature: "number",
@@ -173,6 +173,9 @@ export const CATEGORY_EXPECTED_TYPE: Partial<Record<DataCategory, DataType>> = {
   ev_mileage: "number",
   ev_charge_limit: "number",
   ev_charge_power: "number",
+  // Spec 258 — home battery.
+  battery_power: "number",
+  home_battery_level: "number",
   // Spec 246 — `cycle_phase` and `appliance_door` are closed sets, left out
   // for the same reason as `ups_status`.
   cycle_progress: "number",
@@ -241,7 +244,7 @@ export const WIDGET_FAMILY_TYPES: Record<WidgetFamily, EquipmentType[]> = {
 /**
  * Categories where the device pushes a value at regular intervals, even when
  * unchanged. Absence of update past the timeout = anomaly. Event-based
- * categories (motion, contact_door, action, light_state, shutter_position…)
+ * categories (motion, contact_door, action, on_off_state, shutter_position…)
  * are intentionally NOT here: a PIR not firing for 3 weeks is normal.
  *
  * `battery` and `temperature_device` are not here either (#1242). A device's

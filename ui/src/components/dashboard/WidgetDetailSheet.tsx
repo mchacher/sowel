@@ -868,7 +868,7 @@ function ZoneLightsDetail({
     let dimmableCount = 0;
     const brightnessValues: number[] = [];
     for (const eq of equipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "light_state");
+      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
       if (stateBinding) {
         const val = stateBinding.value;
         if (val === true || val === "ON" || val === 1) on++;
@@ -1464,7 +1464,7 @@ function LightDetailContent({
   const slider = useSliderOverride();
 
   const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "light_state",
+    (db) => db.alias === "state" || db.category === "on_off_state",
   );
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"

@@ -17,12 +17,16 @@ import type {
 } from "../../types";
 import {
   CANDIDATE_BASED_TYPES,
-  THERMOSTAT_STATE_ALIAS,
   computeBindingCandidates,
   isDoorEndStateData,
 } from "../../lib/binding-candidates";
 import { HEATER_CATEGORY_ALIASES, pilotWireBindingKeys } from "../../lib/heater-contract";
 import { EV_CHARGER_CATEGORY_ALIASES } from "../../lib/ev-charger-contract";
+import {
+  HOME_BATTERY_CATEGORY_ALIASES,
+  homeBatteryPowerDevice,
+  isHomeBatteryPower,
+} from "../../lib/home-battery-contract";
 import { ELECTRIC_VEHICLE_CATEGORY_ALIASES } from "../../lib/electric-vehicle-contract";
 import {
   CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -36,6 +40,7 @@ import {
   MEDIA_PLAYER_ORDER_CATEGORIES,
   mediaPlayerAlias,
 } from "../../lib/media-player-contract";
+import { bindsOnOffOf } from "../../lib/own-on-off";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
@@ -144,16 +149,16 @@ export function findDataByCategory<T extends MinimalDataBinding>(
 
 /** Maps equipment types to relevant data categories for auto-binding. */
 const RELEVANT_DATA: Record<string, string[]> = {
-  light_onoff: ["light_state"],
-  light_dimmable: ["light_state", "light_brightness"],
-  light_color: ["light_state", "light_brightness", "light_color", "light_color_temp"],
+  light_onoff: ["on_off_state"],
+  light_dimmable: ["on_off_state", "light_brightness"],
+  light_color: ["on_off_state", "light_brightness", "light_color", "light_color_temp"],
   shutter: ["shutter_position"],
   awning: ["shutter_position"],
   // Spec 190 — a door's end-state word (OPEN / CLOSED / …) arrives as a generic enum.
   door: ["shutter_position", "generic"],
   // Spec 257 — a window binds like a door.
   window: ["shutter_position", "generic"],
-  switch: ["light_state"],
+  switch: ["on_off_state"],
   sensor: [
     "temperature",
     "humidity",
@@ -178,10 +183,8 @@ const RELEVANT_DATA: Record<string, string[]> = {
     "motion_sensitivity",
   ],
   button: ["action", "battery"],
-  // `power` / `setpoint` / `temperature_outdoor` are the spec 077 standardized
-  // thermostat categories (a Panasonic or MCZ device reports its run state,
-  // target and outdoor probe under them); the list predated that spec, so a
-  // freshly bound thermostat silently lost those points.
+  // `on_off_state` is the unit's own run state (spec 264); `power` the watts of
+  // the clamp or plug that meters it.
   // Spec 177 — `operation_mode` is the mode's own category; `generic` keeps
   // binding what a plugin publishes without one (Panasonic's operationMode
   // until #922, and every vendor extra).
@@ -189,6 +192,7 @@ const RELEVANT_DATA: Record<string, string[]> = {
     "temperature",
     "temperature_outdoor",
     "setpoint",
+    "on_off_state",
     "power",
     "operation_mode",
     "generic",
@@ -208,16 +212,16 @@ const RELEVANT_DATA: Record<string, string[]> = {
   // gate auto-binding is candidate-based (spec 150); this entry only feeds the
   // manual AddBindingModal suggestions.
   gate: ["generic", "contact_door"],
-  heater: ["generic", "light_state", "pilot_wire_mode"],
-  // Spec 135 — water heater: on/off relay (light_state) + optional water
+  heater: ["generic", "on_off_state", "pilot_wire_mode"],
+  // Spec 135 — water heater: on/off relay (on_off_state) + optional water
   // temperature (aliased water_temperature) + optional power/energy when the relay meters consumption.
-  water_heater: ["light_state", "temperature", "temperature_water", "power", "energy"],
+  water_heater: ["on_off_state", "temperature", "temperature_water", "power", "energy"],
   // Spec 182 — the EV charger contract's data categories, the charger's own
   // temperature (aliased charger_temperature, out of the zone average) and
   // `generic`, so the plugin's extras (status, last session…) bind too.
   ev_charger: [
     "appliance_state",
-    "light_state",
+    "on_off_state",
     "ev_vehicle_state",
     "power",
     "energy",
@@ -252,18 +256,18 @@ const RELEVANT_DATA: Record<string, string[]> = {
   // Spec 246 — the cycle machine contract, shared with the API path.
   appliance: [...CYCLE_MACHINE_DATA_CATEGORIES],
   washing_machine: [...CYCLE_MACHINE_DATA_CATEGORIES],
-  water_valve: ["light_state", "battery", "generic"],
+  water_valve: ["on_off_state", "battery", "generic"],
   // Accept both the spec-correct Sowel categories and the legacy Tasmota
   // categories (generic for relays, position for shutter) so users on older
   // plugin versions still get auto-bindings.
-  pool_pump: ["light_state", "generic"],
+  pool_pump: ["on_off_state", "generic"],
   pool_cover: ["shutter_position", "position", "generic"],
   pool_heat_pump: [
     "pool_water_temperature",
     "pool_temperature_setpoint",
     "temperature_outdoor",
     "appliance_state",
-    "light_state",
+    "on_off_state",
   ],
   // Spec 120 — Sowel-supervised displays. `generic` catches the
   // hostname / ip_address informational fields surfaced by the
@@ -311,7 +315,8 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   main_energy_meter: [],
   energy_production_meter: [],
   solar_panel: [],
-  media_player: ["power", "input_source"],
+  // Spec 256 — by category only, as from the API.
+  media_player: [],
   appliance: [],
   washing_machine: [],
   water_valve: [
@@ -352,6 +357,8 @@ const RELEVANT_ORDERS: Record<string, string[]> = {
   ev_charger: ["state"],
   // Spec 183 — a vehicle's orders bind by category only.
   electric_vehicle: [],
+  // Spec 258 — a home battery is read-only.
+  home_battery: [],
 };
 
 /**
@@ -454,7 +461,7 @@ export const ORDER_CATEGORY_ALIASES: Record<string, string> = {
 };
 
 const DATA_CATEGORY_ALIASES: Record<string, string> = {
-  light_state: "state",
+  on_off_state: "state",
   shutter_position: "position",
   light_brightness: "brightness",
   light_color_temp: "color_temp",
@@ -494,6 +501,7 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   // thermostat is THE `temperature` alias its card reads.
   thermostat: {
     toggle_power: "power",
+    on_off_state: "state",
     temperature: "temperature",
     temperature_outdoor: "outsideTemperature",
     operation_mode: "operationMode",
@@ -503,6 +511,8 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   // Spec 183 — the electric vehicle contract.
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  // Spec 258 — the home battery contract.
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   // Spec 217 — the heater contract.
   heater: HEATER_CATEGORY_ALIASES,
 };
@@ -511,6 +521,7 @@ const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string
 const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ev_charger: EV_CHARGER_CATEGORY_ALIASES,
   electric_vehicle: ELECTRIC_VEHICLE_CATEGORY_ALIASES,
+  home_battery: HOME_BATTERY_CATEGORY_ALIASES,
   heater: HEATER_CATEGORY_ALIASES,
   // Spec 246 — the cycle machine contract.
   washing_machine: CYCLE_MACHINE_CATEGORY_ALIASES,
@@ -521,36 +532,23 @@ const CONTRACT_FIRST_TYPES: Readonly<Record<string, Readonly<Record<string, stri
 /**
  * Resolve a device key to the standardized equipment alias for the given type.
  * Priority:
- *   1. Typed per-type rule (a thermostat's boolean power reading)
- *   2. Order / data category (plugin-agnostic)
- *   3. Per-type key map (legacy conventions like lora2mqtt R1..R4)
- *   4. Raw key
+ *   1. Order / data category (plugin-agnostic)
+ *   2. Per-type key map (legacy conventions like lora2mqtt R1..R4)
+ *   3. Raw key
  */
 export function resolveAlias(
   key: string,
   equipmentType: string,
   categoryMap?: Record<string, string>,
   category?: string,
-  valueType?: string,
 ): string {
-  // On a thermostat the boolean `power` reading is the run state reported by
-  // the device itself. It must not claim the `power` alias: on a submetered
-  // thermostat that alias is the wattage read from a clamp (the metering
-  // convention pickLivePowerW relies on), and `UNIQUE(equipment_id, alias)`
-  // means whichever binds first evicts the other — which is how the PAC lost
-  // its on/off state (issue #901). The boolean binds under the same `state`
-  // alias every relay-style equipment uses, and the UI reads it first for
-  // the toggle.
-  if (equipmentType === "thermostat" && category === "power" && valueType === "boolean") {
-    return THERMOSTAT_STATE_ALIAS;
-  }
-  // Spec 246 — the same clash on a machine that runs a cycle.
+  // Spec 246 — a machine that runs a cycle reads its contract, or the key.
   if (category && isCycleMachine(equipmentType)) {
-    return cycleMachineAlias(category, valueType) ?? key;
+    return cycleMachineAlias(category) ?? key;
   }
-  // Spec 256 — and on a media player, whose power order keeps `power` (#932).
+  // Spec 256 — a media player reads its contract first.
   if (category && equipmentType === "media_player") {
-    const alias = mediaPlayerAlias(category, valueType);
+    const alias = mediaPlayerAlias(category);
     if (alias) return alias;
   }
   if (category) {
@@ -638,6 +636,20 @@ export function computeBindingPlan(
   const plan: PlannedBinding[] = [];
 
   const skip = options.skipSourceIds;
+  // Spec 258: a battery reads one power, whatever its devices give.
+  const powerDevice = equipmentType === "home_battery" ? homeBatteryPowerDevice(devices) : null;
+
+  // Specs 182, 183, 258 — on a type with a contract the contract points go
+  // first, so a vendor key that happens to equal a contract alias cannot take
+  // it from them.
+  const contractMap = CONTRACT_FIRST_TYPES[equipmentType];
+  const contractFirst = <T extends { category?: string }>(items: readonly T[]): T[] =>
+    contractMap
+      ? [
+          ...items.filter((i) => i.category && contractMap[i.category]),
+          ...items.filter((i) => !(i.category && contractMap[i.category])),
+        ]
+      : [...items];
 
   const pushData = (device: DeviceWithDetails, data: DeviceData, base: string) => {
     if (skip?.has(data.id)) return;
@@ -717,8 +729,9 @@ export function computeBindingPlan(
             )
           : null;
 
-      for (const data of device.data) {
+      for (const data of contractFirst(device.data)) {
         if (!allowedData.has(data.key)) continue;
+        if (powerDevice && device !== powerDevice && isHomeBatteryPower(data)) continue;
         // Spec 190 — a door's end-state word is read under `state`, whatever
         // the device calls it (`door`, `status`…).
         const doorWord =
@@ -730,13 +743,7 @@ export function computeBindingPlan(
           vmcAlias?.[data.key] ??
             (doorWord
               ? "state"
-              : resolveAlias(
-                  data.key,
-                  equipmentType,
-                  DATA_CATEGORY_ALIASES,
-                  data.category,
-                  data.type,
-                )),
+              : resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category)),
         );
       }
       for (const order of device.orders) {
@@ -753,17 +760,6 @@ export function computeBindingPlan(
 
     // Legacy path for all other equipment types — bind everything that
     // matches the RELEVANT_DATA / RELEVANT_ORDERS whitelists.
-    // Specs 182, 183 — on a type with a contract the contract points go
-    // first, so a vendor key that happens to equal a contract alias cannot
-    // take it from them.
-    const contractMap = CONTRACT_FIRST_TYPES[equipmentType];
-    const contractFirst = <T extends { category?: string }>(items: readonly T[]): T[] =>
-      contractMap
-        ? [
-            ...items.filter((i) => i.category && contractMap[i.category]),
-            ...items.filter((i) => !(i.category && contractMap[i.category])),
-          ]
-        : [...items];
     // Spec 217 — a pilot-wire heater binds its mode and metering only.
     const pilot =
       equipmentType === "heater" ? pilotWireBindingKeys(device.data, device.orders) : null;
@@ -772,10 +768,14 @@ export function computeBindingPlan(
         ? pilot.dataKeys.includes(data.key)
         : isRelevantData(data.category, equipmentType);
       if (!relevant) continue;
+      // Spec 264 — not the relay of the plug that meters it.
+      if (data.category === "on_off_state" && !bindsOnOffOf(equipmentType, device, devices)) {
+        continue;
+      }
       pushData(
         device,
         data,
-        resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category, data.type),
+        resolveAlias(data.key, equipmentType, DATA_CATEGORY_ALIASES, data.category),
       );
     }
     for (const order of contractFirst(device.orders)) {
@@ -941,14 +941,14 @@ export async function removeAllBindings(
 
 /**
  * Whether a relay-style equipment (light, heater, plug, valve, pump) is on: the
- * first binding with alias `state` or category `light_state`, `true` or « ON »
+ * first binding with alias `state` or category `on_off_state`, `true` or « ON »
  * in any case. The controls and the row's tile (spec 208) read it here, so they
  * never disagree. False when there is no such binding.
  */
 export function relayStateOn(
   bindings: readonly (MinimalDataBinding & { value?: unknown })[],
 ): boolean {
-  const state = bindings.find((b) => b.alias === "state" || b.category === "light_state");
+  const state = bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
   if (!state) return false;
   return state.value === true || String(state.value).toUpperCase() === "ON";
 }

@@ -139,7 +139,7 @@ function clickActionOf(
         ? chosenRaw
         : undefined;
     if (stateBinding) {
-      const stateCategory = usingSolar ? "solar_state" : "light_state";
+      const stateCategory = usingSolar ? "solar_state" : "on_off_state";
       const dataBinding = equipment.dataBindings.find((db) => db.category === stateCategory);
       const isOn = dataBinding
         ? dataBinding.value === true || dataBinding.value === "ON" || dataBinding.value === 1

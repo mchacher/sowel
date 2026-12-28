@@ -41,7 +41,8 @@ type EquipmentType =
   | "vmc" // Spec 153 — 2-speed mechanical ventilation (OFF / V1 / V2)
   | "ups" // Spec 156 — uninterruptible power supply, read-only
   | "ev_charger" // Spec 182 — EV charger (contract: src/shared/ev-charger-contract.ts)
-  | "electric_vehicle"; // Spec 183 — electric or plug-in hybrid car (contract: src/shared/electric-vehicle-contract.ts)
+  | "electric_vehicle" // Spec 183 — electric or plug-in hybrid car (contract: src/shared/electric-vehicle-contract.ts)
+  | "home_battery"; // Spec 258 — home battery, read-only (contract: src/shared/home-battery-contract.ts)
 
 // Spec 208 — what an equipment acts on or measures. Every type has a fixed family
 // in the UI (or none); only a switch stores one.
@@ -69,15 +70,15 @@ interface Equipment {
 
 The UI groups equipments by **family**, the family of what the equipment acts on or measures, and colours the tile and the section title with it. The type-to-family table and the rule live in `ui/src/lib/equipment-family.ts`; the backend only stores the one exception, a switch's `family`:
 
-| Family     | Types                                                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `lighting` | `light_onoff`, `light_dimmable`, `light_color`                                                                         |
-| `openings` | `shutter`, `awning`, `door`, `window`, `gate`, `pool_cover`                                                            |
-| `climate`  | `thermostat`, `heater`, `vmc`                                                                                          |
-| `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                           |
-| `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle` |
-| `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                      |
-| none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`             |
+| Family     | Types                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `lighting` | `light_onoff`, `light_dimmable`, `light_color`                                                                                         |
+| `openings` | `shutter`, `awning`, `door`, `window`, `gate`, `pool_cover`                                                                            |
+| `climate`  | `thermostat`, `heater`, `vmc`                                                                                                          |
+| `water`    | `water_valve`, `pool_pump`, `pool_heat_pump`, `water_heater`                                                                           |
+| `energy`   | `main_energy_meter`, `energy_meter`, `energy_production_meter`, `solar_panel`, `ups`, `ev_charger`, `electric_vehicle`, `home_battery` |
+| `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                                      |
+| none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`                             |
 
 ### 2 Equipment vs Device
 
@@ -207,7 +208,7 @@ interface DataBindingWithValue extends DataBinding {
 
 ```
 Device "Variateur #1"
-+-- DeviceData: key="state",       category=light_state       <--+
++-- DeviceData: key="state",       category=on_off_state      <--+
 +-- DeviceData: key="brightness",  category=light_brightness  <--+ DataBinding
 +-- DeviceData: key="linkquality", category=generic              |
                                                                   |
@@ -330,8 +331,8 @@ A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-cont
 | -------------------- | ---- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `temperature`        | ✓    |       | data category `temperature`                                                                                                  |
 | `setpoint`           | ✓    | ✓     | data category `setpoint`, order category `set_setpoint`                                                                      |
-| `state`              | ✓    |       | the device's boolean `power` reading (spec 176), re-tagged `appliance_state`                                                 |
-| `power`              | ✓    | ✓     | order category `toggle_power`; data: the wattage on a submetered unit, or a legacy boolean bound before spec 176             |
+| `state`              | ✓    |       | the unit's own on/off, data category `on_off_state` (spec 264)                                                               |
+| `power`              | ✓    | ✓     | order category `toggle_power`; data: the wattage on a submetered unit, or the on/off of a unit bound before spec 176         |
 | `operationMode`      | ✓    | ✓     | data category `operation_mode`, order category `set_operation_mode`; values `auto` / `heat` / `cool` / `dry` / `fan` / `off` |
 | `outsideTemperature` | ✓    |       | data category `temperature_outdoor` (optional)                                                                               |
 
@@ -345,16 +346,16 @@ Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.th
 
 An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract.ts`, imported by the binding code, the type metadata and every charger surface (the spec 177 pattern). Each core point is identified by its **category**, never by a plugin key; auto-binding turns the category into the contract alias.
 
-| Alias            | Side         | Category                                                                  | Unit | Meaning                                                     |
-| ---------------- | ------------ | ------------------------------------------------------------------------- | ---- | ----------------------------------------------------------- |
-| `state`          | data + order | `appliance_state` (or `light_state`) / `toggle_power` (or `light_toggle`) | —    | Charging enabled; start / stop                              |
-| `vehicle`        | data         | `ev_vehicle_state`                                                        | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
-| `power`          | data         | `power`                                                                   | W    | Live power delivered                                        |
-| `energy`         | data         | `energy`                                                                  | Wh   | Additive increments, for the energy history                 |
-| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current`                             | A    | Charging current setpoint; the order's `min`/`max` bound it |
-| `session_energy` | data         | `ev_session_energy`                                                       | kWh  | Energy since the vehicle was plugged in (resets)            |
-| `current`        | data         | `current`                                                                 | A    | Measured current                                            |
-| `voltage`        | data         | `voltage`                                                                 | V    | Measured voltage                                            |
+| Alias            | Side         | Category                                                                   | Unit | Meaning                                                     |
+| ---------------- | ------------ | -------------------------------------------------------------------------- | ---- | ----------------------------------------------------------- |
+| `state`          | data + order | `on_off_state` (or `appliance_state`) / `toggle_power` (or `light_toggle`) | —    | Charging enabled; start / stop                              |
+| `vehicle`        | data         | `ev_vehicle_state`                                                         | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
+| `power`          | data         | `power`                                                                    | W    | Live power delivered                                        |
+| `energy`         | data         | `energy`                                                                   | Wh   | Additive increments, for the energy history                 |
+| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current`                              | A    | Charging current setpoint; the order's `min`/`max` bound it |
+| `session_energy` | data         | `ev_session_energy`                                                        | kWh  | Energy since the vehicle was plugged in (resets)            |
+| `current`        | data         | `current`                                                                  | A    | Measured current                                            |
+| `voltage`        | data         | `voltage`                                                                  | V    | Measured voltage                                            |
 
 A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data or a `set_ev_charge_current` order; then, marked _metered only_, any other device with a `power` reading (spec 193, `isMeteredChargerDevice`). A charger bound without a `vehicle` point is a **metered charger**: its sessions follow its power (500 W, 30 minutes). Both creation paths — the UI and `POST /api/v1/equipments` with `deviceIds` (`createWithAutoBindings`) — bind the contract points first, under their contract alias; a vendor point whose key equals a contract alias cannot take it. The charger's temperature binds as `charger_temperature`, out of the zone average. `generic` data points bind as extras, shown on the detail page; other categorised points and configuration orders are opt-in. Three rules bind the plugin:
 
@@ -411,27 +412,48 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 | `cycle_energy`   | `cycle_energy`         | kWh since the start of the cycle                                                                                      |
 | `cycle_water`    | `cycle_water`          | L since the start of the cycle                                                                                        |
 | `door`           | `appliance_door`       | `open`, `closed`; not counted by the zone                                                                             |
+| `on`             | `on_off_state`         | the machine's own on/off, never the relay of its plug (`src/shared/own-on-off.ts`)                                    |
 | `power`/`energy` | `power` / `energy`     | as everywhere                                                                                                         |
 
-No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; an on/off reading a device files under `power` is bound as `on`, category `generic`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
+No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; the machine's own on/off is `on`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
 
-### 2j Media player contract (spec 256)
+### 2j Home battery contract (spec 258)
+
+`src/shared/home-battery-contract.ts` says what a `home_battery` reports. Both points are bound by category, whatever their key:
+
+| Alias           | Category             | Unit | Meaning                             |
+| --------------- | -------------------- | ---- | ----------------------------------- |
+| `battery_power` | `battery_power`      | W    | Signed, **positive while charging** |
+| `battery_level` | `home_battery_level` | %    | State of charge, optional           |
+
+- It is **read-only**: no order is bound, and it never carries an energy profile. The battery regulates itself.
+- A separate meter may give the power: its `power` is bound as `battery_power`, with that category in `category_override`. `invert_direction` turns the sign where the equipment manager gives the value out (`homeBatteryValue`), for a meter mounted the other way round.
+- `battery_power` is not `power`, which would make the battery a consumption submeter; the type is in `NON_SUBMETER_TYPES` as well. `home_battery_level` is not `battery`, the level of a cell someone replaces, watched by the low battery alarm.
+- One enabled battery per house: a second one is refused with a 409, at creation, when it is enabled and when an equipment changes type.
+- An annex's battery is mirrored as a `sensor`: it never enters the main house's energy model.
+- A reading older than its freshness budget is silence, 0 W included: nothing tells a battery at rest from a plugin that stopped (`isHomeBatteryReadingFresh`).
+
+`splitHomeFlows` (`src/shared/home-flows.ts`) is the only place that shares measured energy or power between the sun, the battery, the grid and the house.
+
+The type is in beta until it has run on a real battery (`specs/258-home-battery/plan.md`).
+
+### 2k Media player contract (spec 256)
 
 `src/shared/media-player-contract.ts` says what a `media_player` is: a TV, a soundbar, an AV receiver, whatever its maker. Points are bound by category, from the UI and from `POST /equipments`, under the alias below. All are optional.
 
 | Alias            | Data category      | Order category | Values                                                            |
 | ---------------- | ------------------ | -------------- | ----------------------------------------------------------------- |
-| `on`             | `power`, a boolean | none           | on or off, bound as `generic`                                     |
-| `power`/`energy` | `power` / `energy` | `toggle_power` | the readings are watts and energy; the order (`power`) a boolean  |
+| `state`          | `on_off_state`     | `toggle_power` | on or off, a boolean                                              |
+| `power`/`energy` | `power` / `energy` | none           | watts and energy, of the player or of a plug                      |
 | `input_source`   | `media_input`      | `set_input`    | a name to show, inputs and apps in one list (`enumValues`)        |
 | `volume`         | `media_volume`     | `set_volume`   | number, with the order's `min`, `max`, `step` and `unit`          |
 | `mute`           | `media_mute`       | `toggle_mute`  | boolean                                                           |
 | `channel`        | `media_channel`    | none           | text ready to show, empty when not on live TV                     |
 | `key`            | none               | `media_key`    | `MEDIA_KEYS`: arrows, `ok`, `back`, `home`, playback, digits, ... |
 
-- **On/off is not a wattage.** Every reader of the on/off state goes through `mediaPlayerOnBinding`: `on`, else a boolean `power` for a player bound before the contract, never a number.
-- **On/off is confirmed by that same reading**, on the ordered device, whatever the keys of the order and of the reading (`resolveMirror`). A number never confirms it.
-- **A metering plug beside the player** is bound like any device, its command included: the first `toggle_power` takes `power`, the next `power_2`. The owner removes the plug's by hand.
+- **On/off is `state`, as on any equipment**, and `power` is watts. A player bound before spec 256 may have it under `power`: every reader goes through `mediaPlayerOnBinding`, which looks at the category.
+- **Only the points above and `generic` readings are bound**, from the UI and from the API: not the relay reading or the voltage of a plug.
+- **A metering plug beside the player** has its command bound like any device: the first `toggle_power` takes `state`, the next `state_2`. The owner removes the plug's by hand.
 - **A panel** opens from the tile when `mediaPlayerHasPanel` finds one of `set_input`, `set_volume`, `toggle_mute` or `media_key`.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 

@@ -64,7 +64,7 @@ describe("TimedCommandPanel", () => {
     const light = gate({
       type: "light_onoff",
       name: "Terrasse",
-      dataBindings: [{ id: "d1", alias: "state", category: "light_state" }],
+      dataBindings: [{ id: "d1", alias: "state", category: "on_off_state" }],
       orderBindings: [{ id: "o1", alias: "state", type: "boolean" }],
     } as never);
     render(<TimedCommandPanel defaultOpen equipment={light} onUpdated={() => {}} />);

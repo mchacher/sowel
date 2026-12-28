@@ -83,6 +83,9 @@ describe("buildFluxQuery", () => {
       });
       expect(flux).toContain('_field == "value_number"');
       expect(flux).not.toContain("aggregateWindow");
+      // Spec 264 — the category is a tag: one renamed in the window is two
+      // series, to be put on one line before they are sorted and cut.
+      expect(flux).toMatch(/group\(\)\s+\|> sort\(columns: \["_time"\]\)\s+\|> limit/);
     });
 
     it("aggregates with sum on raw bucket fallback for cumulative categories", () => {
@@ -499,7 +502,10 @@ describe("buildLastBeforeQuery (#498 carry-in)", () => {
     expect(flux).toContain('r.equipmentId == "eq-1"');
     expect(flux).toContain('r.alias == "state"');
     expect(flux).toContain('r._field == "value_number"');
-    expect(flux).toContain("|> last()");
+    // Spec 264 — the last of all the series, not the last series.
+    expect(flux).toMatch(
+      /last\(\)\s+\|> group\(\)\s+\|> sort\(columns: \["_time"\]\)\s+\|> last\(\)$/,
+    );
   });
 });
 

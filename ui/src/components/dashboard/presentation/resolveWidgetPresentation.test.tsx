@@ -26,7 +26,7 @@ function dataBinding(over: Partial<DataBindingWithValue>): DataBindingWithValue 
     deviceName: "Device",
     key: "state",
     type: "boolean",
-    category: "light_state",
+    category: "on_off_state",
     value: false,
     lastUpdated: "2026-01-01T00:00:00Z",
     lastChanged: "2026-01-01T00:00:00Z",
@@ -170,7 +170,13 @@ describe("resolveWidgetPresentation", () => {
       return makeEquipment({
         type: "media_player",
         dataBindings: [
-          dataBinding({ id: "db-p", alias: "power", key: "power", value: true }),
+          dataBinding({
+            id: "db-p",
+            alias: "power",
+            key: "power",
+            category: "on_off_state",
+            value: true,
+          }),
           dataBinding({
             id: "db-s",
             alias: "input_source",
@@ -199,15 +205,22 @@ describe("resolveWidgetPresentation", () => {
       });
     });
 
-    it("reads `on` when `power` is the watts of its plug (spec 256)", () => {
+    it("reads `state` when `power` is the watts of its plug (spec 256)", () => {
       const watts = dataBinding({
         id: "db-w",
         alias: "power",
         key: "w",
         type: "number",
+        category: "power",
         value: 80,
       });
-      const on = dataBinding({ id: "db-o", alias: "on", key: "power", value: false });
+      const on = dataBinding({
+        id: "db-o",
+        alias: "state",
+        key: "onoff",
+        category: "on_off_state",
+        value: false,
+      });
       const metered = makeTv({ dataBindings: [watts, on] });
       expect(resolveWidgetPresentation(makeWidget(), metered, t)!.isActive).toBe(false);
       on.value = true;

@@ -28,7 +28,7 @@ function makeEquipment(over: Partial<EquipmentWithDetails> = {}): EquipmentWithD
         deviceName: "Plug",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: false,
         lastUpdated: "2026-01-01T00:00:00Z",
         lastChanged: "2026-01-01T00:00:00Z",
@@ -211,7 +211,7 @@ describe("EquipmentWidget", () => {
           deviceName: "TV",
           key: "power",
           type: "boolean",
-          category: "light_state",
+          category: "on_off_state",
           value: true,
           lastUpdated: "2026-01-01T00:00:00Z",
           lastChanged: "2026-01-01T00:00:00Z",
@@ -511,7 +511,7 @@ describe("EquipmentWidget", () => {
           deviceName: "Lamp",
           key: "state",
           type: "boolean",
-          category: "light_state",
+          category: "on_off_state",
           value: true,
           lastUpdated: "2026-01-01T00:00:00Z",
           lastChanged: "2026-01-01T00:00:00Z",
@@ -599,7 +599,7 @@ function waterHeater(over: Partial<EquipmentWithDetails> = {}): EquipmentWithDet
         deviceName: "Relay",
         key: "state",
         type: "boolean",
-        category: "light_state",
+        category: "on_off_state",
         value: true,
         lastUpdated: agoIso(5),
         lastChanged: agoIso(5),
@@ -922,7 +922,7 @@ describe("EquipmentWidget — heater", () => {
     );
     return { onOpenDetail, onExecuteOrder };
   };
-  const state = { alias: "state", category: "light_state", value: false };
+  const state = { alias: "state", category: "on_off_state", value: false };
   const toggle = { alias: "state", category: "light_toggle", type: "boolean" };
 
   it("opens the sheet of a pilot-wire heater and sends nothing", async () => {
@@ -1081,9 +1081,9 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
         ...makeEquipment(),
         name: "TV",
         type: "media_player",
-        dataBindings: [{ alias: "on", category: "generic", type: "boolean", value: false }],
+        dataBindings: [{ alias: "state", category: "on_off_state", type: "boolean", value: false }],
         orderBindings: [
-          { alias: "power", category: "toggle_power", type: "boolean" },
+          { alias: "state", category: "toggle_power", type: "boolean" },
           { alias: "input_source", category: "set_input", type: "enum" },
         ],
       } as unknown as EquipmentWithDetails;
@@ -1105,7 +1105,7 @@ describe("EquipmentWidget — thermostat tile opens its panel", () => {
       expect(onOpenDetail).toHaveBeenCalledTimes(1);
       expect(onExecuteOrder).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
-      expect(onExecuteOrder.mock.calls.map((c) => c.slice(1))).toEqual([["power", true]]);
+      expect(onExecuteOrder.mock.calls.map((c) => c.slice(1))).toEqual([["state", true]]);
       expect(onOpenDetail).toHaveBeenCalledTimes(1);
     });
 
