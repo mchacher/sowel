@@ -33,7 +33,7 @@ Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La
 - Feat (interface) : **une télécommande pour la TV et les autres lecteurs** (spec 256, #1589, #1618). La tuile l'ouvre : source, volume, chaîne, flèches ou chiffres, lecture, selon ce que l'appareil permet. Le bouton marche/arrêt reste sur la tuile. Une touche qui a attendu plus de 3 secondes n'est pas envoyée.
 - Feat (interface) : **orienter une caméra, zoomer, rejoindre ses positions enregistrées, couper sa propre détection** (spec 261, #1596), quand son plugin le propose.
 - Feat (équipements) : **les fenêtres motorisées** (spec 257, #1592), comme les Velux, comptées et commandées à part des volets. La tuile des stores peut de nouveau être ajoutée à l'accueil.
-- Feat (appareils) : **« Mesures uniquement » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
+- Feat (appareils) : **« Mesures seules » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
 - Feat (interface) : **de nouvelles icônes** pour l'audio, les batteries et les onduleurs (spec 260, #1595). Une icône déjà choisie pour un onduleur s'affiche maintenant sur ordinateur aussi.
 - Nouveau plugin de la communauté : **Smart Life / Tuya** (#1590), par @luca95b, pour les prises de mesure et les thermostats.
 
