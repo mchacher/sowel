@@ -13,6 +13,7 @@ import {
   Puzzle,
   Radio,
   Smartphone,
+  Tv,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -45,6 +46,7 @@ export const PLUGIN_ICONS: Record<string, LucideIcon> = {
   Puzzle,
   Radio,
   Smartphone,
+  Tv,
   Zap,
 };
 

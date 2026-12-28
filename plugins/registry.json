@@ -3476,5 +3476,75 @@
         "required": false
       }
     ]
+  },
+  {
+    "id": "lg_webos",
+    "type": "integration",
+    "name": "LG webOS TV",
+    "description": "LG webOS TVs over the local network: on/off, sources, volume, channel and remote keys",
+    "icon": "Tv",
+    "author": "luca95b",
+    "repo": "luca95b/sowel-plugin-lg-webos",
+    "version": "0.1.0",
+    "tags": ["lg", "webos", "tv", "local"],
+    "sowelVersion": ">=1.109.0",
+    "owner": "luca95b",
+    "connection": {
+      "name": {
+        "en": "LG webOS TV",
+        "fr": "TV LG webOS"
+      },
+      "examples": {
+        "en": "LG TVs",
+        "fr": "Téléviseurs LG"
+      },
+      "group": "devices",
+      "kind": "local",
+      "keywords": ["lg", "webos", "tv", "television", "télévision"],
+      "guide": {
+        "how": {
+          "en": "Turn the TV on, add its name and address here, then accept the request on its screen.",
+          "fr": "Allumez la TV, ajoutez ici son nom et son adresse, puis acceptez la demande sur son écran."
+        }
+      },
+      "settings": {
+        "tvs": {
+          "label": {
+            "en": "TVs",
+            "fr": "Téléviseurs"
+          },
+          "help": {
+            "en": "name = IP address, separated by commas. Give each TV a fixed address in your router. If Sowel runs in Docker, turning a TV on needs one more step, see the README.",
+            "fr": "nom = adresse IP, séparés par des virgules. Donnez à chaque TV une adresse fixe dans votre routeur. Si Sowel tourne dans Docker, allumer une TV demande une étape de plus, voir le README."
+          }
+        },
+        "pairing_tokens": {
+          "label": {
+            "en": "Pairing keys",
+            "fr": "Clés d'appairage"
+          },
+          "help": {
+            "en": "Filled in by the plugin. Empty it to pair every TV again.",
+            "fr": "Rempli par le plugin. Videz-le pour appairer de nouveau chaque TV."
+          },
+          "advanced": true
+        }
+      }
+    },
+    "settings": [
+      {
+        "key": "tvs",
+        "label": "TVs",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "pairing_tokens",
+        "label": "Pairing keys",
+        "type": "password",
+        "required": false
+      }
+    ],
+    "sha256": "ab8353936319276a9926301a9d1c1c3d15659aea8545b6e89da33c6c4ad7c257"
   }
 ]
