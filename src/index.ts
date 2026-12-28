@@ -31,6 +31,12 @@ import { createShutdownController } from "./core/shutdown-controller.js";
 /** Half the shutdown budget, so the steps after stopAll() always get a share. */
 const INTEGRATION_STOP_TIMEOUT_MS = 4000;
 /**
+ * How long after the signal a running service operation may still end (#1652).
+ * Counted from the start of the shutdown, not from the wait: with the limit
+ * above it stays inside the controller's 8 s, itself inside Docker's 10 s.
+ */
+const SERVICE_OPERATION_DEADLINE_MS = 3000;
+/**
  * Issue #702 — how long recipe instances wait for the integrations they drive
  * to report "connected" before starting anyway. Recipes used to go live while
  * `startAll()` was still connecting, so their first orders were dispatched at
@@ -1053,6 +1059,7 @@ async function main() {
   let shuttingDown = false;
   const shutdown = async () => {
     shuttingDown = true;
+    const serviceDeadline = Date.now() + SERVICE_OPERATION_DEADLINE_MS;
     logger.info("Shutting down...");
     try {
       integrationRegistry.stopStatusWatch();
@@ -1261,6 +1268,17 @@ async function main() {
       await influxClient.disconnect();
     } catch (err) {
       logger.error({ err }, "Error disconnecting InfluxDB");
+    }
+    try {
+      // It writes to the database, the plugins and the log, all closed below.
+      if (!(await serviceManager.settled(Math.max(0, serviceDeadline - Date.now())))) {
+        logger.warn(
+          { timeoutMs: SERVICE_OPERATION_DEADLINE_MS },
+          "Service operation still running, cut short by the shutdown",
+        );
+      }
+    } catch (err) {
+      logger.error({ err }, "Error waiting for the running service operation");
     }
     try {
       await server.close();

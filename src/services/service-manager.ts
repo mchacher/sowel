@@ -230,6 +230,10 @@ export class ServiceManager implements ServiceDataExporter {
   private wiring: PluginWiring | null = null;
   private stopWatching: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** The operations and actions at work, to their very end. */
+  private running = new Set<Promise<unknown>>();
+  /** Sowel is stopping: nothing new may start. */
+  private stopping = false;
 
   /** How Sowel reaches the host, learned from its own container; null until then (spec 240). */
   private hostAddress: string | null = null;
@@ -302,11 +306,44 @@ export class ServiceManager implements ServiceDataExporter {
     await this.reconcile();
   }
 
+  /** Stop watching, and refuse new operations. The services keep running. */
   stop(): void {
+    this.stopping = true;
     this.stopWatching?.();
     this.stopWatching = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+  }
+
+  /**
+   * After `stop()`: wait for the operation at work, which still writes to the
+   * database and the log (#1652). False when it is not over after `timeoutMs`:
+   * the next start then finds it interrupted, as after a crash.
+   */
+  async settled(timeoutMs: number): Promise<boolean> {
+    if (this.running.size === 0) return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    const over = Promise.allSettled(this.running).then(() => true);
+    try {
+      return await Promise.race([over, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Have `settled()` wait for this work. */
+  private track<T>(work: Promise<T>): Promise<T> {
+    this.running.add(work);
+    const forget = () => void this.running.delete(work);
+    work.then(forget, forget);
+    return work;
+  }
+
+  private requireNotStopping(): void {
+    if (this.stopping) throw new ServiceError(503, "stopping", "Sowel is stopping");
   }
 
   private onDockerEvent(action: string, instanceId: string | undefined): void {
@@ -1112,6 +1149,8 @@ export class ServiceManager implements ServiceDataExporter {
    */
   private async renewTokens(): Promise<void> {
     for (const instance of this.store.list()) {
+      // Its token would be revoked, and the new container refused.
+      if (this.stopping) return;
       const { id, containerName, entry, rollback, stateReason } = instance;
       // Cut short, it waits for the admin's Retry, which makes a new container.
       if (!wantsToken(entry.manifest) || rollback || stateReason === "interrupted") continue;
@@ -1372,7 +1411,16 @@ export class ServiceManager implements ServiceDataExporter {
     return this.act(id, "restart", work, userId);
   }
 
-  private async act(
+  private act(
+    id: string,
+    action: string,
+    work: (instance: ServiceInstance) => Promise<void>,
+    userId?: string,
+  ): Promise<ServiceInstanceView> {
+    return this.track(this.runAction(id, action, work, userId));
+  }
+
+  private async runAction(
     id: string,
     action: string,
     work: (instance: ServiceInstance) => Promise<void>,
@@ -1381,6 +1429,7 @@ export class ServiceManager implements ServiceDataExporter {
     const instance = this.require(id);
     this.requireDocker();
     this.requireSettled(instance);
+    this.requireNotStopping();
     const release = this.docker.lock.acquire(`${instance.name} ${action}`);
     this.busy.add(id);
     // A start can make the container again, and its token with it.
@@ -2127,6 +2176,7 @@ export class ServiceManager implements ServiceDataExporter {
       undoes?: boolean;
     },
   ): StartedOperation {
+    this.requireNotStopping();
     const release = this.docker.lock.acquire(holder);
     this.busy.add(id);
     // One operation at a time under the lock: a field is enough.
@@ -2164,7 +2214,7 @@ export class ServiceManager implements ServiceDataExporter {
     };
 
     this.undone.delete(id);
-    const failure = (async () => {
+    const work = async () => {
       try {
         const state = await run.work(step);
         if (state) this.setState(id, state, null);
@@ -2193,7 +2243,8 @@ export class ServiceManager implements ServiceDataExporter {
         release();
         await this.refresh(id);
       }
-    })();
+    };
+    const failure = this.track(work());
     return { instance: view, done: failure.then(() => undefined), failure };
   }
 
