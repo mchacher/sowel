@@ -233,6 +233,11 @@ export interface Device {
   /** Spec 143 — `unknown` unless the integration declares it at discovery. */
   powerSource: PowerSource;
   lastSeen: string | null;
+  /**
+   * Spec 265 — since when its integration no longer announces this device. It is
+   * kept, offline, because an equipment uses it. Absent for every other device.
+   */
+  missingSince?: string;
   rawExpose?: unknown;
   /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
   annexId?: string;
@@ -270,6 +275,8 @@ export interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
+  /** Spec 265 — the device no longer announces this key; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export interface DeviceOrder {
@@ -289,6 +296,8 @@ export interface DeviceOrder {
   // When declared, the order dispatcher maps boolean-ish values onto them.
   valueOn?: OrderWireValue;
   valueOff?: OrderWireValue;
+  /** Spec 265 — the device no longer announces this key; kept because an equipment uses it. */
+  missing?: true;
 }
 
 export type OrderWireValue = string | number | boolean;
@@ -701,7 +710,15 @@ export interface DataBindingWithValue extends DataBinding {
    * "no budget": a consumer falls back to `BUDGET_LEARNING_MS`.
    */
   freshnessBudgetMs?: number;
+  missing?: MissingSource;
 }
+
+/**
+ * Spec 265 — why nothing is behind a binding any more: the integration no longer
+ * announces the `device`, or the device no longer announces the `key`. Absent
+ * while both are announced.
+ */
+export type MissingSource = "device" | "key";
 
 export interface OrderBindingWithDetails extends OrderBinding {
   deviceId: string;
@@ -716,6 +733,7 @@ export interface OrderBindingWithDetails extends OrderBinding {
   step?: number;
   enumValues?: string[];
   unit?: string;
+  missing?: MissingSource;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */

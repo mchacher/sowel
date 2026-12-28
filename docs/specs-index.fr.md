@@ -384,6 +384,7 @@ Les specs sont regroupées par thème et annotées d'un statut :
 | 257 | Type d'équipement Fenêtre motorisée                               | 🟡     | Nouveau type `window` pour les fenêtres motorisées (Velux), frère de `shutter` comme la porte de la spec 190, avec `windowsOpen`/`windowsTotal`, commandes de zone `allWindowsOpen/Stop/Close` et famille de widget `windows`. Unreleased.                     |
 | 258 | Batterie domestique                                               | 🚧     | Nouveau type `home_battery` (`battery_power`, `home_battery_level`), classé dans l'arbitre de surplus, compté à part en consommation, coûts, Bilan, recharges et En direct (`splitHomeFlows`), avec une maison simulée en test (#1593). Unreleased.            |
 | 264 | Une seule catégorie allumé/éteint                                 | 🟡     | `on_off_state` remplace `light_state` et un `power` booléen, `toggle_power` remplace `light_toggle`, sur tout équipement ; anciens plugins, recettes, boîtiers et sauvegardes sont traduits dans `legacy-on-off.ts` (#1613). Amende 176, 246, 256. Unreleased. |
+| 265 | Un appareil garde son identité                                    | 🟡     | Renommé dans Zigbee2MQTT, un appareil garde id, liaisons et historique ; disparu de son intégration, il reste hors ligne tant qu'un équipement s'en sert ; une clé plus annoncée marque sa liaison (#1622). Unreleased.                                        |
 
 ---
 

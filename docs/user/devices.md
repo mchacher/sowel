@@ -78,9 +78,10 @@ Most of the time, you never touch the devices page. You go straight to **Adminis
 
 ## Stable identity
 
-Each device gets a stable UUID generated from its `(integrationId, sourceDeviceId)` pair. The practical consequences:
+Each device gets a UUID that stays with it. Sowel recognises it by its `(integrationId, sourceDeviceId)` pair and, for a Zigbee device, by its hardware address. The practical consequences:
 
-- **Re-pair a Zigbee device** and it keeps the same UUID -- your equipments and recipes stay bound to it.
+- **Rename a Zigbee device** in Zigbee2MQTT, or **re-pair it**, and it keeps the same UUID -- your equipments and recipes stay bound to it.
+- **Disable or remove a device** an equipment uses, and Sowel keeps it, offline, until it comes back or you delete it. See [When a device is renamed or disappears](equipments.md#device-gone).
 - **Migrate to a new Zigbee2MQTT instance** and, as long as the source device IDs are preserved, your home still works.
 - **Reinstall an integration plugin** and your devices come back with the same identities.
 
@@ -93,7 +94,7 @@ A home with several Zigbee coordinators runs one Zigbee2MQTT instance per coordi
 That prefix is **part of the source device ID**, so it falls under the rule above:
 
 - Adding a network **at the end** of the list leaves every existing device untouched.
-- Reordering the list, renaming a base topic, or adding or removing a prefix **changes the source device IDs** of the affected network. Those devices are recreated as new ones, and their equipment bindings are dropped.
+- Reordering the list, renaming a base topic, or adding or removing a prefix **changes the source device IDs** of the affected network. Those devices may come back as new ones: their equipments then stay linked to the former ones, shown offline, until you change their device.
 
 !!! tip "Decide the naming before you bind"
 Right after you declare a new network, its devices have no bindings yet — that is the one moment where changing your mind about the prefix costs nothing. Once you have built equipments on top, it does not.

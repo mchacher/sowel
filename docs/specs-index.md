@@ -405,6 +405,7 @@ Specs are grouped by theme and annotated with status:
 | 257 | Motorised window equipment type                          | 🟡     | New `window` EquipmentType for motorised windows (Velux), sibling of `shutter` like spec 190's door, with `windowsOpen`/`windowsTotal`, zone commands `allWindowsOpen/Stop/Close` and a `windows` widget family. Unreleased.                                    |
 | 258 | Home battery                                             | 🚧     | New `home_battery` type (`battery_power`, `home_battery_level`), ranked in the surplus arbiter, counted apart in consumption, costs, Bilan, EV sessions and Live (`splitHomeFlows`), with a simulated house as test bench (#1593). Unreleased.                  |
 | 264 | One on/off category for every equipment                  | 🟡     | `on_off_state` replaces `light_state` and a boolean `power`, `toggle_power` replaces `light_toggle`, on every equipment; older plugins, recipes, boxes and backups are translated in `legacy-on-off.ts` (#1613). Amends 176, 246, 256. Unreleased.              |
+| 265 | A device keeps its identity                              | 🟡     | Renamed in Zigbee2MQTT, a device keeps its id, bindings and history; gone from its integration, it stays offline while an equipment uses it; a key it no longer announces marks its binding (#1622). Unreleased.                                                |
 
 ---
 

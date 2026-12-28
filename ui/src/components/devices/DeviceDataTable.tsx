@@ -47,6 +47,9 @@ export function DeviceDataTable({ data }: DeviceDataTableProps) {
             >
               <td className="py-2.5 px-3">
                 <span className="font-mono text-small text-text">{d.key}</span>
+                {d.missing && (
+                  <div className="text-micro text-warning-ink">{t("devices.keyMissing")}</div>
+                )}
               </td>
               <td className="py-2.5 px-3">
                 <CategoryBadge category={d.category} />

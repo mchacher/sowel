@@ -85,24 +85,24 @@ Le bus d'événements est un `EventEmitter` typé qui utilise les unions discrim
 
 ### Types d'événements
 
-| Event                             | Payload                                                        | Quand                                       |
-| --------------------------------- | -------------------------------------------------------------- | ------------------------------------------- |
-| `device.discovered`               | `device: Device`                                               | Nouveau device trouvé                       |
-| `device.removed`                  | `deviceId, deviceName`                                         | Device supprimé                             |
-| `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                              |
-| `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                     |
-| `equipment.data.changed`          | `equipmentId, key, value, previous`                            | Donnée liée modifiée                        |
-| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Ordre validé, sur le point de partir        |
-| `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Ordre dispatché                             |
-| `zone.data.changed`               | `zoneId, key, value, previous`                                 | Donnée agrégée modifiée                     |
-| `system.started`                  | --                                                             | Démarrage moteur terminé                    |
-| `system.integration.connected`    | `integrationId`                                                | Intégration connectée                       |
-| `system.integration.disconnected` | `integrationId`                                                | Intégration déconnectée                     |
-| `settings.changed`                | `keys`                                                         | Réglages mis à jour                         |
-| `mode.activated`                  | mode details                                                   | Mode activé                                 |
-| `mode.deactivated`                | mode details                                                   | Mode désactivé                              |
-| `recipe.state_changed`            | instance details                                               | État de recette modifié                     |
-| `activity.added`                  | `item: ActivityItem`                                           | Nouvel item d'activité bufferisé (spec 101) |
+| Event                             | Payload                                                        | Quand                                        |
+| --------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| `device.discovered`               | `device: Device`                                               | Nouveau device, ou device renommé (spec 265) |
+| `device.removed`                  | `deviceId, deviceName`                                         | Device supprimé                              |
+| `device.status_changed`           | `deviceId, deviceName, status`                                 | Online/offline                               |
+| `device.data.updated`             | `deviceId, deviceName, dataId, key, value, previous`           | Changement de propriété                      |
+| `equipment.data.changed`          | `equipmentId, key, value, previous`                            | Donnée liée modifiée                         |
+| `equipment.order.started`         | `equipmentId, orderAlias, source?`                             | Ordre validé, sur le point de partir         |
+| `equipment.order.executed`        | `equipmentId, orderAlias, value, source?, partOf?, composite?` | Ordre dispatché                              |
+| `zone.data.changed`               | `zoneId, key, value, previous`                                 | Donnée agrégée modifiée                      |
+| `system.started`                  | --                                                             | Démarrage moteur terminé                     |
+| `system.integration.connected`    | `integrationId`                                                | Intégration connectée                        |
+| `system.integration.disconnected` | `integrationId`                                                | Intégration déconnectée                      |
+| `settings.changed`                | `keys`                                                         | Réglages mis à jour                          |
+| `mode.activated`                  | mode details                                                   | Mode activé                                  |
+| `mode.deactivated`                | mode details                                                   | Mode désactivé                               |
+| `recipe.state_changed`            | instance details                                               | État de recette modifié                      |
+| `activity.added`                  | `item: ActivityItem`                                           | Nouvel item d'activité bufferisé (spec 101)  |
 
 ---
 

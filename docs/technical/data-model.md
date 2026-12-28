@@ -220,7 +220,7 @@ All events are typed via `EngineEvent`, a TypeScript discriminated union. Handle
 
 | Event                   | Payload                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `device.discovered`     | `device: Device`                                                                            |
+| `device.discovered`     | `device: Device` (new, or known and announced under a new source id, spec 265)              |
 | `device.removed`        | `deviceId, deviceName`                                                                      |
 | `device.status_changed` | `deviceId, deviceName, status`                                                              |
 | `device.data.updated`   | `deviceId, deviceName, dataId, key, value, previous, timestamp, sourceTimestamp?, private?` |

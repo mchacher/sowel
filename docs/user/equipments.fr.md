@@ -454,6 +454,16 @@ réglages d'historisation par liaison sont perdus. Pour récupérer de
 nouvelles valeurs sans les perdre, utilisez **Ajouter les liaisons
 manquantes** ci-dessous.
 
+### Quand un device est renommé ou disparaît { #device-gone }
+
+**Renommé dans Zigbee2MQTT**, un device garde ses équipements, son historique et sa place dans les recettes. Il prend aussi son nouveau nom dans Sowel, sauf si vous lui en aviez donné un ici.
+
+**Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer de device** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
+
+**Remplacé par un autre appareil Zigbee du même genre**, donnez au nouveau le nom de l'ancien dans Zigbee2MQTT, avant de vous en servir dans Sowel : il reprend ses équipements.
+
+Après une mise à jour, un device peut cesser de fournir une valeur ou une commande. Dans la section **Liaisons**, la liaison porte alors « N'est plus annoncé par l'appareil », et le compte à côté du titre dit combien sont sans source. Retirez la liaison, ou ajoutez la valeur qui la remplace.
+
 ### Ajouter les liaisons manquantes
 
 La mise à jour d'un plugin peut publier des valeurs que le device ne remontait pas avant. Ces valeurs arrivent bien jusqu'au device, mais un équipement lié avant leur apparition ne les récupère pas tout seul.

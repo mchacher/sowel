@@ -154,6 +154,13 @@ export function DeviceDetailPage() {
         )}
       </div>
 
+      {/* Spec 265 — kept for its equipments although the integration dropped it. */}
+      {detail.missingSince && device.status === "offline" && (
+        <p className="text-small text-warning-ink mb-4">
+          {t("devices.missing", { integration: sourceLabel(device.source) })}
+        </p>
+      )}
+
       {/* Info bar */}
       <div className="card flex flex-wrap gap-4 mb-8 p-4">
         <InfoItem label={t("devices.sourceId")} value={device.sourceDeviceId} mono />
@@ -287,6 +294,9 @@ function OrdersTable({ orders }: { orders: DeviceOrder[] }) {
                 <Zap size={14} strokeWidth={1.5} className="text-text-tertiary" />
                 <span className="font-mono text-small text-text">{order.key}</span>
               </div>
+              {order.missing && (
+                <div className="text-micro text-warning-ink">{t("devices.keyMissing")}</div>
+              )}
             </td>
             <td className="py-2.5 px-3">
               <span className="text-caption text-text-secondary">{order.type}</span>
