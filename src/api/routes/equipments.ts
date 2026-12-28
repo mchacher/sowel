@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { EquipmentManager } from "../../equipments/equipment-manager.js";
+import type { DeviceChoice, EquipmentManager } from "../../equipments/equipment-manager.js";
 import { EquipmentError } from "../../equipments/equipment-manager.js";
 import type { TimedActionManager } from "../../equipments/timed-action-manager.js";
 import {
@@ -68,6 +68,21 @@ const createEquipmentBodySchema = {
     // null is allowed (create with no description), matching the old check that
     // only rejected an over-long non-empty string.
     description: { type: ["string", "null"], maxLength: 500 },
+    invertDirection: { type: "boolean" },
+  },
+};
+
+// Spec 267 — a device id to the channel wanted of it.
+const channelsSchema = {
+  type: "object",
+  additionalProperties: { type: "string", minLength: 1 },
+};
+const replaceDevicesBodySchema = {
+  type: "object",
+  required: ["deviceIds"],
+  properties: {
+    deviceIds: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
+    channels: channelsSchema,
     invertDirection: { type: "boolean" },
   },
 };
@@ -397,6 +412,30 @@ export function registerEquipmentRoutes(app: FastifyInstance, deps: EquipmentsDe
           invertDirection,
         });
         return reply.code(201).send(equipment);
+      } catch (err) {
+        return handleEquipmentError(reply, err);
+      }
+    },
+  );
+
+  // PUT /api/v1/equipments/:id/devices — Give it other devices (spec 267): every
+  // binding replaced, or none. Not a field of the partial update below, which six
+  // panels send: replacing the bindings must never depend on an echoed field.
+  app.put<{
+    Params: { id: string };
+    Body: DeviceChoice & { invertDirection?: boolean };
+  }>(
+    "/api/v1/equipments/:id/devices",
+    { schema: { body: replaceDevicesBodySchema } },
+    async (request, reply) => {
+      const { deviceIds, channels, invertDirection } = request.body;
+      try {
+        const equipment = equipmentManager.replaceDevices(request.params.id, {
+          deviceIds,
+          channels,
+          invertDirection,
+        });
+        return forClient(equipment);
       } catch (err) {
         return handleEquipmentError(reply, err);
       }

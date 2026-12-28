@@ -8,6 +8,7 @@ import { useAuth } from "../store/useAuth";
 import { equipmentLinkState } from "../lib/equipment-origin";
 import * as api from "../api";
 import { ApiError } from "../api/client";
+import { NOTHING_TO_BIND } from "../lib/binding-plan";
 import type { EquipmentWithDetails, ZoneWithChildren } from "../types";
 
 // Spec 196, slice 2b. The page used to re-fetch GET /equipments/:id on every reading
@@ -18,6 +19,8 @@ vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
   getEquipment: vi.fn(),
   getHistoryBindings: vi.fn(async () => []),
+  getDevices: vi.fn(async () => []),
+  replaceEquipmentDevices: vi.fn(),
 }));
 
 const mockedGet = vi.mocked(api.getEquipment);
@@ -322,5 +325,53 @@ describe("a gate whose command writes a setting of its module (spec 267)", () =>
     };
     act(() => useEquipments.setState({ equipments: [healthy as unknown as EquipmentWithDetails] }));
     expect(screen.queryByText(title)).toBeNull();
+  });
+});
+
+describe("« Change device » (spec 267)", () => {
+  const relay = {
+    id: "relay",
+    name: "New relay",
+    status: "online",
+    data: [{ id: "d", key: "power1", category: "on_off_state", type: "boolean" }],
+    orders: [{ id: "o", key: "power1", category: "toggle_power", type: "boolean" }],
+  };
+  const lamp = {
+    ...sensor,
+    type: "light_onoff",
+    dataBindings: [{ id: "b", deviceId: "old", deviceName: "Old", alias: "state", key: "state" }],
+  } as unknown as EquipmentWithDetails;
+
+  const change = async () => {
+    useAuth.setState({ user: { id: "u", role: "admin" } as never });
+    useEquipments.setState({ equipments: [lamp], fetchEquipments: vi.fn(async () => {}) });
+    mockedGet.mockReset().mockResolvedValue(lamp);
+    vi.mocked(api.getDevices).mockResolvedValue([relay] as never);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /^Devices/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Change device" }));
+    await userEvent.click(await screen.findByText("New relay"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  };
+
+  it("asks for it in one request, with the channel", async () => {
+    vi.mocked(api.replaceEquipmentDevices).mockReset().mockResolvedValue(lamp);
+    await change();
+    expect(vi.mocked(api.replaceEquipmentDevices).mock.calls).toEqual([
+      ["eq-1", { deviceIds: ["relay"], channels: { relay: "power1" } }],
+    ]);
+    expect(screen.queryByRole("heading", { name: "Change device" })).toBeNull();
+  });
+
+  it("stays open and says what to do when the device gives nothing", async () => {
+    const refusal = Object.assign(new ApiError(400, NOTHING_TO_BIND), { fromServer: true });
+    vi.mocked(api.replaceEquipmentDevices).mockReset().mockRejectedValue(refusal);
+    await change();
+    expect(
+      await screen.findByText(
+        "This equipment can use nothing of what you chose. Nothing was changed. Choose another device.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Change device" })).toBeTruthy();
   });
 });

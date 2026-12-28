@@ -504,6 +504,10 @@ export function isRelevantOrder(
 // show the owner before anything is written.
 // ============================================================
 
+/** The refusal of a change of devices that would leave an equipment with nothing (spec 267). */
+export const NOTHING_TO_BIND =
+  "The chosen devices give nothing this equipment can use, so nothing was changed. Choose another device.";
+
 /** What the plan reads of a device: the core's and the interface's types both have it. */
 export interface PlannableDevice {
   id: string;

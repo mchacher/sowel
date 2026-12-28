@@ -4,6 +4,7 @@ export {
   computeMissingBindings,
   isRelevantData,
   isRelevantOrder,
+  NOTHING_TO_BIND,
   ORDER_CATEGORY_ALIASES,
   resolveAlias,
   type PlannedBinding,

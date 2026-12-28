@@ -1,16 +1,9 @@
-import {
-  getDevice,
-  addDataBinding,
-  addOrderBinding,
-  removeDataBinding,
-  removeOrderBinding,
-} from "../../api";
+import { getDevice, addDataBinding, addOrderBinding } from "../../api";
 import type {
   DataBindingWithValue,
   DataCategory,
   DeviceWithDetails,
   EquipmentWithDetails,
-  OrderBindingWithDetails,
   OrderCategory,
 } from "../../types";
 import {
@@ -129,28 +122,6 @@ export async function autoCreateBindings(
     ...(candidateByDevice !== undefined ? { candidateByDevice } : {}),
   });
   await applyBindingPlan(equipmentId, plan);
-}
-
-/** Remove all existing bindings from an equipment. */
-export async function removeAllBindings(
-  equipmentId: string,
-  dataBindings: DataBindingWithValue[],
-  orderBindings: OrderBindingWithDetails[],
-): Promise<void> {
-  for (const b of dataBindings) {
-    try {
-      await removeDataBinding(equipmentId, b.id);
-    } catch {
-      // Skip
-    }
-  }
-  for (const b of orderBindings) {
-    try {
-      await removeOrderBinding(equipmentId, b.id);
-    } catch {
-      // Skip
-    }
-  }
 }
 
 /** The on/off reading of a relay-style equipment: the first named `state` or of the category. */

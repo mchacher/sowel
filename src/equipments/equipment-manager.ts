@@ -38,7 +38,9 @@ import type {
 import { METERING_CATEGORIES } from "../shared/constants.js";
 import { maskPrivateValue } from "../shared/private-values.js";
 import {
+  CANDIDATE_BASED_TYPES,
   computeBindingCandidates,
+  freeCandidates,
   inferBindingCategory,
   inferDataBindingCategory,
   MEASURE_OVERRIDES,
@@ -87,12 +89,16 @@ import {
   HOME_BATTERY_POWER_CATEGORY,
   homeBatteryPowerDevice,
   homeBatteryValue,
-  isHomeBatteryPower,
   meterReadings,
   type HomeBatteryVerdict,
 } from "../shared/home-battery-contract.js";
 import { findHomeBattery } from "../shared/home-battery-rank.js";
-import type { Device, EngineEvent } from "../shared/types.js";
+import {
+  computeBindingPlan,
+  NOTHING_TO_BIND,
+  type PlannedBinding,
+} from "../shared/binding-plan.js";
+import type { Device, DeviceWithDetails, EngineEvent } from "../shared/types.js";
 import { orderValueShapeError } from "./order-value-shape.js";
 import {
   ANNEX_OWNED_STATUS,
@@ -409,6 +415,26 @@ export class EquipmentManager {
          JOIN equipments e ON e.id = ob.equipment_id
          WHERE do2.device_id = ? ORDER BY e.name`,
       ),
+      // Spec 267 — what the other equipments hold of a device.
+      dataKeysOfOthers: this.db.prepare(
+        `SELECT DISTINCT dd.key FROM data_bindings db
+         JOIN device_data dd ON dd.id = db.device_data_id
+         WHERE dd.device_id = ? AND db.equipment_id IS NOT ?`,
+      ),
+      orderKeysOfOthers: this.db.prepare(
+        `SELECT DISTINCT do2.key FROM order_bindings ob
+         JOIN device_orders do2 ON do2.id = ob.device_order_id
+         WHERE do2.device_id = ? AND ob.equipment_id IS NOT ?`,
+      ),
+      deleteDataBindingsOfEquipment: this.db.prepare(
+        "DELETE FROM data_bindings WHERE equipment_id = ?",
+      ),
+      deleteOrderBindingsOfEquipment: this.db.prepare(
+        "DELETE FROM order_bindings WHERE equipment_id = ?",
+      ),
+      setInvertDirection: this.db.prepare(
+        "UPDATE equipments SET invert_direction = ?, updated_at = datetime('now') WHERE id = ?",
+      ),
       deleteOrderBindingsOfDevice: this.db.prepare(
         `DELETE FROM order_bindings
          WHERE device_order_id IN (SELECT id FROM device_orders WHERE device_id = ?)`,
@@ -655,7 +681,9 @@ export class EquipmentManager {
       if (src) this.refuseAnnexDevice(src);
     }
     const batteryData =
-      input.type === "home_battery" ? this.homeBatteryData(input.deviceIds) : null;
+      input.type === "home_battery"
+        ? new Set(this.planFor(input.type, input).map((p) => p.sourceId))
+        : null;
     const equipment = this.db.transaction(() => {
       const created = this.insertEquipment(input);
       this.bindDevices(created, input, batteryData);
@@ -795,6 +823,140 @@ export class EquipmentManager {
         bindWithFallback((a) => this.insertOrder(equipment, order.id, a), alias, order.key);
       }
     }
+  }
+
+  /**
+   * Spec 267 — gives an equipment other devices: all its bindings are replaced,
+   * in one transaction, or none is. Refused before any write when they give it
+   * nothing: it would be left with neither the former ones nor the new ones.
+   */
+  replaceDevices(
+    id: string,
+    choice: DeviceChoice & { invertDirection?: boolean },
+  ): EquipmentWithDetails {
+    const equipment = this.getById(id);
+    if (!equipment) throw new EquipmentError("Equipment not found", 404);
+    this.refuseMirrored(equipment);
+    for (const deviceId of choice.deviceIds) {
+      if (!this.stmts.deviceSourceById.get(deviceId)) {
+        throw new EquipmentError(`Device not found: ${deviceId}`, 404);
+      }
+    }
+    const plan = this.planFor(equipment.type, choice, id);
+    if (plan.length === 0) throw new EquipmentError(NOTHING_TO_BIND, 400);
+
+    this.db.transaction(() => {
+      this.stmts.deleteDataBindingsOfEquipment.run(id);
+      this.stmts.deleteOrderBindingsOfEquipment.run(id);
+      if (choice.invertDirection !== undefined) {
+        this.stmts.setInvertDirection.run(choice.invertDirection ? 1 : 0, id);
+      }
+      this.writePlan(equipment, plan);
+    })();
+    this.logger.info(
+      { equipmentId: id, deviceIds: choice.deviceIds, bindings: plan.length },
+      "Equipment devices replaced",
+    );
+    this.emitEquipmentUpdated(id);
+    return this.getByIdWithDetails(id)!;
+  }
+
+  /** Inside a transaction: any error rolls back what the caller wrote too. */
+  private writePlan(equipment: Equipment, plan: readonly PlannedBinding[]): void {
+    for (const { kind, sourceId, alias } of plan) {
+      if (kind === "data") this.insertData(equipment, sourceId, alias);
+      else this.insertOrder(equipment, sourceId, alias);
+    }
+  }
+
+  /**
+   * Spec 267 — what these devices give an equipment of this type: the plan of
+   * the form, `src/shared/binding-plan.ts`. Reads only.
+   *
+   * `exceptId`: the equipment whose devices change, so that its own bindings do
+   * not make its channel look taken.
+   */
+  private planFor(type: EquipmentType, choice: DeviceChoice, exceptId?: string): PlannedBinding[] {
+    const devices = [...new Set(choice.deviceIds)].flatMap((deviceId) => {
+      const source = this.stmts.deviceSourceById.get(deviceId) as DeviceSourceRow | undefined;
+      if (source) this.refuseAnnexDevice(source);
+      const device = this.deviceManager.getByIdWithDetails(deviceId);
+      if (device) return [device];
+      this.logger.warn({ deviceId }, "Device not found for auto-binding");
+      return [];
+    });
+    const candidateByDevice = this.channelsOf(type, devices, choice.channels ?? {}, exceptId);
+    const plan = computeBindingPlan(devices, type, { candidateByDevice });
+
+    // Spec 258 — the meter of a home battery feeds it alone: the rest goes on.
+    const refused = plan.filter(
+      (p) => p.kind === "data" && this.otherReader(type, p.sourceId, exceptId),
+    );
+    if (refused.length === 0) return plan;
+    if (type === "home_battery") {
+      this.refuseSharedBatteryMeter(type, refused[0].sourceId, exceptId);
+    }
+    this.logger.warn(
+      { type, keys: refused.map((p) => `${p.deviceName}.${p.key}`) },
+      "Readings of the home battery's meter left out",
+    );
+    return computeBindingPlan(devices, type, {
+      candidateByDevice,
+      skipSourceIds: new Set(refused.map((p) => p.sourceId)),
+    });
+  }
+
+  /**
+   * The channel of each device: the one named, else the first that no other
+   * equipment uses, else the first.
+   */
+  private channelsOf(
+    type: EquipmentType,
+    devices: readonly DeviceWithDetails[],
+    named: Readonly<Record<string, string>>,
+    exceptId?: string,
+  ): Record<string, string> {
+    if (!CANDIDATE_BASED_TYPES.has(type)) return {};
+    // Spec 258 — refused without a power: such a battery would stop the arbiter and say nothing.
+    if (type === "home_battery" && !homeBatteryPowerDevice(devices)) {
+      throw new EquipmentError("None of these devices measures a battery's power", 400);
+    }
+    const chosen: Record<string, string> = {};
+    for (const device of devices) {
+      const all = computeBindingCandidates(type, device.data, device.orders);
+      const name = named[device.id];
+      if (name !== undefined && !all.some((c) => c.id === name)) {
+        const known = all.map((c) => c.id).join(", ") || "none";
+        throw new EquipmentError(
+          `No channel "${name}" on ${device.name} for this type of equipment. Its channels: ${known}`,
+          400,
+        );
+      }
+      const free =
+        type === "home_battery"
+          ? // Of a meter with several powers, the first that nothing else reads.
+            all.filter(
+              (c) =>
+                !device.data.some((d) => d.key === c.id && this.otherReader(type, d.id, exceptId)),
+            )
+          : freeCandidates(
+              all,
+              this.keysOfOthers(this.stmts.orderKeysOfOthers, device.id, exceptId),
+              this.keysOfOthers(this.stmts.dataKeysOfOthers, device.id, exceptId),
+            );
+      const channel = name ?? (free[0] ?? all[0])?.id;
+      if (channel !== undefined) chosen[device.id] = channel;
+    }
+    return chosen;
+  }
+
+  private keysOfOthers(
+    statement: Database.Statement,
+    deviceId: string,
+    exceptId?: string,
+  ): Set<string> {
+    const rows = statement.all(deviceId, exceptId ?? null) as { key: string }[];
+    return new Set(rows.map((r) => r.key));
   }
 
   getById(id: string): Equipment | null {
@@ -1086,31 +1248,6 @@ export class EquipmentManager {
     this.eventBus.emit({ type: "equipment.updated", equipment });
     this.emitUpdated(chargers);
     return equipment;
-  }
-
-  /**
-   * Spec 258: the ids of what these devices give a battery, the form's own rule
-   * (`computeBindingCandidates`, then one power for all). Refused without a
-   * power: such a battery would stop the arbiter and say nothing.
-   */
-  private homeBatteryData(deviceIds: readonly string[]): Set<string> {
-    const devices = deviceIds.flatMap((id) => this.deviceManager.getByIdWithDetails(id) ?? []);
-    const source = homeBatteryPowerDevice(devices);
-    if (!source) throw new EquipmentError("None of these devices measures a battery's power", 400);
-    const ids = new Set<string>();
-    for (const device of devices) {
-      // Of a meter with several powers, the first that is free.
-      const candidates = computeBindingCandidates("home_battery", device.data, []);
-      const isFree = (key: string) =>
-        !device.data.some((d) => d.key === key && this.otherReader("home_battery", d.id));
-      const keys = (candidates.find((c) => isFree(c.id)) ?? candidates[0])?.dataKeys ?? [];
-      for (const d of device.data) {
-        if (!keys.includes(d.key) || (device !== source && isHomeBatteryPower(d))) continue;
-        this.refuseSharedBatteryMeter("home_battery", d.id);
-        ids.add(d.id);
-      }
-    }
-    return ids;
   }
 
   /**
@@ -3143,6 +3280,13 @@ export function deriveCoverState(
 // ============================================================
 // Custom error
 // ============================================================
+
+/** Spec 267 — the devices an equipment is made of. */
+export interface DeviceChoice {
+  deviceIds: string[];
+  /** Device id to channel (`power2`, `shutter1`), for a device that has several. */
+  channels?: Record<string, string>;
+}
 
 export class EquipmentError extends Error {
   status: number;
