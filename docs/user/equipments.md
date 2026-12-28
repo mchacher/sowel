@@ -218,9 +218,18 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 
 ### Media
 
-| Type             | Controls                                 | Expected data                                                |
-| ---------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| **Media Player** | Power on/off, volume, mute, input source | power state, volume level, mute, current input, picture mode |
+| Type             | Controls                                                                                | Expected data                                                          |
+| ---------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Media Player** | Power on/off, source (inputs and apps), volume, mute, channel, arrows, digits, playback | power state, current source, volume level, mute, channel, picture mode |
+
+The page of the equipment and the panel of its [dashboard tile](dashboard.md) hold the same remote control. It shows only what the device and its plugin offer.
+
+- **Source**: one list for the inputs and the apps. You can pick one while the TV is off, if its plugin can turn it on.
+- **Volume**: − and + move the level at once, and one order leaves after your last tap. The level is in the unit of the device, « 18 » on a TV, « -30.5 dB » on an AV receiver. Changing the level while the sound is muted turns the sound back on.
+- **Arrows / Digits**: the switch chooses which keys are shown. The TV gets the digits in the order you press them.
+- A key is sent once. If the TV did not get it, Sowel says why and never sends it later, nor a volume: a late digit would change the channel. Keys leave no line in the activity feed.
+
+A TV that was set up before this remote control keeps the controls it had. Add the missing data and orders from its page to get the others.
 
 **A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, remove that command and keep the measures:
 

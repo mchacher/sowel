@@ -1426,6 +1426,7 @@
   "dashboard.recipeTile.slideToConfirm": "Glisser pour confirmer",
   "dashboard.recipeTile.confirmed": "Envoyé",
   "dashboard.chooseIcon": "Choisir une icône",
+  "dashboard.openPanel": "Ouvrir le panneau de {{name}}",
   "dashboard.otherIcons": "Autres icônes",
   "dashboard.visibleData": "Données affichées",
   "dashboard.family.lights": "Lumières",
