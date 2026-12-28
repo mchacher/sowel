@@ -35,6 +35,10 @@ export async function createEquipment(data: {
   icon?: string;
   description?: string;
   invertDirection?: boolean;
+  /** Spec 267 — bound with the equipment: all of it, or no equipment. */
+  deviceIds?: string[];
+  /** Device id to the channel picked. */
+  channels?: Record<string, string>;
 }): Promise<Equipment> {
   return fetchJSON<Equipment>(`${API_BASE}/equipments`, {
     method: "POST",

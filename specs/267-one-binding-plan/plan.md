@@ -14,7 +14,7 @@ Starts once spec 266 is merged. One commit per line, all tests green at each one
 - [x] 8. B10: the gate notice
 - [x] 9. `planFor`, `replaceDevices` and its route; "Change device" uses it (B3, B4)
 - [x] 10. `POST /equipments`: the plan, `channels`, the leftovers (B1). `API_PLANS` shrinks here and nowhere else
-- [ ] 11. The two forms and the Connections page make one call (B2)
+- [x] 11. The two forms and the Connections page make one call (B2)
 - [ ] 12. Docs EN and FR: `api-reference`, `data-model/equipments`, `plugin-development`, `user/equipments`; release note for API clients
 
 Each of 3 to 8 can be left out alone if it does not hold. 11 can wait for a later version: 10 stands without it.

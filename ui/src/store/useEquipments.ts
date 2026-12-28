@@ -30,6 +30,8 @@ interface EquipmentsState {
     icon?: string;
     description?: string;
     invertDirection?: boolean;
+    deviceIds?: string[];
+    channels?: Record<string, string>;
   }) => Promise<Equipment>;
   updateEquipment: (
     id: string,

@@ -31,6 +31,8 @@ import { answerApi, surfacesOf } from "./surfaces";
 vi.mock("../api", async (original) => ({
   ...(await original<typeof import("../api")>()),
   getDevice: vi.fn(),
+  createEquipment: vi.fn(),
+  getEquipments: vi.fn(async () => []),
   addDataBinding: vi.fn(),
   addOrderBinding: vi.fn(),
   getEquipment: vi.fn(),

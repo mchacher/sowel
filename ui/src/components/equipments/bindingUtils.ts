@@ -108,22 +108,6 @@ export async function fetchDevices(deviceIds: string[]): Promise<DeviceWithDetai
   return devices;
 }
 
-/** Auto-create DataBindings and OrderBindings for selected devices. */
-export async function autoCreateBindings(
-  equipmentId: string,
-  deviceIds: string[],
-  equipmentType: string,
-  /** deviceId → chosen candidate.id (from DeviceSelector picker). Optional:
-   * when missing, falls back to the first candidate. */
-  candidateByDevice?: Record<string, string>,
-): Promise<void> {
-  const devices = await fetchDevices(deviceIds);
-  const plan = computeBindingPlan(devices, equipmentType, {
-    ...(candidateByDevice !== undefined ? { candidateByDevice } : {}),
-  });
-  await applyBindingPlan(equipmentId, plan);
-}
-
 /** The on/off reading of a relay-style equipment: the first named `state` or of the category. */
 export const relayStateBinding = <T extends MinimalDataBinding>(
   bindings: readonly T[],

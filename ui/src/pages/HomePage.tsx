@@ -9,7 +9,7 @@ import { useZoneAggregation } from "../store/useZoneAggregation";
 import { useRecipes } from "../store/useRecipes";
 import { useModes } from "../store/useModes";
 import { Panel } from "../components/home/Panel";
-import { executeZoneOrder, getHistoryStatus, updateEquipment } from "../api";
+import { executeZoneOrder, getHistoryStatus } from "../api";
 import { ZoneEquipmentsView } from "../components/home/ZoneEquipmentsView";
 import { ZoneAggregationPills } from "../components/home/ZoneAggregationPills";
 import { useZoneHistoryGroups } from "../components/history/useZoneHistoryGroups";
@@ -23,7 +23,7 @@ import { useAnnexes } from "../store/useAnnexes";
 import { annexInstancesOfZone } from "../lib/annex-automations";
 import { ActivityPanel } from "../components/zones/ActivityPanel";
 import { takenTypes } from "../components/equipments/device-types";
-import { autoCreateBindings } from "../components/equipments/bindingUtils";
+import { createFromForm } from "../components/equipments/create-from-form";
 import {
   buildBoundOrderKeysByDevice,
   buildBoundDataKeysByDevice,
@@ -55,7 +55,6 @@ export function HomePage() {
   const equipmentsLoading = useEquipments((s) => s.loading);
   const fetchEquipments = useEquipments((s) => s.fetchEquipments);
   const executeOrder = useEquipments((s) => s.executeOrder);
-  const createEquipment = useEquipments((s) => s.createEquipment);
   const user = useAuth((s) => s.user);
   const isAdmin = user?.role === "admin";
   const aggregationData = useZoneAggregation((s) => s.data);
@@ -312,27 +311,7 @@ export function HomePage() {
             excludeTypes={takenTypes(equipments)}
             boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
             boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
-            onSubmit={async (data) => {
-              const equipment = await createEquipment({
-                name: data.name,
-                type: data.type,
-                zoneId: data.zoneId,
-                invertDirection: data.invertDirection,
-              });
-              if (data.selectedDeviceIds.length > 0) {
-                await autoCreateBindings(
-                  equipment.id,
-                  data.selectedDeviceIds,
-                  data.type,
-                  data.candidateByDevice,
-                );
-                // The camera exists by now: a failure here must not keep the form open,
-                // a second press would create another one. Its page has the switch.
-                if (data.notifyDetections)
-                  await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
-                await fetchEquipments();
-              }
-            }}
+            onSubmit={createFromForm}
             onClose={() => setFormRoom(null)}
           />
         )}
