@@ -231,7 +231,11 @@ describe("PUT /equipments/:id/devices", () => {
 
 /** As before 1.109: one event per binding, on the way. */
 const createPointByPoint = (house: House, name: string, type: EquipmentType, like: House): void => {
-  house.install(name, type, like.bindingsOf(like.equipments.getAllWithDetails()[0]!));
+  house.install({
+    name,
+    type,
+    bindings: like.bindingsOf(like.equipments.getAllWithDetails()[0]!),
+  });
 };
 const changePointByPoint = (house: House, id: string, like: House): void => {
   const { dataBindings, orderBindings } = house.equipments.getByIdWithDetails(id)!;

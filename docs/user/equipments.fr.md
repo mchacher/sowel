@@ -52,7 +52,7 @@ Une **prise qui mesure**, liée avec une ampoule, n'est pas un de ses modules, s
 - Quand c'est une ampoule qui est liée sous `state`, le bouton pilote les ampoules et ne touche pas à la prise. Avec deux ampoules, il pilote les deux.
 - L'action « tout éteindre » de la zone coupe la prise et les ampoules dans les deux cas.
 
-Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas.
+Une prise qui **ne mesure rien** compte comme un module, comme une applique sur son propre relais à côté d'un plafonnier à variateur. Si une telle prise ne fait qu'alimenter une ampoule connectée, activez **Mesures seules** sur la page de la prise, ou ne la liez pas. Le bouton commande alors l'ampoule, et la lampe s'affiche allumée ou éteinte comme l'ampoule.
 
 ---
 

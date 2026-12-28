@@ -9,12 +9,18 @@
  * Pure TypeScript, no backend dependency: the UI bundles it directly.
  */
 
+import { pointsOf } from "./binding-lookup.js";
 import { METERING_CATEGORIES } from "./constants.js";
 import { isCycleMachine, isCycleMachineDevice } from "./cycle-machine-contract.js";
 import { isLight } from "./light-modules.js";
 import { isMediaPlayerDevice } from "./media-player-contract.js";
 import { isThermostatDevice } from "./thermostat-contract.js";
-import type { DataCategory, OrderCategory } from "./types.js";
+import type {
+  DataBindingWithValue,
+  DataCategory,
+  OrderBindingWithDetails,
+  OrderCategory,
+} from "./types.js";
 
 interface Point {
   category?: string | null;
@@ -131,6 +137,50 @@ export function markPlugOrders<O extends { category?: string; deviceId: string }
   return orders.map((o) =>
     o.category === "toggle_power" && plugs.has(o.deviceId) ? { ...o, ofPlug: true } : o,
   );
+}
+
+type Reading = Pick<DataBindingWithValue, "alias" | "category" | "deviceId"> & { ofMeter?: true };
+
+type SwitchOrder = Pick<OrderBindingWithDetails, "alias" | "category" | "deviceId">;
+
+const isOnOff = (reading: Reading): boolean => reading.category === "on_off_state";
+
+/**
+ * Spec 266: whose on/off reading comes first. A device used for its measures
+ * only (spec 263) keeps its own, and says that its socket is live. When another
+ * device switches the equipment and says whether it is on, the reading of the
+ * first goes last, marked. Bound under any alias, it was the first one found.
+ *
+ * Without such a device, or such an order, nothing moves. Nor on a machine: it
+ * says itself that it runs, and an order beside it is a plug's.
+ */
+export function ownOnOffFirst<R extends Reading>(
+  type: string,
+  readings: R[],
+  isMeasuresOnly: (deviceId: string) => boolean,
+  orders: () => readonly SwitchOrder[],
+): (R & { ofMeter?: true })[] {
+  const ofMeter = (r: R) => isOnOff(r) && isMeasuresOnly(r.deviceId);
+  if (isCycleMachine(type) || !readings.some(ofMeter)) return readings;
+  // Beside a player or a thermostat, an order named `state` may be the plug's.
+  const aliases = SWITCHED_BESIDE_A_PLUG.includes(type) ? [] : ["state"];
+  const switches = pointsOf<OrderCategory, SwitchOrder>(orders(), {
+    categories: ["toggle_power"],
+    aliases,
+  });
+  if (!readings.some((r) => isOnOff(r) && switches.some((o) => o.deviceId === r.deviceId))) {
+    return readings;
+  }
+  return [
+    ...readings.filter((r) => !ofMeter(r)),
+    ...readings.filter(ofMeter).map((r) => ({ ...r, ofMeter: true as const })),
+  ];
+}
+
+/** The reading named `state`, or the equipment's own on/off when that one is its meter's. */
+export function stateReading<R extends Reading>(readings: readonly R[]): R | undefined {
+  const named = readings.find((r) => r.alias === "state");
+  return named?.ofMeter ? readings.find(isOnOff) : named;
 }
 
 /**

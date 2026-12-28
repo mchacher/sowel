@@ -23,6 +23,7 @@ import {
   relayStateBinding,
 } from "../equipments/bindingUtils";
 import { allSupportStop } from "../../lib/binding-utils";
+import { stateReading } from "../../lib/own-on-off";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
 import { useSetpointCommitDelay } from "../../hooks/useSetpointCommit";
@@ -887,7 +888,7 @@ function ZoneWaterWidget({
     let flow = 0;
     let hasFlow = false;
     for (const eq of filteredEquipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.alias === "state");
+      const stateBinding = stateReading(eq.dataBindings);
       const isOpen = stateBinding?.value === true || stateBinding?.value === "ON";
       if (isOpen) {
         open++;
@@ -912,7 +913,7 @@ function ZoneWaterWidget({
     try {
       await Promise.all(
         filteredEquipments.map(async (eq) => {
-          const stateBinding = eq.dataBindings.find((b) => b.alias === "state");
+          const stateBinding = stateReading(eq.dataBindings);
           const isOpen = stateBinding?.value === true || stateBinding?.value === "ON";
           if (!isOpen) return;
           // Category-first resolver so close-all works on manually-bound

@@ -144,6 +144,14 @@ export const DEVICES = {
     on: { state: "ON", power_on_behavior: "previous" },
     off: { state: "OFF", power_on_behavior: "previous" },
   },
+  /** The same relay, left on: another module switches the lamp. */
+  z2mRelayAlwaysOn: {
+    from: Z2M,
+    data: [stateData],
+    orders: [stateOrder],
+    on: { state: "ON" },
+    off: { state: "ON" },
+  },
   /** SONOFF MINI DUO: two relays in one module, only the second is on. */
   z2mTwoRelays: {
     from: Z2M,

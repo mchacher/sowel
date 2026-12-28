@@ -245,7 +245,7 @@ CREATE TABLE data_bindings (
 
 A binding's effective category is `COALESCE(user_category, category_override, device_data.category)`. When the owner chose one, `defaultCategory` carries the category without that choice.
 
-A binding read with its value also carries `missing: "device" | "key"` when its device, or the value it is bound to, is no longer announced (spec 265).
+A binding read with its value also carries `missing: "device" | "key"` when its device, or the value it is bound to, is no longer announced (spec 265), and `ofMeter: true` when it is the on/off of a device in measures only beside the device that switches the equipment (spec 266).
 
 ---
 

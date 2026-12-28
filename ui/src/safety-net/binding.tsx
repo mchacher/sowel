@@ -29,11 +29,16 @@ const lineOf = (kind: keyof Bindings, sourceId: string, alias: string): string =
 };
 
 /** The bindings asked for while `ask` ran, in the notation of the tables. */
-async function requested(ask: () => Promise<unknown>): Promise<Bindings> {
+async function requested(
+  ask: () => Promise<unknown>,
+  measuresOnly: readonly string[] = [],
+): Promise<Bindings> {
   const asked = { data: [] as string[], orders: [] as string[] };
   const note = (kind: keyof typeof asked, sourceId: string, alias: string) =>
     asked[kind].push(lineOf(kind, sourceId, alias));
-  vi.mocked(api.getDevice).mockImplementation(async (id) => deviceView(id));
+  vi.mocked(api.getDevice).mockImplementation(async (id) =>
+    deviceView(id, "on", measuresOnly.includes(id)),
+  );
   vi.mocked(api.addDataBinding).mockImplementation(async (_id, { deviceDataId, alias }) => {
     note("data", deviceDataId, alias);
     return undefined as never;
@@ -80,7 +85,10 @@ export const boundByForm = async ({ name, type, devices, pick }: NetCase): Promi
 };
 
 /** « New bindings available » on the equipment's page, everything it offers accepted. */
-export const boundByOffer = (equipment: EquipmentWithDetails): Promise<Bindings> =>
+export const boundByOffer = (
+  equipment: EquipmentWithDetails,
+  measuresOnly?: readonly string[],
+): Promise<Bindings> =>
   requested(async () => {
     render(
       <MissingBindingsModal
@@ -97,4 +105,4 @@ export const boundByOffer = (equipment: EquipmentWithDetails): Promise<Bindings>
     fireEvent.click(buttons[buttons.length - 1]);
     await act(async () => {});
     cleanup();
-  });
+  }, measuresOnly);
