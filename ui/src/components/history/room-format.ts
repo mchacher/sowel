@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { PILOT_WIRE_MODES } from "../../lib/heater-contract";
 import { shutterEnd, type BandState, type CursorValue, type GroupKey } from "./room-lanes";
 import {
   formatNumber,
@@ -32,10 +33,14 @@ export function formatGroupValue(key: GroupKey, v: number, short = false): strin
 
 const THERMOSTAT_WORDS: ReadonlySet<string> = new Set(["heat", "cool", "auto", "dry", "fan"]);
 
+const HEATER_WORDS: ReadonlySet<string> = new Set(PILOT_WIRE_MODES);
+
 /** A climate state in words: a thermostat's mode, or a heater's. */
 export function climateWord(t: TFunction, state: BandState): string {
   if (THERMOSTAT_WORDS.has(state)) return t(`thermostat.modes.${state}`);
-  return state === "on" ? t("roomHistory.state.running") : t(`controls.heater.${state}`);
+  if (state === "on") return t("roomHistory.state.running");
+  // A mode of the maker's own has no translation: its word as is, like the thermostat's card.
+  return HEATER_WORDS.has(state) ? t(`controls.heater.${state}`) : state;
 }
 
 /** A value at the cursor (or live) as a name line shows it. Empty when unknown. */

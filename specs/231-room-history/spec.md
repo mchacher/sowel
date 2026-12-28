@@ -14,6 +14,9 @@
 - The mode is historized by default, by its category or by the core alias `operationMode` alone:
   some plugins still publish it as `generic`. It is encoded with `OPERATION_MODE_VALUES`, so that its
   index does not move when a unit's list changes; a mode with words of its own keeps its list.
+- A state is recorded on change only, and the raw bucket keeps seven days: a unit left heating all
+  winter has nothing left to read. A state series that comes back empty (any band, not only the
+  climate) is drawn from the current value, held since the binding's `lastChanged`.
 - The room's band shows the warmest mode, then a running thermostat, then eco, frost-free and off.
 
 ## Context

@@ -13,6 +13,7 @@ import type {
   DataBindingWithValue,
   DataCategory,
   EquipmentWithDetails,
+  HistoryPoint,
   ZoneHistoryResult,
   ZoneHistorySeries,
 } from "../shared/types.js";
@@ -20,6 +21,7 @@ import { pointsOf } from "../shared/binding-lookup.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 import { queryHistory } from "./history-query.js";
+import { stateToNumber } from "./history-writer.js";
 import { isSubmeterEquipment } from "../equipments/metering.js";
 import { PILOT_WIRE_DATA_CATEGORY, PILOT_WIRE_ORDER_CATEGORY } from "../shared/heater-contract.js";
 import {
@@ -186,6 +188,24 @@ export function resolveZoneHistoryWindow(
   return { from: new Date(fromMs), to: new Date(toMs) };
 }
 
+/**
+ * A state is recorded when it changes, and the raw bucket forgets after seven
+ * days: a unit left heating all winter has nothing left to read. Its current
+ * value has held since `lastChanged`, so that is what the window shows.
+ */
+function heldState(
+  binding: DataBindingWithValue,
+  window: { from: Date; to: Date },
+): HistoryPoint[] {
+  if (binding.type !== "boolean" && binding.type !== "enum") return [];
+  if (binding.value === null || binding.value === undefined || !binding.lastChanged) return [];
+  const value = stateToNumber(binding.type, binding.value, historyEnumValues(binding));
+  const start = Math.max(Date.parse(binding.lastChanged), window.from.getTime());
+  const end = Math.min(window.to.getTime(), Date.now());
+  if (value === null || !(start < end)) return [];
+  return [start, end].map((t) => ({ time: new Date(t).toISOString(), value }));
+}
+
 export async function queryZoneHistory(
   deps: {
     influxClient: InfluxClient;
@@ -235,7 +255,7 @@ export async function queryZoneHistory(
         dataType: binding.type,
         enumValues: historyEnumValues(binding),
         unit: binding.unit ?? null,
-        points: failed ? [] : result.points,
+        points: failed ? [] : result.points.length ? result.points : heldState(binding, window),
       };
     }),
   );

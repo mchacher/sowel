@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+import { climateWord } from "./room-format";
 import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
@@ -1217,6 +1219,36 @@ describe("the climate group and thermostats (#1381)", () => {
       on: 1,
       of: 2,
     });
+  });
+
+  it("keeps a maker's own mode in its own word, and ahead of a heater that is off", () => {
+    const g = climate([
+      series(
+        "H1",
+        "pilot_wire_mode",
+        [
+          [0, 5],
+          [100, 5],
+        ],
+        { type: "heater", dataType: "enum" },
+      ),
+      mode(
+        "AC",
+        [
+          [0, 2],
+          [100, 2],
+        ],
+        ["off", "heat", "heat_cool"],
+      ),
+    ])!;
+    expect(words(g.aggregate)).toEqual([[0, 100, "heat_cool", "full"]]);
+    const t = ((k: string) => k) as unknown as TFunction;
+    expect(["heat_cool", "heat", "eco", "on"].map((w) => climateWord(t, w))).toEqual([
+      "heat_cool",
+      "thermostat.modes.heat",
+      "controls.heater.eco",
+      "roomHistory.state.running",
+    ]);
   });
 
   it("never paints anything but heating as warm", () => {

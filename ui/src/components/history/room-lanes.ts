@@ -295,7 +295,7 @@ const CLIMATE_ORDER: readonly string[] = [
 ];
 const MODE_RANK = (state: string) => {
   const i = CLIMATE_ORDER.indexOf(state);
-  return i < 0 ? CLIMATE_ORDER.length : i;
+  return i < 0 ? CLIMATE_ORDER.indexOf("on") : i; // a maker's own mode runs too
 };
 
 /**
