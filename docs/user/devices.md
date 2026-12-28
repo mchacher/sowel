@@ -103,6 +103,18 @@ If your device names are unique across all your networks, dropping the prefix (`
 
 ---
 
+## Measures only
+
+Some devices both measure and switch, and you only want the measures: a metering plug behind a TV, or behind a freezer that nobody should switch off.
+
+Open the device and turn on **Measures only**. Sowel keeps reading it, but its commands are never bound to an equipment nor suggested again. If equipments already use them, Sowel names these equipments and asks before removing the commands.
+
+The device is then offered where only readings count (an energy meter, a sensor), no longer as a plug or a light. To add it to a TV, choose **Show all devices** in the device list. Turning the setting off offers the commands again; it binds nothing by itself. To bind them again, open **Bindings** on the equipment page and choose **Review**, or **Add** under **Commands** when nothing is suggested.
+
+This setting only concerns Sowel: the button on the device and its maker's app still work.
+
+---
+
 ## Devices of a Solite
 
 The devices of a [Solite](annexes.md) attached to Sowel belong to the **Solite** integration.

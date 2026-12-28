@@ -579,16 +579,14 @@ describe("an order to a device that is gone", () => {
     return { raised, replayed, all };
   };
 
-  it.each([
-    ["sent again on its return", 50 * 60_000, "toggle_power", ["plug.state=true"]],
-    ["not after an hour", 70 * 60_000, "toggle_power", []],
-    ["never, for a category that is not", 60_000, "set_volume", []],
-  ])("raises the alarm of an offline one, and is %s", async (_, awayMs, category, replayed) => {
-    const gone = await orderAwayThenBack(true, awayMs, category);
+  it("raises the alarm of an offline one, and is never sent again", async () => {
+    const gone = await orderAwayThenBack(true, 60_000);
+    const offline = await orderAwayThenBack(false, 60_000);
     expect(gone.raised).toHaveLength(1);
-    expect(gone.replayed).toEqual(replayed);
-    expect(gone.all).toHaveLength(2);
-    expect(gone).toEqual(await orderAwayThenBack(false, awayMs, category));
+    expect(gone.raised).toEqual(offline.raised);
+    expect(gone.all).toEqual(offline.all); // over once the plug is on
+    expect(offline.replayed).toEqual(["plug.state=true"]);
+    expect(gone.replayed).toEqual([]);
   });
 });
 

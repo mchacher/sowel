@@ -255,6 +255,8 @@ export interface Device {
   rawExpose?: unknown;
   /** Spec 230 — the annex whose box this device belongs to; absent for every other device. Read-only in Sowel. */
   annexId?: string;
+  /** Spec 263 — its readings are used, its commands are never bound; absent when off. */
+  measuresOnly?: boolean;
   createdAt: string;
   updatedAt: string;
 }

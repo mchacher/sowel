@@ -164,15 +164,15 @@ All user management routes require admin role.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                       |
-| -------- | -------------------------------- | --------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                    |
-| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId? }`.                                        |
-| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                       |
-| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.           |
-| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                     |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | List all devices with current data and orders.                                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Get device with data and orders.                                                                                                                                                                                                                                                                           |
+| `PUT`    | `/api/v1/devices/:id`            | Update device. Body: `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) stops its commands from being bound. While some are bound, it answers 409 with `equipments: [{ id, name }]` and writes nothing, unless `removeOrderBindings: true` confirms their removal. |
+| `DELETE` | `/api/v1/devices/:id`            | Remove device. Returns 204.                                                                                                                                                                                                                                                                                |
+| `GET`    | `/api/v1/devices/suggest`        | Suggest compatible devices for an equipment type. Query: `?type=<equipmentType>`.                                                                                                                                                                                                                          |
+| `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.                                                                                                                                                                                                                                    |
+| `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                                                                                                                                                                                                                                              |
 
 A device its integration no longer announces is kept, `offline`, while an equipment uses it: it then carries `missingSince` (ISO 8601). A data or an order the device has not announced for a day carries `missing: true` (spec 265).
 
@@ -313,7 +313,7 @@ PUT /api/v1/equipments/eq-gate
 
 An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it is bound to is no longer announced:
 
-- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`. The alarm and the replay on return are those of an offline device.
+- `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`. It raises the alarm of an offline device, and is never sent again on its return.
 - `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
 
 The field is absent the rest of the time.
@@ -342,10 +342,10 @@ Bindings in the `power` category also carry `freshnessBudgetMs: number` (spec 17
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                            |
-| -------- | -------------------------------------------------- | ------------------------------------------------------ |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                   |
+| Method   | Path                                               | Description                                                                                                |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Add an OrderBinding. Body: `{ deviceOrderId, alias }`. 409 when the device is in measures only (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Remove an OrderBinding. Returns 204.                                                                       |
 
 ### Camera media proxy (spec 133)
 

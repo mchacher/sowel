@@ -549,8 +549,10 @@ export class OrderConfirmationTracker {
       unconfirmed: false,
       alarmRaised: previous?.alarmRaised ?? false,
       ...(previous?.alarmWording !== undefined ? { alarmWording: previous.alarmWording } : {}),
-      // Counted as already sent again: it never will be (spec 256).
-      retried: this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES),
+      // Counted as already sent again: it never will be (spec 256, spec 188 O9).
+      retried:
+        this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
+        this.isGateImpulse(this.equipmentManager.getById(equipmentId), value),
       offlineAtDispatch: this.allTargetsOffline(deviceIds),
       redispatchTtlMs: REDISPATCH_TTL_MS,
       neverDispatched: false,
@@ -622,9 +624,15 @@ export class OrderConfirmationTracker {
     this.emitOutcome(previous, "stopped");
   }
 
-  /** O9 — a gate impulse, whatever the gate state: never replayed. */
-  private isGatePulse(equipment: Equipment | null | undefined, value: unknown): boolean {
-    return equipment?.type === "gate" && stateWord(value) === "PULSE";
+  /**
+   * O9 — a gate impulse, whatever the gate state: never replayed. A relay
+   * behind a gate takes `ON`, `true` or no value at all, and each one is an
+   * impulse: only OPEN and CLOSE say where the gate must end.
+   */
+  private isGateImpulse(equipment: Equipment | null | undefined, value: unknown): boolean {
+    if (equipment?.type !== "gate") return false;
+    const word = stateWord(value);
+    return word !== "OPEN" && word !== "CLOSE";
   }
 
   /**
@@ -1396,12 +1404,15 @@ export class OrderConfirmationTracker {
 
     const { deviceIds, integrationIds, targets } = this.targetsFor(equipmentId, alias);
     // Spec 265 — refused because its integration no longer announces the device.
-    // It is offline like any other: same alarm, same replay when it is back.
+    // Same alarm as an offline one, and never replayed: what comes back under
+    // this name may be another module, and nothing must move by itself.
     if (
       deviceIds.length > 0 &&
       deviceIds.every((id) => this.deviceManager.getById(id)?.missingSince)
     ) {
       this.handleOrderExecuted(equipmentId, alias, value, source);
+      const refused = this.pending.get(`${equipmentId}:${alias}`);
+      if (refused) refused.retried = true;
       return;
     }
     const unreachable = integrationIds.filter(
@@ -1435,7 +1446,7 @@ export class OrderConfirmationTracker {
     const word = stateWord(value);
     const coverMove = word === "OPEN" || word === "CLOSE";
     if (
-      this.isGatePulse(equipment, value) ||
+      this.isGateImpulse(equipment, value) ||
       this.orderIsOneOf(equipmentId, alias, NEVER_REPLAYED_ORDER_CATEGORIES) ||
       (previous &&
         previous.kind !== "mirror" &&

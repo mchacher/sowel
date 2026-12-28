@@ -332,11 +332,14 @@ La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md)
 
 Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
 
-**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, retirez cette commande et gardez les mesures :
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, ouvrez la page de la prise dans **Administration > Appareils** et activez **Mesures seules** : Sowel retire la commande après confirmation, garde les mesures et ne propose plus la commande. Voir [Measures only](devices.md#measures-only) (en anglais).
+
+Pour retirer la commande de cette TV seulement, faites-le à la main. Sowel la proposera de nouveau dans **Liaisons** :
 
 1. Ouvrez la page de la TV et dépliez **Liaisons**.
 2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
-3. Sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
+
+Dans les deux cas, sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez aussi cette dernière, sous **Commandes**, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 
@@ -500,6 +503,8 @@ Ouvrez **Configuration > Liaisons** sur la page de détail. Quand il manque quel
 - les valeurs qui seront enregistrées dans l'historique sont marquées, et leur nombre est indiqué avant de confirmer
 
 Rien n'est ajouté tant que vous n'avez pas confirmé : une valeur que vous aviez retirée volontairement ne revient que si vous le demandez. Sur un device multi-canal, seul le canal déjà utilisé par cet équipement est proposé.
+
+Si vous ne voulez jamais les commandes d'un appareil, une prise avec mesure par exemple, activez **Mesures seules** sur sa page, dans **Administration > Appareils** : elles ne sont plus proposées. Voir [Measures only](devices.md#measures-only) (en anglais).
 
 ### Historisation
 

@@ -49,7 +49,7 @@ const EQUIPMENT_TYPE_KEYS: { value: EquipmentType; labelKey: string }[] = [
   { value: "electric_vehicle", labelKey: "equipments.type.electric_vehicle" },
 ];
 
-// Their texts stay out of the first load, which holds this form (#1187).
+// Each brings texts of its own: fetched only for the types that show it.
 const HomeBatteryDevices = lazy(() =>
   importWithReload(() => import("./HomeBatteryDevices")).then((m) => ({
     default: m.HomeBatteryDevices,

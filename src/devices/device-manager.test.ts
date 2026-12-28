@@ -74,6 +74,25 @@ describe("DeviceManager", () => {
     rawExpose: [],
   };
 
+  describe("measures only (spec 263)", () => {
+    const light = () => manager.getAll().find((d) => d.sourceDeviceId === "salon_lampe")!;
+
+    it("is off for a new device, and survives a discovery and a restart", () => {
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", sampleLight);
+      expect(light().measuresOnly).toBeUndefined();
+
+      manager.setMeasuresOnly(light().id, true);
+      manager.upsertFromDiscovery("zigbee2mqtt", "zigbee2mqtt", {
+        ...sampleLight,
+        orders: [...sampleLight.orders, { key: "effect", type: "text" as const }],
+      });
+      expect(light().measuresOnly).toBe(true);
+
+      manager = new DeviceManager(db, eventBus, logger);
+      expect(light().measuresOnly).toBe(true);
+    });
+  });
+
   describe("readings that are not a room's air (spec 245)", () => {
     const categories = () =>
       Object.fromEntries(

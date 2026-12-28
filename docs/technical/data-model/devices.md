@@ -45,6 +45,7 @@ interface Device {
   lastSeen: string | null; // ISO 8601
   missingSince?: string; // Spec 265: its integration no longer announces it; kept for the equipments that use it
   annexId?: string; // Spec 230: an annex's device (integrationId "solite"); read-only
+  measuresOnly?: boolean; // Spec 263: readings used, commands never bound; absent when off
   rawExpose?: unknown; // Raw plugin-specific metadata
   createdAt: string;
   updatedAt: string;
