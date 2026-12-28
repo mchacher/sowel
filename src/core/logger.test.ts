@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileTransportOptions, purgeLegacyLogFiles } from "./logger.js";
+import { createLogger, fileTransportOptions, purgeLegacyLogFiles } from "./logger.js";
 
 // #400 — one calendar day must map to one predictable log file across restarts.
 
@@ -70,6 +70,27 @@ describe("fileTransportOptions", () => {
     expect(opts.dateFormat).toBe("yyyy-MM-dd");
     expect(opts.limit).toEqual({ count: 14, removeOtherLogFiles: true });
     expect(opts.mkdir).toBe(true);
+  });
+});
+
+describe("LoggerHandle.close", () => {
+  // #1652: the transport answers such a line with an `error` event, which was
+  // an uncaught exception, so a crash report in the middle of a clean stop.
+  it("leaves a line written after it without an uncaught exception", async () => {
+    const uncaught = vi.fn();
+    const before = process.listeners("uncaughtException");
+    process.removeAllListeners("uncaughtException");
+    process.on("uncaughtException", uncaught);
+    try {
+      const { logger, close } = createLogger("info");
+      await close();
+      logger.info("too late");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      process.removeAllListeners("uncaughtException");
+      for (const l of before) process.on("uncaughtException", l);
+    }
+    expect(uncaught).not.toHaveBeenCalled();
   });
 });
 

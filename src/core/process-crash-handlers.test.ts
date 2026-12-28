@@ -108,6 +108,40 @@ describe("installProcessCrashHandlers", () => {
     expect((context.err as Error).message).toBe("42");
   });
 
+  // #1652: a transport whose worker has ended answers each line with an `error`
+  // event, which comes back here as one more uncaught exception.
+  it("reports the first crash only when writing the report fails in its turn", () => {
+    let writes = 0;
+    logger.fatal.mockImplementation(() => {
+      if (++writes < 50) process.emit("uncaughtException", new Error("the worker has exited"));
+    });
+    installProcessCrashHandlers(logger as unknown as Logger);
+    const err = new Error("boom");
+    process.emit("uncaughtException", err);
+
+    expect(logger.fatal).toHaveBeenCalledTimes(1);
+    expectFatal(logger, { err });
+    vi.advanceTimersByTime(FLUSH_DELAY_MS);
+    expect(exitSpy).toHaveBeenCalledTimes(1);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it("still exits, with the report on stderr, when the logger throws", () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      logger.fatal.mockImplementation(() => {
+        throw new Error("logger is gone");
+      });
+      installProcessCrashHandlers(logger as unknown as Logger);
+      process.emit("uncaughtException", new Error("boom"));
+      expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/uncaught exception.*boom/i));
+    } finally {
+      stderr.mockRestore();
+    }
+    vi.advanceTimersByTime(FLUSH_DELAY_MS);
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
   it("removes previously installed listeners when called twice", () => {
     installProcessCrashHandlers(logger as unknown as Logger);
     installProcessCrashHandlers(logger as unknown as Logger);

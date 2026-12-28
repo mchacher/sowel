@@ -187,6 +187,7 @@
   "services.error.unknown_service": "This service is not in the catalog any more.",
   "services.error.unknown_instance": "This service does not exist any more.",
   "services.error.source_differs": "The integration already uses another source.",
+  "services.error.stopping": "Sowel is stopping. Try again once it is back.",
   "services.error.unavailable_shadow": "Services cannot be changed from a shadow copy.",
   "services.error.unavailable_no_socket": "Sowel has no access to Docker.",
   "services.error.unavailable_unreachable": "Docker does not answer.",

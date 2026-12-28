@@ -121,4 +121,21 @@ describe("engine shutdown completeness", () => {
     }
     expect(late, `stopped after db.close(): ${late.join(", ")}`).toEqual([]);
   });
+
+  it("waits for the running service operation before what it writes to is closed (#1652)", () => {
+    const at = (statement: string) => {
+      const index = body.indexOf(statement);
+      expect(index, `${statement} is called in shutdown()`).toBeGreaterThanOrEqual(0);
+      return index;
+    };
+    const wait = at("await serviceManager.settled(");
+    expect(wait).toBeGreaterThan(at("serviceManager.stop();"));
+    for (const closed of [
+      "integrationRegistry.stopAll()",
+      "\n      db.close();",
+      "logHandle.close()",
+    ]) {
+      expect(wait, closed).toBeLessThan(at(closed));
+    }
+  });
 });
