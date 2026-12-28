@@ -48,7 +48,7 @@ They move to `surfaces.ts` and `core.ts` with their right value. No other line o
 
 - **What counts as a module**: a device's order of category `toggle_power` for the button, of category `set_brightness` and numeric for the slider, one per alias. Fewer than two, and nothing in this section applies: each screen keeps today's rule, first point included.
 - **A plug that meters is not a module.** When one switched device measures (`METERING_CATEGORIES`) and another measures nothing, the first is the plug of the light: an always-on relay, whose OFF would cut a smart bulb from the mains. When all of them measure, or none does, all are modules. The rule extends the one of spec 264 for players and thermostats (`own-on-off.ts`). It reads what the device declares, since the form binds a light to the plug's switch and never to its power. The orders are not touched: zone orders and intents drive the plug as today.
-- **What the button sends**: to the first module, what it sends today; to the others, their own word for on or off (`enumValues`), else `ON` or `OFF`, as the zone orders do. All get the same target, never each its opposite.
+- **What the button sends**: to the first module, what it sends today; to the others, their own word for on or off (`enumValues`), else `ON` or `OFF`, as the zone orders do. All get the same target, never each its opposite. The first module goes first on an ON and last on an OFF (see Risks).
 - **State**: on when one module is on. Two readings are left out: one that belongs to no module (that plug, or a device used for its measures only, spec 263), and one of a module that is offline, unless all are. A dead module frozen on `ON` would keep the light on, and its button could only send OFF.
 - **Brightness**: the slider keeps the scale of the first dimmer, and the value shown is that of the first dimmer. Each other dimmer gets the same proportion on its own scale: 64 of 254 gives 25 of 100. A value above the minimum never becomes the minimum, so a dimmed light does not go out.
 - **Partial failure**: every module is tried. If one refuses, the screen shows its error, as for a single module today, and the others have moved. Recipes send and log, as today.
@@ -71,7 +71,7 @@ They move to `surfaces.ts` and `core.ts` with their right value. No other line o
 
 - **A real metering module beside a plain one** looks like that plug: such a light keeps today's behaviour, and its button drives the first module only.
 - **A light created by the API on a module with four relays** holds the four: its button drives them all.
-- **Recipes that listen to the alias `state` only** (`switch-light`, `motion-light`, `state-trigger-light`): if the second module goes off last, their safety timer may stay armed, and later send one OFF too many, possibly to a light turned on again since. No light stays on because of it. A small fix in those packages is worth doing after the release.
+- **Recipes that listen to the alias `state` only** (`switch-light`, `motion-light`, `state-trigger-light`): if the second module reports off last, their safety timer may stay armed, and later send one OFF too many, possibly to a light turned on again since. The OFF reaches the first module last, so the case is left to a module slow to report, to a zone order, and to a module turned off by hand. No light stays on because of it. A small fix in those packages would close it.
 
 ## Decisions for the maintainer
 

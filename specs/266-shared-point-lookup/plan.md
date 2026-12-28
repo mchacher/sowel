@@ -5,16 +5,18 @@ Starts once spec 263 (#1633) and the equipment safety net are on `main`. One com
 ## Tasks
 
 - [x] 0. The net: a bulb and a relay beside a metering plug, in both orders
-- [ ] 1. `ORDER BY` on the 8 queries, with the proof as a test. No answer changes
-- [ ] 2. `binding-lookup.ts`; the two resolvers re-export it; the readings written by hand call the named one. No answer changes, the net does not move
-- [ ] 3. Live power: the 6 places of the interface, and the catch-up of `power-submeter-integrator` (B2)
-- [ ] 4. Lights, water heaters and valves without a category (B4)
-- [ ] 5. Cover position without a category (B5)
-- [ ] 6. `light-modules.ts` with its tests, called by nobody yet
-- [ ] 7. The lights in the interface: control, tile, sheet, phone tap, row, zone tiles (B1, B3)
-- [ ] 8. The core: recipe helpers, `toggle` of the intents, `allLightsBrightness` (B1)
-- [ ] 9. The lint rule, in both configurations
-- [ ] 10. Docs, EN and FR: `docs/user/equipments.md`, `docs/user/getting-started.md`, `docs/technical/recipe-development.md`, `docs/technical/data-model/recipes.md`, `docs/technical/api-reference.md`. Note for the release: the button of a light on several modules
+- [x] 1. `ORDER BY` on the 8 queries, with the proof as a test. No answer changes
+- [x] 2. `binding-lookup.ts`; the two resolvers re-export it; the readings written by hand call the named one. No answer changes, the net does not move
+- [x] 3. Live power: the 6 places of the interface, and the catch-up of `power-submeter-integrator` (B2)
+- [x] 4. Lights, water heaters and valves without a category (B4)
+- [x] 5. Cover position without a category (B5)
+- [x] 6. `light-modules.ts` with its tests, called by nobody yet
+- [x] 7. The lights in the interface: control, tile, sheet, phone tap, row, zone tiles (B1, B3)
+- [x] 8. The core: recipe helpers, `toggle` of the intents, `allLightsBrightness` (B1)
+- [x] 9. The lint rule, in both configurations
+- [x] 10. Docs, EN and FR: `docs/user/equipments.md`, `docs/user/getting-started.md`, `docs/technical/recipe-development.md`, `docs/technical/data-model/recipes.md`, `docs/technical/api-reference.md`.
+
+For the release notes: "A light bound to several modules is now one light everywhere: it shows on when one of them is, and its button, its slider and the recipes drive them all (#1626). A light bound with a metering plug keeps its behaviour."
 
 Each of tasks 3 to 8 moves its own lines from `known-defects.ts` to `surfaces.ts` and `core.ts`, in the same commit. A task that moves another line of the net stops there. Tasks 7 and 8 can be left out without undoing the others; they go together, or a light would be shown one way and driven another.
 

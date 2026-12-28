@@ -249,7 +249,7 @@ An order that failed because its integration was down is sent again if the integ
 
 400 on a malformed body (unknown intent, `value` neither a number nor a string), 404 on an unknown equipment.
 
-**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light.
+**On and off** always send the explicit value, never `TOGGLE`: `toggle` sends the opposite of the known state, an unknown one counting as off. A light with several channels is switched as one light, on when one of them is; a channel whose device is offline does not count, unless all are (spec 266).
 
 **Gates** driven by a single impulse get it only when the known state says it moves them the requested way, so they need a state sensor. After an impulse from any source (tile, recipe, order), another one through an intent waits 60 s. The lock starts with the order, holds if the send fails and survives a restart. A gate whose trigger has its own open and close values takes them directly.
 
@@ -317,6 +317,14 @@ An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it
 - `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
 
 The field is absent the rest of the time.
+
+### A light on several modules (spec 266)
+
+`POST /equipments/:id/orders/:alias` drives the one binding it names. To switch a light bound to several modules as a whole, send an intent (`turn_on`, `turn_off`, `toggle`) or a zone order, or one order per binding of category `toggle_power`, as the interface does.
+
+An entry of a light's `orderBindings[]` carries `ofPlug: true` when it is the relay of a plug that meters the light, beside a module that measures nothing. The interface and the recipe helpers do not count it as a module; zone orders and intents still drive it. The field is absent the rest of the time.
+
+`allLightsBrightness` takes its value on the scale of each light's first dimmer. The light's other dimmers get the same proportion of their own.
 
 ### Equipment status (spec 116)
 
