@@ -904,12 +904,15 @@ export async function removeAllBindings(
 /** The on/off reading of a relay-style equipment: the first named `state` or of the category. */
 export const relayStateBinding = <T extends MinimalDataBinding>(
   bindings: readonly T[],
-): T | undefined => bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
+): T | undefined =>
+  // eslint-disable-next-line no-restricted-syntax -- name or category, whichever comes first
+  bindings.find((b) => b.alias === "state" || b.category === "on_off_state");
 
 /** The brightness reading of a light: the first of that name or of the category. */
 export const brightnessBindingOf = <T extends MinimalDataBinding>(
   bindings: readonly T[],
 ): T | undefined =>
+  // eslint-disable-next-line no-restricted-syntax -- name or category, whichever comes first
   bindings.find((b) => b.alias === "brightness" || b.category === "light_brightness");
 
 /** The position of a cover: by category, then by the names its orders have without one. */

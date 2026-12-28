@@ -19,7 +19,7 @@ import type {
   OrderCategory,
   PlainIntent,
 } from "../shared/types.js";
-import { findDataByCategory, findOrderByCategory } from "../shared/binding-lookup.js";
+import { findDataByCategory, findOrderByCategory, pointsOf } from "../shared/binding-lookup.js";
 
 // ============================================================
 // Spec 239 — what each equipment type can be asked, and the orders each intent
@@ -154,13 +154,16 @@ const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
  * A module that is offline, frozen on, does not count (spec 266).
  */
 const lightOnOff: Resolver = (eq) => {
+  // eslint-disable-next-line no-restricted-syntax -- every channel, a plug's included
   const channels = eq.orderBindings.filter((o) => o.category === "toggle_power");
   if (channels.length < 2) return relayOnOff(eq);
   return onOff(
     channels,
     relayValues,
     () =>
-      lightIsOn(eq) ?? eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
+      lightIsOn(eq) ??
+      // eslint-disable-next-line no-restricted-syntax -- any of them, below two modules
+      eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
   );
 };
 
@@ -313,10 +316,10 @@ const gate: Resolver = (eq) => {
 
 /** Always a percentage; each order's own scale (0–254, 0–100…) stays inside. */
 const brightness: Resolver = ({ orderBindings }) => {
-  const categorised = orderBindings.filter((o) => o.category === "set_brightness");
-  const dimmers = (
-    categorised.length > 0 ? categorised : orderBindings.filter((o) => o.alias === "brightness")
-  ).filter((o) => o.type === "number");
+  const dimmers = pointsOf<OrderCategory, OrderBindingWithDetails>(orderBindings, {
+    categories: ["set_brightness"],
+    aliases: ["brightness"],
+  }).filter((o) => o.type === "number");
   if (dimmers.length === 0) return [];
   return [
     {
