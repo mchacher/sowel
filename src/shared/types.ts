@@ -275,7 +275,7 @@ export interface DeviceData {
   value: unknown;
   unit?: string;
   lastUpdated: string | null;
-  /** Spec 265 — the device no longer announces this key; kept because an equipment uses it. */
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
   missing?: true;
 }
 
@@ -296,7 +296,7 @@ export interface DeviceOrder {
   // When declared, the order dispatcher maps boolean-ish values onto them.
   valueOn?: OrderWireValue;
   valueOff?: OrderWireValue;
-  /** Spec 265 — the device no longer announces this key; kept because an equipment uses it. */
+  /** Spec 265 — not announced by the device for a day; kept because an equipment uses it. */
   missing?: true;
 }
 
@@ -715,8 +715,8 @@ export interface DataBindingWithValue extends DataBinding {
 
 /**
  * Spec 265 — why nothing is behind a binding any more: the integration no longer
- * announces the `device`, or the device no longer announces the `key`. Absent
- * while both are announced.
+ * announces the `device`, or the device has not announced the `key` for a day.
+ * Absent otherwise.
  */
 export type MissingSource = "device" | "key";
 

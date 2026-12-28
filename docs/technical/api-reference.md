@@ -174,7 +174,7 @@ All user management routes require admin role.
 | `GET`    | `/api/v1/devices/battery-alerts` | Active low-battery alerts (spec 143). Returns a list of `BatteryAlert`.           |
 | `GET`    | `/api/v1/devices/:id/raw`        | Get raw integration expose data for a device.                                     |
 
-A device its integration no longer announces is kept, `offline`, while an equipment uses it: it then carries `missingSince` (ISO 8601). A data or an order the device no longer announces carries `missing: true` (spec 265).
+A device its integration no longer announces is kept, `offline`, while an equipment uses it: it then carries `missingSince` (ISO 8601). A data or an order the device has not announced for a day carries `missing: true` (spec 265).
 
 ---
 
@@ -314,7 +314,7 @@ PUT /api/v1/equipments/eq-gate
 An entry of `dataBindings[]` or `orderBindings[]` carries `missing` when what it is bound to is no longer announced:
 
 - `"device"`: the integration no longer announces the device. The device is `offline` and an order to it fails with `Device "…" is no longer announced by its integration`.
-- `"key"`: the device no longer announces this value or this order. The binding still works as before: a value that arrives is used, an order is sent.
+- `"key"`: the device has not announced this value or this order for a day, and the value has not arrived since. The binding still works as before: a value that arrives is used, an order is sent.
 
 The field is absent the rest of the time.
 

@@ -5,8 +5,13 @@
 -- every device it announces.
 ALTER TABLE devices ADD COLUMN missing_since TEXT;
 
--- Whether the device's last announcement listed the key: 1 yes, 0 no while an
--- equipment is bound to it, NULL not known (a row from before this migration, or
--- a value that arrives without ever being announced, as some batteries do).
-ALTER TABLE device_data ADD COLUMN announced INTEGER;
-ALTER TABLE device_orders ADD COLUMN announced INTEGER;
+-- The device this one may be under a new source id: same address, same model.
+-- Kept here until the integration says whether the former source id is gone, which
+-- may take a restart when several networks have to answer.
+ALTER TABLE devices ADD COLUMN renamed_from TEXT;
+
+-- Whether the device announces the key: 'announced', the ISO date since when it
+-- does not while an equipment is bound to it, 'reports' for a value that arrives
+-- without being announced (some batteries), NULL not known (a row from before).
+ALTER TABLE device_data ADD COLUMN announcement TEXT;
+ALTER TABLE device_orders ADD COLUMN announcement TEXT;

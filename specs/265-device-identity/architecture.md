@@ -2,36 +2,47 @@
 
 ## Database (migration 061, additive)
 
-| Column                                             | Meaning                                                                                                                                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `devices.missing_since`                            | ISO date since when the integration no longer announces the device, `NULL` otherwise                                                                      |
-| `device_data.announced`, `device_orders.announced` | `1` in the last announcement, `0` dropped while bound, `NULL` not known: a row from before the migration, or a value that reports without being announced |
+| Column                                                   | Meaning                                                                                                                                             |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `devices.missing_since`                                  | ISO date since when the integration no longer announces the device, `NULL` otherwise                                                                |
+| `devices.renamed_from`                                   | The id of the known device this new row may be, until `removeStaleDevices` settles it                                                               |
+| `device_data.announcement`, `device_orders.announcement` | `announced`; the ISO date since when a bound key is not; `reports`: the value arrives without being announced; `NULL`: not known, a row from before |
 
-A row from before the migration that is bound and not announced is marked at the first announcement, except when its key is one that Sowel creates from a payload (`PROPERTY_TO_CATEGORY`): that one may well be alive.
+`isKeyGone` (`src/devices/key-announcement.ts`) says when a date is old enough, for the API and for the log.
+
+A row from before the migration that is bound and not announced gets its date at the first announcement, except when its key is one that Sowel creates from a payload (`PROPERTY_TO_CATEGORY`): that one may well be alive, and becomes `reports`.
 
 ## The Zigbee2MQTT sequence
 
 On a rename, Zigbee2MQTT (`renameEntity`, read on 2026-12-28) clears the retained `<old>`, then clears `<old>/availability` and publishes `<new>/availability` and the whole `bridge/devices` list, in no guaranteed order, then `<new>` with the state. The plugin calls `upsertFromDiscovery` for each device of the list, then `removeStaleDevices` with the names of all its networks, once each has answered.
 
-At `upsertFromDiscovery` the core sees one device and cannot know whether the former name is still in the list. So:
+At `upsertFromDiscovery` the core sees one device and cannot know whether the former name is still in the list. `announce` decides:
 
-1. `upsertCore` creates the row as before, and remembers in `comebacks` which known device it may be.
-2. `removeStaleDevices` knows what is gone. `settleComebacks` drops each pair that is two present devices, and `adoptSourceId` settles the others: it deletes the new row, gives its source id to the known one, applies the same announcement to it, and copies the values received in between.
-3. `retire` handles what is left: deleted when unused, kept offline when used.
+| The name is                                                 | The address is           | Result                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| free, or held by the same address                           | anything                 | The row of that name, created if needed. When a present device has the address, the new row remembers it in `renamed_from`                                                             |
+| free                                                        | that of a missing device | That device takes the name at once                                                                                                                                                     |
+| held by another address                                     | that of a used device    | The holder leaves the name, the used device takes it at once                                                                                                                           |
+| held by another address, already announced under a new name | anything                 | The holder goes to its new name, the newcomer takes this one                                                                                                                           |
+| held by another address                                     | anything else            | Replacement: the newcomer takes the row and its equipments. If the replaced address comes later in the same list, it gets the row back, and the newcomer is announced again on its own |
 
-With one network, 1 to 3 run in one synchronous call: no message comes in between.
+A holder that leaves without a new name is parked under `<name>#<address>`, missing at once: `dispatchToBinding` refuses its orders.
 
-## A name taken by another device
+Then `removeStaleDevices` knows what is gone. `settleRenames` reads `renamed_from`, drops each pair that is two present devices, and `adoptSourceId` settles the others: it deletes the new row, gives its source id to the known one, applies the same announcement to it (read back from the rows), and copies the values received in between. `retire` handles what is left: deleted when unused, kept offline when used.
 
-`upsertCore` finds a row by name whose address differs. When the announced address belongs to a device that equipments use, the row is moved to `<name>#<address>` and the announcement creates a new row, settled as a rename at the clean-up. That is what makes a swap work, in any order and for any number of devices. Otherwise the row is taken over, which is the replacement people rely on.
+The only state in memory (`displaced`) lasts one synchronous list: which used rows were replaced, and the status of the parked ones, so that a swap does not tell anyone that a device went offline. A microtask, or `removeStaleDevices`, ends it.
+
+Each announcement is one transaction. Events leave after its commit.
 
 ## Events
 
-| Moment     | Events                                                                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rename     | `device.discovered` (new row), `device.removed` (new row), `device.discovered` (known device, new source id), `device.status_changed` if it changed |
-| Gone, used | `device.status_changed` to `offline`                                                                                                                |
-| Back       | `device.status_changed` to `unknown`                                                                                                                |
+| Moment                       | Events                                                                                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rename                       | `device.discovered` (new row), `device.removed` (new row), `device.discovered` (known device, new source id), `device.status_changed` if it changed |
+| Rename settled at once       | `device.discovered` (known device, new source id)                                                                                                   |
+| Value received while waiting | `device.data.updated` on the known device, if it differs and is not an `action`                                                                     |
+| Gone, used                   | `device.status_changed` to `offline`                                                                                                                |
+| Back                         | `device.status_changed` to `unknown`                                                                                                                |
 
 `device.discovered` is what the UI's store and the Solite mirror already use to read a device again. No event type is added.
 
@@ -47,4 +58,4 @@ With one network, 1 to 3 run in one synchronous call: no message comes in betwee
 
 ## Files
 
-`src/devices/device-manager.ts` (identity section), `src/equipments/equipment-manager.ts` (binding rows, refusal, zone orders), `src/equipments/equipment-status.ts` (a remote that is gone is not a silent remote), `src/zones/zone-aggregator.ts`, `src/devices/battery-monitor.ts`, `src/shared/types.ts`, and in the UI `DeviceDetailPage`, `DeviceDataTable`, `EquipmentDetailPage`.
+`src/devices/device-manager.ts` (identity section), `src/devices/key-announcement.ts`, `src/equipments/equipment-manager.ts` (binding rows, refusal, zone orders), `src/equipments/equipment-status.ts` (a remote that is gone is not a silent remote), `src/zones/zone-aggregator.ts`, `src/devices/battery-monitor.ts`, `src/shared/types.ts`, and in the UI `DeviceDetailPage`, `DeviceDataTable`, `EquipmentDetailPage`.

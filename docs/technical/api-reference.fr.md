@@ -142,7 +142,7 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 | `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                     |
 | `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                         |
 
-Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus porte `missing: true` (spec 265).
+Un device que son intégration n'annonce plus est gardé, `offline`, tant qu'un équipement s'en sert : il porte alors `missingSince` (ISO 8601). Une donnée ou un ordre que le device n'annonce plus depuis un jour porte `missing: true` (spec 265).
 
 ---
 
@@ -313,7 +313,7 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce à quoi elle est liée n'est plus annoncé :
 
 - `"device"` : l'intégration n'annonce plus le device. Il est `offline`, et un ordre vers lui échoue avec `Device "…" is no longer announced by its integration`.
-- `"key"` : le device n'annonce plus cette valeur ou cet ordre. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
+- `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
 
 Le champ est absent le reste du temps.
 

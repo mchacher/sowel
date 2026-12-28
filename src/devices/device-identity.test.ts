@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { EquipmentManager } from "../equipments/equipment-manager.js";
@@ -15,7 +15,10 @@ import { DeviceManager, type DiscoveredDevice } from "./device-manager.js";
 // Spec 265 — a device keeps its identity. Real managers, a real database, and the
 // calls the Zigbee2MQTT plugin (2.13.1) makes, in the order it makes them.
 
+const warnings: string[] = [];
 const logger = createLogger("silent").logger;
+logger.child = (() => logger) as never;
+logger.warn = ((_: unknown, message: string) => warnings.push(message)) as never;
 const Z2M = "zigbee2mqtt";
 const A = "0x00158d0001a2b3c4";
 const B = "0x00158d0001a2b3c5";
@@ -81,13 +84,17 @@ function startSowel(): void {
 beforeEach(() => {
   sent = [];
   events = [];
+  warnings.length = 0;
   zone = undefined as never;
   db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   applyMigrations(db);
   startSowel();
 });
-afterEach(() => db.close());
+afterEach(() => {
+  vi.useRealTimers();
+  db.close();
+});
 
 interface ZigbeeDevice {
   address: string;
@@ -158,6 +165,12 @@ async function commands(id: string): Promise<string> {
   const result = await equipments.executeOrder(id, alias, true);
   return result.success ? sent.join() : `refused: ${result.error}`;
 }
+
+/** The plugin gives the hand back: the next message is another announcement. */
+const nextMessage = () => Promise.resolve();
+const aDayLater = () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 25 * 3600_000 });
+};
 
 describe("a device renamed in Zigbee2MQTT", () => {
   it("keeps its id, bindings, values and orders through the whole rename sequence", async () => {
@@ -327,9 +340,71 @@ describe("a device that takes the name of another one", () => {
     new Networks().list([on(A, "plug"), on(B, "other")]);
     const plug = build("Coffee", "switch", "plug");
     startSowel();
-    new Networks().list([on(A, "plug_old"), on(C, "plug"), on(B, "other")]);
+    new Networks().list([on(C, "plug"), on(B, "other")]);
     expect(await commands(plug)).toBe("plug.state=true");
     expect(bySource("plug")!.ieeeAddress).toBe(C);
+  });
+
+  const orders = (list: ZigbeeDevice[]) => [list, [...list].reverse()];
+  const used = (id: string) => devices.getById(details(id).dataBindings[0]!.deviceId)!;
+
+  it("does not get the equipments of a device that is only renamed, in any order", async () => {
+    // Used `a` becomes `c`, and unused `b` or a new device becomes `a`.
+    for (const newcomer of [B, C]) {
+      for (const list of orders([on(A, "c"), on(newcomer, "a"), on("0x00158d0001a2b3ff", "z")])) {
+        db.exec("DELETE FROM equipments; DELETE FROM devices");
+        startSowel();
+        new Networks().list([on(A, "a"), on(B, "b")]);
+        const lamp = build("Lamp", "switch", "a");
+        state("a", { power: 40 });
+        devices.update(bySource("b")!.id, { name: "Spare" });
+        const spare = bySource("b")!.id;
+
+        startSowel();
+        new Networks().list(list);
+        expect(await commands(lamp)).toBe("c.state=true");
+        expect(used(lamp)).toMatchObject({ ieeeAddress: A, name: "c", status: "online" });
+        expect(valueOf(lamp, "power")).toBe(40);
+        expect(bySource("a")).toMatchObject({ ieeeAddress: newcomer });
+        if (newcomer === B) expect(bySource("a")).toMatchObject({ id: spare, name: "Spare" });
+        expect(devices.getAll()).toHaveLength(3);
+      }
+    }
+  });
+
+  it("does not in a chain of names either", async () => {
+    const chain = [on(A, "b"), on(B, "c"), on(C, "a")];
+    const [x, y, z] = chain as [ZigbeeDevice, ZigbeeDevice, ZigbeeDevice];
+    const all = [[x, y, z], [x, z, y], [y, x, z], [y, z, x], [z, x, y], [z, y, x]]; // prettier-ignore
+    for (const boundSources of [["a"], ["b"], ["a", "b"], ["b", "c"], ["a", "b", "c"]]) {
+      for (const list of all) {
+        db.exec("DELETE FROM equipments; DELETE FROM devices");
+        startSowel();
+        new Networks().list([on(A, "a"), on(B, "b"), on(C, "c")]);
+        const ids = new Map(
+          boundSources.map((s) => [bySource(s)!.ieeeAddress!, build(s, "switch", s)]),
+        );
+        startSowel();
+        new Networks().list(list);
+        for (const { address, name } of chain) {
+          expect(bySource(name)!.ieeeAddress).toBe(address);
+          const id = ids.get(address);
+          if (id) expect(await commands(id)).toBe(`${name}.state=true`);
+        }
+        expect(devices.getAll()).toHaveLength(3);
+      }
+    }
+  });
+
+  it("forgets what it replaced once the list is read", async () => {
+    const z2m = new Networks(["", "annex/"]); // the other network is silent
+    z2m.list([on(A, "plug"), on(B, "other")]);
+    const plug = build("Coffee", "switch", "plug");
+    z2m.list([on(C, "plug"), on(B, "other")]);
+    await nextMessage();
+    z2m.list([on(C, "plug"), on(B, "other"), on(A, "back")]);
+    expect(await commands(plug)).toBe("plug.state=true");
+    expect(used(plug).ieeeAddress).toBe(C);
   });
 
   it("keeps its own equipments when it has some, and the others are shown offline", async () => {
@@ -477,6 +552,125 @@ describe("two Zigbee networks", () => {
     expect(devices.getAll()).toHaveLength(2);
   });
 
+  describe("a swap while the other network is silent", () => {
+    const swapped = [on(B, "one"), on(A, "two")];
+    let first: string;
+    let second: string;
+    let z2m: Networks;
+    beforeEach(() => {
+      z2m = new Networks(["", "annex/"]);
+      z2m.list([on(A, "one"), on(B, "two")]);
+      z2m.list([on(C, "far")], "annex/");
+      first = build("First", "switch", "one");
+      second = build("Second", "switch", "two");
+      state("one", { power: 1 });
+      state("two", { power: 2 });
+      startSowel();
+      z2m = new Networks(["", "annex/"]);
+      events.length = 0;
+    });
+    const check = async () => {
+      expect(await commands(first)).toBe("two.state=true");
+      expect(await commands(second)).toBe("one.state=true");
+      expect([valueOf(first, "power"), valueOf(second, "power")]).toEqual([1, 2]);
+      expect(details(first).dataBindings.map((b) => b.missing)).not.toContain("device");
+      expect(devices.getAll()).toHaveLength(3);
+      // Neither was away: nothing says so.
+      expect(events.filter((e) => e.type === "device.status_changed")).toEqual([]);
+    };
+
+    it.each([swapped, [...swapped].reverse()])("is settled at once", async (...list) => {
+      z2m.list(list);
+      await check(); // the other network never answers
+      z2m.list([on(C, "far")], "annex/");
+      await check();
+    });
+
+    it("and stays so after a restart, the other network answering or not", async () => {
+      z2m.list(swapped);
+      await nextMessage();
+      startSowel();
+      z2m = new Networks(["", "annex/"]);
+      z2m.list(swapped);
+      await check();
+      z2m.list([on(C, "far")], "annex/");
+      await check();
+    });
+  });
+
+  it("recognises a rename after a restart that came before the last answer", async () => {
+    let z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "plug")]);
+    z2m.list([on(B, "far")], "annex/");
+    const plug = build("Coffee", "switch", "plug");
+    startSowel();
+    z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "coffee")]);
+    state("coffee", { power: 20 });
+    startSowel();
+    z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "coffee")]);
+    z2m.list([on(B, "far")], "annex/");
+    expect(await commands(plug)).toBe("coffee.state=true");
+    expect(valueOf(plug, "power")).toBe(20);
+    expect(devices.getAll()).toHaveLength(2);
+  });
+
+  it("refuses the orders of a device that left its name, until it is found", async () => {
+    let z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "one"), on(B, "two")]);
+    z2m.list([on(C, "far")], "annex/");
+    const [first, second] = [build("First", "switch", "one"), build("Second", "switch", "two")];
+    state("one", { state: true });
+    events.length = 0;
+    z2m = new Networks(["", "annex/"]);
+    z2m.list([on(B, "one")]); // A is gone, and B took its name
+    await nextMessage();
+    expect(await commands(second)).toBe("one.state=true");
+    expect(await commands(first)).toBe(
+      'refused: Device "one" is no longer announced by its integration',
+    );
+    expect(details(first).status).toBe("offline");
+    expect(events.flatMap((e) => (e.type === "device.status_changed" ? [e.status] : []))).toEqual([
+      "offline",
+    ]);
+
+    startSowel();
+    z2m = new Networks(["", "annex/"]);
+    z2m.list([on(B, "one")]);
+    expect(await commands(first)).toContain("refused");
+    z2m.list([on(A, "back"), on(B, "one")]);
+    expect(await commands(first)).toBe("back.state=true");
+    expect(bySource("back")!.name).toBe("back");
+  });
+
+  it("tells what changed while a rename was waiting, but not a button pressed then", () => {
+    const model = { ...PIR, data: [...PIR.data, ...REMOTE.data] };
+    const z2m = new Networks(["", "annex/"]);
+    z2m.list([on(A, "pir", model)]);
+    z2m.list([on(B, "far")], "annex/");
+    const pir = build("Presence", "sensor", "pir");
+    state("pir", { occupancy: true, illumination: "dim", action: "off" });
+    startSowel();
+    aggregator.computeAll();
+    expect(aggregator.getByZoneId(zone)!.motion).toBe(true);
+    const later = new Networks(["", "annex/"]);
+    later.list([on(A, "hall", model)]);
+    state("hall", { occupancy: false, illumination: "dim", action: "on" });
+    events.length = 0;
+    later.list([on(B, "far")], "annex/");
+
+    expect(valueOf(pir, "occupancy")).toBe(false);
+    const updates = events.filter((e) => e.type === "device.data.updated");
+    expect(updates).toMatchObject([
+      { deviceId: bySource("hall")!.id, key: "occupancy", value: false, previous: true },
+    ]);
+    expect(events.filter((e) => e.type === "equipment.data.changed")).toMatchObject([
+      { equipmentId: pir, value: false },
+    ]);
+    expect(aggregator.getByZoneId(zone)!.motion).toBe(false);
+  });
+
   it("follows a device moved to the other network, not one both networks list", async () => {
     const z2m = new Networks(["", "annex/"]);
     z2m.list([on(A, "plug"), on(C, "lamp")]);
@@ -496,7 +690,7 @@ describe("a key the device no longer announces", () => {
     data: [...PIR.data.filter(([k]) => k !== key), ["light_level", "generic", "enum"]],
   });
 
-  it("marks the binding that uses it, until it is announced again", () => {
+  it("marks the binding that uses it after a day, until it is announced again", () => {
     const z2m = new Networks();
     z2m.list([on(A, "pir", PIR)]);
     const pir = build("Presence", "sensor", "pir");
@@ -506,8 +700,13 @@ describe("a key the device no longer announces", () => {
     }
     const missing = () => details(pir).dataBindings.map((b) => [b.key, b.missing]);
     z2m.list([on(A, "pir", without("illumination"))]);
+    expect(missing()).toContainEqual(["illumination", undefined]);
+    aDayLater();
+    warnings.length = 0;
+    for (let i = 0; i < 3; i++) z2m.list([on(A, "pir", without("illumination"))]);
     expect(missing()).toContainEqual(["illumination", "key"]);
     expect(missing()).toContainEqual(["occupancy", undefined]);
+    expect(warnings).toEqual(["Device no longer announces a key an equipment uses, binding kept"]);
     // The reading goes on as before: a partial announcement must not blind a house.
     expect(details(pir).status).toBe("online");
     z2m.list([on(A, "pir", PIR)]);
@@ -519,6 +718,8 @@ describe("a key the device no longer announces", () => {
     z2m.list([on(A, "plug")]);
     const plug = build("Coffee", "switch", "plug");
     z2m.list([on(A, "plug", { ...PLUG, orders: [["switch", "toggle_power", "boolean"]] })]);
+    expect(details(plug).orderBindings[0]!.missing).toBeUndefined();
+    aDayLater();
     expect(details(plug).orderBindings[0]!.missing).toBe("key");
     expect(devices.getDeviceOrders(bySource("plug")!.id).map((o) => [o.key, o.missing])).toEqual([
       ["state", true],
@@ -527,27 +728,66 @@ describe("a key the device no longer announces", () => {
     expect(await commands(plug)).toBe("plug.state=true");
   });
 
-  it("does not mark a value the device reports without ever announcing it", () => {
-    const z2m = new Networks();
-    z2m.list([on(A, "pir", PIR)]);
-    state("pir", { battery: 80 });
-    const pir = build("Presence", "sensor", "pir");
-    const row = devices.getDeviceData(bySource("pir")!.id).find((d) => d.key === "battery")!;
-    if (!details(pir).dataBindings.some((b) => b.key === "battery")) {
-      equipments.addDataBinding(pir, row.id, "battery");
-    }
-    const missing = () => details(pir).dataBindings.find((b) => b.key === "battery")!.missing;
-    z2m.list([on(A, "pir", PIR)]);
-    expect(missing()).toBeUndefined();
+  // `battery`: Sowel creates it from a report. `custom_mode`: only an announcement can.
+  it.each(["battery", "custom_mode"])(
+    "neither marks nor logs %s, which reports without being announced",
+    (key) => {
+      const z2m = new Networks();
+      const announced = { ...PIR, data: [...PIR.data, [key, "generic", "number"] as Point] };
+      z2m.list([on(A, "pir", announced)]);
+      const pir = build("Presence", "sensor", "pir");
+      const row = devices.getDeviceData(bySource("pir")!.id).find((d) => d.key === key)!;
+      if (!details(pir).dataBindings.some((b) => b.key === key)) {
+        equipments.addDataBinding(pir, row.id, key);
+      }
+      const missing = () => details(pir).dataBindings.find((b) => b.key === key)!.missing;
+      warnings.length = 0;
+      z2m.list([on(A, "pir", PIR)]);
+      state("pir", { [key]: 80 });
+      for (let i = 0; i < 3; i++) {
+        aDayLater();
+        z2m.list([on(A, "pir", PIR)]);
+        expect(missing()).toBeUndefined();
+        state("pir", { [key]: 80 + i });
+      }
+      expect(warnings).toEqual([]);
+    },
+  );
 
-    // Announced once, then only reported: the first report settles it.
-    z2m.list([on(A, "pir", { ...PIR, data: [...PIR.data, ["battery", "battery", "number"]] })]);
-    z2m.list([on(A, "pir", PIR)]);
-    expect(missing()).toBe("key");
-    state("pir", { battery: 79 });
-    expect(missing()).toBeUndefined();
-    z2m.list([on(A, "pir", PIR)]);
-    expect(missing()).toBeUndefined();
+  it("does not mark at each start a key announced a little later", () => {
+    // `smart_life`: the cloud's keys, then those of the local network with them.
+    const full = { ...PLUG, data: [...PLUG.data, ["energy", "energy", "number"] as Point] };
+    const z2m = new Networks();
+    z2m.list([on(A, "plug", full)]);
+    const plug = build("Coffee", "switch", "plug");
+    const row = devices.getDeviceData(bySource("plug")!.id).find((d) => d.key === "energy")!;
+    if (!details(plug).dataBindings.some((b) => b.key === "energy")) {
+      equipments.addDataBinding(plug, row.id, "energy");
+    }
+    warnings.length = 0;
+    for (let i = 0; i < 3; i++) {
+      aDayLater();
+      startSowel();
+      z2m.list([on(A, "plug", PLUG)]);
+      expect(details(plug).dataBindings.map((b) => b.missing)).not.toContain("key");
+      z2m.list([on(A, "plug", full)]);
+    }
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe("back from an older version", () => {
+  it("frees a device that version brought back to life", async () => {
+    const z2m = new Networks();
+    z2m.list([on(A, "plug"), on(B, "other")]);
+    const plug = build("Coffee", "switch", "plug");
+    z2m.list([on(B, "other")]);
+    startSowel();
+    expect(bySource("plug")!.missingSince).toBeTruthy();
+    // It knows nothing of `missing_since`: a report is enough for it.
+    db.exec("UPDATE devices SET status = 'online' WHERE source_device_id = 'plug'");
+    startSowel();
+    expect(await commands(plug)).toBe("plug.state=true");
   });
 });
 
@@ -595,6 +835,7 @@ describe("migration 061, on a house that already runs", () => {
     };
     new Networks().list([on(A, "hall", model)]);
     expect(bySource("hall")!.id).toBe("d");
+    aDayLater();
     expect(missing()).toEqual([
       ["occupancy", true, undefined],
       ["illumination", "dim", "key"],

@@ -1004,7 +1004,7 @@ this.deviceManager.upsertFromDiscovery(PLUGIN_ID, SOURCE_DEVICE_ID, WEATHER_DISC
 
 - `friendlyName` devient le `source_device_id` dans la base. Il doit correspondre à l'argument `sourceDeviceId` utilisé dans `updateDeviceData()`.
 - Appelez `upsertFromDiscovery()` à chaque cycle de poll, c'est idempotent (créé au premier appel, met à jour les métadonnées aux suivants).
-- Incluez tous les data points et ordres dans la définition `DiscoveredDevice`. Les entrées absentes d'une découverte suivante sont supprimées, **sauf si un équipement y est lié** : elles sont alors gardées, et montrées comme n'étant plus annoncées (spec 265).
+- Incluez tous les data points et ordres dans la définition `DiscoveredDevice`. Les entrées absentes d'une découverte suivante sont supprimées, **sauf si un équipement y est lié** : elles sont alors gardées, et montrées au bout d'un jour comme n'étant plus annoncées (spec 265), sauf si la valeur arrive encore.
 - `ieeeAddress` sous la forme `0x` + 16 chiffres hexadécimaux (une adresse Zigbee) est l'identité du device : annoncé sous un nouveau `friendlyName` avec la même adresse et le même `model`, alors que l'ancien nom est absent de `removeStaleDevices()`, il garde son id, ses données et ses équipements (spec 265). N'employez cette forme que pour une adresse propre à ce seul device. Deux devices qui partagent une adresse doivent différer par leur `model`. Toute autre forme (une MAC, un numéro de série, un topic) est seulement affichée.
 - `removeStaleDevices()` et `markRemoved()` ne suppriment un device que si aucun équipement ne s'en sert. Sinon il reste `offline`, et `updateDeviceData()` et `updateDeviceStatus()` ne font rien pour lui tant que `upsertFromDiscovery()` ne l'a pas annoncé à nouveau.
 

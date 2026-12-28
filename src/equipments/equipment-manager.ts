@@ -10,6 +10,7 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { IntegrationRegistry } from "../integrations/integration-registry.js";
 import type { DeviceManager } from "../devices/device-manager.js";
+import { isKeyGone } from "../devices/key-announcement.js";
 import { toISOUtc } from "../core/database.js";
 import type {
   Equipment,
@@ -464,7 +465,7 @@ export class EquipmentManager {
                 COALESCE(db.user_category, db.category_override, dd.category) as category,
                 COALESCE(db.category_override, dd.category) as default_category, db.user_category,
                 dd.value, dd.unit, dd.enum_values, dd.last_updated, dd.last_changed,
-                d.missing_since, dd.announced
+                d.missing_since, dd.announcement
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
@@ -506,7 +507,7 @@ export class EquipmentManager {
                 do2.device_id, d.name as device_name, do2.key, do2.type,
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
-                do2.enum_values, do2.unit, d.missing_since, do2.announced
+                do2.enum_values, do2.unit, d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -518,7 +519,7 @@ export class EquipmentManager {
                 COALESCE(ob.category_override, do2.category) as category,
                 do2.min_value, do2.max_value, do2.step_value,
                 do2.enum_values, do2.unit, do2.value_on, do2.value_off,
-                d.missing_since, do2.announced
+                d.missing_since, do2.announcement
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
@@ -3054,15 +3055,15 @@ interface DataBindingJoinRow {
   last_updated: string | null;
   last_changed: string | null;
   missing_since: string | null;
-  announced: number | null;
+  announcement: string | null;
 }
 
 /** Spec 265 — what is gone behind a binding, if anything. */
-function missingSource(row: { missing_since: string | null; announced: number | null }): {
+function missingSource(row: { missing_since: string | null; announcement: string | null }): {
   missing?: MissingSource;
 } {
   if (row.missing_since) return { missing: "device" };
-  return row.announced === 0 ? { missing: "key" } : {};
+  return isKeyGone(row.announcement) ? { missing: "key" } : {};
 }
 
 interface OrderBindingJoinRow {
@@ -3084,7 +3085,7 @@ interface OrderBindingJoinRow {
   value_on?: string | null;
   value_off?: string | null;
   missing_since: string | null;
-  announced: number | null;
+  announcement: string | null;
 }
 
 interface DeviceOrderRow {

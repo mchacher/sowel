@@ -469,9 +469,9 @@ manquantes** ci-dessous.
 
 **Désactivé, retiré ou absent de la liste** de son intégration, un device dont un équipement se sert n'est pas supprimé. Il est montré hors ligne, et son équipement aussi. À son retour, tout est comme vous l'aviez laissé. S'il a disparu pour de bon, utilisez **Changer de device** sur son équipement, ou supprimez le device depuis sa page. Un device dont aucun équipement ne se sert est supprimé aussitôt.
 
-**Remplacé par un autre appareil Zigbee du même genre**, donnez au nouveau le nom de l'ancien dans Zigbee2MQTT, avant de vous en servir dans Sowel : il reprend ses équipements.
+**Remplacé par un autre appareil Zigbee du même genre**, retirez l'ancien de Zigbee2MQTT, puis donnez son nom au nouveau, avant de vous en servir dans Sowel : il reprend les équipements de l'ancien. Tant que l'ancien est encore dans la liste, sous n'importe quel nom, ses équipements restent avec lui.
 
-Après une mise à jour, un device peut cesser de fournir une valeur ou une commande. Dans la section **Liaisons**, la liaison porte alors « N'est plus annoncé par l'appareil », et le compte à côté du titre dit combien sont sans source. Retirez la liaison, ou ajoutez la valeur qui la remplace.
+Après une mise à jour, un device peut cesser de fournir une valeur ou une commande. Dans la section **Liaisons**, la liaison porte au bout d'un jour « N'est plus annoncé par l'appareil », et le compte à côté du titre dit combien sont sans source. Retirez la liaison, ou ajoutez la valeur qui la remplace.
 
 ### Ajouter les liaisons manquantes
 
