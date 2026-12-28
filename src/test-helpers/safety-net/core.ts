@@ -1322,6 +1322,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "shutter bound before the order categories": {
+    orders: [
+      "shutter_position=25 -> coverBeforeCategories.shutter_position=25",
+      'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+      'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+      'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+    ],
     intents: [
       'open -> coverBeforeCategories.shutter_state="OPEN"',
       'close -> coverBeforeCategories.shutter_state="CLOSE"',
@@ -1332,6 +1338,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "pool cover bound before the order categories": {
+    orders: [
+      "shutter_position=25 -> coverBeforeCategories.shutter_position=25",
+      'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
+      'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
+      'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
+    ],
     intents: [
       'open -> coverBeforeCategories.shutter_state="OPEN"',
       'close -> coverBeforeCategories.shutter_state="CLOSE"',

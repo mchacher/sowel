@@ -245,47 +245,20 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A shutter or a pool cover bound without a category shows no position and has no slider, though it is driven by its buttons. The zone neither counts the shutter nor drives it.",
+      "A shutter bound without a category: the zone neither counts it nor drives it. Its own screens show and drive it (spec 266).",
     expected: "Its position is found by its alias, as its orders are, and the zone drives it.",
     surfaces: {
       "shutter bound before the order categories": {
-        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        phone: ", open details",
-        sheet:
-          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
-        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        card: 'Shutter >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        page: 'Shutter | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
         zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
         zonePhone: "Room | , open details",
         zoneSheet:
           "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
       },
-      "pool cover bound before the order categories": {
-        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        phone: ", open details",
-        sheet:
-          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
-        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        page: 'Pool cover | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-      },
     },
     core: {
       "shutter bound before the order categories": {
-        orders: [
-          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
-          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
-          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
-        ],
         zoneOrders: [],
         zoneTotals: "",
-      },
-      "pool cover bound before the order categories": {
-        orders: [
-          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
-          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
-          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
-        ],
       },
     },
   },

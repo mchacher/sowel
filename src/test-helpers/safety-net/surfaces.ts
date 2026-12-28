@@ -1377,7 +1377,26 @@ export const SURFACES: Record<string, SurfaceTable> = {
       'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON"; slider: brightness=64',
     ],
   },
-  "pool cover bound before the order categories": { card: "Pool cover" },
+  "pool cover bound before the order categories": {
+    page: [
+      'Pool cover | Controls | Position | [80] | 80% | Open | Stop | Close >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Pool cover | Controls | Position | [0] | Closed | Open | Stop | Close >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    row: [
+      '80% | [80] >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Closed | [0] >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    sheet: [
+      '[80] | 80% | Open the page | › >> slider: shutter_position=25; button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+      '[0] | Closed | Open the page | › >> slider: shutter_position=25; button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+    ],
+    phone: ["80% | , open details", "Closed | , open details"],
+    tile: [
+      '80 | % >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Closed >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    card: "Pool cover",
+  },
   "relay whose clamp was bound by hand": {
     like: "metering plug",
     sheet: [
@@ -1622,5 +1641,28 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Light (On/Off) | Controls | Off >> Off: on=true",
     ],
     card: ["Light (On/Off) >> Turn off: on=false", "Light (On/Off) >> Turn on: on=true"],
+  },
+  "shutter bound before the order categories": {
+    page: [
+      'Shutter | Controls | Position | [80] | 80% | Open | Stop | Close >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Shutter | Controls | Position | [0] | Closed | Open | Stop | Close >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    card: [
+      'Shutter | [80] | 80% >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Shutter | [0] | Closed >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    row: [
+      '80% | [80] >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Closed | [0] >> slider: shutter_position=25; Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
+    sheet: [
+      '[80] | 80% | Open the page | › >> slider: shutter_position=25; button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+      '[0] | Closed | Open the page | › >> slider: shutter_position=25; button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
+    ],
+    phone: ["80% | , open details", "Closed | , open details"],
+    tile: [
+      '80 | % >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+      'Closed >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
+    ],
   },
 };

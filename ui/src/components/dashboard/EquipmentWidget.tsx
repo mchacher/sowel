@@ -47,6 +47,7 @@ import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import {
   brightnessBindingOf,
+  coverPositionBinding,
   findDataByCategory,
   findMainOnOffOrder,
   findOrderByCategory,
@@ -796,7 +797,7 @@ function ShutterEquipmentWidget({
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
-  const positionBinding = equipment.dataBindings.find((db) => db.category === "shutter_position");
+  const positionBinding = coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);
@@ -2087,12 +2088,13 @@ function PoolCoverEquipmentWidget({
   // Lookup by binding category (not by alias) so we work regardless of
   // whether the binding alias was rewritten to "state"/"position" or kept
   // the raw plugin key (e.g. shutter_state on legacy Tasmota).
-  const positionBinding = equipment.dataBindings.find(
-    (db) =>
-      db.category === "shutter_position" ||
-      db.category === ("position" as never) ||
-      db.alias === "position",
-  );
+  const positionBinding =
+    equipment.dataBindings.find(
+      (db) =>
+        db.category === "shutter_position" ||
+        db.category === ("position" as never) ||
+        db.alias === "position",
+    ) ?? coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);

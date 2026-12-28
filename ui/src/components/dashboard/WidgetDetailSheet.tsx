@@ -31,6 +31,7 @@ import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
 import {
   brightnessBindingOf,
+  coverPositionBinding,
   findDataByCategory,
   findOrderByCategory,
   isSwitchedOn,
@@ -1628,7 +1629,7 @@ function ShutterDetailContent({
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
-  const positionBinding = equipment.dataBindings.find((db) => db.category === "shutter_position");
+  const positionBinding = coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);

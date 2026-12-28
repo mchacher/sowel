@@ -11,7 +11,12 @@ import {
   type DoorState,
 } from "../../../../src/shared/door-state";
 import { getSensorIcon, getSensorBindings, getAllBatteryBindings } from "./sensorUtils";
-import { findDataByCategory, findOrderByCategory, lightReading } from "./bindingUtils";
+import {
+  coverPositionBinding,
+  findDataByCategory,
+  findOrderByCategory,
+  lightReading,
+} from "./bindingUtils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useWebSocket } from "../../store/useWebSocket";
 import { formatDataValue, formatDuration } from "../../lib/format";
@@ -82,7 +87,7 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
 
   // Shutter family (shutter + awning)
   const shutterPositionBinding = isShutterFamily
-    ? equipment.dataBindings.find((db) => db.category === "shutter_position")
+    ? coverPositionBinding(equipment.dataBindings)
     : null;
   const shutterPosition =
     shutterPositionBinding && typeof shutterPositionBinding.value === "number"

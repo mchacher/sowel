@@ -55,6 +55,8 @@ import { useStalenessClock } from "../../hooks/useStalenessClock";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import {
   brightnessBindingOf,
+  coverPositionBinding,
+  namedPositionBinding,
   findOrderByCategory,
   relayStateBinding,
 } from "../equipments/bindingUtils";
@@ -367,7 +369,7 @@ function useMobileState(
   }
 
   if (isShutter) {
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const level = position !== null ? shutterLevel(position) : null;
     const text =
@@ -385,7 +387,7 @@ function useMobileState(
   }
 
   if (isAwning) {
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text =
       position === 100
@@ -407,7 +409,7 @@ function useMobileState(
   // Spec 190 — the door's own word first, then its position. Spec 257: a window too.
   if (isDoor || isWindow) {
     const pill = doorWordPill(equipment);
-    const pos = equipment.dataBindings.find((b) => b.category === "shutter_position");
+    const pos = coverPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text = pill
       ? t(pill.key)
@@ -857,9 +859,7 @@ function useMobileState(
   }
 
   if (isPoolCover) {
-    const pos = equipment.dataBindings.find(
-      (b) => b.category === "shutter_position" || b.alias === "position",
-    );
+    const pos = namedPositionBinding(equipment.dataBindings);
     const position = pos && typeof pos.value === "number" ? pos.value : null;
     const text =
       position === 100

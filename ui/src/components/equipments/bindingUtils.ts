@@ -911,6 +911,19 @@ export const brightnessBindingOf = <T extends MinimalDataBinding>(
 ): T | undefined =>
   bindings.find((b) => b.alias === "brightness" || b.category === "light_brightness");
 
+/** The position of a cover: by category, then by the names its orders have without one. */
+export const coverPositionBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  findDataByCategory(bindings, ["shutter_position"], ["position"], [/^shutter\d*_position$/]);
+
+/** The same for the surfaces that take the first of the category or named `position`. */
+export const namedPositionBinding = <T extends MinimalDataBinding>(
+  bindings: readonly T[],
+): T | undefined =>
+  bindings.find((b) => b.category === "shutter_position" || b.alias === "position") ??
+  coverPositionBinding(bindings);
+
 /**
  * Whether a relay-style equipment (light, heater, plug, valve, pump) is on:
  * `true` or « ON » in any case. The controls and the row's tile (spec 208) read
