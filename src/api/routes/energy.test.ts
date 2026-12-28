@@ -31,6 +31,7 @@ interface PreparedRow {
   _time: string;
   _value: number;
   alias?: string;
+  equipmentId?: string;
 }
 
 function makeRow(obj: PreparedRow) {
@@ -48,6 +49,8 @@ interface BuildOpts {
   legacyRows?: PreparedRow[];
   productionRows?: PreparedRow[];
   submeterRowsById?: Record<string, PreparedRow[]>;
+  /** Submeters with no points in the raw bucket, only in the downsampled ones. */
+  submetersNotInRaw?: string[];
   mainConsumptionRows?: PreparedRow[];
   equipments?: Array<{
     id: string;
@@ -111,9 +114,9 @@ function gainRow(r: GainRowInput) {
 
 async function buildApp(opts: BuildOpts = {}) {
   // Mock InfluxClient: getClient() returns an object whose
-  // getQueryApi(org).iterateRows(flux) yields prepared rows.  Each
-  // route invocation pulls from the prepared lists in order of the
-  // helper calls; we route by inspecting the flux's alias filter.
+  // getQueryApi(org).iterateRows(flux) yields prepared rows: each
+  // query gets the prepared rows of the equipments and the aliases its
+  // Flux asks for.
   const influxClient = {
     getConfig: () => (opts.noInflux ? null : { bucket: "sowel", org: "sowel" }),
     getClient: () =>
@@ -121,34 +124,31 @@ async function buildApp(opts: BuildOpts = {}) {
         getQueryApi: () => ({
           iterateRows: async function* (flux: string) {
             opts.fluxLog?.push(flux);
-            // Route by the alias filter the Flux query embeds.
-            let rows: PreparedRow[] = [];
-            if (
-              flux.includes(
-                'r.alias == "energy_hp" or r.alias == "energy_hc" or r.alias == "energy"',
-              )
-            ) {
-              rows = opts.mainConsumptionRows ?? [];
-            } else if (flux.includes('r.alias == "energy_hp" or r.alias == "energy_hc"')) {
-              const every = flux.match(/every: (\w+)/)?.[1] ?? "";
-              rows = opts.hpHcRowsByEvery?.[every] ?? opts.hpHcRows ?? [];
-            } else if (
-              flux.includes(
-                'r.alias == "energy" or r.alias == "autoconso" or r.alias == "injection"',
-              )
-            ) {
+            const asked = (tag: string) =>
+              [...flux.matchAll(new RegExp(`r\\.${tag} == "([^"]+)"`, "g"))].map((m) => m[1]!);
+            const aliases = asked("alias");
+            let rows: PreparedRow[];
+            if (aliases.includes("autoconso")) {
               rows = opts.productionRows ?? [];
-            } else if (flux.includes('r.alias == "energy"')) {
-              // Submeter or legacy energy.  Submeter is per-equipment;
-              // we route by equipmentId.
-              const idMatch = flux.match(/r\.equipmentId == "([^"]+)"/);
-              const id = idMatch?.[1];
-              if (id && opts.submeterRowsById && id in opts.submeterRowsById) {
-                rows = opts.submeterRowsById[id];
-              } else {
-                rows = opts.legacyRows ?? [];
-              }
+            } else if (aliases.includes("grid_hp")) {
+              // The main meter's consumption with its tariffs (history, bilan).
+              const every = flux.match(/every: (\w+)/)?.[1] ?? "";
+              rows = [
+                ...(opts.hpHcRowsByEvery?.[every] ?? opts.hpHcRows ?? []),
+                ...(opts.legacyRows ?? []),
+              ];
+            } else if (aliases.includes("energy_hp")) {
+              // The main meter's total, that the submeters are taken from.
+              rows = opts.mainConsumptionRows ?? [];
+            } else {
+              const absent = flux.includes('from(bucket: "sowel")') ? opts.submetersNotInRaw : [];
+              rows = asked("equipmentId")
+                .filter((equipmentId) => !absent?.includes(equipmentId))
+                .flatMap((equipmentId) =>
+                  (opts.submeterRowsById?.[equipmentId] ?? []).map((r) => ({ ...r, equipmentId })),
+                );
             }
+            rows = rows.filter((r) => aliases.includes(r.alias ?? ""));
             for (const r of rows) yield makeRow(r);
           },
         }),
@@ -450,6 +450,27 @@ describe("Spec 119 — /api/v1/energy/history", () => {
 
   // ---- HP/HC preservation -------------------------------------
 
+  it("week → a day without HP/HC takes the total the meter stored under `energy`", async () => {
+    app = await buildApp({
+      equipments: [{ id: "meter-1", name: "Compteur", type: "main_energy_meter" }],
+      hpHcRows: [
+        { _time: "2026-05-25T22:00:00Z", _value: 800, alias: "energy_hp" },
+        { _time: "2026-05-25T22:00:00Z", _value: 200, alias: "energy_hc" },
+      ],
+      legacyRows: [
+        { _time: "2026-05-24T22:00:00Z", _value: 700, alias: "energy" },
+        { _time: "2026-05-25T22:00:00Z", _value: 1001, alias: "energy" },
+      ],
+    });
+    const r = await app.inject({
+      method: "GET",
+      url: "/api/v1/energy/history?period=week&date=2026-05-30",
+    });
+    const { points } = r.json();
+    expect(points[0]).toMatchObject({ hp: 700, hc: 0 });
+    expect(points[1]).toMatchObject({ hp: 800, hc: 200 });
+  });
+
   it("week → preserves HP and HC independently on each daily bucket", async () => {
     app = await buildApp({
       equipments: [{ id: "meter-1", name: "Compteur", type: "main_energy_meter" }],
@@ -575,6 +596,38 @@ describe("Spec 119 — /api/v1/energy/by-usage", () => {
     expect(subA.points[0].wh).toBe(500);
     expect(subA.points[1].wh).toBe(600);
     expect(subA.points[2].wh).toBe(0);
+  });
+
+  it("reads all the submeters together, each from the first bucket that has it", async () => {
+    const today = new Date();
+    today.setHours(10, 0, 0, 0);
+    const at = today.toISOString();
+    const fluxLog: string[] = [];
+    app = await buildApp({
+      fluxLog,
+      equipments: ["raw", "hourly", "silent"].map((id) => ({ id, name: id, type: "energy_meter" })),
+      submeterRowsById: {
+        raw: [{ _time: at, _value: 500, alias: "energy" }],
+        hourly: [{ _time: at, _value: 200, alias: "energy" }],
+      },
+      submetersNotInRaw: ["hourly"],
+    });
+
+    const r = await app.inject({ method: "GET", url: "/api/v1/energy/by-usage?period=day" });
+
+    expect(r.json().totals.byEquipment).toEqual({ raw: 500, hourly: 200, silent: 0 });
+    expect(fluxLog).toHaveLength(2);
+    expect(fluxLog[0]).toContain('from(bucket: "sowel")');
+    expect(fluxLog[1]).toContain('from(bucket: "sowel-energy-hourly")');
+    expect(fluxLog[1]).not.toContain('"raw"');
+  });
+
+  it("asks nothing for a home without submeters", async () => {
+    const fluxLog: string[] = [];
+    app = await buildApp({ fluxLog });
+    const r = await app.inject({ method: "GET", url: "/api/v1/energy/by-usage?period=week" });
+    expect(r.statusCode).toBe(200);
+    expect(fluxLog).toEqual([]);
   });
 
   it("year → 12 monthly points per submeter, zero-filled", async () => {
@@ -2448,6 +2501,29 @@ describe("Spec 202 — pricing by tariff version", () => {
     expect(body.totals.costByEquipment["sub-A"]).toBeCloseTo(0.05, 4);
     expect(body.totals.otherCost).toBeCloseTo(0.2 + 0.05, 4);
     expect(body.totals.totalCost).toBeCloseTo(0.3, 4);
+  });
+
+  it("reads the daily production of a Bilan year only when these days price a month", async () => {
+    const dailyProductionYears = async (startDate: string) => {
+      const fluxLog: string[] = [];
+      app = await buildApp({
+        fluxLog,
+        equipments: [...main, { id: "pv", name: "Solaire", type: "energy_production_meter" }],
+        tariff: TARIFF_20_10,
+        versions: [{ startDate, prices: { hp: 0.4, hc: 0.1 } }],
+      });
+      await app.inject({ method: "GET", url: "/api/v1/energy/bilan?period=year&date=2026-06-01" });
+      await app.close();
+      const daily = fluxLog.filter((f) => f.includes("every: 1d"));
+      expect(daily.filter((f) => f.includes('"energy_hp"'))).toHaveLength(2);
+      return daily
+        .filter((f) => f.includes('"autoconso"'))
+        .map((f) => new Date(f.match(/start: ([^,]+),/)![1]!).getFullYear());
+    };
+    expect(await dailyProductionYears("2026-10-01")).toEqual([]);
+    expect(await dailyProductionYears("2026-10-16")).toEqual([2026]);
+    expect(await dailyProductionYears("2025-10-16")).toEqual([2025]);
+    app = null;
   });
 
   it("prices a crossed month from its days in the Bilan year view, this year and the previous one", async () => {
