@@ -419,7 +419,7 @@ Send orders with `ctx.dispatchOrder`, not `ctx.equipmentManager.executeOrder`: o
 
 On or off is the category `on_off_state` on every equipment, lamps included, and the order that switches it is `toggle_power` (spec 264). Before Sowel 1.109.0 a relay had `light_state` and `light_toggle`, a pool pump `pool_pump_toggle`. Every recipe now reads the current names from `equipmentManager`, whatever the `sowelVersion` of its manifest: one that looks for a former name finds nothing. On a thermostat or a media player bound with a metering plug, the plug's order has no category: `toggle_power` is the equipment's own.
 
-Sowel 1.110.0 renames more categories (spec 271): the [table of current and former names](plugin-development.md) is in the plugin guide. The same rule applies. To run on an older Sowel too, look for both names. The names a recipe uses to send an order, the aliases, never change.
+Sowel 1.110.0 renames more categories (spec 271): the [table of current and former names](plugin-development.md) is in the plugin guide. The same rule applies. To run on an older Sowel too, look for both names. The names a recipe uses to send an order, the aliases, never change. The [contracts](data-model/contracts.md) give the aliases and the categories of each equipment type.
 
 ### Today's extremes of a thermometer (spec 211)
 

@@ -5,13 +5,14 @@ The entities of Sowel, how they relate, and the events that announce their chang
 
 Each entity has its own page, with its types, its tables and its rules.
 
-| Page                                       | What it holds                                                                    |
-| ------------------------------------------ | -------------------------------------------------------------------------------- |
-| **[Devices](data-model/devices.md)**       | The hardware a plugin found: its data, its orders, the categories                |
-| **[Equipments](data-model/equipments.md)** | Functional units, their bindings, their computed data, the contract of each type |
-| **[Zones](data-model/zones.md)**           | The tree of rooms, the summary of each zone, the zone orders                     |
-| **[Modes](data-model/modes.md)**           | Modes, physical buttons, the calendar                                            |
-| **[Recipes](data-model/recipes.md)**       | Automation templates, their instances, the helpers they get                      |
+| Page                                       | What it holds                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| **[Devices](data-model/devices.md)**       | The hardware a plugin found: its data, its orders, the categories |
+| **[Equipments](data-model/equipments.md)** | Functional units, their bindings, their computed data             |
+| **[Contracts](data-model/contracts.md)**   | What each equipment type reads and accepts, and under which names |
+| **[Zones](data-model/zones.md)**           | The tree of rooms, the summary of each zone, the zone orders      |
+| **[Modes](data-model/modes.md)**           | Modes, physical buttons, the calendar                             |
+| **[Recipes](data-model/recipes.md)**       | Automation templates, their instances, the helpers they get       |
 
 This page has the rest: the relations between them, plugins, events, and the tables that belong to no entity page.
 

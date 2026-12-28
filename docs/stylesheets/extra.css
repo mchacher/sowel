@@ -174,7 +174,8 @@
 
 /* Running text keeps a comfortable measure; tables, code and diagrams take the full column. */
 .md-content__inner.md-typeset
-  > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, .admonition, details) {
+  > :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, .admonition, details),
+.md-typeset .sowel-contracts > p {
   max-width: 41rem;
 }
 
@@ -696,6 +697,31 @@
   overflow-wrap: anywhere;
 }
 
+/* The contracts page: the same columns from one type to the next. */
+@media screen and (min-width: 45em) {
+  .md-typeset .sowel-contracts table:not([class]) {
+    table-layout: fixed;
+  }
+
+  .sowel-contracts th:nth-child(1) {
+    width: 19%;
+  }
+
+  .sowel-contracts th:nth-child(2) {
+    width: 27%;
+  }
+
+  .sowel-contracts th:nth-child(3),
+  .sowel-contracts th:nth-child(4) {
+    width: 21%;
+  }
+
+  .md-typeset .sowel-contracts td > code:not(.sowel-long) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 /* HTTP methods, coloured by what they do. */
 .md-typeset .sowel-method {
   display: inline-block;
@@ -1033,6 +1059,31 @@ html .md-typeset :is(.admonition, details) > :last-child {
 
   .md-typeset table td > code:not(.sowel-long) {
     white-space: normal;
+  }
+
+  /* A list of links under a finger. */
+  .md-typeset .grid.cards.sowel-links > ul > li > p + p {
+    line-height: 2;
+  }
+
+  /* A role: its name, what it is, then one short line per column. */
+  .md-typeset .sowel-contracts table[data-stack] td:nth-child(2)::before {
+    display: none;
+  }
+
+  .md-typeset .sowel-contracts table[data-stack] td:nth-child(n + 3) {
+    padding: 0.1rem 0 0.1rem 4.6rem;
+  }
+
+  .md-typeset .sowel-contracts table[data-stack] td:nth-child(n + 3)::before {
+    float: left;
+    margin-left: -4.6rem;
+    line-height: 1.8;
+  }
+
+  .md-typeset .sowel-contracts table[data-stack] td:nth-child(2) + td:not(:empty),
+  .md-typeset .sowel-contracts table[data-stack] td:nth-child(3):empty + td {
+    margin-top: 0.3rem;
   }
 }
 
