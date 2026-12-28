@@ -282,7 +282,8 @@ describe("the battery's readings", () => {
       expect(Math.abs(runs[0].toH! - days[0][0].toH!)).toBeLessThan(RELEASE_H);
       expect(Math.abs(runs[1].fromH - days[0][1].fromH)).toBeLessThan(ENGAGE_H);
     }
-  });
+    // Three days, one of them second by second: past 5 s on a loaded CI runner.
+  }, 30_000);
 });
 
 describe("a battery read with the wrong sign", () => {

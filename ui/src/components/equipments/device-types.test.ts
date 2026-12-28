@@ -139,3 +139,33 @@ describe("takenTypes", () => {
     ]);
   });
 });
+
+describe("a device in measures only (spec 263)", () => {
+  it("is suggested as a meter, never as what needs a command", () => {
+    const plug = device(
+      [
+        ["state", "on_off_state"],
+        ["power", "power"],
+      ],
+      [["state", "toggle_power"]],
+    );
+    const types = suggestedTypes({ ...plug, measuresOnly: true });
+    expect(types[0]).toBe("energy_meter");
+    for (const type of [
+      "switch",
+      "light_onoff",
+      "light_color",
+      "heater",
+      "water_heater",
+      "solar_panel",
+    ]) {
+      expect(types).not.toContain(type);
+    }
+  });
+
+  it("is no thermostat once its setpoint can only be read", () => {
+    const thermostat = device([["target", "setpoint"]], [["target", "set_setpoint"]]);
+    expect(suggestedTypes(thermostat)).toContain("thermostat");
+    expect(suggestedTypes({ ...thermostat, measuresOnly: true })).not.toContain("thermostat");
+  });
+});
