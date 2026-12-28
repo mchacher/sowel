@@ -160,6 +160,8 @@
   --color-room-comfort-ink: var(--room-comfort-ink);
   --color-room-eco-bg: var(--room-eco-bg);
   --color-room-eco-ink: var(--room-eco-ink);
+  --color-room-cool-bg: var(--room-cool-bg);
+  --color-room-cool-ink: var(--room-cool-ink);
   --color-room-night: var(--room-night);
 }
 

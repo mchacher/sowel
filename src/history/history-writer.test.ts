@@ -447,6 +447,8 @@ describe("HistoryWriter — enum state charting (#434)", () => {
           enumValues: ["ON", "OFF"],
           historize: 1,
         },
+        // What the Panasonic plugin publishes: no category, no values.
+        { id: "ac-mode", alias: "operationMode", category: "generic", type: "enum" },
       ],
     } as unknown as EquipmentManager;
     writer = new HistoryWriter(
@@ -479,6 +481,18 @@ describe("HistoryWriter — enum state charting (#434)", () => {
     emitState("OFF", "ON");
     const states = influx.written.filter((p) => p.alias === "state");
     expect(states.map((p) => p.value)).toEqual([1, 0]); // ON=1, OFF=0 → chartable step
+  });
+
+  it("records a thermostat's mode its plugin declares neither category nor values for (#1381)", () => {
+    bus.emit({
+      type: "equipment.data.changed",
+      equipmentId: EQUIPMENT_ID,
+      alias: "operationMode",
+      value: "cool",
+      previous: "heat",
+    } as never);
+    const modes = influx.written.filter((p) => p.alias === "operationMode");
+    expect(modes.map((p) => p.value)).toEqual([2]);
   });
 });
 

@@ -18,12 +18,14 @@ import {
   valueAtCursor,
   type BandLane,
   type CurveLane,
+  climateTone,
+  type ClimateTone,
   type GroupKey,
   type Lane,
   type LaneGroup,
   type Point,
 } from "./room-lanes";
-import { cursorWord, formatGroupValue } from "./room-format";
+import { climateWord, cursorWord, formatGroupValue } from "./room-format";
 import type { ZoneAggregatedData } from "../../types";
 import { currentLocale, formatClockTime, formatNumber } from "../../lib/format";
 
@@ -118,7 +120,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
     return (key === "temp" ? temp : other) * (few ? (compact ? COMPACT_FEW_SCALE : FEW_SCALE) : 1);
   };
 
-  // The temperature group's setpoint, written in the heating band's segments.
+  // The temperature group's setpoint, written in the climate band's segments.
   const tempGroup = groups.find((g) => g.key === "temp");
   const setpoint =
     tempGroup && tempGroup.aggregate.kind === "line" ? tempGroup.aggregate.overlay : undefined;
@@ -142,7 +144,7 @@ export function RoomHistoryPlot(props: RoomHistoryPlotProps) {
       let h: number;
       if (lane.kind === "line") h = Math.round(curveH(group.key) * (child ? 0.5 : 1));
       else if (lane.kind === "step") h = Math.round(STEP_H * (child ? 0.5 : few ? 1.4 : 1));
-      else h = child ? 10 : group.key === "heating" ? HEAT_H : BAND_H;
+      else h = child ? 10 : group.key === "climate" ? HEAT_H : BAND_H;
       y += child ? CHILD_NAME_H : NAME_H;
       rows.push({ group, lane, child, y, h });
       y += h + (child ? 6 : 0);
@@ -736,6 +738,13 @@ function label(word: string, sp: number | null, w: number): string {
   return fits(full, w) ? full : word;
 }
 
+/** Warm as a heater's comfort, blue for cooling, grey when the unit does neither for sure. */
+const CLIMATE_PAINT: Record<ClimateTone, { bg: string; ink: string }> = {
+  warm: { bg: "var(--color-room-comfort-bg)", ink: "var(--color-room-comfort-ink)" },
+  cool: { bg: "var(--color-room-cool-bg)", ink: "var(--color-room-cool-ink)" },
+  neutral: { bg: "var(--color-room-eco-bg)", ink: "var(--color-room-eco-ink)" },
+};
+
 function BandLaneSvg({
   lane,
   y,
@@ -753,7 +762,7 @@ function BandLaneSvg({
   setpoint?: Point[];
 }) {
   const { t } = useTranslation();
-  const heating = groupKey === "heating";
+  const climate = groupKey === "climate";
   return (
     <g>
       {lane.segments.map((g) => {
@@ -761,10 +770,10 @@ function BandLaneSvg({
         const xa = Math.max(xs(g.from), X0);
         const xb = Math.max(Math.min(xs(g.to), X1), xa + 1.5);
         const w = xb - xa;
-        if (heating) {
-          const eco = g.level === "light";
+        if (climate) {
+          const paint = CLIMATE_PAINT[climateTone(g.state)];
           const sp = setpoint ? stepValueAt(setpoint, g.from) : null;
-          const word = t(`controls.heater.${g.state}`);
+          const word = climateWord(t, g.state);
           return (
             <g key={g.from}>
               <rect
@@ -773,15 +782,10 @@ function BandLaneSvg({
                 width={Math.max(w - 1, 1)}
                 height={h}
                 rx={3}
-                fill={eco ? "var(--color-room-eco-bg)" : "var(--color-room-comfort-bg)"}
+                fill={paint.bg}
               />
               {!child && h >= 16 && fits(label(word, sp, w), w) && (
-                <text
-                  x={xa + 6}
-                  y={y + h / 2 + 4}
-                  className="text-micro"
-                  fill={eco ? "var(--color-room-eco-ink)" : "var(--color-room-comfort-ink)"}
-                >
+                <text x={xa + 6} y={y + h / 2 + 4} className="text-micro" fill={paint.ink}>
                   {label(word, sp, w)}
                 </text>
               )}

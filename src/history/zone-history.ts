@@ -13,14 +13,23 @@ import type {
   DataBindingWithValue,
   DataCategory,
   EquipmentWithDetails,
+  HistoryPoint,
   ZoneHistoryResult,
   ZoneHistorySeries,
 } from "../shared/types.js";
+import { pointsOf } from "../shared/binding-lookup.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 import { queryHistory } from "./history-query.js";
+import { stateToNumber } from "./history-writer.js";
 import { isSubmeterEquipment } from "../equipments/metering.js";
 import { PILOT_WIRE_DATA_CATEGORY, PILOT_WIRE_ORDER_CATEGORY } from "../shared/heater-contract.js";
+import {
+  historyEnumValues,
+  isOperationModeReading,
+  OPERATION_MODE_DATA_CATEGORY,
+  THERMOSTAT_STATE_ALIAS,
+} from "../shared/thermostat-contract.js";
 
 /** The categories the sheet draws (spec §Lanes). */
 export const ZONE_HISTORY_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCategory>([
@@ -33,6 +42,7 @@ export const ZONE_HISTORY_CATEGORIES: ReadonlySet<DataCategory> = new Set<DataCa
   "motion",
   "on_off_state",
   "pilot_wire_mode",
+  "operation_mode",
   "contact_door",
   "contact_window",
   "shutter_position",
@@ -52,8 +62,8 @@ export interface SelectedBinding {
 }
 
 /**
- * `on_off_state` belongs to the sheet only on lights (Lights) and relay heaters
- * (Heating). A pilot-wire heater's mode is its `pilot_wire_mode`; its on/off
+ * `on_off_state` belongs to the sheet only on lights (Lights), relay heaters and
+ * thermostats (Climate). A pilot-wire heater's mode is its `pilot_wire_mode`; its on/off
  * `state`, if any, does not mean comfort or eco (spec 217) and is left out.
  */
 function keepsLightState(eq: EquipmentWithDetails): boolean {
@@ -64,6 +74,33 @@ function keepsLightState(eq: EquipmentWithDetails): boolean {
     !eq.dataBindings.some((b) => b.category === PILOT_WIRE_DATA_CATEGORY) &&
     !eq.orderBindings.some((o) => o.category === PILOT_WIRE_ORDER_CATEGORY)
   );
+}
+
+/** A thermostat's run state: its `state` (spec 176), else the on/off it reports as `power`. */
+function thermostatRunState(eq: EquipmentWithDetails): DataBindingWithValue | undefined {
+  const own = eq.dataBindings.filter((b) => !b.ofMeter);
+  const states = pointsOf<DataCategory, DataBindingWithValue>(own, {
+    categories: ["on_off_state"],
+  });
+  return states.find((b) => b.alias === THERMOSTAT_STATE_ALIAS) ?? states[0];
+}
+
+/** The category the sheet reads a binding as: a mode published as `generic` is still a mode. */
+function sheetCategory(eq: EquipmentWithDetails, b: DataBindingWithValue): DataCategory {
+  return eq.type === "thermostat" && isOperationModeReading(b.alias, b.category)
+    ? OPERATION_MODE_DATA_CATEGORY
+    : b.category;
+}
+
+/**
+ * Whether the sheet reads a binding's history. A thermostat's mode only says
+ * something beside its run state: it comes with it, recorded or not (an empty
+ * series tells the page the mode is unknown), and is left out without it.
+ */
+function isRead(eq: EquipmentWithDetails, b: DataBindingWithValue): boolean {
+  if (sheetCategory(eq, b) !== OPERATION_MODE_DATA_CATEGORY) return isHistorized(b);
+  const state = thermostatRunState(eq);
+  return isHistorized(state ?? b);
 }
 
 function isHistorized(b: DataBindingWithValue): boolean {
@@ -87,7 +124,13 @@ function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithVal
   // A weather station is about outside, wherever it is filed: the live
   // aggregation skips it whole, its indoor module included.
   if (equipment.type === "weather") return false;
-  if (!ZONE_HISTORY_CATEGORIES.has(binding.category)) return false;
+  const category = sheetCategory(equipment, binding);
+  if (!ZONE_HISTORY_CATEGORIES.has(category)) return false;
+  // A mode is a thermostat's: on anything else it says nothing about the room.
+  if (category === OPERATION_MODE_DATA_CATEGORY) return equipment.type === "thermostat";
+  if (binding.category === "on_off_state" && equipment.type === "thermostat") {
+    return binding.id === thermostatRunState(equipment)?.id;
+  }
   if (binding.category === "on_off_state" && (binding.ofMeter || !keepsLightState(equipment))) {
     return false;
   }
@@ -109,7 +152,7 @@ export function selectZoneHistoryBindings(
     if (!zoneIds.has(equipment.zoneId) || !equipment.enabled) continue;
     for (const binding of equipment.dataBindings) {
       if (!feedsSheet(equipment, binding)) continue;
-      if (!isHistorized(binding)) continue;
+      if (!isRead(equipment, binding)) continue;
       selected.push({ equipment, binding });
     }
   }
@@ -143,6 +186,24 @@ export function resolveZoneHistoryWindow(
     return { error: "Window starts before the raw retention (7 days)" };
   }
   return { from: new Date(fromMs), to: new Date(toMs) };
+}
+
+/**
+ * A state is recorded when it changes, and the raw bucket forgets after seven
+ * days: a unit left heating all winter has nothing left to read. Its current
+ * value has held since `lastChanged`, so that is what the window shows.
+ */
+function heldState(
+  binding: DataBindingWithValue,
+  window: { from: Date; to: Date },
+): HistoryPoint[] {
+  if (binding.type !== "boolean" && binding.type !== "enum") return [];
+  if (binding.value === null || binding.value === undefined || !binding.lastChanged) return [];
+  const value = stateToNumber(binding.type, binding.value, historyEnumValues(binding));
+  const start = Math.max(Date.parse(binding.lastChanged), window.from.getTime());
+  const end = Math.min(window.to.getTime(), Date.now());
+  if (value === null || !(start < end)) return [];
+  return [start, end].map((t) => ({ time: new Date(t).toISOString(), value }));
 }
 
 export async function queryZoneHistory(
@@ -190,11 +251,11 @@ export async function queryZoneHistory(
         equipmentType: equipment.type,
         zoneId: equipment.zoneId,
         alias: binding.alias,
-        category: binding.category,
+        category: sheetCategory(equipment, binding),
         dataType: binding.type,
-        enumValues: binding.enumValues ?? null,
+        enumValues: historyEnumValues(binding),
         unit: binding.unit ?? null,
-        points: failed ? [] : result.points,
+        points: failed ? [] : result.points.length ? result.points : heldState(binding, window),
       };
     }),
   );

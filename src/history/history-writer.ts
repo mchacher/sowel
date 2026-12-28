@@ -8,6 +8,7 @@ import type { InfluxClient } from "../core/influx-client.js";
 import { DEFAULT_RETENTION, Point } from "../core/influx-client.js";
 import { findHomeBattery, ownsGridSeries } from "../energy/household-inputs.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
+import { historyEnumValues } from "../shared/thermostat-contract.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 
@@ -304,7 +305,7 @@ export class HistoryWriter {
           type: b.type,
           equipmentId: eq.id,
           zoneId: eq.zoneId,
-          enumValues: b.enumValues ?? null,
+          enumValues: historyEnumValues(b),
         });
       }
     }
@@ -431,9 +432,9 @@ export class HistoryWriter {
     if (meta.type === "number" && typeof value === "number") {
       point.floatField("value_number", value);
     } else if (meta.type === "boolean") {
-      const boolVal = value === true || value === "ON" || value === "true";
-      point.stringField("value_string", String(boolVal));
-      point.floatField("value_number", boolVal ? 1 : 0);
+      const n = stateToNumber("boolean", value);
+      point.stringField("value_string", String(n === 1));
+      point.floatField("value_number", n ?? 0);
     } else if (meta.type === "enum") {
       // Enum states keep their label in value_string; ALSO emit a numeric
       // encoding so the (numeric-only) history chart can render them as steps.
@@ -795,6 +796,16 @@ export function enumToNumber(value: unknown, enumValues?: string[] | null): numb
     if (i >= 0) return i;
   }
   return null;
+}
+
+/** The number a state is recorded as: 1 or 0 for a boolean, `enumToNumber` for an enum. */
+export function stateToNumber(
+  type: "boolean" | "enum",
+  value: unknown,
+  enumValues?: string[] | null,
+): number | null {
+  if (type === "enum") return enumToNumber(value, enumValues);
+  return value === true || value === "ON" || value === "true" ? 1 : 0;
 }
 
 interface BindingMeta {

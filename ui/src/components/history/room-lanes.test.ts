@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+import { climateWord } from "./room-format";
 import { describe, expect, it } from "vitest";
 import {
   aggregateBands,
@@ -13,6 +15,7 @@ import {
   aggregateCurves,
   bandIntervals,
   buildRoomLanes,
+  climateTone,
   gapSplit,
   liveValueOf,
   shutterEnd,
@@ -118,7 +121,7 @@ describe("buildRoomLanes", () => {
       "hum",
       "lux",
       "presence",
-      "heating",
+      "climate",
       "lights",
       "shutters",
     ]);
@@ -135,7 +138,7 @@ describe("buildRoomLanes", () => {
 
   it("puts a heater's relay state in Heating and a light's in Lights", () => {
     const keys = buildRoomLanes(result(mixed), null).map((g) => g.key);
-    expect(keys).toContain("heating");
+    expect(keys).toContain("climate");
     expect(keys).toContain("lights");
   });
 
@@ -352,7 +355,7 @@ describe("aggregateBands", () => {
         opts,
       ),
     );
-    const agg = aggregateBands("heating", [eco, off, comfort]);
+    const agg = aggregateBands("climate", [eco, off, comfort]);
     expect(valueAtCursor(agg, T0 + 50 * MIN)).toEqual({
       kind: "state",
       state: "comfort",
@@ -598,7 +601,7 @@ describe("liveValueOf", () => {
     expect(liveValueOf("power", agg)).toBeNull();
   });
   it("is null for a group with no live aggregate", () => {
-    expect(liveValueOf("heating", agg)).toBeNull();
+    expect(liveValueOf("climate", agg)).toBeNull();
   });
 });
 
@@ -1085,5 +1088,176 @@ describe("niceTicks (spec 232)", () => {
     // 45, 45.5 and 46 % would read 45, 46 and 46.
     expect(niceTicks(44.9, 46.1, 1)).toEqual([45, 46]);
     expect(niceTicks(5, 5, 1)).toEqual([]);
+  });
+});
+
+describe("the climate group and thermostats (#1381)", () => {
+  const MODES = ["auto", "heat", "cool", "dry", "fan", "off"];
+  const state = (name: string, pts: [number, number][], zoneId?: string) =>
+    series(name, "on_off_state", pts, { type: "thermostat", dataType: "boolean", zoneId });
+  const mode = (name: string, pts: [number, number][], enumValues: string[] | undefined = MODES) =>
+    series(name, "operation_mode", pts, { type: "thermostat", dataType: "enum", enumValues });
+  const climate = (s: ZoneHistorySeries[]) =>
+    buildRoomLanes(result(s), null).find((g) => g.key === "climate");
+  const words = (lane: unknown) =>
+    (lane as BandLane).segments.map((g) => [
+      (g.from - T0) / MIN,
+      (g.to - T0) / MIN,
+      g.state,
+      g.level,
+    ]);
+
+  it("draws one band from the run state and the mode", () => {
+    const g = climate([
+      state("AC", [
+        [0, 0],
+        [60, 1],
+        [180, 0],
+        [240, 0],
+      ]),
+      mode("AC", [
+        [0, 1],
+        [120, 2],
+        [240, 2],
+      ]),
+    ])!;
+    expect(g.count).toBe(1);
+    expect(g.detail).toEqual([]);
+    expect(words(g.aggregate)).toEqual([
+      [0, 60, "off", "empty"],
+      [60, 120, "heat", "full"],
+      [120, 180, "cool", "full"],
+      [180, 240, "off", "empty"],
+    ]);
+  });
+
+  it("says running, not a mode, while the mode is not recorded yet", () => {
+    const g = climate([
+      state("AC", [
+        [0, 1],
+        [100, 1],
+      ]),
+      mode("AC", [
+        [40, 2],
+        [100, 2],
+      ]),
+    ])!;
+    expect(words(g.aggregate)).toEqual([
+      [0, 40, "on", "full"],
+      [40, 100, "cool", "full"],
+    ]);
+  });
+
+  it("a thermostat without a mode is a stove: it heats", () => {
+    const g = climate([
+      state("Stove", [
+        [0, 1],
+        [100, 1],
+      ]),
+    ])!;
+    expect(words(g.aggregate)).toEqual([[0, 100, "heat", "full"]]);
+  });
+
+  it("a mode without a run state runs unless it is off", () => {
+    const g = climate([
+      mode("Valve", [
+        [0, 1],
+        [50, 5],
+        [100, 5],
+      ]),
+    ])!;
+    expect(words(g.aggregate)).toEqual([
+      [0, 50, "heat", "full"],
+      [50, 100, "off", "empty"],
+    ]);
+  });
+
+  it("reads the mode in the values the series was encoded with", () => {
+    const g = climate([
+      state("AC", [
+        [0, 1],
+        [100, 1],
+      ]),
+      mode(
+        "AC",
+        [
+          [0, 1],
+          [100, 1],
+        ],
+        ["HEAT_PUMP", "cool", "x"],
+      ),
+    ])!;
+    expect(words(g.aggregate)).toEqual([[0, 100, "cool", "full"]]);
+  });
+
+  it("counts a running thermostat with the heaters", () => {
+    const heater = (name: string, v: number) =>
+      series(
+        name,
+        "pilot_wire_mode",
+        [
+          [0, v],
+          [100, v],
+        ],
+        { type: "heater", dataType: "enum" },
+      );
+    const g = climate([
+      heater("H1", 3),
+      state("AC", [
+        [0, 1],
+        [100, 1],
+      ]),
+      mode("AC", [
+        [0, 2],
+        [100, 2],
+      ]),
+    ])!;
+    expect(g.detail).toHaveLength(2);
+    expect(valueAtCursor(g.aggregate, T0 + 50 * MIN)).toEqual({
+      kind: "state",
+      state: "cool",
+      on: 1,
+      of: 2,
+    });
+  });
+
+  it("keeps a maker's own mode in its own word, and ahead of a heater that is off", () => {
+    const g = climate([
+      series(
+        "H1",
+        "pilot_wire_mode",
+        [
+          [0, 5],
+          [100, 5],
+        ],
+        { type: "heater", dataType: "enum" },
+      ),
+      mode(
+        "AC",
+        [
+          [0, 2],
+          [100, 2],
+        ],
+        ["off", "heat", "heat_cool"],
+      ),
+    ])!;
+    expect(words(g.aggregate)).toEqual([[0, 100, "heat_cool", "full"]]);
+    const t = ((k: string) => k) as unknown as TFunction;
+    expect(["heat_cool", "heat", "eco", "on"].map((w) => climateWord(t, w))).toEqual([
+      "heat_cool",
+      "thermostat.modes.heat",
+      "controls.heater.eco",
+      "roomHistory.state.running",
+    ]);
+  });
+
+  it("never paints anything but heating as warm", () => {
+    expect(["comfort", "comfort_minus_1", "heat"].map(climateTone)).toEqual([
+      "warm",
+      "warm",
+      "warm",
+    ]);
+    expect(climateTone("cool")).toBe("cool");
+    expect(["eco", "auto", "dry", "fan", "on"].map(climateTone)).toEqual(Array(5).fill("neutral"));
   });
 });

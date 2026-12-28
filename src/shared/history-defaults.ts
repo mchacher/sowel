@@ -10,6 +10,8 @@
 // the same one.
 // ============================================================
 
+import { OPERATION_MODE_ALIAS } from "./thermostat-contract.js";
+
 /** Categories historized ON by default. */
 export const CATEGORY_DEFAULTS_ON: ReadonlySet<string> = new Set([
   "temperature",
@@ -44,12 +46,19 @@ export const CATEGORY_DEFAULTS_ON: ReadonlySet<string> = new Set([
   "motion",
   "on_off_state",
   "pilot_wire_mode",
+  // #1381 — whether an air conditioner heats or cools.
+  "operation_mode",
   "contact_door",
   "contact_window",
 ]);
 
 /** Aliases historized ON regardless of category (handles generic bindings). */
-export const ALIAS_DEFAULTS_ON: ReadonlySet<string> = new Set(["setpoint", "power"]);
+export const ALIAS_DEFAULTS_ON: ReadonlySet<string> = new Set([
+  "setpoint",
+  "power",
+  // #1381 — a thermostat's mode, for the plugins that declare it `generic`.
+  OPERATION_MODE_ALIAS,
+]);
 
 /** Aliases forced OFF — live-only values, not useful as time series.
  * `energy_forward` / `energy_reverse` are the raw cumulative Shelly

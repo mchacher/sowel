@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Logger } from "../../core/logger.js";
+import { historyEnumValues } from "../../shared/thermostat-contract.js";
 import { HistoryWriter } from "../../history/history-writer.js";
 import {
   parseFrom,
@@ -85,6 +86,7 @@ export function registerHistoryRoutes(
         )
         .map((b) => {
           const virtual = b.id.startsWith("virtual:");
+          const enumValues = historyEnumValues(b);
           return {
             bindingId: b.id,
             alias: b.alias,
@@ -100,7 +102,7 @@ export function registerHistoryRoutes(
                 b.category as DataCategory,
               ),
             ...(virtual && { virtual: true }),
-            ...(b.enumValues && { enumValues: b.enumValues }),
+            ...(enumValues && { enumValues }),
           };
         });
 

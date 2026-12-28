@@ -1,6 +1,23 @@
 # Spec 231 — Room history sheet
 
-**Status**: Implemented 2026-12-07.
+**Status**: Implemented 2026-12-07. Amended 2026-12-28 (#1381, below).
+
+## Amendment 2026-12-28: Climate, with the air conditioners (#1381)
+
+- The group « Heating » becomes « Climate » (`climate`), and takes the thermostats: one band each,
+  from the run state (`on_off_state`, spec 176) and the mode (`operation_mode`, spec 177).
+- Filled while the unit runs, whatever its mode, and counted with the heaters in « 2 of 3 ». Colour:
+  the warm tint of comfort for heat, a new blue tint (`--room-cool-*`) for cool, the grey of eco for
+  auto, dry, fan and an unknown mode, which do not say whether the room is warmed or cooled.
+- A thermostat without a mode is a stove and reads « Heat ». A mode without a run state (a radiator
+  valve) runs unless it is `off`.
+- The mode is historized by default, by its category or by the core alias `operationMode` alone:
+  some plugins still publish it as `generic`. It is encoded with `OPERATION_MODE_VALUES`, so that its
+  index does not move when a unit's list changes; a mode with words of its own keeps its list.
+- A state is recorded on change only, and the raw bucket keeps seven days: a unit left heating all
+  winter has nothing left to read. A state series that comes back empty (any band, not only the
+  climate) is drawn from the current value, held since the binding's `lastChanged`.
+- The room's band shows the warmest mode, then a running thermostat, then eco, frost-free and off.
 
 ## Context
 

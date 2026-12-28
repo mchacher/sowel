@@ -7,7 +7,9 @@
  * « Detail ». No i18n here: lanes carry keys, the component words them.
  */
 import type { ZoneAggregatedData, ZoneHistoryResult, ZoneHistorySeries } from "../../types";
+import { findDataByCategory } from "../../lib/binding-lookup";
 import { PILOT_WIRE_MODES } from "../../lib/heater-contract";
+import { OPERATION_MODE_VALUES } from "../../lib/thermostat-contract";
 
 export type GroupKey =
   | "temp"
@@ -16,7 +18,7 @@ export type GroupKey =
   | "co2"
   | "power"
   | "presence"
-  | "heating"
+  | "climate"
   | "lights"
   | "openings"
   | "shutters";
@@ -29,7 +31,7 @@ export const GROUP_ORDER: readonly GroupKey[] = [
   "co2",
   "power",
   "presence",
-  "heating",
+  "climate",
   "lights",
   "openings",
   "shutters",
@@ -112,9 +114,12 @@ export function groupOf(s: Pick<ZoneHistorySeries, "category" | "equipmentType">
     case "motion":
       return "presence";
     case "pilot_wire_mode":
-      return "heating";
+    case "operation_mode":
+      return "climate";
     case "on_off_state":
-      return s.equipmentType === "heater" ? "heating" : "lights";
+      return s.equipmentType === "heater" || s.equipmentType === "thermostat"
+        ? "climate"
+        : "lights";
     case "contact_door":
     case "contact_window":
       return "openings";
@@ -147,7 +152,7 @@ export function bandStateOf(
       return value >= 1 ? { state: "closed", level: "empty" } : { state: "open", level: "full" };
     case "lights":
       return value >= 1 ? { state: "on", level: "full" } : { state: "off", level: "empty" };
-    case "heating": {
+    case "climate": {
       let mode: string;
       if (s.category === "pilot_wire_mode") {
         const values = s.enumValues && s.enumValues.length > 2 ? s.enumValues : PILOT_WIRE_MODES;
@@ -205,15 +210,97 @@ function segmentRead(lane: BandLane, t: number): BandSegment | null {
   return last && t >= last.to ? last : null;
 }
 
+/**
+ * One thermostat's band (#1381): its run state says when it runs, its mode what
+ * it does then. A mode with no run state beside it (a radiator valve) runs as
+ * long as it is not `off`. No mode at all is a stove, which only heats; a mode
+ * known to exist but not recorded yet leaves « running » alone.
+ */
+function thermostatIntervals(
+  state: ZoneHistorySeries | undefined,
+  mode: ZoneHistorySeries | undefined,
+): Pick<BandLane, "segments" | "firstKnown"> {
+  const values = mode?.enumValues?.length ? mode.enumValues : OPERATION_MODE_VALUES;
+  const modePts = mode ? toPoints(mode) : [];
+  const modeAt = (t: number): string | null => {
+    const v = stepValueAt(modePts, t);
+    return v === null ? null : (values[Math.round(v)] ?? null);
+  };
+  const runs = toPoints((state ?? mode)!);
+  const end = runs.length ? runs[runs.length - 1][0] : 0;
+  const cuts = [...new Set([...runs, ...modePts].map((p) => p[0]))]
+    .filter((t) => runs.length > 0 && t >= runs[0][0] && t <= end)
+    .sort((a, b) => a - b);
+  const segments: BandSegment[] = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const at = modeAt(cuts[i]);
+    const running = state ? (stepValueAt(runs, cuts[i]) ?? 0) >= 1 : at !== null && at !== "off";
+    const word = !running ? "off" : !mode ? "heat" : at === null || at === "off" ? "on" : at;
+    const last = segments[segments.length - 1];
+    if (last && last.state === word) last.to = cuts[i + 1];
+    else
+      segments.push({
+        from: cuts[i],
+        to: cuts[i + 1],
+        level: running ? "full" : "empty",
+        state: word,
+      });
+  }
+  return { segments, firstKnown: runs.length ? runs[0][0] : null };
+}
+
+/** The bands of a group, one per series; a thermostat's run state and mode make one. */
+function bandLanes(series: ZoneHistorySeries[]): { s: ZoneHistorySeries; lane: BandLane }[] {
+  const out: { s: ZoneHistorySeries; lane: BandLane }[] = [];
+  const seen = new Set<string>();
+  for (const s of series) {
+    const thermostat = s.equipmentType === "thermostat" && groupOf(s) === "climate";
+    if (thermostat && seen.has(s.equipmentId)) continue;
+    let band: Pick<BandLane, "segments" | "firstKnown">;
+    if (thermostat) {
+      seen.add(s.equipmentId);
+      const own = series.filter((x) => x.equipmentId === s.equipmentId);
+      band = thermostatIntervals(
+        findDataByCategory(own, ["on_off_state"]),
+        findDataByCategory(own, ["operation_mode"]),
+      );
+    } else band = bandIntervals(s);
+    out.push({
+      s,
+      lane: { kind: "band", id: `${s.equipmentId}:${s.alias}`, name: s.equipmentName, ...band },
+    });
+  }
+  return out;
+}
+
+/** What a climate segment is painted as: it warms the room, cools it, or neither for sure. */
+export type ClimateTone = "warm" | "cool" | "neutral";
+
+export function climateTone(state: BandState): ClimateTone {
+  if (state === "heat" || RUNNING_MODES.has(state)) return "warm";
+  return state === "cool" ? "cool" : "neutral";
+}
+
 const LEVEL_RANK: Record<BandLevel, number> = { full: 2, light: 1, empty: 0 };
+/** Warmest heater mode first, then a running thermostat, then the modes that hold back. */
+const CLIMATE_ORDER: readonly string[] = [
+  ...PILOT_WIRE_MODES.filter((m) => RUNNING_MODES.has(m)),
+  "heat",
+  "cool",
+  "auto",
+  "dry",
+  "fan",
+  "on",
+  ...PILOT_WIRE_MODES.filter((m) => !RUNNING_MODES.has(m)),
+];
 const MODE_RANK = (state: string) => {
-  const i = PILOT_WIRE_MODES.indexOf(state as (typeof PILOT_WIRE_MODES)[number]);
-  return i < 0 ? PILOT_WIRE_MODES.length : i;
+  const i = CLIMATE_ORDER.indexOf(state);
+  return i < 0 ? CLIMATE_ORDER.indexOf("on") : i; // a maker's own mode runs too
 };
 
 /**
  * The group's band: OR for presence, lights and openings; the warmest mode
- * for heating. Recomputed on every member boundary.
+ * for the climate. Recomputed on every member boundary.
  */
 export function aggregateBands(key: GroupKey, members: BandLane[]): BandLane {
   const cuts = [...new Set(members.flatMap((m) => m.segments.flatMap((g) => [g.from, g.to])))].sort(
@@ -225,7 +312,7 @@ export function aggregateBands(key: GroupKey, members: BandLane[]): BandLane {
     const states = members.map((m) => segmentAt(m, t)).filter((g): g is BandSegment => g !== null);
     if (!states.length) continue;
     let pick: BandSegment;
-    if (key === "heating") {
+    if (key === "climate") {
       pick = states.reduce((a, b) => (MODE_RANK(b.state) < MODE_RANK(a.state) ? b : a));
     } else {
       pick = states.reduce((a, b) => (LEVEL_RANK[b.level] > LEVEL_RANK[a.level] ? b : a));
@@ -481,22 +568,16 @@ export function buildRoomLanes(
       continue;
     }
 
-    const detail: BandLane[] = series.map((s) => ({
-      kind: "band",
-      id: `${s.equipmentId}:${s.alias}`,
-      name: s.equipmentName,
-      ...bandIntervals(s),
-    }));
-    const lines = foldDetail(
-      series.map((s, i) => ({ s, lane: detail[i] })),
-      detailOf,
-      (members) => aggregateBands(key, members),
-    );
+    const bands = bandLanes(series);
+    const lines = foldDetail(bands, detailOf, (members) => aggregateBands(key, members));
     groups.push({
       key,
-      aggregate: aggregateBands(key, detail),
+      aggregate: aggregateBands(
+        key,
+        bands.map((b) => b.lane),
+      ),
       detail: lines.length > 1 ? lines : [],
-      count: series.length,
+      count: bands.length,
     });
   }
 
@@ -576,7 +657,7 @@ export const GROUP_COLOR: Record<GroupKey, string> = {
   co2: "var(--color-primary)",
   power: "var(--color-primary)",
   presence: "var(--color-room-presence)",
-  heating: "var(--color-room-comfort-ink)",
+  climate: "var(--color-room-comfort-ink)",
   lights: "var(--color-active)",
   openings: "var(--color-primary)",
   shutters: "var(--color-room-shutter)",

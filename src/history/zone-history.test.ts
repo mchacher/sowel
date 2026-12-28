@@ -13,6 +13,7 @@ import type {
   EquipmentType,
   EquipmentWithDetails,
 } from "../shared/types.js";
+import { OPERATION_MODE_VALUES } from "../shared/thermostat-contract.js";
 
 const logger = createLogger("silent").logger;
 const ZONE = "zone-1";
@@ -124,6 +125,63 @@ describe("selectZoneHistoryBindings", () => {
         orderBindings: [{ alias: "pilot_wire_mode", category: "set_pilot_wire_mode" }] as never,
       }),
     ];
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
+  });
+
+  // #1381
+  const ac = (...extra: DataBindingWithValue[]) =>
+    equipment("AC", "thermostat", [
+      binding("temperature", "temperature"),
+      binding("setpoint", "setpoint"),
+      ...extra,
+    ]);
+
+  it("keeps a thermostat's run state and its mode, published with a category or not", () => {
+    for (const category of ["operation_mode", "generic"] as const) {
+      const eqs = [
+        ac(
+          binding("state", "on_off_state", "boolean"),
+          binding("operationMode", category, "enum"),
+          binding("fanSpeed", "generic", "enum"),
+        ),
+      ];
+      expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual([
+        "AC.temperature",
+        "AC.setpoint",
+        "AC.state",
+        "AC.operationMode",
+      ]);
+    }
+  });
+
+  it("reads one run state per thermostat, never its plug's", () => {
+    const eqs = [
+      ac(
+        binding("power", "on_off_state", "boolean"),
+        binding("state_2", "on_off_state", "boolean", { ofMeter: true }),
+      ),
+      ac(binding("power", "on_off_state", "boolean"), binding("state", "on_off_state", "boolean")),
+    ];
+    expect(
+      names(selectZoneHistoryBindings(eqs, new Set([ZONE]))).filter((n) => /power|state/.test(n)),
+    ).toEqual(["AC.power", "AC.state"]);
+  });
+
+  it("the mode follows the run state: with it even when not recorded, never without it", () => {
+    const mode = binding("operationMode", "operation_mode", "enum", { historize: 0 });
+    const read = (historize: number | null) =>
+      names(
+        selectZoneHistoryBindings(
+          [ac(binding("state", "on_off_state", "boolean", { historize }), mode)],
+          new Set([ZONE]),
+        ),
+      );
+    expect(read(null)).toContain("AC.operationMode");
+    expect(read(0)).not.toContain("AC.operationMode");
+  });
+
+  it("leaves out a mode on anything but a thermostat", () => {
+    const eqs = [equipment("X", "sensor", [binding("operationMode", "operation_mode", "enum")])];
     expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
@@ -270,7 +328,7 @@ describe("resolveZoneHistoryWindow", () => {
 });
 
 /** Fake InfluxClient recording every Flux run; `boom` makes queries for that alias throw. */
-function makeInflux(capture: string[], boom?: string): InfluxClient {
+function makeInflux(capture: string[], boom?: string, empty = false): InfluxClient {
   const queryApi = {
     iterateRows(flux: string) {
       capture.push(flux);
@@ -278,7 +336,7 @@ function makeInflux(capture: string[], boom?: string): InfluxClient {
       const isLast = flux.includes("|> last()");
       return {
         async *[Symbol.asyncIterator]() {
-          if (isLast) return;
+          if (isLast || empty) return;
           yield {
             values: { _time: "2026-12-07T10:00:00Z", _value: 1, mean: 20 },
             tableMeta: { toObject: (v: unknown) => v },
@@ -387,5 +445,70 @@ describe("queryZoneHistory", () => {
       logger,
     );
     expect(res.offline).toEqual(["PIR", "Spot"]);
+  });
+
+  describe("a state with nothing left in the raw bucket (#1381)", () => {
+    const to = new Date("2026-12-07T15:00:00Z");
+    const from = new Date(to.getTime() - 24 * H);
+    const pointsOf = async (b: DataBindingWithValue, boom?: string) => {
+      const res = await queryZoneHistory(
+        {
+          influxClient: makeInflux([], boom, boom === undefined),
+          equipments: [
+            equipment("PAC", "thermostat", [
+              binding("state", "on_off_state", "boolean", {
+                value: true,
+                lastChanged: "2026-10-15T08:00:00Z",
+              }),
+              b,
+            ]),
+          ],
+          zoneIds: new Set([ZONE]),
+          getNights: nights,
+        },
+        ZONE,
+        { from, to },
+        logger,
+      );
+      return Object.fromEntries(
+        res.series.map((x) => [x.category, x.points.map((p) => [p.time, p.value])]),
+      );
+    };
+    const mode = (value: unknown, lastChanged: string | null) =>
+      binding("operationMode", "generic", "enum", { value, lastChanged });
+
+    it("shows the current one over the window, unchanged for months", async () => {
+      const heat = OPERATION_MODE_VALUES.indexOf("heat");
+      expect(await pointsOf(mode("heat", "2026-10-15T08:00:00Z"))).toEqual({
+        on_off_state: [
+          [from.toISOString(), 1],
+          [to.toISOString(), 1],
+        ],
+        operation_mode: [
+          [from.toISOString(), heat],
+          [to.toISOString(), heat],
+        ],
+      });
+    });
+
+    it("starts at its last change when that falls inside the window", async () => {
+      const res = await pointsOf(mode("cool", "2026-12-07T09:00:00Z"));
+      expect(res.operation_mode[0][0]).toBe("2026-12-07T09:00:00.000Z");
+    });
+
+    it("says nothing without a value, a date, or on a later change", async () => {
+      for (const b of [
+        mode(null, "2026-10-15T08:00:00Z"),
+        mode("heat", null),
+        mode("heat", "2026-12-07T16:00:00Z"),
+      ]) {
+        expect((await pointsOf(b)).operation_mode).toEqual([]);
+      }
+    });
+
+    it("does not cover up a failed read", async () => {
+      const res = await pointsOf(mode("heat", "2026-10-15T08:00:00Z"), "operationMode");
+      expect(res.operation_mode).toEqual([]);
+    });
   });
 });

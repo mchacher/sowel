@@ -75,6 +75,7 @@
   --room-temp:#C4572E; --room-hum:#247EB5; --room-lux:#3E7FA3; --room-presence:#13794A;
   --room-shutter:#4F5763; --room-comfort-bg:#FBE7DF; --room-comfort-ink:#A8441C;
   --room-eco-bg:#E3EBF1; --room-eco-ink:#4A545B;
+  --room-cool-bg:#CFE6F8; --room-cool-ink:#1A5F8C;
   --room-night:rgba(26,79,110,.06); /* sunset to sunrise, over every lane */
 
   /* Dashboard illustrations (WidgetIcons.tsx, AwningIcon.tsx, EvCarGauge.tsx).
@@ -152,6 +153,7 @@
   --room-temp:#F0936B; --room-hum:#5DA8F0; --room-lux:#7FB8D4; --room-presence:#3DDB89;
   --room-shutter:#94A3B8; --room-comfort-bg:#3E241B; --room-comfort-ink:#F0936B;
   --room-eco-bg:#243240; --room-eco-ink:#A8B1B7;
+  --room-cool-bg:#143F63; --room-cool-ink:#8CC4F5;
   --room-night:rgba(0,0,0,.28);
   /* Shutter state tint on the ocean night (spec 196, slice 7b). */
   --shutter-50:#222C3A; --shutter-500:#94A3B8;
