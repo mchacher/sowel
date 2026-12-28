@@ -42,11 +42,12 @@ export function AddBindingModal({
   useEffect(() => {
     getDevices()
       .then((all) => {
-        setDevices(all);
+        // Spec 263 — a device in measures only has no command to bind.
+        setDevices(mode === "order" ? all.filter((d) => !d.measuresOnly) : all);
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, []);
+  }, [mode]);
 
   const handleSelectDevice = async (deviceId: string) => {
     setLoadingDevice(true);

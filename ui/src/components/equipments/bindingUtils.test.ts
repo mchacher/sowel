@@ -1319,3 +1319,54 @@ describe("computeBindingPlan — media player (spec 256)", () => {
     ]);
   });
 });
+
+describe("a device in measures only (spec 263)", () => {
+  const plug = {
+    id: "plug",
+    name: "Plug",
+    data: [
+      { id: "p1", key: "state", category: "on_off_state", type: "boolean" },
+      { id: "p2", key: "power", category: "power", type: "number" },
+    ],
+    orders: [{ id: "c1", key: "state", category: "toggle_power", type: "boolean" }],
+  } as unknown as DeviceWithDetails;
+  const measured = { ...plug, measuresOnly: true };
+  const kinds = (plan: { kind: string; key: string }[]) => plan.map((p) => `${p.kind}:${p.key}`);
+
+  it.each(["switch", "heater", "media_player", "energy_meter", "sensor"])(
+    "plans no command for a %s",
+    (type) => {
+      const plan = computeBindingPlan([measured], type);
+      expect(plan.filter((p) => p.kind === "order")).toEqual([]);
+    },
+  );
+
+  it("still binds its readings on a type that needs a command", () => {
+    expect(kinds(computeBindingPlan([measured], "switch"))).toEqual(["data:state", "data:power"]);
+    const state = { deviceDataId: "p1", deviceId: "plug", key: "state", alias: "state" } as never;
+    expect(kinds(computeMissingBindings([measured], "switch", [state], []))).toEqual([
+      "data:power",
+    ]);
+  });
+
+  it("no longer counts the command as missing, and offers it again once off", () => {
+    const bound = plug.data.map(
+      (d) => ({ deviceDataId: d.id, deviceId: "plug", key: d.key, alias: d.key }) as never,
+    );
+    expect(computeMissingBindings([measured], "switch", bound, [])).toEqual([]);
+    expect(kinds(computeMissingBindings([plug], "switch", bound, []))).toEqual(["order:state"]);
+    expect(computeMissingBindings([measured], "heater", bound, [])).toEqual([]);
+    expect(kinds(computeMissingBindings([plug], "heater", bound, []))).toEqual(["order:state"]);
+  });
+
+  it("keeps the readings of a pilot-wire module and their names", () => {
+    const module = {
+      ...plug,
+      orders: [{ id: "c2", key: "wire", category: "set_pilot_wire_mode", type: "enum" }],
+    } as unknown as DeviceWithDetails;
+    const readings = (d: DeviceWithDetails) =>
+      computeBindingPlan([d], "heater").filter((p) => p.kind === "data");
+    expect(readings(module).map((p) => p.key)).toEqual(["power"]);
+    expect(readings({ ...module, measuresOnly: true })).toEqual(readings(module));
+  });
+});

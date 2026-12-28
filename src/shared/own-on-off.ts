@@ -71,19 +71,24 @@ const SWITCHED_BESIDE_A_PLUG: readonly string[] = ["thermostat", "media_player"]
  * category: still there, still sent by its alias, but nobody who looks for the
  * equipment's on/off finds the switch of its mains. When no device is known as
  * the equipment's own, nothing says which one is the plug: all are left as is.
+ *
+ * `unboundOrders`: the commands of a device used for its measures only (spec
+ * 263). They are not bound, and still say that this device is the TV.
  */
 export function withoutPlugRelay<O extends { category?: string; deviceId: string }>(
   type: string,
   orders: O[],
   readings: () => readonly (Point & { deviceId: string })[],
+  unboundOrders: () => readonly (Point & { deviceId: string })[] = () => [],
 ): O[] {
   if (!SWITCHED_BESIDE_A_PLUG.includes(type)) return orders;
   if (!orders.some((o) => o.category === "toggle_power")) return orders;
   const data = readings();
-  const devices = [...new Set([...orders, ...data].map((p) => p.deviceId))].map((id) => ({
+  const known = [...orders, ...unboundOrders()];
+  const devices = [...new Set([...known, ...data].map((p) => p.deviceId))].map((id) => ({
     id,
     data: data.filter((d) => d.deviceId === id),
-    orders: orders.filter((o) => o.deviceId === id),
+    orders: known.filter((o) => o.deviceId === id),
   }));
   const own = new Set(devices.filter((d) => bindsOnOffOf(type, d, devices)).map((d) => d.id));
   if (own.size === 0) return orders;

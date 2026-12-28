@@ -643,6 +643,40 @@ function singlePanelCandidate(
   return [{ id: "panel", label: "Panel", dataKeys: dataKeys.map((d) => d.key), orderKeys: [] }];
 }
 
+/** What a device offers to bind, with the owner's choice (spec 263). */
+export interface BindableDevice<
+  D extends CandidateData = CandidateData,
+  O extends CandidateOrder = CandidateOrder,
+> {
+  data: readonly D[];
+  orders?: readonly O[];
+  measuresOnly?: boolean;
+}
+
+/** The commands that may be bound: none on a device in measures only (spec 263). */
+export function usableOrders<O extends CandidateOrder>(
+  device: BindableDevice<CandidateData, O>,
+): readonly O[] {
+  return device.measuresOnly ? [] : (device.orders ?? []);
+}
+
+/**
+ * The candidates of a device, with the owner's choice (spec 263). In measures
+ * only it counts as a device without commands. A candidate that is recognised
+ * by a command but claims none (the filtration state of a pool heat pump) stays.
+ */
+export function bindingCandidatesOf(
+  equipmentType: EquipmentType,
+  device: BindableDevice,
+): BindingCandidate[] {
+  const all = computeBindingCandidates(equipmentType, device.data, device.orders ?? []);
+  // A panel is told from a plug by having no command: hiding them would turn every plug into one.
+  if (!device.measuresOnly || equipmentType === "solar_panel") return all;
+  const own = computeBindingCandidates(equipmentType, device.data, []);
+  const ids = new Set(own.map((c) => c.id));
+  return [...own, ...all.filter((c) => c.orderKeys.length === 0 && !ids.has(c.id))];
+}
+
 /**
  * Returns true when the given device exposes at least one binding candidate
  * for the equipment type whose order keys are not yet consumed by an existing
