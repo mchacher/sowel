@@ -44,6 +44,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 - Feat (devices): **« Measures only » on a device's page** (spec 263, #1633). None of its commands can be bound any more: a plug that measures a freezer can no longer cut it.
 - Feat (ui): **new icons** for audio, home batteries and inverters (spec 260, #1595). An icon you had already picked for a UPS now shows on a computer too.
 - New community plugin: **Smart Life / Tuya** (#1590), by @luca95b, for metering plugs and thermostats.
+- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The services you have do not change.
 
 **Fixed**
 
@@ -72,7 +73,7 @@ Sowel now follows a home battery, from the live view to the bill. A TV gets a re
 
 - One table says what each category means, its type and its unit, in [Devices](technical/data-model/devices.md) (spec 268, #1635). At discovery Sowel writes in the log what does not match. It refuses nothing.
 - Docs: [Energy](user/energy.md), [Equipments](user/equipments.md), [Devices](user/devices.md) and [Plugin development](technical/plugin-development.md).
-- Thanks to @luca95b (#1589, #1590, #1597, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) and @computingify (#1468).
+- Thanks to @luca95b (#1589, #1590, #1597, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) and @computingify (#1459, #1468).
 
 ---
 
