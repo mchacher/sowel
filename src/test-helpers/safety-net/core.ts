@@ -1871,6 +1871,7 @@ export const CORE: Record<string, CoreTable> = {
     ],
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
+    zoneTotals: ["shuttersOpen 1, shuttersTotal 1, averageShutterPosition 55", "shuttersTotal 1"],
   },
   "Legrand shutter, created by the API": {
     orders: [

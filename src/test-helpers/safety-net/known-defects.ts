@@ -412,19 +412,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "#1642",
-    today: "A shutter bound to two motors counts as two shutters in its zone.",
-    expected: "It counts as one.",
-    core: {
-      "shutter on the second motor of a Tasmota, created by the API": {
-        zoneTotals: [
-          "shuttersOpen 2, shuttersTotal 2, averageShutterPosition 55",
-          "shuttersTotal 2",
-        ],
-      },
-    },
-  },
-  {
     issue: "#1641",
     today:
       "The zone's Sensors tile shows a dash while a smoke or leak detector is in alert. Only its sheet tells it.",
