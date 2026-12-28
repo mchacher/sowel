@@ -656,7 +656,9 @@ export class ZoneAggregator {
         continue;
       }
 
-      const bindings = withDetails.dataBindings;
+      // Spec 265 — a device that is gone says nothing: a motion it last reported
+      // would otherwise hold the zone for good.
+      const bindings = withDetails.dataBindings.filter((b) => b.missing !== "device");
       this.accumulateEquipmentPower(acc, equipment.type, withDetails.status, bindings);
       if (equipment.type === "water_valve") {
         this.accumulateWaterValve(acc, bindings);

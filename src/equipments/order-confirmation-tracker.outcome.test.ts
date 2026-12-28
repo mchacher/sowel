@@ -608,6 +608,69 @@ describe("OrderConfirmationTracker — spec 188 outcomes", () => {
       expect(outcomes()).toHaveLength(0);
     });
 
+    // A relay behind a gate knows no PULSE: `ON`, `true` or no value is one.
+    describe.each(["ON", "OFF", true, null])("a gate on a relay, order %s", (value) => {
+      const relay = () => {
+        gate(true);
+        bindings.push({
+          alias: "command",
+          value: value === "OFF",
+          deviceId: "portail",
+          key: "cmd",
+          type: "boolean",
+        });
+      };
+      const back = () => {
+        integrationStatus = "connected";
+        eventBus.emit({ type: "system.integration.connected", integrationId: "lora" });
+        eventBus.emit({
+          type: "device.status_changed",
+          deviceId: "portail",
+          deviceName: "portail",
+          status: "online",
+        });
+        vi.advanceTimersByTime(60_000);
+      };
+
+      it("is not sent again when the relay comes back", () => {
+        relay();
+        deviceStatus.portail = "offline";
+        order("command", value);
+        deviceStatus.portail = "online";
+        back();
+        expect(executeOrderCalls).toHaveLength(0);
+      });
+
+      it("is not held while the integration is down", () => {
+        relay();
+        integrationStatus = "disconnected";
+        eventBus.emit({
+          type: "equipment.order.failed",
+          equipmentId: "eq-1",
+          orderAlias: "command",
+          value,
+          error: "integration disconnected",
+        });
+        back();
+        expect(executeOrderCalls).toHaveLength(0);
+      });
+    });
+
+    it("a gate's OPEN, held while the integration is down, keeps its single replay", () => {
+      gate(true);
+      integrationStatus = "disconnected";
+      eventBus.emit({
+        type: "equipment.order.failed",
+        equipmentId: "eq-1",
+        orderAlias: "command",
+        value: "OPEN",
+        error: "integration disconnected",
+      });
+      integrationStatus = "connected";
+      eventBus.emit({ type: "system.integration.connected", integrationId: "lora" });
+      expect(executeOrderCalls).toHaveLength(1);
+    });
+
     // O9 as amended — a cover OPEN / CLOSE is absolute, so it keeps the single
     // replay: a radio outage at sunset must not leave the coop open all night.
     it("a coop CLOSE while the integration is down is held and replayed once", () => {
