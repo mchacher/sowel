@@ -11,16 +11,16 @@ Topic to document: $ARGUMENTS
 
 ## Step 1: Identify Pages to Update
 
-| Change type         | Pages to update                                                   |
-| ------------------- | ----------------------------------------------------------------- |
-| New API endpoint    | `docs/technical/api-reference.md`                                 |
-| New equipment type  | `docs/user/equipments.md` + `docs/technical/data-model.md`        |
-| New plugin          | `docs/technical/plugin-development.md` (if patterns changed)      |
-| New UI feature      | Relevant `docs/user/*.md` page                                    |
-| Architecture change | `docs/technical/architecture.md`                                  |
-| New recipe          | `docs/technical/recipe-development.md`                            |
-| New integration     | `docs/user/getting-started.md` + `docs/technical/architecture.md` |
-| Schema change       | `docs/technical/data-model.md`                                    |
+| Change type         | Pages to update                                                 |
+| ------------------- | --------------------------------------------------------------- |
+| New API endpoint    | `docs/technical/api-reference.md`                               |
+| New equipment type  | `docs/user/equipments.md` + `docs/technical/data-model.md`      |
+| New plugin          | `docs/technical/plugin-development.md` (if patterns changed)    |
+| New UI feature      | Relevant `docs/user/*.md` page                                  |
+| Architecture change | `docs/technical/architecture.md` or its page in `architecture/` |
+| New recipe          | `docs/technical/recipe-development.md`                          |
+| New integration     | `docs/user/getting-started.md`                                  |
+| Schema change       | `docs/technical/data-model.md`                                  |
 
 ## Step 2: Read Existing Content First
 
@@ -182,6 +182,7 @@ docs/
 ├── index.md                     # Home page
 ├── technical/                   # Technical Guide
 │   ├── architecture.md          # System design, pipeline
+│   ├── architecture/            # One page per part: energy, storage, security, etc.
 │   ├── api-reference.md         # REST API, WebSocket
 │   ├── plugin-development.md    # Plugin creation guide
 │   ├── recipe-development.md    # Recipe template guide
