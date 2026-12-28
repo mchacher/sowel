@@ -255,6 +255,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON" and tasmotaRelay.power1="ON"',
+      'turnOffLights -> tasmotaRelay.power1="OFF" and z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     orders: [
       'state="OFF" -> z2mRelay.state="OFF"',
       'state="ON" -> z2mRelay.state="ON"',
@@ -275,6 +281,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two identical modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON" and z2mRelay#2.state="ON"',
+      'turnOffLights -> z2mRelay#2.state="OFF" and z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     orders: [
       'state="OFF" -> z2mRelay.state="OFF"',
       'state="ON" -> z2mRelay.state="ON"',
@@ -390,6 +402,17 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "dimmable light on two modules": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
+      'turnOffLights -> legrandDimmer.on="OFF" and z2mDimmer.state="OFF"',
+      "setLightsBrightness(64) -> z2mDimmer.brightness=64 and legrandDimmer.brightness=25",
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
+      'allLightsOff -> z2mDimmer.state="OFF" and legrandDimmer.on="OFF"',
+      "allLightsBrightness=64 -> z2mDimmer.brightness=64 and legrandDimmer.brightness=25",
+    ],
     orders: [
       "brightness=64 -> z2mDimmer.brightness=64",
       "brightness_2=25 -> legrandDimmer.brightness=25",
@@ -1452,6 +1475,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 850 W, no energy derived",
   },
   "light on both channels of a relay": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mTwoRelays.state_l1="ON" and z2mTwoRelays.state_l2="ON"',
+      'turnOffLights -> z2mTwoRelays.state_l2="OFF" and z2mTwoRelays.state_l1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     orders: [
       'state="OFF" -> z2mTwoRelays.state_l1="OFF"',
       'state="ON" -> z2mTwoRelays.state_l1="ON"',
@@ -1518,6 +1547,12 @@ export const CORE: Record<string, CoreTable> = {
     energy: "in the breakdown at 2100 W, 35 Wh derived in a minute",
   },
   "light on a Tasmota channel, created by the API": {
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> tasmotaFourRelays.power1="ON" and tasmotaFourRelays.power2="ON" and tasmotaFourRelays.power3="ON"',
+      'turnOffLights -> tasmotaFourRelays.power2="OFF" and tasmotaFourRelays.power3="OFF" and tasmotaFourRelays.power1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     orders: [
       'power1="OFF" -> tasmotaFourRelays.power1="OFF"',
       'power1="ON" -> tasmotaFourRelays.power1="ON"',
@@ -1544,6 +1579,18 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light on two modules, created by the API": {
+    orders: [
+      'state="OFF" -> z2mRelay.state="OFF"',
+      'power1="OFF" -> tasmotaRelay.power1="OFF"',
+      'state="ON" -> z2mRelay.state="ON"',
+      'power1="ON" -> tasmotaRelay.power1="ON"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> tasmotaRelay.power1="ON" and z2mRelay.state="ON"',
+      'turnOffLights -> z2mRelay.state="OFF" and tasmotaRelay.power1="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
     zoneOrders: [
       'allLightsOn -> tasmotaRelay.power1="ON" and z2mRelay.state="ON"',
       'allLightsOff -> tasmotaRelay.power1="OFF" and z2mRelay.state="OFF"',

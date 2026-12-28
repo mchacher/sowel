@@ -429,12 +429,14 @@ Les packages de recettes accèdent aux utilitaires partagés via `ctx.helpers` (
 | Helper                                                                         | Rôle                                                    |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | `parseDuration(value)`, `formatDuration(ms)`                                   | Durées au format `"10m"` / `"30s"`                      |
-| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Orchestration de lumières par ids d'équipements         |
+| `isAnyLightOn()`, `turnOnLights()`, `turnOffLights()`, `setLightsBrightness()` | Lampes, par id d'équipement : voir ci-dessous           |
 | `getSunlight()`                                                                | Programmation solaire (spec 126), voir ci-dessous       |
 | `getTariff()`                                                                  | Programmation tarifaire (spec 138), voir ci-dessous     |
 | `energy.claimCapacity()` / `energy.getCapacityState()`                         | Demandes de surplus solaire (spec 140), voir ci-dessous |
 | `equipmentData.publish()`                                                      | Donnée sur un équipement (spec 214), voir plus haut     |
 | `history?.query()`                                                             | Lire l'historique de Sowel (spec 211), voir ci-dessous  |
+
+Les helpers de lampes traitent une lampe liée à plusieurs modules comme une seule lampe (spec 266) : elle est allumée dès qu'un de ses modules l'est, et chaque module est piloté. `setLightsBrightness()` prend une valeur sur l'échelle du premier variateur de la lampe, et les autres reçoivent la même proportion de la leur. À l'extinction, le premier module passe en dernier : une recette qui écoute le `state` de la lampe trouve les autres déjà éteints. Une recette qui envoie ses propres ordres n'atteint que l'alias qu'elle nomme.
 
 `getSunlight(): { sunrise, sunset, isDaylight }` retourne les heures de soleil courantes (`"HH:MM"`, offsets spec 023 appliqués). À coupler avec l'événement `sunlight.changed` pour se resynchroniser d'un jour à l'autre ; les champs sont `null` tant que les heures ne sont pas calculées ou sans coordonnées maison.
 

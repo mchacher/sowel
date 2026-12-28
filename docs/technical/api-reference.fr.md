@@ -217,7 +217,7 @@ Un ordre qui a échoué parce que son intégration était coupée repart si elle
 
 400 si le corps est mal formé (intention inconnue, `value` qui n'est ni un nombre ni un texte), 404 si l'équipement est inconnu.
 
-**Allumer et éteindre** envoient toujours la valeur explicite, jamais `TOGGLE` : `toggle` envoie l'inverse de l'état connu, un état inconnu comptant comme éteint. Une lumière à plusieurs canaux est commandée comme une seule lumière.
+**Allumer et éteindre** envoient toujours la valeur explicite, jamais `TOGGLE` : `toggle` envoie l'inverse de l'état connu, un état inconnu comptant comme éteint. Une lumière à plusieurs canaux est commandée comme une seule lumière, allumée dès que l'un d'eux l'est ; un canal dont le device est hors ligne ne compte pas, sauf s'ils le sont tous (spec 266).
 
 **Un portail** mû par une seule impulsion ne la reçoit que si son état connu dit qu'elle le fait aller dans le sens demandé : il lui faut donc un capteur d'état. Après une impulsion de n'importe quelle source (tuile, recette, ordre), une autre par une intention attend 60 s. Le verrou commence avec l'ordre, tient si l'envoi échoue et survit à un redémarrage. Un portail dont la commande a ses propres valeurs d'ouverture et de fermeture les reçoit directement.
 
@@ -316,6 +316,14 @@ Une entrée de `dataBindings[]` ou de `orderBindings[]` porte `missing` quand ce
 - `"key"` : le device n'annonce plus cette valeur ou cet ordre depuis un jour, et la valeur n'est pas arrivée depuis. La liaison marche comme avant : une valeur qui arrive est prise, un ordre est envoyé.
 
 Le champ est absent le reste du temps.
+
+### Une lampe sur plusieurs modules (spec 266)
+
+`POST /equipments/:id/orders/:alias` pilote la seule liaison qu'il nomme. Pour commander en entier une lampe liée à plusieurs modules, envoyez une intention (`turn_on`, `turn_off`, `toggle`) ou un ordre de zone, ou un ordre par liaison de catégorie `toggle_power`, comme le fait l'interface.
+
+Une entrée de l'`orderBindings[]` d'une lampe porte `ofPlug: true` quand c'est le relais d'une prise qui mesure la lampe, à côté d'un module qui ne mesure rien. L'interface et les helpers de recettes ne la comptent pas comme un module ; les ordres de zone et les intentions la pilotent toujours. Le champ est absent le reste du temps.
+
+`allLightsBrightness` prend sa valeur sur l'échelle du premier variateur de chaque lampe. Les autres variateurs de la lampe reçoivent la même proportion de la leur.
 
 ### Le rôle submeter (`?role=submeter`)
 

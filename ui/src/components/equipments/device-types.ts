@@ -89,6 +89,7 @@ export function isCompatibleDevice(type: EquipmentType, device: Described): bool
   // Spec 264 — a dryer that reports nothing but its on/off, not a relay.
   return (
     isCycleMachine(type) &&
+    // eslint-disable-next-line no-restricted-syntax -- what a device has, no point is picked
     data.some((d) => d.category === "on_off_state") &&
     bindsOnOffOf(type, device, [device])
   );

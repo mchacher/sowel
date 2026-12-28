@@ -32,11 +32,11 @@ export function dimmerSends(light, first: Send): Send[];
 export function lightIsOn(light): boolean | undefined;
 ```
 
-`src/shared/own-on-off.ts` gains `markLightPlugs(type, orders, measures)`: the relay of a plug beside the plain modules of a light gets `plugRelay: true`. `EquipmentManager.ordersOf` calls it, the one place where orders are read. The interface gets the mark with the order (`OrderBindingWithDetails.plugRelay`, optional): it cannot tell by itself, since the plug's power is not bound to the light. `light-modules` leaves the marked orders out. If the first send is such a plug and two real modules remain, the modules are driven and the plug is not.
+`src/shared/own-on-off.ts` gains `markPlugOrders(type, orders, measures)`: the relay of a plug beside the plain modules of a light gets `ofPlug: true`. `EquipmentManager.ordersOf` calls it, the one place where orders are read. The interface gets the mark with the order (`OrderBindingWithDetails.ofPlug`, optional): it cannot tell by itself, since the plug's power is not bound to the light. `light-modules` leaves the marked orders out. If the first send is such a plug and two real modules remain, the modules are driven and the plug is not.
 
-- `src/equipments/binding-resolver.ts` and the twin in `ui/.../bindingUtils.ts` become re-exports. Their callers do not change.
+- `src/equipments/binding-resolver.ts` is removed: its few callers import the shared file. The interface keeps its re-export.
 - Live power stays `livePowerBindingOf` (`reading-freshness.ts`). The interface starts to use it, on the readings of category `power` only: an alias `power` that is a yes/no never enters.
-- In the interface, `bindingUtils.ts` gains `lightOn(equipment)` and `sendAll(sends)`: one send is today's plain call; several go out together, all are awaited, and the first error is thrown.
+- In the interface, `bindingUtils.ts` has `isSwitchedOn` read `lightIsOn` first, and `ui/src/lib/light-modules.ts` adds `sendAll(sends, execute)`: one send is today's plain call; several go out together, all are awaited, and the first error is thrown.
 
 Rejected: a registry of named roles, a resolver class, a fan-out in `executeOrder`. The first two are a layer over the contracts for no caller. The last would double the zone orders and take from modes, buttons and API clients the way to drive one channel.
 
@@ -65,17 +65,26 @@ The readings Sowel computes (gate state, cover state, a recipe's output) are put
 ## A press on a light with two modules
 
 ```
-press ─▶ target = !lightOn(light)
+press ─▶ target = !isSwitchedOn(light)
       └─▶ switchSends(light, today's send, target)
             └─▶ one executeOrder per alias ─▶ tracker, per alias
 ```
 
 - **Which reading belongs to a module**: same device and same key as its order. When that device has no reading under this key, its reading of category `on_off_state`. A reading no module claims is not counted.
+- **Order of the sends**: an ON starts with today's order, an OFF ends with it. The three recipes that listen to `state` alone then see it go off when the others are off, unless a module is slow to report.
+- **Gone** (spec 265): a module whose order is `missing: "device"` is left out, as in the zone orders.
+- **Annexes**: the note of a refused order is now cleared when a press starts, not when an order succeeds, or the module that answered would hide why the other did not.
 - **Offline**: `statusReason.offlineDevices`, matched on `deviceName`. The recipe helper reads the full equipment for it.
 - **One module per alias**: a database from before 1.0 returns one row per device order under the same alias, and `runOrder` already sends to all of them.
 - **`allLightsBrightness`** takes `dimmerSends` of its first order and value. `allLightsOn` and `allLightsOff` do not change.
 - **The intents** keep their orders. Only the reading of `toggle` becomes `lightIsOn`, then today's rule.
 - **Zone tiles** (`ZoneWidget`, `ZoneLightsDetail`, `MobileZoneCard`) take `lightIsOn`, then today's rule: category only.
+
+## What the implementation changed
+
+- **Solar panels keep today's first power.** On an inverter created by the API, taking the one named `power` moved the second panel from its own 310 W to the inverter's 600 W. Three places of the inventory below stay as they are: `solarWidget.ts`, `SolarPanelDataPanel.tsx`, and the solar row of `CompactEquipmentCard.tsx`.
+- **The catch-up of `power-submeter-integrator`** takes the alias `power`, else the first of the category: exactly the reading its live events add up.
+- **Position without a category (B5)** is found under `position`, `shutter_position` or `shutter2_position`. Doors have it too on the phone and in the sheet, where they share the covers' code.
 
 ## Inventory
 
@@ -93,7 +102,7 @@ Made with the TypeScript checker: every `find`, `filter`, `some`, `every`, `find
 
 ### Through the shared code, same answer (90)
 
-- **Rewritten on the shared function, 23**: ui/equipments/bindingUtils.ts 89/94/98/132/137/141/971, equipments/binding-resolver.ts 37/42/46/58/63/67, ui/dashboard/EquipmentWidget.tsx 475/620/2009, ui/dashboard/WidgetDetailSheet.tsx 919/1514, ui/dashboard/ZoneWidget.tsx 250/687, ui/dashboard/MobileWidgetCard.tsx 343/671, ui/equipments/LightControl.tsx 29. The two resolvers, and the light, heater and valve readings written out by hand: the same predicate, called by its name (`relayStateOn`, brightness reading).
+- **Rewritten on the shared function, 23**: ui/equipments/bindingUtils.ts 89/94/98/132/137/141/971, equipments/binding-resolver.ts 37/42/46/58/63/67, ui/dashboard/EquipmentWidget.tsx 475/620/2009, ui/dashboard/WidgetDetailSheet.tsx 919/1514, ui/dashboard/ZoneWidget.tsx 250/687, ui/dashboard/MobileWidgetCard.tsx 343/671, ui/equipments/LightControl.tsx 29. The two resolvers, and the light, heater and valve readings written out by hand: the same predicate, called by its name (`relayStateBinding`, `brightnessBindingOf`).
 - **Not touched, 67**: they already call a finder that now delegates. energy/capacity-arbiter.ts 518/2701, energy/home-battery-watch.ts 232, equipments/intent-handlers.ts 141/144/176/192/210/268/331, energy/pv/pv-forecaster.ts 363/1430, ui/equipments/bindingUtils.ts 115, ui/equipments/upsStatus.ts 43, ui/dashboard/gate-confirm.ts 24, ui/equipments/useEquipmentState.ts 94, ui/equipments/SolarControl.tsx 28/31, ui/equipments/setpoint.ts 37/44, ui/equipments/GateControl.tsx 55, ui/equipments/HeaterControl.tsx 183, ui/equipments/WaterValveControl.tsx 34/37/65/67/87, ui/equipments/PoolHeatPumpControl.tsx 24/32, ui/home/CompactEquipmentCard.tsx 396/664, ui/dashboard/presentation/resolve-helpers.ts 17/48, ui/dashboard/presentation/resolveWidgetPresentation.tsx 57/63/75/84/105, ui/dashboard/mobile-click-action.ts 97/130, ui/dashboard/EquipmentWidget.tsx 614/615/619/813/1100/2017, ui/dashboard/ZoneWidget.tsx 921, ui/dashboard/MobileWidgetCard.tsx 348, ui/equipments/MediaPlayerControls.tsx 124/125/126/127/130/131/132/133/134, ui/dashboard/WidgetDetailSheet.tsx 1863/2066, ui/dashboard/WidgetGrid.tsx 85, ui/equipments/EquipmentCard.tsx 142, ui/equipments/MotionSensitivityPanel.tsx 30/31, ui/pages/EquipmentDetailPage.tsx 401/402/406/656.
 
 ### Left (397)
@@ -128,6 +137,6 @@ Outside this repository, the recipe packages and Solite have their own lookups. 
 
 ## Keeping new ones out
 
-An ESLint rule, `no-restricted-syntax` in both configurations: comparing `category` with `on_off_state`, `toggle_power`, `light_brightness` or `set_brightness` inside a `.find`, `.filter`, `.some`, `.findIndex` or `.findLast` is an error outside `src/shared`. After the conversion, eight expressions remain, each with a disable line that says why: the two named readings of `bindingUtils.ts` (`relayStateOn`, brightness), `capacity-arbiter.ts` 2718, `intent-handlers.ts` 153, 156 and 309, `device-types.ts` 84, `EquipmentForm.tsx` 139.
+An ESLint rule, `no-restricted-syntax` in both configurations: comparing `category` with `on_off_state`, `toggle_power`, `light_brightness` or `set_brightness` inside a `.find`, `.filter`, `.some`, `.findIndex` or `.findLast` is an error outside `src/shared`. The selector is in `ui/eslint/category-lookup.js`, used by both. Seven expressions remain, each with a disable line that says why: the two named readings of `bindingUtils.ts` (`relayStateBinding`, `brightnessBindingOf`), the arbiter's `isStateAlias`, two of the light's intents, `device-types.ts`, `EquipmentForm.tsx`.
 
 It is precise for these four categories and says nothing of a lookup by alias alone, nor of the other categories: a rule on every `.find` over bindings would flag the 397 expressions left. The net is the second guard.

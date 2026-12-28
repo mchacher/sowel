@@ -182,7 +182,7 @@ Pour chaque unité fonctionnelle de votre maison :
 5. Liez les données et les commandes des devices
 
 !!! tip
-Un seul équipement peut se lier à plusieurs devices. Par exemple, trois modules variateurs derrière le mur peuvent être regroupés en un seul équipement "Spots Cuisine". Un seul interrupteur les contrôle tous les trois.
+Un seul équipement peut se lier à plusieurs devices. Par exemple, trois modules variateurs derrière le mur peuvent être regroupés en un seul équipement "Spots Cuisine". Un seul interrupteur les contrôle tous les trois, et la lampe est montrée allumée dès que l'un d'eux l'est.
 
 ### Étape 6 : Profiter de la vue Maison
 

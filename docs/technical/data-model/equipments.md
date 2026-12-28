@@ -273,6 +273,7 @@ interface OrderBindingWithDetails extends OrderBinding {
   enumValues?: string[];
   unit?: string;
   missing?: "device" | "key"; // what is no longer announced (spec 265); absent otherwise
+  ofPlug?: true; // the relay of the plug that meters this light (spec 266); absent otherwise
 }
 ```
 

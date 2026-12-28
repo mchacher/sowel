@@ -38,7 +38,15 @@ Vous pouvez créer un équipement sans device et en lier un plus tard depuis la 
 
 Un seul équipement peut se lier à **plusieurs devices**. C'est une des fonctionnalités les plus puissantes de Sowel.
 
-**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les variégradue tous les trois.
+**Exemple :** Trois modules variateurs IKEA séparés alimentent les spots de votre cuisine. Créez un seul équipement "Spots Cuisine" et liez les trois. Un seul interrupteur allume les trois. Un seul curseur les fait varier tous les trois.
+
+Une lampe sur plusieurs modules, ou sur plusieurs canaux d'un même module, est une seule lampe partout : sa page, sa ligne, sa tuile, le téléphone, les commandes de zone, les recettes et les assistants.
+
+- Elle est **allumée** dès qu'un module l'est. Un module hors ligne ne compte pas, sauf s'ils le sont tous.
+- Le bouton envoie le même ordre à chaque module. Si l'un ne répond pas, les autres basculent quand même, et Sowel lève pour lui son alarme « ordre non confirmé ».
+- Le curseur montre le niveau du premier variateur. Chacun des autres prend la même proportion de sa propre plage.
+
+Une **prise qui mesure**, liée avec une ampoule, ne compte pas comme un deuxième module, sinon chaque appui couperait l'alimentation d'une ampoule connectée. Le bouton d'une telle lampe pilote l'un des deux, celui lié sous `state`, tandis que l'action « tout éteindre » de la zone coupe les deux.
 
 ---
 

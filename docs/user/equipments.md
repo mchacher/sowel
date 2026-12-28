@@ -40,6 +40,14 @@ A single equipment can bind to **multiple devices**. This is one of Sowel's most
 
 **Example:** Three separate IKEA dimmer modules power the spotlights in your living room. Create one "Living Room Spots" equipment and bind all three. A single toggle turns all three on. A single slider dims all three.
 
+A light on several modules, or on several channels of one module, is one light everywhere: its page, its row, its tile, the phone, the zone commands, recipes and assistants.
+
+- It shows **on** when at least one module is on. A module that is offline does not count, unless they all are.
+- The button sends the same order to every module. If one does not answer, the others switch anyway, and Sowel raises its "order not confirmed" alarm for that one.
+- The slider shows the level of the first dimmer. Each of the others takes the same proportion of its own range.
+
+A **metering plug** bound with a bulb does not count as a second module, or every press would cut the power of a smart bulb. The button of such a light drives one of the two, the one bound as `state`, while _All lights off_ switches both.
+
 ---
 
 ## Equipment types

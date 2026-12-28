@@ -53,6 +53,7 @@ import {
   plugRelayAlias,
   withoutPlugRelay,
 } from "../shared/own-on-off.js";
+import { dimmerSends } from "../shared/light-modules.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -988,9 +989,16 @@ export class EquipmentManager {
 
   getByIdWithDetails(id: string): EquipmentWithDetails | null {
     const equipment = this.getById(id);
-    if (!equipment) return null;
+    return equipment && this.withDetails(equipment);
+  }
 
-    const dataBindings = this.getDataBindingsWithValues(id);
+  getAllWithDetails(): EquipmentWithDetails[] {
+    return this.getAll().map((equipment) => this.withDetails(equipment));
+  }
+
+  private withDetails(equipment: Equipment): EquipmentWithDetails {
+    const { id } = equipment;
+    const dataBindings = this.dataBindingsOf(id, equipment);
     const orderBindings = this.ordersOf(equipment, dataBindings);
     const computedData = this.getComputedData(id);
     const timedAction = this.getTimedAction(id);
@@ -1015,34 +1023,6 @@ export class EquipmentManager {
       ...(timedAction !== null ? { timedAction } : {}),
       ...(cameraDetection ? { cameraDetection } : {}),
     };
-  }
-
-  getAllWithDetails(): EquipmentWithDetails[] {
-    const equipments = this.getAll();
-    return equipments.map((eq) => {
-      const dataBindings = this.getDataBindingsWithValues(eq.id);
-      const orderBindings = this.ordersOf(eq, dataBindings);
-      const computedData = this.getComputedData(eq.id);
-      const timedAction = this.getTimedAction(eq.id);
-      const cameraDetection = eq.type === "camera" ? this.getCameraDetection(eq.id) : null;
-      const devicesByBindingId = this.resolveDevicesForBindings(dataBindings);
-      const { status, reason } = deriveEquipmentStatus(
-        dataBindings,
-        devicesByBindingId,
-        Date.now(),
-        eq.type,
-      );
-      return {
-        ...eq,
-        dataBindings,
-        orderBindings,
-        status,
-        ...(reason !== null ? { statusReason: reason } : {}),
-        ...(computedData.length > 0 ? { computedData } : {}),
-        ...(timedAction !== null ? { timedAction } : {}),
-        ...(cameraDetection ? { cameraDetection } : {}),
-      };
-    });
   }
 
   /** Spec 251: the kinds this camera reports and its last detection; null when it reports none. */
@@ -1500,8 +1480,12 @@ export class EquipmentManager {
   }
 
   getDataBindingsWithValues(equipmentId: string): DataBindingWithValue[] {
+    return this.dataBindingsOf(equipmentId, this.getById(equipmentId));
+  }
+
+  /** `equipment` null: the bindings of an equipment that is gone. */
+  private dataBindingsOf(equipmentId: string, equipment: Equipment | null): DataBindingWithValue[] {
     const rows = this.stmts.getDataBindingsWithValues.all(equipmentId) as DataBindingJoinRow[];
-    const equipment = this.getById(equipmentId);
     const bindings = rows.map((row) => {
       const binding = rowToDataBindingWithValue(row);
       binding.value = homeBatteryValue(equipment, binding.category, binding.value);
@@ -1566,7 +1550,7 @@ export class EquipmentManager {
       // the rest would invite wiring it into the spec 116 windows, which spec
       // 175 deliberately leaves alone. A home battery's power answers to the
       // same budget (spec 258).
-      if (binding.category === "power" || binding.category === "battery_power") {
+      if (binding.category === "power" || binding.category === HOME_BATTERY_POWER_CATEGORY) {
         binding.freshnessBudgetMs = this.resolvePowerBudget(
           binding,
           integrationByBindingId.get(binding.id),
@@ -2870,7 +2854,12 @@ export class EquipmentManager {
           const matching = orderBindings
             .filter((ob) => ob.category === mapping.orderCategory)
             .map((ob) => ({ alias: ob.alias, value: resolvedValue }));
-          targets = mapping.everyChannel ? matching : matching.slice(0, 1);
+          // Spec 266 — each dimmer of a light takes the level on its own scale.
+          targets = mapping.everyChannel
+            ? matching
+            : matching
+                .slice(0, 1)
+                .flatMap((first) => dimmerSends({ ...details, orderBindings }, first));
         }
 
         if (targets.length === 0) {
