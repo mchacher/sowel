@@ -232,7 +232,8 @@ export function booleanTickLabels(category: string): [string, string] {
       return ["analyse.bool.motion.off", "analyse.bool.motion.on"];
     case "contact_door":
     case "contact_window":
-      return ["analyse.bool.contact.closed", "analyse.bool.contact.open"];
+      // A contact is made when the leaf is closed: false is open (#1621).
+      return ["analyse.bool.contact.open", "analyse.bool.contact.closed"];
     case "water_leak":
       return ["analyse.bool.leak.dry", "analyse.bool.leak.wet"];
     case "smoke":

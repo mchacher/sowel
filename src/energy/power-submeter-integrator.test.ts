@@ -344,6 +344,47 @@ describe("PowerSubmeterIntegrator", () => {
     integ.stop();
   });
 
+  it("stops carrying the last watts of a silent clamp, and never credits the gap (#1621)", () => {
+    const { equipmentManager, influxClient } = makeStubs();
+    const start = 1_700_000_000_000;
+    let now = start;
+    let reportedAt = start;
+    vi.mocked(equipmentManager.getDataBindingsWithValues).mockImplementation(
+      () =>
+        [
+          {
+            alias: "power",
+            category: "power",
+            value: 1000,
+            lastUpdated: new Date(reportedAt).toISOString(),
+          },
+        ] as unknown as ReturnType<EquipmentManager["getDataBindingsWithValues"]>,
+    );
+    const integ = new PowerSubmeterIntegrator(db, bus, equipmentManager, influxClient, logger, {
+      now: () => now,
+      flushIntervalMs: 60_000,
+    });
+    integ.init();
+    const run = (minutes: number) => {
+      for (let i = 0; i < minutes; i++) {
+        integ.flushAll();
+        now += 60_000;
+      }
+    };
+    const total = () => Number(integ.getComputedDataForEquipment("eq-pac")[0]?.value);
+
+    run(60); // a steady load reporting only on change keeps counting
+    expect(total()).toBeCloseTo(983.3, 0);
+    run(23 * 60); // silent for the rest of the day
+    const carried = total();
+    expect(carried).toBeLessThan(1100);
+
+    reportedAt = now; // back after the outage: the gap is not credited
+    run(2);
+    expect(total() - carried).toBeLessThan(20);
+    integ.stop();
+  });
+
   it("getComputedDataForEquipment exposes cumulative_wh as a computed energy entry", () => {
     const { equipmentManager, influxClient } = makeStubs();
     let now = 1_700_000_000_000;

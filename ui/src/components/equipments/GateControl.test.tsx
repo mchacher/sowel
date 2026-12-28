@@ -33,6 +33,39 @@ describe("GateControl", () => {
     expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
   });
 
+  // #1621 — the row's button sent null, resolved to the first value of the list.
+  const multi = (state: string | null) => {
+    const g = gate(state);
+    g.orderBindings = [
+      { ...g.orderBindings[0], type: "enum", enumValues: ["OPEN", "CLOSE", "STOP"] },
+    ] as EquipmentWithDetails["orderBindings"];
+    return g;
+  };
+
+  it.each([
+    ["open", "CLOSE"],
+    ["closed", "OPEN"],
+  ])("compact, %s with open / close / stop: sends %s", async (state, sent) => {
+    const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+    render(<GateControl equipment={multi(state)} onExecuteOrder={onExecuteOrder} compact />);
+    await userEvent.click(screen.getByRole("button"));
+    expect(onExecuteOrder).toHaveBeenCalledWith("relay", sent);
+  });
+
+  it("compact, unknown state with open / close / stop: sends nothing", async () => {
+    const onExecuteOrder = vi.fn();
+    render(<GateControl equipment={multi(null)} onExecuteOrder={onExecuteOrder} compact />);
+    await userEvent.click(screen.getByRole("button"));
+    expect(onExecuteOrder).not.toHaveBeenCalled();
+  });
+
+  it("compact, impulse gate: still sends the impulse, whatever the state", async () => {
+    const onExecuteOrder = vi.fn().mockResolvedValue(undefined);
+    render(<GateControl equipment={gate(null)} onExecuteOrder={onExecuteOrder} compact />);
+    await userEvent.click(screen.getByRole("button"));
+    expect(onExecuteOrder).toHaveBeenCalledWith("relay", null);
+  });
+
   it("reads « Unknown state » without a sensor, not « Moving »", () => {
     render(<GateControl equipment={gate(null)} onExecuteOrder={vi.fn()} compact />);
     expect(screen.getByText("Unknown state")).toBeTruthy();

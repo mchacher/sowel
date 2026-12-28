@@ -20,6 +20,7 @@ import type { EquipmentManager } from "../../equipments/equipment-manager.js";
 import type { SettingsManager } from "../../core/settings-manager.js";
 import type { ComputedDataEntry, Equipment } from "../../shared/types.js";
 import { localDateStr } from "../../shared/local-date.js";
+import { livePowerBindingOf } from "../../shared/reading-freshness.js";
 import { planeOfArray, solarPosition, toDni, totalPeakWc } from "./solar-geometry.js";
 import {
   MIN_SAMPLES,
@@ -358,10 +359,8 @@ export class PvForecaster {
 
   /** The production binding the accuracy comparison comes from. */
   getProductionAlias(equipmentId: string): string | null {
-    const power = this.equipments
-      .getDataBindingsWithValues(equipmentId)
-      .find((b) => b.category === "power");
-    return power?.alias ?? null;
+    const bindings = this.equipments.getDataBindingsWithValues(equipmentId);
+    return livePowerBindingOf(bindings.filter((b) => b.category === "power"))?.alias ?? null;
   }
 
   getModel(equipmentId: string): PvModel | null {
@@ -1428,7 +1427,9 @@ export class PvForecaster {
    */
   private currentProduction(equipment: Equipment): number | null {
     const bindings = this.equipments.getDataBindingsWithValues(equipment.id);
-    const power = bindings.find((b) => b.category === "power" && typeof b.value === "number");
+    const power = livePowerBindingOf(
+      bindings.filter((b) => b.category === "power" && typeof b.value === "number"),
+    );
     if (!power) return null;
     if (power.stale) {
       this.logger.debug(

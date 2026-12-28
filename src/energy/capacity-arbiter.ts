@@ -59,6 +59,7 @@ import {
   BUDGET_LEARNING_MS,
   classifyPowerReading,
   parseReadingTime,
+  livePowerBindingOf,
 } from "../shared/reading-freshness.js";
 import type {
   ArbiterBatteryInfo,
@@ -199,12 +200,6 @@ interface SolarMeter {
   id: string;
   type: EquipmentType;
   behindSubmeter: boolean;
-}
-
-function powerBindingOf<T extends { category: string; alias: string }>(
-  bindings: readonly T[],
-): T | undefined {
-  return bindings.find((b) => b.category === "power") ?? bindings.find((b) => b.alias === "power");
 }
 
 interface RevokeWatchdog {
@@ -550,10 +545,7 @@ export class CapacityArbiter {
       const bindings = this.equipments.getDataBindingsWithValues(this.meterId);
       const known = this.meterAlias && bindings.some((b) => b.alias === this.meterAlias);
       if (!known) {
-        this.meterAlias =
-          bindings.find((b) => b.category === "power")?.alias ??
-          bindings.find((b) => b.alias === "power")?.alias ??
-          "power";
+        this.meterAlias = livePowerBindingOf(bindings)?.alias ?? "power";
       }
     }
   }
@@ -692,7 +684,7 @@ export class CapacityArbiter {
     let watts = 0;
     let oldest = Infinity;
     for (const { id, type, behindSubmeter } of this.solarMeters) {
-      const power = powerBindingOf(this.equipments.getDataBindingsWithValues(id));
+      const power = livePowerBindingOf(this.equipments.getDataBindingsWithValues(id));
       const reportedAt = parseReadingTime(power?.lastUpdated);
       const verdict = classifyPowerReading({
         status: "online", // an offline meter is given its freshness budget
@@ -2834,7 +2826,9 @@ export class CapacityArbiter {
   }
 
   private isPowerAlias(equipmentId: string, alias: string): boolean {
-    return powerBindingOf(this.equipments.getDataBindingsWithValues(equipmentId))?.alias === alias;
+    return (
+      livePowerBindingOf(this.equipments.getDataBindingsWithValues(equipmentId))?.alias === alias
+    );
   }
 
   /**

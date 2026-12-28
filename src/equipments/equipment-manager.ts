@@ -2616,43 +2616,25 @@ export class EquipmentManager {
       value: string | null;
     }[];
 
-    // Strategy 1: LoRa reed switches (key starts with RS)
-    const rsRows = rows.filter((r) => r.key.startsWith("RS"));
-    if (rsRows.length > 0) {
-      for (const r of rsRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === "unknown") return "unknown";
-        // RS=0/false → open (no contact)
-        if (v === 0 || v === false) return "open";
+    // LoRa reed switches (key starts with RS), else Zigbee contact sensors.
+    const reeds = rows.filter((r) => r.key.startsWith("RS"));
+    const contacts = reeds.length > 0 ? reeds : rows.filter((r) => r.category === "contact_door");
+    const leaves = contacts.map((r) => {
+      let v: unknown = r.value;
+      try {
+        v = r.value === null ? null : JSON.parse(r.value);
+      } catch {
+        // Stored raw: read as is.
       }
-      return "closed";
-    }
-
-    // Strategy 2: Zigbee contact sensor
-    const contactRows = rows.filter((r) => r.category === "contact_door");
-    if (contactRows.length > 0) {
-      for (const r of contactRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === true) return "closed";
-        if (v === false) return "open";
-      }
-    }
-
-    return "unknown";
+      const contact = String(v).toLowerCase();
+      if (contact === "false" || contact === "0") return "open";
+      if (contact === "true" || contact === "1") return "closed";
+      return "unknown";
+    });
+    // One open leaf opens the gate; it is closed only when every leaf says so (#1621).
+    if (leaves.includes("open")) return "open";
+    if (leaves.length === 0 || leaves.includes("unknown")) return "unknown";
+    return "closed";
   }
 
   /** Build a virtual DataBindingWithValue for gate state. */
