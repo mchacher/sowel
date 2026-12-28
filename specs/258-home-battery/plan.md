@@ -188,6 +188,7 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 | arbiter-gain-meter            | Granted load during a discharge                                | No gain booked for that part                                           |
 | ev-session-tracker            | Car charged from the battery, from the sun, from both          | Three shares, price of the grid part only                              |
 | routes/energy                 | House without a battery                                        | Response identical, no new field                                       |
+| routes/equipments             | Battery fresh, silent, offline, refused, unread, on a meter    | `powerReadingCurrent` true, false or null, on no other equipment       |
 | live-headline (UI)            | Charge, discharge, night on battery, grid charge               | Right consumption, share and sentence                                  |
 | FlowDiagram (UI)              | Three nodes, UPS                                               | Same markup as before                                                  |
 | energy-palette (UI)           | `--energy-battery` against its neighbours                      | Contrast and hue rules met, light and dark                             |

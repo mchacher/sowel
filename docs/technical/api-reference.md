@@ -373,7 +373,7 @@ No separate auth scheme — these routes sit behind the same JWT/API-token middl
 
 `GET /api/v1/equipments?role=submeter` returns the consumption submeters, ordered clamps first, then metering relays, then other metered loads, each group by name, so a fixed-capacity client truncating the list keeps the meters that matter. `?type=energy_meter` is honoured as the same role for the energy display's older firmware.
 
-Each entry carries an extra field on this role only:
+Each entry carries an extra field, which only this role and the [home battery](#the-home-battery-reading) have:
 
 | Field                 | Meaning                                                                                                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -384,6 +384,38 @@ A client must consult it before drawing a segment. A reading past its budget is 
 Offline equipments stay in the list on purpose, so a client can render an "offline since" row, and they answer `false`: their last reading is not a live measurement however recent it is.
 
 The verdict comes from `classifyPowerReading` in `src/shared/reading-freshness.ts`, and the web UI's Live breakdown calls the same function, so the two surfaces cannot answer differently about one appliance.
+
+### The home battery reading
+
+In `GET /api/v1/equipments`, with or without `?type=home_battery`, a `home_battery` equipment (spec 258) carries `powerReadingCurrent` too. No other equipment does, and `GET /api/v1/equipments/:id` does not have it. It judges the binding of category `battery_power`, whichever device the power comes from. Read at 09:20 UTC, the battery of this example has been silent for eight minutes:
+
+| Value   | Meaning                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`  | The power may be drawn as a live measurement.                                                                                                                 |
+| `false` | It may not: older than the `freshnessBudgetMs` of its binding, never dated, dated in the future, the battery is `offline`, or a power beyond 100 kW, a fault. |
+| `null`  | The battery has no numeric power reading, whatever its status.                                                                                                |
+
+```json
+{
+  "id": "3f0c…",
+  "type": "home_battery",
+  "status": "online",
+  "dataBindings": [
+    {
+      "alias": "battery_power",
+      "category": "battery_power",
+      "value": 1850,
+      "lastUpdated": "2026-12-28T09:12:04Z",
+      "freshnessBudgetMs": 120000
+    }
+  ],
+  "powerReadingCurrent": false
+}
+```
+
+A client that works out the house's consumption must leave the battery out when the value is not `true`, as the Live page does. A battery that repeats `0 W` at rest is current; one that stopped talking at `0 W` is not. When the power comes from a separate meter and only that meter goes offline, the equipment is `degraded`, not `offline`: its last power stays current until its budget runs out.
+
+The rule is `readHomeBattery` in `src/shared/home-battery-contract.ts`, read by the Live page too. Two rules of the engine are not in it. The surplus arbiter and the stored energy keep an offline battery's last power for two minutes at most. The arbiter also ignores a power that the other meters contradict: that is `battery.contradicted` in `GET /api/v1/energy/arbiter`, and `powerReadingCurrent` can stay `true` in that case.
 
 ## Zones
 
