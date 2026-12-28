@@ -29,88 +29,12 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       "A light on several modules or channels: every surface and the recipe helpers read and drive the first one only (the zone orders and the intents drive them all).",
     expected: "Each surface shows the light on when one module is, and drives them all.",
     surfaces: {
-      "light on two modules": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
-        row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
-        card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
-        page: [
-          'Light (On/Off) | Controls | On >> On: state="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        ],
-      },
-      "light on two identical modules": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
-        row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
-        card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
-        page: [
-          'Light (On/Off) | Controls | On >> On: state="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        ],
-      },
       "dimmable light on two modules": {
-        tile: [
-          '[127] | 50 | % >> slider: brightness=64; Turn off: state="OFF"',
-          '[127] | 50 | % >> slider: brightness=64; Turn on: state="ON"',
-        ],
         phone: "50% | , open details",
-        sheet: [
-          '[127] | 50% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
-          '[127] | 50% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
-        ],
-        row: [
-          '[127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
-          '[127] | 50% >> slider: brightness=64; Turn on: state="ON"',
-        ],
-        card: [
-          'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn off: state="OFF"',
-          'Light (Dimmable) | [127] | 50% >> slider: brightness=64; Turn on: state="ON"',
-        ],
-        page: [
-          'Light (Dimmable) | Controls | On | Brightness | [127] | 50% >> On: state="OFF"; slider: brightness=64',
-          'Light (Dimmable) | Controls | Off | Brightness | [127] | 50% >> Off: state="ON"; slider: brightness=64',
-        ],
-      },
-      "light on both channels of a relay": {
-        tile: 'Off >> Turn on: state="ON"',
-        phone: 'Off | , toggle >> tap: state="ON"',
-        row: ' >> Turn on: state="ON"',
-        card: 'Light (On/Off) >> Turn on: state="ON"',
-        page: 'Light (On/Off) | Controls | Off >> Off: state="ON"',
-        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
-        zonePhone: "Room | 0/1 | , open details",
-        zoneSheet:
-          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
-      },
-      "light on a Tasmota channel, created by the API": {
-        tile: "Off",
-        phone: 'Off | , toggle >> tap: power1="ON"',
-        row: ' >> Turn on: power1="ON"',
-        card: 'Light (On/Off) >> Turn on: power1="ON"',
-        page: 'Light (On/Off) | Controls | Off >> Off: power1="ON"',
-        zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
-        zonePhone: "Room | 0/1 | , open details",
-        zoneSheet:
-          "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
-      },
-      "light on two modules, created by the API": {
-        tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
-        phone: ['On | , toggle >> tap: power1="OFF"', 'Off | , toggle >> tap: power1="ON"'],
-        row: [' >> Turn off: power1="OFF"', ' >> Turn on: power1="ON"'],
-        card: [
-          'Light (On/Off) >> Turn off: power1="OFF"',
-          'Light (On/Off) >> Turn on: power1="ON"',
-        ],
-        page: [
-          'Light (On/Off) | Controls | On >> On: power1="OFF"',
-          'Light (On/Off) | Controls | Off >> Off: power1="ON"',
-        ],
       },
     },
     core: {
       "light on two modules": {
-        orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
         lightHelpers: [
           "isAnyLightOn -> true when on, false when off",
           'turnOnLights -> z2mRelay.state="ON"',
@@ -119,7 +43,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on two identical modules": {
-        orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
         lightHelpers: [
           "isAnyLightOn -> true when on, false when off",
           'turnOnLights -> z2mRelay.state="ON"',
@@ -128,11 +51,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "dimmable light on two modules": {
-        orders: [
-          "brightness=64 -> z2mDimmer.brightness=64",
-          'state="OFF" -> z2mDimmer.state="OFF"',
-          'state="ON" -> z2mDimmer.state="ON"',
-        ],
         zoneOrders: [
           'allLightsOn -> z2mDimmer.state="ON" and legrandDimmer.on="ON"',
           'allLightsOff -> z2mDimmer.state="OFF" and legrandDimmer.on="OFF"',
@@ -146,7 +64,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on both channels of a relay": {
-        orders: ['state="ON" -> z2mTwoRelays.state_l1="ON"'],
         lightHelpers: [
           "isAnyLightOn -> false when on, false when off",
           'turnOnLights -> z2mTwoRelays.state_l1="ON"',
@@ -155,7 +72,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         ],
       },
       "light on a Tasmota channel, created by the API": {
-        orders: ['power1="ON" -> tasmotaFourRelays.power1="ON"'],
         lightHelpers: [
           "isAnyLightOn -> false when on, false when off",
           'turnOnLights -> tasmotaFourRelays.power1="ON"',
@@ -182,28 +98,10 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A meter that declares two powers shows its half-hour demand, 600 W, where the house draws 1500 W.",
-    expected: "The reading bound as `power` comes first.",
-    surfaces: {
-      "main meter": {
-        tile: ["– | Today | 600 | W", "– | Today | 200 | W"],
-        phone: ["600 W", "200 W"],
-        row: ["600 | W", "200 | W"],
-        page: [
-          "Energy Meter (main) | Energy | Electrical metering | Power | 600 | W",
-          "Energy Meter (main) | Energy | Electrical metering | Power | 200 | W",
-        ],
-      },
-    },
-  },
-  {
-    issue: "#1623",
-    today:
-      "A light bound without a category: a phone tap always switches it on, the zone neither counts it nor drives it, and under another name than `state` it is always shown off.",
+      "A light bound without a category: the zone neither counts it nor drives it, and under another name than `state` the recipes and the intents do not find it. Its own screens do (spec 266).",
     expected: "Each surface finds the reading and the order, category or not.",
     surfaces: {
       "light on a relay without a category": {
-        phone: ['On | , toggle >> tap: state="ON"', 'Off | , toggle >> tap: state="ON"'],
         zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
         zonePhone: "Room | 0/1 | , open details",
         zoneSheet:
@@ -216,11 +114,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
       },
       "light bound before the order categories": {
-        card: "Light (On/Off) >> Turn on: on=true",
-        page: "Light (On/Off) | Controls | Off >> Off: on=true",
-        phone: "Off",
-        row: " >> Turn on: on=true",
-        tile: "Off >> Turn on: on=true",
         zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
         zonePhone: "Room | 0/1 | , open details",
         zoneSheet:
@@ -242,7 +135,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       "light on a relay without a category": { zoneOrders: [], zoneTotals: "" },
       "dimmable light bound before the order categories": { zoneOrders: [], zoneTotals: "" },
       "light bound before the order categories": {
-        orders: ["on=true -> relayBeforeCategories.on=true"],
         zoneOrders: [],
         intents: [],
         lightHelpers: [
@@ -269,47 +161,20 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A shutter or a pool cover bound without a category shows no position and has no slider, though it is driven by its buttons. The zone neither counts the shutter nor drives it.",
+      "A shutter bound without a category: the zone neither counts it nor drives it. Its own screens show and drive it (spec 266).",
     expected: "Its position is found by its alias, as its orders are, and the zone drives it.",
     surfaces: {
       "shutter bound before the order categories": {
-        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        phone: ", open details",
-        sheet:
-          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
-        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        card: 'Shutter >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        page: 'Shutter | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
         zone: "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
         zonePhone: "Room | , open details",
         zoneSheet:
           "Room | – >> Open all shutters: allShuttersOpen; Stop: allShuttersStop; Close all shutters: allShuttersClose",
       },
-      "pool cover bound before the order categories": {
-        tile: '– >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        phone: ", open details",
-        sheet:
-          'Open the page | › >> button: shutter_state="OPEN"; button: shutter_state="STOP"; button: shutter_state="CLOSE"',
-        row: ' >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-        page: 'Pool cover | Controls | Open | Stop | Close >> Open: shutter_state="OPEN"; Stop: shutter_state="STOP"; Close: shutter_state="CLOSE"',
-      },
     },
     core: {
       "shutter bound before the order categories": {
-        orders: [
-          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
-          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
-          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
-        ],
         zoneOrders: [],
         zoneTotals: "",
-      },
-      "pool cover bound before the order categories": {
-        orders: [
-          'shutter_state="CLOSE" -> coverBeforeCategories.shutter_state="CLOSE"',
-          'shutter_state="OPEN" -> coverBeforeCategories.shutter_state="OPEN"',
-          'shutter_state="STOP" -> coverBeforeCategories.shutter_state="STOP"',
-        ],
       },
     },
   },
@@ -782,6 +647,68 @@ export const API_PLANS: Record<string, Bindings> = {
     orders: [
       "power_on_behavior <- z2mRelay.power_on_behavior (no category)",
       "state <- z2mRelay.state (toggle_power)",
+    ],
+  },
+  "smart bulb beside its metering plug": {
+    data: [
+      "brightness <- z2mColorBulb.brightness (light_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (light_color_temp)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mColorBulb.state (on_off_state)",
+      "x <- z2mColorBulb.x (generic)",
+      "y <- z2mColorBulb.y (generic)",
+    ],
+    orders: [
+      "brightness <- z2mColorBulb.brightness (set_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+      "effect <- z2mColorBulb.effect (no category)",
+      "state <- z2mColorBulb.state (toggle_power)",
+      "x <- z2mColorBulb.x (no category)",
+      "y <- z2mColorBulb.y (no category)",
+    ],
+  },
+  "smart bulb behind its metering plug, the plug first": {
+    data: [
+      "brightness <- z2mColorBulb.brightness (light_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (light_color_temp)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+      "x <- z2mColorBulb.x (generic)",
+      "y <- z2mColorBulb.y (generic)",
+    ],
+    orders: [
+      "brightness <- z2mColorBulb.brightness (set_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+      "effect <- z2mColorBulb.effect (no category)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
+      "x <- z2mColorBulb.x (no category)",
+      "y <- z2mColorBulb.y (no category)",
+    ],
+  },
+  "light on a relay beside a metering plug": {
+    data: [
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "power_on_behavior <- z2mRelay.power_on_behavior (generic)",
+      "state <- z2mRelay.state (on_off_state)",
+    ],
+    orders: [
+      "power_on_behavior <- z2mRelay.power_on_behavior (no category)",
+      "state <- z2mRelay.state (toggle_power)",
+    ],
+  },
+  "light on a relay beside a metering plug, the plug first": {
+    data: [
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "power_on_behavior <- z2mRelay.power_on_behavior (generic)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+    ],
+    orders: [
+      "power_on_behavior <- z2mRelay.power_on_behavior (no category)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
     ],
   },
   "light on the second channel of a relay": {

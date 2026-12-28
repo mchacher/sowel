@@ -11,6 +11,7 @@
 
 import { METERING_CATEGORIES } from "./constants.js";
 import { isCycleMachine, isCycleMachineDevice } from "./cycle-machine-contract.js";
+import { isLight } from "./light-modules.js";
 import { isMediaPlayerDevice } from "./media-player-contract.js";
 import { isThermostatDevice } from "./thermostat-contract.js";
 import type { DataCategory } from "./types.js";
@@ -95,6 +96,31 @@ export function withoutPlugRelay<O extends { category?: string; deviceId: string
   return orders.map((o) =>
     o.category === "toggle_power" && !own.has(o.deviceId) ? { ...o, category: undefined } : o,
   );
+}
+
+/**
+ * Spec 266 — the orders of a light, those of the plug it stands on marked: among
+ * its switched devices, one that measures is that plug when another one measures
+ * nothing. Its relay stays on, and its OFF would cut a smart bulb from the
+ * mains. All of them measure, or none does: all are modules of the light.
+ *
+ * `measures` is asked of the device itself: a light is bound to the switch of
+ * the plug, not to its power. Nothing else changes: the order keeps its
+ * category, and zone orders and intents send it as before.
+ */
+export function markPlugOrders<O extends { category?: string; deviceId: string }>(
+  type: string,
+  orders: O[],
+  measures: (deviceId: string) => boolean,
+): (O & { ofPlug?: true })[] {
+  if (!isLight(type)) return orders;
+  const switched = new Set(
+    orders.filter((o) => o.category === "toggle_power").map((o) => o.deviceId),
+  );
+  if (switched.size < 2) return orders;
+  const plugs = new Set([...switched].filter(measures));
+  if (plugs.size === switched.size) return orders;
+  return orders.map((o) => (plugs.has(o.deviceId) ? { ...o, ofPlug: true } : o));
 }
 
 /**

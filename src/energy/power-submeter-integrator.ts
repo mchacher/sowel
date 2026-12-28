@@ -166,7 +166,10 @@ export class PowerSubmeterIntegrator {
     for (const eq of equipments) {
       if (!this.isPowerOnlySubmeter(eq.id)) continue;
       const bindings = this.equipmentManager.getDataBindingsWithValues(eq.id);
-      const powerBinding = bindings.find((b) => b.alias === "power" || b.category === "power");
+      // `power` is the reading the events follow: a half-hour average sorted
+      // before it is not what has been drawn since (spec 266).
+      const powerBinding =
+        bindings.find((b) => b.alias === "power") ?? bindings.find((b) => b.category === "power");
       if (!powerBinding) continue;
       const value = powerBinding.value;
       if (typeof value !== "number" || !Number.isFinite(value)) continue;

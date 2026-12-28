@@ -46,9 +46,14 @@ import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
 import {
+  brightnessBindingOf,
+  coverPositionBinding,
   findDataByCategory,
   findMainOnOffOrder,
   findOrderByCategory,
+  relayStateBinding,
+  isSwitchedOn,
+  relayStateOn,
 } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
@@ -62,7 +67,7 @@ import { SensorValues } from "../equipments/SensorValues";
 import { SolarPanelIcon } from "../icons/SolarPanelIcon";
 import { solarWidgetState } from "./solarWidget";
 import { resolvePowerReading } from "../../lib/power-reading";
-import { pickLivePowerBinding } from "../../lib/energy-meter-display";
+import { pickLivePowerBinding, powerBindingOf } from "../../lib/energy-meter-display";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { formatRelative } from "../../lib/format-relative";
 import {
@@ -81,6 +86,7 @@ import {
   formatWithUnit,
 } from "../../lib/format";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import {
   applianceIsOn,
@@ -465,16 +471,9 @@ function LightEquipmentWidget({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOn = isSwitchedOn(equipment);
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =
     brightnessBinding && typeof brightnessBinding.value === "number"
       ? brightnessBinding.value
@@ -491,9 +490,8 @@ function LightEquipmentWidget({
 
   const isDimmable = equipment.type === "light_dimmable" || equipment.type === "light_color";
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
+  // Category first, as the page: the first yes/no may be a setting (spec 266).
+  const toggleBinding = findMainOnOffOrder(equipment.orderBindings);
   const hasToggle = !!toggleBinding;
 
   const handleToggle = async () => {
@@ -505,14 +503,19 @@ function LightEquipmentWidget({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
   };
 
   const handleBrightnessCommit = () =>
-    slider.onCommit((v) => onExecuteOrder(brightnessOrder?.alias ?? "brightness", v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrder?.alias ?? "brightness", value: v }),
+        onExecuteOrder,
+      ),
+    );
 
   const canToggle = hasToggle && equipment.enabled;
 
@@ -617,7 +620,7 @@ function WaterHeaterEquipmentWidget({
   const usingSolar = !mainToggle && !!solarToggle;
   const stateBinding = usingSolar
     ? findDataByCategory(equipment.dataBindings, ["solar_state"], ["solar_state"])
-    : equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state");
+    : relayStateBinding(equipment.dataBindings);
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
@@ -630,10 +633,7 @@ function WaterHeaterEquipmentWidget({
   const tempValue = typeof waterTemp?.value === "number" ? waterTemp.value : null;
   // #839 — a water heater is not a metering type, so its `stale` flag never
   // ages a power channel out. The reading is judged here instead.
-  const powerReading = resolvePowerReading(
-    equipment,
-    equipment.dataBindings.find((db) => db.category === "power"),
-  );
+  const powerReading = resolvePowerReading(equipment, powerBindingOf(equipment.dataBindings));
   const powerValue = powerReading.watts;
 
   const handleToggle = async () => {
@@ -802,7 +802,7 @@ function ShutterEquipmentWidget({
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
-  const positionBinding = equipment.dataBindings.find((db) => db.category === "shutter_position");
+  const positionBinding = coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);
@@ -2006,12 +2006,7 @@ function WaterValveEquipmentWidget({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOpen = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOpen = relayStateOn(equipment.dataBindings);
 
   // #1621: a valve's boolean settings (auto-close on shortage) are orders too.
   const toggleBinding = findMainOnOffOrder(equipment.orderBindings);
@@ -2098,12 +2093,13 @@ function PoolCoverEquipmentWidget({
   // Lookup by binding category (not by alias) so we work regardless of
   // whether the binding alias was rewritten to "state"/"position" or kept
   // the raw plugin key (e.g. shutter_state on legacy Tasmota).
-  const positionBinding = equipment.dataBindings.find(
-    (db) =>
-      db.category === "shutter_position" ||
-      db.category === ("position" as never) ||
-      db.alias === "position",
-  );
+  const positionBinding =
+    equipment.dataBindings.find(
+      (db) =>
+        db.category === "shutter_position" ||
+        db.category === ("position" as never) ||
+        db.alias === "position",
+    ) ?? coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);

@@ -18,7 +18,7 @@ import type {
   OrderCategory,
   PlainIntent,
 } from "../shared/types.js";
-import { findDataByCategory, findOrderByCategory } from "./binding-resolver.js";
+import { findDataByCategory, findOrderByCategory } from "../shared/binding-lookup.js";
 
 // ============================================================
 // Spec 239 — what each equipment type can be asked, and the orders each intent

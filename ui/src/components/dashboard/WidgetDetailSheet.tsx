@@ -29,7 +29,14 @@ import { isMeteringPlug } from "../../lib/metering";
 import { importWithReload } from "../../lib/lazy-page";
 import { useAnnexOrders } from "../annexes/useAnnexOrders";
 import { useEquipmentState } from "../equipments/useEquipmentState";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  brightnessBindingOf,
+  countsAsLit,
+  coverPositionBinding,
+  findDataByCategory,
+  findOrderByCategory,
+  isSwitchedOn,
+} from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
@@ -82,6 +89,7 @@ import {
   flattenZonesWithPath,
   zoneChainMap,
 } from "../../lib/zone-path";
+import { dimmerSends, sendAll, switchSends } from "../../lib/light-modules";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { applianceShownState } from "../../lib/appliance";
 import { ForecastDetailContent } from "./ForecastDetailContent";
@@ -909,14 +917,10 @@ function ZoneLightsDetail({
     let dimmableCount = 0;
     const brightnessValues: number[] = [];
     for (const eq of equipments) {
-      const stateBinding = eq.dataBindings.find((b) => b.category === "on_off_state");
-      if (stateBinding) {
-        const val = stateBinding.value;
-        if (val === true || val === "ON" || val === 1) on++;
-      }
+      if (countsAsLit(eq)) on++;
       if (eq.type === "light_dimmable" || eq.type === "light_color") {
         dimmableCount++;
-        const bb = eq.dataBindings.find((b) => b.category === "light_brightness");
+        const bb = findDataByCategory(eq.dataBindings, ["light_brightness"]);
         if (bb && typeof bb.value === "number") brightnessValues.push(bb.value);
       }
     }
@@ -1504,16 +1508,9 @@ function LightDetailContent({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
-  const isOn = stateBinding
-    ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
-    : false;
+  const isOn = isSwitchedOn(equipment);
 
-  const brightnessBinding = equipment.dataBindings.find(
-    (db) => db.alias === "brightness" || db.category === "light_brightness",
-  );
+  const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =
     brightnessBinding && typeof brightnessBinding.value === "number"
       ? brightnessBinding.value
@@ -1544,7 +1541,7 @@ function LightDetailContent({
       const offVal = toggleBinding.enumValues?.find((v) => /^off$/i.test(v)) ?? "OFF";
       const value =
         toggleBinding.type === "boolean" && alias !== "state" ? !isOn : isOn ? offVal : onVal;
-      await onExecuteOrder(alias, value);
+      await sendAll(switchSends(equipment, { alias, value }, !isOn), onExecuteOrder);
     } finally {
       setExecuting(false);
     }
@@ -1552,7 +1549,12 @@ function LightDetailContent({
 
   const handleBrightnessCommit = () => {
     if (!brightnessOrderBinding) return;
-    slider.onCommit((v) => onExecuteOrder(brightnessOrderBinding.alias, v));
+    slider.onCommit((v) =>
+      sendAll(
+        dimmerSends(equipment, { alias: brightnessOrderBinding.alias, value: v }),
+        onExecuteOrder,
+      ),
+    );
   };
 
   return (
@@ -1630,7 +1632,7 @@ function ShutterDetailContent({
   const doorPill = doorWordPill(equipment);
   const doorOpen = isDoor && isDoorOpenForCount(doorState(equipment.dataBindings));
 
-  const positionBinding = equipment.dataBindings.find((db) => db.category === "shutter_position");
+  const positionBinding = coverPositionBinding(equipment.dataBindings);
   const devicePosition =
     positionBinding && typeof positionBinding.value === "number" ? positionBinding.value : null;
   const position = slider.displayValue(devicePosition);

@@ -196,6 +196,72 @@ export const CASES: readonly NetCase[] = [
     },
   },
   {
+    name: "smart bulb beside its metering plug",
+    type: "light_color",
+    devices: ["z2mColorBulb", "z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "brightness <- z2mColorBulb.brightness (light_brightness)",
+        "state <- z2mColorBulb.state (on_off_state)",
+        "state_2 <- z2mPlugAlwaysOn.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mColorBulb.brightness (set_brightness)",
+        "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+        "state <- z2mColorBulb.state (toggle_power)",
+        "state_2 <- z2mPlugAlwaysOn.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "smart bulb behind its metering plug, the plug first",
+    type: "light_color",
+    devices: ["z2mPlugAlwaysOn", "z2mColorBulb"],
+    bindings: {
+      data: [
+        "brightness <- z2mColorBulb.brightness (light_brightness)",
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mColorBulb.state (on_off_state)",
+      ],
+      orders: [
+        "brightness <- z2mColorBulb.brightness (set_brightness)",
+        "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+        "state <- z2mPlugAlwaysOn.state (toggle_power)",
+        "state_2 <- z2mColorBulb.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "light on a relay beside a metering plug",
+    type: "light_onoff",
+    devices: ["z2mRelay", "z2mPlugAlwaysOn"],
+    bindings: {
+      data: [
+        "state <- z2mRelay.state (on_off_state)",
+        "state_2 <- z2mPlugAlwaysOn.state (on_off_state)",
+      ],
+      orders: [
+        "state <- z2mRelay.state (toggle_power)",
+        "state_2 <- z2mPlugAlwaysOn.state (toggle_power)",
+      ],
+    },
+  },
+  {
+    name: "light on a relay beside a metering plug, the plug first",
+    type: "light_onoff",
+    devices: ["z2mPlugAlwaysOn", "z2mRelay"],
+    bindings: {
+      data: [
+        "state <- z2mPlugAlwaysOn.state (on_off_state)",
+        "state_2 <- z2mRelay.state (on_off_state)",
+      ],
+      orders: [
+        "state <- z2mPlugAlwaysOn.state (toggle_power)",
+        "state_2 <- z2mRelay.state (toggle_power)",
+      ],
+    },
+  },
+  {
     name: "dimmable light on a two-channel dimmer",
     type: "light_dimmable",
     devices: ["z2mTwoDimmers"],
