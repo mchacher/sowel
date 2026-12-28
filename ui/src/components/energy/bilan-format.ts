@@ -15,6 +15,7 @@ import { formatCurrency, formatNumber, formatPercent } from "../../lib/format";
 import { houseImport, statedWh } from "./battery-figures";
 import { formatEur, formatWh } from "./format";
 import type { Translate } from "../../i18n/translate";
+import { capitalizeFirst } from "../../lib/capitalize";
 
 function at(date: string): Date {
   return new Date(date + "T12:00:00");
@@ -82,10 +83,6 @@ function contiguous(months: string[]): boolean {
 function monthOf(key: string, locale: string): string {
   const [y, m] = key.split("-").map(Number);
   return monthName(new Date(y, m - 1, 15), locale);
-}
-
-function capitalizeFirst(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** The comparison under the bill (FR3): a main line and an optional second one. */

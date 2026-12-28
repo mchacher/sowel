@@ -159,16 +159,16 @@ describe("Live with a home battery", () => {
   ])("a %s battery takes no part in the figures", (_name, make, banner) => {
     live(grid(900), sun(300), make(-640), load("a", 600));
     expect(lit()).toEqual(["leftToFocal", "rightToFocal"]);
-    // 900 + 300, not the 1840 W with a discharge nobody confirms.
-    expect(node("focal").textContent).toMatch(/1\.2\s?kW/);
+    // Neither 900 + 300 W, nor the 1840 W with a discharge nobody confirms.
+    expect(node("focal").textContent).toMatch(/^Consumption–$/);
     // The breakdown has no whole to share.
     expect(screen.getByRole("img", { name: /^No battery reading, a 600\sW$/ })).toBeTruthy();
     expect(headline()).toBe(
-      "Grid import900WNo reading from the battery: the consumption shown may be wrong.",
+      "Grid import900WNo reading from the battery: the house's consumption is unknown.",
     );
     expect(within(node("focal")).queryByTestId("flow-share-bar")).toBeNull();
     expect(spoken()).toMatch(
-      /^Consumption 1\.2.kW\. Grid: import 900.W\. Solar production 300.W\./,
+      /^Consumption –\. Grid: import 900.W\. Solar production 300.W\./,
     );
     expect(node("bottom").textContent).toMatch(/^Battery–.*ago, 64%$/);
     expect(within(node("bottom")).getByTestId("flow-share-bar")).toBeTruthy();
@@ -181,27 +181,27 @@ describe("Live with a home battery", () => {
     live(grid(-1200), sun(0), battery(-2000, 64, 25 * 60_000));
     expect(lit()).toEqual([]);
     expect(headline()).toBe(
-      "Grid export1.2kWNo reading from the battery: the consumption shown may be wrong.",
+      "Grid export1.2kWNo reading from the battery: the house's consumption is unknown.",
     );
   });
 
   it("a silent battery in a balanced house: no self-powered, no share, only what is known", () => {
     live(grid(12), sun(185), battery(-1140, 81, 25 * 60_000));
     expect(headline()).toBe(
-      "No battery reading–No reading from the battery: the consumption shown may be wrong.",
+      "No battery reading–No reading from the battery: the house's consumption is unknown.",
     );
     expect(screen.getByRole("img", { name: /^Consumption/ }).textContent).not.toMatch(
       /Self-powered|covers|100%/,
     );
     expect(spoken()).toMatch(
-      /^Consumption 195.W\. Grid: no import, no export\. Solar production 185.W\. Battery: no reading, last reading 25 min ago, level 81%\.$/,
+      /^Consumption –\. Grid: no import, no export\. Solar production 185.W\. Battery: no reading, last reading 25 min ago, level 81%\.$/,
     );
   });
 
   it("a silent battery on a sunny export: the production is not split either", () => {
     live(grid(-500), sun(2000), battery(900, 64, 25 * 60_000));
     expect(headline()).toBe(
-      "Grid export500WNo reading from the battery: the consumption shown may be wrong.",
+      "Grid export500WNo reading from the battery: the house's consumption is unknown.",
     );
     expect(within(node("right")).queryByTestId("flow-share-bar")).toBeNull();
     expect(spoken()).not.toMatch(/from solar|to the house/);
@@ -280,7 +280,8 @@ describe("Live with a home battery", () => {
     const bat = battery(1900);
     bat.dataBindings[0][flag] = true;
     live(grid(2500), sun(0), bat);
-    expect(node("focal").textContent).toMatch(/2\.5\s?kW/); // not 600 W
+    expect(node("focal").textContent).toMatch(/^Consumption–$/); // neither 2.5 kW nor 600 W
+    expect(headline()).toMatch(/^Grid import2\.5kW/); // measured, whatever the battery does
     expect(node("bottom").textContent).not.toMatch(/1\.9/);
     expect(screen.getByText(banner)).toBeTruthy();
     expect(headline()).toContain(sentence);
@@ -319,6 +320,19 @@ describe("Live with a home battery", () => {
       /^No battery reading, Heater 1\.2\s?kW$/,
     );
   });
+
+  it.each(["contradicted", "offline", "late"] as const)(
+    "a house that runs on its %s battery does not read 0 W",
+    (state) => {
+      const { unmount } = live(grid(0), sun(0), silent[state]());
+      expect(node("focal").textContent).toMatch(/^Consumption–$/);
+      expect(headline()).toMatch(/^No battery reading–/);
+      expect(spoken()).toMatch(/^Consumption –\. Grid: no import, no export\./);
+      unmount();
+      live(grid(0), sun(0), battery(0));
+      expect(node("focal").textContent).toMatch(/^Consumption0\s?W$/);
+    },
+  );
 
   it("the breakdown says idle or gives shares when the total is known", () => {
     const idle = live(grid(0), sun(0), load("Heater", 0));

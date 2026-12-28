@@ -228,7 +228,7 @@ One word, « Batterie » / "Battery", one colour token `--energy-battery`, one o
 - **Outside Sowel**: the `sowel-energy-display` firmware computes the grid as consumption minus self-consumption, so an evening on the battery would read as grid import. It is updated before the type opens.
 - **Consumption**: the share that came from the battery. **Production**: the share that went into it. Headline and tooltips follow. What is written under a total adds up to it, in the order grid, battery, sun; the charge from the grid has a line of its own, from 1 % of the total. Live keeps the sun first. On the Production page the injection is `max(0, production − self-consumption − stored)`, so the total is what the panels made. The self-consumption rate counts the sun stored.
 - **Staleness banner**: the battery is a third source.
-- **A silent battery** has one word on every surface, "No reading"; one that never reported has "No reading yet". "Disconnected" stays the word of an equipment whose device is gone. At rest from 99.5 % reads "Full".
+- **A silent battery** has one word on every surface, "No reading"; one that never reported has "No reading yet". On Live the consumption then shows « – » like the battery: the grid plus the sun would read 0 W for a house that runs on it. "Disconnected" stays the word of an equipment whose device is gone. At rest from 99.5 % reads "Full".
 - **Bilan** has a tile of its own for the battery's saving, apart from the sun's.
 - The mockup made from the real pages was approved on 2026-12-27.
 

@@ -1,11 +1,11 @@
 import type Database from "better-sqlite3";
-import { Point } from "@influxdata/influxdb-client";
 import type { EventBus } from "../core/event-bus.js";
 import type { Logger } from "../core/logger.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { InfluxClient } from "../core/influx-client.js";
 import { parseReadingTime } from "../shared/reading-freshness.js";
 import { derivesEnergyFromPower, NON_SUBMETER_TYPES } from "../equipments/metering.js";
+import { energyPoint } from "./energy-point.js";
 
 /**
  * Power-only submeter integration.
@@ -322,16 +322,7 @@ export class PowerSubmeterIntegrator {
     deltaWh: number,
     minuteEpochMs: number,
   ): void {
-    const point = new Point("equipment_data")
-      .tag("equipmentId", eq.id)
-      .tag("alias", alias)
-      .tag("category", "energy")
-      .tag("zoneId", eq.zoneId)
-      .tag("type", "number")
-      .floatField("value_number", deltaWh)
-      .timestamp(Math.floor(minuteEpochMs / 1000));
-
-    this.influxClient.writePoint(point);
+    this.influxClient.writePoint(energyPoint(eq, alias, deltaWh, Math.floor(minuteEpochMs / 1000)));
 
     this.logger.trace(
       { equipmentId: eq.id, alias, deltaWh, time: new Date(minuteEpochMs).toISOString() },
