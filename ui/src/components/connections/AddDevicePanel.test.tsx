@@ -244,7 +244,7 @@ describe("A device that is paired (spec 243, FR9)", () => {
     });
 
     it("sends a level alone to the form, where a meter goes with it", async () => {
-      await found(["home_battery_level", 60]);
+      await found(["battery_level", 60]);
       await screen.findByText(/^This device only gives a battery's level/);
       expect(create().disabled).toBe(true);
     });

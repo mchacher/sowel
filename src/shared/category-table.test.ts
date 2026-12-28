@@ -33,8 +33,6 @@ const EXPECTED_TYPE_BEFORE: Record<string, string> = {
   battery_runtime: "number",
   ups_load: "number",
   ev_charge_current: "number",
-  ev_session_energy: "number",
-  ev_battery_level: "number",
   ev_range: "number",
   ev_plugged: "boolean",
   ev_at_home: "boolean",
@@ -42,10 +40,10 @@ const EXPECTED_TYPE_BEFORE: Record<string, string> = {
   ev_charge_limit: "number",
   ev_charge_power: "number",
   battery_power: "number",
-  home_battery_level: "number",
   cycle_progress: "number",
   cycle_remaining_time: "number",
-  cycle_energy: "number",
+  session_energy: "number",
+  battery_level: "number",
   cycle_water: "number",
   power: "number",
   energy: "number",
@@ -56,15 +54,11 @@ const EXPECTED_TYPE_BEFORE: Record<string, string> = {
   noise: "number",
   rain: "number",
   wind: "number",
-  uv: "number",
-  solar_radiation: "number",
   setpoint: "number",
   shutter_position: "number",
   light_brightness: "number",
   media_volume: "number",
   media_channel: "text",
-  pool_water_temperature: "number",
-  pool_temperature_setpoint: "number",
   runtime_daily: "number",
   display_brightness: "number",
   rssi: "number",
@@ -108,7 +102,7 @@ describe("category table (spec 268)", () => {
 
   it("gives every number a unit, but for three that have none of their own", () => {
     const bare = dataRules.filter(([, r]) => r.types[0] === "number" && !r.unit).map(([c]) => c);
-    expect(bare.sort()).toEqual(["media_volume", "uv", "voc"]);
+    expect(bare.sort()).toEqual(["media_volume", "voc", "water_flow"]);
   });
 
   it("gives an order the closed list of its reading", () => {

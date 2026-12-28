@@ -19,7 +19,7 @@ import type { SunlightManager } from "../zones/sunlight-manager.js";
 import { EquipmentManager } from "./equipment-manager.js";
 import { supportedIntents } from "./intent-handlers.js";
 
-// Spec 264 — a user updates Sowel and none of the packages, or the packages
+// Specs 264 and 271: a user updates Sowel and none of the packages, or the packages
 // first, or restores an older backup: the house must be the same. Everything
 // here goes through the real managers and a real database.
 
@@ -329,7 +329,153 @@ describe("a machine bound with the plug that meters it (spec 264)", () => {
   });
 });
 
-describe("repairOnOffCategories (spec 264)", () => {
+// Spec 271: the same promise for the categories merged then.
+const pointsOf = (data: Point[], orders: Point[] = []): Shape => ({ data, orders });
+const MERGED: [string, EquipmentType, Shape, Shape, string[], string[]][] = [
+  [
+    "a pool heat pump",
+    "pool_heat_pump",
+    pointsOf(
+      [
+        ["water", "pool_water_temperature", "number"],
+        ["mode", "appliance_state", "enum"],
+        ["setpoint", "pool_temperature_setpoint", "number"],
+      ],
+      [["setpoint", "set_pool_temperature_setpoint", "number"]],
+    ),
+    pointsOf(
+      [
+        ["water", "temperature_water", "number"],
+        ["mode", "operation_mode", "enum"],
+        ["setpoint", "setpoint", "number"],
+      ],
+      [["setpoint", "set_setpoint", "number"]],
+    ),
+    ["mode: operation_mode", "setpoint: setpoint", "temperature: temperature_water"],
+    ["setpoint: set_setpoint"],
+  ],
+  [
+    "a car",
+    "electric_vehicle",
+    pointsOf(
+      [
+        ["soc", "ev_battery_level", "number"],
+        ["autonomy", "ev_range", "number"],
+      ],
+      [["hvac", "ev_wake", "boolean"]],
+    ),
+    pointsOf(
+      [
+        ["soc", "battery_level", "number"],
+        ["autonomy", "ev_range", "number"],
+      ],
+      [["hvac", "wake", "boolean"]],
+    ),
+    ["battery_level: battery_level", "range: ev_range"],
+    ["wake: wake"],
+  ],
+  [
+    "a charger",
+    "ev_charger",
+    pointsOf(
+      [
+        ["charge", "appliance_state", "boolean"],
+        ["vehicle", "ev_vehicle_state", "enum"],
+        ["session", "ev_session_energy", "number"],
+      ],
+      [["charge", "toggle_power", "boolean"]],
+    ),
+    pointsOf(
+      [
+        ["charge", "on_off_state", "boolean"],
+        ["vehicle", "ev_vehicle_state", "enum"],
+        ["session", "session_energy", "number"],
+      ],
+      [["charge", "toggle_power", "boolean"]],
+    ),
+    ["session_energy: session_energy", "state: on_off_state", "vehicle: ev_vehicle_state"],
+    ["state: toggle_power"],
+  ],
+  [
+    "a display",
+    "display",
+    pointsOf([["brightness", "display_brightness", "number"]], [["wake", "display_wake", "text"]]),
+    pointsOf([["brightness", "display_brightness", "number"]], [["wake", "wake", "text"]]),
+    ["brightness: display_brightness"],
+    ["wake: wake"],
+  ],
+];
+
+describe("categories merged by spec 271", () => {
+  it.each(MERGED)("%s: an older plugin gives the same", (_, type, old, now, data, orders) => {
+    for (const [name, shape] of [
+      ["Old", old],
+      ["New", now],
+    ] as const) {
+      const { id } = build(name, type, shape);
+      expect(readings(id)).toEqual(data);
+      expect(commands(id)).toEqual(orders);
+    }
+  });
+
+  it.each(MERGED)("%s: stored by 1.109.0, repaired once and for good", (_, type, old, now) => {
+    const { id } = build("House", type, now);
+    const bindings = () =>
+      ["data_bindings", "order_bindings"].map((table) =>
+        db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(),
+      );
+    const expected = [readings(id), commands(id)];
+    // What 1.109.0 left: its own names on the devices, and no override of today.
+    for (const [key, category] of old.data) {
+      db.prepare("UPDATE device_data SET category = ? WHERE key = ?").run(category, key);
+    }
+    for (const [key, category] of old.orders) {
+      db.prepare("UPDATE device_orders SET category = ? WHERE key = ?").run(category, key);
+    }
+    db.exec("UPDATE data_bindings SET category_override = NULL");
+    const before = bindings() as { id: string; alias: string }[][];
+    const start = () => {
+      equipments.repairFormerNames();
+      equipments.repairMeasureCategories();
+    };
+    start();
+    expect([readings(id), commands(id)]).toEqual(expected);
+    // Categories only: the same bindings, under the same roles.
+    const roles = (rows: { id: string; alias: string }[][]) =>
+      rows.map((table) => table.map((b) => [b.id, b.alias]));
+    const once = bindings() as { id: string; alias: string }[][];
+    expect(roles(once)).toEqual(roles(before));
+    start();
+    expect(bindings()).toEqual(once);
+  });
+
+  it("the shutters of a zone close, and the pool cover with them never", async () => {
+    const shutter = pointsOf(
+      [["position", "shutter_position", "number"]],
+      [
+        ["state", "shutter_move", "enum"],
+        ["position", "set_shutter_position", "number"],
+      ],
+    );
+    const zoneId = zones.create({ name: "Jardin" }).id;
+    for (const [name, type] of [
+      ["Volet", "shutter"],
+      ["Couverture", "pool_cover"],
+    ] as const) {
+      equipments.createWithAutoBindings({
+        name,
+        type,
+        zoneId,
+        deviceIds: [announce(name, shutter)],
+      });
+    }
+    await equipments.executeZoneOrder([zoneId], "allShuttersClose");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/^Volet\./);
+  });
+});
+
+describe("repairFormerNames (spec 264)", () => {
   /** The database as an older Sowel left it. */
   function age() {
     db.exec(`UPDATE device_data SET category = 'light_state' WHERE type = 'enum' AND key = 'state' AND category = 'on_off_state';
@@ -374,21 +520,21 @@ describe("repairOnOffCategories (spec 264)", () => {
     expect(readings(pac.id)).toEqual(["state: appliance_state"]);
     expect(commands(house[0].id)).toEqual(["state: light_toggle"]);
     expect(commands(house[3].id)).toEqual(["state: pool_pump_toggle"]);
-    equipments.repairOnOffCategories();
+    equipments.repairFormerNames();
     expect(all.map(state)).toEqual(expected);
     const stored = () =>
       ["data_bindings", "order_bindings", "device_data", "device_orders"].map((table) =>
         db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(),
       );
     const once = stored();
-    equipments.repairOnOffCategories();
+    equipments.repairFormerNames();
     expect(stored()).toEqual(once);
   });
 
   it("leaves watts, and what a machine is doing, alone", () => {
     const eq = build("Washer", "washing_machine", plug("on_off_state"), washer("on_off_state"));
     age();
-    equipments.repairOnOffCategories();
+    equipments.repairFormerNames();
     expect(readings(eq.id)).toEqual([
       "energy: energy",
       "on: on_off_state",

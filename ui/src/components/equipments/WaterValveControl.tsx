@@ -6,6 +6,7 @@ import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
 import { useShownOffline } from "./useShownOffline";
 import { formatPercent } from "../../lib/format";
 import { btnSecondarySm } from "../ui/buttons";
+import { waterFlowReading } from "../../../../src/shared/water-flow";
 
 interface WaterValveControlProps {
   equipment: EquipmentWithDetails;
@@ -32,7 +33,7 @@ function isAbnormalStatus(status: string): boolean {
  */
 export function WaterValveFlow({ equipment }: { equipment: EquipmentWithDetails }) {
   const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
-  const flowBinding = equipment.dataBindings.find((b) => b.alias === "flow");
+  const flowBinding = waterFlowReading(equipment.dataBindings);
   const isOn = stateBinding?.value === true || stateBinding?.value === "ON";
   const hasStateOrder = !!findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
   const flow = flowBinding && typeof flowBinding.value === "number" ? flowBinding.value : null;
@@ -63,7 +64,7 @@ export function WaterValveControl({
   // Category-first resolvers — alias falls back for legacy / manually-bound
   // valves (spec 110).
   const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
-  const flowBinding = equipment.dataBindings.find((b) => b.alias === "flow");
+  const flowBinding = waterFlowReading(equipment.dataBindings);
   const batteryBinding = findDataByCategory(equipment.dataBindings, ["battery"], ["battery"]);
   const statusBinding = equipment.dataBindings.find((b) => b.alias === "status");
 

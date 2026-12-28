@@ -61,6 +61,8 @@ Two points that measure the same thing share a category, unless one of these hol
 
 Added: `water_flow`, which Sowel recognised by the name `flow`. Removed: `uv` and `solar_radiation`, which no package of the registry publishes and nothing reads; a plugin that declares one gets `generic`.
 
+A pool's water and setpoint, and a car's level, are recorded by default from now on, as the category they join already was; the owner's own choice wins.
+
 `opening_state` compares its words without case. The values themselves do not change: a gate still says `open`, a pool cover `OPEN`.
 
 ### FR4: `appliance_state` has one meaning (#1506)

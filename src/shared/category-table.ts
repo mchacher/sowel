@@ -80,6 +80,10 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     whenTrue: "closed",
     meaning: "The contact of a window, in the same direction as a door's.",
   },
+  water_flow: {
+    types: ["number"],
+    meaning: "The flow of water through a valve, in the unit the device declares (L/min, m³/h).",
+  },
   water_leak: {
     types: ["boolean"],
     whenTrue: "water detected",
@@ -119,13 +123,11 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     whenTrue: "locked",
     meaning: "A lock.",
   },
-  gate_state: {
-    types: ["enum", "boolean", "text"],
-    meaning: "The state of a gate. Sowel works it out from its contacts: publish `contact_door`.",
-  },
-  cover_state: {
-    types: ["enum", "text"],
-    meaning: "The state of a pool cover. Sowel works it out from its position.",
+  opening_state: {
+    types: ["enum", "text", "boolean"],
+    whenTrue: "closed",
+    meaning:
+      "Whether a thing that opens is open, as a word: `OPEN`, `CLOSED`, `OPENING`, `CLOSING`, `FAULT` for a door or a window. Sowel works out a gate's from its contacts and a pool cover's from its position: publish `contact_door` or `shutter_position`.",
   },
   solar_state: {
     types: ["boolean", "enum"],
@@ -144,7 +146,7 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     ...CELSIUS,
     meaning: "The temperature of a device itself: a chip, an inverter.",
   },
-  temperature_water: { ...CELSIUS, meaning: "The water of a tank or a circuit." },
+  temperature_water: { ...CELSIUS, meaning: "The water of a tank, a circuit or a pool." },
   temperature_soil: { ...CELSIUS, meaning: "The soil." },
   temperature_other: { ...CELSIUS, meaning: "Any other temperature: a freezer, a closed box." },
   humidity: { ...PERCENT, meaning: "The humidity of the air inside a room, and nothing else." },
@@ -191,13 +193,6 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     tolerant: true,
     meaning: "The speed of the wind or its gusts, or its direction in degrees.",
   },
-  uv: { types: ["number"], meaning: "The UV index." },
-  solar_radiation: {
-    types: ["number"],
-    unit: "W/m²",
-    tolerant: true,
-    meaning: "The power received from the sun.",
-  },
   weather_condition: {
     types: ["enum", "text"],
     meaning:
@@ -235,7 +230,16 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     meaning:
       "The power of a home battery: positive while it charges, negative while it discharges.",
   },
-  home_battery_level: { ...PERCENT, meaning: "The state of charge of a home battery." },
+  battery_level: {
+    ...PERCENT,
+    meaning: "The charge of a battery that stores: a home's, a car's. Never `battery`.",
+  },
+  session_energy: {
+    types: ["number"],
+    unit: "kWh",
+    counts: "total",
+    meaning: "The energy since a cycle started or a car was plugged in. Never `energy`.",
+  },
   ups_status: {
     types: ["enum", "text"],
     values: UPS_STATUS_VALUES,
@@ -248,19 +252,18 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
   },
   ups_load: { ...PERCENT, meaning: "The load of a UPS, as a share of its nominal power." },
   // --- Heating, cooling, pool
-  setpoint: { ...CELSIUS, meaning: "The target temperature of a thermostat." },
+  setpoint: { ...CELSIUS, meaning: "The target temperature: a room's, a pool's." },
   operation_mode: {
     types: ["enum", "text"],
     values: OPERATION_MODE_VALUES,
-    meaning: "The mode of a thermostat or an air conditioner.",
+    meaning:
+      "The mode of a thermostat or an air conditioner. A pool heat pump gives its maker's own words.",
   },
   pilot_wire_mode: {
     types: ["enum", "text"],
     values: PILOT_WIRE_MODES,
     meaning: "The order a heater receives on its pilot wire.",
   },
-  pool_water_temperature: { ...CELSIUS, meaning: "The water of a pool." },
-  pool_temperature_setpoint: { ...CELSIUS, meaning: "The target temperature of a pool." },
   runtime_daily: {
     types: ["number"],
     unit: "s",
@@ -283,11 +286,10 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
   },
   // --- Machines that run a cycle
   appliance_state: {
-    types: ["enum", "text", "boolean"],
+    types: ["enum", "text"],
     values: APPLIANCE_STATE_VALUES,
-    // Older plugins put a pool heat pump's program or an on/off here: both are read as they are.
+    // Older plugins put a pool heat pump's program here: it is read as it is.
     tolerant: true,
-    whenTrue: "running",
     meaning: "What a machine is doing.",
   },
   cycle_phase: {
@@ -297,12 +299,6 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
   },
   cycle_progress: { ...PERCENT, meaning: "How much of the cycle is done." },
   cycle_remaining_time: { types: ["number"], unit: "min", meaning: "What is left of the cycle." },
-  cycle_energy: {
-    types: ["number"],
-    unit: "kWh",
-    counts: "total",
-    meaning: "The energy used since the start of the cycle. Never `energy`.",
-  },
   cycle_water: {
     types: ["number"],
     unit: "L",
@@ -325,13 +321,6 @@ export const DATA_CATEGORIES: Readonly<Record<DataCategory, DataCategoryRule>> =
     unit: "A",
     meaning: "The current a charger is set to. A measured current is `current`.",
   },
-  ev_session_energy: {
-    types: ["number"],
-    unit: "kWh",
-    counts: "total",
-    meaning: "The energy given since the car was plugged in. Never `energy`.",
-  },
-  ev_battery_level: { ...PERCENT, meaning: "The traction battery of a car. Never `battery`." },
   ev_range: { types: ["number"], unit: "km", meaning: "How far the car can still go." },
   ev_plugged: { types: ["boolean"], whenTrue: "plugged in", meaning: "The car is plugged in." },
   ev_charging_state: {
@@ -445,6 +434,11 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     meaning:
       "Send a shutter, a door or a window to a position: 100 is fully open, 0 is fully closed. On an awning, 100 is extended and 0 is retracted.",
   },
+  wake: {
+    types: ANY,
+    reading: null,
+    meaning: "Wake a car, or a display at the level its user last chose. No value.",
+  },
   gate_trigger: {
     types: ANY,
     reading: "contact_door",
@@ -466,7 +460,7 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
   set_setpoint: {
     types: ["number"],
     reading: "setpoint",
-    meaning: "Set a thermostat's target temperature, with `min`, `max` and `step`.",
+    meaning: "Set the target temperature of a thermostat or a pool, with `min`, `max` and `step`.",
   },
   set_operation_mode: {
     types: ["enum", "text"],
@@ -479,11 +473,6 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     reading: "pilot_wire_mode",
     values: PILOT_WIRE_MODES,
     meaning: "Give a heater its order on the pilot wire.",
-  },
-  set_pool_temperature_setpoint: {
-    types: ["number"],
-    reading: "pool_temperature_setpoint",
-    meaning: "Set the target temperature of a pool.",
   },
   solar_toggle: {
     types: ["boolean", "enum"],
@@ -523,11 +512,6 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     types: ["number"],
     reading: "display_brightness",
     meaning: "Set the brightness of a display's screen.",
-  },
-  display_wake: {
-    types: ANY,
-    reading: null,
-    meaning: "Wake a display at the level its user last chose. No value.",
   },
   // --- Cameras
   set_camera_monitoring: {
@@ -573,7 +557,6 @@ export const ORDER_CATEGORIES: Readonly<Record<OrderCategory, OrderCategoryRule>
     reading: "ev_charge_current",
     meaning: "Set a charger's current, between `min` and `max`.",
   },
-  ev_wake: { types: ANY, reading: null, meaning: "Wake the car. No value." },
   ev_charge_start: { types: ANY, reading: null, meaning: "Start the charge. No value." },
   ev_refresh: {
     types: ANY,

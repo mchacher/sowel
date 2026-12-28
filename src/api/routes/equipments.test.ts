@@ -1151,7 +1151,7 @@ describe("timed command (spec 174 phase 2)", () => {
     name: "Portail",
     type: "gate",
     orderBindings: [{ id: "o1", alias: "command", type: "string" }],
-    dataBindings: [{ id: "d1", alias: "state", category: "gate_state", type: "string" }],
+    dataBindings: [{ id: "d1", alias: "state", category: "opening_state", type: "string" }],
     timedCommand: null as unknown,
   };
 
@@ -1470,7 +1470,7 @@ describe("GET /api/v1/equipments: a home battery's reading (spec 258)", () => {
   });
   const level = (lastUpdated: string) => ({
     alias: "battery_level",
-    category: "home_battery_level",
+    category: "battery_level",
     type: "number",
     value: 60,
     lastUpdated,

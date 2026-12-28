@@ -39,7 +39,7 @@ const gate = {
       deviceName: "portail",
       key: "state",
       type: "enum",
-      category: "gate_state",
+      category: "opening_state",
       value: "closed",
       lastUpdated: "2026-01-01T00:00:00Z",
       lastChanged: "2026-01-01T00:00:00Z",

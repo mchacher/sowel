@@ -8,7 +8,7 @@
 // ============================================================
 
 import { METERING_CATEGORIES } from "../../shared/constants.js";
-import { currentCategory, currentOrderCategory } from "../../shared/legacy-on-off.js";
+import { currentCategory, currentOrderCategory } from "../../shared/former-names.js";
 import type {
   ComputedDataEntry,
   DataBindingWithValue,
@@ -236,7 +236,7 @@ export function equipmentView(
             deviceName: "",
             key: isGate ? "gate_state" : "cover_state",
             type: "enum",
-            category: isGate ? "gate_state" : "cover_state",
+            category: "opening_state",
             value: derived,
             lastUpdated: now,
             lastChanged: now,
@@ -247,7 +247,7 @@ export function equipmentView(
   // the pump still runs when the water is read. Among several relays the mode
   // decides, already OFF: the water of the « on » state stays.
   const relays = bindings.data.filter((text) => parseLine(text).declared === "on_off_state");
-  const water = bindings.data.map(parseLine).find((l) => l.declared === "pool_water_temperature");
+  const water = bindings.data.map(parseLine).find((l) => l.declared === "temperature_water");
   const computed: ComputedDataEntry[] =
     equipment.type === "pool_heat_pump" && water
       ? [
@@ -259,7 +259,7 @@ export function equipmentView(
               relays.length === 1 ? state : "on",
             ) as number,
             unit: "°C",
-            category: "pool_water_temperature",
+            category: "temperature_water",
             lastUpdated: now,
           },
         ]

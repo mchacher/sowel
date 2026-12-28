@@ -16,8 +16,6 @@ import { instanceEquipmentNames, shortNameList } from "./recipe-slots";
 // What a mode does, in words: the mode's page and the zone's modes panel both
 // read it here, so they cannot say it differently (#1566).
 
-const SETPOINT_CATEGORIES = new Set(["set_setpoint", "set_pool_temperature_setpoint"]);
-
 type OrderAction = ZoneModeImpactAction & { type: "order" };
 
 /** The mode an order puts a heater in, or null when it is not a mode order. */
@@ -56,7 +54,7 @@ export function orderDetail(
   }
   // The alias is the contract of a thermostat, the category that of a pool.
   const category = eq?.orderBindings.find((o) => o.alias === alias)?.category;
-  const isSetpoint = alias === "setpoint" || SETPOINT_CATEGORIES.has(category ?? "");
+  const isSetpoint = alias === "setpoint" || category === "set_setpoint";
   if (isSetpoint && isNumeric(value)) {
     return `${t("category.setpoint")} ${formatTemperature(Number(value))}`;
   }

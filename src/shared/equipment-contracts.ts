@@ -86,7 +86,7 @@ const BATTERY = role("battery", ["battery"], null);
 const POSITION = role("position", ["shutter_position"], ["set_shutter_position"]);
 const COVER = [role("state", null, ["shutter_move"], "required"), POSITION];
 const LEAF: EquipmentContract = {
-  roles: [role("state", ["generic"], ["shutter_move"], "required"), POSITION],
+  roles: [role("state", ["opening_state"], ["shutter_move"], "required"), POSITION],
 };
 const METER: EquipmentContract = {
   roles: [reading("power", "power"), reading("energy", "energy")],
@@ -106,7 +106,7 @@ const CYCLE_MACHINE: EquipmentContract = {
     always("phase", ["cycle_phase"]),
     always("progress", ["cycle_progress"]),
     always("remaining_time", ["cycle_remaining_time"]),
-    always("cycle_energy", ["cycle_energy"]),
+    always("cycle_energy", ["session_energy"]),
     always("cycle_water", ["cycle_water"]),
     always("door", ["appliance_door"]),
     always("power", ["power"]),
@@ -147,14 +147,14 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
   // --- Openings
   shutter: { roles: COVER },
   awning: { roles: COVER },
-  // Specs 190 and 257: the end state (OPEN / CLOSED / …) arrives as a generic word.
+  // Specs 190 and 257: the end state, the plugin's own word (OPEN / CLOSED / …).
   door: LEAF,
   window: LEAF,
   gate: {
     roles: [
       always("command", null, ["gate_trigger", "toggle_power"], "required"),
       reading("contact", "contact_door", "contact_window"),
-      role("state", ["gate_state"], null, "computed"),
+      role("state", ["opening_state"], null, "computed"),
     ],
   },
   // Its orders keep a category of their own: "close the shutters" must never
@@ -163,7 +163,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
     roles: [
       role("state", null, ["pool_cover_move"], "required"),
       role("position", ["shutter_position"], ["pool_cover_position"]),
-      role("cover_state", ["cover_state"], null, "computed"),
+      role("cover_state", ["opening_state"], null, "computed"),
     ],
   },
 
@@ -289,20 +289,16 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       role("speed", ["generic"], null, "computed"),
     ],
   },
-  water_valve: { roles: [ON_OFF, BATTERY], extras: "readings" },
+  water_valve: { roles: [ON_OFF, role("flow", ["water_flow"], null), BATTERY], extras: "readings" },
 
   // --- Pool
   pool_pump: { roles: [ON_OFF, role("runtime_daily", ["runtime_daily"], null, "computed")] },
   pool_heat_pump: {
     roles: [
-      role("temperature", ["pool_water_temperature"], null, "required"),
-      role(
-        "setpoint",
-        ["pool_temperature_setpoint"],
-        ["set_pool_temperature_setpoint"],
-        "required",
-      ),
-      reading("mode", "appliance_state"),
+      role("temperature", ["temperature_water"], null, "required"),
+      role("setpoint", ["setpoint"], ["set_setpoint"], "required"),
+      // The maker's own words: OFF, SMART, BOOST, ECO.
+      reading("mode", "operation_mode"),
       reading("outdoor_temperature", "temperature_outdoor"),
       // The relay of the filtration, read only.
       role("state", ["on_off_state"], null),
@@ -319,7 +315,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
   home_battery: {
     roles: [
       always("battery_power", ["battery_power", "power"], null, "required"),
-      always("battery_level", ["home_battery_level"]),
+      always("battery_level", ["battery_level"]),
       reading("temperature", "temperature_device"),
     ],
     extras: "readings",
@@ -342,10 +338,10 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
   // --- Electric vehicle
   ev_charger: {
     roles: [
-      always("state", ["appliance_state", "on_off_state"], ["toggle_power"]),
+      always("state", ["on_off_state"], ["toggle_power"]),
       always("vehicle", ["ev_vehicle_state"]),
       always("charge_current", ["ev_charge_current"], ["set_ev_charge_current"]),
-      always("session_energy", ["ev_session_energy"]),
+      always("session_energy", ["session_energy"]),
       always("charger_temperature", ["temperature", "temperature_device"]),
       always("power", ["power"]),
       always("energy", ["energy"]),
@@ -357,7 +353,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
   },
   electric_vehicle: {
     roles: [
-      always("battery_level", ["ev_battery_level"], null, "required"),
+      always("battery_level", ["battery_level"], null, "required"),
       always("range", ["ev_range"]),
       always("plugged", ["ev_plugged"]),
       always("charging_state", ["ev_charging_state"]),
@@ -366,7 +362,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       always("mileage", ["ev_mileage"]),
       always("charge_limit", ["ev_charge_limit"], ["set_ev_charge_limit"]),
       always("charge_power", ["ev_charge_power"]),
-      always("wake", null, ["ev_wake"]),
+      always("wake", null, ["wake"]),
       always("charge_start", null, ["ev_charge_start"]),
       always("refresh", null, ["ev_refresh"]),
     ],
@@ -401,7 +397,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
         "device",
       ),
       role("language", ["language"], ["set_language"], "if-published", "device"),
-      role("wake", null, ["display_wake"], "if-published", "device"),
+      role("wake", null, ["wake"], "if-published", "device"),
       reading("rssi", "rssi"),
       reading("uptime", "uptime"),
       reading("firmware_version", "firmware_version"),

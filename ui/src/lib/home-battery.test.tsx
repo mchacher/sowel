@@ -28,7 +28,7 @@ function battery(
   // Named as a maker would: only the categories count.
   const points: [string, string, unknown, string?][] = [
     ["acPower", "battery_power", power, "W"],
-    ["soc", "home_battery_level", level, "%"],
+    ["soc", "battery_level", level, "%"],
     ...(opts.extras ?? []),
   ];
   return {
@@ -281,7 +281,7 @@ describe("the type's entries in the UI tables", () => {
   it("opens its chart on the power, else nothing", () => {
     const series = (alias: string, category: string) =>
       ({ alias, category, effectiveOn: true }) as never;
-    const level = series("soc", "home_battery_level");
+    const level = series("soc", "battery_level");
     expect(mainHistoryAlias("home_battery", [level, series("acPower", "battery_power")])).toBe(
       "acPower",
     );

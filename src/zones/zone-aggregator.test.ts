@@ -761,6 +761,22 @@ describe("ZoneAggregator", () => {
       expect(data?.waterFlowTotal).toBeNull();
     });
 
+    it("water valve flow is found by its category, whatever its alias (spec 271)", () => {
+      const zone = zoneManager.create({ name: "Jardin" });
+      const dev = seedDevice(db, {
+        name: "Valve1",
+        dataKeys: [
+          { key: "state", type: "boolean", category: "on_off_state", value: JSON.stringify("ON") },
+          { key: "debit", type: "number", category: "water_flow", value: "1.5" },
+        ],
+      });
+      const eq = equipmentManager.create({ name: "Vanne", type: "water_valve", zoneId: zone.id });
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[0], "state");
+      equipmentManager.addDataBinding(eq.id, dev.dataIds[1], "debit");
+      aggregator.computeAll();
+      expect(aggregator.getByZoneId(zone.id)?.waterFlowTotal).toBe(1.5);
+    });
+
     it("water valve aggregation defaults to zero/null with no valves", () => {
       const zone = zoneManager.create({ name: "Salon" });
 

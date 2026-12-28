@@ -16,18 +16,18 @@ Every protocol describes its hardware differently. A Zigbee thermometer sends it
 
 Sowel takes the opposite path. It defines a **single, normalized data model**, and the plugins do the translation work.
 
-The data model is a closed list of about fifty **semantic categories** that match what a home actually measures:
+The data model is a closed list of about eighty **semantic categories** that match what a home actually measures:
 
-| Theme    | Categories                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------- |
-| Climate  | `temperature`, `humidity`, `pressure`, `co2`, `voc`, `noise`                                            |
-| On / off | `on_off_state`: a lamp, a plug, a pump, a TV                                                            |
-| Light    | `light_brightness`, `light_color_temp`, `light_color`, `luminosity`                                     |
-| Movement | `motion`, `contact_door`, `contact_window`                                                              |
-| Energy   | `power`, `energy`, `voltage`, `current`                                                                 |
-| Safety   | `water_leak`, `smoke`, `lock_state`                                                                     |
-| Outdoors | `temperature_outdoor`, `humidity_outdoor`, `wind`, `rain`, `uv`, `solar_radiation`, `weather_condition` |
-| Pool     | `pool_water_temperature`, `pool_temperature_setpoint`                                                   |
+| Theme    | Categories                                                                     |
+| -------- | ------------------------------------------------------------------------------ |
+| Climate  | `temperature`, `humidity`, `pressure`, `co2`, `voc`, `noise`                   |
+| On / off | `on_off_state`: a lamp, a plug, a pump, a TV                                   |
+| Light    | `light_brightness`, `light_color_temp`, `light_color`, `luminosity`            |
+| Movement | `motion`, `contact_door`, `contact_window`                                     |
+| Energy   | `power`, `energy`, `voltage`, `current`                                        |
+| Safety   | `water_leak`, `smoke`, `lock_state`                                            |
+| Outdoors | `temperature_outdoor`, `humidity_outdoor`, `wind`, `rain`, `weather_condition` |
+| Water    | `temperature_water`, `water_flow`                                              |
 
 The full list lives in the [technical reference](../technical/data-model/devices.md).
 

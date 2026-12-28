@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "../equipments/bindingUtils";
+import { gateStateReading } from "../../../../src/shared/gate-state";
 
 /**
  * Spec 146, extended by spec 196 (slice P) — does actuating this gate ask first?
@@ -24,12 +25,12 @@ export function gateNeedsConfirm(equipment: EquipmentWithDetails): boolean {
   return !!findOrderByCategory(equipment.orderBindings, ["gate_trigger"], ["command"]);
 }
 
-/** What `gate_state` can read (equipment-manager): no sensor, or no report yet, is `unknown`. */
+/** What a gate's state can read (equipment-manager): no sensor, or no report yet, is `unknown`. */
 export type GateState = "open" | "closed" | "unknown";
 
 /** The gate's state as the confirmation reads it, by category whatever the alias. */
 export function gateStateOf(equipment: EquipmentWithDetails): GateState {
-  const value = equipment.dataBindings.find((db) => db.category === "gate_state")?.value;
+  const value = gateStateReading(equipment.dataBindings)?.value;
   return value === "open" || value === "closed" ? value : "unknown";
 }
 

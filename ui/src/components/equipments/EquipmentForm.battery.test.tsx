@@ -25,7 +25,7 @@ beforeEach(async () => {
   vi.mocked(getDevices).mockResolvedValue([
     device("Grid", "power", 300),
     device("Clamp", "power", -1900),
-    device("Pack", "home_battery_level", 60),
+    device("Pack", "battery_level", 60),
     device("Probe", "temperature", 20),
   ]);
   await useDevices.getState().fetchDevices();

@@ -22,7 +22,7 @@ const heatPump = (shown: number | null) =>
     enabled: true,
     status: "online",
     dataBindings: [
-      { id: "t", alias: "temperature", category: "pool_water_temperature", value: 10.5 },
+      { id: "t", alias: "temperature", category: "temperature_water", value: 10.5 },
       { id: "m", alias: "mode", category: "appliance_state", value: "SMART" },
     ],
     orderBindings: [],

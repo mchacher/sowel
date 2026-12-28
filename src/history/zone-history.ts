@@ -126,6 +126,8 @@ function feedsSheet(equipment: EquipmentWithDetails, binding: DataBindingWithVal
   if (equipment.type === "weather") return false;
   const category = sheetCategory(equipment, binding);
   if (!ZONE_HISTORY_CATEGORIES.has(category)) return false;
+  // A pool's setpoint is no temperature of the room.
+  if (category === "setpoint") return equipment.type === "thermostat";
   // A mode is a thermostat's: on anything else it says nothing about the room.
   if (category === OPERATION_MODE_DATA_CATEGORY) return equipment.type === "thermostat";
   if (binding.category === "on_off_state" && equipment.type === "thermostat") {

@@ -48,7 +48,7 @@ export const EV_CHARGER_ALIASES = {
 
 export const EV_VEHICLE_STATE_CATEGORY = "ev_vehicle_state";
 export const EV_CHARGE_CURRENT_CATEGORY = "ev_charge_current";
-export const EV_SESSION_ENERGY_CATEGORY = "ev_session_energy";
+export const EV_SESSION_ENERGY_CATEGORY = "session_energy";
 export const SET_EV_CHARGE_CURRENT_CATEGORY = "set_ev_charge_current";
 
 /**

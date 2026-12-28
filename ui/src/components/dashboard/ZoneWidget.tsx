@@ -46,6 +46,7 @@ import { zoneHeaterModes } from "../../lib/heater-contract";
 import { HeaterModeMenu } from "../home/HeaterModeMenu";
 import { heaterModeKey } from "../equipments/heaterMode";
 import { windowsSummary } from "./windows-summary";
+import { waterFlowReading } from "../../../../src/shared/water-flow";
 
 const WIDGET_FAMILY_TYPES: Record<WidgetFamily, string[]> = {
   lights: ["light_onoff", "light_dimmable", "light_color"],
@@ -873,7 +874,7 @@ function ZoneWaterWidget({
       if (isOpen) {
         open++;
         closable ||= eq.enabled;
-        const flowBinding = eq.dataBindings.find((b) => b.alias === "flow");
+        const flowBinding = waterFlowReading(eq.dataBindings);
         if (flowBinding && typeof flowBinding.value === "number") {
           flow += flowBinding.value;
           hasFlow = true;
