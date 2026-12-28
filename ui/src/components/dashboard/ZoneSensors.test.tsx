@@ -111,6 +111,14 @@ describe("desktop tile", () => {
     expect(onOpenDetail).toHaveBeenCalledTimes(2);
   });
 
+  it("tells a smoke or leak alert in red, above the readings (#1641)", () => {
+    const alerts = [sensor("s4", { smoke: true }), sensor("s5", { water_leak: true })];
+    render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={[...BOTH, ...alerts]} />);
+    const smoke = screen.getByText("Smoke");
+    expect(smoke.className).toContain("text-error");
+    expect(smoke.parentElement?.textContent).toBe("SmokeWater leak20.0°50%Motion");
+  });
+
   it("says nothing of motion without a motion sensor", () => {
     render(<ZoneWidget widget={WIDGET} zone={ZONE} equipments={[sensor("s", { humidity: 4 })]} />);
     expect(screen.queryByText(/Motion|Calm/)).toBeNull();

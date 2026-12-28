@@ -8,7 +8,6 @@ const sensor = (...values: unknown[]) =>
     dataBindings: values.map((value, i) => ({ alias: `motion_${i}`, category: "motion", value })),
   }) as unknown as EquipmentWithDetails;
 
-// #1631: a room whose motion sensors were never heard from read "Calm".
 // #1641: the tile said nothing of a smoke or leak detector in alert.
 describe("the alerts of a room's sensors", () => {
   const detector = (category: string, value: unknown, status = "online") =>
@@ -31,6 +30,7 @@ describe("the alerts of a room's sensors", () => {
   });
 });
 
+// #1631: a room whose motion sensors were never heard from read "Calm".
 describe("the motion of a room's sensors", () => {
   it("is unknown while no sensor has reported", () => {
     expect(summarizeZoneSensors([sensor(null), sensor(undefined)]).motion).toBeNull();
