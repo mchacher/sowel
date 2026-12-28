@@ -121,6 +121,28 @@ describe("leftovers", () => {
         "order boot <- m.boot",
       ]);
     });
+    it("is the only order that opens and closes, on a cover's module", () => {
+      const cover = (id: string, ...moves: string[]) =>
+        device(
+          id,
+          [],
+          [["position", "set_shutter_position"], ...moves.map((k): Point => [k, "shutter_move"])],
+        );
+      expect(left("gate", [cover("m", "state")])).toEqual([
+        "order command <- m.state",
+        "order position <- m.position",
+      ]);
+      // Which of two motors is the gate: nobody knows.
+      expect(left("gate", [cover("m", "left", "right")])).toEqual([
+        "order position <- m.position",
+        "order left <- m.left",
+        "order right <- m.right",
+      ]);
+      expect(left("gate", [relay, cover("m", "state")])).toEqual([
+        "order position <- m.position",
+        "order state <- m.state",
+      ]);
+    });
     it("stays the relay's beside a module with a setting", () => {
       expect(left("gate", [relay, module("m", "boot")])).toEqual(["order boot <- m.boot"]);
       expect(left("gate", [module("m", "boot"), relay])).toEqual(["order boot <- m.boot"]);
@@ -154,6 +176,63 @@ describe("POST /equipments", () => {
       expect((await post({ channels })).status).toBe(400);
     }
     expect(house.equipments.getAll()).toHaveLength(count);
+  });
+
+  it("opens and closes a gate made on a cover's module", async () => {
+    const house = open("legrandShutter");
+    const { body } = await house.request("POST", "/equipments", {
+      name: "Gate",
+      type: "gate",
+      zoneId: house.zoneId,
+      deviceIds: [house.deviceId("legrandShutter")],
+    });
+    expect(bound(body)).toContain("command <- state");
+  });
+
+  it("follows the relay of the filtration pump, else the first, for a heat pump", async () => {
+    const house = open("poolHeatPump", "tasmotaFourRelays");
+    const four = house.deviceId("tasmotaFourRelays");
+    const make = async (type: EquipmentType, deviceIds: string[], channels?: object) => {
+      const { body } = await house.request("POST", "/equipments", {
+        name: type,
+        type,
+        zoneId: house.zoneId,
+        deviceIds,
+        ...(channels && { channels }),
+      });
+      const read = body.dataBindings.find((b) => b.deviceId === four)?.key;
+      if (type === "pool_heat_pump") house.equipments.delete(body.id);
+      return read;
+    };
+    const heatPump = (channels?: object) =>
+      make("pool_heat_pump", [house.deviceId("poolHeatPump"), four], channels);
+    // Whatever else uses the relays: it only listens to them.
+    await make("switch", [four], { [four]: "power1" });
+    expect(await heatPump()).toBe("power1");
+    await make("pool_pump", [four], { [four]: "power2" });
+    expect(await heatPump()).toBe("power2");
+    expect(await heatPump({ [four]: "power3" })).toBe("power3");
+    expect(await heatPump({})).toBe("power2");
+  });
+
+  it("refuses a channel for a type that takes none", async () => {
+    const house = open("tasmotaFourRelays");
+    const four = house.deviceId("tasmotaFourRelays");
+    const make = (channels: object) =>
+      house.request("POST", "/equipments", {
+        name: "Heater",
+        type: "heater",
+        zoneId: house.zoneId,
+        deviceIds: [four],
+        channels,
+      });
+    const refused = await make({ [four]: "power2" });
+    expect([refused.status, refused.body.error]).toEqual([
+      400,
+      "This type of equipment takes no channel (heater). Leave tasmotaFourRelays out of `channels`.",
+    ]);
+    expect(house.equipments.getAll()).toEqual([]);
+    expect((await make({})).status).toBe(201);
   });
 
   it("ignores an unknown device, as before", async () => {

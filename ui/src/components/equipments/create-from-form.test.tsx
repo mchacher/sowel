@@ -103,6 +103,18 @@ it("forgets the channel picked for another type", async () => {
   ]);
 });
 
+it("names no channel for a type that has none, whatever was picked before", async () => {
+  await fill();
+  await press("Back");
+  await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "heater");
+  await press(/devices/i);
+  await userEvent.click(await screen.findByText("Relays"));
+  await press("Create");
+  expect(vi.mocked(api.createEquipment).mock.calls).toEqual([
+    [{ name: "Lamp", type: "heater", zoneId: "z", deviceIds: ["Relays"], channels: {} }],
+  ]);
+});
+
 it("creates the camera even if its notices cannot be switched on", async () => {
   vi.mocked(api.updateEquipment).mockRejectedValue(new Error("no"));
   await createFromForm({

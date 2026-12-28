@@ -387,6 +387,13 @@ export class EquipmentManager {
          JOIN device_orders do2 ON do2.id = ob.device_order_id
          WHERE do2.device_id = ? AND ob.equipment_id IS NOT ?`,
       ),
+      // The relays of a device that a filtration pump switches.
+      orderKeysOfPumps: this.db.prepare(
+        `SELECT DISTINCT do2.key FROM order_bindings ob
+         JOIN device_orders do2 ON do2.id = ob.device_order_id
+         JOIN equipments e ON e.id = ob.equipment_id
+         WHERE do2.device_id = ? AND e.type = 'pool_pump' AND ob.equipment_id IS NOT ?`,
+      ),
       deleteDataBindingsOfEquipment: this.db.prepare(
         "DELETE FROM data_bindings WHERE equipment_id = ?",
       ),
@@ -729,7 +736,8 @@ export class EquipmentManager {
 
   /**
    * The channel of each device: the one named, else the first that no other
-   * equipment uses, else the first.
+   * equipment uses, else the first. A pool heat pump takes no relay for itself,
+   * it listens to the filtration pump's: that one, else the first.
    */
   private channelsOf(
     type: EquipmentType,
@@ -737,7 +745,14 @@ export class EquipmentManager {
     named: Readonly<Record<string, string>>,
     exceptId?: string,
   ): Record<string, string> {
-    if (!CANDIDATE_BASED_TYPES.has(type)) return {};
+    if (!CANDIDATE_BASED_TYPES.has(type)) {
+      const wrong = devices.find((d) => named[d.id] !== undefined);
+      if (!wrong) return {};
+      throw new EquipmentError(
+        `This type of equipment takes no channel (${type}). Leave ${wrong.name} out of \`channels\`.`,
+        400,
+      );
+    }
     // Spec 258 — refused without a power: such a battery would stop the arbiter and say nothing.
     if (type === "home_battery" && !homeBatteryPowerDevice(devices)) {
       throw new EquipmentError("None of these devices measures a battery's power", 400);
@@ -753,19 +768,23 @@ export class EquipmentManager {
           400,
         );
       }
-      const free =
+      const preferred =
         type === "home_battery"
           ? // Of a meter with several powers, the first that nothing else reads.
             all.filter(
               (c) =>
                 !device.data.some((d) => d.key === c.id && this.otherReader(type, d.id, exceptId)),
             )
-          : freeCandidates(
-              all,
-              this.keysOfOthers(this.stmts.orderKeysOfOthers, device.id, exceptId),
-              this.keysOfOthers(this.stmts.dataKeysOfOthers, device.id, exceptId),
-            );
-      const channel = name ?? (free[0] ?? all[0])?.id;
+          : type === "pool_heat_pump"
+            ? all.filter((c) =>
+                this.keysOfOthers(this.stmts.orderKeysOfPumps, device.id, exceptId).has(c.id),
+              )
+            : freeCandidates(
+                all,
+                this.keysOfOthers(this.stmts.orderKeysOfOthers, device.id, exceptId),
+                this.keysOfOthers(this.stmts.dataKeysOfOthers, device.id, exceptId),
+              );
+      const channel = name ?? (preferred[0] ?? all[0])?.id;
       if (channel !== undefined) chosen[device.id] = channel;
     }
     return chosen;

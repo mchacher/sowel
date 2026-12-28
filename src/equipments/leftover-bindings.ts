@@ -72,12 +72,17 @@ export function leftoverBindings(
     }
     // Spec 263 — no command of a device in measures only.
     if (device.measuresOnly || mine.some((p) => p.kind === "order")) continue;
-    const [only, ...others] = device.orders;
-    if (type === "gate" && only && others.length === 0 && !taken.order.has("command")) {
-      // The single command of an unknown module: a gate that works on it still does.
-      add("order", only.id, "command");
-    } else if (mine.length === 0 || KEEPS_THE_REST.has(type)) {
-      for (const order of device.orders) add("order", order.id, order.key);
+    // What works a gate on a module the form does not know: the one order that
+    // opens and closes (a cover's module), else the only order there is.
+    const moves = device.orders.filter((o) => o.category === "shutter_move");
+    const [command, ...others] = moves.length > 0 ? moves : device.orders;
+    const isGateCommand =
+      type === "gate" && command && others.length === 0 && !taken.order.has("command");
+    if (isGateCommand) add("order", command.id, "command");
+    if (mine.length === 0 || KEEPS_THE_REST.has(type)) {
+      for (const order of device.orders) {
+        if (!isGateCommand || order !== command) add("order", order.id, order.key);
+      }
     }
   }
   return left;
