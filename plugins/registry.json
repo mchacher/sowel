@@ -1400,7 +1400,7 @@
     "icon": "Waves",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-pool-pump-schedule",
-    "version": "1.9.2",
+    "version": "1.9.3",
     "tags": ["pool", "pump", "heating", "schedule", "automation", "temperature", "solar", "energy"],
     "i18n": {
       "fr": {
@@ -1410,7 +1410,7 @@
     },
     "sowelVersion": ">=1.52.0",
     "owner": "mchacher",
-    "sha256": "10f9959089f386043938a2766b16ecb936ce5066f20eeba01ef5a27bb3fd2f40"
+    "sha256": "8be5c94f2968d2caea84a740238a20d54ef3ee31c388491ec792732040f85468"
   },
   {
     "id": "freecooling",
