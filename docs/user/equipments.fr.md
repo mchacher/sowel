@@ -317,11 +317,20 @@ Les recharges commencent à l'installation de cette fonction : les mois précéd
 
 #### Lecteur multimédia
 
-TV, barre de son, ou appareil multimédia (par ex. TV Samsung SmartThings).
+TV, barre de son, ampli AV, ou autre appareil multimédia (par ex. TV Samsung SmartThings).
 
-- **Contrôles :** Allumage/extinction, volume, mute, sélecteur de source d'entrée
-- **Données attendues :** état d'alimentation, niveau de volume, mute, source d'entrée courante, mode image
-- **Ordres :** allumer/éteindre, régler le volume, basculer mute, changer de source d'entrée
+- **Contrôles :** allumage/extinction, source (entrées et applications), volume, muet, chaîne, flèches, chiffres, lecture
+- **Données attendues :** état d'alimentation, source en cours, niveau de volume, muet, chaîne, mode image
+- **Ordres :** allumer/éteindre, changer de source, régler le volume, couper le son, envoyer une touche
+
+La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md) portent la même télécommande. Elle ne montre que ce que l'appareil et son plugin proposent.
+
+- **Source** : une seule liste pour les entrées et les applications. Vous pouvez en choisir une TV éteinte, si son plugin sait l'allumer.
+- **Volume** : − et + changent le niveau tout de suite, et un seul ordre part après le dernier toucher. Le niveau est dans l'unité de l'appareil, « 18 » sur une TV, « −30,5 dB » sur un ampli AV. Changer le niveau pendant que le son est coupé rétablit le son.
+- **Flèches / Chiffres** : le sélecteur choisit les touches affichées. La TV reçoit les chiffres dans l'ordre où vous les pressez.
+- Une touche est envoyée une seule fois. Si la TV ne l'a pas reçue, Sowel dit pourquoi et ne la renvoie jamais plus tard, pas plus qu'un volume : un chiffre en retard changerait de chaîne. Les touches ne laissent aucune ligne dans le fil d'activité.
+
+Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
 
 **Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, retirez cette commande et gardez les mesures :
 
