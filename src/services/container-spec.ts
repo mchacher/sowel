@@ -109,6 +109,8 @@ export function templateValues(
 
 /** Label of a container: the catalog entry it was made from, as JSON. */
 export const LABEL_ENTRY = "org.sowel.entry";
+/** Label of a container: the id of the API token it was given, not the token (spec 269). */
+export const LABEL_TOKEN_ID = "org.sowel.token-id";
 /** Label of a volume: the instance's name when it was made, to recognise it later. */
 export const LABEL_NAME = "org.sowel.name";
 
