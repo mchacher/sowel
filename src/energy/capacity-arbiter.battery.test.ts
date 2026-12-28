@@ -369,7 +369,8 @@ describe("preemption", () => {
     expect(pump.status()).toBe("granted");
     const heater = h.claim("heater");
     // 1 300 W of charge, the pump holds 1 000 W: 2 300 W, enough for 2 100 W.
-    h.hold(0, 1300, 60);
+    // Its minimum run, then the hold (spec 270).
+    h.hold(0, 1300, 60 + HOLD_S);
     expect(h.reasons("revoked", "pump")).toEqual(["priority-preempted"]);
     h.hold(0, 2300, HOLD_S);
     expect(heater.status()).toBe("granted");
@@ -835,7 +836,8 @@ describe("one order for everybody", () => {
     h.hold(-200, 1000, 20);
     h.claim("heater");
     expect(lines(h)).toEqual(["heater", "battery", "car", "pump"]);
-    h.hold(-200, 1000, 60);
+    // Its minimum run, then the hold (spec 270).
+    h.hold(-200, 1000, 60 + HOLD_S);
     expect(h.reasons("revoked", "pump")).toEqual(["priority-preempted"]);
   });
 
