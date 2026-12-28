@@ -65,6 +65,18 @@ describe("the comparison of the upgrade trial", () => {
     expect(paths(PUMP, { ...RENAMED, [path]: 7 }, expected, true)).toEqual([path]);
   });
 
+  it("allows a difference on the types and for the value it names", () => {
+    const stale = "on > equipment pump > stale > voltage";
+    const rule = { path: "> stale > voltage$", types: ["pool_heat_pump"], after: null, why: "" };
+    const allowing = (allowed: Expected["allowed"], before: object, after: object) =>
+      paths(before, after, { ...expected, renames: [], allowed });
+    expect(allowing([rule], { ...PUMP, [stale]: true }, PUMP)).toEqual([]);
+    expect(allowing([rule], PUMP, { ...PUMP, [stale]: true })).toEqual([stale]);
+    expect(allowing([{ ...rule, types: ["door"] }], { ...PUMP, [stale]: true }, PUMP)).toEqual([
+      stale,
+    ]);
+  });
+
   it("allows a difference on the way back only, when it says so", () => {
     const table = { ...expected, renames: [], allowed: [{ path: "^error", back: true, why: "" }] };
     const after = { ...PUMP, "error > recipe": "logged" };

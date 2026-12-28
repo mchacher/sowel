@@ -17,15 +17,27 @@ export interface Rename {
   roles?: string[];
 }
 
+/** A difference made on purpose. Name roles and types: a real house has its own names. */
+export interface Allowed {
+  /** A regular expression on the path. */
+  path: string;
+  /** Only on those equipment types. */
+  types?: string[];
+  /** Only for that new value, `null` for one that is gone. */
+  after?: string | null;
+  /** Only on the old version again. */
+  back?: boolean;
+  why: string;
+}
+
 /** What the new version changes on purpose: see `README.md`. */
 export interface Expected {
   /** The version it was written against: from another one, nothing is expected. */
   since: string;
   /** Each one MUST happen, everywhere it applies: a rename left out is a difference too. */
   renames: Rename[];
-  /** Other announced differences: a regular expression on the path, the new value if only one is,
-   * `back` when it only shows on the old version again, and why. */
-  allowed: { path: string; after?: string; back?: boolean; why: string }[];
+  /** Other announced differences. */
+  allowed: Allowed[];
 }
 
 /** A table written for a former release has nothing to say of this one. */
@@ -89,6 +101,14 @@ function contextOf(path: string, before: DayRecord) {
   };
 }
 
+/** The type of the equipment a path speaks of. */
+function typeAt(path: string, before: DayRecord): string | undefined {
+  const [first, second] = path.split(" > ");
+  const name = first === "history" ? second : /^equipment (.*)$/.exec(second ?? "")?.[1];
+  const type = before.get(`on > equipment ${name} > type`);
+  return type && (JSON.parse(type) as string);
+}
+
 /** The rename that applies to that value, if any. */
 function renameOf(path: string, value: string, before: DayRecord, renames: Rename[]) {
   const context = contextOf(path, before);
@@ -114,17 +134,18 @@ export function compare(
   { renames, allowed }: Expected,
   { back = false } = {},
 ): Verdict {
-  const patterns = allowed
-    .filter((a) => back || !a.back)
-    .map(({ path, after }) => ({ path: new RegExp(path), after }));
+  const isAllowed = ({ path, after: now }: Difference) =>
+    allowed.some(
+      (a) =>
+        (back || !a.back) &&
+        new RegExp(a.path).test(path) &&
+        (a.after === undefined || (a.after ?? undefined) === now) &&
+        (a.types === undefined || a.types.includes(typeAt(path, before) ?? "")),
+    );
   const differences: Difference[] = [];
   const notes: Difference[] = [];
   const report = (difference: Difference, minor: boolean) => {
-    const known =
-      minor ||
-      patterns.some(
-        (p) => p.path.test(difference.path) && (p.after ?? difference.after) === difference.after,
-      );
+    const known = minor || isAllowed(difference);
     (known ? notes : differences).push(difference);
   };
   const met = new Set<Rename>();
@@ -149,7 +170,7 @@ export function compare(
     if (before.has(path)) continue;
     const parent = path.slice(0, path.lastIndexOf(" > "));
     // A field more on something that was there: an API that grew.
-    const grew = ANSWERED.test(path) && containers.has(parent);
+    const grew = ANSWERED.test(path) && !parent.endsWith(" > stale") && containers.has(parent);
     report({ path, after: value }, grew);
   }
   return {

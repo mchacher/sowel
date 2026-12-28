@@ -106,29 +106,34 @@
       "why": "#1664: the mode of an air conditioning is kept in the history"
     },
     {
-      "path": "^history > .* > category$",
+      "path": "^history > [^>]+ > [^>]+ > category$",
+      "types": ["electric_vehicle"],
       "after": "\"battery_level\"",
-      "why": "spec 271: kept in the history by default, the battery of a car"
+      "why": "spec 271: now kept in the history, the battery of a car"
     },
     {
-      "path": "^history > .*heat pump.* > category$",
+      "path": "^history > [^>]+ > [^>]+ > category$",
+      "types": ["pool_heat_pump"],
       "after": "\"temperature_water\"",
-      "why": "spec 271: kept in the history by default, the water of a pool heat pump"
+      "why": "spec 271: now kept in the history, the water of a pool heat pump"
     },
     {
-      "path": "^history > .*pool_heat_pump > temperature > category$",
-      "after": "\"temperature_water\"",
-      "why": "spec 271: kept in the history by default, the water of a pool heat pump"
-    },
-    {
-      "path": "^history > .*heat pump.* > mode > category$",
+      "path": "^history > [^>]+ > [^>]+ > category$",
+      "types": ["pool_heat_pump"],
       "after": "\"operation_mode\"",
-      "why": "spec 271: kept in the history by default, the mode of a pool heat pump"
+      "why": "spec 271: now kept in the history, the mode of a pool heat pump"
     },
     {
-      "path": "^history > .*charger > state > category$",
+      "path": "^history > [^>]+ > [^>]+ > category$",
+      "types": ["ev_charger"],
       "after": "\"on_off_state\"",
-      "why": "spec 271: kept in the history by default, the state of an EV charger"
+      "why": "spec 271: now kept in the history, the state of an EV charger"
+    },
+    {
+      "path": "> stale > (voltage|current)$",
+      "types": ["energy_meter", "main_energy_meter", "energy_production_meter"],
+      "after": null,
+      "why": "spec 271, lot 3: an old voltage or current no longer makes a meter stale"
     },
     {
       "path": "^error > recipe-manager: Failed to restore recipe instance: Display .* has no order of category \"display_wake\"",
@@ -136,13 +141,10 @@
       "why": "spec 271: back on 1.109.0, presence-display needs a second restart"
     },
     {
-      "path": "^at the start > sent > .*energyDisplay.wake=true$",
+      "path": "^at the start > sent > [^>]+\\.wake=true$",
+      "after": null,
       "back": true,
-      "why": "spec 271: the same presence-display, not started"
-    },
-    {
-      "path": "> equipment Compteur annexe > statusReason > staleBindings > \\d+$",
-      "why": "spec 271, lot 3: an old voltage or current no longer makes a meter stale"
+      "why": "spec 271: the order that presence-display did not send, not started"
     }
   ]
 }

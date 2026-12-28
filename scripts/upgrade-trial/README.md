@@ -25,7 +25,7 @@ Nothing leaves the machine but the download of the published recipes, checked ag
 A difference is either a defect or a change made on purpose. In the second case, announce it in `expected.json`:
 
 - `renames`: a category that has a new name. It must then change everywhere it applies, or the trial fails.
-- `allowed`: any other difference, as a regular expression on its path, with the reason. `after` limits it to one new value, `back` to the return to the old version.
+- `allowed`: any other difference, as a regular expression on its path, with the reason. `types` limits it to equipment types, `after` to one new value (`null`: gone), `back` to the return to the old version. Name roles and types, never an equipment: a real house has its own names.
 
 `since` is the release the table was written against. From any other release the table is ignored, so nothing has to be cleaned after a release: the next change starts a new table.
 

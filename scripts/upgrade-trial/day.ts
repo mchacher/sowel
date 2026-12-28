@@ -30,6 +30,7 @@ const VOLATILE = new Set([
   "updatedAt",
   "freshnessBudgetMs",
   "stale",
+  "staleBindings",
   "since",
 ]);
 
@@ -78,6 +79,10 @@ async function look(sowel: Sowel, record: DayRecord, moment: string): Promise<vo
     const at = `${moment} > equipment ${name}`;
     const { dataBindings, orderBindings, computedData, ...rest } = e;
     flatten(record, at, rest);
+    // By role: in a list, one less would move all those that follow.
+    for (const alias of rest.statusReason?.staleBindings ?? []) {
+      record.set(`${at} > stale > ${alias}`, "true");
+    }
     flatten(record, `${at} > data`, dataBindings);
     flatten(record, `${at} > orders`, orderBindings);
     flatten(record, `${at} > computed`, computedData ?? []);
