@@ -148,7 +148,7 @@ describe("resolveWidgetPresentation", () => {
       expect(resolveWidgetPresentation(makeWidget(), eq, t)!.controls).toEqual([]);
     });
 
-    it("prefers the category-bound toggle (light_toggle) over an earlier generic boolean order", () => {
+    it("prefers the category-bound toggle (toggle_power) over an earlier generic boolean order", () => {
       const eq = makeEquipment({
         orderBindings: [
           orderBinding({
@@ -158,7 +158,7 @@ describe("resolveWidgetPresentation", () => {
             type: "boolean",
             enumValues: undefined,
           }),
-          orderBinding({ id: "ob-y", alias: "relay", key: "relay", category: "light_toggle" }),
+          orderBinding({ id: "ob-y", alias: "relay", key: "relay", category: "toggle_power" }),
         ],
       });
       expect(toggleOf(resolveWidgetPresentation(makeWidget(), eq, t)).alias).toBe("relay");
@@ -302,7 +302,7 @@ describe("resolveWidgetPresentation", () => {
       expect(resolveWidgetPresentation(makeWidget(), eq, t)!.state.secondary).toBeUndefined();
     });
 
-    it("prefers the pool_pump_toggle category over an unrelated boolean order (auto_mode)", () => {
+    it("prefers the toggle_power category over an unrelated boolean order (auto_mode)", () => {
       const eq = makeEquipment({
         type: "pool_pump",
         orderBindings: [
@@ -313,7 +313,7 @@ describe("resolveWidgetPresentation", () => {
             type: "boolean",
             enumValues: undefined,
           }),
-          orderBinding({ id: "ob-t", alias: "relay", key: "relay", category: "pool_pump_toggle" }),
+          orderBinding({ id: "ob-t", alias: "relay", key: "relay", category: "toggle_power" }),
         ],
       });
       expect(toggleOf(resolveWidgetPresentation(makeWidget(), eq, t)).alias).toBe("relay");

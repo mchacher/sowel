@@ -116,7 +116,7 @@ Only power and source act. The others are shown disabled, so that the panel does
 
 ### FR8 — A key is a press, not a state
 
-- Keys leave one after the other, in the order pressed: « 1 » then « 2 » must not arrive as « 21 ». When one fails, those waiting behind it are dropped.
+- Keys leave one after the other, in the order pressed: « 1 » then « 2 » must not arrive as « 21 ». When one fails, or when a key has waited more than 3 seconds behind a slow one, those waiting are dropped.
 - A key is sent once. It is never sent again: not after a failure, not when the integration connects, not when the device comes back online. A late digit changes the channel.
 - Nothing is awaited from it, so it raises no confirmation alarm.
 - The volume must not move by itself either. A `set_volume` order is still confirmed by the reported level, and an unconfirmed one still raises its alarm, but it is never sent again late: neither within 5 minutes when the integration connects, nor within an hour when the device comes back.
@@ -137,7 +137,7 @@ A TV is on or off as a plug or a water heater is: one alias, `state`, for the re
 
 - a plugin that files its on/off as a boolean `power` (SmartThings) keeps working: that reading is bound as `state`, category `on_off_state`; a numeric one keeps `power`. The type decides;
 - the order and the reading have the same alias, so the order is confirmed as on any equipment, whatever their keys, also when it was held while the integration was away. A number never confirms a boolean order, even when the watts come from that same device;
-- a metering plug bound beside the player follows the rule of every equipment: its command is bound too, and the first of the two takes the alias `state`. The player's button may then cut its mains, so the user docs say how to remove the plug's command and keep its measures. An automatic exception for one type was ruled out by the maintainer; a generic option on a plug would be a separate issue;
+- a metering plug bound beside the player follows the rule of every equipment: its command is bound too. The player's own takes the alias `state`, the plug's is `state_2` and is not taken for the player's on/off (amended by spec 264); the user docs say how to remove the plug's command and keep its measures. An automatic exception for one type was ruled out by the maintainer; a generic option on a plug would be a separate issue;
 - every reader of a TV's on/off state (tile, panel, equipment page, zone page, intents) goes through one helper: the category `on_off_state` first, then a boolean `power` for a TV bound before this spec, never a number.
 
 ## Acceptance Criteria

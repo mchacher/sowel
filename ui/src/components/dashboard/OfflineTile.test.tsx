@@ -40,10 +40,10 @@ const DATA = [
   ["battery", "battery", 9],
 ] as const;
 const ORDERS = [
-  ["state", "light_toggle", "boolean"],
+  ["state", "toggle_power", "boolean"],
   ["power", "toggle_power", "boolean"],
   ["command", "gate_trigger", "enum"],
-  ["valve", "valve_toggle", "boolean"],
+  ["valve", "toggle_power", "boolean"],
 ] as const;
 
 function make(type: EquipmentType, over: Partial<EquipmentWithDetails> = {}) {

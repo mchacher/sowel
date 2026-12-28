@@ -172,12 +172,12 @@ describe("booleanTickLabels", () => {
 
   it("returns contact-specific labels for both door and window", () => {
     expect(booleanTickLabels("contact_door")).toEqual([
-      "analyse.bool.contact.closed",
       "analyse.bool.contact.open",
+      "analyse.bool.contact.closed",
     ]);
     expect(booleanTickLabels("contact_window")).toEqual([
-      "analyse.bool.contact.closed",
       "analyse.bool.contact.open",
+      "analyse.bool.contact.closed",
     ]);
   });
 

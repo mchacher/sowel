@@ -109,8 +109,8 @@ Zones expose bulk commands that fan out to all Equipments of matching types with
 
 | Order Key                | Target EquipmentTypes                    | OrderCategory dispatched | Value                    |
 | ------------------------ | ---------------------------------------- | ------------------------ | ------------------------ |
-| `allLightsOn`            | light_onoff, light_dimmable, light_color | `light_toggle`           | `"ON"`                   |
-| `allLightsOff`           | light_onoff, light_dimmable, light_color | `light_toggle`           | `"OFF"`                  |
+| `allLightsOn`            | light_onoff, light_dimmable, light_color | `toggle_power`           | `"ON"`                   |
+| `allLightsOff`           | light_onoff, light_dimmable, light_color | `toggle_power`           | `"OFF"`                  |
 | `allLightsBrightness`    | light_dimmable, light_color              | `set_brightness`         | from request body        |
 | `allShuttersOpen`        | shutter                                  | `shutter_move`           | `"OPEN"`                 |
 | `allShuttersStop`        | shutter                                  | `shutter_move`           | `"STOP"`                 |

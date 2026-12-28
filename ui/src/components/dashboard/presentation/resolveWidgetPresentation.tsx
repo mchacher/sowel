@@ -41,12 +41,8 @@ function withCustomIcon(
 }
 
 /** Build the single toggle control, or none when no togglable order exists. */
-function toggleControlOf(
-  equipment: EquipmentWithDetails,
-  on: boolean,
-  categories: Parameters<typeof findToggleBinding>[1],
-): WidgetControl[] {
-  const binding = findToggleBinding(equipment.orderBindings, categories);
+function toggleControlOf(equipment: EquipmentWithDetails, on: boolean): WidgetControl[] {
+  const binding = findToggleBinding(equipment.orderBindings);
   if (!binding) return [];
   return [{ kind: "toggle", alias: binding.alias, on, ...toggleValues(binding) }];
 }
@@ -57,7 +53,7 @@ function resolveSwitch(equipment: EquipmentWithDetails, t: TFunction): WidgetPre
     icon: () => <PlugWidgetIcon on={on} />,
     isActive: on,
     state: { primary: on ? t("controls.on") : t("controls.off") },
-    controls: toggleControlOf(equipment, on, ["light_toggle", "toggle_power"]),
+    controls: toggleControlOf(equipment, on),
   };
 }
 
@@ -101,9 +97,9 @@ function resolvePoolPump(equipment: EquipmentWithDetails, t: TFunction): WidgetP
     icon: () => <PoolPumpIcon on={on} />,
     isActive: on,
     state: { primary: on ? t("controls.on") : t("controls.off"), secondary },
-    // Category-first incl. pool_pump_toggle so an unrelated boolean order on
-    // multi-relay pumps (e.g. auto_mode) can't win over the real toggle.
-    controls: toggleControlOf(equipment, on, ["pool_pump_toggle", "light_toggle", "toggle_power"]),
+    // Category first, so an unrelated boolean order on a multi-relay pump
+    // (e.g. auto_mode) can't win over the real toggle.
+    controls: toggleControlOf(equipment, on),
   };
 }
 

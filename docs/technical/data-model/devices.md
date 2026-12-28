@@ -152,21 +152,18 @@ type DataCategory =
   | "generic";
 
 type OrderCategory =
-  | "light_toggle"
   | "set_brightness"
   | "set_color_temp"
   | "set_color"
   | "shutter_move"
   | "set_shutter_position"
-  | "toggle_power"
+  | "toggle_power" // on or off, on any equipment, lamps included (spec 264)
   | "set_setpoint"
   | "gate_trigger"
-  | "valve_toggle"
   | "toggle_mute"
   | "set_input"
   | "set_volume" // spec 256
   | "media_key" // one press of a remote key (spec 256)
-  | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"
   | "set_pool_temperature_setpoint";

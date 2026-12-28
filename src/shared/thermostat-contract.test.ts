@@ -154,7 +154,7 @@ describe("binding candidates — thermostat follows the contract identity", () =
       computeBindingCandidates(
         "heater",
         [{ key: "state", category: "on_off_state" }],
-        [{ key: "state", category: "light_toggle", type: "boolean" }],
+        [{ key: "state", category: "toggle_power", type: "boolean" }],
       ),
     ).toHaveLength(1);
   });

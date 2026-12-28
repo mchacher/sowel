@@ -82,14 +82,6 @@ const contractOrder = (orders: Orders, alias: string, category: OrderCategory) =
 // On / off
 // ------------------------------------------------------------
 
-/** The main on/off. `solar_toggle` is left out: that channel is the arbiter's (spec 152). */
-const ON_OFF_CATEGORIES: readonly OrderCategory[] = [
-  "light_toggle",
-  "toggle_power",
-  "pool_pump_toggle",
-  "valve_toggle",
-];
-
 interface OnOffValues {
   on: unknown;
   off: unknown;
@@ -144,8 +136,9 @@ function onOff(
 
 const one = <T>(item: T | undefined): T[] => (item === undefined ? [] : [item]);
 
+/** The main on/off. `solar_toggle` is left out: that channel is the arbiter's (spec 152). */
 const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
-  const order = findOrderByCategory(orderBindings, ON_OFF_CATEGORIES, ["state"]);
+  const order = findOrderByCategory(orderBindings, ["toggle_power"], ["state"]);
   return onOff(one(order), relayValues, () => {
     const reading =
       findDataByCategory(dataBindings, ["on_off_state"], ["state"]) ??
@@ -157,7 +150,7 @@ const relayOnOff: Resolver = ({ orderBindings, dataBindings }) => {
 
 /** A light with several channels is one light, on when any channel is on (#1140). */
 const lightOnOff: Resolver = (eq) => {
-  const channels = eq.orderBindings.filter((o) => o.category === "light_toggle");
+  const channels = eq.orderBindings.filter((o) => o.category === "toggle_power");
   if (channels.length < 2) return relayOnOff(eq);
   return onOff(channels, relayValues, () =>
     eq.dataBindings.some((d) => d.category === "on_off_state" && isOn(d.value)),
@@ -257,9 +250,8 @@ const gateSensors = (data: Data) =>
 
 /**
  * The gate state, or null when it cannot be trusted. `gate_state` alone is not
- * enough before an impulse: it reads « closed » from a reed switch that never
- * spoke, keeps the last word of a dead sensor, and follows the first of two
- * contacts that disagree.
+ * enough before an impulse: it keeps the last word of a dead sensor, and reads
+ * « open » from two contacts that disagree.
  */
 function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
   const sensors = gateSensors(dataBindings);

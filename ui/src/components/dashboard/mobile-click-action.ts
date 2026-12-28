@@ -123,11 +123,7 @@ function clickActionOf(
     // Spec 196 — the desktop tile already refuses a disabled light; the phone
     // used to toggle it anyway.
     if (!equipment.enabled) return undefined;
-    const mainRaw = findOrderByCategory(
-      equipment.orderBindings,
-      ["light_toggle", "pool_pump_toggle", "valve_toggle", "toggle_power"],
-      ["state"],
-    );
+    const mainRaw = findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]);
     // Spec 152 — a water heater on permanent mains carries only a "solar"
     // channel; with no main on/off, the single mobile tap toggles solar. When
     // both exist, main wins (solar is managed from the detail sheet).

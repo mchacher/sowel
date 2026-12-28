@@ -595,6 +595,19 @@ describe("capacity arbiter", () => {
     expect(again.status()).toBe("pending");
   });
 
+  it("listens to the live power of a meter that also publishes a half-hour average (#1621)", () => {
+    const h = makeHarness({
+      bindings: {
+        grid: [
+          { alias: "demand_30min", category: "power" },
+          { alias: "power", category: "power" },
+        ],
+      },
+    });
+    h.run(-1000, 60); // on `power`
+    expect(h.arbiter.getPublicState().state).toBe("active");
+  });
+
   it("meter silence revokes everything and degrades; fresh data re-arms", () => {
     const h = makeHarness();
     const revoked = vi.fn();

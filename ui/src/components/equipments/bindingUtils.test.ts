@@ -12,10 +12,10 @@ import type { DataBindingWithValue, DeviceWithDetails, OrderBindingWithDetails }
 describe("findOrderByCategory", () => {
   it("matches the first binding by category", () => {
     const bindings = [
-      { alias: "state", category: "light_toggle" as const },
+      { alias: "state", category: "toggle_power" as const },
       { alias: "brightness", category: "set_brightness" as const },
     ];
-    expect(findOrderByCategory(bindings, ["light_toggle"])).toEqual(bindings[0]);
+    expect(findOrderByCategory(bindings, ["toggle_power"])).toEqual(bindings[0]);
   });
 
   it("matches any of several categories (covers pool_cover_move + shutter_move)", () => {
@@ -63,21 +63,21 @@ describe("findOrderByCategory", () => {
   });
 
   it("returns undefined for an empty bindings array", () => {
-    expect(findOrderByCategory([], ["light_toggle"], ["state"])).toBeUndefined();
+    expect(findOrderByCategory([], ["toggle_power"], ["state"])).toBeUndefined();
   });
 
   it("does not match a binding whose category is undefined when only category is provided", () => {
     const bindings = [{ alias: "state", category: undefined }];
-    expect(findOrderByCategory(bindings, ["light_toggle"])).toBeUndefined();
+    expect(findOrderByCategory(bindings, ["toggle_power"])).toBeUndefined();
   });
 
   it("when multiple bindings match the category list, the first one wins (Array.find order)", () => {
     const bindings = [
-      { alias: "first", category: "light_toggle" as const },
+      { alias: "first", category: "toggle_power" as const },
       { alias: "second", category: "toggle_power" as const },
-      { alias: "third", category: "light_toggle" as const },
+      { alias: "third", category: "toggle_power" as const },
     ];
-    expect(findOrderByCategory(bindings, ["toggle_power", "light_toggle"])).toEqual(bindings[0]);
+    expect(findOrderByCategory(bindings, ["toggle_power", "toggle_power"])).toEqual(bindings[0]);
   });
 });
 
@@ -166,7 +166,7 @@ describe("awning equipment type relevance", () => {
 
 describe("water_valve equipment type relevance", () => {
   // water_valve is key-driven (NOT candidate-based): a Zigbee valve like the
-  // SONOFF SWV exposes its open/close as a boolean `light_toggle` `state` order
+  // SONOFF SWV exposes its open/close as a boolean `toggle_power` `state` order
   // (which the candidate path, enum ON/OFF only, ignores), plus rich telemetry.
   // The legacy RELEVANT_DATA/RELEVANT_ORDERS path must cover the full surface so
   // the valve is proposed AND fully bound (state + flow + battery + irrigation).
@@ -235,8 +235,8 @@ describe("order aliases the surfaces read (issue #932)", () => {
     ["media_player", "switch", "toggle_power", "state"], // MediaPlayerPanel, widget
     ["thermostat", "onoff", "toggle_power", "power"], // ThermostatCard, EquipmentWidget, detail sheet
     ["gate", "relay_1", "toggle_power", "command"], // GateControl
-    ["gate", "relay_1", "light_toggle", "command"],
-    ["light_onoff", "relay_1", "light_toggle", "state"], // LightControl
+    ["gate", "relay_1", "toggle_power", "command"],
+    ["light_onoff", "relay_1", "toggle_power", "state"], // LightControl
     ["light_dimmable", "level", "set_brightness", "brightness"],
     ["shutter", "motor", "shutter_move", "state"],
   ])("%s: a %s order declared %s resolves to %s", (type, key, category, alias) => {
@@ -541,14 +541,14 @@ describe("computeMissingBindings on a multi-channel device", () => {
       {
         id: "o1",
         key: "power1",
-        category: "light_toggle",
+        category: "toggle_power",
         type: "enum",
         enumValues: ["ON", "OFF"],
       },
       {
         id: "o2",
         key: "power2",
-        category: "light_toggle",
+        category: "toggle_power",
         type: "enum",
         enumValues: ["ON", "OFF"],
       },
@@ -922,7 +922,7 @@ describe("ev_charger auto-binding (spec 182)", () => {
     expect(resolveAlias("power", "thermostat", ORDER_CATEGORY_ALIASES, "toggle_power")).toBe(
       "power",
     );
-    expect(resolveAlias("relay_1", "gate", ORDER_CATEGORY_ALIASES, "light_toggle")).toBe("command");
+    expect(resolveAlias("relay_1", "gate", ORDER_CATEGORY_ALIASES, "toggle_power")).toBe("command");
   });
 });
 
@@ -1000,7 +1000,7 @@ describe("heater bindings (spec 217)", () => {
       { id: "d4", key: "power_on_behavior", category: "generic", type: "enum" },
     ],
     orders: [
-      { id: "o1", key: "state", category: "light_toggle", type: "boolean" },
+      { id: "o1", key: "state", category: "toggle_power", type: "boolean" },
       { id: "o2", key: "order_wire", category: "set_pilot_wire_mode", type: "enum" },
     ],
   } as unknown as DeviceWithDetails;
@@ -1130,7 +1130,7 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
         ["power", "power", "number"],
         ["energy", "energy", "number"],
       ],
-      [{ id: "o", key: "state", type: "boolean", category: "light_toggle" }],
+      [{ id: "o", key: "state", type: "boolean", category: "toggle_power" }],
     );
     for (const type of ["washing_machine", "appliance"]) {
       expect(plan(plug, type)).toEqual(["data:power=power", "data:energy=energy"]);
@@ -1162,6 +1162,28 @@ describe("computeBindingPlan — washing machine (spec 246)", () => {
         const missing = computeMissingBindings(devices, type, [], []).map((p) => p.key);
         expect(missing, type).not.toContain("relay");
       }
+    }
+  });
+
+  it("an air conditioner's `power` is its own, not the plug's beside it (spec 264)", () => {
+    const toggle = (key: string) => ({ id: key, key, category: "toggle_power", type: "boolean" });
+    const pac = {
+      ...device([["target", "setpoint", "number"]], [toggle("onoff")]),
+      id: "pac",
+    };
+    const plug = {
+      ...device([["w", "power", "number"]], [toggle("relay")]),
+      id: "plug",
+    };
+    for (const devices of [
+      [plug, pac],
+      [pac, plug],
+    ]) {
+      const orders = computeBindingPlan(devices, "thermostat").filter((p) => p.kind === "order");
+      expect(orders.map((p) => `${p.key}=${p.alias}`).sort()).toEqual([
+        "onoff=power",
+        "relay=state",
+      ]);
     }
   });
 
@@ -1233,13 +1255,30 @@ describe("computeBindingPlan — media player (spec 256)", () => {
     ]);
   });
 
-  it("binds a plug beside it like any device: its command may take `state`", () => {
-    expect(plan(plug, tv).filter((p) => /=(power|state(_2)?)$/.test(p))).toEqual([
-      "data:watts=power",
-      "order:relay=state",
-      "data:onoff=state",
-      "order:switch=state_2",
-    ]);
+  it("binds a plug beside it like any device: its command never takes `state`", () => {
+    for (const devices of [
+      [plug, tv],
+      [tv, plug],
+    ]) {
+      const bound = plan(...devices).filter((p) => /=(power|state(_2)?)$/.test(p));
+      expect(bound.sort()).toEqual([
+        "data:onoff=state",
+        "data:watts=power",
+        "order:relay=state_2",
+        "order:switch=state",
+      ]);
+    }
+  });
+
+  it("offers the plug's command as `state_2` on a TV whose own order is `power`", () => {
+    const missing = computeMissingBindings([plug, tv], "media_player", [], [
+      { deviceOrderId: "boolean:switch", alias: "power", deviceId: "tv" },
+    ] as never);
+    expect(missing.find((p) => p.key === "relay")?.alias).toBe("state_2");
+  });
+
+  it("a TV that is only a plug is switched by that plug", () => {
+    expect(plan(plug)).toEqual(["data:state=state", "data:watts=power", "order:relay=state"]);
   });
 
   it("offers a TV already bound only what it lacks", () => {

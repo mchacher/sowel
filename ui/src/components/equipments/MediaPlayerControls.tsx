@@ -35,6 +35,14 @@ const DEFAULT_SOURCES = ["TV", "HDMI1", "HDMI2", "HDMI3", "HDMI4"];
 /** How long a source stays shown as chosen while the player does not report it. */
 const SOURCE_SETTLE_MS = 30_000;
 const FAILURE_MS = 6_000;
+/** A key that waited longer behind a slow one is dropped: late, it would change the channel. */
+const KEY_WAIT_MS = 3000;
+
+/** Sends a key after the one before it, unless that one failed or took too long. */
+function sendAfter(previous: Promise<boolean>, send: () => Promise<boolean>): Promise<boolean> {
+  const pressedAt = Date.now();
+  return previous.then((ok) => ok && Date.now() - pressedAt <= KEY_WAIT_MS && send());
+}
 
 const ARROWS: readonly (MediaKey | null)[] = [
   null,
@@ -168,8 +176,8 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
 
   /**
    * One order per press, in the order of the presses: « 1 » then « 2 » must not
-   * reach the player as « 21 ». A failure drops those waiting behind it, since a
-   * late digit changes the channel (FR8).
+   * reach the player as « 21 ». A failure, or a key that waited too long, drops
+   * those waiting behind it, since a late digit changes the channel (FR8).
    */
   const press = (key: MediaKey) => {
     if (!keyOrder) return;
@@ -178,7 +186,7 @@ export function MediaPlayerControls({ equipment, onExecuteOrder }: MediaPlayerCo
         () => true,
         () => false,
       );
-    const sent = keyQueue.current ? keyQueue.current.then((ok) => ok && send()) : send();
+    const sent = keyQueue.current ? sendAfter(keyQueue.current, send) : send();
     keyQueue.current = sent;
     void sent.then(() => {
       if (keyQueue.current === sent) keyQueue.current = null;

@@ -60,7 +60,7 @@ describe("DeviceManager", () => {
       {
         key: "state",
         type: "enum" as const,
-        category: "light_toggle" as const,
+        category: "toggle_power" as const,
         enumValues: ["ON", "OFF", "TOGGLE"],
       },
       {
@@ -183,7 +183,7 @@ describe("DeviceManager", () => {
           {
             key: "state",
             type: "boolean" as const,
-            category: "light_toggle" as const,
+            category: "toggle_power" as const,
             valueOn: "ON",
             valueOff: "OFF",
           },

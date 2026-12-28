@@ -310,7 +310,7 @@ L'adresse ne quitte jamais le serveur, quel que soit le rôle : chez certains fa
 
 `GET /api/v1/equipments?role=submeter` renvoie les sous-compteurs de consommation, ordonnés pinces d'abord, puis relais mesurants, puis autres charges mesurées, chaque groupe par nom : un client à capacité fixe qui tronque la liste garde ainsi les compteurs qui comptent. `?type=energy_meter` est honoré comme le même rôle, pour les firmwares plus anciens de l'afficheur d'énergie.
 
-Chaque entrée porte un champ supplémentaire, sur ce rôle uniquement :
+Chaque entrée porte un champ supplémentaire, que seuls ce rôle et la [batterie domestique](#la-mesure-de-la-batterie-domestique) ont :
 
 | Champ                 | Signification                                                                                                                                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -323,6 +323,38 @@ Les liaisons de catégorie `power` portent ce `freshnessBudgetMs: number` sur to
 Les équipements hors-ligne restent dans la liste volontairement, pour qu'un client puisse afficher une ligne « hors-ligne depuis », et ils répondent `false` : leur dernière mesure n'est pas une mesure en direct, si récente soit-elle.
 
 Le verdict vient de `classifyPowerReading` dans `src/shared/reading-freshness.ts`, et la décomposition Live de l'UI web appelle la même fonction : les deux surfaces ne peuvent pas répondre différemment à propos d'un même appareil.
+
+### La mesure de la batterie domestique
+
+Dans `GET /api/v1/equipments`, avec ou sans `?type=home_battery`, un équipement `home_battery` (spec 258) porte aussi `powerReadingCurrent`. Aucun autre équipement ne l'a, et `GET /api/v1/equipments/:id` ne le donne pas. Il juge la liaison de catégorie `battery_power`, quel que soit l'appareil d'où vient la puissance. Lue à 9 h 20 UTC, la batterie de cet exemple se tait depuis huit minutes :
+
+| Valeur  | Signification                                                                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `true`  | La puissance peut être affichée comme une mesure en direct.                                                                                                                          |
+| `false` | Elle ne le peut pas : plus ancienne que le `freshnessBudgetMs` de sa liaison, sans date, datée dans le futur, batterie `offline`, ou puissance au-delà de 100 kW, qui est un défaut. |
+| `null`  | La batterie n'a pas de mesure de puissance numérique, quel que soit son statut.                                                                                                      |
+
+```json
+{
+  "id": "3f0c…",
+  "type": "home_battery",
+  "status": "online",
+  "dataBindings": [
+    {
+      "alias": "battery_power",
+      "category": "battery_power",
+      "value": 1850,
+      "lastUpdated": "2026-12-28T09:12:04Z",
+      "freshnessBudgetMs": 120000
+    }
+  ],
+  "powerReadingCurrent": false
+}
+```
+
+Un client qui calcule la consommation de la maison doit laisser la batterie de côté quand la valeur n'est pas `true`, comme le fait la page Live. Une batterie au repos qui répète `0 W` est à jour ; une batterie qui s'est tue à `0 W` ne l'est pas. Quand la puissance vient d'un compteur séparé et que seul ce compteur passe hors-ligne, l'équipement est `degraded`, pas `offline` : sa dernière puissance reste à jour jusqu'à la fin de son budget.
+
+La règle est `readHomeBattery` dans `src/shared/home-battery-contract.ts`, lue aussi par la page Live. Deux règles du moteur n'y sont pas. L'arbitre de surplus et l'énergie enregistrée gardent la dernière puissance d'une batterie hors-ligne deux minutes au plus. L'arbitre ignore aussi une puissance que les autres compteurs contredisent : c'est `battery.contradicted` dans `GET /api/v1/energy/arbiter`, et `powerReadingCurrent` peut rester `true` dans ce cas.
 
 ## Zones
 

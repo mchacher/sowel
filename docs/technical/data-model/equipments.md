@@ -346,16 +346,16 @@ Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.th
 
 An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract.ts`, imported by the binding code, the type metadata and every charger surface (the spec 177 pattern). Each core point is identified by its **category**, never by a plugin key; auto-binding turns the category into the contract alias.
 
-| Alias            | Side         | Category                                                                   | Unit | Meaning                                                     |
-| ---------------- | ------------ | -------------------------------------------------------------------------- | ---- | ----------------------------------------------------------- |
-| `state`          | data + order | `on_off_state` (or `appliance_state`) / `toggle_power` (or `light_toggle`) | —    | Charging enabled; start / stop                              |
-| `vehicle`        | data         | `ev_vehicle_state`                                                         | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
-| `power`          | data         | `power`                                                                    | W    | Live power delivered                                        |
-| `energy`         | data         | `energy`                                                                   | Wh   | Additive increments, for the energy history                 |
-| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current`                              | A    | Charging current setpoint; the order's `min`/`max` bound it |
-| `session_energy` | data         | `ev_session_energy`                                                        | kWh  | Energy since the vehicle was plugged in (resets)            |
-| `current`        | data         | `current`                                                                  | A    | Measured current                                            |
-| `voltage`        | data         | `voltage`                                                                  | V    | Measured voltage                                            |
+| Alias            | Side         | Category                                               | Unit | Meaning                                                     |
+| ---------------- | ------------ | ------------------------------------------------------ | ---- | ----------------------------------------------------------- |
+| `state`          | data + order | `on_off_state` (or `appliance_state`) / `toggle_power` | —    | Charging enabled; start / stop                              |
+| `vehicle`        | data         | `ev_vehicle_state`                                     | —    | `disconnected`, `connected`, `charging` (IEC 61851 A/B/C)   |
+| `power`          | data         | `power`                                                | W    | Live power delivered                                        |
+| `energy`         | data         | `energy`                                               | Wh   | Additive increments, for the energy history                 |
+| `charge_current` | data + order | `ev_charge_current` / `set_ev_charge_current`          | A    | Charging current setpoint; the order's `min`/`max` bound it |
+| `session_energy` | data         | `ev_session_energy`                                    | kWh  | Energy since the vehicle was plugged in (resets)            |
+| `current`        | data         | `current`                                              | A    | Measured current                                            |
+| `voltage`        | data         | `voltage`                                              | V    | Measured voltage                                            |
 
 A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data or a `set_ev_charge_current` order; then, marked _metered only_, any other device with a `power` reading (spec 193, `isMeteredChargerDevice`). A charger bound without a `vehicle` point is a **metered charger**: its sessions follow its power (500 W, 30 minutes). Both creation paths — the UI and `POST /api/v1/equipments` with `deviceIds` (`createWithAutoBindings`) — bind the contract points first, under their contract alias; a vendor point whose key equals a contract alias cannot take it. The charger's temperature binds as `charger_temperature`, out of the zone average. `generic` data points bind as extras, shown on the detail page; other categorised points and configuration orders are opt-in. Three rules bind the plugin:
 
@@ -453,13 +453,17 @@ The type is in beta until it has run on a real battery (`specs/258-home-battery/
 
 - **On/off is `state`, as on any equipment**, and `power` is watts. A player bound before spec 256 may have it under `power`: every reader goes through `mediaPlayerOnBinding`, which looks at the category.
 - **Only the points above and `generic` readings are bound**, from the UI and from the API: not the relay reading or the voltage of a plug.
-- **A metering plug beside the player** has its command bound like any device: the first `toggle_power` takes `state`, the next `state_2`. The owner removes the plug's by hand.
+- **A metering plug beside the player** has its command bound like any device, as `state_2`: `state` is the player's own, whichever device was chosen first (2l). The owner removes the plug's by hand.
 - **A panel** opens from the tile when `mediaPlayerHasPanel` finds one of `set_input`, `set_volume`, `toggle_mute` or `media_key`.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 
+### 2l Whose on/off (spec 264)
+
+Every relay and every appliance is switched by `toggle_power`. When a thermostat or a media player is bound with the plug that meters it, the plug's order is still bound and still sent by its alias, but `orderBindings` gives it no category (`withoutPlugRelay`, `src/shared/own-on-off.ts`): whoever looks for the equipment's on/off finds its own, or nothing when it has none, and never the switch of its mains.
+
 ### 3 Per-binding category override
 
-Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an Equipment of type `pool_pump` can re-tag a generic relay's `toggle_power` order as `pool_pump_toggle` without touching the device definition. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.
+Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an equipment can re-tag a device's order without touching the device definition: the relay of a pool cover becomes `pool_cover_move`, the second channel of a water heater `solar_toggle`. A pool pump's ON/OFF order becomes `toggle_power`, also when its device does not say what it does. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.
 
 ### 4 SQLite Schema
 

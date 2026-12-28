@@ -27,7 +27,7 @@ import type {
 import { isPrivateCategory } from "../shared/private-values.js";
 import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
-import { currentCategory } from "../shared/legacy-on-off.js";
+import { currentCategory, currentOrderCategory } from "../shared/legacy-on-off.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
@@ -397,7 +397,9 @@ export class DeviceManager {
 
       // Sync Orders definitions: upsert by (device_id, key) to preserve stable IDs
       const discoveredOrderKeys = new Set(discovered.orders.map((o) => o.key));
-      for (const o of discovered.orders) {
+      for (const declared of discovered.orders) {
+        // Spec 264 — an older plugin's name for the on/off order.
+        const o = { ...declared, category: currentOrderCategory(declared.category) };
         const existingOrder = this.stmts.findDeviceOrderByDeviceAndKey.get(deviceId, o.key) as
           { id: string } | undefined;
         if (existingOrder) {

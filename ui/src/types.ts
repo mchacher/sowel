@@ -129,7 +129,6 @@ export type DataCategory =
   | "generic";
 
 export type OrderCategory =
-  | "light_toggle"
   | "set_brightness"
   | "set_color_temp"
   | "set_color"
@@ -144,14 +143,12 @@ export type OrderCategory =
   // Spec 234 — set a motion sensor's sensitivity (values: the device's enum).
   | "set_motion_sensitivity"
   | "gate_trigger"
-  | "valve_toggle"
   | "toggle_mute"
   | "set_input"
   // Spec 256 — a level within the order's min / max, and one press of a remote
   // key (values: MEDIA_KEYS, media-player-contract.ts).
   | "set_volume"
   | "media_key"
-  | "pool_pump_toggle"
   | "pool_cover_move"
   | "pool_cover_position"
   | "set_pool_temperature_setpoint"

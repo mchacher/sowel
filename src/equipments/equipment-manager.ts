@@ -41,8 +41,8 @@ import {
   MEASURE_OVERRIDES,
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
-import { currentCategory } from "../shared/legacy-on-off.js";
-import { bindsOnOffOf } from "../shared/own-on-off.js";
+import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
+import { bindsOnOffOf, plugRelayAlias, withoutPlugRelay } from "../shared/own-on-off.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -719,7 +719,13 @@ export class EquipmentManager {
         const alias =
           input.type === "gate"
             ? "command"
-            : (vmcAlias[order.key] ?? contractAlias(order.category) ?? order.key);
+            : (vmcAlias[order.key] ??
+              (mediaPlayer &&
+              order.category === "toggle_power" &&
+              !bindsOnOffOf(input.type, device, devices)
+                ? plugRelayAlias(input.type)
+                : contractAlias(order.category)) ??
+              order.key);
         bindWithFallback((a) => this.addOrderBinding(equipment.id, order.id, a), alias, order.key);
       }
     }
@@ -759,7 +765,7 @@ export class EquipmentManager {
     if (!equipment) return null;
 
     const dataBindings = this.getDataBindingsWithValues(id);
-    const orderBindings = this.getOrderBindingsWithDetails(id);
+    const orderBindings = this.ordersOf(equipment, dataBindings);
     const computedData = this.getComputedData(id);
     const timedAction = this.getTimedAction(id);
     const cameraDetection = equipment.type === "camera" ? this.getCameraDetection(id) : null;
@@ -789,7 +795,7 @@ export class EquipmentManager {
     const equipments = this.getAll();
     return equipments.map((eq) => {
       const dataBindings = this.getDataBindingsWithValues(eq.id);
-      const orderBindings = this.getOrderBindingsWithDetails(eq.id);
+      const orderBindings = this.ordersOf(eq, dataBindings);
       const computedData = this.getComputedData(eq.id);
       const timedAction = this.getTimedAction(eq.id);
       const cameraDetection = eq.type === "camera" ? this.getCameraDetection(eq.id) : null;
@@ -1435,8 +1441,8 @@ export class EquipmentManager {
   }
 
   /**
-   * Spec 264 — gives the on/off readings stored under a former name the one
-   * category, and drops the overrides that stood in for it (`appliance_state`
+   * Spec 264 — gives the on/off readings and orders stored under a former name
+   * the one category, and drops the overrides that stood in for it (`appliance_state`
    * on a thermostat, `generic` on a washer or a TV). At each startup, for the
    * update and for the restore of an older backup. Goes with
    * `legacy-on-off.ts`.
@@ -1462,6 +1468,17 @@ export class EquipmentManager {
              AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
         )
         .run().changes;
+      for (const former of FORMER_TOGGLES) {
+        const current = currentOrderCategory(former);
+        for (const [table, column] of [
+          ["device_orders", "category"],
+          ["order_bindings", "category_override"],
+        ]) {
+          count += this.db
+            .prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`)
+            .run(current, former).changes;
+        }
+      }
       return count;
     })();
     if (repaired > 0) this.logger.info({ repaired }, "On/off categories repaired");
@@ -1573,8 +1590,18 @@ export class EquipmentManager {
   }
 
   getOrderBindingsWithDetails(equipmentId: string): OrderBindingWithDetails[] {
-    const rows = this.stmts.getOrderBindingsWithDetails.all(equipmentId) as OrderBindingJoinRow[];
-    return rows.map(rowToOrderBindingWithDetails);
+    const equipment = this.getById(equipmentId);
+    return equipment ? this.ordersOf(equipment) : [];
+  }
+
+  /** Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off. */
+  private ordersOf(
+    { id, type }: Equipment,
+    dataBindings?: DataBindingWithValue[],
+  ): OrderBindingWithDetails[] {
+    const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
+    const orders = rows.map(rowToOrderBindingWithDetails);
+    return withoutPlugRelay(type, orders, () => dataBindings ?? this.getDataBindingsWithValues(id));
   }
 
   // ============================================================
@@ -2426,13 +2453,13 @@ export class EquipmentManager {
   > = {
     allLightsOn: {
       types: ["light_onoff", "light_dimmable", "light_color"],
-      orderCategory: "light_toggle",
+      orderCategory: "toggle_power",
       value: "ON",
       everyChannel: true,
     },
     allLightsOff: {
       types: ["light_onoff", "light_dimmable", "light_color"],
-      orderCategory: "light_toggle",
+      orderCategory: "toggle_power",
       value: "OFF",
       everyChannel: true,
     },
@@ -2589,43 +2616,25 @@ export class EquipmentManager {
       value: string | null;
     }[];
 
-    // Strategy 1: LoRa reed switches (key starts with RS)
-    const rsRows = rows.filter((r) => r.key.startsWith("RS"));
-    if (rsRows.length > 0) {
-      for (const r of rsRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === "unknown") return "unknown";
-        // RS=0/false → open (no contact)
-        if (v === 0 || v === false) return "open";
+    // LoRa reed switches (key starts with RS), else Zigbee contact sensors.
+    const reeds = rows.filter((r) => r.key.startsWith("RS"));
+    const contacts = reeds.length > 0 ? reeds : rows.filter((r) => r.category === "contact_door");
+    const leaves = contacts.map((r) => {
+      let v: unknown = r.value;
+      try {
+        v = r.value === null ? null : JSON.parse(r.value);
+      } catch {
+        // Stored raw: read as is.
       }
-      return "closed";
-    }
-
-    // Strategy 2: Zigbee contact sensor
-    const contactRows = rows.filter((r) => r.category === "contact_door");
-    if (contactRows.length > 0) {
-      for (const r of contactRows) {
-        let v: unknown = null;
-        if (r.value !== null) {
-          try {
-            v = JSON.parse(r.value);
-          } catch {
-            v = r.value;
-          }
-        }
-        if (v === true) return "closed";
-        if (v === false) return "open";
-      }
-    }
-
-    return "unknown";
+      const contact = String(v).toLowerCase();
+      if (contact === "false" || contact === "0") return "open";
+      if (contact === "true" || contact === "1") return "closed";
+      return "unknown";
+    });
+    // One open leaf opens the gate; it is closed only when every leaf says so (#1621).
+    if (leaves.includes("open")) return "open";
+    if (leaves.length === 0 || leaves.includes("unknown")) return "unknown";
+    return "closed";
   }
 
   /** Build a virtual DataBindingWithValue for gate state. */

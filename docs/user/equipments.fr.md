@@ -332,11 +332,11 @@ La page de l'équipement et le panneau de sa [tuile sur l'Accueil](dashboard.md)
 
 Une TV configurée avant cette télécommande garde les commandes qu'elle avait. Ajoutez les données et les ordres manquants depuis sa page pour obtenir les autres.
 
-**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, et le bouton marche/arrêt peut alors couper le courant de la TV. Retirez cette commande et gardez les mesures :
+**Une prise de mesure à côté d'une TV.** Si vous liez la prise à l'équipement de la TV pour suivre sa consommation, sa commande marche/arrêt est liée aussi, sous le nom `state_2`. Le bouton marche/arrêt commande la TV, pas la prise, mais tout ce qui envoie `state_2` coupe le courant de la TV. Pour l'exclure, retirez cette commande et gardez les mesures :
 
 1. Ouvrez la page de la TV et dépliez **Liaisons**.
 2. Sous **Commandes**, trouvez la ligne qui nomme la prise et cliquez sur l'icône de déliaison, à son extrémité. Elle apparaît quand la souris est sur la ligne. Les mesures de la prise, sous **Données**, restent liées.
-3. Si la prise avait pris l'alias `state`, la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
+3. Sur une TV créée avant Sowel 1.109.0, la prise peut avoir pris l'alias `state`, et la commande de la TV est là sous le nom `state_2`. Retirez-la aussi, puis utilisez **Ajouter** pour la lier de nouveau avec l'alias `state`.
 
 ---
 

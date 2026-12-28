@@ -1503,7 +1503,7 @@ function LightDetailContent({
 
   // Category-first resolver — see spec 110.
   const toggleBinding =
-    findOrderByCategory(equipment.orderBindings, ["light_toggle", "toggle_power"], ["state"]) ??
+    findOrderByCategory(equipment.orderBindings, ["toggle_power"], ["state"]) ??
     equipment.orderBindings.find(
       (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
     );
@@ -1839,13 +1839,11 @@ function HeaterDetailContent({
   const state = resolveHeaterState(equipment.dataBindings, equipment.orderBindings);
   const isComfort = isHeaterRunning(state);
 
-  // Category-first resolver (spec 110). Heater toggle is `toggle_power` /
-  // `light_toggle` depending on the underlying device. We keep the
-  // type-must-be-toggleable filter so the button is hidden (not just
+  // Category-first resolver (spec 110). We keep the type-must-be-toggleable filter so the button is hidden (not just
   // disabled) when the binding is a non-togglable type.
   const toggleBindingRaw = findOrderByCategory(
     equipment.orderBindings,
-    ["toggle_power", "light_toggle"],
+    ["toggle_power"],
     ["state"],
   );
   const toggleBinding =

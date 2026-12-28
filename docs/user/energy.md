@@ -15,7 +15,7 @@ Energy monitoring in Sowel is **integration-agnostic**. Any plugin that reports 
 You can mix and match: a setup with only a main meter is fine, you do not need solar to use the Energy page. Conversely, you can have many submeters without a main meter — you will just lose the "Other" residual on the by-usage view.
 
 !!! info "Power-only submeters"
-Cheap zigbee clamps that report only `power` (W) and not `energy` (Wh) are supported for submeters. Sowel integrates the power signal locally into a Wh stream attributed to the submeter equipment, with the same per-minute cadence as the main meter. State survives restarts.
+Cheap zigbee clamps that report only `power` (W) and not `energy` (Wh) are supported for submeters. Sowel integrates the power signal locally into a Wh stream attributed to the submeter equipment, with the same per-minute cadence as the main meter. State survives restarts. A clamp may report only when its power changes, so Sowel carries the last value for about an hour. After that, a silent clamp counts nothing until it reports again.
 
 ## How the data flows
 

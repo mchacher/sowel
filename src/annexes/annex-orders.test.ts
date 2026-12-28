@@ -191,7 +191,7 @@ function localLight(zoneId: string, name = "Plafonnier"): string {
   const orderId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO device_orders (id, device_id, key, type, category, enum_values)
-     VALUES (?, ?, 'state', 'enum', 'light_toggle', '["ON","OFF"]')`,
+     VALUES (?, ?, 'state', 'enum', 'toggle_power', '["ON","OFF"]')`,
   ).run(orderId, deviceId);
   const eq = equipments.create({ name, type: "light_onoff", zoneId });
   equipments.addOrderBinding(eq.id, orderId, "state");

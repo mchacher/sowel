@@ -360,6 +360,25 @@ describe("MediaPlayerControls: keys", () => {
     expect(send).toHaveBeenLastCalledWith("key", "digit_2");
   });
 
+  it("drops the keys that waited too long behind a slow one, then starts again", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    let answer = () => {};
+    const send = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (answer = resolve)))
+      .mockResolvedValue(undefined);
+    show([on], [keys("digit_1", "digit_2", "digit_3")], send);
+    fireEvent.click(button("1"));
+    fireEvent.click(button("2"));
+    now.mockReturnValue(1_045_000);
+    await act(async () => answer());
+    expect(send.mock.calls).toEqual([["key", "digit_1"]]);
+    fireEvent.click(button("3"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send).toHaveBeenLastCalledWith("key", "digit_3");
+    now.mockRestore();
+  });
+
   it("drops the keys waiting behind a failure, then starts again", async () => {
     const send = vi.fn().mockRejectedValueOnce(new Error("no")).mockResolvedValue(undefined);
     show([on], [keys("digit_1", "digit_2", "digit_3")], send);
