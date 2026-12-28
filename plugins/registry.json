@@ -1316,7 +1316,7 @@
     "icon": "Lightbulb",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light",
-    "version": "1.1.3",
+    "version": "1.1.4",
     "tags": ["automation", "motion", "light"],
     "i18n": {
       "fr": {
@@ -1326,7 +1326,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "6c3a68b92ab3659f605f60dcc873806ea346d4a342edd21e71328279d80c697c"
+    "sha256": "a63eccb3a825df88e0ab65c4450937230c8dd755bdb7e83c214c817bd24a604d"
   },
   {
     "id": "state-trigger-light",
@@ -1358,7 +1358,7 @@
     "icon": "SunDim",
     "author": "mchacher",
     "repo": "mchacher/sowel-recipe-motion-light-dimmable",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "tags": ["automation", "motion", "light", "dimmable", "brightness"],
     "i18n": {
       "fr": {
@@ -1368,7 +1368,7 @@
     },
     "sowelVersion": ">=0.10.0",
     "owner": "mchacher",
-    "sha256": "c216afd2fcbe56e4054a427c4aeb819dcb144411ffd77fd2601ccdc70f43e866"
+    "sha256": "f27fdd1c86388e0019bbfee5aa263ecec3a303d91afc0fd2374aca80d7e7b955"
   },
   {
     "id": "auto-watering",
