@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { computeBindingPlan, type PlannableDevice } from "./binding-plan.js";
 import { DATA_CATEGORIES, ORDER_CATEGORIES } from "./category-table.js";
@@ -7,9 +8,44 @@ import {
   contractNames,
   contractOrders,
 } from "./equipment-contracts.js";
-import type { EquipmentType } from "./types.js";
+import { currentCategory, currentOrderCategory } from "./former-names.js";
+import type { DeviceData, DeviceOrder, EquipmentType } from "./types.js";
 
 const TYPES = Object.keys(EQUIPMENT_CONTRACTS) as EquipmentType[];
+
+/** What the category does not say, and the rest of the device does. */
+const TOLD_BY_THE_DEVICE: ReadonlySet<string> = new Set([
+  // The state beside an on/off order, from a plugin that gives it no category.
+  "data generic: esphome switch/relay",
+  // A Somfy RTS relay: one impulse, for a gate or a light.
+  "order gate_trigger: somfy-rts gate/gate_trigger",
+  // Stored as `operation_mode` on the binding: only the type tells (`former-names.ts`).
+  "data appliance_state: polytropic_master heat pump/mode",
+  // The total of one panel of a micro-inverter, found by its channel.
+  "data generic: apsystems micro-inverter/ch1_energy_total",
+]);
+
+interface Published {
+  devices: Record<string, { data: DeviceData[]; orders?: DeviceOrder[] }>;
+}
+
+/** Every device the published plugins declare, as Sowel stores it. */
+const DEVICES: PlannableDevice[] = Object.entries(
+  JSON.parse(
+    readFileSync(new URL("./__fixtures__/plugin-declarations.json", import.meta.url), "utf8"),
+  ) as Record<string, Published>,
+).flatMap(([plugin, { devices }]) =>
+  Object.entries(devices).map(([name, d]) => ({
+    id: name,
+    name: `${plugin} ${name}`,
+    data: d.data.map((x) => ({ ...x, id: x.key, category: currentCategory(x.category, x.type) })),
+    orders: (d.orders ?? []).map((x) => ({
+      ...x,
+      id: x.key,
+      category: currentOrderCategory(x.category),
+    })),
+  })),
+);
 
 /**
  * Released with 1.109.0. Recipes, modes, buttons, charts and notifications name
@@ -82,6 +118,22 @@ describe("equipment contracts (spec 271)", () => {
       const names = roles.filter((r) => r[side]).map((r) => r.role);
       expect(new Set(names).size).toBe(names.length);
     }
+  });
+
+  it.each(TYPES)("%s binds nothing outside its contract, on any published device", (type) => {
+    const data = contractData(type) as readonly string[];
+    const orders = contractOrders(type) as readonly string[];
+    const { extras } = EQUIPMENT_CONTRACTS[type];
+    const strays = DEVICES.flatMap((device) =>
+      computeBindingPlan([device], type)
+        .filter(({ kind, category = "generic" }) =>
+          kind === "data"
+            ? !data.includes(category)
+            : extras !== "all" && !orders.includes(category),
+        )
+        .map((b) => `${b.kind} ${b.category ?? "without a category"}: ${device.name}/${b.key}`),
+    );
+    expect(strays.filter((stray) => !TOLD_BY_THE_DEVICE.has(stray))).toEqual([]);
   });
 
   it("gives an unknown type nothing", () => {

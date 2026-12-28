@@ -128,6 +128,17 @@ describe("isStaleBinding", () => {
 
 // ─── deriveEquipmentStatus ──────────────────────────────────────────────
 
+describe("the voltage and the current of a meter (spec 271)", () => {
+  const old = "2026-05-26 08:00:00Z";
+  it.each(["voltage", "current"] as const)("%s says nothing of a meter's health", (category) => {
+    for (const type of ["energy_meter", "main_energy_meter", "energy_production_meter"]) {
+      expect(isStaleBinding(category, old, NOW, "number", type), type).toBe(false);
+      expect(isStaleBinding("power", old, NOW, "number", type), type).toBe(true);
+    }
+    expect(isStaleBinding(category, old, NOW, "number", "solar_panel")).toBe(true);
+  });
+});
+
 describe("deriveEquipmentStatus", () => {
   it("returns 'offline' when there are no bindings at all", () => {
     const result = deriveEquipmentStatus([], new Map(), NOW);

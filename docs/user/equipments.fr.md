@@ -536,6 +536,8 @@ Ouvrez **Configuration > Liaisons** sur la page de détail. Quand il manque quel
 
 Rien n'est ajouté tant que vous n'avez pas confirmé : une valeur que vous aviez retirée volontairement ne revient que si vous le demandez. Sur un device multi-canal, seul le canal déjà utilisé par cet équipement est proposé.
 
+**Ce qu'un équipement consomme.** Une lumière, une pompe, une VMC ou une vanne créée sur un relais qui mesure prend aussi sa puissance, son énergie, sa tension et son courant, quand le relais ne commande qu'une chose et qu'aucun autre équipement ne les compte déjà. Un compteur d'énergie sur le même relais n'est plus nécessaire : si vous en créez un, indiquez-le avec **Déjà compté par**, sinon la consommation compte deux fois. Un équipement créé avant Sowel 1.110.0 n'est pas modifié : ajoutez-les ici si vous voulez voir sa consommation sur sa page et dans la répartition de l'énergie. Il en va de même pour la batterie d'un volet et pour l'humidité d'un thermostat, qui compte alors dans la moyenne de sa pièce.
+
 Si vous ne voulez jamais les commandes d'un appareil, une prise avec mesure par exemple, activez **Mesures seules** sur sa page, dans **Administration > Appareils** : elles ne sont plus proposées. Voir [Measures only](devices.md#measures-only) (en anglais).
 
 ### Historisation

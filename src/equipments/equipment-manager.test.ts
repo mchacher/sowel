@@ -1868,7 +1868,8 @@ describe("EquipmentManager", () => {
         const byAlias = Object.fromEntries(eq.dataBindings.map((b) => [b.alias, b]));
         // `state` is the TV's own, never the relay of the plug.
         expect(byAlias.state).toMatchObject({ key: "onoff", category: "on_off_state" });
-        expect(Object.keys(byAlias).filter((a) => /^(state_|voltage)/.test(a))).toEqual([]);
+        expect(Object.keys(byAlias).filter((a) => a.startsWith("state_"))).toEqual([]);
+        expect(byAlias.voltage).toMatchObject({ type: "number", category: "voltage" });
         expect(byAlias.power).toMatchObject({ type: "number", category: "power" });
         expect(byAlias.energy).toMatchObject({ type: "number", category: "energy" });
         // Both commands are bound: the TV's is `state`, whatever was chosen first.

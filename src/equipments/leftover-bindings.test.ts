@@ -71,15 +71,39 @@ describe("leftovers", () => {
     ]);
   });
 
-  it.each(["heater", "water_valve"] as const)("a %s keeps what its plug measures", (type) => {
+  it("a heater on several relays keeps what they measure together", () => {
+    const two = device(
+      "two",
+      [["left", "on_off_state"], ["power", "power"], ["energy", "energy"], ["boot"]],
+      [["left", "toggle_power"], ["right", "toggle_power"], ["boot"]],
+    );
+    const measures = (refused?: string[]) =>
+      left("heater", [two], refused).filter((b) => b.startsWith("data"));
+    expect(measures()).toEqual(["data power <- two.power", "data energy <- two.energy"]);
+    expect(measures(["two.power"])).toEqual(["data energy <- two.energy"]);
+  });
+
+  it("a heater keeps what its plug measures, as before, unless it is counted elsewhere", () => {
     const plug = device(
       "plug",
       [["state", "on_off_state"], ["power", "power"], ["energy", "energy"], ["boot"]],
       [["state", "toggle_power"], ["boot"]],
     );
-    expect(left(type, [plug])).toEqual(["data power <- plug.power", "data energy <- plug.energy"]);
-    expect(left(type, [plug], ["plug.power"])).toEqual(["data energy <- plug.energy"]);
+    expect(left("heater", [plug])).toEqual([
+      "data power <- plug.power",
+      "data energy <- plug.energy",
+    ]);
+    expect(left("heater", [plug], ["plug.power", "plug.energy"])).toEqual([]);
   });
+
+  it.each(["heater", "water_valve", "ev_charger"] as const)(
+    "a %s never takes the order that moves a shutter or a gate",
+    (type) => {
+      const shutter = device("s", [], [["state", "shutter_move"], ["boot"]]);
+      const gate = device("g", [], [["R1", "gate_trigger"]]);
+      expect(left(type, [shutter, gate])).toEqual(["order boot <- s.boot"]);
+    },
+  );
 
   it("a second name is numbered, and never takes one of the plan", () => {
     const clamp = (id: string) => device(id, [["state"], ["flow"]], []);
@@ -151,6 +175,32 @@ describe("leftovers", () => {
 });
 
 describe("POST /equipments", () => {
+  it("counts what a relay measures once, in the first equipment that uses it", async () => {
+    const house = open("z2mPlug");
+    const post = async (type: EquipmentType) => {
+      const { body } = await house.request("POST", "/equipments", {
+        name: type,
+        type,
+        zoneId: house.zoneId,
+        deviceIds: [house.deviceId("z2mPlug")],
+      });
+      return body as { id: string; dataBindings: { alias: string }[] };
+    };
+    const measures = ({ dataBindings }: { dataBindings: { alias: string }[] }) =>
+      dataBindings
+        .map((b) => b.alias)
+        .filter((a) => /^(power|energy|voltage|current)(_\d+)?$/.test(a))
+        .sort();
+    const four = ["current", "energy", "power", "voltage"];
+    const pump = await post("pool_pump");
+    expect(measures(pump)).toEqual(four);
+    for (const type of ["light_onoff", "vmc", "water_valve"] as const) {
+      expect(measures(await post(type)), type).toEqual([]);
+    }
+    // A type whose job is to measure takes them, as it did.
+    expect(measures(await post("switch"))).toEqual(four);
+  });
+
   const bound = (e: { orderBindings: { alias: string; key: string }[] }) =>
     e.orderBindings.map((b) => `${b.alias} <- ${b.key}`);
 

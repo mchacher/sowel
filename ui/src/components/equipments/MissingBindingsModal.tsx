@@ -2,9 +2,11 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { X, Loader2, LineChart } from "lucide-react";
 import type { DataBindingWithValue, OrderBindingWithDetails } from "../../types";
+import { useEquipments } from "../../store/useEquipments";
 import {
   applyBindingPlan,
   computeMissingBindings,
+  readingsOfOthers,
   fetchDevices,
   type PlannedBinding,
 } from "./bindingUtils";
@@ -60,7 +62,13 @@ export function MissingBindingsModal({
     fetchDevices(deviceIds)
       .then((devices) => {
         if (cancelled) return;
-        const found = computeMissingBindings(devices, equipmentType, dataBindings, orderBindings);
+        const found = computeMissingBindings(
+          devices,
+          equipmentType,
+          dataBindings,
+          orderBindings,
+          readingsOfOthers(useEquipments.getState().equipments, equipmentId),
+        );
         setMissing(found);
         setSelected(new Set(found.map((m) => m.sourceId)));
         setLoading(false);

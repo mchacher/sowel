@@ -221,6 +221,8 @@ Equipment "Spots Cuisine"                                         |
 - `UNIQUE(equipment_id, alias)` -- each alias is unique per Equipment.
 - When `DeviceData.value` changes, the bound alias reflects the new value immediately and `equipment.data.changed` is emitted.
 - `src/shared/binding-plan.ts` decides what a device gives an equipment and under which alias. The creation form, "New bindings available", `POST /equipments` and `PUT /equipments/:id/devices` all use it (spec 267).
+- What a type takes is its contract, `src/shared/equipment-contracts.ts` (spec 271): one per type, each role with its categories. A role marked `ownUse` is what the equipment draws beside its own job (`power`, `energy`, `voltage`, `current` of a light, a pump, a valve...). It is bound only from a device that switches one thing, and only if no other equipment has its `power` or `energy`. A meter or a plug always takes them, since they are its job: created second on the same relay, it counts them again unless `metering_parent_id` says so.
+- An update adds no binding. An existing equipment is offered the readings a contract gained under "New bindings available".
 - The alias is used in zone aggregation (looked up by `category`), recipe slots, MQTT publisher mappings, notification mappings, history queries, and chart series.
 
 ### Historization control { #4-historization-control }

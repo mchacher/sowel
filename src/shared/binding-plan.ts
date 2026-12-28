@@ -22,6 +22,7 @@ import {
   contractData,
   contractNames,
   contractOrders,
+  isOwnUse,
 } from "./equipment-contracts.js";
 import { pilotWireBindingKeys } from "./heater-contract.js";
 import { resolveHistorize } from "./history-defaults.js";
@@ -164,7 +165,11 @@ export function isRelevantOrder(
 ): boolean {
   // Spec 177: one appliance, with no channel to protect. It binds every order.
   if (EQUIPMENT_CONTRACTS[equipmentType as EquipmentType]?.extras === "all") return true;
-  if (ORDER_KEYS[equipmentType as EquipmentType]?.includes(key)) return true;
+  // A key speaks for an order without a category, or for an on/off. The `state` of a
+  // shutter's module is no command of a heater.
+  if (!category || category === "toggle_power") {
+    if (ORDER_KEYS[equipmentType as EquipmentType]?.includes(key)) return true;
+  }
   if (!category || (category === "toggle_power" && ONE_ON_OFF_TYPES.has(equipmentType))) {
     return false;
   }
@@ -188,6 +193,26 @@ export function isRelevantOrder(
 /** The refusal of a change of devices that would leave an equipment with nothing (spec 267). */
 export const NOTHING_TO_BIND =
   "The chosen devices give nothing this equipment can use, so nothing was changed. Choose another device.";
+
+/** Whether another equipment has the consumption this device measures (spec 271). */
+export function isCountedElsewhere(
+  device: Pick<PlannableDevice, "data">,
+  readElsewhere: ReadonlySet<string> | undefined,
+): boolean {
+  return device.data.some(
+    (d) => (d.category === "power" || d.category === "energy") && !!readElsewhere?.has(d.id),
+  );
+}
+
+/** The readings of the other equipments, for `readElsewhere`. */
+export function readingsOfOthers(
+  equipments: readonly { id: string; dataBindings: readonly { deviceDataId: string }[] }[],
+  exceptId?: string,
+): ReadonlySet<string> {
+  return new Set(
+    equipments.flatMap((e) => (e.id === exceptId ? [] : e.dataBindings.map((b) => b.deviceDataId))),
+  );
+}
 
 /** What the plan reads of a device: the core's and the interface's types both have it. */
 export interface PlannableDevice {
@@ -228,6 +253,8 @@ interface PlanOptions {
    * offered as `temperature_2` for no reason the owner can see.
    */
   skipSourceIds?: ReadonlySet<string>;
+  /** Readings the other equipments have: a consumption is not counted twice (spec 271). */
+  readElsewhere?: ReadonlySet<string>;
 }
 
 /**
@@ -264,6 +291,12 @@ export function computeBindingPlan(
 
   const pushData = (device: PlannableDevice, data: DeviceData, base: string) => {
     if (skip?.has(data.id)) return;
+    if (
+      isOwnUse(equipmentType, data.category) &&
+      isCountedElsewhere(device, options.readElsewhere)
+    ) {
+      return;
+    }
     const alias = uniqueAlias(base, usedDataAliases);
     usedDataAliases.add(alias);
     plan.push({
@@ -389,11 +422,16 @@ export function computeBindingPlan(
     // Spec 217 — a pilot-wire heater binds its mode and metering only.
     const pilot =
       equipmentType === "heater" ? pilotWireBindingKeys(device.data, device.orders) : null;
+    const onOffOrders = device.orders.filter((o) => o.category === "toggle_power");
     for (const data of contractFirst(device.data)) {
       const relevant = pilot
         ? pilot.dataKeys.includes(data.key)
         : isRelevantData(data.category, equipmentType);
       if (!relevant) continue;
+      // What a relay with several channels measures belongs to none of them, and
+      // what a pilot wire's relay measures is not the radiator. A clamp is.
+      const notItsOwn = !pilot && onOffOrders.length > (equipmentType === "heater" ? 0 : 1);
+      if (notItsOwn && isOwnUse(equipmentType, data.category)) continue;
       // Spec 264 — not the relay of the plug that meters it.
       if (data.category === "on_off_state" && !bindsOnOffOf(equipmentType, device, devices)) {
         continue;
@@ -406,7 +444,6 @@ export function computeBindingPlan(
     }
     // Spec 267 — a heater or a valve on a relay takes its on/off order whatever
     // its key (Tasmota's `power1`). With several, nothing says which one.
-    const onOffOrders = device.orders.filter((o) => o.category === "toggle_power");
     const takesOnlyOnOff = ONE_ON_OFF_TYPES.has(equipmentType) && onOffOrders.length === 1;
     for (const order of contractFirst(device.orders)) {
       const relevant = pilot
@@ -444,6 +481,7 @@ export function computeMissingBindings(
   equipmentType: string,
   dataBindings: DataBindingWithValue[],
   orderBindings: OrderBindingWithDetails[],
+  readElsewhere?: ReadonlySet<string>,
 ): PlannedBinding[] {
   const boundData = new Set(dataBindings.map((b) => b.deviceDataId));
   const boundOrders = new Set(orderBindings.map((b) => b.deviceOrderId));
@@ -465,8 +503,15 @@ export function computeMissingBindings(
       boundKeys.set(b.deviceId, keys);
     }
     planned = devices.filter((device) => {
-      const keys = boundKeys.get(device.id);
-      if (!keys || keys.size === 0) return false;
+      const keys = new Set(boundKeys.get(device.id));
+      // Spec 271 — a power or a battery added by hand from another module does not make
+      // its relay this equipment's: only the channel's own points do.
+      for (const { key, category } of device.data) {
+        if (isOwnUse(equipmentType, category) || isCoverBattery(equipmentType, category)) {
+          keys.delete(key);
+        }
+      }
+      if (keys.size === 0) return false;
       const candidates = computeBindingCandidates(
         equipmentType as EquipmentType,
         device.data,
@@ -484,6 +529,7 @@ export function computeMissingBindings(
     usedDataAliases: dataBindings.map((b) => b.alias),
     usedOrderAliases: orderBindings.map((b) => b.alias),
     skipSourceIds: new Set([...boundData, ...boundOrders]),
+    readElsewhere,
   });
 }
 
@@ -508,6 +554,10 @@ function ownedCandidate(
   }
   return owned;
 }
+
+/** The battery of the module that moves a shutter: beside its job, like `ownUse`. */
+const isCoverBattery = (type: string, category: string): boolean =>
+  category === "battery" && (type === "shutter" || type === "awning");
 
 /** Return a unique alias: "battery", "battery_2", "battery_3", etc. */
 function uniqueAlias(base: string, used: Set<string>): string {
