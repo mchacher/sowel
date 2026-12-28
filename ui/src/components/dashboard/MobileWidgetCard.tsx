@@ -264,7 +264,7 @@ export function MobileWidgetCard({
   );
 }
 
-/** The on/off button of a phone tile: 44 px, beside the icon. */
+/** The on/off button of a phone tile, beside the icon: 32 px drawn, at least 44 px to touch. */
 function TileSwitch({ on, onToggle }: { on: boolean; onToggle: () => Promise<void> }) {
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
@@ -284,7 +284,7 @@ function TileSwitch({ on, onToggle }: { on: boolean; onToggle: () => Promise<voi
       onClick={() => void toggle()}
       disabled={executing}
       aria-label={t(on ? "controls.turnOff" : "controls.turnOn")}
-      className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-sm border cursor-pointer transition-colors active:scale-[0.97] disabled:opacity-40 ${
+      className={`absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 after:absolute after:-inset-2 after:content-[''] flex items-center justify-center rounded-sm border cursor-pointer transition-colors active:scale-[0.97] disabled:opacity-40 ${
         on
           ? "border-active text-active-ink bg-active-bg"
           : "border-border bg-surface text-text-secondary"
