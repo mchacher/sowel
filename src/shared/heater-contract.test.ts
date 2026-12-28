@@ -92,7 +92,7 @@ describe("pilotWireBindingKeys (spec 217)", () => {
           { key: "pilot_wire_mode", category: "pilot_wire_mode" },
         ],
         [
-          { key: "state", category: "light_toggle" },
+          { key: "state", category: "toggle_power" },
           { key: "power_on_behavior" },
           { key: "pilot_wire_mode", category: "set_pilot_wire_mode" },
         ],
@@ -112,7 +112,7 @@ describe("heaterModeOrder (spec 218)", () => {
   });
   const toggle = (enumValues?: string[]) => ({
     alias: "state",
-    category: "light_toggle",
+    category: "toggle_power",
     enumValues,
   });
 
@@ -167,7 +167,7 @@ describe("heaterModeOrder (spec 218)", () => {
 describe("zoneHeaterModes (spec 218)", () => {
   const relayHeater = (value: unknown) => ({
     data: [relay(value)],
-    orders: [{ alias: "state", category: "light_toggle" }],
+    orders: [{ alias: "state", category: "toggle_power" }],
   });
   const pilotHeater = (value: unknown, enumValues?: string[]) => ({
     data: [mode(value)],

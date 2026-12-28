@@ -1,4 +1,4 @@
-import type { EquipmentWithDetails, OrderBindingWithDetails, OrderCategory } from "../../../types";
+import type { EquipmentWithDetails, OrderBindingWithDetails } from "../../../types";
 import { findDataByCategory, findOrderByCategory } from "../../equipments/bindingUtils";
 import { formatDuration } from "../../../lib/format";
 
@@ -12,10 +12,9 @@ import { formatDuration } from "../../../lib/format";
  */
 export function findToggleBinding(
   bindings: readonly OrderBindingWithDetails[],
-  categories: readonly OrderCategory[],
 ): OrderBindingWithDetails | undefined {
   const binding =
-    findOrderByCategory(bindings, categories, ["state"]) ??
+    findOrderByCategory(bindings, ["toggle_power"], ["state"]) ??
     bindings.find((ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"));
   if (!binding) return undefined;
   return binding.type === "enum" || binding.type === "boolean" ? binding : undefined;

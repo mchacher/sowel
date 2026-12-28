@@ -286,7 +286,7 @@ const light = (over: Partial<EquipmentWithDetails> = {}) =>
   makeEquipment("light_onoff", [], {
     name: "Circulation - Escalier Piscine",
     dataBindings: [dataBinding("state", "OFF", { category: "on_off_state" })],
-    orderBindings: [orderBinding("state", { category: "light_toggle", enumValues: ["ON", "OFF"] })],
+    orderBindings: [orderBinding("state", { category: "toggle_power", enumValues: ["ON", "OFF"] })],
     ...over,
   });
 

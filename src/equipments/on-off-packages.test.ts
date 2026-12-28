@@ -2,12 +2,12 @@ import Database from "better-sqlite3";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventBus } from "../core/event-bus.js";
 import { createLogger } from "../core/logger.js";
 import { DeviceManager, type DiscoveredDevice } from "../devices/device-manager.js";
 import type { PackageManager } from "../packages/package-manager.js";
-import { isAnyLightOn } from "../recipes/engine/light-helpers.js";
+import { isAnyLightOn, turnOffLights } from "../recipes/engine/light-helpers.js";
 import type { RecipeContext } from "../recipes/engine/recipe.js";
 import { RecipeManager } from "../recipes/engine/recipe-manager.js";
 import { RecipeLoader } from "../recipes/recipe-loader.js";
@@ -17,6 +17,7 @@ import { ZoneAggregator } from "../zones/zone-aggregator.js";
 import { ZoneManager } from "../zones/zone-manager.js";
 import type { SunlightManager } from "../zones/sunlight-manager.js";
 import { EquipmentManager } from "./equipment-manager.js";
+import { supportedIntents } from "./intent-handlers.js";
 
 // Spec 264 — a user updates Sowel and none of the packages, or the packages
 // first, or restores an older backup: the house must be the same. Everything
@@ -30,10 +31,13 @@ interface Shape {
   orders: Point[];
 }
 
-/** What the published plugins declare. `ON_OFF` is where the former name was. */
+/** A relay's order, by the package that declares its reading so. */
+const toggleOf = (onOff: string) => (onOff === "on_off_state" ? "toggle_power" : "light_toggle");
+
+/** What the published plugins declare. `onOff` is where the former name was. */
 const relay = (onOff: string): Shape => ({
   data: [["state", onOff, "enum"]],
-  orders: [["state", "light_toggle", "enum"]],
+  orders: [["state", toggleOf(onOff), "enum"]],
 });
 const plug = (onOff: string): Shape => ({
   data: [
@@ -41,7 +45,7 @@ const plug = (onOff: string): Shape => ({
     ["power", "power", "number"],
     ["energy", "energy", "number"],
   ],
-  orders: [["state", "toggle_power", "enum"]],
+  orders: [["state", toggleOf(onOff), "enum"]],
 });
 const airConditioner = (onOff: string): Shape => ({
   data: [
@@ -79,8 +83,11 @@ let devices: DeviceManager;
 let equipments: EquipmentManager;
 let zones: ZoneManager;
 let aggregator: ZoneAggregator;
+/** What reached the integration: `device.key=value`. */
+let sent: string[];
 
 beforeEach(() => {
+  sent = [];
   db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   applyMigrations(db);
@@ -90,7 +97,12 @@ beforeEach(() => {
   equipments = new EquipmentManager(
     db,
     bus,
-    { getById: () => undefined } as never,
+    {
+      getById: () => ({ getStatus: () => "connected" }),
+      dispatchOrder: async (_: string, device: { name: string }, key: string, value: unknown) => {
+        sent.push(`${device.name}.${key}=${value}`);
+      },
+    } as never,
     devices,
     logger,
   );
@@ -125,6 +137,12 @@ const readings = (id: string) =>
   equipments
     .getByIdWithDetails(id)!
     .dataBindings.map((b) => `${b.alias}: ${b.category}`)
+    .sort();
+
+const commands = (id: string) =>
+  equipments
+    .getByIdWithDetails(id)!
+    .orderBindings.map((b) => `${b.alias}: ${b.category}`)
     .sort();
 
 const former = "light_state";
@@ -186,8 +204,22 @@ const CASES: [string, EquipmentType, (onOff: string) => Shape[], string, string[
 
 describe("a plugin not updated yet (spec 264)", () => {
   it.each(CASES)("%s is the same as with an updated one", (_, type, shapes, old, expected) => {
-    expect(readings(build("Old", type, ...shapes(old)).id)).toEqual(expected);
-    expect(readings(build("New", type, ...shapes("on_off_state")).id)).toEqual(expected);
+    const before = build("Old", type, ...shapes(old)).id;
+    const after = build("New", type, ...shapes("on_off_state")).id;
+    expect(readings(before)).toEqual(expected);
+    expect(readings(after)).toEqual(expected);
+    expect(commands(before)).toEqual(commands(after));
+  });
+
+  it("a pump, bound to a relay of any plugin, has the one on/off order", () => {
+    expect(commands(build("Pump", "pool_pump", relay(former)).id)).toEqual(["state: toggle_power"]);
+  });
+
+  it("all the lamps of a room switch, one by one or by the zone", async () => {
+    const lamp = build("Lamp", "light_onoff", relay(former));
+    await equipments.executeOrder(lamp.id, "state", "ON");
+    await equipments.executeZoneOrder([lamp.zoneId], "allLightsOff");
+    expect(sent).toEqual(["Lamp 0.state=ON", "Lamp 0.state=OFF"]);
   });
 
   it("updated after Sowel, then rolled back, changes nothing on the equipment", () => {
@@ -213,6 +245,90 @@ describe("a plugin not updated yet (spec 264)", () => {
   });
 });
 
+// The relay of a plug and the machine it feeds now have the same order: cutting
+// the plug would cut a compressor's mains, or a TV's.
+describe("a machine bound with the plug that meters it (spec 264)", () => {
+  it.each([
+    ["plug chosen first", (n: string) => [plug(n), airConditioner("power")], "PAC 1"],
+    ["plug chosen last", (n: string) => [airConditioner("power"), plug(n)], "PAC 0"],
+  ])("the zone switches the air conditioner, not its plug: %s", async (_, shapes, unit) => {
+    for (const name of [former, "on_off_state"]) {
+      sent.length = 0;
+      const pac = build("PAC", "thermostat", ...shapes(name));
+      await equipments.executeZoneOrder([pac.zoneId], "allThermostatsPowerOff");
+      expect(sent).toEqual([`${unit}.power=false`]);
+      equipments.delete(pac.id);
+    }
+  });
+
+  it("also when it was bound by hand, the plug before the unit", async () => {
+    const pac = equipments.create({
+      name: "PAC",
+      type: "thermostat",
+      zoneId: zones.create({ name: "Séjour" }).id,
+    });
+    const order = (id: string) => devices.getByIdWithDetails(id)!.orders[0].id;
+    const unit = announce("Unit", airConditioner("power"));
+    equipments.addOrderBinding(pac.id, order(announce("Plug", plug(former))), "plug");
+    equipments.addOrderBinding(pac.id, order(unit), "power");
+    const setpoint = devices.getByIdWithDetails(unit)!.data.find((d) => d.category === "setpoint")!;
+    equipments.addDataBinding(pac.id, setpoint.id, "setpoint");
+    expect(commands(pac.id)).toEqual(["plug: undefined", "power: toggle_power"]);
+    await equipments.executeZoneOrder([pac.zoneId], "allThermostatsPowerOff");
+    expect(sent).toEqual(["Unit.power=false"]);
+  });
+
+  it("`state` is the TV's own order, whichever was chosen first", async () => {
+    const eq = build("TV", "media_player", plug(former), tv("power"));
+    expect(commands(eq.id)).toEqual([
+      "mute: toggle_mute",
+      "state: toggle_power",
+      "state_2: undefined",
+    ]);
+    await equipments.executeOrder(eq.id, "state", true);
+    expect(sent).toEqual(["TV 1.power=true"]);
+    // The plug's is still there for who asks for it.
+    await equipments.executeOrder(eq.id, "state_2", "OFF");
+    expect(sent).toEqual(["TV 1.power=true", "TV 0.state=OFF"]);
+  });
+
+  // A SUPLA thermostat has a setpoint and nothing to switch it.
+  it.each([former, "on_off_state"])(
+    "a machine that has no on/off of its own is not switched by its plug (%s)",
+    async (name) => {
+      const setpoint: Shape = {
+        data: [["target", "setpoint", "number"]],
+        orders: [["target", "set_setpoint", "number"]],
+      };
+      const volume: Shape = { data: [["level", "media_volume", "number"]], orders: [] };
+      const heating = build("Heating", "thermostat", setpoint, plug(name));
+      await equipments.executeZoneOrder([heating.zoneId], "allThermostatsPowerOff");
+      const soundbar = build("Soundbar", "media_player", plug(name), volume);
+      for (const eq of [heating, soundbar]) {
+        const details = equipments.getByIdWithDetails(eq.id)!;
+        expect(details.orderBindings.map((o) => o.category)).not.toContain("toggle_power");
+        expect(supportedIntents(details).map((i) => i.intent)).not.toContain("turn_off");
+      }
+      expect(commands(soundbar.id)).toEqual(["state_2: undefined"]);
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("a thermostat bound by hand to its on/off alone is still switched", async () => {
+    const zoneId = zones.create({ name: "Cave" }).id;
+    const pac = equipments.create({ name: "PAC", type: "thermostat", zoneId });
+    const unit = devices.getByIdWithDetails(announce("Unit", airConditioner("power")))!;
+    equipments.addOrderBinding(pac.id, unit.orders.find((o) => o.key === "power")!.id, "power");
+    await equipments.executeZoneOrder([zoneId], "allThermostatsPowerOff");
+    expect(sent).toEqual(["Unit.power=false"]);
+  });
+
+  it("a TV that is only a plug is switched by that plug", async () => {
+    const eq = build("TV", "media_player", plug(former));
+    expect(commands(eq.id)).toEqual(["state: toggle_power"]);
+  });
+});
+
 describe("repairOnOffCategories (spec 264)", () => {
   /** The database as an older Sowel left it. */
   function age() {
@@ -225,6 +341,9 @@ describe("repairOnOffCategories (spec 264)", () => {
     override.run("appliance_state", "state", "thermostat");
     override.run("generic", "on", "washing_machine");
     override.run("solar_state", "solar_state", "water_heater");
+    db.exec(`UPDATE device_orders SET category = 'light_toggle' WHERE type = 'enum';
+             UPDATE order_bindings SET category_override = 'pool_pump_toggle' WHERE equipment_id
+               IN (SELECT id FROM equipments WHERE type = 'pool_pump');`);
   }
 
   it("a house stored by an older Sowel reads like a new one, at once and for good", () => {
@@ -232,6 +351,7 @@ describe("repairOnOffCategories (spec 264)", () => {
       build("Lamp", "light_onoff", relay("on_off_state")),
       build("Washer", "washing_machine", plug("on_off_state"), washer("on_off_state")),
       build("TV", "media_player", tv("on_off_state")),
+      build("Pump", "pool_pump", relay("on_off_state")),
     ];
     // Bound as the interface does: `state`, beside the watts of a clamp.
     const pac = equipments.create({
@@ -246,17 +366,23 @@ describe("repairOnOffCategories (spec 264)", () => {
     equipments.addDataBinding(heater.id, solar.data[0].id, "solar_state");
 
     const all = [...house, pac, heater].map((e) => e.id);
-    const expected = all.map(readings);
+    const state = (id: string) => [readings(id), commands(id)];
+    const expected = all.map(state);
     expect(readings(heater.id)).toContain("solar_state: solar_state");
 
     age();
-    expect(all.map(readings)).not.toEqual(expected);
     expect(readings(pac.id)).toEqual(["state: appliance_state"]);
+    expect(commands(house[0].id)).toEqual(["state: light_toggle"]);
+    expect(commands(house[3].id)).toEqual(["state: pool_pump_toggle"]);
     equipments.repairOnOffCategories();
-    expect(all.map(readings)).toEqual(expected);
-    const stored = db.prepare("SELECT * FROM data_bindings ORDER BY id").all();
+    expect(all.map(state)).toEqual(expected);
+    const stored = () =>
+      ["data_bindings", "order_bindings", "device_data", "device_orders"].map((table) =>
+        db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(),
+      );
+    const once = stored();
     equipments.repairOnOffCategories();
-    expect(db.prepare("SELECT * FROM data_bindings ORDER BY id").all()).toEqual(stored);
+    expect(stored()).toEqual(once);
   });
 
   it("leaves watts, and what a machine is doing, alone", () => {
@@ -317,18 +443,21 @@ describe("a recipe package (spec 264)", () => {
   }
 
   it.each([
-    ["for an older Sowel reads the former name", undefined, "light_state"],
-    ["for an older Sowel reads the former name", ">=1.108.0", "light_state"],
-    ["for this Sowel reads the current name", ">=1.109.0", "on_off_state"],
-  ])("written %s (%s)", async (_, version, category) => {
+    ["for an older Sowel reads the former names", undefined, "light_state", "light_toggle"],
+    ["for an older Sowel reads the former names", ">=1.108.0", "light_state", "light_toggle"],
+    ["for this Sowel reads the current names", ">=1.109.0", "on_off_state", "toggle_power"],
+  ])("written %s (%s)", async (_, version, category, order) => {
     const lamp = build("Lamp", "light_onoff", relay("on_off_state"));
     const ctx = await contextOf(version);
     const manager = ctx.equipmentManager;
     expect(manager.getDataBindingsWithValues(lamp.id)[0].category).toBe(category);
     expect(manager.getByIdWithDetails(lamp.id)!.dataBindings[0].category).toBe(category);
     expect(manager.getAllWithDetails()[0].dataBindings[0].category).toBe(category);
-    // The rest of Sowel never sees the former name.
+    expect(manager.getByIdWithDetails(lamp.id)!.orderBindings[0].category).toBe(order);
+    expect(manager.getOrderBindingsWithDetails(lamp.id)[0].category).toBe(order);
+    // The rest of Sowel never sees the former names.
     expect(readings(lamp.id)).toEqual(["state: on_off_state"]);
+    expect(commands(lamp.id)).toEqual(["state: toggle_power"]);
   });
 
   it("written for an older Sowel publishes under the current name", async () => {
@@ -350,5 +479,8 @@ describe("a recipe package (spec 264)", () => {
     expect(isAnyLightOn([lamp.id], ctx)).toBe(false);
     devices.updateDeviceData("test", "Ceiling", { state: "ON" });
     expect(isAnyLightOn([lamp.id], ctx)).toBe(true);
+    equipments.addOrderBinding(lamp.id, device.orders[0].id, "ceiling");
+    expect(turnOffLights([lamp.id], ctx)).toEqual([]);
+    await vi.waitFor(() => expect(sent).toEqual(["Ceiling.state=OFF"]));
   });
 });

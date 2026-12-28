@@ -178,7 +178,7 @@ describe("getMobileClickAction", () => {
         key: "state",
         type: "enum",
         enumValues: ["ON", "OFF"],
-        category: "light_toggle",
+        category: "toggle_power",
       } as EquipmentWithDetails["orderBindings"][number];
       const mainState = {
         ...solarState,
@@ -255,7 +255,7 @@ describe("mobile tap table (spec 196)", () => {
     alias: "state",
     type: "enum",
     enumValues: ["ON", "OFF"],
-    category: "light_toggle",
+    category: "toggle_power",
   } as EquipmentWithDetails["orderBindings"][number];
   const gateOrder = (enumValues?: string[]) =>
     ({

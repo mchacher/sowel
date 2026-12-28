@@ -27,7 +27,7 @@ function valve(key: string): EquipmentWithDetails {
         deviceName: "Relay",
         key,
         type: "enum",
-        category: "valve_toggle",
+        category: "toggle_power",
         enumValues: ["ON", "OFF"],
       },
     ] as EquipmentWithDetails["orderBindings"],

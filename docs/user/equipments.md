@@ -222,11 +222,11 @@ Sessions start when this feature is installed: earlier months are not rebuilt. E
 | ---------------- | ---------------------------------------- | ------------------------------------------------------------ |
 | **Media Player** | Power on/off, volume, mute, input source | power state, volume level, mute, current input, picture mode |
 
-**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, and the on/off button may then cut the power of the TV. Remove that command and keep the measures:
+**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, remove that command and keep the measures:
 
 1. Open the TV's page and unfold **Bindings**.
 2. Under **Commands**, find the line that names the plug and click the unlink icon at its end. It appears when the mouse is over the line. The plug's measures, under **Data**, stay bound.
-3. If the plug had taken the alias `state`, the TV's own command is there as `state_2`. Remove it too, then use **Add** to bind it again with the alias `state`.
+3. On a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove it too, then use **Add** to bind it again with the alias `state`.
 
 ### Appliances
 

@@ -404,7 +404,7 @@ Specs are grouped by theme and annotated with status:
 | 256 | A remote control for media players                       | 🟡     | A media player's tile opens a panel: source, volume, channel, arrows or digits, playback; its button still switches it. Generic contract by category (`media_key`, `media_channel`), `on_off_state` for any equipment. Amends 149 (#1552). Unreleased.          |
 | 257 | Motorised window equipment type                          | 🟡     | New `window` EquipmentType for motorised windows (Velux), sibling of `shutter` like spec 190's door, with `windowsOpen`/`windowsTotal`, zone commands `allWindowsOpen/Stop/Close` and a `windows` widget family. Unreleased.                                    |
 | 258 | Home battery                                             | 🚧     | New `home_battery` type (`battery_power`, `home_battery_level`), ranked in the surplus arbiter, counted apart in consumption, costs, Bilan, EV sessions and Live (`splitHomeFlows`), with a simulated house as test bench (#1593). Unreleased.                  |
-| 264 | One on/off category for every equipment                  | 🟡     | `on_off_state` replaces `light_state` and the boolean `power` on every equipment, lamps included; older plugins, recipes, Solite boxes and backups are translated in `legacy-on-off.ts` alone (#1613). Amends 176, 246, 256. Unreleased.                        |
+| 264 | One on/off category for every equipment                  | 🟡     | `on_off_state` replaces `light_state` and a boolean `power`, `toggle_power` replaces `light_toggle`, on every equipment; older plugins, recipes, boxes and backups are translated in `legacy-on-off.ts` (#1613). Amends 176, 246, 256. Unreleased.              |
 
 ---
 

@@ -40,7 +40,7 @@ import {
   MEDIA_PLAYER_ORDER_CATEGORIES,
   mediaPlayerAlias,
 } from "../../lib/media-player-contract";
-import { bindsOnOffOf } from "../../lib/own-on-off";
+import { bindsOnOffOf, plugRelayAlias } from "../../lib/own-on-off";
 import { resolveHistorize } from "../../lib/history-defaults";
 
 // ============================================================
@@ -112,7 +112,7 @@ export function findMainOnOffOrder<T extends MinimalOrderBinding & { type?: stri
   bindings: readonly T[],
 ): T | undefined {
   return (
-    findOrderByCategory(bindings, ["light_toggle", "toggle_power"], ["state"]) ??
+    findOrderByCategory(bindings, ["toggle_power"], ["state"]) ??
     bindings.find(
       (b) =>
         b.alias !== "solar" &&
@@ -383,7 +383,7 @@ const BIND_ALL_ORDER_TYPES: ReadonlySet<EquipmentType> = new Set<EquipmentType>(
 const RELEVANT_ORDER_CATEGORIES: Partial<Record<EquipmentType, OrderCategory[]>> = {
   camera: ["set_camera_monitoring"],
   // Spec 182 — start/stop and the charging current, whatever the plugin's keys.
-  ev_charger: ["toggle_power", "light_toggle", "set_ev_charge_current"],
+  ev_charger: ["toggle_power", "set_ev_charge_current"],
   // Spec 217 — the pilot-wire mode, whatever the plugin's key.
   heater: ["set_pilot_wire_mode"],
   // Spec 234 — a motion sensor's sensitivity, whatever the plugin's key.
@@ -444,10 +444,7 @@ const STANDARD_ALIASES: Record<string, Record<string, string>> = {
  * per-type key map above, then to the raw key.
  */
 export const ORDER_CATEGORY_ALIASES: Record<string, string> = {
-  light_toggle: "state",
   toggle_power: "state",
-  valve_toggle: "state",
-  pool_pump_toggle: "state",
   shutter_move: "state",
   pool_cover_move: "state",
   set_shutter_position: "position",
@@ -481,14 +478,14 @@ const DATA_CATEGORY_ALIASES: Record<string, string> = {
  *   temperature, aliased `water_temperature`. The core gives the binding the
  *   category `temperature_water`, which keeps it out of the zone's average
  *   (spec 245).
- * - Spec 150: on a gate, an on/off relay order (light_toggle/toggle_power,
- *   e.g. a Zigbee dry-contact like the SONOFF MINI-ZBD) is the gate command.
+ * - Spec 150: on a gate, an on/off relay order (toggle_power, e.g. a Zigbee
+ *   dry-contact like the SONOFF MINI-ZBD) is the gate command.
  *   GateControl only reacts to the `command` alias; without this override the
  *   global ORDER_CATEGORY_ALIASES would alias it `state`.
  */
 const TYPE_CATEGORY_ALIASES: Partial<Record<EquipmentType, Record<string, string>>> = {
   water_heater: { temperature: "water_temperature", temperature_water: "water_temperature" },
-  gate: { light_toggle: "command", toggle_power: "command" },
+  gate: { toggle_power: "command" },
   // ThermostatCard drives its toggle through the `power` order alias;
   // without this override the global ORDER_CATEGORY_ALIASES would alias a
   // toggle_power order `state` and the card would lose its power button on
@@ -783,10 +780,15 @@ export function computeBindingPlan(
         ? pilot.orderKeys.includes(order.key)
         : isRelevantOrder(order.key, equipmentType, order.category);
       if (!relevant) continue;
+      // Spec 264 — the plug's relay never takes the alias of the machine's own order.
+      const plugRelay =
+        order.category === "toggle_power" && !bindsOnOffOf(equipmentType, device, devices);
       pushOrder(
         device,
         order,
-        resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category),
+        plugRelay
+          ? plugRelayAlias(equipmentType)
+          : resolveAlias(order.key, equipmentType, ORDER_CATEGORY_ALIASES, order.category),
       );
     }
   }
