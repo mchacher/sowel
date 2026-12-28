@@ -242,6 +242,9 @@ describe("the stored series with a battery", () => {
   };
   it.each(Object.entries(EVERY_DAY))("%s", (_name, options) => {
     const house = sim(options);
+    house.bus.onType("equipment.home_battery.changed", () => {
+      throw new Error("a true power was refused");
+    });
     house.runUntil(24).stop();
     check(house);
     const truth = house.truthTotal();
@@ -366,6 +369,73 @@ describe("the stored series with a battery", () => {
     expect([...discharged.keys()].some(hours(10.2, 10.99))).toBe(false);
     // The bill does not depend on the battery's readings.
     // Little is bought: a tick falling in the next minute weighs a few Wh.
+    within(house.stored(GRID, "grid_hp") + house.stored(GRID, "grid_hc"), bought(house), 8);
+    expect(house.rewrittenPoints()).toEqual([]);
+  });
+
+  it("the meter on its cable offline for an hour, alone: two minutes held, then nothing", () => {
+    const house = sim({
+      battery: {
+        ...BIG,
+        soc: 0.9,
+        silent: [{ fromH: 10, toH: 11 }],
+        offlineWhenSilent: true,
+        silentPart: "power",
+      },
+    });
+    house.runUntil(24).stop();
+    const minutes = [...house.series(BATTERY, "discharged").keys()];
+    expect(minutes.some(hours(10.05, 10.99))).toBe(false);
+    within(house.stored(GRID, "grid_hp") + house.stored(GRID, "grid_hc"), bought(house), 8);
+  });
+
+  it("its own device offline for an hour, the meter still read: nothing is lost", () => {
+    const house = sim({
+      battery: {
+        ...BIG,
+        soc: 0.9,
+        silent: [{ fromH: 10, toH: 11 }],
+        offlineWhenSilent: true,
+        silentPart: "level",
+      },
+    });
+    house.runUntil(24).stop();
+    const truth = house.truthTotal();
+    within(house.stored(BATTERY, "discharged"), truth.discharged * BATTERY_GAIN, 0.2);
+  });
+
+  it.each([8, 9, 12])(
+    "a true charge at its limit is stored whole when the panels' meter is stuck from %s:00",
+    (fromH) => {
+      const house = sim({
+        solarW: clearDay(5000),
+        battery: { capacityWh: 40_000, soc: 0.1, maxChargeW: 2000 },
+        settings: { "energy.arbiter.enabled": "false" },
+        meters: { solar: { frozen: [{ fromH, toH: 15 }] } },
+      });
+      house.runUntil(24).stop();
+      const truth = house.truthTotal(hours(fromH + 1.1, 24)).charged * BATTERY_GAIN;
+      within(sum(house.series(BATTERY, "charged"), hours(fromH + 1.1, 24)), truth, 0.5);
+    },
+  );
+
+  it.each(["true", "false"])("a charge frozen at noon, arbiter on: %s", (enabled) => {
+    const house = sim({
+      solarW: clearDay(5000),
+      battery: { ...BIG, capacityWh: 30_000 },
+      meters: { battery: { frozen: [{ fromH: 12, toH: 24 }] } },
+      settings: { "energy.arbiter.enabled": enabled },
+    });
+    house.runUntil(24).stop();
+    const charged = [...house.series(BATTERY, "charged").keys()];
+    // Believed as long as the sun can give it, then no longer counted.
+    expect(charged.some(hours(12, 14))).toBe(true);
+    expect(charged.some(hours(19, 24))).toBe(false);
+    // The house is short of what the battery gave, never charged with a false kWh.
+    const evening = hours(20, 24);
+    const stored = sum(house.series(GRID, "energy"), evening);
+    expect(stored).toBeLessThanOrEqual(house.truthTotal(evening).house);
+    // The bill is what the meter bought.
     within(house.stored(GRID, "grid_hp") + house.stored(GRID, "grid_hc"), bought(house), 8);
     expect(house.rewrittenPoints()).toEqual([]);
   });

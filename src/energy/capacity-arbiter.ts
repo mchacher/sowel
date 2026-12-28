@@ -41,8 +41,7 @@ import {
 } from "./arbiter-balance.js";
 import { buildLoadTimelines, sustainedAfter } from "./arbiter-timeline.js";
 import { RETRY_CHANNEL } from "../equipments/order-confirmation-tracker.js";
-import { BatteryPlausibility, isImpossibleBatteryPower } from "./battery-plausibility.js";
-import { countsLocalProduction } from "../equipments/metering.js";
+import { findArbiterMeter } from "./household-inputs.js";
 import {
   HOME_BATTERY_OFFLINE_GRACE_MS,
   readHomeBattery,
@@ -55,12 +54,7 @@ import {
   parseArbiterPriority,
   rankedLoads,
 } from "../shared/home-battery-rank.js";
-import {
-  BUDGET_LEARNING_MS,
-  classifyPowerReading,
-  parseReadingTime,
-  livePowerBindingOf,
-} from "../shared/reading-freshness.js";
+import { livePowerBindingOf } from "../shared/reading-freshness.js";
 import type {
   ArbiterBatteryInfo,
   ArbiterDecision,
@@ -77,8 +71,6 @@ import type {
   CapacitySlack,
   EnergyLoadProfile,
   EngineEvent,
-  Equipment,
-  EquipmentType,
   OrderSource,
 } from "../shared/types.js";
 
@@ -135,7 +127,6 @@ interface ArbiterConfig {
   overrideTtlS: number;
   staleAfterS: number;
   divergenceConfirmS: number;
-  meterEquipmentId: string | null;
   /** Spec 185 — a raise waits for the target to hold this long. */
   modulationRaiseHoldS: number;
   /** Spec 185 — after a budget change, the meter and the load settle. */
@@ -190,16 +181,9 @@ interface BatteryState {
   inverted: boolean;
   /** As of the last sample: at each report and each evaluation. */
   reading: HomeBatteryReading;
-  plausibility: BatteryPlausibility;
   /** Smoothed power, null while there is no fresh reading. */
   emaW: number | null;
   emaAt: number;
-}
-
-interface SolarMeter {
-  id: string;
-  type: EquipmentType;
-  behindSubmeter: boolean;
 }
 
 interface RevokeWatchdog {
@@ -290,10 +274,6 @@ export class CapacityArbiter {
   private meterAlias: string | null = null;
   private emaPowerW: number | null = null; // signed, +import / −export
   private lastMeterAt: number | null = null;
-  /** The reading itself, not averaged. */
-  private lastMeterW = 0;
-  /** Spec 258: what measures the sun. Empty without a battery. */
-  private solarMeters: SolarMeter[] = [];
 
   /** Spec 258: the enabled home battery, null in a house without one. */
   private battery: BatteryState | null = null;
@@ -500,7 +480,6 @@ export class CapacityArbiter {
       modulationSettleS: num("modulationSettleS", 90),
       budgetJournalStepW: num("budgetJournalStepW", 1000),
       budgetJournalMinS: num("budgetJournalMinS", 900),
-      meterEquipmentId: this.settings.get(SETTING_PREFIX + "meterEquipmentId") ?? null,
     };
   }
 
@@ -511,11 +490,8 @@ export class CapacityArbiter {
     this.resolveBattery();
     if (wasEnabled && !this.config.enabled) {
       this.revokeAll("disabled");
-      // The battery is no longer followed: what was made of it is void.
-      if (this.battery) {
-        this.battery.emaW = null;
-        this.battery.plausibility = new BatteryPlausibility();
-      }
+      // The battery is no longer followed: its average is void.
+      if (this.battery) this.battery.emaW = null;
       this.emitStatus();
     }
     if (!wasEnabled && this.config.enabled) {
@@ -526,10 +502,7 @@ export class CapacityArbiter {
   }
 
   private resolveMeter(): void {
-    const configured = this.config.meterEquipmentId;
-    const meter = configured
-      ? this.equipments.getById(configured)
-      : (this.equipments.getAll().find((e) => e.type === "main_energy_meter") ?? null);
+    const meter = findArbiterMeter(this.equipments, this.settings);
     const nextId = meter?.id ?? null;
     if (nextId !== this.meterId) {
       this.meterId = nextId;
@@ -560,7 +533,6 @@ export class CapacityArbiter {
     // it does not hold has no rank of its own.
     this.order =
       id === null ? this.config.priority : arbiterOrder(this.config.priority, rankedLoads(all), id);
-    this.solarMeters = id === null ? [] : this.findSolarMeters(all);
     if (
       id !== (this.battery?.equipmentId ?? null) ||
       inverted !== (this.battery?.inverted ?? false)
@@ -572,7 +544,6 @@ export class CapacityArbiter {
               equipmentId: id,
               inverted,
               reading: readHomeBattery(null, Date.now()),
-              plausibility: new BatteryPlausibility(),
               emaW: null,
               emaAt: 0,
             };
@@ -582,40 +553,12 @@ export class CapacityArbiter {
     this.readBattery(Date.now());
   }
 
-  /** The production meters, and the panels wired behind a submeter (spec 195),
-   *  which shows them as a negative draw. */
-  private findSolarMeters(all: readonly Equipment[]): SolarMeter[] {
-    const meters: SolarMeter[] = [];
-    for (const eq of all) {
-      if (!eq.enabled) continue;
-      const { id, type } = eq;
-      if (type === "energy_production_meter") {
-        meters.push({ id, type, behindSubmeter: false });
-      } else if (
-        eq.localProduction &&
-        countsLocalProduction(eq, this.equipments.getDataBindingsWithValues(id))
-      ) {
-        meters.push({ id, type, behindSubmeter: true });
-      }
-    }
-    return meters;
-  }
-
   /** Read the battery's last reported values, without advancing the average. */
   private readBattery(now: number): void {
     const b = this.battery;
     if (!b) return;
     const equipment = this.equipments.getByIdWithDetails(b.equipmentId);
-    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS);
-  }
-
-  /** Recent enough, and not contradicted by the other meters. */
-  private isBatteryFresh(b: BatteryState): boolean {
-    return b.reading.fresh && !b.plausibility.refused;
-  }
-
-  private isBatteryContradicted(b: BatteryState): boolean {
-    return b.reading.fresh && b.plausibility.refused;
+    b.reading = readHomeBattery(equipment, now, HOME_BATTERY_OFFLINE_GRACE_MS, true);
   }
 
   /**
@@ -627,8 +570,7 @@ export class CapacityArbiter {
     const b = this.battery;
     if (!b) return;
     this.readBattery(now);
-    this.checkBatteryPlausible(b, now);
-    if (!this.isBatteryFresh(b)) {
+    if (!b.reading.fresh) {
       b.emaW = null;
       return;
     }
@@ -640,72 +582,6 @@ export class CapacityArbiter {
       b.emaW += (1 - Math.exp(-dt / Math.max(1, this.config.smoothingS))) * (value - b.emaW);
     }
     b.emaAt = now;
-  }
-
-  /** Spec 258: a power the other meters contradict is worth no reading at all. */
-  private checkBatteryPlausible(b: BatteryState, now: number): void {
-    const { powerW, reportedAt, changedAt, fresh } = b.reading;
-    if (!fresh || powerW === null || reportedAt === null || this.isMeterStale(now)) {
-      b.plausibility.pause();
-      return;
-    }
-    const solar = this.solarReading(now);
-    const readings = {
-      batteryW: powerW,
-      gridW: this.lastMeterW,
-      solarW: solar?.watts ?? null,
-      loadW: this.largestLiveDraw(now),
-      unchangedMs: changedAt === null ? null : now - changedAt,
-    };
-    const changed = b.plausibility.update(isImpossibleBatteryPower(readings), {
-      now,
-      oldestReportAt: Math.min(reportedAt, this.lastMeterAt ?? 0, solar?.reportedAt ?? Infinity),
-      changedAt,
-    });
-    if (!changed) return;
-    const context = { equipmentId: b.equipmentId, ...readings };
-    if (b.plausibility.refused) {
-      this.logger.warn(context, "Home battery power contradicts the other meters, ignored");
-    } else {
-      this.logger.info(context, "Home battery power agrees with the other meters again");
-    }
-  }
-
-  /**
-   * The sun as the meters read it now, or null when one of them does not: silent,
-   * or stuck on one value for an hour, as when a battery and its panels go through
-   * the same maker's cloud.
-   */
-  private solarReading(now: number): { watts: number; reportedAt: number } | null {
-    let watts = 0;
-    let oldest = Infinity;
-    for (const { id, type, behindSubmeter } of this.solarMeters) {
-      const power = livePowerBindingOf(this.equipments.getDataBindingsWithValues(id));
-      const reportedAt = parseReadingTime(power?.lastUpdated);
-      const verdict = classifyPowerReading({
-        status: "online", // an offline meter is given its freshness budget
-        value: power?.value,
-        lastUpdated: power?.lastUpdated,
-        lastChanged: power?.lastChanged,
-        equipmentType: type,
-        budgetMs: power?.freshnessBudgetMs ?? BUDGET_LEARNING_MS,
-        now,
-      });
-      if (verdict !== "current" || reportedAt === null) return null;
-      const value = power?.value as number;
-      watts += behindSubmeter ? Math.max(0, -value) : value;
-      oldest = Math.min(oldest, reportedAt);
-    }
-    return oldest === Infinity ? null : { watts, reportedAt: oldest };
-  }
-
-  /** One load only: two flexible loads may share a meter. */
-  private largestLiveDraw(now: number): number {
-    let max = 0;
-    for (const { last, at } of this.liveDraw.values()) {
-      if (now - at <= LIVE_DRAW_FRESH_MS) max = Math.max(max, last);
-    }
-    return max;
   }
 
   /** Drop every hold and baseline built on readings that no longer continue. */
@@ -766,7 +642,6 @@ export class CapacityArbiter {
           this.emaPowerW += alpha * (value - this.emaPowerW);
         }
         this.lastMeterAt = now;
-        this.lastMeterW = value;
         this.evaluate();
       }
       return;
@@ -1600,8 +1475,8 @@ export class CapacityArbiter {
       rank: this.rosterIds().filter((id) => this.sideOf(id) === "above").length + 1,
       powerW: reading.powerW === null ? null : Math.round(reading.powerW),
       level: reading.level,
-      fresh: this.isBatteryFresh(b),
-      contradicted: this.isBatteryContradicted(b),
+      fresh: reading.fresh,
+      contradicted: reading.contradicted,
     };
   }
 
@@ -2940,8 +2815,8 @@ export class CapacityArbiter {
     now: number,
   ): "meter-stale" | "battery-stale" | "battery-contradicted" | null {
     if (this.isMeterStale(now)) return "meter-stale";
-    if (!this.battery || this.isBatteryFresh(this.battery)) return null;
-    return this.isBatteryContradicted(this.battery) ? "battery-contradicted" : "battery-stale";
+    if (!this.battery || this.battery.reading.fresh) return null;
+    return this.battery.reading.contradicted ? "battery-contradicted" : "battery-stale";
   }
 
   private isMeterStale(now: number): boolean {

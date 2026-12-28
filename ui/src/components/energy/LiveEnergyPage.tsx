@@ -20,7 +20,7 @@
 import "../../i18n/energy";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Clock, Snowflake, WifiOff } from "lucide-react";
+import { Clock, Snowflake, TriangleAlert, WifiOff } from "lucide-react";
 import { splitHomeFlows, type HomeFlows } from "../../../../src/shared/home-flows";
 import {
   HOME_BATTERY_COLOR,
@@ -59,6 +59,7 @@ import {
   BALANCE_THRESHOLD_W,
   BALANCE_THRESHOLD_BATTERY_W,
   type LiveHeadline,
+  type LiveHeadlineStale,
 } from "./live-headline";
 import type { FlowHeadline, FlowLinkSpec, FlowNodeSpec, FlowShareBar } from "../flow/flow-geometry";
 import { useStalenessClock } from "../../hooks/useStalenessClock";
@@ -197,6 +198,7 @@ export function LiveEnergyPage() {
               <LiveSubmeterBreakdown
                 house={house}
                 hasMainMeter={gridEqs.length > 0}
+                batterySilent={battery !== null && !battery.fresh}
                 className="order-3 lg:order-none lg:flex-1"
               />
               <PhaseBreakdown gridEquipments={gridEqs} className="order-2 lg:order-none" />
@@ -219,6 +221,13 @@ const SOURCE_LABEL: Record<LiveSource, string> = {
   solar: "energy.live.label.production",
 };
 
+const MODE_ICON = {
+  offline: WifiOff,
+  frozen: Snowflake,
+  contradicted: TriangleAlert,
+  stale: Clock,
+};
+
 /**
  * One line per affected source, each carrying its own age (#854). A grid meter
  * off the network for 20 minutes and a production reading 3 minutes old are
@@ -227,6 +236,7 @@ const SOURCE_LABEL: Record<LiveSource, string> = {
  */
 function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
   const { t } = useTranslation();
+  const Icon = MODE_ICON[entry.mode];
   const source = t(SOURCE_LABEL[entry.source]);
   const when = formatRelative(entry.since, t);
   const key =
@@ -236,7 +246,9 @@ function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
         : "energy.live.sourceOffline"
       : entry.mode === "frozen"
         ? "energy.live.sourceFrozen"
-        : "energy.live.sourceStale";
+        : entry.mode === "contradicted"
+          ? "energy.live.sourceContradicted"
+          : "energy.live.sourceStale";
   return (
     <div
       className={`mb-4 flex items-center gap-2 rounded-md border px-4 py-3 text-small ${
@@ -246,13 +258,7 @@ function StalenessBanner({ entry }: { entry: LiveStalenessEntry }) {
       }`}
       role="status"
     >
-      {entry.mode === "offline" ? (
-        <WifiOff size={16} strokeWidth={1.75} />
-      ) : entry.mode === "frozen" ? (
-        <Snowflake size={16} strokeWidth={1.75} />
-      ) : (
-        <Clock size={16} strokeWidth={1.75} />
-      )}
+      <Icon size={16} strokeWidth={1.75} className="shrink-0" />
       <span className="font-medium">{t(key, { source, when })}</span>
     </div>
   );
@@ -360,7 +366,7 @@ function LiveDiagram({
       ? {
           source: staleEntry.source as "grid" | "solar",
           since: staleEntry.since,
-          mode: staleEntry.mode,
+          mode: staleEntry.mode as LiveHeadlineStale["mode"],
         }
       : null,
   });
@@ -374,7 +380,13 @@ function LiveDiagram({
           balance,
           solarPower !== null,
           t,
-          !silent ? null : battery.reportedAt === null ? "batteryNever" : "batterySilent",
+          !silent
+            ? null
+            : battery.contradicted
+              ? "batteryContradicted"
+              : battery.reportedAt === null
+                ? "batteryNever"
+                : "batterySilent",
           house === null && battery !== null,
         )}
         ariaLabel={
@@ -506,7 +518,9 @@ function LiveDiagram({
 /** The fourth node (spec 258): what the battery does now, and how full it is. */
 function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
   const power = battery.fresh ? nodePower(battery.powerW) : { value: EMPTY, unit: "" };
-  const age = battery.fresh || battery.powerW === null ? "" : formatRelative(battery.reportedAt, t);
+  // The age of a contradicted reading would say that it is a good one.
+  const dated = !battery.fresh && !battery.contradicted && battery.powerW !== null;
+  const age = dated ? formatRelative(battery.reportedAt, t) : "";
   const word = !battery.fresh
     ? age && t("reading.ago", { age })
     : battery.state && homeBatteryStateWord(battery.state, battery.level, t).toLocaleLowerCase();
@@ -600,7 +614,7 @@ function buildHeadline(
   hasSolar: boolean,
   t: Translate,
   /** Why the battery says nothing, null while it reports. */
-  silent: "batterySilent" | "batteryNever" | null,
+  silent: "batterySilent" | "batteryNever" | "batteryContradicted" | null,
   houseUnknown: boolean,
 ): FlowHeadline {
   const neutral = h.kind === "unknown";

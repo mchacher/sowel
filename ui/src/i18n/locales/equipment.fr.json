@@ -160,6 +160,7 @@
   "cameras.notify.minutes_other": "{{count}} minutes",
   "cameras.notify.noDevice": "Vous n'avez activé les notifications sur aucun appareil.",
   "cameras.notify.openAccount": "Ouvrir Mon compte",
+  "homeBattery.contradicted": "Mesure écartée : les autres compteurs la contredisent. Comparez-la avec l'application de la batterie avant d'inverser le sens.",
   "homeBattery.savings": "Ce qu'elle fait économiser : voir le Bilan",
   "homeBattery.wrongSign": "L'application de la batterie dit l'inverse ?",
   "homeBattery.turn": "Inverser le sens",

@@ -621,6 +621,7 @@ describe("handleEvent dispatch", () => {
       equipmentId: "eq-1",
       newStatus: "offline",
     });
+    ws.simulateMessage({ type: "equipment.home_battery.changed", equipmentId: "eq-1" });
     ws.simulateMessage({ type: "mode.created" });
     ws.simulateMessage({ type: "mode.deactivated", modeId: "m1" });
 
@@ -631,6 +632,7 @@ describe("handleEvent dispatch", () => {
     expect(S.zones.handleZoneRemoved).toHaveBeenCalledWith("z1");
     expect(S.equipments.handleEquipmentCreated).toHaveBeenCalled();
     expect(S.equipments.handleEquipmentRemoved).toHaveBeenCalled();
+    expect(S.equipments.handleEquipmentUpdated).toHaveBeenCalledOnce();
     expect(S.equipments.handleEquipmentStatusChanged).toHaveBeenCalledWith("eq-1", "offline");
     expect(S.modes.handleModeEvent).toHaveBeenCalled();
     expect(S.modes.handleModeDeactivated).toHaveBeenCalledWith("m1");

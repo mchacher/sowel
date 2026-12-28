@@ -115,6 +115,35 @@ describe.each(Object.keys(SURFACES))("the home battery on the %s", (surface) => 
     expect(silent).not.toMatch(/1\.9|Charging/);
   });
 
+  it.each(Object.keys(SURFACES))(
+    "%s: shows neither a contradicted power nor its age",
+    (surface) => {
+      const lying = battery(1900, 64, { ageMin: 2 });
+      lying.dataBindings[0].contradicted = true;
+      const shown = text(surface, lying);
+      expect(shown).toContain("No reading");
+      expect(shown).toContain("64%");
+      expect(shown).not.toMatch(/1\.9|min/);
+      expect(shown.includes("the other meters contradict it")).toBe(surface === "page");
+    },
+  );
+
+  it("with its meter offline, keeps the level alone", () => {
+    const lost = battery(1900);
+    lost.status = "degraded";
+    lost.dataBindings[0].deviceOffline = true;
+    expect(text(surface, lost)).toMatch(/No reading.*64%/);
+    expect(text(surface, lost)).not.toMatch(/1\.9/);
+  });
+
+  it("with its own device offline, keeps the power", () => {
+    const lost = battery(1900);
+    lost.status = "degraded";
+    lost.dataBindings[1].deviceOffline = true;
+    expect(text(surface, lost)).toMatch(/1\.9/);
+    expect(text(surface, lost)).not.toContain("64%");
+  });
+
   it("is full at rest from 99.5 %, not while it still charges", () => {
     expect(text(surface, battery(0, 99.5))).toMatch(/Full.*100%/);
     expect(text(surface, battery(0, 99.4))).toContain("At rest");

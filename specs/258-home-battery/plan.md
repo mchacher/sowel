@@ -167,6 +167,10 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 | equipment-manager             | `invertDirection` on a battery                                 | Sign turned once, in the reading and in the event                      |
 | home-battery-integrator       | Direction turned between two readings                          | The minute counts on the right side, whole                             |
 | capacity-arbiter              | Direction turned on a contradicted battery                     | Trusted again at the next reading                                      |
+| home-battery-watch            | True charge at its limit, panels' meter stuck or silent        | Stored whole and shown; the arbiter alone waits                        |
+| home-battery-watch            | Another source of the power, a meter added, replaced or gone   | No verdict left, the pages are told                                    |
+| home-battery-watch            | Grid meter or panels' meter silent after a proof               | The verdict stands                                                     |
+| home-battery-watch            | Inverter at 3 W all night                                      | Read as a night: the verdict stands                                    |
 | HomeBatteryDevices (UI)       | Meter positive or negative, each answer, at rest, silent       | The right direction, or no question                                    |
 | annex-mirror                  | Annex box with a `home_battery`                                | Mirrored as `sensor`, not a submeter                                   |
 | metering                      | `home_battery` with a stray `power` binding                    | Not a submeter                                                         |
@@ -188,6 +192,8 @@ Checked in every scenario: stored consumption within 2 % of what the meters read
 | arbiter-gain-meter            | Granted load during a discharge                                | No gain booked for that part                                           |
 | ev-session-tracker            | Car charged from the battery, from the sun, from both          | Three shares, price of the grid part only                              |
 | routes/energy                 | House without a battery                                        | Response identical, no new field                                       |
+| home-battery-watch            | False power, arbiter on, off or absent                         | Refused by the arbiter, the stored energy and the API, then trusted    |
+| home-battery-watch            | Meter offline alone, then the battery's device alone           | Power lost at once, two minutes in the engine; then the level alone    |
 | routes/equipments             | Battery fresh, silent, offline, refused, unread, on a meter    | `powerReadingCurrent` true, false or null, on no other equipment       |
 | live-headline (UI)            | Charge, discharge, night on battery, grid charge               | Right consumption, share and sentence                                  |
 | FlowDiagram (UI)              | Three nodes, UPS                                               | Same markup as before                                                  |

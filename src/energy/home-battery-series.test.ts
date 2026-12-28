@@ -40,6 +40,9 @@ interface Binding {
   value: unknown;
   lastUpdated: string | null;
   freshnessBudgetMs?: number;
+  deviceOffline?: true;
+  contradicted?: boolean;
+  suspect?: boolean;
 }
 
 class Home {
@@ -356,7 +359,7 @@ describe("HomeBatteryIntegrator", () => {
     h.power(1200);
     go(60);
     h.power(1200);
-    h.eqs[1].status = "offline";
+    h.bindings.get("battery")![0].deviceOffline = true;
     go(5 * 60);
     expect(h.seconds("battery.charged")).toEqual([0, 60, 120]);
   });
@@ -402,7 +405,7 @@ describe("HomeBatteryIntegrator", () => {
       vi.setSystemTime(T0 * 1000);
       const h = new Home({ grid: "main_energy_meter", battery: "home_battery" });
       h.power(watts);
-      if (offline) h.eqs[1]!.status = "offline";
+      if (offline) h.bindings.get("battery")![0].deviceOffline = true;
       else go(3600);
       h.start();
       go(120);
