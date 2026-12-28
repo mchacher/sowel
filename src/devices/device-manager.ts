@@ -25,11 +25,12 @@ import type {
   EngineEvent,
 } from "../shared/types.js";
 import { isPrivateCategory } from "../shared/private-values.js";
-import { CATEGORY_EXPECTED_TYPE, PROPERTY_TO_CATEGORY } from "../shared/constants.js";
+import { PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
 import { currentCategory, currentOrderCategory } from "../shared/legacy-on-off.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
-import { isCategoryTypeMismatch, normalizeValue } from "../shared/value-normalization.js";
+import { normalizeValue } from "../shared/value-normalization.js";
+import { logDeclarationFindings } from "./declaration-log.js";
 import { ReadingCadenceTracker } from "./reading-cadence.js";
 import {
   ANNEX_OWNED_STATUS,
@@ -94,9 +95,9 @@ export class DeviceManager {
   // Prepared statements
   private stmts: ReturnType<typeof this.prepareStatements>;
   /** Warn-once dedupe for type-contract violations (spec 150), keyed
-   *  `coerce:<deviceId>:<key>` (runtime value) or `decl:<deviceId>:<key>`
-   *  (discovery declaration). Process-lifetime on purpose: chatty devices
-   *  would otherwise flood the log on every report. */
+   *  `coerce:<deviceId>:<key>` (runtime value) or `decl:…` (discovery
+   *  declaration, see declaration-log.ts). Process-lifetime on purpose: chatty
+   *  devices would otherwise flood the log on every report. */
   private typeWarnings = new Set<string>();
   /**
    * How often each device_data row actually reports (spec 175). Owned here
@@ -284,6 +285,7 @@ export class DeviceManager {
       DeviceRow | undefined;
 
     const deviceId = existing?.id ?? randomUUID();
+    logDeclarationFindings(this.logger, this.typeWarnings, integrationId, discovered);
 
     const upsert = this.db.transaction(() => {
       if (existing) {
@@ -328,19 +330,6 @@ export class DeviceManager {
             declared.type,
           ),
         };
-        // Spec 150 — flag declarations contradicting the category's canonical
-        // type (warn only; the row is created as declared).
-        const expectedType = CATEGORY_EXPECTED_TYPE[d.category];
-        if (expectedType && isCategoryTypeMismatch(expectedType, d.type, d.enumValues)) {
-          const warnKey = `decl:${deviceId}:${d.key}`;
-          if (!this.typeWarnings.has(warnKey)) {
-            this.typeWarnings.add(warnKey);
-            this.logger.warn(
-              { deviceId, key: d.key, category: d.category, declaredType: d.type, expectedType },
-              "Declared data type contradicts category contract",
-            );
-          }
-        }
         const existingData = this.stmts.findDeviceDataByDeviceAndKey.get(deviceId, d.key) as
           { id: string } | undefined;
         const enumJson = d.enumValues ? JSON.stringify(d.enumValues) : null;
