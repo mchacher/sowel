@@ -3,6 +3,7 @@
 - **Status**: IMPLEMENTED (phase 1) — spec reviewed by maintainer + contributor before implementation; consumer-recipe updates (plan step 8) follow the core release
 - **Date**: 2026-08-10
 - **Related**: spec 138 (recipe tariff helper), spec 126 (`getSunlight()` helper pattern), spec 111 (plugin soft isolation), spec 101 (OrderSource)
+- **Amended by**: spec 185 (budgets), spec 258 (home battery), spec 270 (how a load is stopped for a higher one, with the measures and the choices behind it)
 - **Consumers identified**: `sowel-recipe-smart-cooling` (v1.4 candidate), `sowel-recipe-water-heater-smart` (v0.8 candidate — the deferrable stress case, worked example 2b), tariff-aware quota scheduler recipe (core issue #392), any future surplus-aware recipe
 
 ## Problem
@@ -274,10 +275,7 @@ interface CapacityClaimHandle {
   readonly id: string;
   status(): "pending" | "granted" | "denied" | "released";
   deniedReason?:
-    | "not-profiled"
-    | "equipment-already-claimed"
-    | "arbiter-disabled"
-    | "override-active";
+    "not-profiled" | "equipment-already-claimed" | "arbiter-disabled" | "override-active";
   /** Withdraw the claim; releasing a granted claim frees the reservation. */
   release(): void;
 }

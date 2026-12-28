@@ -45,12 +45,36 @@ Simulated days, a 1,800 W load above a 550 W water heater that draws 20 minutes 
 | Broken clouds, 4 kW (of 3)  | 7.0 kWh, 8.3     | 7.0 kWh, 8.3  | 3.7 kWh, 14.3        | 3.5 kWh, 11.7 | 4.8 kWh                 | 4.7 kWh |
 | Weak winter sun, 2.3 kW     | 0 kWh, 0         | 2.5 kWh, 1    | 2.8 kWh, 7           | 2.3 kWh, 2    | 0.2 kWh                 | 0.3 kWh |
 
+Over 60 random days (batteries, cars, loads without a power reading, meters every 5 to 60 s), run before the last change to FR3 (budgets): starts 832 to 565, energy of the top load +4.5 %, grid import +0.9 % (254.8 to 257.0 kWh) for +0.6 % consumed. The longest wait was 31 minutes.
+
+With the small load above the big one, almost nothing changes: the defect needs a big load ranked above one that is slow to stop.
+
+## Decisions
+
+- **Keep the principle.** A lower load still uses the sun while a higher one waits. Only the handover between them changes.
+- **One load that is enough, even if it ranks above two smaller ones that would also do.** Fewer stops, against a strict "bottom first".
+- **30 minutes after any failed wait, whatever the reason.** One rule rather than one per cause: the cost is a late start, never a loop.
+- **The waiting load still serves its own engage hold** once the watts show, about two minutes more. That rule protects every start, so it has no exception here.
+- **No budget goes up during a wait, even for a load at the top of the list.** Otherwise a car takes the watts a load was stopped for, and that load was stopped for nothing. The car gets them afterwards.
+- **No guess for a load that says nothing.** Without a power reading or a declared delay, the arbiter has no way to know that it still draws. The docs ask for the delay.
+- **No new setting.** The deadlines come from the settings that exist; the 30 minutes are fixed.
+
 ## Limits
 
 - **A load that keeps drawing, with no power reading and no declared delay, still loops**: the arbiter reads it off, gives up after the release hold and starts it again, about every 40 minutes, and the high one never starts. Nothing tells it that the load still draws. The user sets the shutdown delay; the docs say so.
 - A gust much larger than what the load misses (more than about five times, with the default settings) stays visible in the smoothed meter past the engage hold. It can still stop one load, once per half hour.
 - With several small loads under a bigger one and clouds every few minutes, the bigger one can use a little less sun than before (5.5 instead of 6.1 kWh on the worst day tried). All the loads used to be stopped for it, which left it more room.
 - During a wait that fails, the loads below use nothing of what was freed: ten minutes by default, plus the shutdown delay while the stopped load draws.
+- A car ranked above and still waiting can be granted during a wait, with a first budget above its minimum. Neither capped nor tested.
+- If a recipe keeps a stopped load running without sending an order, nothing tells the arbiter: the wait ends at its deadline.
+
+## To check on a real installation
+
+Everything above comes from the simulator. In the arbiter journal, after each `priority-preempted`:
+
+- the higher load is granted within minutes, or within the shutdown delay of the stopped one;
+- the stopped load is not granted again before it;
+- one load is stopped, not several, when one was enough.
 
 ## Out of scope
 
