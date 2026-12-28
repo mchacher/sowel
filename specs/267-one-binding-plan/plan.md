@@ -15,7 +15,7 @@ Starts once spec 266 is merged. One commit per line, all tests green at each one
 - [x] 9. `planFor`, `replaceDevices` and its route; "Change device" uses it (B3, B4)
 - [x] 10. `POST /equipments`: the plan, `channels`, the leftovers (B1). `API_PLANS` shrinks here and nowhere else
 - [x] 11. The two forms and the Connections page make one call (B2)
-- [ ] 12. Docs EN and FR: `api-reference`, `data-model/equipments`, `plugin-development`, `user/equipments`; release note for API clients
+- [x] 12. Docs EN and FR: `api-reference`, `data-model/equipments`, `plugin-development`, `user/equipments`; release note for API clients
 
 Each of 3 to 8 can be left out alone if it does not hold. 11 can wait for a later version: 10 stands without it.
 
@@ -48,7 +48,14 @@ Each correction is proved once by breaking the code.
 
 ## By hand, before the release
 
-- [ ] On a copy of a real database: start, and compare the two binding tables before and after. No difference
-- [ ] Create a light, a gate and a shutter from the form; change the device of each; stop the server in the middle of a change
+- [x] On a database filled by the former version: start, and compare the two binding tables before and after. No difference. Still to do on a copy of a real one
+- [x] Create a light, a gate and a shutter from the form; change the device of each; stop the server in the middle of a change (killed 12 times, always one whole set)
 - [ ] On a real Zigbee relay: a gate created by the API moves; a gate created by the former version shows the notice, and "Change device" repairs it
-- [ ] An interface of the former version left open against the new server: creation and change of device work
+- [x] An interface of the former version left open against the new server: creation and change of device work
+
+## Release notes
+
+> - Fix (equipments): **creating an equipment or changing its device is all or nothing** (#1624). If something fails, no half equipment is left, and Sowel says why. "Change device" refuses a device that offers nothing this equipment can use, where it used to leave the equipment empty.
+> - Fix (equipments): **a gate whose command changes a setting of its module says so on its page**, with the button that repairs it. Only a gate created by the API on some Zigbee relays is concerned. Once repaired, the modes and recipes that use it will really move it.
+> - Fix (equipments): a heater or a valve on a relay is bound to its on/off order whatever its name. A dimmer with two channels and an ESPHome relay get all their readings. "New bindings available" stays on the channel the equipment uses.
+> - **For API clients**: an equipment created with `POST /equipments` and `deviceIds` now gets the names of the form (`state`, not `power1`), one channel, and no setting. Read the names in the answer. The new field `channels` picks the channel. The equipments you already have keep their bindings and their names. `PUT /equipments/:id/devices` is new. A change of type that a creation would refuse answers 409 or 400.

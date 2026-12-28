@@ -29,7 +29,7 @@ Cliquez sur **Suivant : Sélectionner les devices** pour voir la liste des devic
 - Sélectionnez un ou plusieurs devices
 - Cliquez sur **Créer**
 
-**C'est tout.** Sowel crée automatiquement toutes les liaisons de données et de commandes. Chaque valeur que le device expose (température, humidité, batterie...) devient immédiatement disponible sur l'équipement.
+**C'est tout.** Sowel lie les valeurs et les commandes utiles à ce type d'équipement (température, humidité, batterie...), et elles y sont aussitôt disponibles. En cas de problème, aucun équipement n'est créé et le formulaire dit pourquoi.
 
 !!! tip "Vous pouvez ignorer la sélection de device"
 Vous pouvez créer un équipement sans device et en lier un plus tard depuis la page de détail.
@@ -179,7 +179,7 @@ Portail, portail coulissant, ou porte de garage.
 !!! tip "Icône sur l'Accueil"
 Vous pouvez choisir une icône spécifique pour les portails sur l'Accueil : portail standard, portail coulissant, ou porte de garage.
 
-Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
+Un portail peut être piloté par n'importe quel relais on/off : un module contact sec Zigbee (par ex. SONOFF MINI-ZBD), un canal de relais LoRa, ou une télécommande Somfy RTS. Le bouton de commande agit en impulsion ; configurez le comportement d'impulsion (inching / auto-off) sur le module lui-même. Si la page du portail indique **Cette commande ne fait pas bouger le portail**, vérifiez d'abord les modes, les recettes et les boutons qui l'utilisent, car ils le feront bouger une fois réparé. Appuyez ensuite sur **Changer d'appareil** et choisissez de nouveau le même appareil. Associez un capteur d'ouverture (par ex. SONOFF SNZB-04P) au même équipement pour obtenir l'état ouvert/fermé ; sans capteur, l'état s'affiche comme inconnu.
 
 Un administrateur peut activer la **Confirmation avant action** sur la page de l'équipement du portail. Chaque appui qui ferait bouger le portail demande alors d'abord — sur l'Accueil, dans la vue Maison, dans la liste des Équipements et sur la page de l'équipement, avec un curseur à glisser sur un écran tactile et une boîte de dialogue à la souris. **Arrêter** ne demande jamais rien : l'ordre part tout de suite. Voir [Portails qui demandent confirmation](dashboard.md#gate-confirmation).
 
@@ -488,7 +488,9 @@ par défaut.
 
 ### Changer le device
 
-Depuis la page de détail, cliquez sur **Changer de device** pour relier l'équipement à un ou plusieurs devices différents. Sowel supprime toutes les liaisons existantes et les recrée automatiquement à partir des nouveaux devices.
+Depuis la page de détail, cliquez sur **Changer de device** pour relier l'équipement à un ou plusieurs devices différents. Sowel remplace toutes ses liaisons par celles des nouveaux devices. En cas d'échec, ou si les nouveaux devices n'offrent rien d'utilisable à cet équipement, rien ne change et Sowel dit pourquoi.
+
+Sur un device à plusieurs voies, choisissez celle que vous voulez. Sinon, Sowel prend la première qu'aucun autre équipement n'utilise.
 
 !!! warning
 Les liaisons sont reconstruites de zéro : les alias personnalisés et les

@@ -130,11 +130,11 @@ The equipments behind B6, B7 and B8 stay in the net under a new name ("bound bef
 
 ## Acceptance criteria
 
-- [ ] AC1. For the 86 creations, the request of the form gives today's bindings of the form, except B6 to B8.
-- [ ] AC2. `POST` with `deviceIds` alone gives the tables above; `POST` without `deviceIds` and the binding routes answer as before.
-- [ ] AC3. A write that fails at any point of a creation leaves no equipment, no binding and no event.
-- [ ] AC4. The same during a change of device leaves the former bindings, with their ids.
-- [ ] AC5. A change of device that would bind nothing answers 400 and changes nothing.
-- [ ] AC6. The notice appears on the one gate of the net that needs it, on no other equipment, and starting Sowel writes nothing.
-- [ ] AC7. Only the lines listed above move in the net.
+- [x] AC1. For the 86 creations, the request of the form gives today's bindings of the form, except B6 to B8.
+- [x] AC2. `POST` with `deviceIds` alone gives the tables above; `POST` without `deviceIds` and the binding routes answer as before.
+- [x] AC3. A write that fails at any point of a creation leaves no equipment, no binding and no event.
+- [x] AC4. The same during a change of device leaves the former bindings, with their ids.
+- [x] AC5. A change of device that would bind nothing answers 400 and changes nothing.
+- [x] AC6. The notice appears on the one gate of the net that needs it, on no other equipment, and starting Sowel writes nothing.
+- [x] AC7. Only the lines listed above move in the net.
 - [ ] AC8. The first load of the interface stays within its budget.
