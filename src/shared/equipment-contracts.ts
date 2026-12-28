@@ -35,6 +35,12 @@ export interface ContractRole {
    * only its usual name) or a rule of the type, like the two relays of a VMC.
    */
   naming?: "always" | "device";
+  /**
+   * What the equipment draws, beside its own job. Bound only from a device that
+   * switches one thing, and whose consumption no other equipment has: two of them
+   * would count it twice.
+   */
+  ownUse?: true;
 }
 
 export interface EquipmentContract {
@@ -82,14 +88,17 @@ const METERING = [
   reading("voltage", "voltage"),
   reading("current", "current"),
 ];
+/** The same on a type whose job is not to measure: a lamp, a pump. */
+const OWN_USE = METERING.map((r): ContractRole => ({ ...r, ownUse: true }));
+const VOLTAGE_CURRENT = [reading("voltage", "voltage"), reading("current", "current")];
 const BATTERY = role("battery", ["battery"], null);
 const POSITION = role("position", ["shutter_position"], ["set_shutter_position"]);
-const COVER = [role("state", null, ["shutter_move"], "required"), POSITION];
+const COVER = [role("state", null, ["shutter_move"], "required"), POSITION, BATTERY];
 const LEAF: EquipmentContract = {
   roles: [role("state", ["opening_state"], ["shutter_move"], "required"), POSITION],
 };
 const METER: EquipmentContract = {
-  roles: [reading("power", "power"), reading("energy", "energy")],
+  roles: METERING,
   offeredFor: ["energy", "power"],
 };
 const always = (
@@ -111,6 +120,7 @@ const CYCLE_MACHINE: EquipmentContract = {
     always("door", ["appliance_door"]),
     always("power", ["power"]),
     always("energy", ["energy"]),
+    ...VOLTAGE_CURRENT,
   ],
   extras: "readings",
   first: true,
@@ -119,9 +129,9 @@ const CYCLE_MACHINE: EquipmentContract = {
 
 export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContract>> = {
   // --- Lights and plugs
-  light_onoff: { roles: [ON_OFF] },
+  light_onoff: { roles: [ON_OFF, ...OWN_USE] },
   light_dimmable: {
-    roles: [ON_OFF, BRIGHTNESS],
+    roles: [ON_OFF, BRIGHTNESS, ...OWN_USE],
   },
   light_color: {
     roles: [
@@ -129,6 +139,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       BRIGHTNESS,
       role("color", ["light_color"], ["set_color"]),
       role("color_temp", ["light_color_temp"], ["set_color_temp"]),
+      ...OWN_USE,
     ],
   },
   switch: {
@@ -161,8 +172,9 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
   // move something that can close over a person.
   pool_cover: {
     roles: [
-      role("state", null, ["pool_cover_move"], "required"),
-      role("position", ["shutter_position"], ["pool_cover_position"]),
+      // On the module of a cover, or on a plain shutter module.
+      role("state", null, ["pool_cover_move", "shutter_move"], "required"),
+      role("position", ["shutter_position"], ["pool_cover_position", "set_shutter_position"]),
       role("cover_state", ["opening_state"], null, "computed"),
     ],
   },
@@ -225,6 +237,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       reading("wind_strength", "wind"),
       reading("rain", "rain"),
       reading("noise", "noise"),
+      reading("co2", "co2"),
       BATTERY,
     ],
     offeredFor: [
@@ -259,6 +272,9 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       always("power", null, ["toggle_power"]),
       always("operationMode", ["operation_mode"], ["set_operation_mode"]),
       reading("power", "power"),
+      ...OWN_USE.filter((r) => r.role !== "power"),
+      reading("humidity", "humidity"),
+      BATTERY,
     ],
     extras: "all",
   },
@@ -267,6 +283,9 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
     roles: [
       role("state", ["on_off_state"], ["toggle_power"], "required"),
       always("pilot_wire_mode", ["pilot_wire_mode"], ["set_pilot_wire_mode"], "required"),
+      // From a pilot-wire module, which feeds the radiator. A relay only drives the
+      // wire: what it measures is not what the radiator draws.
+      ...OWN_USE,
     ],
     extras: "readings",
     first: true,
@@ -287,12 +306,18 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       role("low", ["on_off_state"], ["toggle_power"], "required", "device"),
       role("high", ["on_off_state"], ["toggle_power"], "if-published", "device"),
       role("speed", ["generic"], null, "computed"),
+      ...OWN_USE,
     ],
   },
-  water_valve: { roles: [ON_OFF, role("flow", ["water_flow"], null), BATTERY], extras: "readings" },
+  water_valve: {
+    roles: [ON_OFF, role("flow", ["water_flow"], null), BATTERY, ...OWN_USE],
+    extras: "readings",
+  },
 
   // --- Pool
-  pool_pump: { roles: [ON_OFF, role("runtime_daily", ["runtime_daily"], null, "computed")] },
+  pool_pump: {
+    roles: [ON_OFF, role("runtime_daily", ["runtime_daily"], null, "computed"), ...OWN_USE],
+  },
   pool_heat_pump: {
     roles: [
       role("temperature", ["temperature_water"], null, "required"),
@@ -302,6 +327,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       reading("outdoor_temperature", "temperature_outdoor"),
       // The relay of the filtration, read only.
       role("state", ["on_off_state"], null),
+      ...OWN_USE,
     ],
   },
 
@@ -383,6 +409,7 @@ export const EQUIPMENT_CONTRACTS: Readonly<Record<EquipmentType, EquipmentContra
       always("key", null, ["media_key"]),
       always("power", ["power"]),
       always("energy", ["energy"]),
+      ...VOLTAGE_CURRENT,
     ],
     extras: "readings",
     first: true,
@@ -458,6 +485,13 @@ export function contractData(type: string): readonly DataCategory[] {
   if (!contract) return [];
   const own = contract.roles.filter(isAutomatic).flatMap((r) => r.data ?? []);
   return contract.extras && !own.includes("generic") ? [...own, "generic"] : own;
+}
+
+/** What the equipment draws, on a type whose job is not to measure (`ownUse`). */
+export function isOwnUse(type: string, category: string): boolean {
+  return (contractOf(type)?.roles ?? []).some(
+    (r) => r.ownUse && (r.data as readonly string[] | undefined)?.includes(category),
+  );
 }
 
 /** The orders Sowel binds by itself on this type. */

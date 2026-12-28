@@ -38,14 +38,18 @@ Two points that measure the same thing share a category, unless one of these hol
 
 ### FR2: What the contracts add, on new bindings
 
-| Types                                                                             | Added                                             |
-| --------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Lights, `vmc`, `pool_pump`, `pool_heat_pump`, `water_valve`, `heater`             | `power`, `energy`, `voltage`, `current`           |
-| `thermostat`                                                                      | `energy`, `voltage`, `current`, `humidity`        |
-| `media_player`, `appliance`, `washing_machine`, `energy_meter`, both house meters | `voltage`, `current`                              |
-| `shutter`, `awning`, `thermostat`                                                 | `battery`                                         |
-| `weather`                                                                         | `co2`                                             |
-| `light_color`                                                                     | `light_color_temp`, whose order was already bound |
+| Types                                                                             | Added                                                                 |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Lights, `vmc`, `pool_pump`, `pool_heat_pump`, `water_valve`, `heater`             | `power`, `energy`, `voltage`, `current`                               |
+| `thermostat`                                                                      | `energy`, `voltage`, `current`, `humidity`                            |
+| `media_player`, `appliance`, `washing_machine`, `energy_meter`, both house meters | `voltage`, `current`                                                  |
+| `shutter`, `awning`, `thermostat`                                                 | `battery`                                                             |
+| `weather`                                                                         | `co2`                                                                 |
+| `light_color`                                                                     | `light_color_temp` and `light_color`, whose orders were already bound |
+
+The four measures of a type whose job is not to measure are bound only from a device that switches one thing (or, for a ventilation, its two speeds), and only if no other equipment has its power or its energy. A heater takes them from a pilot-wire module or a clamp, not from a relay: the relay only drives the wire, and would say 0 W while the radiator heats. A meter's voltage and current say nothing of its health, since many meters report them on change only. A battery goes with a shutter or an awning when its module has one motor.
+
+An order that has a category is bound by it, never by its key: a heater made on a shutter's module no longer takes the motor's `state`, from the form or from the API.
 
 ### FR3: Categories merged
 
@@ -79,17 +83,17 @@ The contract says what identifies a type. `pool_heat_pump`: a setpoint and a wat
 
 The rule: **the update renames categories, never a role, and never adds or removes a binding.**
 
-| What reads a name                                                                          | What happens                                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modes, buttons, charts, notifications, MQTT publishers, timed commands (they store a role) | Nothing changes: no role is renamed                                                                                                                                                                                 |
-| History (InfluxDB is read by equipment and role)                                           | Curves go on through the change: the series are put together when they are read. Past points keep their category. `energy` and `rain` are not touched                                                               |
-| Published plugins, not updated                                                             | Former names are translated when the device is declared                                                                                                                                                             |
-| Published recipes, not updated                                                             | They are given the former names, according to the Sowel version their manifest asks for                                                                                                                             |
-| Solite boxes, not updated                                                                  | Former names are translated when the box is mirrored                                                                                                                                                                |
-| A backup made by an older version                                                          | Repaired at startup, after the restore                                                                                                                                                                              |
-| An updated plugin on an older Sowel                                                        | Not offered: its manifest asks for this version (#1654)                                                                                                                                                             |
-| Going back to the previous version                                                         | Plugins declare their former names again; no table changes. One exception: a pool heat pump's mode keeps its new name, so the surplus arbiter of that version tells whether the pump runs from the filtration relay |
-| An external program that reads categories from the API                                     | It must follow. Listed in the release notes                                                                                                                                                                         |
+| What reads a name                                                                          | What happens                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modes, buttons, charts, notifications, MQTT publishers, timed commands (they store a role) | Nothing changes: no role is renamed                                                                                                                                                                                                                                                                                                                                 |
+| History (InfluxDB is read by equipment and role)                                           | Curves go on through the change: the series are put together when they are read. Past points keep their category. `energy` and `rain` are not touched                                                                                                                                                                                                               |
+| Published plugins, not updated                                                             | Former names are translated when the device is declared                                                                                                                                                                                                                                                                                                             |
+| Published recipes, not updated                                                             | They are given the former names, according to the Sowel version their manifest asks for                                                                                                                                                                                                                                                                             |
+| Solite boxes, not updated                                                                  | Former names are translated when the box is mirrored                                                                                                                                                                                                                                                                                                                |
+| A backup made by an older version                                                          | Repaired at startup, after the restore                                                                                                                                                                                                                                                                                                                              |
+| An updated plugin on an older Sowel                                                        | Not offered: its manifest asks for this version (#1654)                                                                                                                                                                                                                                                                                                             |
+| Going back to the previous version                                                         | Plugins declare their former names again; no table changes. One exception: a pool heat pump's mode keeps its new name, so the surplus arbiter of that version tells whether the pump runs from the filtration relay; and a `presence-display` recipe may need a second restart, since its display declares `display_wake` again only after the recipes have started |
+| An external program that reads categories from the API                                     | It must follow. Listed in the release notes                                                                                                                                                                                                                                                                                                                         |
 
 ## Non-Goals, and why
 
@@ -107,7 +111,8 @@ The rule: **the update renames categories, never a role, and never adds or remov
 
 - A pool heat pump without a mode, or whose plugin declares `appliance_state`: same result.
 - A heating thermostat with a water temperature and a room temperature stays a thermostat.
-- One metering relay for two equipments: each new binding would count the same consumption. The second equipment does not get the measures by default.
+- One metering relay for two equipments: each new binding would count the same consumption. The second equipment does not get the measures by default. A meter or a plug created second still takes them, as it always did: the owner declares it "Already counted by".
+- A light on two metering relays shows the consumption of the first one only, as a plug and its bulb do.
 - A recipe that declares no minimum version gets the former names.
 - A gate whose relay publishes a boolean `gate_state` (LoRa): the computed state is read, whatever the order of the bindings.
 

@@ -18,8 +18,8 @@ Four pull requests in Sowel, in this order, each one releasable alone. The other
 
 ## Lot 3: complete contracts (new bindings only)
 
-- [ ] FR2, with the rule for a relay shared by two equipments
-- [ ] Update the frozen results, reviewing each difference by hand
+- [x] FR2, with the rule for a relay shared by two equipments
+- [x] Update the frozen results, reviewing each difference by hand
 
 ## Lot 4: reference
 

@@ -80,6 +80,11 @@ export function isStaleBinding(
   ) {
     return false;
   }
+  // Spec 271 — a meter's job is its power and its energy. The voltage and the current
+  // come beside them, often on change only: a mains voltage hardly moves.
+  if ((category === "voltage" || category === "current") && equipmentType !== "solar_panel") {
+    return false;
+  }
   const updatedMs = parseTimestamp(lastUpdated);
   if (updatedMs === null) return false;
   const timeoutMs = STREAMING_TIMEOUT_MS[category] ?? DEFAULT_STREAMING_TIMEOUT_MS;

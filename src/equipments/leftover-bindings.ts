@@ -11,7 +11,7 @@ import type { PlannedBinding } from "../shared/binding-plan.js";
 import { METERING_CATEGORIES } from "../shared/constants.js";
 import { isCycleMachine } from "../shared/cycle-machine-contract.js";
 import { bindsOnOffOf } from "../shared/own-on-off.js";
-import type { DeviceWithDetails, EquipmentType } from "../shared/types.js";
+import type { DeviceWithDetails, EquipmentType, OrderCategory } from "../shared/types.js";
 
 /** A binding to write. */
 export type NewBinding = Pick<PlannedBinding, "kind" | "sourceId" | "alias">;
@@ -28,6 +28,13 @@ const KEEPS_THE_REST: ReadonlySet<EquipmentType> = new Set<EquipmentType>([
   "heater",
   "water_valve",
   "ev_charger",
+]);
+
+/** Orders that move something: never the command of a radiator, a valve or a charger. */
+const MOVING: ReadonlySet<string> = new Set<OrderCategory>([
+  "shutter_move",
+  "pool_cover_move",
+  "gate_trigger",
 ]);
 
 /**
@@ -81,6 +88,7 @@ export function leftoverBindings(
     if (isGateCommand) add("order", command.id, "command");
     if (mine.length === 0 || KEEPS_THE_REST.has(type)) {
       for (const order of device.orders) {
+        if (KEEPS_THE_REST.has(type) && order.category && MOVING.has(order.category)) continue;
         if (!isGateCommand || order !== command) add("order", order.id, order.key);
       }
     }
