@@ -2,7 +2,7 @@
 
 - **Status**: draft
 - **Issue**: #1606 (proposal accepted by the maintainer on 2026-12-27)
-- **Related**: spec 080 (Tasmota plugin, unchanged), spec 109 (re-discovery), spec 111 (plugin isolation), spec 177 (thermostat contract), spec 236 (order step), spec 256 and #1613 (on/off category)
+- **Related**: spec 080 (Tasmota plugin, unchanged), spec 109 (re-discovery), spec 111 (plugin isolation), spec 177 (thermostat contract), spec 236 (order step), spec 264 (on/off category)
 
 ## Context
 
@@ -34,20 +34,18 @@ The first `IRHVAC` object received from a bridge, from the remote or from the an
 
 ### FR2 — What the device exposes
 
-| Key               | Data (type, category)        | Order (type, category)                                 | `IRHVAC` field |
-| ----------------- | ---------------------------- | ------------------------------------------------------ | -------------- |
-| `power`           | boolean, `power` (see below) | boolean, `toggle_power`                                | `Power`        |
-| `setpoint`        | number °C, `setpoint`        | number °C, `set_setpoint`, 16 to 30, step 1            | `Temp`         |
-| `operationMode`   | enum, `operation_mode`       | enum, `set_operation_mode`: auto, heat, cool, dry, fan | `Mode`         |
-| `fanSpeed`        | enum, `generic`              | enum: auto, min, low, medium, high, max                | `FanSpeed`     |
-| `swingVertical`   | enum, `generic`              | enum: off, auto                                        | `SwingV`       |
-| `swingHorizontal` | enum, `generic`              | enum: off, auto                                        | `SwingH`       |
-| `quiet`           | boolean, `generic`           | boolean                                                | `Quiet`        |
-| `displayLight`    | boolean, `generic`           | boolean                                                | `Light`        |
+| Key               | Data (type, category)   | Order (type, category)                                 | `IRHVAC` field |
+| ----------------- | ----------------------- | ------------------------------------------------------ | -------------- |
+| `power`           | boolean, `on_off_state` | boolean, `toggle_power`                                | `Power`        |
+| `setpoint`        | number °C, `setpoint`   | number °C, `set_setpoint`, 16 to 30, step 1            | `Temp`         |
+| `operationMode`   | enum, `operation_mode`  | enum, `set_operation_mode`: auto, heat, cool, dry, fan | `Mode`         |
+| `fanSpeed`        | enum, `generic`         | enum: auto, min, low, medium, high, max                | `FanSpeed`     |
+| `swingVertical`   | enum, `generic`         | enum: off, auto                                        | `SwingV`       |
+| `swingHorizontal` | enum, `generic`         | enum: off, auto                                        | `SwingH`       |
+| `quiet`           | boolean, `generic`      | boolean                                                | `Quiet`        |
+| `displayLight`    | boolean, `generic`      | boolean                                                | `Light`        |
 
-The first three rows are the core of spec 177, the others are extras. `IRHVAC` does not say what a unit supports, so these lists are the same for every brand.
-
-**On/off.** The category meant for it is `on_off_state` (spec 256), but a thermostat does not bind it by itself yet. The plugin therefore files its on/off as a boolean `power`, as `panasonic_cc` and `mcz_maestro` do: Sowel binds it as `state` (spec 176), and #1613 plans to translate it for every plugin. The reading and the order share the key `power`, so that the order can be confirmed (spec 141).
+The first three rows are the core of spec 177, the others are extras. `IRHVAC` does not say what a unit supports, so these lists are the same for every brand. The reading and the order of the on/off share the key `power`, so that the order can be confirmed (spec 141).
 
 ### FR3 — State
 
