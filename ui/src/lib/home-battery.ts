@@ -42,6 +42,22 @@ export function readHomeBattery(eq: EquipmentWithDetails, now: number = Date.now
   };
 }
 
+/**
+ * What a picked drawing shows of the battery (spec 260), as the tile's words
+ * do: the level always, the direction only while the power is current.
+ */
+export function homeBatteryIconState(b: HomeBattery): {
+  chargePct: number | null;
+  charging: boolean;
+  discharging: boolean;
+  /** For any other drawing, which lights up while the battery works. */
+  on: boolean;
+} {
+  const charging = b.fresh && b.state === "charging";
+  const discharging = b.fresh && b.state === "discharging";
+  return { chargePct: b.level, charging, discharging, on: charging || discharging };
+}
+
 /** What the maker's plugin publishes beyond the contract, by name. */
 export function homeBatteryExtras(
   bindings: readonly DataBindingWithValue[],
