@@ -231,11 +231,14 @@ The page of the equipment and the panel of its [dashboard tile](dashboard.md) ho
 
 A TV that was set up before this remote control keeps the controls it had. Add the missing data and orders from its page to get the others.
 
-**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, remove that command and keep the measures:
+**A metering plug beside a TV.** If you bind the plug to the TV's equipment to follow its consumption, its on/off command is bound too, as `state_2`. The on/off button switches the TV, not the plug, but anything that sends `state_2` cuts the power of the TV. To rule that out, open the plug's page in **Administration > Devices** and turn on [Measures only](devices.md#measures-only): Sowel removes the command after asking, keeps the measures, and no longer suggests the command.
+
+To remove the command from this TV only, do it by hand. Sowel will suggest it again under **Bindings**:
 
 1. Open the TV's page and unfold **Bindings**.
 2. Under **Commands**, find the line that names the plug and click the unlink icon at its end. It appears when the mouse is over the line. The plug's measures, under **Data**, stay bound.
-3. On a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove it too, then use **Add** to bind it again with the alias `state`.
+
+Either way, on a TV created before Sowel 1.109.0, the plug may have taken the alias `state`, and the TV's own command is there as `state_2`. Remove that one too, under **Commands**, then use **Add** to bind it again with the alias `state`.
 
 ### Appliances
 
@@ -413,6 +416,8 @@ Open **Configuration > Bindings** on the detail page. When something is missing,
 - values that would be recorded in history are marked, and the total is shown before you confirm
 
 Nothing is added until you confirm, so a value you removed on purpose only comes back if you ask for it. On a multi-channel device, only the channel this equipment already uses is offered.
+
+If you never want the commands of a device, a metering plug for example, turn on [Measures only](devices.md#measures-only) on its page: they are no longer suggested.
 
 ### Historization
 

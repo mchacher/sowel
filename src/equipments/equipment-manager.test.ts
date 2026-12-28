@@ -165,6 +165,119 @@ describe("EquipmentManager", () => {
   // Freshness budget on the payload (spec 175)
   // ============================================================
 
+  describe("a device in measures only (spec 263)", () => {
+    const seedTv = () =>
+      seedDevice(db, {
+        name: "TV",
+        dataKeys: [{ key: "volume", type: "number" }],
+        orderKeys: [{ key: "mute", category: "toggle_mute" }],
+      });
+    const seedPlug = () =>
+      seedDevice(db, {
+        name: "Plug",
+        dataKeys: [
+          { key: "state", category: "on_off_state" },
+          { key: "power", type: "number", category: "power" },
+        ],
+        orderKeys: [{ key: "state", category: "toggle_power" }],
+      });
+    const zoneId = () => zoneManager.create({ name: "Salon" }).id;
+    const createTv = (deviceIds: string[]) =>
+      manager.createWithAutoBindings({
+        name: "TV",
+        type: "media_player",
+        zoneId: zoneId(),
+        deviceIds,
+      });
+
+    it.each([false, true])("gives a TV its readings and no command (plug first: %s)", (first) => {
+      const tv = seedTv();
+      const plug = seedPlug();
+      manager.setDeviceMeasuresOnly(plug.deviceId, true);
+      const eq = createTv(first ? [plug.deviceId, tv.deviceId] : [tv.deviceId, plug.deviceId]);
+      // Not the plug's `state`: a TV reads its own on/off (spec 264).
+      expect(eq.dataBindings.map((b) => b.key).sort()).toEqual(["power", "volume"]);
+      expect(eq.orderBindings.map((b) => b.key)).toEqual(["mute"]);
+    });
+
+    it("binds the command as before while it is off", () => {
+      const eq = createTv([seedTv().deviceId, seedPlug().deviceId]);
+      expect(eq.orderBindings.map((b) => b.key).sort()).toEqual(["mute", "state"]);
+    });
+
+    it("refuses a command bound by hand, until it is turned off", () => {
+      const plug = seedPlug();
+      const eq = manager.create({ name: "Plug", type: "switch", zoneId: zoneId() });
+      manager.setDeviceMeasuresOnly(plug.deviceId, true);
+      expect(() => manager.addOrderBinding(eq.id, plug.orderIds[0]!, "state")).toThrow(
+        expect.objectContaining({ status: 409 }),
+      );
+      manager.setDeviceMeasuresOnly(plug.deviceId, false);
+      expect(manager.addOrderBinding(eq.id, plug.orderIds[0]!, "state").alias).toBe("state");
+    });
+
+    it("names the equipments using its commands, and removes them only once confirmed", () => {
+      const tv = seedTv();
+      const plug = seedPlug();
+      const eq = createTv([tv.deviceId, plug.deviceId]);
+      const other = manager.create({ name: "Freezer", type: "switch", zoneId: eq.zoneId });
+      manager.addOrderBinding(other.id, plug.orderIds[0]!, "state");
+      const orders = (id: string) => manager.getOrderBindingsWithDetails(id).map((b) => b.key);
+      events.length = 0;
+
+      expect(manager.setDeviceMeasuresOnly(plug.deviceId, true)).toEqual([
+        { id: other.id, name: "Freezer" },
+        { id: eq.id, name: "TV" },
+      ]);
+      expect(orders(other.id)).toEqual(["state"]);
+      expect(deviceManager.getById(plug.deviceId)!.measuresOnly).toBeUndefined();
+      expect(events).toEqual([]);
+
+      expect(manager.setDeviceMeasuresOnly(plug.deviceId, true, true)).toEqual([]);
+      expect(orders(other.id)).toEqual([]);
+      expect(orders(eq.id)).toEqual(["mute"]);
+      expect(manager.getByIdWithDetails(eq.id)!.dataBindings).toHaveLength(2);
+      expect(deviceManager.getById(plug.deviceId)!.measuresOnly).toBe(true);
+      expect(events.map((e) => e.type)).toEqual(["equipment.updated", "equipment.updated"]);
+    });
+
+    // Its readings say nothing (`generic`): only its commands tell the TV from the plug.
+    it.each([
+      ["before the TV is created", true],
+      ["afterwards", false],
+    ])("never takes the plug's relay for the TV's on/off: set %s", (_, before) => {
+      const tv = seedDevice(db, {
+        name: "TV",
+        dataKeys: [{ key: "onoff", category: "generic" }],
+        orderKeys: [
+          { key: "switch", category: "toggle_power" },
+          { key: "mute", category: "toggle_mute" },
+        ],
+      });
+      const plug = seedPlug();
+      if (before) manager.setDeviceMeasuresOnly(tv.deviceId, true);
+      const eq = createTv([tv.deviceId, plug.deviceId]);
+      if (!eq.dataBindings.some((b) => b.deviceId === tv.deviceId)) {
+        manager.addDataBinding(eq.id, tv.dataIds[0]!, "tv");
+      }
+      if (!before) manager.setDeviceMeasuresOnly(tv.deviceId, true, true);
+
+      const orders = manager.getByIdWithDetails(eq.id)!.orderBindings;
+      expect(orders.map((o) => o.deviceId)).toEqual([plug.deviceId]);
+      expect(orders[0]!.category).toBeUndefined();
+
+      // A TV that is only a plug is still switched by it.
+      const lone = createTv([plug.deviceId]);
+      expect(lone.orderBindings.map((o) => o.category)).toEqual(["toggle_power"]);
+    });
+
+    it("answers 404 for a device that does not exist", () => {
+      expect(() => manager.setDeviceMeasuresOnly("nope", true)).toThrow(
+        expect.objectContaining({ status: 404 }),
+      );
+    });
+  });
+
   describe("freshness budget on the payload (spec 175)", () => {
     function seedMeter(): { equipmentId: string; dataId: string } {
       const { dataIds } = seedDevice(db, {

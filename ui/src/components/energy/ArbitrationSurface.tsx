@@ -1,5 +1,5 @@
 import "../../i18n/energy";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { ArbiterBatteryInfo, ArbiterLoadInfo, ArbiterLoadState } from "../../types";
 import { useTranslation } from "react-i18next";
 import { Moon } from "lucide-react";
@@ -245,7 +245,12 @@ function BatteryRow({
   );
 }
 
-export function ArbitrationSurface() {
+/**
+ * Memoised: the Live page renders again at every meter reading, and gives it
+ * no props. What moves here comes from the stores it reads (arbiter, root
+ * zone). What depends on the time of day needs a clock of its own.
+ */
+export const ArbitrationSurface = memo(function ArbitrationSurface() {
   const { t } = useTranslation();
   const state = useArbiter((s) => s.state);
   const fetch = useArbiter((s) => s.fetch);
@@ -563,4 +568,4 @@ export function ArbitrationSurface() {
       <ArbiterTimeline />
     </div>
   );
-}
+});

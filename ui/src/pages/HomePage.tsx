@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useNavigate } from "react-router-dom";
 import { Loader2, Home, Plus, History } from "lucide-react";
@@ -22,7 +22,6 @@ import { AnnexRecipesSection } from "../components/annexes/AnnexRecipesSection";
 import { useAnnexes } from "../store/useAnnexes";
 import { annexInstancesOfZone } from "../lib/annex-automations";
 import { ActivityPanel } from "../components/zones/ActivityPanel";
-import { EquipmentForm } from "../components/equipments/EquipmentForm";
 import { takenTypes } from "../components/equipments/device-types";
 import { autoCreateBindings } from "../components/equipments/bindingUtils";
 import {
@@ -30,9 +29,19 @@ import {
   buildBoundDataKeysByDevice,
   allSupportStop,
 } from "../lib/binding-utils";
+import { importWithReload } from "../lib/lazy-page";
 import { useWsSubscription } from "../hooks/useWsSubscription";
 import type { ZoneWithChildren } from "../types";
 import { btnSecondary } from "../components/ui/buttons";
+
+// Fetched when it is first opened: few visits of a room add an equipment.
+let formLoaded = false;
+const EquipmentForm = lazy(() =>
+  importWithReload(() => import("../components/equipments/EquipmentForm")).then((m) => {
+    formLoaded = true;
+    return { default: m.EquipmentForm };
+  }),
+);
 
 export function HomePage() {
   useWsSubscription(["zones", "equipments", "modes", "recipes", "activity"]);
@@ -51,7 +60,18 @@ export function HomePage() {
   const isAdmin = user?.role === "admin";
   const aggregationData = useZoneAggregation((s) => s.data);
   const fetchAggregation = useZoneAggregation((s) => s.fetchAggregation);
-  const [showEquipmentForm, setShowEquipmentForm] = useState(false);
+  // The room the form was asked for in. Leaving it drops the form, on screen or
+  // still on its way: it must not open over another room.
+  const [formRoom, setFormRoom] = useState<string | null>(null);
+  useEffect(() => () => setFormRoom(null), [zoneId]);
+  const [formLoading, startFormLoading] = useTransition();
+  // The page stays as it is while the form arrives, its button turning. Once
+  // here the form opens within the press: a phone only shows its keyboard then.
+  const openEquipmentForm = () => {
+    const open = () => setFormRoom(zoneId ?? null);
+    if (formLoaded) open();
+    else startFormLoading(open);
+  };
 
   // Check if history (InfluxDB) is enabled — used for sparklines
   const [historyEnabled, setHistoryEnabled] = useState(false);
@@ -239,12 +259,17 @@ export function HomePage() {
             isAdmin && !currentZone.annexId ? (
               <button
                 type="button"
-                onClick={() => setShowEquipmentForm(true)}
+                onClick={openEquipmentForm}
+                aria-busy={formLoading}
                 className="w-8 h-8 inline-flex items-center justify-center rounded-sm border border-border bg-surface text-text-secondary hover:text-primary hover:border-primary transition-colors duration-150"
                 title={t("equipments.createEquipment")}
                 aria-label={t("equipments.createEquipment")}
               >
-                <Plus size={16} strokeWidth={1.5} />
+                {formLoading ? (
+                  <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />
+                ) : (
+                  <Plus size={16} strokeWidth={1.5} />
+                )}
               </button>
             ) : undefined
           }
@@ -253,7 +278,8 @@ export function HomePage() {
             zoneName={currentZone.name}
             equipments={zoneEquipments}
             onExecuteOrder={executeOrder}
-            onAdd={isAdmin && !currentZone.annexId ? () => setShowEquipmentForm(true) : undefined}
+            onAdd={isAdmin && !currentZone.annexId ? openEquipmentForm : undefined}
+            adding={formLoading}
           />
         </Panel>
 
@@ -276,38 +302,41 @@ export function HomePage() {
         </div>
       </div>
 
-      {showEquipmentForm && zoneId && (
-        <EquipmentForm
-          title={t("equipments.createEquipment")}
-          defaultZoneId={zoneId}
-          zones={tree}
-          excludeTypes={takenTypes(equipments)}
-          boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
-          boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
-          onSubmit={async (data) => {
-            const equipment = await createEquipment({
-              name: data.name,
-              type: data.type,
-              zoneId: data.zoneId,
-              invertDirection: data.invertDirection,
-            });
-            if (data.selectedDeviceIds.length > 0) {
-              await autoCreateBindings(
-                equipment.id,
-                data.selectedDeviceIds,
-                data.type,
-                data.candidateByDevice,
-              );
-              // The camera exists by now: a failure here must not keep the form open,
-              // a second press would create another one. Its page has the switch.
-              if (data.notifyDetections)
-                await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
-              await fetchEquipments();
-            }
-          }}
-          onClose={() => setShowEquipmentForm(false)}
-        />
-      )}
+      {/* Always there: a boundary mounted with the form would show its fallback at once. */}
+      <Suspense fallback={null}>
+        {zoneId && formRoom === zoneId && (
+          <EquipmentForm
+            title={t("equipments.createEquipment")}
+            defaultZoneId={zoneId}
+            zones={tree}
+            excludeTypes={takenTypes(equipments)}
+            boundOrderKeysByDevice={buildBoundOrderKeysByDevice(equipments)}
+            boundDataKeysByDevice={buildBoundDataKeysByDevice(equipments)}
+            onSubmit={async (data) => {
+              const equipment = await createEquipment({
+                name: data.name,
+                type: data.type,
+                zoneId: data.zoneId,
+                invertDirection: data.invertDirection,
+              });
+              if (data.selectedDeviceIds.length > 0) {
+                await autoCreateBindings(
+                  equipment.id,
+                  data.selectedDeviceIds,
+                  data.type,
+                  data.candidateByDevice,
+                );
+                // The camera exists by now: a failure here must not keep the form open,
+                // a second press would create another one. Its page has the switch.
+                if (data.notifyDetections)
+                  await updateEquipment(equipment.id, { cameraNotify: {} }).catch(() => {});
+                await fetchEquipments();
+              }
+            }}
+            onClose={() => setFormRoom(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

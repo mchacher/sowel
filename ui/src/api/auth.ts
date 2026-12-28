@@ -247,7 +247,12 @@ export async function getDevice(id: string): Promise<DeviceWithDetails> {
 
 export async function updateDevice(
   id: string,
-  updates: { name?: string; zoneId?: string | null },
+  updates: {
+    name?: string;
+    zoneId?: string | null;
+    measuresOnly?: boolean;
+    removeOrderBindings?: boolean;
+  },
 ): Promise<Device> {
   return fetchJSON<Device>(`${API_BASE}/devices/${id}`, {
     method: "PUT",
