@@ -388,10 +388,12 @@ describe("the panel of the tile", () => {
     );
     return send;
   };
+  // The controls are fetched when the panel opens.
+  const loaded = () => screen.findByRole("button", { name: "OK" });
 
   it("holds the controls and the way to the page", async () => {
     const send = sheet({});
-    await userEvent.click(button("OK"));
+    await userEvent.click(await loaded());
     expect(send.mock.calls).toEqual([["tv", "key", "ok"]]);
     expect(screen.getByRole("link", { name: /Open the page/ })).toBeTruthy();
   });
@@ -416,9 +418,9 @@ describe("the panel of the tile", () => {
     expect(header(true)).not.toBe(header(false));
   });
 
-  it("disabled: no control", () => {
+  it("disabled: no control", async () => {
     sheet({ enabled: false });
-    expect(screen.getByText("Disabled")).toBeTruthy();
+    expect(await screen.findByText("Disabled")).toBeTruthy();
     noButton("OK");
     noButton("Turn off");
   });
@@ -426,12 +428,13 @@ describe("the panel of the tile", () => {
   it("annex: gives the reason of a failure once", async () => {
     const send = sheet({ annexId: "annex" });
     send.mockRejectedValue(new ApiError(503, "The box is away"));
-    await userEvent.click(button("OK"));
+    await userEvent.click(await loaded());
     await waitFor(() => expect(screen.getAllByRole("status")).toHaveLength(1));
   });
 
-  it("offline: says so, without the last source", () => {
+  it("offline: says so, without the last source", async () => {
     sheet({ status: "offline" });
+    await loaded();
     expect(screen.getByText("Disconnected")).toBeTruthy();
     expect(screen.queryByText("TV – ")).toBeNull();
     expect(screen.getAllByText("TV")).toHaveLength(1); // the title

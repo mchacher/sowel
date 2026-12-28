@@ -35,10 +35,8 @@ import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
 import { isRunning } from "../equipments/equipment-running";
 import { isHeaterRunning, resolveHeaterState, zoneHeaterModes } from "../../lib/heater-contract";
 import { mediaPlayerOnBinding } from "../../lib/media-player-contract";
-import { MediaPlayerControls } from "../equipments/MediaPlayerControls";
 import { VmcControl } from "../equipments/VmcControl";
 import { EvChargerControl } from "../equipments/EvChargerControl";
-import { ElectricVehicleControl } from "../equipments/ElectricVehicleControl";
 import { allSupportStop } from "../../lib/binding-utils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useSliderOverride } from "../../hooks/useSliderOverride";
@@ -119,6 +117,20 @@ const ElectricalMeteringPanel = lazy(() =>
 const EnergyDataPanel = lazy(() =>
   importWithReload(() => import("../equipments/EnergyDataPanel")).then((m) => ({
     default: m.EnergyDataPanel,
+  })),
+);
+
+// Fetched when a car opens.
+const ElectricVehicleControl = lazy(() =>
+  importWithReload(() => import("../equipments/ElectricVehicleControl")).then((m) => ({
+    default: m.ElectricVehicleControl,
+  })),
+);
+
+// Spec 256: fetched when a media player opens.
+const MediaPlayerSheet = lazy(() =>
+  importWithReload(() => import("../equipments/MediaPlayerSheet")).then((m) => ({
+    default: m.MediaPlayerSheet,
   })),
 );
 
@@ -407,7 +419,13 @@ export function EquipmentDetailSheet({
         aside={aside}
       >
         <div className="p-4">
-          <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          <Suspense
+            fallback={
+              <Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />
+            }
+          >
+            <ElectricVehicleControl equipment={equipment} onExecuteOrder={execOrder} />
+          </Suspense>
         </div>
       </BottomSheet>
     );
@@ -477,7 +495,11 @@ export function EquipmentDetailSheet({
         aside={aside}
         tall
       >
-        <MediaPlayerDetailContent equipment={equipment} onExecuteOrder={execOrder} />
+        <Suspense
+          fallback={<Loader2 size={18} className="animate-spin mx-auto my-6 text-text-tertiary" />}
+        >
+          <MediaPlayerSheet equipment={equipment} onExecuteOrder={execOrder} />
+        </Suspense>
       </BottomSheet>
     );
   }
@@ -1989,34 +2011,6 @@ function MeteringPlugDetailContent({
           <EnergyDataPanel section computedData={equipment.computedData} />
         )}
       </Suspense>
-    </div>
-  );
-}
-
-// ============================================================
-// Media player detail content (spec 256)
-// ============================================================
-
-function MediaPlayerDetailContent({
-  equipment,
-  onExecuteOrder,
-}: {
-  equipment: EquipmentWithDetails;
-  onExecuteOrder: (alias: string, value: unknown) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const annexOrders = useAnnexOrders(equipment, onExecuteOrder);
-  if (!equipment.enabled) {
-    return <p className="text-small text-text-secondary">{t("common.disabled")}</p>;
-  }
-  return (
-    <div className="flex flex-col gap-3 mx-auto w-full max-w-md">
-      <MediaPlayerControls equipment={equipment} onExecuteOrder={annexOrders.exec} />
-      {annexOrders.note && (
-        <p role="status" className="text-caption text-warning-ink">
-          {annexOrders.note}
-        </p>
-      )}
     </div>
   );
 }
