@@ -250,9 +250,8 @@ const gateSensors = (data: Data) =>
 
 /**
  * The gate state, or null when it cannot be trusted. `gate_state` alone is not
- * enough before an impulse: it reads « closed » from a reed switch that never
- * spoke, keeps the last word of a dead sensor, and follows the first of two
- * contacts that disagree.
+ * enough before an impulse: it keeps the last word of a dead sensor, and reads
+ * « open » from two contacts that disagree.
  */
 function knownGateState({ dataBindings }: IntentSubject, isReachable: IsReachable) {
   const sensors = gateSensors(dataBindings);

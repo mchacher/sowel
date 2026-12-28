@@ -137,7 +137,7 @@ function iconForCategory(category: DataCategory, value?: unknown): React.ReactNo
       return <PersonStanding size={ICON_SIZE} strokeWidth={ICON_STROKE} />;
     case "contact_door":
     case "contact_window":
-      return value === true || value === "ON" ? (
+      return isBooleanActive(category, value) ? (
         <DoorOpen size={ICON_SIZE} strokeWidth={ICON_STROKE} />
       ) : (
         <DoorClosed size={ICON_SIZE} strokeWidth={ICON_STROKE} />

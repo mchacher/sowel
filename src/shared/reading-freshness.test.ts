@@ -6,6 +6,7 @@ import {
   classifyPowerReading,
   freshnessBudgetFor,
   LIVE_POWER_ALIASES,
+  livePowerBindingOf,
   resolveFreshnessBudget,
   FROZEN_READING_MS,
   isReadingCurrent,
@@ -260,5 +261,27 @@ describe("resolveFreshnessBudget (spec 175)", () => {
     // No plugin in the registry has ever produced that alias; its only
     // declaration in this repository's history was a test fixture (#883).
     expect([...LIVE_POWER_ALIASES]).toEqual(["power"]);
+  });
+});
+
+describe("livePowerBindingOf (#1621)", () => {
+  const b = (alias: string, category = "power") => ({ alias, category });
+
+  it("prefers the live power over a Legrand meter's half-hour average", () => {
+    expect(livePowerBindingOf([b("demand_30min"), b("energy", "energy"), b("power")])?.alias).toBe(
+      "power",
+    );
+  });
+
+  it("keeps a power bound under another alias", () => {
+    expect(livePowerBindingOf([b("clamp"), b("state", "on_off_state")])?.alias).toBe("clamp");
+  });
+
+  it("prefers a reading in watts to an on/off still named `power`", () => {
+    expect(livePowerBindingOf([b("power", "on_off_state"), b("watts")])?.alias).toBe("watts");
+  });
+
+  it("answers nothing without a power", () => {
+    expect(livePowerBindingOf([b("energy", "energy")])).toBeUndefined();
   });
 });

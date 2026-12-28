@@ -40,7 +40,11 @@ import { isMeteringPlug } from "../../lib/metering";
 import { CameraMonitoringState } from "../cameras/CameraMonitoringState";
 import { CameraPicture } from "../cameras/CameraPicture";
 import { useCameraSwitch } from "../cameras/useCameraSwitch";
-import { findOrderByCategory } from "../equipments/bindingUtils";
+import {
+  findDataByCategory,
+  findMainOnOffOrder,
+  findOrderByCategory,
+} from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
 import { isRainOnlyWeather } from "../equipments/rain-summary";
 import { RainTileBody } from "./RainGauge";
@@ -574,16 +578,19 @@ function WaterHeaterEquipmentWidget({
   const { t } = useTranslation();
   const [executing, setExecuting] = useState(false);
 
-  const stateBinding = equipment.dataBindings.find(
-    (db) => db.alias === "state" || db.category === "on_off_state",
-  );
+  // Main relay first; solar only when it is the sole channel (spec 152), as on
+  // the phone. The state is read on the channel the press commands (#1621).
+  const mainToggle = findMainOnOffOrder(equipment.orderBindings);
+  const solarToggle = findOrderByCategory(equipment.orderBindings, ["solar_toggle"], ["solar"]);
+  const toggleBinding = mainToggle ?? solarToggle;
+  const usingSolar = !mainToggle && !!solarToggle;
+  const stateBinding = usingSolar
+    ? findDataByCategory(equipment.dataBindings, ["solar_state"], ["solar_state"])
+    : equipment.dataBindings.find((db) => db.alias === "state" || db.category === "on_off_state");
   const isOn = stateBinding
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
   const hasToggle = !!toggleBinding;
 
   // Optional water temperature (aliased water_temperature so it is kept out of
@@ -1938,9 +1945,8 @@ function WaterValveEquipmentWidget({
     ? stateBinding.value === true || String(stateBinding.value).toUpperCase() === "ON"
     : false;
 
-  const toggleBinding = equipment.orderBindings.find(
-    (ob) => ob.type === "boolean" || (ob.alias === "state" && ob.type === "enum"),
-  );
+  // #1621: a valve's boolean settings (auto-close on shortage) are orders too.
+  const toggleBinding = findMainOnOffOrder(equipment.orderBindings);
   const hasToggle = !!toggleBinding;
 
   const handleToggle = async () => {

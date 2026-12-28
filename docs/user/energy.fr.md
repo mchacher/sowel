@@ -15,7 +15,7 @@ Le suivi énergétique de Sowel est **indépendant de l'intégration**. N'import
 Vous pouvez mixer : une installation avec uniquement un compteur principal fonctionne, vous n'avez pas besoin de solaire pour utiliser la page Énergie. Inversement, vous pouvez avoir plusieurs sous-compteurs sans compteur principal, vous perdrez juste la barre "Autre" sur la vue par usage.
 
 !!! info "Sous-compteurs en puissance seule"
-Les pinces zigbee bon marché qui ne remontent que `power` (W) et pas `energy` (Wh) sont supportées en sous-compteur. Sowel intègre localement le signal de puissance en un flux Wh attribué à l'équipement sous-compteur, à la même cadence par minute que le compteur principal. L'état survit aux redémarrages.
+Les pinces zigbee bon marché qui ne remontent que `power` (W) et pas `energy` (Wh) sont supportées en sous-compteur. Sowel intègre localement le signal de puissance en un flux Wh attribué à l'équipement sous-compteur, à la même cadence par minute que le compteur principal. L'état survit aux redémarrages. Une pince peut n'émettre que lorsque sa puissance change : Sowel garde donc la dernière valeur pendant environ une heure. Ensuite, une pince muette ne compte plus rien jusqu'à son prochain relevé.
 
 ## Comment les données circulent
 

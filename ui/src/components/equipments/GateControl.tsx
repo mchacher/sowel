@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { DoorOpen, DoorClosed, HelpCircle, Loader2 } from "lucide-react";
 import type { EquipmentWithDetails } from "../../types";
 import { findOrderByCategory } from "./bindingUtils";
-import { gateStateOf, gateValueLabel } from "../dashboard/gate-confirm";
+import { gateActionOf, gateStateOf, gateValueLabel } from "../dashboard/gate-confirm";
 import { useGuardedAction } from "../../hooks/useGuardedAction";
 
 interface GateControlProps {
@@ -70,6 +70,19 @@ export function GateControl({
       setExecuting(false);
     }
   };
+  // One button in a row: with open / close / stop it sends the action it announces,
+  // read from the state, and none while the state is unknown (#1621). The gate's
+  // page and tile have one button per action. A relay (ON / OFF) names no
+  // direction: it stays an impulse.
+  const multiAction =
+    enumValues.length > 1 &&
+    enumValues.some((v) => ["open", "close"].includes(gateActionOf(v, gateState)));
+  const compactAction = gateActionOf(null, gateState);
+  const compactValue = multiAction
+    ? enumValues.find(
+        (v) => compactAction !== "operate" && gateActionOf(v, gateState) === compactAction,
+      )
+    : undefined;
   const handleCommand = (value?: string) => {
     if (executing || !commandBinding) return;
     guardGate(equipment, value ?? null, () => void send(value ?? null));
@@ -86,15 +99,15 @@ export function GateControl({
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              handleCommand();
+              handleCommand(compactValue);
             }}
-            disabled={executing}
+            disabled={executing || (multiAction && !compactValue)}
             className={`
               p-2 rounded-sm transition-colors duration-150 cursor-pointer
               bg-border-light text-text-tertiary hover:bg-border hover:text-text-secondary
               disabled:opacity-50 disabled:cursor-not-allowed
             `}
-            title={t("controls.gate.command")}
+            title={compactValue ? gateValueLabel(compactValue, t) : t("controls.gate.command")}
           >
             {executing ? (
               <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />

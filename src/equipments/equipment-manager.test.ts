@@ -2194,6 +2194,37 @@ describe("EquipmentManager", () => {
       expect(JSON.parse(mockPublished[0].payload)).toEqual({ R1: "latch" });
     });
 
+    // #1621 — only the first contact was read, and a silent reed counted as closed.
+    it.each([
+      ["RS1", "RS2", "generic", "1", "0", "open"],
+      ["RS1", "RS2", "generic", "0", "1", "open"],
+      ["RS1", "RS2", "generic", "1", "1", "closed"],
+      ["RS1", "RS2", "generic", "1", undefined, "unknown"],
+      ["left", "right", "contact_door", "true", "false", "open"],
+      ["left", "right", "contact_door", "false", "true", "open"],
+      ["left", "right", "contact_door", "true", "true", "closed"],
+      ["left", "right", "contact_door", "true", undefined, "unknown"],
+    ])(
+      "a gate with contacts %s and %s (%s) at %s and %s is %s",
+      (k1, k2, category, v1, v2, state) => {
+        const zone = zoneManager.create({ name: "Garden" });
+        const eq = manager.create({ name: "Gate", type: "gate", zoneId: zone.id });
+        const { dataIds } = seedDevice(db, {
+          name: "gate",
+          dataKeys: [
+            { key: k1, category, value: v1 },
+            { key: k2, category, value: v2 },
+          ],
+        });
+        manager.addDataBinding(eq.id, dataIds[0], "contact");
+        manager.addDataBinding(eq.id, dataIds[1], "contact_2");
+        const read = manager
+          .getDataBindingsWithValues(eq.id)
+          .find((b) => b.category === "gate_state")?.value;
+        expect(read).toBe(state);
+      },
+    );
+
     it("resolves null to true on a boolean binding (gate momentary command, spec 150)", async () => {
       // GateControl's single button sends null ("just trigger it"). On enum
       // bindings null resolves to the first enum value; on a boolean Zigbee

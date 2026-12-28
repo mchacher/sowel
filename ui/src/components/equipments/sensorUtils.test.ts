@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
+import { DoorClosed, DoorOpen } from "lucide-react";
+import type { ReactElement } from "react";
 import i18n from "../../i18n";
 import {
   formatBooleanSensor,
   formatSensorValue,
   getAllBatteryBindings,
   getSensorBindings,
+  getSensorCategoryIcon,
   getSensorCategoryLabel,
   isBooleanActive,
 } from "./sensorUtils";
@@ -81,5 +84,18 @@ describe("a mirrored home battery", () => {
 
   it("never takes its level for a cell to replace", () => {
     expect(getAllBatteryBindings(bindings)).toEqual([]);
+  });
+});
+
+describe("getSensorCategoryIcon (#1621)", () => {
+  it.each([
+    [false, DoorOpen],
+    ["OPEN", DoorOpen],
+    [true, DoorClosed],
+    ["CLOSED", DoorClosed],
+  ])("draws a contact at %s as its word says", (value, icon) => {
+    for (const category of ["contact_door", "contact_window"] as const) {
+      expect((getSensorCategoryIcon(category, value) as ReactElement).type).toBe(icon);
+    }
   });
 });

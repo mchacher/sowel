@@ -71,6 +71,23 @@ export const SUBMETER_FRESHNESS_SLOW_MS = 10 * 60 * 1000;
  */
 export const LIVE_POWER_ALIASES = ["power"] as const;
 
+/**
+ * The live power reading among bindings that may hold several of category
+ * `power`. The canonical alias wins: a Legrand meter also publishes
+ * `demand_30min`, a half-hour average, and bindings come sorted by alias, so
+ * the first of the category was the average (#1621).
+ */
+export function livePowerBindingOf<T extends { category: string; alias: string }>(
+  bindings: readonly T[],
+): T | undefined {
+  const powers = bindings.filter((b) => b.category === "power");
+  return (
+    powers.find((b) => (LIVE_POWER_ALIASES as readonly string[]).includes(b.alias)) ??
+    powers[0] ??
+    bindings.find((b) => b.alias === "power")
+  );
+}
+
 /** The freshness budget that applies to an equipment of this type. */
 export function freshnessBudgetFor(equipmentType: string): number {
   return METERING_EQUIPMENT_TYPES.has(equipmentType)
