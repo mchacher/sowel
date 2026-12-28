@@ -225,6 +225,24 @@ function isGateTriggerOrder(order: CandidateOrder): boolean {
 }
 
 /**
+ * Whether the command of a gate writes a setting of its module and moves
+ * nothing (spec 267): `command` is not an order that can, and another order of
+ * the same module, bound to this gate, is one. Such gates were created by the
+ * API before 1.109. A gate whose only order is an unusual one is not concerned:
+ * nothing says that it does not work.
+ */
+export function gateCommandIsSetting(
+  orders: readonly (CandidateOrder & { alias: string; deviceId: string })[],
+): boolean {
+  return orders.some(
+    (command) =>
+      command.alias === "command" &&
+      !isGateTriggerOrder(command) &&
+      orders.some((o) => o.deviceId === command.deviceId && isGateTriggerOrder(o)),
+  );
+}
+
+/**
  * Gate state feedback rows worth attaching to a gate candidate: LoRa reed
  * switches (key `RS*`, deriveGateState strategy 1) and contact sensors
  * (category contact_door/contact_window, strategy 2).

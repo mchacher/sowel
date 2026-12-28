@@ -46,6 +46,8 @@ import {
 } from "../components/equipments/bindingUtils";
 import { MissingBindingsModal } from "../components/equipments/MissingBindingsModal";
 import { GateControl } from "../components/equipments/GateControl";
+import { GateCommandNotice } from "../components/equipments/GateCommandNotice";
+import { gateCommandIsSetting } from "../lib/binding-candidates";
 import { HeaterControl } from "../components/equipments/HeaterControl";
 import { ButtonActionsSection } from "../components/equipments/ButtonActionsSection";
 import { AnnexMark } from "../components/annexes/AnnexMark";
@@ -447,6 +449,11 @@ export function EquipmentDetailPage() {
           <h3 className="text-body font-semibold text-text mb-3">{t("equipments.controls")}</h3>
           <ThermostatCard equipment={equipment} onExecuteOrder={annexOrders.exec} />
         </div>
+      )}
+
+      {/* Spec 267 — a gate whose command writes a setting of its module. */}
+      {isGate && !equipment.annexId && gateCommandIsSetting(equipment.orderBindings) && (
+        <GateCommandNotice onRepair={isAdmin ? () => setShowChangeDevice(true) : undefined} />
       )}
 
       {/* Gate controls */}

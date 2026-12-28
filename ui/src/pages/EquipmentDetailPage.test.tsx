@@ -270,3 +270,57 @@ describe("EquipmentDetailPage navigation and order", () => {
     expect(screen.getAllByText("Device no longer announced")).toHaveLength(1);
   });
 });
+
+describe("a gate whose command writes a setting of its module (spec 267)", () => {
+  const order = (alias: string, key: string, type: string, category?: string) => ({
+    id: alias,
+    equipmentId: "eq-1",
+    deviceOrderId: key,
+    alias,
+    deviceId: "relay",
+    deviceName: "Relay",
+    key,
+    type,
+    category,
+  });
+  const gate = {
+    ...sensor,
+    type: "gate",
+    orderBindings: [
+      order("command", "power_on_behavior", "enum"),
+      order("state", "state", "boolean", "toggle_power"),
+    ],
+  } as unknown as EquipmentWithDetails;
+  const title = "This command does not move the gate";
+  const as = (role: "admin" | "standard", equipment: EquipmentWithDetails) => {
+    useAuth.setState({ user: { id: "u", role } as never });
+    useEquipments.setState({ equipments: [equipment] });
+    mockedGet.mockReset().mockResolvedValue(equipment);
+    renderPage();
+  };
+
+  it("says it to an admin, who can change the device from there", async () => {
+    as("admin", gate);
+    expect(await screen.findByText(title)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Change device" }));
+    expect(screen.getByRole("heading", { name: "Change device" })).toBeTruthy();
+  });
+
+  it("says it to another user, without the button", async () => {
+    as("standard", gate);
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change device" })).toBeNull();
+  });
+
+  it("says nothing of an annex's gate, nor of a healthy one", async () => {
+    as("admin", { ...gate, annexId: "box" } as EquipmentWithDetails);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(title)).toBeNull();
+    const healthy = {
+      ...gate,
+      orderBindings: [order("command", "state", "boolean", "toggle_power")],
+    };
+    act(() => useEquipments.setState({ equipments: [healthy as unknown as EquipmentWithDetails] }));
+    expect(screen.queryByText(title)).toBeNull();
+  });
+});

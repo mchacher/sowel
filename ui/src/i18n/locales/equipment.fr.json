@@ -201,5 +201,8 @@
   "media.key.channel_down": "Chaîne précédente",
   "media.key.volume_up": "Augmenter le volume",
   "media.key.volume_down": "Baisser le volume",
-  "media.mute": "Couper le son"
+  "media.mute": "Couper le son",
+  "equipments.gateCommand.title": "Cette commande ne fait pas bouger le portail",
+  "equipments.gateCommand.repair": "Elle change un réglage du module. Pour la réparer, choisissez de nouveau l'appareil du portail. Les modes, recettes et boutons qui utilisent ce portail le feront alors vraiment bouger. Vérifiez-les d'abord.",
+  "equipments.gateCommand.ask": "Elle change un réglage du module. Un administrateur peut la réparer."
 }

@@ -368,7 +368,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     today:
       "A gate created by the API on a Zigbee relay: its command is bound to `power_on_behavior`, so operating the gate writes a setting of the relay and the gate never moves.",
     expected:
-      "The command is bound to the relay's `state`. An existing gate needs a repair, not only new ones.",
+      "The command is bound to the relay's `state`. An existing gate is not repaired by itself, it would start to move: its page says so and offers the repair (spec 267).",
     surfaces: {
       "gate on an ON/OFF relay, created by the API": {
         tile: [
@@ -382,8 +382,8 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
         row: ["Open >> Command: command=null", "Closed >> Command: command=null"],
         card: ["Gate | Open >> Command: command=null", "Gate | Closed >> Command: command=null"],
         page: [
-          'Gate | Controls | Open | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
-          'Gate | Controls | Closed | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
+          'Gate | This command does not move the gate | It changes a setting of the module instead. An administrator can repair it. | Controls | Open | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
+          'Gate | This command does not move the gate | It changes a setting of the module instead. An administrator can repair it. | Controls | Closed | off | on | toggle | previous >> off: command="off"; on: command="on"; toggle: command="toggle"; previous: command="previous"',
         ],
       },
     },
