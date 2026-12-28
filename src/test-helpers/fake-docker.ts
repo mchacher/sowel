@@ -29,6 +29,7 @@ export class FakeDocker {
   plugged = [DONGLE];
   self_: DockerSelf | null = {
     id: "sowel-c",
+    name: "sowel",
     compose: { projectName: "sowel", serviceName: "sowel", workingDir: "/opt/sowel" },
     networkMode: "sowel_default",
     networks: ["sowel_default"],
