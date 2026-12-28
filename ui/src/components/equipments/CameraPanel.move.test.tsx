@@ -20,6 +20,7 @@ vi.mock("../../hooks/useCameraSnapshot", () => ({
   }),
 }));
 
+import { BottomSheet } from "../dashboard/BottomSheet";
 import { CameraPanel } from "./CameraPanel";
 
 const snapshotBinding = {
@@ -186,6 +187,38 @@ describe("CameraPanel — zoom (spec 261)", () => {
   });
 });
 
+describe("CameraPanel — a zoomed picture in the phone's sheet (spec 261)", () => {
+  /** A finger going 200 px down on the picture; says whether the sheet closed. */
+  function dragDown(zoomed: boolean): boolean {
+    const onClose = vi.fn();
+    render(
+      <BottomSheet open onClose={onClose} title="Garden">
+        <CameraPanel
+          bare
+          dataBindings={[snapshotBinding]}
+          orderBindings={[]}
+          equipmentId="eq-1"
+          onExecuteOrder={async () => {}}
+        />
+      </BottomSheet>,
+    );
+    if (zoomed) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const picture = document.querySelector("img") as HTMLImageElement;
+    fireEvent.touchStart(picture, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(picture, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(picture);
+    return onClose.mock.calls.length > 0;
+  }
+
+  it("does not close it when dragged down", () => {
+    expect(dragDown(true)).toBe(false);
+  });
+
+  it("still closes it at x1, as any part of the sheet does", () => {
+    expect(dragDown(false)).toBe(true);
+  });
+});
+
 describe("CameraPanel — saved positions (spec 261)", () => {
   beforeEach(() => {
     snapshot.refresh.mockClear();
@@ -247,6 +280,21 @@ describe("CameraPanel — saved positions (spec 261)", () => {
     });
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(exec).toHaveBeenCalledWith("forget", "1");
+  });
+
+  it("gives each control of the row a finger's height on a phone", () => {
+    renderPanel([presets], orders);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save this view" }));
+    for (const [role, name] of [
+      ["button", "Done"],
+      ["button", "Portail"],
+      ["textbox", "Name of the position"],
+      ["button", "Cancel"],
+      ["button", "Save"],
+    ] as const) {
+      expect(screen.getByRole(role, { name }).className, name).toContain("min-h-11");
+    }
   });
 
   it("says when no position is saved, and still offers to save one", () => {

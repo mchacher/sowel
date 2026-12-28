@@ -550,6 +550,8 @@ function CameraView({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        // The finger moves the picture: a sheet around it must not follow it down.
+        onTouchStart={zoom > 1 ? (e) => e.stopPropagation() : undefined}
       >
         {live ? (
           liveError ? (

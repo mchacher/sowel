@@ -1,8 +1,12 @@
+import "../../i18n/equipment";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bookmark, BookmarkPlus, X } from "lucide-react";
 import { PRESET_NAME_MAX, presetNameValid, type CameraPreset } from "../../lib/camera-move";
-import { btnSecondarySm } from "../ui/buttons";
+import { btnPrimarySm, btnSecondarySm, btnText } from "../ui/buttons";
+
+/** On a phone, a finger's size. */
+const TOUCH = "min-h-11 sm:min-h-8";
 
 interface CameraPresetsProps {
   presets: readonly CameraPreset[];
@@ -44,7 +48,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="text-caption font-medium text-primary hover:underline"
+            className={`${btnText} ${TOUCH} min-w-11 justify-center`}
           >
             {editing ? t("cameras.presets.done") : t("common.edit")}
           </button>
@@ -61,7 +65,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
                 type="button"
                 disabled={busy}
                 onClick={() => onGo(p.id)}
-                className={`${btnSecondarySm} min-h-11 sm:min-h-8 disabled:opacity-50`}
+                className={`${btnSecondarySm} ${TOUCH} relative`}
               >
                 {label(p)}
               </button>
@@ -75,7 +79,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
                     }
                   }}
                   aria-label={t("cameras.presets.delete", { name: label(p) })}
-                  className="ml-1 flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-full text-error hover:bg-error/10 disabled:opacity-50"
+                  className="-ml-1 pl-1 flex items-center justify-center w-12 h-11 sm:w-9 sm:h-8 border border-l-0 border-border rounded-r-sm text-error hover:bg-error/10 disabled:opacity-50"
                 >
                   <X size={16} strokeWidth={2} />
                 </button>
@@ -101,24 +105,24 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
               onChange={(e) => setName(e.target.value)}
               aria-label={t("cameras.presets.name")}
               placeholder={t("cameras.presets.name")}
-              className="flex-1 min-w-40 bg-bg border border-border rounded-sm px-2 py-1.5 text-small"
+              className="flex-1 basis-full sm:basis-40 min-w-0 bg-bg border border-border rounded-sm px-2 py-1.5 text-small min-h-11 sm:min-h-8"
             />
-            <button
-              type="submit"
-              disabled={busy || !presetNameValid(name)}
-              className={`${btnSecondarySm} disabled:opacity-50`}
-            >
-              {t("common.save")}
-            </button>
             <button
               type="button"
               onClick={() => {
                 setNaming(false);
                 setName("");
               }}
-              className="text-caption font-medium text-text-secondary hover:underline"
+              className={`${btnSecondarySm} ${TOUCH} ml-auto`}
             >
               {t("common.cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={busy || !presetNameValid(name)}
+              className={`${btnPrimarySm} ${TOUCH}`}
+            >
+              {t("common.save")}
             </button>
           </form>
         ) : (
@@ -126,7 +130,7 @@ export function CameraPresets({ presets, busy, onGo, onSave, onDelete }: CameraP
             type="button"
             disabled={busy}
             onClick={() => setNaming(true)}
-            className={`${btnSecondarySm} disabled:opacity-50`}
+            className={`${btnSecondarySm} ${TOUCH}`}
           >
             <BookmarkPlus size={14} strokeWidth={1.5} />
             {t("cameras.presets.save")}
