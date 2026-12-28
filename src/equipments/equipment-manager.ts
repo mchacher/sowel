@@ -35,6 +35,7 @@ import type {
   AnnexOrderDispatcher,
   AnnexOrderResult,
 } from "../shared/types.js";
+import { METERING_CATEGORIES } from "../shared/constants.js";
 import { maskPrivateValue } from "../shared/private-values.js";
 import {
   computeBindingCandidates,
@@ -44,7 +45,12 @@ import {
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import { currentCategory, currentOrderCategory, FORMER_TOGGLES } from "../shared/legacy-on-off.js";
-import { bindsOnOffOf, plugRelayAlias, withoutPlugRelay } from "../shared/own-on-off.js";
+import {
+  bindsOnOffOf,
+  markPlugOrders,
+  plugRelayAlias,
+  withoutPlugRelay,
+} from "../shared/own-on-off.js";
 import { parseWireValue, resolveWireValue } from "../shared/order-wire-value.js";
 import { isActiveSolarProfile } from "../energy/pv/solar-profile.js";
 import {
@@ -413,6 +419,11 @@ export class EquipmentManager {
            JOIN device_data dd ON dd.id = db.device_data_id
            JOIN devices d ON d.id = dd.device_id
            WHERE db.equipment_id = ? AND d.measures_only = 1)`,
+      ),
+      // Spec 266 — METERING_CATEGORIES, whatever the equipment binds of it.
+      deviceMeasures: this.db.prepare(
+        `SELECT 1 FROM device_data WHERE device_id = ? AND type = 'number'
+         AND category IN (${[...METERING_CATEGORIES].map((c) => `'${c}'`).join(", ")}) LIMIT 1`,
       ),
       deviceSourceById: this.db.prepare(
         "SELECT integration_id, source_device_id FROM devices WHERE id = ?",
@@ -1682,13 +1693,20 @@ export class EquipmentManager {
     return equipment ? this.ordersOf(equipment) : [];
   }
 
-  /** Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off. */
+  /**
+   * Spec 264 — the relay of a plug beside a thermostat or a TV is not its on/off.
+   * Spec 266 — nor is the plug of a light one of its modules.
+   */
   private ordersOf(
     { id, type }: Equipment,
     dataBindings?: DataBindingWithValue[],
   ): OrderBindingWithDetails[] {
     const rows = this.stmts.getOrderBindingsWithDetails.all(id) as OrderBindingJoinRow[];
-    const orders = rows.map(rowToOrderBindingWithDetails);
+    const orders = markPlugOrders(
+      type,
+      rows.map(rowToOrderBindingWithDetails),
+      (deviceId) => this.stmts.deviceMeasures.get(deviceId) !== undefined,
+    );
     return withoutPlugRelay(
       type,
       orders,

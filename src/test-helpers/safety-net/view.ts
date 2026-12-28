@@ -7,6 +7,7 @@
 // for every case: what the interface is tested with is what the core returns.
 // ============================================================
 
+import { METERING_CATEGORIES } from "../../shared/constants.js";
 import { currentCategory, currentOrderCategory } from "../../shared/legacy-on-off.js";
 import type {
   DataBindingWithValue,
@@ -19,6 +20,7 @@ import type {
   OrderBindingWithDetails,
   OrderCategory,
 } from "../../shared/types.js";
+import { markPlugOrders } from "../../shared/own-on-off.js";
 import { normalizeValue } from "../../shared/value-normalization.js";
 import { type NetDevice, type NetDeviceName, netDevice } from "./devices.js";
 
@@ -252,6 +254,10 @@ export function equipmentView(
       cameraDetection: { dataId: "", kinds: ["person", "animal", "vehicle"], last: null },
     }),
     dataBindings: [...virtual, ...data.sort(byAlias)],
-    orderBindings: orders.sort(byAlias),
+    orderBindings: markPlugOrders(equipment.type, orders, (device) =>
+      declarationOf(device).data.some((d) =>
+        METERING_CATEGORIES.has(currentCategory(d.category, d.type)),
+      ),
+    ).sort(byAlias),
   };
 }

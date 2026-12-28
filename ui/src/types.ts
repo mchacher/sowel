@@ -815,6 +815,8 @@ export interface OrderBindingWithDetails extends OrderBinding {
   enumValues?: string[];
   unit?: string;
   missing?: MissingSource;
+  /** Spec 266 — an order of the plug that meters a light, not of one of its modules. */
+  ofPlug?: true;
 }
 
 /** A computed data value not backed by a device binding (e.g. energy cumuls). */
