@@ -1,5 +1,5 @@
 import "../../i18n/energy";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { ArbiterBatteryInfo, ArbiterLoadInfo, ArbiterLoadState } from "../../types";
 import { useTranslation } from "react-i18next";
 import { Moon } from "lucide-react";
@@ -245,7 +245,11 @@ function BatteryRow({
   );
 }
 
-export function ArbitrationSurface() {
+/**
+ * Memoised: it reads the arbiter's own store and takes nothing from the Live
+ * page, which renders again at every meter reading.
+ */
+export const ArbitrationSurface = memo(function ArbitrationSurface() {
   const { t } = useTranslation();
   const state = useArbiter((s) => s.state);
   const fetch = useArbiter((s) => s.fetch);
@@ -563,4 +567,4 @@ export function ArbitrationSurface() {
       <ArbiterTimeline />
     </div>
   );
-}
+});
