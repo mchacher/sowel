@@ -470,6 +470,10 @@ export class EquipmentManager {
         "SELECT COUNT(*) as count FROM equipments WHERE zone_id = ?",
       ),
 
+      // Spec 266 — the bindings of an equipment come back by alias. Whoever takes
+      // « the first one » relies on it: this is the order SQLite followed through
+      // the index of the UNIQUE constraint, before it was written here.
+
       // DataBinding
       insertDataBinding: this.db.prepare(
         `INSERT INTO data_bindings (id, equipment_id, device_data_id, alias, category_override)
@@ -478,10 +482,10 @@ export class EquipmentManager {
       deleteDataBinding: this.db.prepare("DELETE FROM data_bindings WHERE id = ?"),
       getDataBindingById: this.db.prepare("SELECT * FROM data_bindings WHERE id = ?"),
       getDataBindingsByEquipment: this.db.prepare(
-        "SELECT * FROM data_bindings WHERE equipment_id = ?",
+        "SELECT * FROM data_bindings WHERE equipment_id = ? ORDER BY alias, rowid",
       ),
       getDataBindingsByDeviceData: this.db.prepare(
-        "SELECT * FROM data_bindings WHERE device_data_id = ?",
+        "SELECT * FROM data_bindings WHERE device_data_id = ? ORDER BY rowid",
       ),
       getDataBindingsWithValues: this.db.prepare(
         `SELECT db.id, db.equipment_id, db.device_data_id, db.alias, db.historize,
@@ -493,7 +497,8 @@ export class EquipmentManager {
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
          JOIN devices d ON dd.device_id = d.id
-         WHERE db.equipment_id = ?`,
+         WHERE db.equipment_id = ?
+         ORDER BY db.alias, db.rowid`,
       ),
       setHistorize: this.db.prepare("UPDATE data_bindings SET historize = ? WHERE id = ?"),
       setUserCategory: this.db.prepare("UPDATE data_bindings SET user_category = ? WHERE id = ?"),
@@ -519,12 +524,13 @@ export class EquipmentManager {
                 do2.type, do2.enum_values, do2.min_value, do2.max_value
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
-         WHERE ob.equipment_id = ?`,
+         WHERE ob.equipment_id = ?
+         ORDER BY ob.alias, ob.device_order_id, ob.rowid`,
       ),
       deleteOrderBinding: this.db.prepare("DELETE FROM order_bindings WHERE id = ?"),
       getOrderBindingById: this.db.prepare("SELECT * FROM order_bindings WHERE id = ?"),
       getOrderBindingsByEquipment: this.db.prepare(
-        "SELECT * FROM order_bindings WHERE equipment_id = ?",
+        "SELECT * FROM order_bindings WHERE equipment_id = ? ORDER BY alias, device_order_id, rowid",
       ),
       getOrderBindingsWithDetails: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
@@ -535,7 +541,8 @@ export class EquipmentManager {
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
-         WHERE ob.equipment_id = ?`,
+         WHERE ob.equipment_id = ?
+         ORDER BY ob.alias, ob.device_order_id, ob.rowid`,
       ),
       getOrderBindingsByAlias: this.db.prepare(
         `SELECT ob.id, ob.equipment_id, ob.device_order_id, ob.alias,
@@ -546,7 +553,8 @@ export class EquipmentManager {
          FROM order_bindings ob
          JOIN device_orders do2 ON ob.device_order_id = do2.id
          JOIN devices d ON do2.device_id = d.id
-         WHERE ob.equipment_id = ? AND ob.alias = ?`,
+         WHERE ob.equipment_id = ? AND ob.alias = ?
+         ORDER BY ob.device_order_id, ob.rowid`,
       ),
 
       // Raw data bindings with device_data values (for gate state derivation — no recursion)
@@ -554,7 +562,8 @@ export class EquipmentManager {
         `SELECT db.alias, dd.key, dd.category, dd.value
          FROM data_bindings db
          JOIN device_data dd ON db.device_data_id = dd.id
-         WHERE db.equipment_id = ?`,
+         WHERE db.equipment_id = ?
+         ORDER BY db.alias, db.rowid`,
       ),
 
       // Validation helpers

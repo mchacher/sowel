@@ -66,7 +66,7 @@ The readings Sowel computes (gate state, cover state, a recipe's output) are put
 
 ```
 press ─▶ target = !lightOn(light)
-      ├─▶ switchSends(light, today's send, target)
+      └─▶ switchSends(light, today's send, target)
             └─▶ one executeOrder per alias ─▶ tracker, per alias
 ```
 
