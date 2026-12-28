@@ -577,7 +577,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "A valve or a heater on a Tasmota relay gets its reading and no order: it cannot be commanded.",
     expected: "The order is bound as `state`.",
@@ -593,13 +593,13 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today: "A Zigbee module with two motors: nothing is bound.",
     expected: "The form offers its two motors.",
     uiPlans: { "shutter on a two-motor Zigbee module": { data: [], orders: [] } },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "An ESPHome relay sends its state without a category: it is bound under the device's own name, so every surface shows it off and can only switch it on.",
     expected: "The reading beside the order is bound as `state`.",
@@ -611,7 +611,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today: "A relay and a metering clamp chosen together: the clamp is dropped without a word.",
     expected: "The clamp's power is bound.",
     uiPlans: {
@@ -622,7 +622,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "The dashboard tile and the phone sheet of a pool heat pump show no water temperature; its page and its row do.",
     expected: "They all show it.",
@@ -640,7 +640,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "The zone tile of the lights takes every dimmer for a 0 to 254 one: a light at 40 % reads 16 %, and a quarter of the slider sends 64 to a lamp that counts in percent.",
     expected: "Each lamp's own scale, as its own surfaces do.",
@@ -669,7 +669,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "A zone offers « Turn on » to thermostats that have no switch, and sends STOP to a shutter that has none.",
     expected: "A zone offers and sends what its equipments accept.",
@@ -717,7 +717,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today: "A shutter bound to two motors counts as two shutters in its zone.",
     expected: "It counts as one.",
     core: {
@@ -730,7 +730,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today:
       "The phone's card of a sensor that never reported is empty; every other surface shows a dash.",
     expected: "The dash, as on the computer's tile (#1631).",
@@ -742,7 +742,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1641",
     today:
       "The zone's Sensors tile shows a dash while a smoke or leak detector is in alert. Only its sheet tells it.",
     expected: "The tile tells the alert.",
@@ -758,7 +758,7 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
     },
   },
   {
-    issue: "not filed",
+    issue: "#1642",
     today: "The zone page's row of a television that is on and names no source shows nothing.",
     expected: "On, as on every other surface.",
     surfaces: { "television that only switches": { row: ["", "Off"] } },
