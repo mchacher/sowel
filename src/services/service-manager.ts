@@ -1149,8 +1149,6 @@ export class ServiceManager implements ServiceDataExporter {
    */
   private async renewTokens(): Promise<void> {
     for (const instance of this.store.list()) {
-      // Its token would be revoked, and the new container refused.
-      if (this.stopping) return;
       const { id, containerName, entry, rollback, stateReason } = instance;
       // Cut short, it waits for the admin's Retry, which makes a new container.
       if (!wantsToken(entry.manifest) || rollback || stateReason === "interrupted") continue;
@@ -1158,6 +1156,8 @@ export class ServiceManager implements ServiceDataExporter {
         const inspect = await this.docker.inspect(containerName);
         if (!inspect || !this.owns(inspect, instance) || this.busy.has(id)) continue;
         if (this.hasItsToken(id, inspect)) continue;
+        // Its token would be revoked, and the new container refused.
+        if (this.stopping) return;
         this.logger.warn({ instanceId: id }, "Service with an unknown token, container made again");
         this.revokeToken(id);
         await (
@@ -2244,7 +2244,15 @@ export class ServiceManager implements ServiceDataExporter {
         await this.refresh(id);
       }
     };
-    const failure = this.track(work());
+    const failure = this.track(
+      work().catch((err: unknown) => {
+        if (!this.stopping) throw err;
+        // Cut short by the shutdown, it ended on a closed database (#1652): the
+        // next start finds it interrupted. Not a crash to report.
+        this.logger.warn({ err, instanceId: id, operation }, "Service operation ended too late");
+        return null;
+      }),
+    );
     return { instance: view, done: failure.then(() => undefined), failure };
   }
 

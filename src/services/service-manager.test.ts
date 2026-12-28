@@ -412,6 +412,15 @@ describe("ServiceManager", () => {
       await done;
     });
 
+    it("a cut operation that ends on a closed database is not an unhandled rejection", async () => {
+      const { done, finish } = await recreateHeld();
+      manager.stop();
+      expect(await manager.settled(10)).toBe(false);
+      db.close();
+      finish();
+      await expect(done).resolves.toBeUndefined();
+    });
+
     it("starts nothing new, and has nothing to wait for", async () => {
       const id = await installBroker();
       manager.stop();
@@ -1689,6 +1698,22 @@ describe("ServiceManager", () => {
 
       expect(manager.get(id)).toMatchObject({ state: "running", pendingUpdate: null });
       expect(given()).toBe(token);
+      expect(tokens()).toHaveLength(1);
+    });
+
+    it("keeps the token of an unknown container when Sowel stops meanwhile (#1652)", async () => {
+      await install(other);
+      docker.containers.get("sowel-mosquitto")!.options.Labels["org.sowel.token-id"] = "unknown";
+      const { inspect } = docker;
+      let inspected = false;
+      docker.inspect = async (name) => {
+        const seen = await inspect(name);
+        manager.stop();
+        inspected = true;
+        return seen;
+      };
+      await manager.start();
+      expect(inspected).toBe(true);
       expect(tokens()).toHaveLength(1);
     });
 

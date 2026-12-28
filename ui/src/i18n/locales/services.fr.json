@@ -187,6 +187,7 @@
   "services.error.unknown_service": "Ce service n'est plus au catalogue.",
   "services.error.unknown_instance": "Ce service n'existe plus.",
   "services.error.source_differs": "L'intégration utilise déjà une autre source.",
+  "services.error.stopping": "Sowel s'arrête. Réessayez une fois qu'il est revenu.",
   "services.error.unavailable_shadow": "Les services ne se modifient pas depuis une copie en lecture seule.",
   "services.error.unavailable_no_socket": "Sowel n'a pas accès à Docker.",
   "services.error.unavailable_unreachable": "Docker ne répond pas.",

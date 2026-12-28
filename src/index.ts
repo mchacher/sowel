@@ -33,7 +33,8 @@ const INTEGRATION_STOP_TIMEOUT_MS = 4000;
 /**
  * How long after the signal a running service operation may still end (#1652).
  * Counted from the start of the shutdown, not from the wait: with the limit
- * above it stays inside the controller's 8 s, itself inside Docker's 10 s.
+ * above it leaves 1 s of the controller's 8 s, themselves inside Docker's 10 s,
+ * to the steps that come after it.
  */
 const SERVICE_OPERATION_DEADLINE_MS = 3000;
 /**
