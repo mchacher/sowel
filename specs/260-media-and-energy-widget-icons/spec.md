@@ -1,6 +1,6 @@
 # Spec 260 — Widget icons for audio and home energy equipment
 
-- **Status**: implemented, unreleased
+- **Status**: shipped in v1.109.0
 - **Related**: #318 (custom widget icon), #876 (air compressor and 3D printer icons), #910 (custom icons follow their equipment), spec 149 (widget presentation), spec 246 (washing machine), spec 258 (home battery)
 
 ## Context

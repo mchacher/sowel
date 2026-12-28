@@ -11,6 +11,72 @@ This page summarises every published version, newest first. For the full diff be
 
 ---
 
+## 1.109.x: A home battery, a TV remote, and equipments on firmer ground
+
+### v1.109.0 — 2026-12-28 { #v1-109-0 }
+
+Sowel now follows a home battery, from the live view to the bill. A TV gets a remote control and a camera can be moved. Underneath, on and off have one name for every equipment, and a renamed Zigbee device keeps its equipments.
+
+**Before you update**
+
+- Nothing has to be updated together with Sowel: your plugins and recipes keep working as they are. New versions of several of them follow this one, in **Connections** and **Recipes**.
+- **Your own scripts on the API**: a lamp, a plug or a pump now reports its on/off as `on_off_state` instead of `light_state`, and takes the order `toggle_power` instead of `light_toggle` (spec 264). An equipment created with `POST /equipments` and `deviceIds` now gets the names of the form (`state`, not `power1`), one channel, and no setting (spec 267). Read the names in the answer, and remove the step that adds `state` by hand: it now answers 409. The new field `channels` picks the channel. A new gate on a cover module takes open and close under `command`, no longer a position, and a module with two motors gives it no `command`. The equipments you already have keep their names.
+- **A Zigbee lock added as a plug keeps its binding**, and « Turn off » unlocks it. Remove that binding by hand. The next Zigbee2MQTT plugin no longer offers a lock as a plug.
+- **A TV with a metering plug bound to it**: look at its **Commands**, since `state` may be the plug and cut its power. The [Equipments](user/equipments.md) page says how to remove it.
+- **A lamp behind an ESPHome or Smart Life relay** is now switched by the « all lights » orders, like the others (spec 264).
+- **A light bound to several modules, or to several channels of a relay, is now driven whole** (#1626). A plug that does not measure, bound with a smart bulb, counts as one of them, so « Turn off » cuts it: turn on « Measures only » on its page. The « Auto-off timer » and « Schedule On/Off » recipes still switch the first module only, until their next version.
+- **Going back to an older version** deletes the devices that are missing at that moment, with their bindings. Keep the backup made before the update.
+
+**New**
+
+- Feat (energy): **the home battery, in beta** (spec 258, #1593).
+  - **What beta means**: it was tested on a simulated house. Compare the figures with your battery's app during the first days, and tell us on [#1593](https://github.com/mchacher/sowel/issues/1593) what does not match.
+  - **You need something that measures its power**: a plugin that reads your battery, or a meter on its cable, such as a clamp. You can take both: the meter gives the power, the battery its level. No official plugin reads a battery yet, the [plugin guide](technical/plugin-development.md) says what to publish.
+  - **With a meter**, its reading must turn negative when the current changes direction, and arrive about once a minute. Sowel asks what the battery is doing to find the direction, and you can reverse it later.
+  - **The energy pages**: the Live page shows it charging or discharging, with its level. Consumption, Production, Costs and Bilan count it apart. Charging is no longer counted as consumption, and the bill stays what you buy from the grid.
+  - **Charging a car**: the share that comes from the battery is shown apart from the sun.
+  - **Surplus priorities**: the loads placed above the battery can start before it is full, those below wait for what it leaves. Sowel puts it just before the car, so what comes after the car also comes after the battery: check that place. Sowel does not control it.
+  - **A reading that the other meters prove impossible** leaves the figures, and Sowel tells you what to check. Every panel therefore needs its production meter.
+  - **Known limit**: the `sowel-energy-display` wall display does not know the battery yet. Its consumption and autonomy are wrong while it charges or discharges, and its day screen counts what the battery gives as bought.
+- Feat (ui): **a remote control for the TV and other media players** (spec 256, #1589, #1618). The tile opens it: source, volume, channel, arrows or digits, playback, as far as the device allows. The on/off button stays on the tile. A key that waited more than 3 seconds is not sent.
+- Feat (ui): **move and zoom a camera, go to its saved positions, turn its own detection on or off** (spec 261, #1596), when its plugin offers it.
+- Feat (equipments): **motorised windows** (spec 257, #1592), such as Velux roof windows, counted and driven apart from the shutters. If you had declared a window as a shutter, switch it to « Window » from its page: the « all shutters » orders no longer reach it then. The awnings tile of the dashboard can be added again.
+- Feat (devices): **« Measures only » on a device's page** (spec 263, #1633). None of its commands can be bound any more: a plug that measures a freezer can no longer cut it.
+- Feat (ui): **new icons** for audio, home batteries and inverters (spec 260, #1595). An icon you had already picked for a UPS now shows on a computer too.
+- New community plugin: **Smart Life / Tuya** (#1590), by @luca95b, for metering plugs and thermostats.
+- Feat (services): a service that runs on the host's network, or that calls Sowel's API, can now be added to the catalog (spec 240, #1459). The second kind gets its own token when it is installed (spec 269, #1639): it can only read the equipments and the zones and send them commands, and it is revoked when you uninstall the service. Sowel's backup then holds that token, so keep your backups private. The services you have do not change.
+
+**Fixed**
+
+- Fix (devices): **a device renamed in Zigbee2MQTT keeps its equipments** (spec 265, #1638), and a device in use is no longer deleted when its integration stops listing it. It shows offline until it comes back. A binding that no longer gets anything says so after a day.
+- Fix (equipments): **a gate no longer moves by itself** (#1638). A press made while the gate's relay or its integration was disconnected could be sent when it came back, minutes later, up to an hour for a plain relay.
+- Fix (equipments): **a light on several modules is one light** (spec 266, #1645). It shows on when one of them is, and its button, its slider and the recipes drive them all. Before, they reached the first one only. A light bound with its metering plug behaves as before.
+- Fix (ui): lights, shutters, water heaters and valves added long ago show their state or position on their own screens (#1645).
+- Fix (equipments): **creating an equipment or changing its device is all or nothing** (spec 267, #1624). If something fails, no half equipment is left, and Sowel says why. « Change device » refuses a device this equipment cannot use, where it used to leave the equipment empty.
+- Fix (equipments): **a gate whose command changes a setting of its module says so on its page**, with the button that repairs it (#1624). This only concerns a gate created through the API on some Zigbee relays. Check the modes and recipes that use it first: once repaired, they really move it. If one of them moves the gate with the order `state`, make it send `command` instead.
+- Fix (equipments): a new heater or valve on a relay gets its on/off order whatever its name, and a dimmer with two channels keeps to its own (#1624).
+- Fix (ui): « Water for N min » shows only on Zigbee valves, the only ones that understand it (#1624).
+- Fix (ui): **a smoke or leak detector that never reported shows a dash** (#1632) instead of « OK ».
+- Fix (ui): **the tiles of water valves and water heaters switch the right thing** (#1628). On a computer, a click could change a setting of the valve instead of opening it.
+- Fix (ui): **a gate with two contacts is open as soon as one of them is**, and closed only when both say so (#1628). A gate with open, close and stop but no contact has no active button on the room page any more: use its own page or its tile.
+- The on/off of washers, dryers, thermostats and stoves is now kept in the history by default, like that of lamps (spec 264).
+- Fix (ui): the curves of contacts no longer swap open and closed (#1628).
+- Fix (energy): **the live power of a Legrand meter is the one shown and used for the surplus**, no longer its half-hour average, and a meter that stopped answering is counted for an hour at most (#1628, #1645).
+- Fix (equipments): when an integration comes back after an outage, **an order that was waiting no longer raises a false alarm** (#1589), for instance on a thermostat whose consumption is measured by a clamp.
+- Fix (ui): in the surplus priority list, the arrows are easier to touch and work with a keyboard, and names are no longer cut on a phone (#1608).
+- Fix (energy): the hour repeated in October has its own point (#1603).
+- Fix (zones): a room's figures follow at once when a device goes offline or an equipment moves (#1468).
+- Fix (ui): an offline equipment steps back in grey instead of red (#1588), and a newly found device shows without reloading the page (#1597).
+- Perf: the energy pages of a home with many meters ask InfluxDB up to five times less (#1636), and the first page loads less code (#1637).
+
+**For plugin authors**
+
+- One table says what each category means, its type and its unit, in [Devices](technical/data-model/devices.md) (spec 268, #1635). At discovery Sowel writes in the log what does not match. It refuses nothing.
+- Docs: [Energy](user/energy.md), [Equipments](user/equipments.md), [Devices](user/devices.md) and [Plugin development](technical/plugin-development.md).
+- Thanks to @luca95b (#1589, #1590, #1597, #1614, #1617, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) and @computingify (#1459, #1468, #1639).
+
+---
+
 ## 1.108.x: An offline equipment says so
 
 ### v1.108.0 — 2026-12-27 { #v1-108-0 }

@@ -11,6 +11,72 @@ Cette page résume toutes les versions publiées, de la plus récente à la plus
 
 ---
 
+## 1.109.x : Une batterie domestique, une télécommande TV et des équipements plus fiables
+
+### v1.109.0 — 2026-12-28 { #v1-109-0 }
+
+Sowel suit maintenant une batterie domestique, du direct jusqu'à la facture. La TV a sa télécommande et une caméra peut s'orienter. En dessous, allumé et éteint portent un seul nom sur tous les équipements, et un appareil Zigbee renommé garde ses équipements.
+
+**Avant de mettre à jour**
+
+- Rien n'est à mettre à jour en même temps que Sowel : vos plugins et vos recettes continuent de marcher tels quels. De nouvelles versions de plusieurs d'entre eux suivent celle-ci, dans **Connexions** et **Recettes**.
+- **Vos propres scripts sur l'API** : une lampe, une prise ou une pompe donne maintenant son état sous `on_off_state` au lieu de `light_state`, et reçoit l'ordre `toggle_power` au lieu de `light_toggle` (spec 264). Un équipement créé par `POST /equipments` avec `deviceIds` reçoit maintenant les noms du formulaire (`state`, et non `power1`), une seule voie, et aucun réglage (spec 267). Lisez les noms dans la réponse, et retirez l'étape qui ajoute `state` à la main : elle répond maintenant 409. Le nouveau champ `channels` choisit la voie. Un nouveau portail sur un module de volet reçoit ouvrir et fermer sous `command`, et non plus une position, et un module à deux moteurs ne lui donne pas de `command`. Les équipements que vous avez déjà gardent leurs noms.
+- **Une serrure Zigbee ajoutée comme prise garde sa liaison**, et « Éteindre » la déverrouille. Retirez cette liaison à la main. Le prochain plugin Zigbee2MQTT ne propose plus une serrure comme prise.
+- **Une TV liée à une prise de mesure** : regardez ses **Commandes**, car `state` peut être la prise et couper son courant. La page [Équipements](user/equipments.md) dit comment la retirer.
+- **Une lampe derrière un relais ESPHome ou Smart Life** suit maintenant les ordres « toutes les lumières », comme les autres (spec 264).
+- **Une lampe liée à plusieurs modules, ou à plusieurs voies d'un relais, est maintenant commandée en entier** (#1626). Une prise qui ne mesure rien, liée avec une ampoule connectée, compte comme l'un d'eux, donc « Éteindre » la coupe : activez « Mesures seules » sur sa page. Les recettes « Minuterie » et « Programmation horaire » ne commandent encore que le premier module, jusqu'à leur prochaine version.
+- **Revenir à une version plus ancienne** supprime les appareils absents à ce moment-là, avec leurs liaisons. Gardez la sauvegarde faite avant la mise à jour.
+
+**Nouveautés**
+
+- Feat (énergie) : **la batterie domestique, en bêta** (spec 258, #1593).
+  - **En bêta, c'est-à-dire** : elle a été testée sur une maison simulée. Comparez les chiffres avec l'application de votre batterie les premiers jours, et dites-nous sur [#1593](https://github.com/mchacher/sowel/issues/1593) ce qui ne correspond pas.
+  - **Il faut une mesure de sa puissance** : un plugin qui lit votre batterie, ou un compteur sur son câble, comme une pince. Vous pouvez prendre les deux : le compteur donne la puissance, la batterie son niveau. Aucun plugin officiel ne lit encore une batterie, le [guide des plugins](technical/plugin-development.md) dit quoi publier.
+  - **Avec un compteur**, sa mesure doit passer en négatif quand le courant change de sens, et arriver environ chaque minute. Sowel vous demande ce que fait la batterie pour connaître le sens, et vous pouvez l'inverser ensuite.
+  - **Les pages d'énergie** : la page En direct montre sa charge ou sa décharge, avec son niveau. Consommation, Production, Coûts et Bilan la comptent à part. La charge n'est plus comptée comme de la consommation, et la facture reste ce que vous achetez au réseau.
+  - **Recharge d'une voiture** : la part venue de la batterie est affichée à part du soleil.
+  - **Priorités du surplus** : les charges placées au-dessus de la batterie peuvent démarrer avant qu'elle soit pleine, celles du dessous attendent ce qu'elle laisse. Sowel la place juste avant la voiture, donc ce qui suit la voiture passe aussi après la batterie : vérifiez cette place. Sowel ne la pilote pas.
+  - **Une mesure impossible** au vu des autres compteurs sort des chiffres, et Sowel vous dit quoi vérifier. Chaque panneau doit donc avoir son compteur de production.
+  - **Limite connue** : l'afficheur mural `sowel-energy-display` ne connaît pas encore la batterie. Sa consommation et son autonomie sont fausses quand elle se charge ou se décharge, et l'écran de la journée compte comme acheté ce qu'elle fournit.
+- Feat (interface) : **une télécommande pour la TV et les autres lecteurs** (spec 256, #1589, #1618). La tuile l'ouvre : source, volume, chaîne, flèches ou chiffres, lecture, selon ce que l'appareil permet. Le bouton marche/arrêt reste sur la tuile. Une touche qui a attendu plus de 3 secondes n'est pas envoyée.
+- Feat (interface) : **orienter une caméra, zoomer, rejoindre ses positions enregistrées, couper sa propre détection** (spec 261, #1596), quand son plugin le propose.
+- Feat (équipements) : **les fenêtres motorisées** (spec 257, #1592), comme les Velux, comptées et commandées à part des volets. Si vous aviez déclaré une fenêtre en volet, passez-la en « Fenêtre » depuis sa fiche : les ordres « tous les volets » ne la toucheront plus. La tuile des stores peut de nouveau être ajoutée à l'accueil.
+- Feat (appareils) : **« Mesures seules » sur la page d'un appareil** (spec 263, #1633). Plus aucune de ses commandes ne peut être liée : une prise qui mesure un congélateur ne peut plus le couper.
+- Feat (interface) : **de nouvelles icônes** pour l'audio, les batteries et les onduleurs (spec 260, #1595). Une icône déjà choisie pour un onduleur s'affiche maintenant sur ordinateur aussi.
+- Nouveau plugin de la communauté : **Smart Life / Tuya** (#1590), par @luca95b, pour les prises de mesure et les thermostats.
+- Feat (services) : un service qui tourne sur le réseau de la machine, ou qui appelle l'API de Sowel, peut maintenant entrer au catalogue (spec 240, #1459). Le second reçoit son propre jeton à l'installation (spec 269, #1639) : il ne peut que lire les équipements et les zones et leur envoyer des commandes, et il est révoqué quand vous désinstallez le service. La sauvegarde de Sowel contient alors ce jeton, gardez donc vos sauvegardes privées. Les services que vous avez ne changent pas.
+
+**Corrections**
+
+- Fix (appareils) : **un appareil renommé dans Zigbee2MQTT garde ses équipements** (spec 265, #1638), et un appareil utilisé n'est plus supprimé quand son intégration ne le liste plus. Il s'affiche hors ligne jusqu'à son retour. Une liaison qui ne reçoit plus rien le dit au bout d'un jour.
+- Fix (équipements) : **un portail ne bouge plus tout seul** (#1638). Un appui fait pendant que le relais du portail ou son intégration était déconnecté pouvait partir à son retour, quelques minutes après, et jusqu'à une heure pour un simple relais.
+- Fix (équipements) : **une lampe sur plusieurs modules est une seule lampe** (spec 266, #1645). Elle s'affiche allumée dès que l'un d'eux l'est, et son bouton, son variateur et les recettes les commandent tous. Avant, ils n'atteignaient que le premier. Une lampe liée avec sa prise de mesure se comporte comme avant.
+- Fix (interface) : les lampes, volets, chauffe-eau et vannes ajoutés il y a longtemps affichent leur état ou leur position sur leurs écrans (#1645).
+- Fix (équipements) : **créer un équipement ou changer son appareil, c'est tout ou rien** (spec 267, #1624). En cas d'échec, aucun équipement à moitié fait ne reste, et Sowel dit pourquoi. « Changer d'appareil » refuse un appareil que cet équipement ne peut pas utiliser, alors qu'il laissait l'équipement vide.
+- Fix (équipements) : **un portail dont la commande change un réglage du module le dit sur sa page**, avec le bouton qui le répare (#1624). Seul un portail créé par l'API sur certains relais Zigbee est concerné. Vérifiez d'abord les modes et les recettes qui l'utilisent : une fois réparé, ils le font vraiment bouger. Si l'un d'eux actionne le portail avec l'ordre `state`, remplacez-le par `command`.
+- Fix (équipements) : un nouveau chauffage ou une nouvelle vanne sur un relais reçoit son ordre marche/arrêt quel que soit son nom, et un variateur à deux voies s'en tient à la sienne (#1624).
+- Fix (interface) : « Arroser X min » ne s'affiche que sur les vannes Zigbee, les seules à le comprendre (#1624).
+- Fix (interface) : **un détecteur de fumée ou de fuite qui n'a jamais rien envoyé affiche un tiret** (#1632) au lieu de « OK ».
+- Fix (interface) : **les tuiles des vannes et des chauffe-eau commandent la bonne chose** (#1628). Sur ordinateur, un clic pouvait changer un réglage de la vanne au lieu de l'ouvrir.
+- Fix (interface) : **un portail à deux contacts est ouvert dès que l'un des deux l'est**, et fermé seulement quand les deux le disent (#1628). Un portail avec ouvrir, fermer et stop mais sans contact n'a plus de bouton actif sur la page de la pièce : passez par sa fiche ou sa tuile.
+- La marche et l'arrêt des lave-linge, sèche-linge, thermostats et poêles sont maintenant gardés dans l'historique par défaut, comme ceux des lampes (spec 264).
+- Fix (interface) : les courbes des contacts n'inversent plus ouvert et fermé (#1628).
+- Fix (énergie) : **la puissance en direct d'un compteur Legrand est celle affichée et utilisée pour le surplus**, et non plus sa moyenne sur une demi-heure, et un compteur qui ne répond plus est compté pendant une heure au plus (#1628, #1645).
+- Fix (équipements) : quand une intégration revient après une coupure, **un ordre resté en attente ne déclenche plus de fausse alerte** (#1589), par exemple sur un thermostat dont une pince mesure la consommation.
+- Fix (interface) : dans l'ordre de priorité du surplus, les flèches sont plus faciles à toucher et s'utilisent au clavier, et les noms ne sont plus coupés sur téléphone (#1608).
+- Fix (énergie) : l'heure répétée en octobre a son propre point (#1603).
+- Fix (zones) : les chiffres d'une pièce suivent tout de suite quand un appareil se déconnecte ou qu'un équipement change de place (#1468).
+- Fix (interface) : un équipement hors ligne s'efface en gris au lieu de rouge (#1588), et un nouvel appareil s'affiche sans recharger la page (#1597).
+- Perf : les pages d'énergie d'une maison qui a beaucoup de compteurs interrogent InfluxDB jusqu'à cinq fois moins (#1636), et la première page charge moins de code (#1637).
+
+**Pour les auteurs de plugins**
+
+- Une table dit ce que veut dire chaque catégorie, son type et son unité, dans [Devices](technical/data-model/devices.md) (spec 268, #1635). À la découverte, Sowel écrit dans les logs ce qui n'y correspond pas. Il ne refuse rien.
+- Docs : [Énergie](user/energy.md), [Équipements](user/equipments.md), [Appareils](user/devices.md) et [Développement de plugins](technical/plugin-development.md).
+- Merci à @luca95b (#1589, #1590, #1597, #1614, #1617, #1618, #1633), @ArnaudPLAT (#1592, #1595, #1596) et @computingify (#1459, #1468, #1639).
+
+---
+
 ## 1.108.x : Un équipement hors ligne le dit
 
 ### v1.108.0 — 2026-12-27 { #v1-108-0 }
