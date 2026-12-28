@@ -1,0 +1,99 @@
+# Storage { #database-architecture }
+
+What Sowel keeps, where, for how long, and which part writes it.
+{ .sowel-lead }
+
+| Store        | Holds                                                                     | Without it                                                |
+| ------------ | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **SQLite**   | Configuration, current values, users, sessions, journals: `data/sowel.db` | Sowel does not start                                      |
+| **InfluxDB** | History of the measures, and energy                                       | Sowel runs, without curves and with partial energy totals |
+
+## SQLite { #sqlite }
+
+- The library is `better-sqlite3`, whose API is synchronous on purpose: no callback, no queue.
+- `PRAGMA journal_mode=WAL` lets reads and writes run together.
+- The files of `migrations/` run at startup, in the order of their numbers.
+- Batches are written in a transaction.
+- Ids are UUID v4 (`crypto.randomUUID()`), dates are ISO 8601.
+
+??? note "Why `synchronous=NORMAL` is written out (issue #694)"
+
+    `PRAGMA synchronous=NORMAL` was already the effective value, but only because better-sqlite3 compiles `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` and SQLite applies it to a database already in WAL mode when it is opened. A new file is created in `delete` mode and takes FULL. Switching it to WAL afterwards does not apply the WAL default, so a fresh install ran its first process lifetime at FULL. Setting it makes the choice Sowel's own, and `database.test.ts` checks it.
+
+    NORMAL accepts one risk. A power loss or a system crash can lose the transactions committed since the last checkpoint: up to about 4 MB of WAL at the default `wal_autocheckpoint`, so possibly minutes of writes, though Linux writes back much sooner in practice. It cannot corrupt the database, and what is recovered is consistent. A process crash or a container restart loses nothing. Stopping a virtual machine by force counts as a power loss.
+
+    The setting decides when SQLite calls fsync, never how many pages it writes. It does not reduce write wear.
+
+## InfluxDB { #influxdb }
+
+InfluxDB is optional. When the connection fails, Sowel logs it and keeps running. When it succeeds, Sowel creates the buckets and the tasks below by itself.
+
+```mermaid
+flowchart LR
+  accTitle: InfluxDB buckets
+  accDescr: The history writer and the self-consumption writer write to the raw bucket sowel, kept 7 days. Energy is summed per hour into sowel-energy-hourly, kept 2 years, then per day into sowel-energy-daily, kept 10 years. All measures are averaged per hour into sowel-hourly, kept 90 days, then per day into sowel-daily, kept 5 years. Hourly rain is copied into sowel-rain-hourly, kept 1 year.
+  writers["Writers<br/>history, energy"]:::outside
+  raw["sowel<br/>raw points, 7 days"]:::key
+  eh["sowel-energy-hourly<br/>sums, 2 years"]
+  ed["sowel-energy-daily<br/>sums, 10 years"]
+  h["sowel-hourly<br/>mean, min, max,<br/>90 days"]
+  d["sowel-daily<br/>mean, min, max,<br/>5 years"]
+  r["sowel-rain-hourly<br/>rain, 1 year"]
+  writers --> raw
+  raw -- "energy" --> eh --> ed
+  raw -- "every measure" --> h --> d
+  h -- "rain" ---> r
+```
+
+| Task                      | From, to                                      | Runs                   | Reads back        |
+| ------------------------- | --------------------------------------------- | ---------------------- | ----------------- |
+| `sowel-energy-sum-hourly` | `sowel` to `sowel-energy-hourly`              | every hour             | the last 7 hours  |
+| `sowel-energy-sum-daily`  | `sowel-energy-hourly` to `sowel-energy-daily` | every day              | the last 2 days   |
+| `sowel-downsample-hourly` | `sowel` to `sowel-hourly`                     | every hour             | the last hour     |
+| `sowel-downsample-daily`  | `sowel-hourly` to `sowel-daily`               | every day              | the last day      |
+| `sowel-rain-copy-hourly`  | `sowel-hourly` to `sowel-rain-hourly`         | every hour, 5 min late | the last 24 hours |
+
+!!! warning "In a Flux query on energy"
+
+    `aggregateWindow` needs `timeSrc: "_start"`. By default a sum is stamped at the end of its window, one hour or one day late.
+
+### Rain { #rain }
+
+The daily bucket only stores means, so rain is summed from the hourly points, which `sowel-hourly` keeps for 90 days. `sowel-rain-hourly` keeps the same points for a year (spec 186). It is filled from everything `sowel-hourly` holds at every start; copying a point twice changes nothing.
+
+A query reads both buckets, keeps one point per hour, then sums per hour or per local day. Days are cut at that moment, so nothing stored depends on the time zone: a new `TZ` or a new home location moves the days at the next read. If `sowel-rain-hourly` cannot be read, the query uses `sowel-hourly` alone.
+
+An hour of rain can arrive once it is over, from a late poll or a plugin that catches up (`sourceTimestamp` before the current hour). The history writer then writes it straight to `sowel-hourly` and `sowel-rain-hourly`, each within its retention, stamped at the end of the hour like the task does (#1036). Past the retention of the raw bucket, it skips that one.
+
+## What is written, and when { #what-is-written }
+
+### A held-back value is written later { #a-held-back-value-is-written-later }
+
+The history writer drops samples that add nothing: a value within the deadband of its category, or one that arrives less than 30 s after the last write (`history.minWriteInterval`).
+
+A value turned down by the interval is kept. It is written when the 30 s are up, stamped with the time it arrived, unless a newer value is written first or it is within the deadband by then. Without this rule, a shutter that reported 97 % and then 0 % within 25 s showed as open for hours (#1382). Values held at shutdown are written too.
+
+### Energy deltas are accumulated, never sampled { #energy-deltas-are-accumulated-never-sampled }
+
+An `energy` binding carries what was added since the previous report, in Wh. Dropping one loses it for good. Meters report at very different rates: a Shelly EM sends one report a minute, a Tuya PJ-1203A about thirty, of which one carries the whole 10 Wh step of its counter.
+
+- `HistoryWriter` adds up the live reports of each minute and writes one point, stamped at the start of the minute, with its peak and off-peak parts.
+- `SelfConsumptionWriter` does the same with the grid and the production of that minute, and derives `autoconso`, `injection` and what the house used.
+- Production includes the `production` deltas that `PowerSubmeterIntegrator` writes for a submeter flagged `localProduction` (spec 195): a panel wired behind it, which the grid meter sees and the production meter does not. A minute that holds such a delta and no grid report hands it to the next minute written.
+
+### One writer per series { #one-authority-per-series }
+
+The two writers close their minutes at different times: `HistoryWriter` for each binding, `SelfConsumptionWriter` at the first report of the next minute from either meter. If both wrote a series, the last one would win by chance. So the grid meter's `energy`, `energy_hp` and `energy_hc` have a single writer:
+
+| Home                           | Writer of the three series | What `HistoryWriter` still writes                                                                                      |
+| ------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Grid meter alone               | `HistoryWriter`            | Everything                                                                                                             |
+| With a production meter        | `SelfConsumptionWriter`    | Everything else: power, voltage, `energy_forward`, `energy_reverse`, every submeter, the production meter's own energy |
+| With a home battery (spec 258) | `SelfConsumptionWriter`    | The same, except the production meter's `autoconso` and `injection`, which move too when the meter reports them itself |
+
+Both read the same rule, `ownsGridSeries` (`src/energy/household-inputs.ts`), from the equipments known at that moment. Adding or removing the production meter or the battery hands the series over without a restart.
+
+- Every minute with a grid report is written. A minute without production is a pure import (`autoconso = 0`). Only a minute with production and no grid report is dropped, since the export is then unknown.
+- Reports with an explicit `sourceTimestamp`, such as the 30-minute windows of Netatmo and Legrand, are already sums. `HistoryWriter` writes them unchanged, and their peak and off-peak parts are worked out over the 30 minutes.
+
+What the figures mean and how they are priced is in [Energy](energy.md).

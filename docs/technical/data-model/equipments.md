@@ -1,14 +1,15 @@
 # Equipments
 
-> **Layer 2 -- Functional**: the user-facing functional units. Each equipment lives in a Zone and binds to one or more physical Devices through aliases.
->
-> See also: [Devices](devices.md) for the physical layer underneath.
+What people see and control. An equipment belongs to a zone and is bound to one or several devices.
+{ .sowel-lead }
+
+Each binding has an **alias**, the name the rest of Sowel uses for that data or that order. The [devices](devices.md) are the layer below.
 
 ## Equipment
 
-An **Equipment** is the user-facing functional unit. It is the primary entity users interact with in the UI, recipes, and external integrations (MQTT publishers, notifications).
+An **equipment** is a functional unit: a light, a shutter, a thermostat. The interface, the recipes, the MQTT publishers and the notifications all work with equipments.
 
-### 1 Interface
+### Interface { #1-interface }
 
 ```typescript
 type EquipmentType =
@@ -66,7 +67,7 @@ interface Equipment {
 }
 ```
 
-### 1b Families (spec 208)
+### Families (spec 208) { #1b-families-spec-208 }
 
 The UI groups equipments by **family**, the family of what the equipment acts on or measures, and colours the tile and the section title with it. The type-to-family table and the rule live in `ui/src/lib/equipment-family.ts`; the backend only stores the one exception, a switch's `family`:
 
@@ -80,7 +81,7 @@ The UI groups equipments by **family**, the family of what the equipment acts on
 | `sensors`  | `sensor`, `weather`, `weather_forecast`, `camera`                                                                                      |
 | none       | `media_player`, `appliance`, `washing_machine`, `switch` (unless it carries a family), `button`, `display`                             |
 
-### 2 Equipment vs Device
+### Equipment vs device { #2-equipment-vs-device }
 
 |                      | Device                              | Equipment                         |
 | -------------------- | ----------------------------------- | --------------------------------- |
@@ -97,7 +98,7 @@ The UI groups equipments by **family**, the family of what the equipment acts on
 - 1 Device -> N Equipments: Double relay -> "Lumiere Cuisine" + "Lumiere Cellier"
 - N Devices -> 1 Equipment: 3 PIR sensors -> "Detection Cuisine" (via multiple `motion`-aliased DataBindings)
 
-### 3 Equipment with details
+### Equipment with details { #3-equipment-with-details }
 
 ```typescript
 interface EquipmentWithDetails extends Equipment {
@@ -110,7 +111,7 @@ interface EquipmentWithDetails extends Equipment {
 }
 ```
 
-### 3b Timed action (spec 174)
+### Timed action (spec 174) { #3b-timed-action-spec-174 }
 
 An equipment can carry **one revert the engine owes it, and when**. The action itself is an ordinary order, already dispatched; what is described here is the deadline.
 
@@ -136,7 +137,7 @@ Four rules govern its end, and they are the reason this lives in the engine rath
 
 The manager reaches `executeOrder` for both halves, so inversion (spec 154), value resolution (spec 150) and delivery confirmation (spec 141) all apply unchanged. It is registered through `registerTimedActionProvider` -- one provider, not a list: an equipment has at most one deadline standing.
 
-### 4 SQLite Schema
+### SQLite schema { #4-sqlite-schema }
 
 ```sql
 CREATE TABLE equipments (
@@ -171,13 +172,11 @@ CREATE TABLE timed_actions (
 );
 ```
 
----
-
-## Data Binding
+## Data binding
 
 A **DataBinding** maps a `DeviceData` row to an Equipment-level alias. The alias is the stable name used in the UI, recipes, and history queries.
 
-### 1 Interface
+### Interface { #1-interface_1 }
 
 ```typescript
 interface DataBinding {
@@ -204,7 +203,7 @@ interface DataBindingWithValue extends DataBinding {
 }
 ```
 
-### 2 How It Works
+### How it works { #2-how-it-works }
 
 ```
 Device "Variateur #1"
@@ -217,18 +216,18 @@ Equipment "Spots Cuisine"                                         |
 +-- alias "brightness" -----------------------------------------
 ```
 
-### 3 Constraints
+### Constraints { #3-constraints }
 
 - `UNIQUE(equipment_id, alias)` -- each alias is unique per Equipment.
 - When `DeviceData.value` changes, the bound alias reflects the new value immediately and `equipment.data.changed` is emitted.
 - `src/shared/binding-plan.ts` decides what a device gives an equipment and under which alias. The creation form, "New bindings available", `POST /equipments` and `PUT /equipments/:id/devices` all use it (spec 267).
 - The alias is used in zone aggregation (looked up by `category`), recipe slots, MQTT publisher mappings, notification mappings, history queries, and chart series.
 
-### 4 Historization control
+### Historization control { #4-historization-control }
 
 Each binding may override the default historization decision per category. Resolution order: explicit `historize` override -> alias name default -> category default. `effectiveOn` is exposed via `HistoryBindingState`.
 
-### 5 SQLite Schema
+### SQLite schema { #5-sqlite-schema }
 
 ```sql
 CREATE TABLE data_bindings (
@@ -247,13 +246,11 @@ A binding's effective category is `COALESCE(user_category, category_override, de
 
 A binding read with its value also carries `missing: "device" | "key"` when its device, or the value it is bound to, is no longer announced (spec 265), and `ofMeter: true` when it is the on/off of a device in measures only beside the device that switches the equipment (spec 266).
 
----
-
-## Order Binding
+## Order binding
 
 An **OrderBinding** maps a `DeviceOrder` to an Equipment-level command alias.
 
-### 1 Interface
+### Interface { #1-interface_2 }
 
 ```typescript
 interface OrderBinding {
@@ -278,7 +275,7 @@ interface OrderBindingWithDetails extends OrderBinding {
 }
 ```
 
-### 2 Multi-Device Dispatch
+### Multi-device dispatch { #2-multi-device-dispatch }
 
 An Equipment can have multiple OrderBindings sharing the **same alias** but pointing to different Devices. Executing the alias dispatches to all of them in parallel:
 
@@ -290,11 +287,11 @@ Equipment "Eclairage Cuisine"
 
 <!-- MISMATCH: src/shared/types.ts comments suggested UNIQUE(equipment_id, alias, device_order_id) for multi-dispatch, but the live migration 001_initial.sql declares UNIQUE(equipment_id, alias). Multi-device dispatch in the current code is achieved by EquipmentManager iterating bindings and matching the alias across multiple device orders -- not by storing multiple rows with the same alias. Verify before relying on multi-row dispatch. -->
 
-### 2b VMC speed order (spec 153)
+### VMC speed order (spec 153) { #2b-vmc-speed-order-spec-153 }
 
 A `vmc` equipment binds up to two on/off relay orders under fixed aliases `low` (petite vitesse, required) and `high` (grande vitesse, optional). It also accepts a **logical** order `speed` (`off`/`v1`/`v2`) with no device binding: `EquipmentManager.executeOrder` decomposes it into sequenced, **break-before-make** relay orders (never both windings energized at once — the universal VMC wiring invariant). See `src/equipments/vmc-controller.ts`. The observed speed is exposed as a computed `speed` value derived from the `low`/`high` relay state.
 
-### 2c UPS telemetry (spec 156)
+### UPS telemetry (spec 156) { #2c-ups-telemetry-spec-156 }
 
 A `ups` equipment is **read-only** — it declares no orders. It binds whatever
 telemetry its plugin reports, as a single "all data" candidate, and renders only
@@ -328,7 +325,7 @@ Two rules bind the plugin rather than the core, and both matter:
   "replace the battery" alarm against the UPS. Outage alarms belong to the
   plugin, worded for what actually happened.
 
-### 2d Thermostat contract (spec 177)
+### Thermostat contract (spec 177) { #2d-thermostat-contract-spec-177 }
 
 A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-contract.ts` and nowhere else; the UI binding tables, the device selector and the thermostat card import it.
 
@@ -347,7 +344,7 @@ A `thermostat` equipment has a declared **core**, in `src/shared/thermostat-cont
 
 Until issue #922 makes the plugins publish canonical names, `STANDARD_ALIASES.thermostat` in `binding-plan.ts` still maps `targetTemperature → setpoint` and `insideTemperature → temperature`; it is the compatibility layer, not the contract.
 
-### 2e EV charger contract (spec 182)
+### EV charger contract (spec 182) { #2e-ev-charger-contract-spec-182 }
 
 An `ev_charger` is defined by a contract module, `src/shared/ev-charger-contract.ts`, imported by the binding code, the type metadata and every charger surface (the spec 177 pattern). Each core point is identified by its **category**, never by a plugin key; auto-binding turns the category into the contract alias.
 
@@ -370,7 +367,7 @@ A device is offered for an `ev_charger` when it declares `ev_vehicle_state` data
 
 For the arbiter, `ev_charger` defaults to **deferrable**, 10 min on / 5 min off; its `power` binding is the live draw and its `state` binding the on/off state.
 
-### 2f Electric vehicle contract (spec 183)
+### Electric vehicle contract (spec 183) { #2f-electric-vehicle-contract-spec-183 }
 
 An `electric_vehicle` (battery-electric or plug-in hybrid) is defined by `src/shared/electric-vehicle-contract.ts`. Every core point is identified by its category; both creation paths bind contract points first, under their contract alias.
 
@@ -391,7 +388,7 @@ An `electric_vehicle` (battery-electric or plug-in hybrid) is defined by `src/sh
 
 Spec 191 builds charge sessions on these two contracts: the charger's `vehicle`, `power` and `energy`, and the car's `plugged`, `charging_state`, `battery_level`, `at_home`, `reported_at` and `mileage` (see the [data model index](../data-model.md#ev-charge-sessions-spec-191)). A device is offered for an `electric_vehicle` when it declares `ev_range`, `ev_plugged` or `ev_charging_state`. A vehicle is never a submeter (`NON_SUBMETER_TYPES`), never a flexible load and never carries a timed command: the charger (spec 182) measures and is the load. Fuel and climate values of a plug-in hybrid are extras.
 
-### 2g Heater contract (spec 217)
+### Heater contract (spec 217) { #2g-heater-contract-spec-217 }
 
 A `heater` has one contract module, `src/shared/heater-contract.ts`, and two wirings. `resolveHeaterState` is the only reader of both:
 
@@ -400,11 +397,11 @@ A `heater` has one contract module, `src/shared/heater-contract.ts`, and two wir
 
 A device with a pilot-wire point binds its mode and its metering (`power`, `energy`, `voltage`, `current`) only, from the UI and from `createWithAutoBindings` alike. A heater runs in its three comfort modes.
 
-### 2h Motion sensitivity (spec 234)
+### Motion sensitivity (spec 234) { #2h-motion-sensitivity-spec-234 }
 
 A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity` order, both under the device's key (`sensitivity` from Zigbee2MQTT). The values are the plugin's enum (`low`, `medium`, `high` for Tuya PIRs); the UI labels those three and shows any other as is. Neither is historized by default nor aggregated by zones. The equipment page's Configuration card shows the row when the order is bound, and waits for the data point to report a pick: a battery sensor takes it at its next wake-up. For the same reason the order confirmation tracker (spec 141) never follows a `set_motion_sensitivity` order (`WAKE_DELIVERED_ORDER_CATEGORIES`): it would raise one alarm per sleeping sensor after 30 s.
 
-### 2i Cycle machine contract (spec 246)
+### Cycle machine contract (spec 246) { #2i-cycle-machine-contract-spec-246 }
 
 `src/shared/cycle-machine-contract.ts` says what a machine that runs a cycle reports. It covers `washing_machine` and `appliance`. Points are bound by category, from the UI and from `POST /equipments`, under the alias below:
 
@@ -422,7 +419,7 @@ A `sensor` binds a `motion_sensitivity` data point and a `set_motion_sensitivity
 
 No order is bound, nor the relay reading of a metering plug: `state` stays free for the recipe that reads its watts (spec 214). `power` is watts; the machine's own on/off is `on`. `generic` readings are shown under "Other data" and nothing relies on them. Bindings made before the contract keep their names (`job_phase` for the phase), which the UI still reads.
 
-### 2j Home battery contract (spec 258)
+### Home battery contract (spec 258) { #2j-home-battery-contract-spec-258 }
 
 `src/shared/home-battery-contract.ts` says what a `home_battery` reports. Both points are bound by category, whatever their key:
 
@@ -443,7 +440,7 @@ No order is bound, nor the relay reading of a metering plug: `state` stays free 
 
 The type is in beta until it has run on a real battery (`specs/258-home-battery/plan.md`).
 
-### 2k Media player contract (spec 256)
+### Media player contract (spec 256) { #2k-media-player-contract-spec-256 }
 
 `src/shared/media-player-contract.ts` says what a `media_player` is: a TV, a soundbar, an AV receiver, whatever its maker. Points are bound by category, from the UI and from `POST /equipments`, under the alias below. All are optional.
 
@@ -463,15 +460,15 @@ The type is in beta until it has run on a real battery (`specs/258-home-battery/
 - **A panel** opens from the tile when `mediaPlayerHasPanel` finds one of `set_input`, `set_volume`, `toggle_mute` or `media_key`.
 - **Late orders**: `media_key` gets one attempt, is neither followed nor held by the order confirmation tracker, and writes no activity line. `set_volume` is confirmed as usual but never sent again.
 
-### 2l Whose on/off (spec 264)
+### Whose on/off (spec 264) { #2l-whose-onoff-spec-264 }
 
 Every relay and every appliance is switched by `toggle_power`. When a thermostat or a media player is bound with the plug that meters it, the plug's order is still bound and still sent by its alias, but `orderBindings` gives it no category (`withoutPlugRelay`, `src/shared/own-on-off.ts`): whoever looks for the equipment's on/off finds its own, or nothing when it has none, and never the switch of its mains.
 
-### 3 Per-binding category override
+### Per-binding category override { #3-per-binding-category-override }
 
 Migration `006_pool_runtime_and_category_override.sql` added `category_override` so an equipment can re-tag a device's order without touching the device definition: the relay of a pool cover becomes `pool_cover_move`, the second channel of a water heater `solar_toggle`. A pool pump's ON/OFF order becomes `toggle_power`, also when its device does not say what it does. Effective category is `COALESCE(order_bindings.category_override, device_orders.category)`.
 
-### 4 SQLite Schema
+### SQLite schema { #4-sqlite-schema_1 }
 
 ```sql
 CREATE TABLE order_bindings (
@@ -484,9 +481,7 @@ CREATE TABLE order_bindings (
 );
 ```
 
----
-
-## Computed Data
+## Computed data
 
 Sowel does **not** persist computed data in a SQLite table. There is no expression language, and no `computed_data` table. Instead, the EquipmentManager exposes a **provider registry** that internal modules use to attach virtual data points to an Equipment at read time:
 
@@ -524,5 +519,3 @@ A few values no device reports are injected at read time into `dataBindings` its
 The recipe ones live in memory (`src/equipments/recipe-outputs.ts`) from the instance's start to its stop, `null` until the recipe publishes; a device binding with the same alias wins. Each publish that changes the value emits `equipment.data.changed`. See [recipe development](../recipe-development.md#publishing-data-on-an-equipment-spec-214).
 
 > **Removed from the data model**: the legacy expression language (`OR()`, `AVG()`, `IF()`, `binding.<alias>`, etc.) and the `internal_rules` table mentioned in earlier versions of this document. They were never implemented. Automation logic now lives in **Recipes** (section 10).
-
----

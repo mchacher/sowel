@@ -1,17 +1,18 @@
 # Zones
 
-> **Layer 1 -- Topology**: the spatial structure of the home. Zones form a tree hierarchy and aggregate equipment data automatically.
+The rooms of the home, in a tree. Each zone sums up the equipments it contains.
+{ .sowel-lead }
 
 ## Zone
 
-A **Zone** represents a spatial area in the home. Zones form a **tree hierarchy**.
+A **zone** is a room, a floor, a garden, or the whole home.
 
-### 1 Interface
+### Interface { #1-interface }
 
 ```typescript
 interface Zone {
   id: string; // UUID v4
-  name: string; // "Cuisine", "Etage 1", "Maison"
+  name: string; // "Kitchen", "First floor", "Home"
   parentId: string | null; // null = root zone
   icon?: string; // Lucide icon name
   description?: string;
@@ -26,25 +27,25 @@ interface ZoneWithChildren extends Zone {
 }
 ```
 
-### 2 Hierarchy
+### Hierarchy { #2-hierarchy }
 
-Zones are nestable to any depth. Typical structure:
+Zones are nested to any depth. A typical home:
 
 ```
-Maison                    (root, parentId: null)
-+-- RDC                   (floor, parentId: Maison)
-|   +-- Cuisine             (room, parentId: RDC)
-|   +-- Salon              (room, parentId: RDC)
-|   +-- Entree            (room, parentId: RDC)
-+-- Etage                 (floor, parentId: Maison)
-|   +-- Chambre Parentale (room, parentId: Etage)
-|   +-- Salle de Bain     (room, parentId: Etage)
-+-- Exterieur             (area, parentId: Maison)
-    +-- Jardin            (area, parentId: Exterieur)
-    +-- Garage            (area, parentId: Exterieur)
+Home                  root, parentId: null
+├── Ground floor      parentId: Home
+│   ├── Kitchen       parentId: Ground floor
+│   ├── Living room   parentId: Ground floor
+│   └── Hallway       parentId: Ground floor
+├── First floor       parentId: Home
+│   ├── Main bedroom  parentId: First floor
+│   └── Bathroom      parentId: First floor
+└── Outside           parentId: Home
+    ├── Garden        parentId: Outside
+    └── Garage        parentId: Outside
 ```
 
-### 3 Zone Aggregated Data
+### Zone aggregated data { #3-zone-aggregated-data }
 
 The engine **automatically computes** aggregated data for each Zone based on the Equipments it contains. Aggregation is **recursive**: a parent Zone aggregates its own Equipments plus all children Zones.
 
@@ -99,11 +100,11 @@ interface ZoneAggregatedData {
 }
 ```
 
-> **Temperature and humidity** (spec 245): the mean of every reading of category `temperature`, or `humidity`, whatever its alias. These two categories mean the air of a room. Weather stations are left out.
+**Temperature and humidity** (spec 245): the mean of every reading of category `temperature`, or `humidity`, whatever its alias. These two categories mean the air of a room. Weather stations are left out.
 
-> **Note**: aggregation rules are encoded in `src/zones/zone-aggregator.ts`. New attributes are added there as new EquipmentTypes and DataCategories appear (energy totals, CO2/VOC, etc. -- see roadmap entries in specs).
+The rules are in `src/zones/zone-aggregator.ts`. An attribute for a new equipment type or a new category is added there.
 
-### 4 Zone Auto-Orders
+### Zone auto-orders { #4-zone-auto-orders }
 
 Zones expose bulk commands that fan out to all Equipments of matching types within the zone subtree. The valid keys are defined in `EquipmentManager.ZONE_ORDERS`:
 
@@ -130,7 +131,7 @@ The three `Stop` orders skip an equipment whose order lists its values without `
 
 `allHeatersMode` takes one of the six pilot-wire modes (anything else answers 400). Each heater's order comes from `heaterModeOrder` (`src/shared/heater-contract.ts`): a pilot module gets `set_pilot_wire_mode` when it accepts the mode, a relay gets its toggle OFF for `comfort` and ON for `eco`, and any other heater is skipped (neither executed nor an error).
 
-### 5 SQLite Schema
+### SQLite schema { #5-sqlite-schema }
 
 ```sql
 CREATE TABLE zones (
@@ -145,6 +146,4 @@ CREATE TABLE zones (
 );
 ```
 
-> **Removed**: `EquipmentGroup` no longer exists. Earlier versions of this document described it; the entity and its table were removed before 1.0. Use Zones (with deeper nesting if needed) and bulk zone orders instead.
-
----
+`EquipmentGroup` no longer exists: the entity and its table were removed before 1.0. Nested zones and the zone orders above replace it.

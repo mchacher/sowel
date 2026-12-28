@@ -1,6 +1,6 @@
 # Dashboard
 
-The Dashboard is your personalized home screen -- a customizable grid of widgets showing the information and controls you care about most.
+The Dashboard is your personalized home screen: a customizable grid of widgets showing the information and controls you care about most.
 
 ## Overview
 
@@ -20,9 +20,9 @@ Displays a single equipment with its current state and quick controls.
 - **Thermostats**: temperature display, setpoint with − / + buttons, power
 - **Switches**: on/off state badge
 
-On/off equipments (lights, switches, plugs, water heaters, water valves, heaters, pool pumps, media players, single-action gates) toggle when you click **anywhere on the tile**, not just the button under the icon. A heater on a pilot-wire module opens its panel instead, to choose among its modes. A plug that measures its power and a TV you can control beyond on/off open their panel too (see below). Tiles with several controls -- shutters, thermostats, pool covers, VMC -- keep their own buttons. In edit mode the tile stops acting, so you can drag and rename it safely.
+On/off equipments (lights, switches, plugs, water heaters, water valves, heaters, pool pumps, media players, single-action gates) toggle when you click **anywhere on the tile**, not just the button under the icon. A heater on a pilot-wire module opens its panel instead, to choose among its modes. A plug that measures its power and a TV you can control beyond on/off open their panel too (see below). Tiles with several controls (shutters, thermostats, pool covers, VMC) keep their own buttons. In edit mode the tile stops acting, so you can drag and rename it safely.
 
-A **setpoint** is set the same way everywhere -- a thermostat, a pool heat pump, a zone's heating, an EV charger's current, a car's charge limit: − / + buttons, 44 px on a tile, 56 px in the phone panel. Tap as many times as you need: the value moves at once, shown in blue with a dot until the device confirms it, and **one** order leaves after your last tap -- about 0.6 s later for a device reached through its maker's cloud (Panasonic, MCZ, Legrand, Renault...), about 0.15 s for one on your network. Closing the panel right after the last tap still sends it. A cloud device only reports on its next poll, so the value you asked for stays on screen until it does (90 s at most) instead of jumping back meanwhile. A zone's heating keeps it until the average of its thermostats reaches it, not just until the first of them reports. If the order fails, the old value returns with « Setpoint not applied ». A car's charge limit says why instead, in the words of the car's maker, once. On a tile the setpoint is written the tile way, « 20,5° », like the temperature beside it.
+A **setpoint** is set the same way everywhere: a thermostat, a pool heat pump, a zone's heating, an EV charger's current, a car's charge limit: − / + buttons, 44 px on a tile, 56 px in the phone panel. Tap as many times as you need: the value moves at once, shown in blue with a dot until the device confirms it, and **one** order leaves after your last tap: about 0.6 s later for a device reached through its maker's cloud (Panasonic, MCZ, Legrand, Renault...), about 0.15 s for one on your network. Closing the panel right after the last tap still sends it. A cloud device only reports on its next poll, so the value you asked for stays on screen until it does (90 s at most) instead of jumping back meanwhile. A zone's heating keeps it until the average of its thermostats reaches it, not just until the first of them reports. If the order fails, the old value returns with « Setpoint not applied ». A car's charge limit says why instead, in the words of the car's maker, once. On a tile the setpoint is written the tile way, « 20,5° », like the temperature beside it.
 
 On a phone, the thermostat and pool heat pump cards show the setpoint next to the temperature: « 21.0° → 20.0° », or « 21.0° · off » when the unit is off.
 
@@ -44,7 +44,7 @@ When a recipe drives the equipment and has a mode, its card shows that mode as a
 
 On a phone, a small sign in the top-right corner of each tile tells you what a tap does before you tap:
 
-- **power symbol**: the tap acts at once -- it switches the equipment on or off, or sends a gate its single command;
+- **power symbol**: the tap acts at once: it switches the equipment on or off, or sends a gate its single command;
 - **›**: the tap opens a panel with the tile's controls (dimmer, shutter, thermostat, charger...) or its details (sensors, weather, washing machine, camera, plug that measures its power), or the remote control of a TV, whose tile also carries its own on/off button;
 - **shield**: the tap asks you to slide to confirm before anything moves: a single-command gate with **Confirmation before action** turned on, and the timed tile of such a gate. A guarded gate with several commands shows **›**: its panel opens, and its buttons ask there.
 
@@ -52,13 +52,13 @@ A tile with no sign does nothing on a tap, and does not press in under your fing
 
 To reach the equipment's own page (its 24-hour chart, its settings), click the **tile title** on a computer, or tap **Open the page ›** at the foot of the panel a tile opens on a phone. **Back** on that page returns to the dashboard.
 
-A tile that shows a **power draw** in watts -- a metering plug, a water heater, a solar panel, an energy meter -- only shows it while the reading is recent. Past that, the figure gives way to a dash and the tile says how old the last reading is, instead of presenting a value the house has no reason to doubt. The budget follows how often the source actually speaks: two minutes for a meter that reports continuously, ten for everything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker on every poll. Readings that share a device age together -- a solar tile drops its current and voltage along with the power, and the live measures on an equipment page do the same -- because a silence that hid one figure hid them all. When the equipment is offline, its page shows a dash for all of them, with the age of the last reading under the power. A panel that simply wound down for the night still reads **Standby**, not outdated: it stopped producing, it did not stop being heard from. This is the same rule as the consumption breakdown on the Energy page.
+A tile that shows a **power draw** in watts (a metering plug, a water heater, a solar panel, an energy meter) only shows it while the reading is recent. Past that, the figure gives way to a dash and the tile says how old the last reading is, instead of presenting a value the house has no reason to doubt. The budget follows how often the source actually speaks: two minutes for a meter that reports continuously, ten for everything else, because several integrations poll on a five-minute cycle and a healthy appliance must not flicker on every poll. Readings that share a device age together: a solar tile drops its current and voltage along with the power, and the live measures on an equipment page do the same, because a silence that hid one figure hid them all. When the equipment is offline, its page shows a dash for all of them, with the age of the last reading under the power. A panel that simply wound down for the night still reads **Standby**, not outdated: it stopped producing, it did not stop being heard from. This is the same rule as the consumption breakdown on the Energy page.
 
 The **weather forecast** tile shows tomorrow, and says how much the models agree on it: a badge at the foot of the tile (green reliable, orange fairly reliable, red unreliable). Click or tap the tile, on a computer as well as on a phone, to open a panel showing the five forecast days side by side, each with its condition, maximum, minimum, wind and a reliability badge, plus the model the forecast came from. It is the same badge as on the equipment page.
 
 Reliability is published by the weather plugin from version 2.0 onwards. With an older plugin the tile shows no reliability at all and the panel shows no badge, because an unqualified day must never look like a reliable one.
 
-A **rain gauge** -- a weather equipment that measures only rain, such as a tipping-bucket gauge or a lone Netatmo rain module -- gets its own tile: today's rain in large figures, the rolling 24-hour total underneath, and a pulsing dot while it has rained in the last hour. A gauge that does not report today's total shows the 24-hour total instead. Click or tap the tile to open a panel with today, the rolling 24 hours, the last 7 and 30 days, the last day it rained (looked up over six months) and 30 bars, one per day; hover or tap a bar to read that day's total. These figures come from the rain sensor's history, so a gauge that started recording recently says how many days it has measured, and never claims "no rain" further back than its first measured day. A station that also measures temperature, wind or humidity keeps its usual tile.
+A **rain gauge** (a weather equipment that measures only rain, such as a tipping-bucket gauge or a lone Netatmo rain module) gets its own tile: today's rain in large figures, the rolling 24-hour total underneath, and a pulsing dot while it has rained in the last hour. A gauge that does not report today's total shows the 24-hour total instead. Click or tap the tile to open a panel with today, the rolling 24 hours, the last 7 and 30 days, the last day it rained (looked up over six months) and 30 bars, one per day; hover or tap a bar to read that day's total. These figures come from the rain sensor's history, so a gauge that started recording recently says how many days it has measured, and never claims "no rain" further back than its first measured day. A station that also measures temperature, wind or humidity keeps its usual tile.
 
 #### Gates that ask first { #gate-confirmation }
 
@@ -108,9 +108,9 @@ A tile whose recipe instance is disabled is greyed out and keeps its place, so a
 1. Enter **edit mode**: on a computer, click **Edit** in the top-right corner of the Dashboard; on a phone or a tablet, tap **Edit the dashboard** under the last tile
 2. Click **Add a widget**
 3. In the modal, choose between:
-   - **Equipment** -- browse and select any equipment
-   - **Zone** -- select a zone and a data family
-   - **Recipe** -- pick one of the recipe instances that offer a tile
+   - **Equipment**: browse and select any equipment
+   - **Zone**: select a zone and a data family
+   - **Recipe**: pick one of the recipe instances that offer a tile
 
 The widget appears at the end of your grid.
 
@@ -150,11 +150,12 @@ Edit mode is an administrator action. On a computer it is toggled with the **Edi
 ![Dashboard in edit mode — drag handles, delete buttons, Add widget action](../screenshots/dashboard-edit-en.png)
 
 !!! tip
-The dashboard is personal -- each user has their own widget layout. Admin and regular users see their own dashboards.
+
+    The dashboard is personal: each user has their own widget layout. Admin and regular users see their own dashboards.
 
 ## Tips
 
-- **Keep it focused**: The dashboard works best with 6--12 widgets. Too many widgets reduce the at-a-glance value.
+- **Keep it focused**: The dashboard works best with 6 to 12 widgets. Too many widgets reduce the at-a-glance value.
 - **Use zone widgets for overview**: A zone "Sensors" widget for each floor gives you whole-house temperature at a glance.
 - **Use equipment widgets for control**: Put your most-used lights and shutters on the dashboard for one-tap access.
 - **Mobile-friendly**: On a phone, widgets become compact tiles, two per row; a tablet shows three per row. Put your most important widgets at the top.

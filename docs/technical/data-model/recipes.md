@@ -1,14 +1,15 @@
 # Recipes
 
-> **Orchestration**: reusable automation templates distributed as plugins. Users instantiate a recipe by filling in its typed slots; the engine runs the resulting `RecipeInstance`.
->
-> See also: [the data model index](../data-model.md) in the data-model index for how recipes are distributed and loaded.
+Reusable automations. A recipe is a template, and an instance is that template set up for a home.
+{ .sowel-lead }
+
+Recipes are installed as [plugins](../architecture/plugins.md). To write one, see [Recipe development](../recipe-development.md).
 
 ## Recipe
 
 A **Recipe** is a reusable automation template, distributed as a plugin (PackageType `recipe`). Users instantiate a recipe by filling in its **slots** (typed parameters); the engine then runs the resulting `RecipeInstance`.
 
-### 1 Definition (provided by the recipe package)
+### Definition (provided by the recipe package) { #1-definition-provided-by-the-recipe-package }
 
 ```typescript
 interface RecipeSlotDef {
@@ -61,7 +62,7 @@ interface RecipeInstanceHandle {
 }
 ```
 
-### 2 Instance, state, log
+### Instance, state, log { #2-instance-state-log }
 
 ```typescript
 interface RecipeInstance {
@@ -83,7 +84,7 @@ interface RecipeLogEntry {
 
 `recipe_state` is a per-instance key/value store (`RecipeStateStore`) used by the recipe code to persist arbitrary state across restarts (e.g. timer deadlines, counter values).
 
-### 3 Helpers exposed to recipe packages
+### Helpers exposed to recipe packages { #3-helpers-exposed-to-recipe-packages }
 
 ```typescript
 interface RecipeHelpers {
@@ -98,7 +99,7 @@ interface RecipeHelpers {
 
 The light helpers treat a light on several modules as one: on when one module is, and every module driven (spec 266).
 
-### 4 SQLite Schema
+### SQLite schema { #4-sqlite-schema }
 
 ```sql
 CREATE TABLE recipe_instances (
@@ -127,5 +128,3 @@ CREATE INDEX idx_recipe_log_instance ON recipe_log(instance_id, timestamp DESC);
 ```
 
 <!-- MISMATCH: types.ts uses level enum "info" | "warn" | "error" with no DB constraint; the SQLite column is plain TEXT defaulting to 'info'. -->
-
----

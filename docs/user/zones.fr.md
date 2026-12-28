@@ -45,7 +45,8 @@ Les zones ont un ordre d'affichage qui contrôle leur apparition dans la barre l
 - La suppression retire la zone et **désaffecte** ses équipements (ils ne sont pas supprimés)
 
 !!! warning
-Vous ne pouvez pas supprimer une zone qui a des zones enfants. Supprimez ou déplacez d'abord les enfants.
+
+    Vous ne pouvez pas supprimer une zone qui a des zones enfants. Supprimez ou déplacez d'abord les enfants.
 
 ## Agrégation de zone
 
@@ -134,7 +135,8 @@ Trois règles méritent d'être connues :
 - **Une mesure qui n'arrive plus est écartée, pas comptée comme zéro.** Une pince devenue muette ne dit rien sur le fait que sa charge tourne ou non : elle sort de la somme plutôt que de la tirer vers le bas. Sowel revérifie chaque minute, donc un compteur qui meurt disparaît du total même dans une zone silencieuse.
 
 !!! warning "Un compteur d'arrivée et ses propres sous-compteurs se comptent deux fois"
-Si une zone contient à la fois un compteur sur un circuit et un compteur sur une charge alimentée par ce circuit, la charge est comptée deux fois : une fois dans l'arrivée, une fois pour elle-même. Sowel n'a pas de hiérarchie de compteurs : gardez les deux dans des zones différentes, ou lisez le total en sachant ce qu'il recouvre. Le même recouvrement affecte déjà le résidu « Autre » de la page Énergie.
+
+    Si une zone contient à la fois un compteur sur un circuit et un compteur sur une charge alimentée par ce circuit, la charge est comptée deux fois : une fois dans l'arrivée, une fois pour elle-même. Sowel n'a pas de hiérarchie de compteurs : gardez les deux dans des zones différentes, ou lisez le total en sachant ce qu'il recouvre. Le même recouvrement affecte déjà le résidu « Autre » de la page Énergie.
 
 ## Fil d'activité
 

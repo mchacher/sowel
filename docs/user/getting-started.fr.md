@@ -8,7 +8,8 @@ Cette page vous guide à travers l'installation de Sowel, la première connexion
 - Au moins une intégration installée depuis le catalogue intégré (**Administration > Connexions**). Sowel propose des plugins pour Zigbee2MQTT, Shelly, Panasonic, MCZ, Netatmo, Legrand, Tasmota, SmartThings, et bien d'autres. Un nouveau plugin s'installe en quelques secondes et le catalogue s'enrichit régulièrement.
 
 !!! tip "Hôte vierge ?"
-Si Docker n'est pas encore installé sur votre machine, ou si vous prévoyez d'utiliser des plugins MQTT (Zigbee2MQTT, Tasmota, Shelly...) sans broker existant, consultez d'abord [Préparer l'hôte](host-setup.md). Cette page couvre l'installation de Docker et de Mosquitto sur Raspberry Pi, Debian et Ubuntu.
+
+    Si Docker n'est pas encore installé sur votre machine, ou si vous prévoyez d'utiliser des plugins MQTT (Zigbee2MQTT, Tasmota, Shelly...) sans broker existant, consultez d'abord [Préparer l'hôte](host-setup.md). Cette page couvre l'installation de Docker et de Mosquitto sur Raspberry Pi, Debian et Ubuntu.
 
 ## Installation
 
@@ -62,7 +63,8 @@ cd ui && npm install && npm run dev    # frontend sur :5173 avec hot reload
 ```
 
 !!! info "Développement vs production"
-Avec `npm run dev`, l'UI tourne sur le port 5173 (serveur de dev Vite avec hot reload). En mode Docker, le backend sert directement l'UI sur le port 3000.
+
+    Avec `npm run dev`, l'UI tourne sur le port 5173 (serveur de dev Vite avec hot reload). En mode Docker, le backend sert directement l'UI sur le port 3000.
 
 ## Première connexion
 
@@ -79,7 +81,8 @@ Remplissez :
 Cela crée le premier compte administrateur. Vous pourrez ajouter d'autres utilisateurs plus tard depuis **Administration > Utilisateurs**.
 
 !!! warning
-Il n'existe aucun mécanisme de récupération de mot de passe. Assurez-vous de bien retenir vos identifiants admin.
+
+    Il n'existe aucun mécanisme de récupération de mot de passe. Assurez-vous de bien retenir vos identifiants admin.
 
 Changer votre mot de passe depuis **Mon compte → Sécurité** déconnecte tous les autres navigateurs connectés à votre compte par mot de passe. L'appareil depuis lequel vous faites le changement reste connecté. Si vous pensez que quelqu'un d'autre connaît votre mot de passe, changez-le, puis vérifiez les tokens d'API listés dans **Mon compte → Sécurité** : un token reste valide après un changement de mot de passe, supprimez donc ceux que vous ne reconnaissez pas.
 
@@ -109,7 +112,8 @@ Remplissez :
 Cliquez sur **Continuer**. Sowel enregistre les réglages, déduit le fuseau horaire local des coordonnées, et redémarre le moteur. L'assistant ne réapparaît plus aux connexions suivantes.
 
 !!! warning "Pourquoi c'est obligatoire"
-Sans latitude/longitude configurées, Sowel tourne en UTC. La planification de modes par calendrier, les volets au coucher du soleil, et la classification tarifaire HP/HC sur la page Énergie ne fonctionneront pas correctement tant que la localisation de la maison n'est pas définie.
+
+    Sans latitude/longitude configurées, Sowel tourne en UTC. La planification de modes par calendrier, les volets au coucher du soleil, et la classification tarifaire HP/HC sur la page Énergie ne fonctionneront pas correctement tant que la localisation de la maison n'est pas définie.
 
 Vous pourrez ajuster plus tard les décalages de lever et coucher depuis **Administration > Logement** : les valeurs par défaut (30 / 45 minutes) conviennent à la plupart des installations.
 
@@ -124,7 +128,8 @@ Les réglages varient : passage par un broker MQTT (Zigbee2MQTT, LoRa2MQTT, Tasm
 Une intégration qui marche n'affiche que son nom et son nombre d'appareils. Sinon, sa ligne dit ce qui ne va pas.
 
 !!! tip
-Les réglages d'intégration sont stockés dans la base de données, pas dans des fichiers d'environnement. Vous configurez tout depuis l'UI.
+
+    Les réglages d'intégration sont stockés dans la base de données, pas dans des fichiers d'environnement. Vous configurez tout depuis l'UI.
 
 ### Étape 3 : Vérifier la découverte des devices
 
@@ -142,7 +147,8 @@ Une fois qu'une intégration est connectée, les devices apparaissent automatiqu
 Utilisez les onglets d'intégration en haut pour filtrer par source. Si les devices n'apparaissent pas, vérifiez que **Administration > Connexions** ne signale rien pour votre intégration et que les devices sont appairés à votre coordinateur ou enregistrés sur votre compte cloud.
 
 !!! tip "Les devices d'un second coordinateur Zigbee n'apparaissent pas"
-Chaque instance Zigbee2MQTT a son propre base topic, et le plugin n'écoute que ceux listés dans son réglage **Zigbee2MQTT Base Topic(s)**. Si tout un réseau manque, son base topic est probablement absent de cette liste — voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee). Si la liste est correcte, les devices sont bien là mais triés sous leur préfixe de base topic, tout en bas du tableau.
+
+    Chaque instance Zigbee2MQTT a son propre base topic, et le plugin n'écoute que ceux listés dans son réglage **Zigbee2MQTT Base Topic(s)**. Si tout un réseau manque, son base topic est probablement absent de cette liste — voir [Plusieurs coordinateurs Zigbee](host-setup.md#plusieurs-coordinateurs-zigbee). Si la liste est correcte, les devices sont bien là mais triés sous leur préfixe de base topic, tout en bas du tableau.
 
 ### Étape 4 : Créer la topologie de vos zones
 
@@ -182,7 +188,8 @@ Pour chaque unité fonctionnelle de votre maison :
 5. Liez les données et les commandes des devices
 
 !!! tip
-Un seul équipement peut se lier à plusieurs devices. Par exemple, trois modules variateurs derrière le mur peuvent être regroupés en un seul équipement "Spots Cuisine". Un seul interrupteur les contrôle tous les trois, et la lampe est montrée allumée dès que l'un d'eux l'est.
+
+    Un seul équipement peut se lier à plusieurs devices. Par exemple, trois modules variateurs derrière le mur peuvent être regroupés en un seul équipement "Spots Cuisine". Un seul interrupteur les contrôle tous les trois, et la lampe est montrée allumée dès que l'un d'eux l'est.
 
 ### Étape 6 : Profiter de la vue Maison
 
@@ -228,4 +235,5 @@ Sowel fonctionne d'emblée avec des valeurs par défaut raisonnables. Pour une c
 | `INFLUX_BUCKET`         | `sowel`                 | Bucket principal InfluxDB                                       |
 
 !!! note
-`JWT_SECRET` et `INFLUX_TOKEN` sont auto-générés au premier lancement et persistés dans le répertoire `data/`. Vous n'avez pas besoin de les définir manuellement.
+
+    `JWT_SECRET` et `INFLUX_TOKEN` sont auto-générés au premier lancement et persistés dans le répertoire `data/`. Vous n'avez pas besoin de les définir manuellement.
