@@ -23,6 +23,9 @@ COPY design-system/ /app/design-system/
 # ../../../src/shared/ (spec 150) — same out-of-ui/ situation as the design
 # system: copy it explicitly so tsc/vite resolve it inside this stage.
 COPY src/shared/ /app/src/shared/
+# The UI's tests are compiled with it, and the equipment safety net reads its
+# tables from the core's test helpers. Nothing of it reaches the final image.
+COPY src/test-helpers/safety-net/ /app/src/test-helpers/safety-net/
 # The UI's test fixtures read both catalogs, and tsc checks them too.
 COPY services/registry.json services/capabilities.json /app/services/
 COPY plugins/registry.json /app/plugins/registry.json
