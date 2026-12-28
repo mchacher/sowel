@@ -2408,6 +2408,7 @@
   "annexes.error.pairRefused": "Solite a refusé la demande de rattachement (HTTP {{status}})",
   "annexes.error.notFound": "Ce Solite n'est plus rattaché",
   "annexes.error.noAnswer": "Pas de réponse de {{address}}",
+  "annexes.error.nameNotFound": "Le nom {{name}} est introuvable : essayez l'adresse IP de Solite",
   "annexes.error.notSolite": "Aucun Solite ne répond à {{address}}",
   "annexes.error.limit": "Nombre maximal de Solite atteint ({{max}})",
   "annexes.detail.noSeat": "Solite n'a plus de connexion en direct libre : fermez l'une de ses pages ouvertes",

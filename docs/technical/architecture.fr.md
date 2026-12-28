@@ -467,7 +467,9 @@ gardent le nom `annex`.
   trame, une nouvelle tentative toutes les 10 s, et `detached` (sans reprise) sur une fermeture
   4001 ou un 401.
 - **La règle d'adresse** (`annex-address.ts`) est celle du `Host` du boîtier : une adresse IPv4
-  privée, `localhost` ou `solite-<6 hex>`, en `http` simple.
+  privée, `localhost` ou `solite-<6 hex>`, en `http` simple. Un nom est résolu en IPv4 seulement
+  (`annex-lookup.ts`), car un boîtier ne répond pas à une question IPv6, et Sowel appelle
+  l'adresse IP trouvée.
 - **`AnnexMirror`** (`annex-mirror.ts`, tranche B) garde les appareils, pièces et équipements du
   boîtier comme lignes de Sowel. Une procédure, la réconciliation, lit `/devices`, `/zones` et
   `/equipments`, écrit la différence en une transaction et émet les événements habituels des

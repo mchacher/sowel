@@ -870,6 +870,7 @@ session):
 | 411, 413, 415                                              | 502 `The box refused the pairing request (HTTP <n>)`                                            |
 | 503 `Safe mode: the engine is stopped` (an older box only) | 503 `The box is in safe mode and refuses the pairing: update it, or restart it, then attach it` |
 | No answer in 5 s, connection refused                       | 502 `No answer from <address>`                                                                  |
+| The box's name gives no IPv4 address in 5 s                | 502 `The name <host> was not found: try the box's IP address`                                   |
 | Anything else                                              | 502 `No Solite box answers at <address>`                                                        |
 
 A ninth annex is 409 `Annex limit reached (8)`. Events, on the `system` topic: `annex.created`,

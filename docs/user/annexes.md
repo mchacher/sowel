@@ -57,6 +57,7 @@ If something goes wrong, the form says what:
 | Solite refused the home's name or Sowel's address | Shorten the home's name (Settings), then try again.        |
 | Solite is in safe mode and refuses the pairing    | Update Solite, or restart it, then attach it.              |
 | No answer from the address                        | Check the address, that Solite is on, and on your network. |
+| The name was not found                            | Use Solite's IP address instead of its name.               |
 | No Solite answers at the address                  | Something else answers there: check the address.           |
 
 A wrong code never logs you out of Sowel.

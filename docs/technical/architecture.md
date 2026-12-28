@@ -601,7 +601,9 @@ own and serves a subset of Sowel's API; Sowel is its client. The UI calls it **S
   request at a time with a 10 s timeout and one retry of a 503 `Busy`, a lost link after 45 s
   without a frame, a new attempt every 10 s, and `detached` (no retry) on a close 4001 or a 401.
 - **The address rule** (`annex-address.ts`) is the box's own `Host` rule: a private IPv4 address,
-  `localhost` or `solite-<6 hex>`, over plain `http`.
+  `localhost` or `solite-<6 hex>`, over plain `http`. A name is resolved in IPv4 only
+  (`annex-lookup.ts`), as a box does not answer an IPv6 question, and Sowel calls the IP address
+  found.
 - **`AnnexMirror`** (`annex-mirror.ts`, slice B) keeps the box's devices, rooms and equipments as
   Sowel rows. One procedure, the reconcile, reads `/devices`, `/zones` and `/equipments`, then
   writes the difference in one transaction and emits the managers' usual events after the commit
