@@ -8,6 +8,7 @@ import { getDevice, getDeviceRawExpose, deleteDevice } from "../api";
 import { useDevices } from "../store/useDevices";
 import { useAuth } from "../store/useAuth";
 import { DeviceNameEditor } from "../components/devices/DeviceNameEditor";
+import { MeasuresOnlySetting } from "../components/devices/MeasuresOnlySetting";
 import { DeviceDataTable } from "../components/devices/DeviceDataTable";
 import { sourceLabel } from "../lib/format";
 import { apiErrorText } from "../lib/api-error";
@@ -174,12 +175,23 @@ export function DeviceDetailPage() {
         </div>
       </section>
 
+      {isAdmin &&
+        !device.annexId &&
+        (device.measuresOnly || (detail.data.length > 0 && detail.orders.length > 0)) && (
+          <MeasuresOnlySetting deviceId={device.id} on={device.measuresOnly === true} />
+        )}
+
       {/* Orders section */}
       {detail.orders.length > 0 && (
         <section className="mb-8">
           <h2 className="text-title font-semibold text-text leading-[28px] mb-4">
             {t("devices.orders")}
           </h2>
+          {device.measuresOnly && (
+            <p className="text-small text-text-secondary mb-3">
+              {t("devices.measuresOnly.unused")}
+            </p>
+          )}
           <div className="card overflow-hidden">
             <OrdersTable orders={detail.orders} />
           </div>

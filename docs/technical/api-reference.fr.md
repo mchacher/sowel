@@ -132,15 +132,15 @@ Toutes les routes de gestion des utilisateurs nécessitent le rôle admin.
 
 ## Devices
 
-| Method   | Path                             | Description                                                                                 |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                               |
-| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                  |
-| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId? }`.                                          |
-| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                           |
-| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`. |
-| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                     |
-| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                         |
+| Method   | Path                             | Description                                                                                                                                                                                                                                                                                               |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/devices`                | Liste tous les devices avec leurs données et ordres courants.                                                                                                                                                                                                                                             |
+| `GET`    | `/api/v1/devices/:id`            | Récupère un device avec données et ordres.                                                                                                                                                                                                                                                                |
+| `PUT`    | `/api/v1/devices/:id`            | Met à jour un device. Body : `{ name?, zoneId?, measuresOnly?, removeOrderBindings? }`. `measuresOnly: true` (spec 263) empêche de lier ses commandes. Si certaines sont liées, répond 409 avec `equipments: [{ id, name }]` sans rien écrire, sauf si `removeOrderBindings: true` confirme leur retrait. |
+| `DELETE` | `/api/v1/devices/:id`            | Supprime un device. Retourne 204.                                                                                                                                                                                                                                                                         |
+| `GET`    | `/api/v1/devices/suggest`        | Suggère les devices compatibles avec un type d'équipement. Query : `?type=<equipmentType>`.                                                                                                                                                                                                               |
+| `GET`    | `/api/v1/devices/battery-alerts` | Alertes de batterie faible actives (spec 143). Liste de `BatteryAlert`.                                                                                                                                                                                                                                   |
+| `GET`    | `/api/v1/devices/:id/raw`        | Récupère les données expose brutes de l'intégration pour un device.                                                                                                                                                                                                                                       |
 
 ---
 
@@ -285,10 +285,10 @@ PUT /api/v1/equipments/eq-gate
 
 ### Order Bindings
 
-| Method   | Path                                               | Description                                                |
-| -------- | -------------------------------------------------- | ---------------------------------------------------------- |
-| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. |
-| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                    |
+| Method   | Path                                               | Description                                                                                                   |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/equipments/:id/order-bindings`            | Ajoute un OrderBinding. Body : `{ deviceOrderId, alias }`. 409 si le device est en mesures seules (spec 263). |
+| `DELETE` | `/api/v1/equipments/:id/order-bindings/:bindingId` | Supprime un OrderBinding. Retourne 204.                                                                       |
 
 ---
 

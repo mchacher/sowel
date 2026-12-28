@@ -134,6 +134,9 @@ export class DeviceManager {
       updateDeviceZone: this.db.prepare(
         "UPDATE devices SET zone_id = ?, updated_at = datetime('now') WHERE id = ?",
       ),
+      updateDeviceMeasuresOnly: this.db.prepare(
+        "UPDATE devices SET measures_only = ?, updated_at = datetime('now') WHERE id = ?",
+      ),
       updateDeviceStatus: this.db.prepare(
         "UPDATE devices SET status = ?, last_seen = datetime('now'), updated_at = datetime('now') WHERE id = ?",
       ),
@@ -866,6 +869,14 @@ export class DeviceManager {
     return this.getById(id);
   }
 
+  /**
+   * Spec 263 — writes the choice only. `EquipmentManager.setDeviceMeasuresOnly`
+   * is the entry point: it owns the bindings the choice removes.
+   */
+  setMeasuresOnly(id: string, on: boolean): void {
+    this.stmts.updateDeviceMeasuresOnly.run(on ? 1 : 0, id);
+  }
+
   delete(id: string): boolean {
     const row = this.stmts.getDeviceById.get(id) as DeviceRow | undefined;
     if (row) this.refuseMirrored(row);
@@ -998,6 +1009,7 @@ interface DeviceRow {
   power_source: string | null;
   last_seen: string | null;
   raw_expose: string | null;
+  measures_only: number;
   created_at: string;
   updated_at: string;
 }
@@ -1051,6 +1063,7 @@ function rowToDevice(row: DeviceRow): Device {
     powerSource: (row.power_source as PowerSource | null) ?? "unknown",
     lastSeen: toISOUtc(row.last_seen),
     ...annexField(row),
+    ...(row.measures_only ? { measuresOnly: true } : {}),
     createdAt: toISOUtc(row.created_at),
     updatedAt: toISOUtc(row.updated_at),
   };

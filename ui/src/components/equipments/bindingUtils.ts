@@ -665,7 +665,9 @@ export function computeBindingPlan(
   };
 
   const pushOrder = (device: DeviceWithDetails, order: DeviceOrder, base: string) => {
-    if (skip?.has(order.id)) return;
+    // Spec 263 — here, once the device is recognised with its commands, so that
+    // its readings are bound as usual.
+    if (device.measuresOnly || skip?.has(order.id)) return;
     const alias = uniqueAlias(base, usedOrderAliases);
     usedOrderAliases.add(alias);
     plan.push({
