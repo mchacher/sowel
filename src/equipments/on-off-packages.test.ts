@@ -404,6 +404,46 @@ const MERGED: [string, EquipmentType, Shape, Shape, string[], string[]][] = [
     ["brightness: display_brightness"],
     ["wake: wake"],
   ],
+  [
+    "a home battery",
+    "home_battery",
+    pointsOf([
+      ["power", "battery_power", "number"],
+      ["soc", "home_battery_level", "number"],
+    ]),
+    pointsOf([
+      ["power", "battery_power", "number"],
+      ["soc", "battery_level", "number"],
+    ]),
+    ["battery_level: battery_level", "battery_power: battery_power"],
+    [],
+  ],
+  [
+    "a washing machine",
+    "washing_machine",
+    pointsOf([
+      ["machine", "appliance_state", "enum"],
+      ["used", "cycle_energy", "number"],
+    ]),
+    pointsOf([
+      ["machine", "appliance_state", "enum"],
+      ["used", "session_energy", "number"],
+    ]),
+    ["cycle_energy: session_energy", "state: appliance_state"],
+    [],
+  ],
+  // The same plugin before and after: Sowel itself tells the word of a door.
+  ...(["door", "window"] as const).map((type): (typeof MERGED)[number] => {
+    const motor = pointsOf([["state", "generic", "text"]], [["state", "shutter_move", "enum"]]);
+    return [
+      `a motorised ${type}`,
+      type,
+      motor,
+      motor,
+      ["state: opening_state"],
+      ["state: shutter_move"],
+    ];
+  }),
 ];
 
 describe("categories merged by spec 271", () => {
@@ -415,6 +455,8 @@ describe("categories merged by spec 271", () => {
       const { id } = build(name, type, shape);
       expect(readings(id)).toEqual(data);
       expect(commands(id)).toEqual(orders);
+      // A house has one home battery at most.
+      equipments.delete(id);
     }
   });
 
@@ -447,6 +489,17 @@ describe("categories merged by spec 271", () => {
     expect(roles(once)).toEqual(roles(before));
     start();
     expect(bindings()).toEqual(once);
+  });
+
+  it("keeps the meaning an owner gave a probe, under its current name", () => {
+    const { id } = build(
+      "Probe",
+      "sensor",
+      pointsOf([["temperature", "temperature_other", "number"]]),
+    );
+    db.exec("UPDATE data_bindings SET user_category = 'pool_water_temperature'");
+    equipments.repairFormerNames();
+    expect(readings(id)).toEqual(["temperature: temperature_water"]);
   });
 
   it("the shutters of a zone close, and the pool cover with them never", async () => {

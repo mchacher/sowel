@@ -185,8 +185,12 @@ describe("selectZoneHistoryBindings", () => {
     const eqs = [
       equipment("P", "pool_heat_pump", setpoint()),
       equipment("T", "thermostat", setpoint()),
+      equipment("H", "heater", setpoint()),
     ];
-    expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual(["T.setpoint"]);
+    expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual([
+      "T.setpoint",
+      "H.setpoint",
+    ]);
   });
 
   it("leaves out a mode on anything but a thermostat", () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAggregatedFluxQuery,
   buildFluxQuery,
+  onePointPerTime,
   buildLastBeforeQuery,
   applyDiscreteBoundaries,
   queryHistory,
@@ -880,5 +882,37 @@ describe("queryHistory — spec 211 (onError, rawOnly)", () => {
       expect(capture[0]).toContain('from(bucket: "sowel")');
       expect(capture[0]).toContain("aggregateWindow(every: 1h");
     }
+  });
+});
+
+// Spec 271: `category` is a tag, so a renamed category starts a second series.
+describe("a curve across a renamed category", () => {
+  const params = {
+    baseBucket: "sowel",
+    equipmentId: "eq-1",
+    alias: "battery_level",
+    from: new Date("2026-12-28T00:00:00Z"),
+    to: new Date("2026-12-29T00:00:00Z"),
+    resolution: "1h",
+  } as const;
+
+  it.each(["sowel", "sowel-hourly"])("puts the series together before it sorts (%s)", (bucket) => {
+    const flux = buildAggregatedFluxQuery({ ...params, bucket });
+    const [group, sort] = [flux.indexOf("|> group()"), flux.indexOf('sort(columns: ["_time"])')];
+    expect(group).toBeGreaterThan(flux.indexOf("|> pivot("));
+    expect(sort).toBeGreaterThan(group);
+  });
+
+  it("has one point for the hour that both hold", () => {
+    const at = (hour: string, value: number, min = value, max = value) => ({
+      time: `2026-12-28T${hour}:00:00Z`,
+      value,
+      min,
+      max,
+    });
+    expect(
+      onePointPerTime([at("09", 40), at("10", 42, 41, 43), at("10", 46, 44, 47), at("11", 50)]),
+    ).toEqual([at("09", 40), at("10", 44, 41, 47), at("11", 50)]);
+    expect(onePointPerTime([])).toEqual([]);
   });
 });

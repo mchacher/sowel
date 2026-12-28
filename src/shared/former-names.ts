@@ -92,6 +92,7 @@ interface WithBindings {
   type: string;
   dataBindings: DataPoint[];
   orderBindings: OrderPoint[];
+  computedData?: { category?: string }[];
 }
 
 /** One renaming, undone: what each name was before that version of Sowel. */
@@ -178,13 +179,18 @@ export function usesFormerNames(sowelVersion: string | undefined): boolean {
   return stepsFor(sowelVersion).length > 0;
 }
 
+const former = <P extends { category?: string }>(point: P, category: string): P =>
+  category === point.category ? point : { ...point, category };
+
 function formerEquipment<E extends WithBindings>(equipment: E, steps: readonly Step[]): E {
   return steps.reduce<E>(
     (e, step) => ({
       ...e,
-      dataBindings: e.dataBindings.map((b) => {
-        const category = step.data(b.category, e);
-        return category === b.category ? b : { ...b, category };
+      dataBindings: e.dataBindings.map((b) => former(b, step.data(b.category, e))),
+      ...(e.computedData && {
+        computedData: e.computedData.map((c) =>
+          c.category ? former(c, step.data(c.category, e)) : c,
+        ),
       }),
       orderBindings: e.orderBindings.map((o) => {
         const category = step.order(o, e);
@@ -196,6 +202,7 @@ function formerEquipment<E extends WithBindings>(equipment: E, steps: readonly S
 }
 
 type Reader = {
+  getById(id: string): { type: string } | null;
   getDataBindingsWithValues(id: string): DataPoint[];
   getOrderBindingsWithDetails(id: string): OrderPoint[];
   getByIdWithDetails(id: string): WithBindings | null;
@@ -220,9 +227,16 @@ export function formerEquipmentView<T extends Reader>(
     const equipment = equipments.getByIdWithDetails(id);
     return equipment && formerEquipment(equipment, steps);
   };
+  // Read on each event: the type and the bindings, without the rest of the equipment.
+  const bindings = (id: string, points: Pick<WithBindings, "dataBindings" | "orderBindings">) =>
+    formerEquipment({ type: equipments.getById(id)?.type ?? "", ...points }, steps);
   const readers: Partial<Record<string | symbol, unknown>> = {
-    getDataBindingsWithValues: (id: string) => one(id)?.dataBindings ?? [],
-    getOrderBindingsWithDetails: (id: string) => one(id)?.orderBindings ?? [],
+    getDataBindingsWithValues: (id: string) =>
+      bindings(id, { dataBindings: equipments.getDataBindingsWithValues(id), orderBindings: [] })
+        .dataBindings,
+    getOrderBindingsWithDetails: (id: string) =>
+      bindings(id, { dataBindings: [], orderBindings: equipments.getOrderBindingsWithDetails(id) })
+        .orderBindings,
     getByIdWithDetails: one,
     getAllWithDetails: () => equipments.getAllWithDetails().map((e) => formerEquipment(e, steps)),
   };

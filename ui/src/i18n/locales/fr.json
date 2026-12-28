@@ -1795,6 +1795,7 @@
   "activity.loadError": "Impossible de charger l'activité",
   "activity.retry": "Réessayer",
   "activity.momentary.ev_wake": "réveil",
+  "activity.momentary.wake": "réveil",
   "activity.momentary.ev_refresh": "relecture",
   "activity.momentary.ev_charge_start": "démarrage de charge",
   "activity.momentary.go_to_camera_preset": "position rappelée",

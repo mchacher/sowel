@@ -83,6 +83,9 @@ describe("formerEquipmentView, before 1.109.0", () => {
     getOrderBindingsWithDetails(_id: string) {
       return this.#orders;
     }
+    getById(id: string) {
+      return id === "gone" ? null : { type: "light_onoff" };
+    }
     getByIdWithDetails(id: string) {
       return id === "gone" ? null : this.getAllWithDetails()[0];
     }
@@ -118,7 +121,6 @@ describe("formerEquipmentView, before 1.109.0", () => {
     });
     expect(view.getByIdWithDetails("gone")).toBeNull();
     expect(view.getOrderBindingsWithDetails("a")).toMatchObject([{ category: "light_toggle" }]);
-    expect(view.getOrderBindingsWithDetails("gone")).toEqual([]);
     expect(view.getAllWithDetails()[0].dataBindings).toEqual(former);
   });
 
@@ -147,6 +149,7 @@ describe("the on/off order an older recipe sees (spec 264)", () => {
       {
         getDataBindingsWithValues: () => [],
         getOrderBindingsWithDetails: () => orderBindings,
+        getById: (_id: string) => equipment,
         getByIdWithDetails: (_id: string) => equipment,
         getAllWithDetails: () => [equipment],
       },
@@ -188,6 +191,7 @@ describe("what a recipe sees, by the version it asks for (spec 271)", () => {
       {
         getDataBindingsWithValues: (_id: string) => equipment.dataBindings,
         getOrderBindingsWithDetails: (_id: string) => equipment.orderBindings,
+        getById: (_id: string) => equipment,
         getByIdWithDetails: (_id: string) => equipment,
         getAllWithDetails: () => [equipment],
       },
@@ -270,10 +274,32 @@ describe("what a recipe sees, by the version it asks for (spec 271)", () => {
     ]);
   });
 
+  it("the values Sowel computes too", () => {
+    const pump = {
+      type: "pool_heat_pump",
+      dataBindings: [],
+      orderBindings: [],
+      computedData: [{ alias: "effective_water_temperature", category: "temperature_water" }],
+    };
+    const view = formerEquipmentView(
+      {
+        getDataBindingsWithValues: () => [],
+        getOrderBindingsWithDetails: () => [],
+        getById: (_id: string) => pump,
+        getByIdWithDetails: (_id: string) => pump,
+        getAllWithDetails: () => [pump],
+      },
+      "1.109.0",
+    );
+    expect(view.getByIdWithDetails("a")!.computedData[0].category).toBe("pool_water_temperature");
+    expect(view.getAllWithDetails()[0].computedData[0].category).toBe("pool_water_temperature");
+  });
+
   it("is the object itself for a recipe of today", () => {
     const real = {
       getDataBindingsWithValues: () => [],
       getOrderBindingsWithDetails: () => [],
+      getById: () => null,
       getByIdWithDetails: () => null,
       getAllWithDetails: () => [],
     };

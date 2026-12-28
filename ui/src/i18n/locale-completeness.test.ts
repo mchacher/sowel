@@ -1,3 +1,4 @@
+import { EV_MOMENTARY_ORDER_CATEGORIES } from "../../../src/shared/electric-vehicle-contract";
 import { describe, it, expect } from "vitest";
 import { en, fr } from "./all-texts";
 import type {
@@ -197,6 +198,14 @@ describe("locale completeness", () => {
     ];
     for (const key of keys) {
       expect(en_, `missing ${key}`).toHaveProperty(key);
+    }
+  });
+
+  it("every momentary order has its word in the activity feed, former names included", () => {
+    // `ev_wake`: lines written before Sowel 1.110.0.
+    for (const category of [...EV_MOMENTARY_ORDER_CATEGORIES, "ev_wake"]) {
+      expect(en_).toHaveProperty([`activity.momentary.${category}`]);
+      expect(fr_).toHaveProperty([`activity.momentary.${category}`]);
     }
   });
 });

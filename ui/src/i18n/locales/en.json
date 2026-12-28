@@ -1795,6 +1795,7 @@
   "activity.loadError": "Failed to load activity",
   "activity.retry": "Retry",
   "activity.momentary.ev_wake": "wake-up",
+  "activity.momentary.wake": "wake-up",
   "activity.momentary.ev_refresh": "read",
   "activity.momentary.ev_charge_start": "charge start",
   "activity.momentary.go_to_camera_preset": "position recalled",
