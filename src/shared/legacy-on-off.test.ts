@@ -161,7 +161,8 @@ it("the former names are written in legacy-on-off.ts alone", () => {
   const root = resolve(import.meta.dirname, "../..");
   const files = ["src", "ui/src"].flatMap((dir) =>
     readdirSync(join(root, dir), { recursive: true, encoding: "utf-8" })
-      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+      // The tests' own files excepted: some declare what older packages send.
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$|^test-helpers\b/.test(f))
       .map((f) => join(dir, f)),
   );
   expect(files.length).toBeGreaterThan(500);
