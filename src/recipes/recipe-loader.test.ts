@@ -13,7 +13,7 @@ const logger = createLogger("silent").logger;
 function makePackageManager(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     installFromGitHub: vi.fn(),
-    probePersonalUpdate: vi.fn(async () => undefined),
+    checkUpdate: vi.fn(async () => undefined),
     updateFiles: vi.fn(),
     getInstalledByType: vi.fn(() => []),
     getPackageDir: vi.fn((id: string) => `/nonexistent/${id}`),
@@ -128,7 +128,7 @@ describe("RecipeLoader", () => {
 
       await loader.update("temp-recipe");
 
-      expect(pm.probePersonalUpdate).toHaveBeenCalledWith("temp-recipe", {});
+      expect(pm.checkUpdate).toHaveBeenCalledWith("temp-recipe", {});
       expect(pm.updateFiles).toHaveBeenCalled();
       expect(rm.registerExternal).toHaveBeenCalled();
       expect(rm.restartInstancesOfRecipe).toHaveBeenCalledWith("temp-recipe");

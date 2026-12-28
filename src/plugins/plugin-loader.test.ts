@@ -325,7 +325,7 @@ describe("PluginLoader — plugin id and failed update", () => {
     const updateFiles = vi.fn().mockRejectedValue(new Error("download failed"));
     const { loader, registry } = makeLoader({
       getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
-      probePersonalUpdate: vi.fn(),
+      checkUpdate: vi.fn(),
       updateFiles,
     });
 
@@ -335,6 +335,20 @@ describe("PluginLoader — plugin id and failed update", () => {
     expect(registry.register).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the plugin running when the update is refused beforehand (#1654)", async () => {
+    const updateFiles = vi.fn();
+    const { loader, registry } = makeLoader({
+      getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
+      checkUpdate: vi.fn().mockRejectedValue(new Error("requires Sowel >= 999.0.0")),
+      updateFiles,
+    });
+
+    await expect(loader.update("zigbee2mqtt")).rejects.toThrow("requires Sowel");
+
+    expect(registry.unregisterCalls).toEqual([]);
+    expect(updateFiles).not.toHaveBeenCalled();
+  });
+
   it("does not start a second copy when it is enabled during its update", async () => {
     let downloaded = () => {};
     const updateFiles = vi.fn(
@@ -342,7 +356,7 @@ describe("PluginLoader — plugin id and failed update", () => {
     );
     const { loader, registry } = makeLoader({
       getById: () => ({ enabled: true, manifest: { version: "1.0.0" } }),
-      probePersonalUpdate: vi.fn(),
+      checkUpdate: vi.fn(),
       updateFiles,
     });
     const update = loader.update("zigbee2mqtt");
@@ -367,7 +381,7 @@ describe("PluginLoader — plugin id and failed update", () => {
   it("does not reload a disabled plugin when updateFiles throws", async () => {
     const { loader, registry } = makeLoader({
       getById: () => ({ enabled: false, manifest: { version: "1.0.0" } }),
-      probePersonalUpdate: vi.fn(),
+      checkUpdate: vi.fn(),
       updateFiles: vi.fn().mockRejectedValue(new Error("boom")),
     });
     await expect(loader.update("zigbee2mqtt")).rejects.toThrow("boom");

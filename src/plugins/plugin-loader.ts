@@ -201,7 +201,7 @@ export class PluginLoader {
     // Spec 136: for an unconfirmed personal update, probe BEFORE stopping
     // the plugin — a confirmation-required outcome must leave the running
     // instance untouched while the user decides in the UI.
-    await this.packageManager.probePersonalUpdate(pluginId, opts);
+    await this.packageManager.checkUpdate(pluginId, opts);
 
     // Stop plugin
     await this.unloadPlugin(pluginId);

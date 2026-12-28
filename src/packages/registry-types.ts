@@ -73,6 +73,16 @@ export function isOfficial(entry: RegistryEntry): boolean {
   return (OFFICIAL_OWNERS as readonly string[]).includes(owner);
 }
 
+/** Thrown when the package version asks for a newer Sowel than this one. */
+export class SowelTooOldError extends Error {
+  constructor(packageId: string, required: string, current: string) {
+    super(
+      `Package "${packageId}" requires Sowel >= ${required.replace(/^[>=\s]+/, "")} (current: ${current}): update Sowel first`,
+    );
+    this.name = "SowelTooOldError";
+  }
+}
+
 /** Thrown when the downloaded tarball SHA256 does not match the registry. */
 export class ChecksumMismatchError extends Error {
   constructor(

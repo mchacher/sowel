@@ -356,7 +356,11 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
       };
     }
 
-    async function publish(version: string, repo: string): Promise<string> {
+    async function publish(
+      version: string,
+      repo: string,
+      more: Partial<PluginManifest> = {},
+    ): Promise<string> {
       writeFileSync(
         resolve(pkgSrcDir, "manifest.json"),
         JSON.stringify({
@@ -366,6 +370,7 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
           description: "test",
           icon: "Puzzle",
           repo,
+          ...more,
         }),
       );
       await buildTarball(pkgSrcDir, tarballPath);
@@ -437,6 +442,52 @@ describe("PackageManager — spec 089 C1 attack regression guards", () => {
 
       await expect(manager.updateFiles("test-plugin")).resolves.toMatchObject({
         version: "1.1.0",
+      });
+    });
+
+    describe("an update that asks for a newer Sowel (#1654)", () => {
+      const installed = () => manager.getById("test-plugin")!;
+      const onDisk = () =>
+        JSON.parse(readFileSync(resolve(pluginsDir, "test-plugin", "manifest.json"), "utf-8"))
+          .version as string;
+
+      it("is not offered, and is refused before anything is downloaded", async () => {
+        const sha = await publish("1.1.0", OLD_REPO);
+        setRegistry([entryFor(OLD_REPO, sha, { version: "1.1.0", sowelVersion: ">=999.0.0" })]);
+
+        expect(manager.getAvailableUpdateFor(installed())).toBeUndefined();
+        const refused = /requires Sowel >= 999\.0\.0 .*update Sowel first/;
+        await expect(manager.checkUpdate("test-plugin")).rejects.toThrow(refused);
+        await expect(manager.updateFiles("test-plugin")).rejects.toThrow(refused);
+        await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(refused);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(onDisk()).toBe("1.0.0");
+      });
+
+      it("is offered and installed once Sowel is recent enough", async () => {
+        const sha = await publish("1.1.0", OLD_REPO);
+        const sowelVersion = `>=${manager.getCurrentVersion()}`;
+        setRegistry([entryFor(OLD_REPO, sha, { version: "1.1.0", sowelVersion })]);
+
+        expect(manager.getAvailableUpdateFor(installed())).toBe("1.1.0");
+        await expect(manager.checkUpdate("test-plugin")).resolves.toBeUndefined();
+        await manager.updateFiles("test-plugin");
+        expect(onDisk()).toBe("1.1.0");
+      });
+
+      it("is refused by its own manifest when the catalogue does not say it", async () => {
+        const sha = await publish("1.1.0", OLD_REPO, { sowelVersion: ">=999.0.0" });
+        setRegistry([entryFor(OLD_REPO, sha, { version: "1.1.0" })]);
+
+        await expect(manager.updateFiles("test-plugin")).rejects.toThrow(/requires Sowel/);
+        expect(onDisk()).toBe("1.0.0");
+        expect(installed().manifest.version).toBe("1.0.0");
+        rmSync(resolve(pluginsDir, "test-plugin"), { recursive: true });
+        await expect(manager.downloadMissing("test-plugin")).rejects.toThrow(/requires Sowel/);
+        await expect(manager.installFromGitHub(OLD_REPO, { confirmed: true })).rejects.toThrow(
+          /requires Sowel/,
+        );
+        expect(existsSync(resolve(pluginsDir, "test-plugin"))).toBe(false);
       });
     });
 
@@ -1044,22 +1095,20 @@ describe("PackageManager — spec 136 personal plugin sources", () => {
     await addSourceAndInstall();
     manager.removePersonalSource(PERSONAL_REPO);
     await expect(manager.updateFiles("mytest")).rejects.toThrow(/has been removed/);
-    await expect(manager.probePersonalUpdate("mytest")).rejects.toThrow(/has been removed/);
+    await expect(manager.checkUpdate("mytest")).rejects.toThrow(/has been removed/);
   });
 
-  it("probePersonalUpdate is a no-op for registry packages and confirmed calls", async () => {
+  it("checkUpdate is a no-op for registry packages and confirmed calls", async () => {
     await addSourceAndInstall();
     await publishV2();
     // Confirmed → no probe, no throw.
-    await expect(
-      manager.probePersonalUpdate("mytest", { confirmed: true }),
-    ).resolves.toBeUndefined();
+    await expect(manager.checkUpdate("mytest", { confirmed: true })).resolves.toBeUndefined();
     // Unconfirmed with new content → throws.
-    await expect(manager.probePersonalUpdate("mytest")).rejects.toBeInstanceOf(
+    await expect(manager.checkUpdate("mytest")).rejects.toBeInstanceOf(
       PersonalPluginConfirmationRequiredError,
     );
     // Unknown package → no-op.
-    await expect(manager.probePersonalUpdate("nope")).resolves.toBeUndefined();
+    await expect(manager.checkUpdate("nope")).resolves.toBeUndefined();
   });
 
   // ── Backup restore path ───────────────────────────────────────

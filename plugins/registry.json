@@ -1303,7 +1303,7 @@
         "description": "Ajuste la consigne du thermostat selon la présence dans la zone, avec mode nuit, préchauffe et cocoon."
       }
     },
-    "sowelVersion": ">=1.8.0",
+    "sowelVersion": ">=1.95.0",
     "owner": "mchacher",
     "sha256": "426652be928f8db324c9f498b2040f63600c749b44eb91697290972cb474e1af"
   },
