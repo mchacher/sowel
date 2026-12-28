@@ -35,7 +35,7 @@ describe("gateStateReading (spec 271)", () => {
 describe("waterFlowReading (spec 271)", () => {
   const named = { alias: "flow", category: "generic" };
   const flow = { alias: "debit", category: "water_flow" };
-  it("goes by category, else by the name an older plugin gives", () => {
+  it("goes by category, else by the name of a reading the plugin leaves `generic`", () => {
     expect(waterFlowReading([named, flow])).toBe(flow);
     expect(waterFlowReading([named])).toBe(named);
     expect(waterFlowReading([])).toBeUndefined();

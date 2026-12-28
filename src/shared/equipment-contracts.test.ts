@@ -8,7 +8,6 @@ import {
   contractNames,
   contractOrders,
 } from "./equipment-contracts.js";
-import { currentCategory, currentOrderCategory } from "./former-names.js";
 import type { DeviceData, DeviceOrder, EquipmentType } from "./types.js";
 
 const TYPES = Object.keys(EQUIPMENT_CONTRACTS) as EquipmentType[];
@@ -19,8 +18,6 @@ const TOLD_BY_THE_DEVICE: ReadonlySet<string> = new Set([
   "data generic: esphome switch/relay",
   // A Somfy RTS relay: one impulse, for a gate or a light.
   "order gate_trigger: somfy-rts gate/gate_trigger",
-  // Stored as `operation_mode` on the binding: only the type tells (`former-names.ts`).
-  "data appliance_state: polytropic_master heat pump/mode",
   // The total of one panel of a micro-inverter, found by its channel.
   "data generic: apsystems micro-inverter/ch1_energy_total",
 ]);
@@ -38,12 +35,8 @@ const DEVICES: PlannableDevice[] = Object.entries(
   Object.entries(devices).map(([name, d]) => ({
     id: name,
     name: `${plugin} ${name}`,
-    data: d.data.map((x) => ({ ...x, id: x.key, category: currentCategory(x.category, x.type) })),
-    orders: (d.orders ?? []).map((x) => ({
-      ...x,
-      id: x.key,
-      category: currentOrderCategory(x.category),
-    })),
+    data: d.data.map((x) => ({ ...x, id: x.key })),
+    orders: (d.orders ?? []).map((x) => ({ ...x, id: x.key })),
   })),
 );
 

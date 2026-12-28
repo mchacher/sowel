@@ -27,7 +27,6 @@ import type {
 import { isPrivateCategory } from "../shared/private-values.js";
 import { PROPERTY_TO_CATEGORY } from "../shared/constants.js";
 import { correctMeasureCategory } from "../shared/measure-categories.js";
-import { currentCategory, currentOrderCategory } from "../shared/former-names.js";
 import { parseWireValue } from "../shared/order-wire-value.js";
 import { normalizeValue } from "../shared/value-normalization.js";
 import { logDeclarationFindings } from "./declaration-log.js";
@@ -408,13 +407,10 @@ export class DeviceManager {
       const discoveredDataKeys = new Set(discovered.data.map((d) => d.key));
       for (const declared of discovered.data) {
         // Spec 245 — a plugin that predates it declares a chip's temperature as
-        // a room's. Spec 264 — or on/off under a former name.
+        // a room's.
         const d = {
           ...declared,
-          category: currentCategory(
-            correctMeasureCategory(declared.key, declared.category),
-            declared.type,
-          ),
+          category: correctMeasureCategory(declared.key, declared.category),
         };
         const existingData = this.stmts.findDeviceDataByDeviceAndKey.get(deviceId, d.key) as
           { id: string } | undefined;
@@ -474,9 +470,7 @@ export class DeviceManager {
 
       // Sync Orders definitions: upsert by (device_id, key) to preserve stable IDs
       const discoveredOrderKeys = new Set(discovered.orders.map((o) => o.key));
-      for (const declared of discovered.orders) {
-        // Spec 264 — an older plugin's name for the on/off order.
-        const o = { ...declared, category: currentOrderCategory(declared.category) };
+      for (const o of discovered.orders) {
         const existingOrder = this.stmts.findDeviceOrderByDeviceAndKey.get(deviceId, o.key) as
           { id: string } | undefined;
         if (existingOrder) {

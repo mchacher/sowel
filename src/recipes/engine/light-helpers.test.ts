@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { formerEquipmentView } from "../../shared/former-names.js";
 import { isAnyLightOn, setLightsBrightness, turnOffLights, turnOnLights } from "./light-helpers.js";
 import type { RecipeContext } from "./recipe.js";
 
@@ -54,7 +53,7 @@ function light(modules: Module[], over: object = {}) {
   };
 }
 
-function context(equipment: object, legacy = false) {
+function context(equipment: object) {
   const manager = {
     getByIdWithDetails: (id: string) => (id === "l" ? equipment : null),
     getDataBindingsWithValues: (id: string) =>
@@ -65,22 +64,16 @@ function context(equipment: object, legacy = false) {
     return { success: true };
   });
   const ctx = {
-    equipmentManager: legacy ? formerEquipmentView(manager as never, undefined) : manager,
+    equipmentManager: manager,
     dispatchOrder,
     log: vi.fn(),
   } as unknown as RecipeContext;
   return { ctx, sent: () => dispatchOrder.mock.calls.map((call) => call.slice(1)) };
 }
 
-describe.each([
-  ["a recipe of today", false],
-  ["a recipe older than on_off_state", true],
-])("a light on two modules, %s", (_, legacy) => {
+describe("a light on two modules", () => {
   it("turns both on, each in its own word, though the first refuses", () => {
-    const { ctx, sent } = context(
-      light([{ on: "OFF" }, { on: "off", words: ["on", "off"] }]),
-      legacy,
-    );
+    const { ctx, sent } = context(light([{ on: "OFF" }, { on: "off", words: ["on", "off"] }]));
     expect(turnOnLights(["l"], ctx)).toEqual([]);
     expect(sent()).toEqual([
       ["state", "ON"],
@@ -89,7 +82,7 @@ describe.each([
   });
 
   it("turns the first off last: its « off » then finds the other one off", () => {
-    const { ctx, sent } = context(light([{ on: "ON" }, { on: "ON" }]), legacy);
+    const { ctx, sent } = context(light([{ on: "ON" }, { on: "ON" }]));
     expect(turnOffLights(["l"], ctx)).toEqual([]);
     expect(sent()).toEqual([
       ["state_2", "OFF"],
@@ -106,7 +99,6 @@ describe.each([
             values.map((v) => ({ on: v })),
             over,
           ),
-          legacy,
         ).ctx,
       );
     expect(on(["OFF", "ON"])).toBe(true);
@@ -129,20 +121,17 @@ it("dims every module by the same share of its own scale", () => {
   ]);
 });
 
-it.each([false, true])(
-  "the metering plug first: its order alone, and one dimmer (older recipe: %s)",
-  (legacy) => {
-    const plug = { on: "ON", max: 254, extra: { ofPlug: true } };
-    const { ctx, sent } = context(light([plug, { on: "OFF", max: 100 }, { on: "OFF" }]), legacy);
-    turnOffLights(["l"], ctx);
-    setLightsBrightness(["l"], ctx, 127);
-    expect(sent()).toEqual([
-      ["state", "OFF"],
-      ["brightness", 127],
-    ]);
-    expect(isAnyLightOn(["l"], ctx)).toBe(true);
-  },
-);
+it("the metering plug first: its order alone, and one dimmer", () => {
+  const plug = { on: "ON", max: 254, extra: { ofPlug: true } };
+  const { ctx, sent } = context(light([plug, { on: "OFF", max: 100 }, { on: "OFF" }]));
+  turnOffLights(["l"], ctx);
+  setLightsBrightness(["l"], ctx, 127);
+  expect(sent()).toEqual([
+    ["state", "OFF"],
+    ["brightness", 127],
+  ]);
+  expect(isAnyLightOn(["l"], ctx)).toBe(true);
+});
 
 describe("what does not change", () => {
   it("one module: one order", () => {

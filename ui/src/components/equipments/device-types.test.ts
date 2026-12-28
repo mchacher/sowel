@@ -44,20 +44,15 @@ describe("suggestedTypes (spec 243, FR9)", () => {
   });
 
   it("knows what a relay or a setpoint belongs to (spec 271)", () => {
-    const pump = (mode: DataCategory, water: DataCategory) =>
-      suggestedTypes(
-        device(
-          [
-            ["water", water],
-            ["mode", mode],
-            ["setpoint", "setpoint"],
-          ],
-          [["setpoint", "set_setpoint"]],
-        ),
-      );
-    // #1506: today's plugin says `appliance_state`, as a washing machine does.
-    expect(pump("appliance_state", "temperature_water")[0]).toBe("pool_heat_pump");
-    expect(pump("operation_mode", "temperature_water")[0]).toBe("pool_heat_pump");
+    const pump = device(
+      [
+        ["water", "temperature_water"],
+        ["mode", "operation_mode"],
+        ["setpoint", "setpoint"],
+      ],
+      [["setpoint", "set_setpoint"]],
+    );
+    expect(suggestedTypes(pump)[0]).toBe("pool_heat_pump");
     const boiler = device([
       ["water", "temperature_water"],
       ["room", "temperature"],

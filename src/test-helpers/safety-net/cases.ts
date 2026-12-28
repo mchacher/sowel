@@ -1294,7 +1294,7 @@ export const CASES: readonly NetCase[] = [
     pick: "power3",
     bindings: {
       data: [
-        "mode <- poolHeatPump.mode (appliance_state, stored as operation_mode)",
+        "mode <- poolHeatPump.mode (operation_mode)",
         "outdoor_temperature <- poolHeatPump.outdoor_temperature (temperature_outdoor)",
         "setpoint <- poolHeatPump.setpoint (setpoint)",
         "state <- tasmotaFourRelays.power3 (on_off_state)",
@@ -1962,7 +1962,7 @@ export const INSTALLED: readonly NetEquipment[] = [
     type: "pool_heat_pump",
     bindings: {
       data: [
-        "mode <- poolHeatPump.mode (appliance_state, stored as operation_mode)",
+        "mode <- poolHeatPump.mode (operation_mode)",
         "outdoor_temperature <- poolHeatPump.outdoor_temperature (temperature_outdoor)",
         "power1 <- tasmotaFourRelays.power1 (on_off_state)",
         "power2 <- tasmotaFourRelays.power2 (on_off_state)",

@@ -1,4 +1,4 @@
-/** The flow of a valve: by its category, else by its name while a plugin still says `generic`. */
+/** The flow of a valve: by its category, else by its name when a plugin says `generic`. */
 export function waterFlowReading<T extends { alias: string; category: string }>(
   bindings: readonly T[],
 ): T | undefined {

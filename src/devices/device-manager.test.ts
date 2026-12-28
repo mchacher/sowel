@@ -630,14 +630,17 @@ describe("DeviceManager", () => {
         expect(mgr.getDeviceDataValue("esphome", "meter", "power")).toBe(2.3);
       });
 
-      it("says nothing of the names from before Sowel 1.109.0", () => {
+      it("names the plugin that still uses a category Sowel has dropped (#1615)", () => {
         const { mgr, warns } = makeManagerWithWarnSpy();
         mgr.upsertFromDiscovery("old", "old", {
           friendlyName: "lamp",
           data: [{ key: "state", type: "boolean", category: "light_state" as DataCategory }],
           orders: [{ key: "state", type: "boolean", category: "light_toggle" }],
         });
-        expect(warns).toEqual([]);
+        expect(warns.map(([ctx]) => ctx)).toMatchObject([
+          { integrationId: "old", category: "light_state", finding: "unknown_category" },
+          { integrationId: "old", category: "light_toggle", finding: "unknown_category" },
+        ]);
       });
 
       it("never costs a discovery, even when the check itself fails", () => {

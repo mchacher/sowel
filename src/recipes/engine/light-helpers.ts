@@ -3,7 +3,6 @@
 // ============================================================
 
 import { findDataByCategory, findOrderByCategory } from "../../shared/binding-lookup.js";
-import { withCurrentNames } from "../../shared/former-names.js";
 import { dimmerSends, lightIsOn, switchSends, type Send } from "../../shared/light-modules.js";
 import type { RecipeContext } from "./recipe.js";
 
@@ -12,9 +11,8 @@ import type { RecipeContext } from "./recipe.js";
  * is on when one of them is (spec 266).
  */
 export function isAnyLightOn(lightIds: string[], ctx: RecipeContext): boolean {
-  const equipments = withCurrentNames(ctx.equipmentManager);
   for (const lightId of lightIds) {
-    const light = equipments.getByIdWithDetails(lightId);
+    const light = ctx.equipmentManager.getByIdWithDetails(lightId);
     if (!light) continue;
     const reading = findDataByCategory(light.dataBindings, ["on_off_state"], ["state"])?.value;
     if (lightIsOn(light) ?? (reading === true || String(reading).toUpperCase() === "ON")) {
@@ -81,10 +79,9 @@ function send(light: Light, { alias, value }: Send, ctx: RecipeContext, action: 
  * = device key) keep working; a light with no compatible binding is reported.
  */
 function switchLights(lightIds: string[], ctx: RecipeContext, target: "on" | "off"): string[] {
-  const equipments = withCurrentNames(ctx.equipmentManager);
   const errors: string[] = [];
   for (const lightId of lightIds) {
-    const light = equipments.getByIdWithDetails(lightId);
+    const light = ctx.equipmentManager.getByIdWithDetails(lightId);
     const order = light && findOrderByCategory(light.orderBindings, ["toggle_power"], ["state"]);
     if (!order) {
       errors.push(`${lightId}: no toggle order binding`);
@@ -125,10 +122,9 @@ export function setLightsBrightness(
   ctx: RecipeContext,
   brightness: number,
 ): string[] {
-  const equipments = withCurrentNames(ctx.equipmentManager);
   const errors: string[] = [];
   for (const lightId of lightIds) {
-    const equipment = equipments.getByIdWithDetails(lightId);
+    const equipment = ctx.equipmentManager.getByIdWithDetails(lightId);
     if (!equipment) continue;
     const brightnessOrder = findOrderByCategory(
       equipment.orderBindings,

@@ -207,11 +207,8 @@ describe("the reconcile", () => {
     expect(lamp).toMatchObject({ name: "Lampe établi", type: "light_onoff", annexId });
     expect(lamp.zoneId).toBe(atelier.id);
     expect(lamp.dataBindings.map((b) => b.alias)).toEqual(["state"]);
-    // Spec 264 — the box was recorded on a Sowel that had another name for it.
-    expect(JSON.stringify(box.snapshot)).toContain('"light_state"');
     expect(lamp.dataBindings.map((b) => b.category)).toEqual(["on_off_state"]);
     expect(lamp.orderBindings.map((b) => b.alias)).toEqual(["state"]);
-    expect(JSON.stringify(box.snapshot)).toContain('"light_toggle"');
     expect(lamp.orderBindings.map((b) => b.category)).toEqual(["toggle_power"]);
     expect(lamp.dataBindings[0].deviceId).toBe(deviceOf(annexId, RECORDED_IDS.lampDevice)!.id);
 

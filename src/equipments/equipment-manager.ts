@@ -47,9 +47,8 @@ import {
 } from "../shared/binding-candidates.js";
 import { correctMeasureCategory, measureChoices } from "../shared/measure-categories.js";
 import {
-  currentCategory,
-  currentOrderCategory,
   FORMER_DATA_NAMES,
+  FORMER_ON_OFF_BOOLEANS,
   FORMER_ORDER_NAMES,
 } from "../shared/former-names.js";
 import {
@@ -1574,54 +1573,50 @@ export class EquipmentManager {
    * Specs 264 and 271: gives the readings and orders stored under a former name
    * their category, and drops the overrides that stood in for the on/off
    * (`appliance_state` on a thermostat, `generic` on a washer or a TV). At each
-   * startup, for the update and for the restore of an older backup, and before
-   * `repairMeasureCategories`, which reads the names given here. No table and no
-   * alias changes, so the previous version can start again on the result. Goes
-   * with `former-names.ts`.
+   * startup, for a home that updates from 1.109.0 or older and for the restore
+   * of a backup of that time, and before `repairMeasureCategories`, which reads
+   * the names given here. No table and no alias changes. `former-names.ts` says
+   * when both may go.
    */
   repairFormerNames(): void {
     const repaired = this.db.transaction(() => {
       let count = 0;
-      const rename = this.db.prepare(
-        "UPDATE device_data SET category = ? WHERE category = ? AND type = ?",
+      const run = (sql: string, ...params: string[]) => {
+        count += this.db.prepare(sql).run(...params).changes;
+      };
+      for (const former of FORMER_ON_OFF_BOOLEANS) {
+        run(
+          "UPDATE device_data SET category = 'on_off_state' WHERE category = ? AND type = 'boolean'",
+          former,
+        );
+      }
+      for (const [former, current] of Object.entries(FORMER_DATA_NAMES)) {
+        run("UPDATE device_data SET category = ? WHERE category = ?", current, former);
+        for (const column of ["category_override", "user_category"]) {
+          run(`UPDATE data_bindings SET ${column} = ? WHERE ${column} = ?`, current, former);
+        }
+      }
+      for (const [former, current] of Object.entries(FORMER_ORDER_NAMES)) {
+        run("UPDATE device_orders SET category = ? WHERE category = ?", current, former);
+        run(
+          "UPDATE order_bindings SET category_override = ? WHERE category_override = ?",
+          current,
+          former,
+        );
+      }
+      // A pool heat pump's mode had the name of a machine's state: only the type tells.
+      run(
+        `UPDATE device_data SET category = 'operation_mode'
+         WHERE category = 'appliance_state'
+           AND id IN (SELECT db.device_data_id FROM data_bindings db
+                      JOIN equipments e ON e.id = db.equipment_id
+                      WHERE e.type = 'pool_heat_pump')`,
       );
-      const kinds = this.db.prepare("SELECT DISTINCT category, type FROM device_data").all() as {
-        category: string;
-        type: DataType;
-      }[];
-      for (const { category, type } of kinds) {
-        const current = currentCategory(category, type);
-        if (current !== category) count += rename.run(current, category, type).changes;
-      }
-      count += this.db
-        .prepare(
-          `UPDATE data_bindings SET category_override = NULL
-           WHERE category_override IN ('appliance_state', 'generic')
-             AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
-        )
-        .run().changes;
-      const renamed = [
-        ...FORMER_DATA_NAMES.flatMap((former) => {
-          // No type here: these names say the same whatever it is.
-          const current = currentCategory(former, "text");
-          return [
-            ["data_bindings", "category_override", current, former],
-            ["data_bindings", "user_category", current, former],
-          ];
-        }),
-        ...FORMER_ORDER_NAMES.flatMap((former) => {
-          const current = currentOrderCategory(former);
-          return [
-            ["device_orders", "category", current, former],
-            ["order_bindings", "category_override", current, former],
-          ];
-        }),
-      ];
-      for (const [table, column, current, former] of renamed) {
-        count += this.db
-          .prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`)
-          .run(current, former).changes;
-      }
+      run(
+        `UPDATE data_bindings SET category_override = NULL
+         WHERE category_override IN ('appliance_state', 'generic')
+           AND device_data_id IN (SELECT id FROM device_data WHERE category = 'on_off_state')`,
+      );
       return count;
     })();
     if (repaired > 0) this.logger.info({ repaired }, "Former category names repaired");
