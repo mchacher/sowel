@@ -2,8 +2,8 @@ import type { Logger } from "../core/logger.js";
 import type { EventBus } from "../core/event-bus.js";
 import type { EquipmentManager } from "../equipments/equipment-manager.js";
 import type { InfluxClient } from "../core/influx-client.js";
+import { energyPoint } from "./energy-point.js";
 import type { TariffClassifier } from "./tariff-classifier.js";
-import { Point } from "../core/influx-client.js";
 import { countsLocalProduction } from "../equipments/metering.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { splitHomeFlows } from "../shared/home-flows.js";
@@ -484,13 +484,7 @@ export class SelfConsumptionWriter {
         ["autoconso", autoconso],
         ["injection", injection],
       ] as const) {
-        this.writeEquipmentDataPoint({
-          equipmentId: prodEquipment.id,
-          zoneId: prodEquipment.zoneId,
-          alias,
-          value,
-          sourceTimestamp,
-        });
+        this.influxClient.writePoint(energyPoint(prodEquipment, alias, value, sourceTimestamp));
       }
     }
 
@@ -520,13 +514,7 @@ export class SelfConsumptionWriter {
         );
       }
       for (const [alias, value] of series) {
-        this.writeEquipmentDataPoint({
-          equipmentId: gridEquipment.id,
-          zoneId: gridEquipment.zoneId,
-          alias,
-          value,
-          sourceTimestamp,
-        });
+        this.influxClient.writePoint(energyPoint(gridEquipment, alias, value, sourceTimestamp));
       }
     }
 
@@ -534,24 +522,6 @@ export class SelfConsumptionWriter {
       { autoconso, injection, household, sourceTimestamp },
       "Self-consumption points written",
     );
-  }
-
-  private writeEquipmentDataPoint(args: {
-    equipmentId: string;
-    zoneId: string;
-    alias: string;
-    value: number;
-    sourceTimestamp: number;
-  }): void {
-    const point = new Point("equipment_data")
-      .tag("equipmentId", args.equipmentId)
-      .tag("alias", args.alias)
-      .tag("category", "energy")
-      .tag("zoneId", args.zoneId)
-      .tag("type", "number")
-      .floatField("value_number", args.value)
-      .timestamp(args.sourceTimestamp);
-    this.influxClient.writePoint(point);
   }
 }
 

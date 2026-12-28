@@ -100,6 +100,9 @@ function nodePower(value: number | null): QuantityParts {
   return formatPowerParts(value === null ? null : Math.abs(value), { step: 5 });
 }
 
+/** The bare dash of a figure that has no reading: no unit after it. */
+const NO_POWER: QuantityParts = { value: EMPTY, unit: "" };
+
 // ── Page ────────────────────────────────────────────────────────────────
 
 export function LiveEnergyPage() {
@@ -149,13 +152,16 @@ export function LiveEnergyPage() {
     solar: solarPower ?? 0,
     battery: batteryW,
   });
-  // Without a battery the sum stays as it was, an inverter's standby draw
-  // (a production meter a few watts below zero at night) included.
-  const house = !houseKnown
-    ? null
-    : battery
-      ? flows.house
-      : Math.max(0, (gridPower ?? 0) + (solarPower ?? 0));
+  // Not known either without the battery's power: grid plus sun would read 0 W
+  // for a house that runs on it. Without a battery the sum stays as it was, an
+  // inverter's standby draw (a production meter a few watts below zero at night)
+  // included.
+  const house =
+    !houseKnown || (battery && !battery.fresh)
+      ? null
+      : battery
+        ? flows.house
+        : Math.max(0, (gridPower ?? 0) + (solarPower ?? 0));
   const hasSources = gridEqs.length > 0 || solarEqs.length > 0;
   const staleness = useMemo(
     () => detectLiveStaleness(gridEqs, solarEqs, clock, batteryEq),
@@ -283,7 +289,7 @@ function LiveDiagram({
   /** The battery's part in `flows`, 0 when its reading cannot be trusted. */
   batteryW: number;
   flows: HomeFlows;
-  /** House consumption, null without a meter. */
+  /** House consumption, null without a meter or without its battery's power. */
   house: number | null;
   staleness: LiveStalenessEntry[];
   className?: string;
@@ -348,7 +354,7 @@ function LiveDiagram({
         ])
       : undefined;
 
-  const houseValue = nodePower(house);
+  const houseValue = battery && !battery.fresh ? NO_POWER : nodePower(house);
   const gridValue = nodePower(gridPower !== null ? grid : null);
   const solarValue = nodePower(solarPower !== null ? solar : null);
 
@@ -387,7 +393,8 @@ function LiveDiagram({
               : battery.reportedAt === null
                 ? "batteryNever"
                 : "batterySilent",
-          house === null && battery !== null,
+          // A silent battery leaves the grid's own figure, which is measured.
+          house === null && battery !== null && !silent,
         )}
         ariaLabel={
           battery
@@ -517,7 +524,7 @@ function LiveDiagram({
 
 /** The fourth node (spec 258): what the battery does now, and how full it is. */
 function batteryNode(battery: HomeBattery, t: Translate): FlowNodeSpec {
-  const power = battery.fresh ? nodePower(battery.powerW) : { value: EMPTY, unit: "" };
+  const power = battery.fresh ? nodePower(battery.powerW) : NO_POWER;
   // The age of a contradicted reading would say that it is a good one.
   const dated = !battery.fresh && !battery.contradicted && battery.powerW !== null;
   const age = dated ? formatRelative(battery.reportedAt, t) : "";
@@ -618,7 +625,7 @@ function buildHeadline(
   houseUnknown: boolean,
 ): FlowHeadline {
   const neutral = h.kind === "unknown";
-  const value = neutral ? { value: EMPTY, unit: "" } : nodePower(houseUnknown ? null : h.valueW);
+  const value = neutral ? NO_POWER : nodePower(houseUnknown ? null : h.valueW);
   // A silent battery: what the grid does, if anything, and what to make of it.
   const sentence = silent
     ? t(`energy.live.headline.sentence.${silent}`)

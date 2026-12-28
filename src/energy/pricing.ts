@@ -21,7 +21,7 @@ import type {
 } from "../shared/types.js";
 import { gridSide, hasBatteryFigures } from "../shared/grid-side.js";
 import { localDateStr } from "../shared/local-date.js";
-import { computeCost, type CostBreakdown } from "./cost-calculator.js";
+import { computeCost, round4, type CostBreakdown } from "./cost-calculator.js";
 
 // The UI bundles these too: they live in src/shared (spec 258).
 export { gridSide, hasBatteryFigures };
@@ -29,10 +29,6 @@ export { gridSide, hasBatteryFigures };
 const NO_PRICES: TariffPrices = { hp: 0, hc: 0 };
 /** Group key of the energy that no version covers (no tariff at all). */
 const NO_VERSION = "";
-
-function round4(n: number): number {
-  return Math.round(n * 10_000) / 10_000;
-}
 
 /** Oldest first: the version without a date, then by start date. */
 export function sortVersions(versions: TariffVersion[]): TariffVersion[] {
@@ -206,8 +202,19 @@ function costOfGroups(groups: WhGroup[]): CostBreakdown {
 }
 
 /** The local "YYYY-MM" of a bucket start. */
-function monthKey(time: string): string {
+export function monthKey(time: string): string {
   return localDateStr(new Date(time)).slice(0, 7);
+}
+
+function byMonth<P extends { time: string }>(points: P[]): Map<string, P[]> {
+  const months = new Map<string, P[]>();
+  for (const p of points) {
+    const key = monthKey(p.time);
+    const list = months.get(key);
+    if (list) list.push(p);
+    else months.set(key, [p]);
+  }
+  return months;
 }
 
 /** Is this monthly bucket crossed by a price change? */
@@ -241,17 +248,9 @@ export function pricePoints(
   options: { monthly?: boolean; daily?: UnpricedPoint[] } = {},
 ): EnergyPoint[] {
   const sorted = sortVersions(versions);
-  const dailyByMonth = new Map<string, UnpricedPoint[]>();
-  if (options.monthly && options.daily) {
-    for (const d of options.daily) {
-      const key = monthKey(d.time);
-      const list = dailyByMonth.get(key);
-      if (list) list.push(d);
-      else dailyByMonth.set(key, [d]);
-    }
-  }
+  const dailyByMonth = options.monthly && options.daily ? byMonth(options.daily) : null;
   return points.map((p) => {
-    const days = options.monthly ? dailyByMonth.get(monthKey(p.time)) : undefined;
+    const days = dailyByMonth?.get(monthKey(p.time));
     const perVersion =
       days && days.length > 0 && monthCrossesChange(sorted, p.time) ? days : undefined;
     const cost = perVersion
@@ -297,13 +296,7 @@ export function monthlyPricingPoints<P extends UnpricedPoint>(
   daily: P[],
 ): P[] {
   const sorted = sortVersions(versions);
-  const dailyByMonth = new Map<string, P[]>();
-  for (const d of daily) {
-    const key = monthKey(d.time);
-    const list = dailyByMonth.get(key);
-    if (list) list.push(d);
-    else dailyByMonth.set(key, [d]);
-  }
+  const dailyByMonth = byMonth(daily);
   return points.flatMap((p) => {
     const days = dailyByMonth.get(monthKey(p.time));
     return days && days.length > 0 && monthCrossesChange(sorted, p.time) ? days : [p];

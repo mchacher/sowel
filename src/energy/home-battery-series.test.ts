@@ -54,7 +54,6 @@ class Home {
   readonly manager = {
     getAll: () => this.eqs,
     getById: (id: string) => this.eqs.find((e) => e.id === id) ?? null,
-    getByIdWithDetails: (id: string) => this.eqs.find((e) => e.id === id) ?? null,
     getDataBindingsWithValues: (id: string) => this.bindings.get(id) ?? [],
   } as unknown as EquipmentManager;
   readonly influx = {
