@@ -282,6 +282,101 @@ export const CORE: Record<string, CoreTable> = {
     arbiter: "unmanaged 123 W, then idle 123 W",
     energy: "not in the breakdown, no energy derived",
   },
+  "smart bulb beside its metering plug": {
+    orders: [
+      "brightness=64 -> z2mColorBulb.brightness=64",
+      'state="OFF" -> z2mColorBulb.state="OFF"',
+      'state="ON" -> z2mColorBulb.state="ON"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mColorBulb.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "allLightsBrightness=64 -> z2mColorBulb.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mColorBulb.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mColorBulb.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      "set_brightness=25 -> z2mColorBulb.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mColorBulb.state="ON"',
+      'turnOffLights -> z2mColorBulb.state="OFF"',
+      "setLightsBrightness(64) -> z2mColorBulb.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "smart bulb behind its metering plug, the plug first": {
+    orders: [
+      "brightness=64 -> z2mColorBulb.brightness=64",
+      'state="OFF" -> z2mPlugAlwaysOn.state="OFF"',
+    ],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mColorBulb.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      "allLightsBrightness=64 -> z2mColorBulb.brightness=64",
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mColorBulb.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mColorBulb.state="OFF"',
+      "set_brightness=25 -> z2mColorBulb.brightness=64",
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> z2mColorBulb.brightness=64",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "light on a relay beside a metering plug": {
+    orders: ['state="OFF" -> z2mRelay.state="OFF"', 'state="ON" -> z2mRelay.state="ON"'],
+    zoneOrders: [
+      'allLightsOn -> z2mRelay.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'allLightsOff -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mRelay.state="ON" and z2mPlugAlwaysOn.state="ON"',
+      'turn_off -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+      'toggle -> z2mRelay.state="OFF" and z2mPlugAlwaysOn.state="OFF"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, false when off",
+      'turnOnLights -> z2mRelay.state="ON"',
+      'turnOffLights -> z2mRelay.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then idle 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
+  "light on a relay beside a metering plug, the plug first": {
+    orders: ['state="OFF" -> z2mPlugAlwaysOn.state="OFF"'],
+    zoneOrders: [
+      'allLightsOn -> z2mPlugAlwaysOn.state="ON" and z2mRelay.state="ON"',
+      'allLightsOff -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+    ],
+    intents: [
+      'turn_on -> z2mPlugAlwaysOn.state="ON" and z2mRelay.state="ON"',
+      'turn_off -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+      'toggle -> z2mPlugAlwaysOn.state="OFF" and z2mRelay.state="OFF"',
+    ],
+    lightHelpers: [
+      "isAnyLightOn -> true when on, true when off",
+      'turnOnLights -> z2mPlugAlwaysOn.state="ON"',
+      'turnOffLights -> z2mPlugAlwaysOn.state="OFF"',
+      "setLightsBrightness(64) -> nothing",
+    ],
+    zoneTotals: "lightsOn 1, lightsTotal 1",
+    arbiter: "unmanaged 123 W, then unmanaged 123 W",
+    energy: "not in the breakdown, no energy derived",
+  },
   "dimmable light on two modules": {
     intents: [
       'turn_on -> z2mDimmer.state="ON" and legrandDimmer.on=true',

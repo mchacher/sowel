@@ -214,6 +214,14 @@ export const DEVICES = {
     on: { state: "ON", power: 60, current: 0.3, voltage: 230, child_lock: "UNLOCK" },
     off: { state: "OFF", power: 0, current: 0, voltage: 230, child_lock: "UNLOCK" },
   },
+  /** The same plug, always on: its lamp is switched by itself, and the plug only meters. */
+  z2mPlugAlwaysOn: {
+    from: `${Z2M}, declareEnergyAsDelta`,
+    data: [stateData, num("power", "power", "W"), num("energy", "energy", "Wh")],
+    orders: [stateOrder],
+    on: { state: "ON", power: 60 },
+    off: { state: "ON", power: 0 },
+  },
   z2mShutter: {
     ...published("zigbee2mqtt", "Vimar 03982"),
     on: { state: "OPEN", position: 80 },

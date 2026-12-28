@@ -179,6 +179,78 @@ export const SURFACES: Record<string, SurfaceTable> = {
     ],
   },
   "light on two identical modules": { like: "light on two modules" },
+  // A plug that meters is no module of the light (spec 266): each surface keeps its first point.
+  "smart bulb beside its metering plug": {
+    tile: [
+      '[254] | 100 | % >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100 | % >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    phone: "100% | , open details",
+    sheet: [
+      '[254] | 100% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+      '[254] | 100% | Off | Open the page | › >> slider: brightness=64; Off: state="ON"',
+    ],
+    row: [
+      '[254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      '[254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    card: [
+      'Light (Color) | [254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+      'Light (Color) | [254] | 100% >> slider: brightness=64; Turn on: state="ON"',
+    ],
+    page: [
+      'Light (Color) | Controls | On | Brightness | [254] | 100% >> On: state="OFF"; slider: brightness=64',
+      'Light (Color) | Controls | Off | Brightness | [254] | 100% >> Off: state="ON"; slider: brightness=64',
+    ],
+    zone: "Room | [254] | 100 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | [254] | 100% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | [254] | 100% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "smart bulb behind its metering plug, the plug first": {
+    tile: '[254] | 100 | % >> slider: brightness=64; Turn off: state="OFF"',
+    phone: "100% | , open details",
+    sheet: '[254] | 100% | On | Open the page | › >> slider: brightness=64; On: state="OFF"',
+    row: '[254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+    card: 'Light (Color) | [254] | 100% >> slider: brightness=64; Turn off: state="OFF"',
+    page: 'Light (Color) | Controls | On | Brightness | [254] | 100% >> On: state="OFF"; slider: brightness=64',
+    zone: "Room | [254] | 100 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: "Room | 1/1 | , open details",
+    zoneSheet:
+      "Room | 1 | / | 1 | lights | [254] | 100% | All lights on | All lights off >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
+  },
+  "light on a relay beside a metering plug": {
+    tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
+    phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
+    row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
+    card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
+    page: [
+      'Light (On/Off) | Controls | On >> On: state="OFF"',
+      'Light (On/Off) | Controls | Off >> Off: state="ON"',
+    ],
+    zone: [
+      "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+    zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],
+    zoneSheet: [
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+      "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+    ],
+  },
+  "light on a relay beside a metering plug, the plug first": {
+    tile: 'On >> Turn off: state="OFF"',
+    phone: 'On | , toggle >> tap: state="OFF"',
+    row: ' >> Turn off: state="OFF"',
+    card: 'Light (On/Off) >> Turn off: state="OFF"',
+    page: 'Light (On/Off) | Controls | On >> On: state="OFF"',
+    zone: "Room | 1 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
+    zonePhone: "Room | 1/1 | , open details",
+    zoneSheet:
+      "Room | 1 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
+  },
   "dimmable light on two modules": {
     zone: "Room | [127] | 50 | % >> slider: allLightsBrightness=64; All lights on: allLightsOn; All lights off: allLightsOff",
     zonePhone: ["Room | 1/1 | , open details", "Room | 0/1 | , open details"],

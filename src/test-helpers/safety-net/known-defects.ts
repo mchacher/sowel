@@ -784,6 +784,68 @@ export const API_PLANS: Record<string, Bindings> = {
       "state <- z2mRelay.state (toggle_power)",
     ],
   },
+  "smart bulb beside its metering plug": {
+    data: [
+      "brightness <- z2mColorBulb.brightness (light_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (light_color_temp)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mColorBulb.state (on_off_state)",
+      "x <- z2mColorBulb.x (generic)",
+      "y <- z2mColorBulb.y (generic)",
+    ],
+    orders: [
+      "brightness <- z2mColorBulb.brightness (set_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+      "effect <- z2mColorBulb.effect (no category)",
+      "state <- z2mColorBulb.state (toggle_power)",
+      "x <- z2mColorBulb.x (no category)",
+      "y <- z2mColorBulb.y (no category)",
+    ],
+  },
+  "smart bulb behind its metering plug, the plug first": {
+    data: [
+      "brightness <- z2mColorBulb.brightness (light_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (light_color_temp)",
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+      "x <- z2mColorBulb.x (generic)",
+      "y <- z2mColorBulb.y (generic)",
+    ],
+    orders: [
+      "brightness <- z2mColorBulb.brightness (set_brightness)",
+      "color_temp <- z2mColorBulb.color_temp (set_color_temp)",
+      "effect <- z2mColorBulb.effect (no category)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
+      "x <- z2mColorBulb.x (no category)",
+      "y <- z2mColorBulb.y (no category)",
+    ],
+  },
+  "light on a relay beside a metering plug": {
+    data: [
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "power_on_behavior <- z2mRelay.power_on_behavior (generic)",
+      "state <- z2mRelay.state (on_off_state)",
+    ],
+    orders: [
+      "power_on_behavior <- z2mRelay.power_on_behavior (no category)",
+      "state <- z2mRelay.state (toggle_power)",
+    ],
+  },
+  "light on a relay beside a metering plug, the plug first": {
+    data: [
+      "energy <- z2mPlugAlwaysOn.energy (energy)",
+      "power <- z2mPlugAlwaysOn.power (power)",
+      "power_on_behavior <- z2mRelay.power_on_behavior (generic)",
+      "state <- z2mPlugAlwaysOn.state (on_off_state)",
+    ],
+    orders: [
+      "power_on_behavior <- z2mRelay.power_on_behavior (no category)",
+      "state <- z2mPlugAlwaysOn.state (toggle_power)",
+    ],
+  },
   "light on the second channel of a relay": {
     data: [
       "state_l1 <- z2mTwoRelays.state_l1 (on_off_state)",
