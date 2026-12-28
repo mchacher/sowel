@@ -51,6 +51,7 @@ import {
   findMainOnOffOrder,
   findOrderByCategory,
   relayStateBinding,
+  isSwitchedOn,
   relayStateOn,
 } from "../equipments/bindingUtils";
 import { findTempExtremes, findTempIndoor, findTempOutdoor } from "../equipments/weather-utils";
@@ -468,7 +469,7 @@ function LightEquipmentWidget({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const isOn = relayStateOn(equipment.dataBindings);
+  const isOn = isSwitchedOn(equipment);
 
   const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =

@@ -52,6 +52,7 @@ export const SURFACES: Record<string, SurfaceTable> = {
   "light on a Tasmota channel": { like: "light on a relay" },
   "light on a LoRa relay": { like: "light on a relay" },
   "light on a relay without a category": {
+    phone: ['On | , toggle >> tap: state="OFF"', 'Off | , toggle >> tap: state="ON"'],
     tile: ['On >> Turn off: state="OFF"', 'Off >> Turn on: state="ON"'],
     row: [' >> Turn off: state="OFF"', ' >> Turn on: state="ON"'],
     card: ['Light (On/Off) >> Turn off: state="OFF"', 'Light (On/Off) >> Turn on: state="ON"'],
@@ -1611,5 +1612,15 @@ export const SURFACES: Record<string, SurfaceTable> = {
       "Pool heat pump | Controls | 26.0 °C | SMART | Target | 28.0 °C >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
       "Pool heat pump | Controls | 24.0 °C | OFF | Target | 28.0 °C >> Lower the setpoint: setpoint=27.5; Raise the setpoint: setpoint=28",
     ],
+  },
+  "light bound before the order categories": {
+    tile: ["On >> Turn off: on=false", "Off >> Turn on: on=true"],
+    row: [" >> Turn off: on=false", " >> Turn on: on=true"],
+    phone: ["On | , toggle >> tap: on=false", "Off | , toggle >> tap: on=true"],
+    page: [
+      "Light (On/Off) | Controls | On >> On: on=false",
+      "Light (On/Off) | Controls | Off >> Off: on=true",
+    ],
+    card: ["Light (On/Off) >> Turn off: on=false", "Light (On/Off) >> Turn on: on=true"],
   },
 };

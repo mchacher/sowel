@@ -182,11 +182,10 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
   {
     issue: "#1623",
     today:
-      "A light bound without a category: a phone tap always switches it on, the zone neither counts it nor drives it, and under another name than `state` it is always shown off.",
+      "A light bound without a category: the zone neither counts it nor drives it, and under another name than `state` the recipes and the intents do not find it. Its own screens do (spec 266).",
     expected: "Each surface finds the reading and the order, category or not.",
     surfaces: {
       "light on a relay without a category": {
-        phone: ['On | , toggle >> tap: state="ON"', 'Off | , toggle >> tap: state="ON"'],
         zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
         zonePhone: "Room | 0/1 | , open details",
         zoneSheet:
@@ -199,11 +198,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
           "Room | 0 | / | 1 | lights | All lights on | All lights off >> All lights on: allLightsOn; All lights off: allLightsOff",
       },
       "light bound before the order categories": {
-        card: "Light (On/Off) >> Turn on: on=true",
-        page: "Light (On/Off) | Controls | Off >> Off: on=true",
-        phone: "Off",
-        row: " >> Turn on: on=true",
-        tile: "Off >> Turn on: on=true",
         zone: "Room | 0 | / | 1 >> All lights on: allLightsOn; All lights off: allLightsOff",
         zonePhone: "Room | 0/1 | , open details",
         zoneSheet:
@@ -225,7 +219,6 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = [
       "light on a relay without a category": { zoneOrders: [], zoneTotals: "" },
       "dimmable light bound before the order categories": { zoneOrders: [], zoneTotals: "" },
       "light bound before the order categories": {
-        orders: ["on=true -> relayBeforeCategories.on=true"],
         zoneOrders: [],
         intents: [],
         lightHelpers: [

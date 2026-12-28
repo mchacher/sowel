@@ -11,7 +11,7 @@ import {
   type DoorState,
 } from "../../../../src/shared/door-state";
 import { getSensorIcon, getSensorBindings, getAllBatteryBindings } from "./sensorUtils";
-import { findDataByCategory, findOrderByCategory } from "./bindingUtils";
+import { findDataByCategory, findOrderByCategory, lightReading } from "./bindingUtils";
 import { thermostatPowerStateBinding } from "../../lib/thermostat-state";
 import { useWebSocket } from "../../store/useWebSocket";
 import { formatDataValue, formatDuration } from "../../lib/format";
@@ -65,7 +65,9 @@ export function useEquipmentState(equipment: EquipmentWithDetails) {
   // it for any "relay-style" data). Gate and cover have their own dedicated
   // lookups below because their value space is "open"/"closed" rather than
   // ON/OFF. Spec 110.
-  const stateBinding = findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]);
+  const stateBinding =
+    findDataByCategory(equipment.dataBindings, ["on_off_state"], ["state"]) ??
+    lightReading(equipment);
   const powerBinding = isThermostat ? thermostatPowerStateBinding(equipment.dataBindings) : null;
   const modeBinding = isPoolHeatPump
     ? equipment.dataBindings.find((db) => db.alias === "mode")

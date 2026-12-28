@@ -33,7 +33,7 @@ import {
   brightnessBindingOf,
   findDataByCategory,
   findOrderByCategory,
-  relayStateOn,
+  isSwitchedOn,
 } from "../equipments/bindingUtils";
 import { PilotWireModes } from "../equipments/HeaterControl";
 import { heaterModeKey, heaterModeTint } from "../equipments/heaterMode";
@@ -1509,7 +1509,7 @@ function LightDetailContent({
   const [executing, setExecuting] = useState(false);
   const slider = useSliderOverride();
 
-  const isOn = relayStateOn(equipment.dataBindings);
+  const isOn = isSwitchedOn(equipment);
 
   const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
   const deviceBrightness =

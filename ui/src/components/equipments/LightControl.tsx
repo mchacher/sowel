@@ -8,7 +8,7 @@ import {
   brightnessBindingOf,
   findOrderByCategory,
   findMainOnOffOrder,
-  relayStateOn,
+  isSwitchedOn,
 } from "./bindingUtils";
 import { brightnessPercent, brightnessScale } from "../../lib/brightness";
 import { formatPercent } from "../../lib/format";
@@ -33,7 +33,7 @@ export function LightControl({
 
   const brightnessBinding = brightnessBindingOf(equipment.dataBindings);
 
-  const isOn = relayStateOn(equipment.dataBindings);
+  const isOn = isSwitchedOn(equipment);
   // #1578: offline, the last state is not current: grey, and the button names its action.
   const offline = useShownOffline(equipment);
 

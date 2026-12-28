@@ -1293,6 +1293,10 @@ export const CORE: Record<string, CoreTable> = {
     energy: "not in the breakdown, no energy derived",
   },
   "light bound before the order categories": {
+    orders: [
+      "on=false -> relayBeforeCategories.on=false",
+      "on=true -> relayBeforeCategories.on=true",
+    ],
     arbiter: "unmanaged 123 W, then unmanaged 123 W",
     energy: "not in the breakdown, no energy derived",
   },

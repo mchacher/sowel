@@ -12,6 +12,7 @@ import type {
   DeviceOrder,
   DeviceWithDetails,
   EquipmentType,
+  EquipmentWithDetails,
   OrderBindingWithDetails,
   OrderCategory,
 } from "../../types";
@@ -918,7 +919,37 @@ export const brightnessBindingOf = <T extends MinimalDataBinding>(
 export function relayStateOn(
   bindings: readonly (MinimalDataBinding & { value?: unknown })[],
 ): boolean {
-  const state = relayStateBinding(bindings);
-  if (!state) return false;
-  return state.value === true || String(state.value).toUpperCase() === "ON";
+  return saysOn(relayStateBinding(bindings));
 }
+
+const saysOn = (reading?: { value?: unknown }): boolean =>
+  reading?.value === true || String(reading?.value).toUpperCase() === "ON";
+
+/**
+ * The reading of the channel an order drives: same device, same key. The last
+ * resort of an equipment bound before the categories, under another name than
+ * `state` (spec 266).
+ */
+export const readingBehind = (
+  order: { deviceId: string; key: string } | undefined,
+  readings: readonly DataBindingWithValue[],
+): DataBindingWithValue | undefined =>
+  order && readings.find((d) => d.deviceId === order.deviceId && d.key === order.key);
+
+type Light = Pick<EquipmentWithDetails, "type" | "dataBindings" | "orderBindings">;
+
+const LIGHTS: readonly EquipmentType[] = ["light_onoff", "light_dimmable", "light_color"];
+
+/** What `readingBehind` finds for a light's own on/off, and nothing for another type. */
+export const lightReading = ({
+  type,
+  dataBindings,
+  orderBindings,
+}: Light): DataBindingWithValue | undefined =>
+  LIGHTS.includes(type)
+    ? readingBehind(findMainOnOffOrder(orderBindings), dataBindings)
+    : undefined;
+
+/** Whether the main on/off shown by `LightControl`, a tile or a row is on. */
+export const isSwitchedOn = (equipment: Light): boolean =>
+  saysOn(relayStateBinding(equipment.dataBindings) ?? lightReading(equipment));
