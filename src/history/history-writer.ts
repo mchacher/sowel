@@ -8,6 +8,7 @@ import type { InfluxClient } from "../core/influx-client.js";
 import { DEFAULT_RETENTION, Point } from "../core/influx-client.js";
 import { findHomeBattery, ownsGridSeries } from "../energy/household-inputs.js";
 import { resolveHistorize } from "../shared/history-defaults.js";
+import { historyEnumValues } from "../shared/thermostat-contract.js";
 import { GRID_BATTERY_SERIES, HOME_BATTERY_SERIES } from "../shared/home-battery-contract.js";
 import { RECIPE_OUTPUT_BINDING_PREFIX } from "../equipments/recipe-outputs.js";
 
@@ -304,7 +305,7 @@ export class HistoryWriter {
           type: b.type,
           equipmentId: eq.id,
           zoneId: eq.zoneId,
-          enumValues: b.enumValues ?? null,
+          enumValues: historyEnumValues(b),
         });
       }
     }

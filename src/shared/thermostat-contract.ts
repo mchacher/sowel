@@ -100,6 +100,31 @@ export type OperationMode = (typeof OPERATION_MODE_VALUES)[number];
 export const OPERATION_MODE_DATA_CATEGORY = "operation_mode";
 export const OPERATION_MODE_ORDER_CATEGORY = "set_operation_mode";
 
+/** Alias of the operating mode, which some plugins publish without its category. */
+export const OPERATION_MODE_ALIAS = "operationMode";
+
+/** A reading of the operating mode: by its category, or by the core alias (#1381). */
+export function isOperationModeReading(alias: string, category: string): boolean {
+  return category === OPERATION_MODE_DATA_CATEGORY || alias === OPERATION_MODE_ALIAS;
+}
+
+/**
+ * The values an enum's history is encoded with, by index. A mode takes the
+ * common vocabulary, whatever part of it the plugin declares: the index then
+ * keeps its meaning when a unit's list changes, and « heat / off » alone would
+ * otherwise read as on / off. A mode with words of its own keeps its list.
+ */
+export function historyEnumValues(b: {
+  alias: string;
+  category: string;
+  enumValues?: string[] | null;
+}): string[] | null {
+  const declared = b.enumValues?.length ? b.enumValues : null;
+  if (!isOperationModeReading(b.alias, b.category)) return declared;
+  const common: readonly string[] = OPERATION_MODE_VALUES;
+  return declared?.some((v) => !common.includes(v)) ? declared : [...common];
+}
+
 export function isThermostatDevice(
   data: readonly { category?: string | null }[],
   orders: readonly { category?: string | null }[],

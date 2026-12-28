@@ -160,6 +160,13 @@ describe.each(["light", "dark"] as Theme[])("colour roles, %s theme", (theme) =>
     expect(ratio(resolve(theme, fg), back)).toBeGreaterThanOrEqual(min);
   });
 
+  // #1381 — the mode written in a climate segment of the room history.
+  it.each(["comfort", "eco", "cool"])("a %s segment's label reads", (kind) => {
+    expect(
+      ratio(hex(theme, `--room-${kind}-ink`), hex(theme, `--room-${kind}-bg`)),
+    ).toBeGreaterThanOrEqual(TEXT);
+  });
+
   // An offline card steps back to 75 %, its texts too (OFFLINE_CARD, OFFLINE_TEXT).
   it.each(["text", "text-secondary"])("%s still reads on an offline card", (name) => {
     expect(OFFLINE_CARD).toContain("bg-surface/75");

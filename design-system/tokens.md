@@ -213,18 +213,20 @@ The energy charts, the Live diagram and the arbiter paint from these tokens (`--
 
 **Room history palette** (spec 232). The room history page paints one colour per group: marks only (curves, bands), never a word but the setpoint's name on its own line; values and lane names stay in ink. Lights keep `active` (amber, on); CO₂, power and openings keep `primary`.
 
-| Token                | Light          | Dark          | Use                            |
-| -------------------- | -------------- | ------------- | ------------------------------ |
-| `--room-temp`        | `#C4572E`      | `#F0936B`     | temperature curve and setpoint |
-| `--room-hum`         | `#247EB5`      | `#5DA8F0`     | humidity curve                 |
-| `--room-lux`         | `#3E7FA3`      | `#7FB8D4`     | luminosity curve               |
-| `--room-presence`    | `#13794A`      | `#3DDB89`     | presence band                  |
-| `--room-shutter`     | `#4F5763`      | `#94A3B8`     | shutters line and fill         |
-| `--room-comfort-bg`  | `#FBE7DF`      | `#3E241B`     | heating band, comfort segment  |
-| `--room-comfort-ink` | `#A8441C`      | `#F0936B`     | its label                      |
-| `--room-eco-bg`      | `#E3EBF1`      | `#243240`     | heating band, eco segment      |
-| `--room-eco-ink`     | `#4A545B`      | `#A8B1B7`     | its label                      |
-| `--room-night`       | primary at 6 % | black at 28 % | night shading over every lane  |
+| Token                | Light          | Dark          | Use                                                           |
+| -------------------- | -------------- | ------------- | ------------------------------------------------------------- |
+| `--room-temp`        | `#C4572E`      | `#F0936B`     | temperature curve and setpoint                                |
+| `--room-hum`         | `#247EB5`      | `#5DA8F0`     | humidity curve                                                |
+| `--room-lux`         | `#3E7FA3`      | `#7FB8D4`     | luminosity curve                                              |
+| `--room-presence`    | `#13794A`      | `#3DDB89`     | presence band                                                 |
+| `--room-shutter`     | `#4F5763`      | `#94A3B8`     | shutters line and fill                                        |
+| `--room-comfort-bg`  | `#FBE7DF`      | `#3E241B`     | climate band: comfort, heat                                   |
+| `--room-comfort-ink` | `#A8441C`      | `#F0936B`     | its label                                                     |
+| `--room-eco-bg`      | `#E3EBF1`      | `#243240`     | climate band: eco, and an air conditioner in auto, dry or fan |
+| `--room-eco-ink`     | `#4A545B`      | `#A8B1B7`     | its label                                                     |
+| `--room-cool-bg`     | `#CFE6F8`      | `#143F63`     | climate band: cool                                            |
+| `--room-cool-ink`    | `#1A5F8C`      | `#8CC4F5`     | its label                                                     |
+| `--room-night`       | primary at 6 % | black at 28 % | night shading over every lane                                 |
 
 ### 1.6 Borders & lines
 

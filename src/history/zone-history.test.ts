@@ -127,6 +127,63 @@ describe("selectZoneHistoryBindings", () => {
     expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
   });
 
+  // #1381
+  const ac = (...extra: DataBindingWithValue[]) =>
+    equipment("AC", "thermostat", [
+      binding("temperature", "temperature"),
+      binding("setpoint", "setpoint"),
+      ...extra,
+    ]);
+
+  it("keeps a thermostat's run state and its mode, published with a category or not", () => {
+    for (const category of ["operation_mode", "generic"] as const) {
+      const eqs = [
+        ac(
+          binding("state", "on_off_state", "boolean"),
+          binding("operationMode", category, "enum"),
+          binding("fanSpeed", "generic", "enum"),
+        ),
+      ];
+      expect(names(selectZoneHistoryBindings(eqs, new Set([ZONE])))).toEqual([
+        "AC.temperature",
+        "AC.setpoint",
+        "AC.state",
+        "AC.operationMode",
+      ]);
+    }
+  });
+
+  it("reads one run state per thermostat, never its plug's", () => {
+    const eqs = [
+      ac(
+        binding("power", "on_off_state", "boolean"),
+        binding("state_2", "on_off_state", "boolean", { ofMeter: true }),
+      ),
+      ac(binding("power", "on_off_state", "boolean"), binding("state", "on_off_state", "boolean")),
+    ];
+    expect(
+      names(selectZoneHistoryBindings(eqs, new Set([ZONE]))).filter((n) => /power|state/.test(n)),
+    ).toEqual(["AC.power", "AC.state"]);
+  });
+
+  it("the mode follows the run state: with it even when not recorded, never without it", () => {
+    const mode = binding("operationMode", "operation_mode", "enum", { historize: 0 });
+    const read = (historize: number | null) =>
+      names(
+        selectZoneHistoryBindings(
+          [ac(binding("state", "on_off_state", "boolean", { historize }), mode)],
+          new Set([ZONE]),
+        ),
+      );
+    expect(read(null)).toContain("AC.operationMode");
+    expect(read(0)).not.toContain("AC.operationMode");
+  });
+
+  it("leaves out a mode on anything but a thermostat", () => {
+    const eqs = [equipment("X", "sensor", [binding("operationMode", "operation_mode", "enum")])];
+    expect(selectZoneHistoryBindings(eqs, new Set([ZONE]))).toEqual([]);
+  });
+
   it("leaves out a binding forced off", () => {
     const eqs = [
       equipment("PIR", "sensor", [binding("occupancy", "motion", "boolean", { historize: 0 })]),

@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { shutterEnd, type CursorValue, type GroupKey } from "./room-lanes";
+import { shutterEnd, type BandState, type CursorValue, type GroupKey } from "./room-lanes";
 import {
   formatNumber,
   formatPercent,
@@ -30,6 +30,14 @@ export function formatGroupValue(key: GroupKey, v: number, short = false): strin
   }
 }
 
+const THERMOSTAT_WORDS: ReadonlySet<string> = new Set(["heat", "cool", "auto", "dry", "fan"]);
+
+/** A climate state in words: a thermostat's mode, or a heater's. */
+export function climateWord(t: TFunction, state: BandState): string {
+  if (THERMOSTAT_WORDS.has(state)) return t(`thermostat.modes.${state}`);
+  return state === "on" ? t("roomHistory.state.running") : t(`controls.heater.${state}`);
+}
+
 /** A value at the cursor (or live) as a name line shows it. Empty when unknown. */
 export function cursorWord(t: TFunction, key: GroupKey, v: CursorValue): string {
   if (!v) return "–";
@@ -41,10 +49,9 @@ export function cursorWord(t: TFunction, key: GroupKey, v: CursorValue): string 
     }
     return formatGroupValue(key, v.value);
   }
-  const word =
-    key === "heating" ? t(`controls.heater.${v.state}`) : t(`roomHistory.state.${v.state}`);
+  const word = key === "climate" ? climateWord(t, v.state) : t(`roomHistory.state.${v.state}`);
   if (v.of > 1 && v.on > 0) {
-    if (key === "heating") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
+    if (key === "climate") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
     if (key === "lights") return t("roomHistory.lightsOn", { count: v.on, total: v.of });
     if (key === "openings") return t("aggregation.open", { count: v.on });
     if (key === "presence") return t("roomHistory.someOf", { word, on: v.on, total: v.of });
